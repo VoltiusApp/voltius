@@ -781,8 +781,8 @@ export function dbMonitorClose(sessionId: string): Promise<void> {
   return invoke("db_monitor_close", { sessionId });
 }
 
-export function dbClose(sessionId: string): Promise<void> {
-  return invoke("db_close", { sessionId });
+export function dbClose(sessionId: string, reconnecting = false): Promise<void> {
+  return invoke("db_close", { sessionId, reconnecting });
 }
 
 export interface UnsavedDatabaseSecrets { password?: string; clientKey?: string }

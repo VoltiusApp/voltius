@@ -704,23 +704,23 @@ function openWebSession(set: SessionSetter, connection: Connection): string | nu
 
 type PaneSessionType = "database" | "desktop";
 
-const closeDesktop = (sessionId: string) => import("@/services/remoteDesktop").then(({ desktopClose }) => desktopClose(sessionId)).catch(() => {});
+const closeDesktop = (sessionId: string, reconnecting?: boolean) => import("@/services/remoteDesktop").then(({ desktopClose }) => desktopClose(sessionId, reconnecting)).catch(() => {});
 
 // Reconnect keeps the database workspace state; a removed session drops it with the backend session.
 const PANE_SESSIONS: Record<PaneSessionType, {
   open: (connection: Connection, sessionId: string) => Promise<unknown>;
-  close: (sessionId: string) => Promise<void>;
+  closeForReconnect: (sessionId: string) => Promise<void>;
   release: (sessionId: string) => Promise<void>;
 }> = {
   database: {
     open: (connection, sessionId) => import("@/services/database").then(({ openDatabase }) => openDatabase(connection, { sessionId, interactive: true })),
-    close: (sessionId) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId)).catch(() => {}),
+    closeForReconnect: (sessionId) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId, true)).catch(() => {}),
     release: (sessionId) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {}),
   },
   desktop: {
     open: (connection, sessionId) => import("@/services/remoteDesktop").then(({ openDesktop }) => openDesktop(connection, { sessionId, interactive: true })),
-    close: closeDesktop,
-    release: closeDesktop,
+    closeForReconnect: (sessionId) => closeDesktop(sessionId, true),
+    release: (sessionId) => closeDesktop(sessionId),
   },
 };
 
@@ -743,7 +743,6 @@ async function dialPaneSession(set: SessionSetter, sessionId: string, type: Pane
   useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
 }
 
-/** On mobile a database or remote desktop session opens as a screen of its own. */
 export function revealMobileSession(sessionId: string): void {
   const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
   if (!session?.connectionId || !isPaneSessionType(session.type)) return;
@@ -768,7 +767,7 @@ function openPaneSession(set: SessionSetter, connection: Connection, type: PaneS
   return id;
 }
 
-/** FTP/WebDAV hosts open the file browser, web hosts a page tab, database hosts a workspace, VNC hosts a remote desktop. Null when the host has a terminal. */
+/** FTP/WebDAV hosts open the file browser, web hosts a page tab, database hosts a workspace. Null when the host has a terminal. */
 function openWithoutTerminal(set: SessionSetter, connection: Connection, sessionId: string): string | null {
   if (isFileOnlyProtocol(connection)) {
     useUIStore.getState().openSftpWith(connection.id);
@@ -1145,7 +1144,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     }
 
     if (isPaneSessionType(session.type)) {
-      await PANE_SESSIONS[session.type].close(sessionId);
+      await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
       await dialPaneSession(set, sessionId, session.type, connection);
       return;
     }

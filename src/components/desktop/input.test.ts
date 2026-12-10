@@ -114,9 +114,26 @@ describe("InputBatcher", () => {
     pending[0]();
     expect(sent).toEqual([[
       { t: "pointer", x: 1, y: 1, buttons: 0 },
+      { t: "pointer", x: 1, y: 1, buttons: 1 },
       { t: "pointer", x: 2, y: 2, buttons: 1 },
       { t: "pointer", x: 2, y: 2, buttons: 0 },
     ]]);
+  });
+
+  it("keeps where a press landed and merges only the moves after it", () => {
+    const { sent, pending, batcher } = setup();
+    batcher.push({ t: "pointer", x: 5, y: 5, buttons: 1 });
+    batcher.push({ t: "pointer", x: 6, y: 6, buttons: 1 });
+    batcher.push({ t: "pointer", x: 7, y: 7, buttons: 1 });
+    pending[0]();
+    batcher.push({ t: "pointer", x: 8, y: 8, buttons: 1 });
+    batcher.push({ t: "pointer", x: 9, y: 9, buttons: 0 });
+    batcher.push({ t: "pointer", x: 10, y: 10, buttons: 0 });
+    pending[1]();
+    expect(sent).toEqual([
+      [{ t: "pointer", x: 5, y: 5, buttons: 1 }, { t: "pointer", x: 7, y: 7, buttons: 1 }],
+      [{ t: "pointer", x: 8, y: 8, buttons: 1 }, { t: "pointer", x: 9, y: 9, buttons: 0 }, { t: "pointer", x: 10, y: 10, buttons: 0 }],
+    ]);
   });
 
   it("does not merge moves across a key event", () => {

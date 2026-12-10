@@ -34,7 +34,6 @@ export function isDesktopProtocol(c: Pick<Connection, "connection_type">): boole
   return c.connection_type === "vnc";
 }
 
-/** Web, database and remote desktop hosts open their own kind of tab: no shell, no file browser. */
 export function opensOwnPane(c: Pick<Connection, "connection_type">): boolean {
   return isWebProtocol(c) || isDatabaseProtocol(c) || isDesktopProtocol(c);
 }

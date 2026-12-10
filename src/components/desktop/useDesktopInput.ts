@@ -1,9 +1,8 @@
 import { useEffect, useMemo, type RefObject } from "react";
-import type { DesktopSession } from "@/services/remoteDesktop";
+import type { DesktopInput, DesktopSession } from "@/services/remoteDesktop";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { InputBatcher, KeyTracker, WheelAccumulator, rfbButtons, toRemotePoint } from "./input";
 
-/** Every key and pointer event on the focused canvas goes to the remote side, none to the app's shortcuts. */
 export function useDesktopInput(canvasRef: RefObject<HTMLCanvasElement | null>, desk: DesktopSession): InputBatcher {
   const batcher = useMemo(
     () => new InputBatcher(
@@ -31,15 +30,10 @@ export function useDesktopInput(canvasRef: RefObject<HTMLCanvasElement | null>, 
       batcher.flush();
     };
 
-    const onKeyDown = (e: KeyboardEvent) => {
+    const onKey = (track: (code: string, key: string) => DesktopInput[]) => (e: KeyboardEvent) => {
       claim(e);
       if (e.isComposing || e.key === "Process") return;
-      batcher.push(...keys.down(e.code, e.key));
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      claim(e);
-      if (e.isComposing || e.key === "Process") return;
-      batcher.push(...keys.up(e.code, e.key));
+      batcher.push(...track(e.code, e.key));
     };
     const onPointerDown = (e: PointerEvent) => {
       canvas.focus({ preventScroll: true });
@@ -57,11 +51,11 @@ export function useDesktopInput(canvasRef: RefObject<HTMLCanvasElement | null>, 
       const notches = wheel.add(e.deltaX, e.deltaY, e.deltaMode);
       if (notches) batcher.push(pointer(e), { t: "wheel", ...notches });
     };
-    const onFocus = () => desk.syncClipboard();
+    const onFocus = () => void desk.syncClipboard();
 
     const listeners: [string, EventListener, AddEventListenerOptions?][] = [
-      ["keydown", onKeyDown as EventListener],
-      ["keyup", onKeyUp as EventListener],
+      ["keydown", onKey((code, key) => keys.down(code, key)) as EventListener],
+      ["keyup", onKey((code, key) => keys.up(code, key)) as EventListener],
       ["pointerdown", onPointerDown as EventListener],
       ["pointermove", onPointerMove as EventListener],
       ["pointerup", onPointerUp as EventListener],

@@ -27,7 +27,7 @@ export function MobileDesktopScreen({ sessionId, connectionId, active }: { sessi
       />
       <div className="relative flex-1 min-h-0">
         {session && <SessionConnectionOverlay session={session} banner />}
-        <RemoteDesktopPane mobile sessionId={sessionId} connectionId={connectionId} visible={active} active={active} />
+        <RemoteDesktopPane mobile sessionId={sessionId} visible={active} active={active} />
       </div>
     </div>
   );

@@ -37,9 +37,9 @@ pub(crate) fn recorder() -> (Arc<Recorder>, Recorded) {
 pub(crate) fn parse_frame(bytes: &[u8]) -> Vec<(Rect, Vec<u8>)> {
     let u16_at = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
     assert_eq!(bytes[0], 0);
-    let mut at = 3;
+    let mut at = 7;
     let mut rects = Vec::new();
-    for _ in 0..u16_at(1) {
+    for _ in 0..u16_at(5) {
         let rect = Rect::new(u16_at(at), u16_at(at + 2), u16_at(at + 4), u16_at(at + 6));
         at += 8;
         let len = rect.area() * 4;

@@ -73,6 +73,14 @@ impl ConnectCancels {
             slots.remove(id);
         }
     }
+
+    pub fn close(&self, id: &str, reconnecting: bool) {
+        if reconnecting {
+            self.rearm(id);
+        } else {
+            self.cancel(id);
+        }
+    }
 }
 
 impl ConnectAttempt<'_> {
@@ -137,6 +145,28 @@ mod tests {
                 .unwrap(),
             7
         );
+    }
+
+    #[tokio::test]
+    async fn a_close_for_reconnect_lets_the_next_open_run() {
+        let cancels = ConnectCancels::default();
+        cancels.close("s", false);
+        cancels.close("s", true);
+        let attempt = cancels.begin("s");
+        assert!(attempt.cancelled().is_none());
+        assert!(attempt
+            .run(async { Ok::<_, crate::error::AppError>(()) })
+            .await
+            .is_ok());
+        cancels.close("s", true);
+        assert!(cancels.begin("s").cancelled().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_plain_close_still_cancels_the_next_open() {
+        let cancels = ConnectCancels::default();
+        cancels.close("s", false);
+        assert!(cancels.begin("s").cancelled().is_some());
     }
 
     #[tokio::test]

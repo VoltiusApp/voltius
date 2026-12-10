@@ -144,10 +144,12 @@ fn encode<S: Surface>(surface: &S, damage: &[Rect]) -> Option<Vec<u8>> {
     if rects.is_empty() {
         return None;
     }
-    let size = 3 + rects.iter().map(|r| 8 + r.area() * 4).sum::<usize>();
+    let size = 7 + rects.iter().map(|r| 8 + r.area() * 4).sum::<usize>();
     let mut out = Vec::with_capacity(size);
     out.push(0);
-    out.extend_from_slice(&(rects.len() as u16).to_le_bytes());
+    for value in [width, height, rects.len() as u16] {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
     for rect in &rects {
         for value in [rect.x, rect.y, rect.w, rect.h] {
             out.extend_from_slice(&value.to_le_bytes());
@@ -216,7 +218,10 @@ mod tests {
         fb.fill(Rect::new(2, 1, 1, 1), [1, 2, 3, 255]);
         assert_eq!(encode(&fb, &[Rect::new(5, 0, 1, 1)]), None);
         let frame = encode(&fb, &[Rect::new(2, 1, 4, 4)]).unwrap();
-        assert_eq!(frame, [0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 1, 2, 3, 255]);
+        assert_eq!(
+            frame,
+            [0, 3, 0, 2, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 1, 2, 3, 255]
+        );
         assert_eq!(
             parse_frame(&frame),
             [(Rect::new(2, 1, 1, 1), vec![1, 2, 3, 255])]
@@ -296,7 +301,9 @@ mod tests {
             }
         );
         screen.set_visible(true);
-        assert_eq!(rects(&mut recorded), [Rect::new(0, 0, 20, 5)]);
+        let frame = recorded.frames.try_recv().expect("a frame");
+        assert_eq!(frame[1..5], [20, 0, 5, 0]);
+        assert_eq!(parse_frame(&frame)[0].0, Rect::new(0, 0, 20, 5));
     }
 
     #[test]

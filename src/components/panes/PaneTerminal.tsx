@@ -8,7 +8,7 @@ import { RemoteDesktopPane } from "@/components/panes/RemoteDesktopPane";
 import { sessionClosed } from "@/stores/reconnectBackoff";
 import type { TerminalSession } from "@/types";
 
-// Mirrors MainPanel's SessionTab, whose panes take tab-only visibility and status-bar props.
+// Kept apart from MainPanel's SessionTab: its panes take tab-only visibility and status-bar props.
 export function PaneTerminal({ session, active, visible }: { session: TerminalSession; active: boolean; visible: boolean }) {
   if (session.type === "web") return <WebPane session={session} visible={visible} />;
 
@@ -20,7 +20,7 @@ export function PaneTerminal({ session, active, visible }: { session: TerminalSe
     <div className="absolute inset-0 flex flex-col">
       <SessionConnectionOverlay session={session} />
       {session.type === "database" ? <DatabasePane sessionId={session.id} connectionId={session.connectionId} /> : session.type === "desktop" ? (
-        <RemoteDesktopPane sessionId={session.id} connectionId={session.connectionId} visible={visible} active={active} />
+        <RemoteDesktopPane sessionId={session.id} visible={visible} active={active} />
       ) : (
         <HostAwareTerminalView
           session={session}

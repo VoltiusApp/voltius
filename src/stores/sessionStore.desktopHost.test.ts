@@ -5,12 +5,12 @@ import type { Connection } from "@/types";
 const vnc = { id: "v1", name: "lab", host: "10.0.0.9", port: 5900, username: "", connection_type: "vnc" } as unknown as Connection;
 
 const openDesktop = vi.fn(async (_c: Connection, _o: { sessionId: string; interactive: boolean }) => {});
-const desktopClose = vi.fn(async (_id: string) => {});
+const desktopClose = vi.fn(async (_id: string, _reconnecting?: boolean) => {});
 let mobile = false;
 
 vi.mock("@/services/remoteDesktop", () => ({
   openDesktop: (c: Connection, o: { sessionId: string; interactive: boolean }) => openDesktop(c, o),
-  desktopClose: (id: string) => desktopClose(id),
+  desktopClose: (...args: [string, boolean?]) => desktopClose(...args),
 }));
 vi.mock("@/utils/platform", async (orig) => ({ ...(await orig<object>()), isMobileShell: () => mobile }));
 vi.mock("@/services/ssh", () => ({
@@ -68,7 +68,7 @@ describe("remote desktop sessions", () => {
     const id = await useSessionStore.getState().connect("v1");
     await settle();
     await useSessionStore.getState().reconnect(id);
-    expect(desktopClose).toHaveBeenCalledWith(id);
+    expect(desktopClose).toHaveBeenCalledWith(id, true);
     expect(openDesktop).toHaveBeenCalledTimes(2);
     expect(desktopClose.mock.invocationCallOrder[0]).toBeLessThan(openDesktop.mock.invocationCallOrder[1]);
   });
@@ -79,6 +79,7 @@ describe("remote desktop sessions", () => {
     useSessionStore.getState().removeSession(a);
     await settle();
     expect(desktopClose).toHaveBeenCalledWith(a);
+    expect(desktopClose.mock.calls.some(([, reconnecting]) => reconnecting)).toBe(false);
 
     const b = await useSessionStore.getState().connect("v1");
     await settle();

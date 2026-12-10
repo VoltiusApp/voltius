@@ -64,7 +64,6 @@ impl Protocol for Vnc {
                     None => return Ok(()),
                     Some(Command::Input(events)) => inputs.encode(&events, &mut out),
                     Some(Command::Clipboard(text)) => wire::cut_text(&mut out, &text),
-                    Some(Command::Visible(visible)) => screen.set_visible(visible),
                 },
             }
             if !out.is_empty() {

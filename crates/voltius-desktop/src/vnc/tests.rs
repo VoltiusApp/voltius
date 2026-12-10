@@ -454,7 +454,7 @@ async fn hidden_screen_stops_requesting_updates() {
     write(&mut s.server, &updates(&[])).await;
     s.assert_no_request().await;
     assert!(s.recorded.frames.try_recv().is_err());
-    s.commands.send(Command::Visible(true)).await.unwrap();
+    s.screen.set_visible(true);
     expect(&mut s.server, &request(true, 2, 2)).await;
 }
 

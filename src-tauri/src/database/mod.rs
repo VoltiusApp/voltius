@@ -1913,8 +1913,9 @@ pub async fn db_close(
     sessions: State<'_, DbSessions>,
     cancels: State<'_, ConnectCancels>,
     session_id: String,
+    reconnecting: Option<bool>,
 ) -> Result<(), AppError> {
-    cancels.cancel(&session_id);
+    cancels.close(&session_id, reconnecting.unwrap_or(false));
     let removed = sessions.entries().remove(&session_id);
     if let Some(host) = removed {
         host.close().await;

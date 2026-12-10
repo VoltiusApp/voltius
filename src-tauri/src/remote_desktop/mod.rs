@@ -319,9 +319,6 @@ pub async fn desktop_open(
             &step,
         )))
         .await?;
-    if let Some(cancelled) = attempt.cancelled() {
-        return Err(cancelled);
-    }
     let opened = DesktopOpened {
         width: info.width,
         height: info.height,
@@ -337,6 +334,9 @@ pub async fn desktop_open(
     let (commands, received) = mpsc::channel(COMMAND_QUEUE);
     let id = sessions.next.fetch_add(1, Ordering::Relaxed);
     let mut entries = sessions.entries();
+    if let Some(cancelled) = attempt.cancelled() {
+        return Err(cancelled);
+    }
     let run = vnc.run(screen.clone(), received);
     let (owner, closing) = (app.clone(), session_id.clone());
     let task = tauri::async_runtime::spawn(async move {
@@ -382,8 +382,7 @@ pub async fn desktop_visible(
     session_id: String,
     visible: bool,
 ) -> Result<(), AppError> {
-    sessions.with(&session_id, |handle| handle.screen.set_visible(visible))?;
-    sessions.send(&session_id, Command::Visible(visible)).await
+    sessions.with(&session_id, |handle| handle.screen.set_visible(visible))
 }
 
 #[tauri::command]
@@ -399,8 +398,9 @@ pub async fn desktop_close(
     sessions: State<'_, DesktopSessions>,
     cancels: State<'_, ConnectCancels>,
     session_id: String,
+    reconnecting: Option<bool>,
 ) -> Result<(), AppError> {
-    cancels.cancel(&session_id);
+    cancels.close(&session_id, reconnecting.unwrap_or(false));
     sessions.remove(&session_id, None);
     Ok(())
 }

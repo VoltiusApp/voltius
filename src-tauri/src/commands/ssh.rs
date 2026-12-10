@@ -203,11 +203,7 @@ pub async fn ssh_disconnect(
     attached: Option<bool>,
     reconnecting: Option<bool>,
 ) -> Result<bool, String> {
-    if reconnecting.unwrap_or(false) {
-        cancels.rearm(&session_id);
-    } else {
-        cancels.cancel(&session_id);
-    }
+    cancels.close(&session_id, reconnecting.unwrap_or(false));
     // A reconnect drops the SSH connection and immediately dials again under the
     // same session id, so the terminal is not leaving its host — the forwards
     // stay up and `ssh_connect` re-arms them. Tearing them down here is what used

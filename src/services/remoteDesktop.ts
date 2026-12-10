@@ -35,6 +35,7 @@ export type DesktopEvent =
 export interface DesktopSize { width: number; height: number }
 export interface DesktopRect { x: number; y: number; w: number; h: number }
 export interface FrameRect extends DesktopRect { data: Uint8Array<ArrayBuffer> }
+export interface Frame extends DesktopSize { rects: FrameRect[] }
 
 export interface DesktopState extends DesktopSize {
   info: DesktopOpened | null;
@@ -42,14 +43,17 @@ export interface DesktopState extends DesktopSize {
 }
 
 const FRAME_TAG = 0;
+const FRAME_HEADER = 7;
 const RECT_HEADER = 8;
 
-export function parseFrame(bytes: Uint8Array<ArrayBuffer>): FrameRect[] {
-  if (bytes.length < 3 || bytes[0] !== FRAME_TAG) return [];
+export function parseFrame(bytes: Uint8Array<ArrayBuffer>): Frame | null {
+  if (bytes.length < FRAME_HEADER || bytes[0] !== FRAME_TAG) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const count = view.getUint16(1, true);
+  const width = view.getUint16(1, true);
+  const height = view.getUint16(3, true);
+  const count = view.getUint16(5, true);
   const rects: FrameRect[] = [];
-  let at = 3;
+  let at = FRAME_HEADER;
   for (let i = 0; i < count && at + RECT_HEADER <= bytes.length; i++) {
     const x = view.getUint16(at, true);
     const y = view.getUint16(at + 2, true);
@@ -61,7 +65,7 @@ export function parseFrame(bytes: Uint8Array<ArrayBuffer>): FrameRect[] {
     if (len > 0) rects.push({ x, y, w, h, data: bytes.subarray(at, at + len) });
     at += len;
   }
-  return rects;
+  return { width, height, rects };
 }
 
 export function frameBytes(message: unknown): Uint8Array<ArrayBuffer> | null {
@@ -130,14 +134,11 @@ export class DesktopSession {
     this.inOrder(() => desktopVisible(this.id, visible));
   }
 
-  /** Queued like input, so a paste typed right after focusing sees the new text. */
-  syncClipboard() {
-    this.inOrder(async () => {
-      const text = await readClipboard().catch(() => null);
-      if (text == null || text === this.clipboard) return;
-      this.clipboard = text;
-      await desktopClipboard(this.id, text);
-    });
+  async syncClipboard() {
+    const text = await readClipboard().catch(() => null);
+    if (text == null || text === this.clipboard) return;
+    this.clipboard = text;
+    this.inOrder(() => desktopClipboard(this.id, text));
   }
 
   // Separate invokes may be handled out of order; a key up must never overtake its key down.
@@ -146,7 +147,7 @@ export class DesktopSession {
   }
 
   opened(info: DesktopOpened) {
-    if (!this.state.width) this.grow(info.width, info.height, true);
+    if (!this.state.width) this.resize(info.width, info.height);
     this.setState({ info });
   }
 
@@ -164,19 +165,17 @@ export class DesktopSession {
 
   private frame(message: unknown) {
     const bytes = frameBytes(message);
-    const rects = bytes ? parseFrame(bytes) : [];
-    for (const r of rects) this.grow(r.x + r.w, r.y + r.h, false);
-    for (const r of rects) {
+    const frame = bytes && parseFrame(bytes);
+    if (frame) this.resize(frame.width, frame.height);
+    for (const r of frame?.rects ?? []) {
       this.ctx?.putImageData(imageOf(r.data, r.w, r.h), r.x, r.y);
       this.dirty.push({ x: r.x, y: r.y, w: r.w, h: r.h });
     }
     this.requestPaint();
   }
 
-  // Frames and events arrive on separate channels, so a frame may land before the resize that sized it.
-  private grow(width: number, height: number, exact: boolean) {
-    const w = exact ? width : Math.max(width, this.surface.width);
-    const h = exact ? height : Math.max(height, this.surface.height);
+  // Frames and the resized event travel on separate channels: each frame carries the size it was drawn at.
+  private resize(w: number, h: number) {
     if (w === this.surface.width && h === this.surface.height) return;
     const keepW = Math.min(w, this.surface.width);
     const keepH = Math.min(h, this.surface.height);
@@ -225,7 +224,7 @@ export class DesktopSession {
   private event(event: DesktopEvent) {
     switch (event.kind) {
       case "resized":
-        this.grow(event.width, event.height, true);
+        this.resize(event.width, event.height);
         break;
       case "cursor":
         this.setState({ cursor: cursorCss(event) });
@@ -279,9 +278,9 @@ export function desktopFrameDone(sessionId: string): Promise<void> {
   return invoke("desktop_frame_done", { sessionId });
 }
 
-export function desktopClose(sessionId: string): Promise<void> {
+export function desktopClose(sessionId: string, reconnecting = false): Promise<void> {
   drop(sessionId);
-  return invoke("desktop_close", { sessionId });
+  return invoke("desktop_close", { sessionId, reconnecting });
 }
 
 /** `interactive`: the caller shows `sessionId`'s connection overlay (steps and sign-in questions). */

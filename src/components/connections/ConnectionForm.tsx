@@ -828,7 +828,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     className={formInputClass}
                     style={{ ...formInputStyle, MozAppearance: "textfield" }}
                     value={port}
-                    placeholder={String(protocol === "webdav" ? "" : defaultPortOf(protocol, db.engine))}
+                    placeholder={String(defaultPortOf(protocol, db.engine))}
                     inputMode="numeric"
                     autoComplete="off"
                     onChange={(e) => {

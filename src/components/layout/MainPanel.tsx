@@ -96,7 +96,7 @@ const SessionTab = memo(function SessionTab({
       ) : session.type === "database" ? (
         <DatabasePane sessionId={session.id} connectionId={session.connectionId} statusBarVisible={statusBarVisible} />
       ) : session.type === "desktop" ? (
-        <RemoteDesktopPane sessionId={session.id} connectionId={session.connectionId} visible={visible && !sftpPanelOpen} active={shown} />
+        <RemoteDesktopPane sessionId={session.id} visible={visible && !sftpPanelOpen} active={shown} />
       ) : (
         <HostAwareTerminalView
           session={session}

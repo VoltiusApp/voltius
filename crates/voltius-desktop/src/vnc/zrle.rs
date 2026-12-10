@@ -255,27 +255,39 @@ pub(super) mod tests {
         let mut stream = zlib();
         let mut fb = Framebuffer::new(3, 2);
         let rect = Rect::new(0, 0, 3, 2);
-        let cases: [(&[[u8; 3]], [u8; 4], [[u8; 3]; 3], [[u8; 3]; 3]); 3] = [
-            (
-                &[A, B],
-                [0b0100_0000, 0b1010_0000, 0, 0],
-                [A, B, A],
-                [B, A, B],
-            ),
-            (
-                &[A, B, C],
-                [0b1001_0000, 0b0001_1000, 0, 0],
-                [C, B, A],
-                [A, B, C],
-            ),
-            (
-                &[A, B, C, A, B],
-                [0x42, 0x10, 0x34, 0x20],
-                [B, C, B],
-                [A, B, C],
-            ),
+        struct Case {
+            palette: &'static [[u8; 3]],
+            indices: [u8; 4],
+            top: [[u8; 3]; 3],
+            bottom: [[u8; 3]; 3],
+        }
+        let cases = [
+            Case {
+                palette: &[A, B],
+                indices: [0b0100_0000, 0b1010_0000, 0, 0],
+                top: [A, B, A],
+                bottom: [B, A, B],
+            },
+            Case {
+                palette: &[A, B, C],
+                indices: [0b1001_0000, 0b0001_1000, 0, 0],
+                top: [C, B, A],
+                bottom: [A, B, C],
+            },
+            Case {
+                palette: &[A, B, C, A, B],
+                indices: [0x42, 0x10, 0x34, 0x20],
+                top: [B, C, B],
+                bottom: [A, B, C],
+            },
         ];
-        for (palette, indices, top, bottom) in cases {
+        for Case {
+            palette,
+            indices,
+            top,
+            bottom,
+        } in cases
+        {
             let rows = if palette.len() > 4 { 4 } else { 2 };
             let mut raw = vec![palette.len() as u8];
             raw.extend_from_slice(&palette.concat());

@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { isSessionScreen } from "@/stores/mobileNavCore";
 
-/** Pops a database or remote desktop screen once its session is gone. */
 export function useLeaveWhenSessionGone(sessionId: string, gone: boolean): void {
   const pop = useMobileNavStore((s) => s.pop);
   useEffect(() => {

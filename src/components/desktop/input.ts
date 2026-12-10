@@ -72,6 +72,8 @@ export class WheelAccumulator {
 export class InputBatcher {
   private queue: DesktopInput[] = [];
   private scheduled = false;
+  private buttons = 0;
+  private lastMove: DesktopInput | undefined;
 
   constructor(
     private readonly send: (events: DesktopInput[]) => void,
@@ -96,8 +98,12 @@ export class InputBatcher {
   private add(event: DesktopInput) {
     const last = this.queue.length - 1;
     const prev = this.queue[last];
-    if (prev?.t === "pointer" && event.t === "pointer" && prev.buttons === event.buttons) {
-      this.queue[last] = event;
+    if (event.t === "pointer") {
+      const move = event.buttons === this.buttons;
+      this.buttons = event.buttons;
+      if (move && prev !== undefined && prev === this.lastMove) this.queue[last] = event;
+      else this.queue.push(event);
+      this.lastMove = move ? event : undefined;
     } else if (prev?.t === "wheel" && event.t === "wheel") {
       this.queue[last] = { t: "wheel", dx: prev.dx + event.dx, dy: prev.dy + event.dy };
     } else {

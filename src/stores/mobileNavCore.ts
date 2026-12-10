@@ -26,7 +26,6 @@ export type MobileScreen =
   | { kind: "panel-docker-logs"; sessionId: string; containerId: string; containerName: string }
   | { kind: "panel-kubernetes-logs"; sessionId: string; pod: KubernetesPodRef; previous: boolean };
 
-/** A database workspace or a remote desktop: leaving its screen closes its session. */
 export type SessionScreen = { kind: "database" | "desktop"; sessionId: string; connectionId: string };
 
 export const isSessionScreen = (s: MobileScreen): s is SessionScreen => s.kind === "database" || s.kind === "desktop";
@@ -49,7 +48,6 @@ export interface MobileNavState {
 
 export const initialMobileNavState: MobileNavState = { tab: "hosts", stack: [], sheet: null };
 
-/** The sessions whose screen is on `from` but not on `to`: leaving it closes them. */
 export const droppedScreenSessions = (from: readonly MobileScreen[], to: readonly MobileScreen[]): string[] =>
   from.flatMap((s) => (isSessionScreen(s) && !to.some((x) => isSessionScreen(x) && x.sessionId === s.sessionId) ? [s.sessionId] : []));
 

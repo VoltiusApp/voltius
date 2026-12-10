@@ -39,7 +39,6 @@ pub enum Input {
 pub enum Command {
     Input(Vec<Input>),
     Clipboard(String),
-    Visible(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

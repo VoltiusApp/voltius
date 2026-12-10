@@ -36,13 +36,13 @@ export function parseQuickConnect(raw: string): QuickConnectIntent {
 
   // Before ssh, which takes any ":port".
   const addressMatch = ADDRESS_RE.exec(trimmed);
-  const address = addressMatch && splitHostPort(addressMatch[2].split(/[/?#]/, 1)[0]);
-  if (addressMatch && address) {
+  const schemed = addressMatch && splitHostPort(addressMatch[2].split(/[/?#]/, 1)[0]);
+  if (addressMatch && schemed) {
     const scheme = addressMatch[1].toLowerCase();
     const secure = scheme === "https";
-    const port = address.port === undefined ? (scheme === "vnc" ? VNC_DEFAULT_PORT : webDefaultPort(secure)) : parsePort(address.port);
-    if (port === null) return { kind: "invalid-port", port: address.port! };
-    return scheme === "vnc" ? { kind: "vnc", host: address.host, port } : { kind: "web", host: address.host, port, secure };
+    const port = schemed.port === undefined ? (scheme === "vnc" ? VNC_DEFAULT_PORT : webDefaultPort(secure)) : parsePort(schemed.port);
+    if (port === null) return { kind: "invalid-port", port: schemed.port! };
+    return scheme === "vnc" ? { kind: "vnc", host: schemed.host, port } : { kind: "web", host: schemed.host, port, secure };
   }
 
   // ssh
