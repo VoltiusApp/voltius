@@ -38,9 +38,11 @@ export default function MobileKeysDrawer({ keyboardOpen, target }: { keyboardOpe
           <Pills<KeysDrawerTab> value={tab} onChange={setTab}
             options={keys.tabs.map((value) => ({ value, label: t(`mobile.keysDrawer.tabs.${value}`) }))} />
         </div>
-        <LatchKey mod="shift" className="relative w-14 h-[30px] rounded-[9px] text-xs font-semibold flex items-center justify-center gap-1">
-          <Icon icon="lucide:arrow-big-up" width={14} />Shift
-        </LatchKey>
+        {!keys.mods.includes("shift") && (
+          <LatchKey mod="shift" className="relative w-14 h-[30px] rounded-[9px] text-xs font-semibold flex items-center justify-center gap-1">
+            <Icon icon="lucide:arrow-big-up" width={14} />Shift
+          </LatchKey>
+        )}
       </div>
       {/* Every tab is two key rows tall, so switching tabs never resizes the terminal. */}
       <div className="h-[78px]">
