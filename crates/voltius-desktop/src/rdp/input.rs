@@ -16,12 +16,16 @@ const BUTTONS: [(u8, PointerFlags); 3] = [
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Key {
+    Pause,
     Scancode(u8, bool),
     Unicode(Vec<u16>),
 }
 
 impl Key {
     fn resolve(code: &str, key: &str) -> Option<Self> {
+        if code == "Pause" {
+            return Some(Self::Pause);
+        }
         if let Some((code, extended)) = keymap::xt(code) {
             return Some(Self::Scancode(code, extended));
         }
@@ -32,18 +36,22 @@ impl Key {
     }
 
     fn events(&self, down: bool, out: &mut Vec<InputEvent>) {
+        let state = if down {
+            KeyboardFlags::DOWN
+        } else {
+            KeyboardFlags::RELEASE
+        };
+        let scancode = |flags, key_code| InputEvent::ScanCode(ScanCodePdu { flags, key_code });
         match self {
+            // RDP sends Pause as E1 1D 45, not the E0 46 of Ctrl+Break.
+            Self::Pause => out.extend([
+                scancode(state | KeyboardFlags::EXTENDED_1, 0x1d),
+                scancode(state, 0x45),
+            ]),
             Self::Scancode(code, extended) => {
-                let mut flags = if down {
-                    KeyboardFlags::DOWN
-                } else {
-                    KeyboardFlags::RELEASE
-                };
+                let mut flags = state;
                 flags.set(KeyboardFlags::EXTENDED, *extended);
-                out.push(InputEvent::ScanCode(ScanCodePdu {
-                    flags,
-                    key_code: u16::from(*code),
-                }));
+                out.push(scancode(flags, u16::from(*code)));
             }
             Self::Unicode(units) => {
                 let flags = if down {
@@ -189,6 +197,21 @@ mod tests {
                 scancode(KeyboardFlags::RELEASE, 0x10),
                 scancode(KeyboardFlags::DOWN | KeyboardFlags::EXTENDED, 0x1d),
                 scancode(KeyboardFlags::RELEASE | KeyboardFlags::EXTENDED, 0x53),
+            ]
+        );
+    }
+
+    #[test]
+    fn pause_sends_the_e1_sequence_instead_of_ctrl_break() {
+        let events =
+            Inputs::default().encode(&[key("Pause", "Pause", true), key("Pause", "Pause", false)]);
+        assert_eq!(
+            events,
+            [
+                scancode(KeyboardFlags::DOWN | KeyboardFlags::EXTENDED_1, 0x1d),
+                scancode(KeyboardFlags::DOWN, 0x45),
+                scancode(KeyboardFlags::RELEASE | KeyboardFlags::EXTENDED_1, 0x1d),
+                scancode(KeyboardFlags::RELEASE, 0x45),
             ]
         );
     }

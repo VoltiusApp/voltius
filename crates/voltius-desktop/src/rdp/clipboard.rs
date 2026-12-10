@@ -41,7 +41,9 @@ impl CliprdrBackend for Backend {
         ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
     }
 
-    fn on_ready(&mut self) {}
+    fn on_ready(&mut self) {
+        self.send(Event::FormatsWanted);
+    }
 
     fn on_request_format_list(&mut self) {
         self.send(Event::FormatsWanted);
