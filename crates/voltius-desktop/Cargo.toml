@@ -2,7 +2,7 @@
 name = "voltius-desktop"
 version = "0.1.0"
 edition = "2021"
-description = "Pure-Rust remote desktop clients (VNC) for Voltius"
+description = "Pure-Rust remote desktop clients (VNC, RDP) for Voltius"
 license = "AGPL-3.0"
 
 [dependencies]
@@ -11,11 +11,22 @@ des = "0.9"
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
+ironrdp-cliprdr = "0.9"
+ironrdp-connector = "0.12"
+ironrdp-core = "0.3"
+ironrdp-displaycontrol = "0.10"
+ironrdp-dvc = "0.10"
+ironrdp-graphics = "0.11"
+ironrdp-pdu = "0.11"
+ironrdp-session = "0.13"
+ironrdp-tokio = { version = "0.12", default-features = false }
 md-5 = "0.11"
 num-bigint = "0.4"
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "sync", "time"] }
+x509-cert = { version = "0.2", default-features = false, features = ["std"] }
 zune-jpeg = "0.5"
 
 [dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }

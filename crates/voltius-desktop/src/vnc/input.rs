@@ -1,12 +1,11 @@
 use super::wire;
 use crate::keymap::{self, Keys};
-use crate::Input;
+use crate::{Input, MAX_WHEEL_NOTCHES};
 
 const WHEEL_UP: u8 = 8;
 const WHEEL_DOWN: u8 = 16;
 const WHEEL_LEFT: u8 = 32;
 const WHEEL_RIGHT: u8 = 64;
-const MAX_NOTCHES: u16 = 32;
 
 #[derive(Default)]
 pub(super) struct Inputs {
@@ -40,13 +39,14 @@ impl Inputs {
                     self.wheel(out, *dy, WHEEL_UP, WHEEL_DOWN);
                     self.wheel(out, *dx, WHEEL_LEFT, WHEEL_RIGHT);
                 }
+                Input::Locks { .. } => {}
             }
         }
     }
 
     fn wheel(&self, out: &mut Vec<u8>, notches: i16, negative: u8, positive: u8) {
         let button = if notches < 0 { negative } else { positive };
-        for _ in 0..notches.unsigned_abs().min(MAX_NOTCHES) {
+        for _ in 0..notches.unsigned_abs().min(MAX_WHEEL_NOTCHES) {
             wire::pointer(out, self.buttons | button, self.x, self.y);
             wire::pointer(out, self.buttons, self.x, self.y);
         }

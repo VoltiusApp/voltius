@@ -1,6 +1,7 @@
 mod error;
 mod framebuffer;
 mod keymap;
+pub mod rdp;
 mod rect;
 mod screen;
 #[cfg(test)]
@@ -14,6 +15,7 @@ pub use screen::{FrameSink, Screen};
 
 use futures_util::future::BoxFuture;
 use std::future::Future;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 
@@ -33,6 +35,11 @@ pub enum Input {
         dx: i16,
         dy: i16,
     },
+    Locks {
+        caps: bool,
+        num: bool,
+        scroll: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +53,7 @@ pub enum Command {
 pub enum ServerEvent {
     Resized { width: u16, height: u16 },
     Cursor(CursorImage),
+    CursorDefault,
     Clipboard(String),
     Bell,
     ResizeSupported,
@@ -75,17 +83,22 @@ pub enum Security {
     VncPassword,
     VencryptX509,
     Ard,
+    RdpTls,
+    RdpNla,
 }
 
 pub trait Prompt: Send + Sync {
     fn password(&self) -> BoxFuture<'_, Result<String, DesktopError>>;
 }
 
+pub struct Secured {
+    pub stream: Box<dyn AsyncStream>,
+    pub certificate: Vec<u8>,
+}
+
 pub trait TlsUpgrade: Send + Sync {
-    fn upgrade(
-        &self,
-        stream: Box<dyn AsyncStream>,
-    ) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>>;
+    fn upgrade(&self, stream: Box<dyn AsyncStream>)
+        -> BoxFuture<'_, Result<Secured, DesktopError>>;
 }
 
 pub trait Protocol: Sized + Send + 'static {
@@ -100,3 +113,24 @@ pub trait Protocol: Sized + Send + 'static {
 
 pub trait AsyncStream: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> AsyncStream for T {}
+
+pub(crate) const MAX_WHEEL_NOTCHES: u16 = 32;
+
+pub(crate) async fn bounded<T>(
+    limit: Duration,
+    work: impl Future<Output = Result<T, DesktopError>>,
+) -> Result<T, DesktopError> {
+    tokio::time::timeout(limit, work)
+        .await
+        .unwrap_or(Err(DesktopError::TimedOut))
+}
+
+pub(crate) async fn password(
+    given: Option<String>,
+    prompt: &dyn Prompt,
+) -> Result<String, DesktopError> {
+    match given.filter(|p| !p.is_empty()) {
+        Some(password) => Ok(password),
+        None => prompt.password().await,
+    }
+}

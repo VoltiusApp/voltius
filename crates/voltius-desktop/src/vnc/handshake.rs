@@ -1,8 +1,7 @@
 use super::{ard, wire, Auth, Io};
-use crate::{ConnectInfo, DesktopError, Security, TlsUpgrade};
+use crate::{bounded, ConnectInfo, DesktopError, Security, TlsUpgrade};
 use des::cipher::{Block, BlockCipherEncrypt, KeyInit};
 use des::Des;
-use std::future::Future;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, BufReader};
 
@@ -66,15 +65,6 @@ pub(super) async fn handshake(
     };
     let info = bounded(limit, finish(&mut io, minor, code, security)).await?;
     Ok((io, info))
-}
-
-async fn bounded<T>(
-    limit: Duration,
-    work: impl Future<Output = Result<T, DesktopError>>,
-) -> Result<T, DesktopError> {
-    tokio::time::timeout(limit, work)
-        .await
-        .unwrap_or(Err(DesktopError::TimedOut))
 }
 
 async fn greet<S: AsyncRead + AsyncWrite + Unpin>(
@@ -186,7 +176,7 @@ async fn upgrade(io: Io, hook: &dyn TlsUpgrade) -> Result<Io, DesktopError> {
             "the server sent data before the TLS handshake".to_owned(),
         ));
     }
-    Ok(BufReader::new(hook.upgrade(io.into_inner()).await?))
+    Ok(BufReader::new(hook.upgrade(io.into_inner()).await?.stream))
 }
 
 async fn authenticate<S: AsyncRead + AsyncWrite + Unpin>(
@@ -225,10 +215,7 @@ async fn authenticate<S: AsyncRead + AsyncWrite + Unpin>(
 }
 
 async fn password(auth: &mut Auth<'_>) -> Result<String, DesktopError> {
-    match auth.password.take().filter(|p| !p.is_empty()) {
-        Some(password) => Ok(password),
-        None => auth.prompt.password().await,
-    }
+    crate::password(auth.password.take(), auth.prompt).await
 }
 
 fn plain(username: &str, password: &str) -> Vec<u8> {

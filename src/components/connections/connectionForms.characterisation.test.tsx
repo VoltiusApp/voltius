@@ -803,6 +803,54 @@ test("switching to vnc takes its default port", async () => {
   expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ connection_type: "vnc", host: "lab", port: 5900 });
 });
 
+const domainField = () => screen.getByText("connections.form.rdpDomainHint").parentElement!.querySelector("input")!;
+
+test("rdp form saves its domain and view only with the route and no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "rdp", host: "win.corp", port: 3390, username: "alice", rdp: { domain: "CORP", view_only: true } }),
+  });
+  expect(domainField().value).toBe("CORP");
+  fireEvent.change(domainField(), { target: { value: " LAB " } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({ connection_type: "rdp", host: "win.corp", port: 3390, username: "alice", auth_type: "password", rdp: { domain: "LAB", view_only: true } });
+  expect(data.vnc).toBeUndefined();
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(data.env_vars).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(screen.getAllByText("connections.form.desktopViewOnly").length).toBeGreaterThan(0);
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.form.keychainIdentity")).toBeTruthy();
+  expect(screen.queryByText("connections.form.vncUsernameHint")).toBeNull();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("an rdp host saves a blank domain as none", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "rdp", host: "win.corp", port: 3389, rdp: { domain: "CORP" } }),
+  });
+  fireEvent.change(domainField(), { target: { value: "  " } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0].rdp).toEqual({ view_only: false });
+});
+
+test("switching to rdp takes its default port and shows the domain field", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "win" }) });
+  expect(screen.queryByText("connections.form.rdpDomainHint")).toBeNull();
+  pickProtocol("protocolSsh", "protocolRdp");
+  expect(domainField().value).toBe("");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ connection_type: "rdp", host: "win", port: 3389, rdp: { view_only: false } });
+});
+
 test("a new file-only host starts with no username", () => {
   renderSsh({ initial: { connection_type: "ftp" } as Connection });
   expect(usernameField().value).toBe("");

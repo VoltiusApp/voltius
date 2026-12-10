@@ -23,10 +23,10 @@ export function quickConnectLabel(
         subtitle: t("omni.quickConnect.portWeb", { protocol: intent.secure ? "HTTPS" : "HTTP" }),
         icon: "lucide:globe",
       };
-    case "vnc":
+    case "desktop":
       return {
         title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
-        subtitle: t("omni.quickConnect.remoteDesktop"),
+        subtitle: t("omni.quickConnect.remoteDesktop", { protocol: intent.protocol.toUpperCase() }),
         icon: DESKTOP_ICON,
       };
     case "serial":

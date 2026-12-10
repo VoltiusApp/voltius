@@ -13,13 +13,13 @@ export function launchHost(connectionId: string): void {
   goToTerminal();
 }
 
-/** Launch an SSH/web/VNC/serial/local quick-connect intent, then switch to the terminal view. */
+/** Launch an SSH/web/remote desktop/serial/local quick-connect intent, then switch to the terminal view. */
 export function launchQuickConnect(intent: QuickConnectTarget): void {
   if (refuseWhilePreviewing()) return;
   const s = useSessionStore.getState();
   if (intent.kind === "ssh") {
     s.connectDirect(buildQuickConnectConnection(intent)).catch(() => {});
-  } else if (intent.kind === "web" || intent.kind === "vnc") {
+  } else if (intent.kind === "web" || intent.kind === "desktop") {
     s.connectDirect(buildAddressQuickConnectConnection(intent)).catch(() => {});
   } else if (intent.kind === "serial") {
     s.connectSerialEphemeral(intent.port).catch(() => {});

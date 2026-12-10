@@ -13,7 +13,7 @@ import { readClipboard } from "@/utils/clipboard";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import type { Connection } from "@/types";
-import { DesktopSession, desktopClose, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, type DesktopOpened } from "./remoteDesktop";
+import { DesktopSession, desktopClose, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, unencrypted, type DesktopOpened } from "./remoteDesktop";
 
 interface TestRect { x: number; y: number; w: number; h: number; fill?: number }
 
@@ -222,6 +222,24 @@ describe("DesktopSession remote resize and view-only", () => {
     desk.dispose();
   });
 
+  it("a default cursor event resets the cursor a custom one set", () => {
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "cursor", width: 0, height: 0, hotX: 0, hotY: 0, rgba: "" });
+    expect(desk.state.cursor).toBe("none");
+    desk.events.onmessage({ kind: "cursorDefault" });
+    expect(desk.state.cursor).toBe("default");
+    desk.dispose();
+  });
+
+  it("view-only sends no lock sync", async () => {
+    const desk = new DesktopSession("s");
+    desk.setViewOnly(true);
+    desk.input([{ t: "locks", caps: true, num: true, scroll: false }]);
+    await settle();
+    expect(calls("desktop_input")).toEqual([]);
+    desk.dispose();
+  });
+
   it("view-only sends no input and no clipboard until turned off", async () => {
     vi.mocked(readClipboard).mockResolvedValue("secret");
     const desk = new DesktopSession("s");
@@ -253,5 +271,26 @@ describe("DesktopSession remote resize and view-only", () => {
     await settle();
     expect(calls("desktop_input")).toEqual([]);
     await desktopClose(id);
+  });
+
+  it("opens an RDP host with its domain and reads view only from its own settings", async () => {
+    vi.mocked(prepareSshDial).mockResolvedValue([{ username: "alice", password: "pw" }, [], {}] as never);
+    vi.mocked(withConnectPrompts).mockImplementation(((...args: unknown[]) => (args[4] as () => unknown)()) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_open" ? info : undefined)) as never);
+    const conn = { id: "c", host: "win", port: 3389, connection_type: "rdp", vnc: { view_only: false }, rdp: { domain: "CORP", view_only: true } } as unknown as Connection;
+    const id = await openDesktop(conn, { sessionId: "r" });
+    expect(getDesktop(id)?.state.viewOnly).toBe(true);
+    expect(calls("desktop_open")[0][1]).toMatchObject({
+      options: { protocol: "rdp", host: "win", port: 3389, username: "alice", password: "pw", domain: "CORP" },
+    });
+    await desktopClose(id);
+  });
+});
+
+describe("unencrypted", () => {
+  it("flags a direct connection without TLS only", () => {
+    for (const security of ["none", "vnc_password", "ard"] as const) expect(unencrypted({ security, tunnelled: false })).toBe(true);
+    for (const security of ["vencrypt_x509", "rdp_tls", "rdp_nla"] as const) expect(unencrypted({ security, tunnelled: false })).toBe(false);
+    expect(unencrypted({ security: "none", tunnelled: true })).toBe(false);
   });
 });

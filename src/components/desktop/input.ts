@@ -1,6 +1,7 @@
 import type { DesktopInput } from "@/services/remoteDesktop";
 
 type KeyInput = Extract<DesktopInput, { t: "key" }>;
+type LocksInput = Extract<DesktopInput, { t: "locks" }>;
 
 const keyInput = (code: string, key: string, down: boolean): KeyInput => ({ t: "key", code, key, down });
 
@@ -45,6 +46,23 @@ export class KeyTracker {
     const out = [...this.held].map(([code, key]) => keyInput(code, key, false));
     this.held.clear();
     return out;
+  }
+}
+
+const LOCK_CODES = new Set(["CapsLock", "NumLock", "ScrollLock"]);
+
+export class LockSync {
+  private armed = false;
+
+  arm() {
+    this.armed = true;
+  }
+
+  // A lock key's own event already reports the toggled state, which the key then toggles again remotely.
+  take(e: Pick<MouseEvent, "getModifierState"> & { code?: string }): LocksInput[] {
+    if (!this.armed || LOCK_CODES.has(e.code ?? "")) return [];
+    this.armed = false;
+    return [{ t: "locks", caps: e.getModifierState("CapsLock"), num: e.getModifierState("NumLock"), scroll: e.getModifierState("ScrollLock") }];
   }
 }
 

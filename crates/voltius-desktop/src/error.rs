@@ -10,6 +10,8 @@ pub enum DesktopError {
     Unsupported(String),
     #[error("{reason}")]
     VencryptUnusable { fallback: bool, reason: String },
+    #[error("The remote desktop ended the session: {0}")]
+    Ended(String),
     #[error("The remote desktop did not answer in time")]
     TimedOut,
     #[error("Cancelled")]

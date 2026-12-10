@@ -16,6 +16,7 @@ struct Inner<S> {
     surface: Mutex<S>,
     pacing: Mutex<Pacing>,
     ready: watch::Sender<bool>,
+    visible: watch::Sender<bool>,
     sink: Arc<dyn FrameSink>,
 }
 
@@ -42,6 +43,7 @@ impl<S: Surface> Screen<S> {
                 surface: Mutex::new(surface),
                 pacing: Mutex::default(),
                 ready: watch::Sender::new(true),
+                visible: watch::Sender::new(true),
                 sink,
             }),
         }
@@ -67,7 +69,12 @@ impl<S: Surface> Screen<S> {
     }
 
     pub fn set_visible(&self, visible: bool) {
+        self.inner.visible.send_replace(visible);
         self.pace(|pacing| pacing.hidden = !visible);
+    }
+
+    pub fn visibility(&self) -> watch::Receiver<bool> {
+        self.inner.visible.subscribe()
     }
 
     pub fn event(&self, event: ServerEvent) {
@@ -280,6 +287,16 @@ mod tests {
         assert!(!is_ready(&screen));
         screen.ack();
         assert!(is_ready(&screen));
+    }
+
+    #[test]
+    fn visibility_changes_reach_subscribers() {
+        let (screen, _recorded) = screen(10, 10);
+        let mut visible = screen.visibility();
+        assert!(*visible.borrow_and_update());
+        screen.set_visible(false);
+        assert!(visible.has_changed().unwrap());
+        assert!(!*visible.borrow_and_update());
     }
 
     #[test]

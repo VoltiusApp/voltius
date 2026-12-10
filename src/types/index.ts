@@ -150,7 +150,7 @@ export interface ProxyOverride {
   command?: string;
 }
 
-export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc";
+export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp";
 
 export type DatabaseEngine = "postgres" | "mysql" | "mariadb" | "mssql" | "sqlite";
 export type DatabaseTlsMode = "verify" | "no_verify" | "disable";
@@ -174,6 +174,11 @@ export interface DatabaseSettings {
 }
 
 export interface VncSettings {
+  view_only?: boolean;
+}
+
+export interface RdpSettings {
+  domain?: string;
   view_only?: boolean;
 }
 
@@ -223,6 +228,7 @@ export interface Connection {
   web_secure?: boolean;
   database?: DatabaseSettings;
   vnc?: VncSettings;
+  rdp?: RdpSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -276,6 +282,7 @@ export interface ConnectionFormData {
   web_secure?: boolean;
   database?: DatabaseSettings;
   vnc?: VncSettings;
+  rdp?: RdpSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;

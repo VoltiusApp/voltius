@@ -45,12 +45,13 @@ pub enum ConnectionType {
     Web,
     Database,
     Vnc,
+    Rdp,
     /// A type from a newer version, written back unchanged so a save never turns it into SSH.
     Other(String),
 }
 
 impl ConnectionType {
-    const KNOWN: [Self; 7] = [
+    const KNOWN: [Self; 8] = [
         Self::Ssh,
         Self::Serial,
         Self::Ftp,
@@ -58,6 +59,7 @@ impl ConnectionType {
         Self::Web,
         Self::Database,
         Self::Vnc,
+        Self::Rdp,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -69,6 +71,7 @@ impl ConnectionType {
             Self::Web => "web",
             Self::Database => "database",
             Self::Vnc => "vnc",
+            Self::Rdp => "rdp",
             Self::Other(s) => s,
         }
     }
@@ -95,6 +98,14 @@ impl<'de> Deserialize<'de> for ConnectionType {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct VncSettings {
+    #[serde(default)]
+    pub view_only: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RdpSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
     #[serde(default)]
     pub view_only: bool,
 }
@@ -367,6 +378,8 @@ pub struct Connection {
     pub database: Option<DatabaseSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vnc: Option<VncSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp: Option<RdpSettings>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
@@ -472,6 +485,8 @@ pub struct ConnectionFormData {
     pub database: Option<DatabaseSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vnc: Option<VncSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp: Option<RdpSettings>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -1416,6 +1431,7 @@ mod tests {
             web_secure: false,
             database: None,
             vnc: None,
+            rdp: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
@@ -1645,25 +1661,28 @@ mod tests {
 
     #[test]
     fn migrate_enum_keeps_a_connection_type_from_a_newer_version() {
-        let out = migrate_enums(serde_json::json!({ "connection_type": "rdp" }));
-        assert_eq!(out.get("connection_type").unwrap(), "rdp");
+        let out = migrate_enums(serde_json::json!({ "connection_type": "spice" }));
+        assert_eq!(out.get("connection_type").unwrap(), "spice");
     }
 
     #[test]
     fn newer_connection_type_and_fields_survive_a_load_and_save() {
         let mut json = serde_json::to_value(sample_connection()).unwrap();
-        json["connection_type"] = "rdp".into();
-        json["rdp"] = serde_json::json!({ "domain": "CORP", "width": 1920 });
-        json["clocks"]["rdp"] = "2026-01-03T00:00:00Z".into();
+        json["connection_type"] = "spice".into();
+        json["spice"] = serde_json::json!({ "ticket": "x", "width": 1920 });
+        json["clocks"]["spice"] = "2026-01-03T00:00:00Z".into();
 
         let loaded = load_one(json.clone());
-        assert_eq!(loaded.connection_type, ConnectionType::Other("rdp".into()));
-        assert_eq!(loaded.extra.get("rdp"), json.get("rdp"));
+        assert_eq!(
+            loaded.connection_type,
+            ConnectionType::Other("spice".into())
+        );
+        assert_eq!(loaded.extra.get("spice"), json.get("spice"));
 
         let saved = serde_json::to_value(&loaded).unwrap();
-        assert_eq!(saved["connection_type"], "rdp");
-        assert_eq!(saved["rdp"], json["rdp"]);
-        assert_eq!(saved["clocks"]["rdp"], "2026-01-03T00:00:00Z");
+        assert_eq!(saved["connection_type"], "spice");
+        assert_eq!(saved["spice"], json["spice"]);
+        assert_eq!(saved["clocks"]["spice"], "2026-01-03T00:00:00Z");
     }
 
     #[test]
@@ -1674,18 +1693,50 @@ mod tests {
             let back: ConnectionType = serde_json::from_value(name).unwrap();
             assert_eq!(back, known);
         }
-        let vnc: ConnectionType = serde_json::from_value("vnc".into()).unwrap();
-        assert_eq!(vnc, ConnectionType::Vnc);
+        for (name, known) in [("vnc", ConnectionType::Vnc), ("rdp", ConnectionType::Rdp)] {
+            let parsed: ConnectionType = serde_json::from_value(name.into()).unwrap();
+            assert_eq!(parsed, known);
+        }
     }
 
     #[test]
-    fn saved_vnc_connection_survives_load_and_save() {
+    fn saved_desktop_connections_keep_their_type_and_settings() {
+        let cases = [
+            ("vnc", serde_json::json!({ "view_only": true })),
+            (
+                "rdp",
+                serde_json::json!({ "domain": "CORP", "view_only": true }),
+            ),
+            ("rdp", serde_json::json!({ "view_only": false })),
+        ];
+        for (kind, settings) in cases {
+            let mut json = serde_json::to_value(sample_connection()).unwrap();
+            json["connection_type"] = kind.into();
+            json[kind] = settings.clone();
+            let loaded = load_one(json);
+            assert_eq!(loaded.connection_type.as_str(), kind);
+            assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
+            let saved = serde_json::to_value(&loaded).unwrap();
+            assert_eq!(saved["connection_type"], kind);
+            assert_eq!(saved[kind], settings);
+        }
+    }
+
+    #[test]
+    fn rdp_settings_load_into_their_typed_field() {
         let mut json = serde_json::to_value(sample_connection()).unwrap();
-        json["connection_type"] = "vnc".into();
+        json["connection_type"] = "rdp".into();
+        json["rdp"] = serde_json::json!({ "domain": "CORP" });
         let loaded = load_one(json);
-        assert_eq!(loaded.connection_type, ConnectionType::Vnc);
-        let saved = serde_json::to_value(&loaded).unwrap();
-        assert_eq!(saved["connection_type"], "vnc");
+        assert_eq!(loaded.connection_type, ConnectionType::Rdp);
+        assert_eq!(
+            loaded.rdp,
+            Some(RdpSettings {
+                domain: Some("CORP".into()),
+                view_only: false
+            })
+        );
+        assert_eq!(loaded.vnc, None);
     }
 
     #[test]

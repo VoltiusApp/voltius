@@ -53,6 +53,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     webdav_url: c.webdav_url,
     database: c.database,
     vnc: c.vnc,
+    rdp: c.rdp,
     notes: c.notes,
     port_knock: c.port_knock,
     netbird: c.netbird,

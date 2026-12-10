@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DesktopInput } from "@/services/remoteDesktop";
-import { CTRL_ALT_DEL, InputBatcher, KeyTracker, SUPER_TAP, WheelAccumulator, rfbButtons, toRemotePoint } from "./input";
+import { CTRL_ALT_DEL, InputBatcher, KeyTracker, LockSync, SUPER_TAP, WheelAccumulator, rfbButtons, toRemotePoint } from "./input";
 
 const key = (code: string, k: string, down: boolean): DesktopInput => ({ t: "key", code, key: k, down });
 
@@ -60,6 +60,30 @@ describe("KeyTracker", () => {
     keys.down("KeyC", "c");
     expect(keys.up("MetaLeft", "Meta")).toEqual([key("KeyC", "c", false), key("MetaLeft", "Meta", false)]);
     expect(keys.releaseAll()).toEqual([key("ShiftLeft", "Shift", false)]);
+  });
+});
+
+describe("LockSync", () => {
+  const event = (on: string[], code?: string) => ({ code, getModifierState: (k: string) => on.includes(k) });
+
+  it("sends nothing before the view gains focus", () => {
+    expect(new LockSync().take(event(["CapsLock"]))).toEqual([]);
+  });
+
+  it("sends the lock states once per focus, from the first event after it", () => {
+    const locks = new LockSync();
+    locks.arm();
+    expect(locks.take(event(["CapsLock", "ScrollLock"], "KeyA"))).toEqual([{ t: "locks", caps: true, num: false, scroll: true }]);
+    expect(locks.take(event(["NumLock"], "KeyB"))).toEqual([]);
+    locks.arm();
+    expect(locks.take(event(["NumLock"]))).toEqual([{ t: "locks", caps: false, num: true, scroll: false }]);
+  });
+
+  it("waits past a lock key's own event, which reports the state it is toggling to", () => {
+    const locks = new LockSync();
+    locks.arm();
+    expect(locks.take(event(["CapsLock"], "CapsLock"))).toEqual([]);
+    expect(locks.take(event([], "KeyA"))).toEqual([{ t: "locks", caps: false, num: false, scroll: false }]);
   });
 });
 

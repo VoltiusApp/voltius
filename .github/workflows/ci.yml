@@ -92,6 +92,28 @@ jobs:
           done
           cargo test -p voltius --lib -- "${filters[@]}"
 
+      - name: Live RDP with NLA against this Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ts = 'HKLM:\System\CurrentControlSet\Control\Terminal Server'
+          Set-ItemProperty -Path $ts -Name fDenyTSConnections -Value 0
+          Set-Service -Name TermService -StartupType Manual
+          Set-ItemProperty -Path "$ts\WinStations\RDP-Tcp" -Name UserAuthentication -Value 1
+          Set-ItemProperty -Path "$ts\WinStations\RDP-Tcp" -Name SecurityLayer -Value 2
+          Restart-Service -Name TermService -Force
+          Start-Sleep -Seconds 5
+          $pw = 'Vt1!' + [guid]::NewGuid().ToString('N')
+          Write-Output "::add-mask::$pw"
+          New-LocalUser -Name voltius -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          Add-LocalGroupMember -Group 'Remote Desktop Users' -Member voltius
+          Add-LocalGroupMember -Group 'Administrators' -Member voltius
+          $env:VOLTIUS_RDP_TEST_ADDR = '127.0.0.1:3389'
+          $env:VOLTIUS_RDP_TEST_USER = 'voltius'
+          $env:VOLTIUS_RDP_TEST_PASSWORD = $pw
+          $env:VOLTIUS_RDP_TEST_SECURITY = 'nla'
+          cargo test -p voltius --lib remote_desktop::live::live_rdp_server -- --ignored --nocapture
+
   # cfg(target_os = "android"/"ios") code and mobile-only dependency breaks otherwise
   # only surface in the release's store builds.
   mobile-check:
@@ -240,15 +262,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Start TigerVNC
+      - name: Start TigerVNC and xrdp
         run: |
           docker build -q -t voltius-vnc -f tests/remote-desktop/vnc.Dockerfile tests/remote-desktop
+          docker build -q -t voltius-rdp -f tests/remote-desktop/rdp.Dockerfile tests/remote-desktop
           VNC_PASSWORD=$(openssl rand -hex 4)
+          RDP_PASSWORD=$(openssl rand -hex 12)
           echo "::add-mask::$VNC_PASSWORD"
+          echo "::add-mask::$RDP_PASSWORD"
           echo "VOLTIUS_VNC_TEST_PASSWORD=$VNC_PASSWORD" >> "$GITHUB_ENV"
+          echo "VOLTIUS_RDP_TEST_PASSWORD=$RDP_PASSWORD" >> "$GITHUB_ENV"
           docker run -d --name vnc -e VNC_PASSWORD="$VNC_PASSWORD" -p 5900:5900 voltius-vnc
           docker run -d --name vnc-tls -e VNC_PASSWORD="$VNC_PASSWORD" -e VNC_SECURITY=X509Vnc -p 5901:5900 voltius-vnc
-          for port in 5900 5901; do
+          docker run -d --name rdp -e RDP_PASSWORD="$RDP_PASSWORD" -p 3389:3389 --shm-size=256m voltius-rdp
+          for port in 5900 5901 3389; do
             for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null && break; sleep 1; done
           done
           sleep 3
@@ -264,17 +291,23 @@ jobs:
       # The Tauri build script only needs `dist/` to exist; these tests load no frontend.
       - run: mkdir -p dist
 
-      - name: Live VNC over VeNCrypt X509Vnc (pinned self-signed certificate)
+      - name: Live VeNCrypt X509Vnc and RDP over TLS with the app's certificate pinning
         env:
           VOLTIUS_VNC_TLS_ADDR: 127.0.0.1:5901
           VOLTIUS_VNC_TLS_CERT: ${{ runner.temp }}/vnc-cert.der
-        run: cargo test -p voltius --lib remote_desktop::vencrypt -- --ignored --nocapture
+          VOLTIUS_RDP_TEST_ADDR: 127.0.0.1:3389
+          VOLTIUS_RDP_TEST_USER: voltius
+          VOLTIUS_RDP_TEST_SECURITY: tls
+          VOLTIUS_RDP_TEST_CLIPBOARD: '1'
+        run: cargo test -p voltius --lib remote_desktop::live -- --ignored --nocapture --test-threads=1
 
       - name: Server logs
         if: failure()
         run: |
           docker logs vnc 2>&1 | tail -n 40
           docker logs vnc-tls 2>&1 | tail -n 40
+          docker logs rdp 2>&1 | tail -n 40
+          docker exec rdp sh -c 'tail -n 60 /var/log/xrdp.log /var/log/xrdp-sesman.log' || true
 
   # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
   # SSH dependency bump that breaks interop fails here instead of in users' hands.
