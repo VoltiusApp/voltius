@@ -169,7 +169,7 @@ impl Rdp {
         );
         let (stream, leftover) = framed.into_inner();
         if !leftover.is_empty() {
-            return Err(protocol("the server sent data before the TLS handshake"));
+            return Err(protocol("the server sent data before the TLS handshake").into());
         }
         let secured = login.tls.upgrade(stream).await?;
         let mut kerberos_config = None;
