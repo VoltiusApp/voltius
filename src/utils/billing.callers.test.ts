@@ -4,6 +4,7 @@ import { test, expect } from "vitest";
 // anyone without a subscription. Six upgrade CTAs once pointed there instead of
 // at checkout; this keeps the caller set to surfaces a subscriber reaches.
 const ALLOWED = [
+  "/src/services/billingCheckout.ts",
   "/src/components/mobile/screens/MobileAccountPage.tsx",
   "/src/components/settings/sections/AccountSection.tsx",
   "/src/components/promos/PlanEndedModal.tsx",

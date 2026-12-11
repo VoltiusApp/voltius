@@ -9,7 +9,11 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (k: string, o?: { used?: number }) => (k.endsWith("errorSeatsBelowMembers") ? `${k}:${o?.used}` : k),
+  }),
+}));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/stores/subscriptionStore", () => ({
   useSubscriptionStore: Object.assign(
@@ -106,6 +110,23 @@ test("404 → errorNoSubscription", async () => {
 test("other non-ok → errorUpdateSeats", async () => {
   connected();
   h.appFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+  render(<BuySeatsModal {...props} />);
+  fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
+  expect(await screen.findByText("settings.account.buySeats.errorUpdateSeats")).toBeTruthy();
+});
+
+test("422 SEATS_BELOW_MEMBERS → errorSeatsBelowMembers with the server's member count", async () => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: false, status: 422, json: async () => ({ error: "SEATS_BELOW_MEMBERS", used: 5 }) });
+  render(<BuySeatsModal {...props} />);
+  fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
+  expect(await screen.findByText("settings.account.buySeats.errorSeatsBelowMembers:5")).toBeTruthy();
+  expect(props.onSuccess).not.toHaveBeenCalled();
+});
+
+test("422 with another code keeps the generic errorUpdateSeats", async () => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: false, status: 422, json: async () => ({ error: "OTHER" }) });
   render(<BuySeatsModal {...props} />);
   fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
   expect(await screen.findByText("settings.account.buySeats.errorUpdateSeats")).toBeTruthy();
