@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use ironrdp_connector::credssp::KerberosConfig;
+use ironrdp_connector::sspi::kerberos::client::principal::get_client_principal_realm;
 use ironrdp_connector::sspi::{self, generator::NetworkRequest, NetworkProtocol};
 use ironrdp_connector::{custom_err, general_err, ConnectorResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -15,29 +16,29 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_CANDIDATES: usize = 3;
 const MAX_REPLY: u32 = 1 << 20;
 
-/// Opens a TCP stream to a KDC the same way the desktop itself was reached.
-pub trait KdcRoute: Send + Sync {
-    fn dial<'a>(
+/// Reaches the desktop again, or its KDC, the way the desktop was first reached.
+pub trait Route: Send + Sync {
+    fn kdc<'a>(
         &'a self,
         host: &'a str,
         port: u16,
     ) -> BoxFuture<'a, Result<Box<dyn AsyncStream>, DesktopError>>;
+    fn again(&self) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>>;
 }
 
 pub struct Kerberos<'a> {
     /// `host[:port]`; found from the realm when empty.
     pub kdc: Option<String>,
-    pub route: &'a dyn KdcRoute,
+    pub route: &'a dyn Route,
 }
 
 pub(super) fn realm(username: &str, domain: Option<&str>) -> Option<String> {
-    domain
-        .filter(|d| !d.trim().is_empty())
-        .or_else(|| username.split_once('\\').map(|(d, _)| d))
-        .or_else(|| username.rsplit_once('@').map(|(_, d)| d))
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-        .map(str::to_owned)
+    let domain = domain.map(str::trim).filter(|d| !d.is_empty());
+    let (user, domain) = match (domain, username.split_once('\\')) {
+        (None, Some((domain, user))) => (user, domain),
+        _ => (username, domain.unwrap_or_default()),
+    };
+    Some(get_client_principal_realm(user, domain)).filter(|r| !r.is_empty() && r != ".")
 }
 
 pub(super) fn address(kdc: &str) -> Result<(String, u16), DesktopError> {
@@ -112,7 +113,7 @@ pub(super) async fn locate(
         (None, None) => return Ok(None),
     };
     for (host, port) in candidates {
-        let probe = tokio::time::timeout(PROBE_TIMEOUT, kerberos.route.dial(&host, port)).await;
+        let probe = tokio::time::timeout(PROBE_TIMEOUT, kerberos.route.kdc(&host, port)).await;
         if matches!(probe, Ok(Ok(_))) {
             return KerberosConfig::new_with_kdc_url(
                 Some(url(&host, port)),
@@ -130,23 +131,32 @@ pub(super) async fn locate(
     }
 }
 
-pub(super) struct Client<'a>(pub(super) Option<&'a dyn KdcRoute>);
+pub(super) struct Client<'a>(pub(super) Option<&'a dyn Route>);
 
 impl ironrdp_tokio::NetworkClient for Client<'_> {
     async fn send(&mut self, request: &NetworkRequest) -> ConnectorResult<Vec<u8>> {
         let Some(route) = self.0 else {
             return Err(general_err!("Kerberos is not set up for this host"));
         };
-        if request.protocol != NetworkProtocol::Tcp {
-            return Err(general_err!("only TCP KDC requests are supported"));
-        }
+        // UDP requests (from a referral's SRV records) go over TCP, which needs the length prefix.
+        let framed;
+        let data = match request.protocol {
+            NetworkProtocol::Tcp => &request.data,
+            NetworkProtocol::Udp => {
+                let len =
+                    u32::try_from(request.data.len()).map_err(|e| custom_err!("KDC request", e))?;
+                framed = [&len.to_be_bytes()[..], &request.data].concat();
+                &framed
+            }
+            _ => return Err(general_err!("KDC proxies are not supported")),
+        };
         let host = request
             .url
             .host_str()
             .unwrap_or_default()
             .trim_matches(['[', ']']);
         let port = request.url.port().unwrap_or(KDC_PORT);
-        exchange(route, host, port, &request.data)
+        exchange(route, host, port, data)
             .await
             .map_err(|e| custom_err!("KDC request", e))
     }
@@ -154,13 +164,14 @@ impl ironrdp_tokio::NetworkClient for Client<'_> {
 
 /// `request` carries its own length prefix; the reply keeps the KDC's, as sspi expects.
 pub(super) async fn exchange(
-    route: &dyn KdcRoute,
+    route: &dyn Route,
     host: &str,
     port: u16,
     request: &[u8],
 ) -> Result<Vec<u8>, DesktopError> {
-    let mut stream = route.dial(host, port).await?;
+    let mut stream = route.kdc(host, port).await?;
     stream.write_all(request).await?;
+    stream.flush().await?;
     let len = stream.read_u32().await?;
     if len > MAX_REPLY {
         return Err(protocol("the KDC reply is too large"));
@@ -190,8 +201,12 @@ mod tests {
         }
     }
 
-    impl KdcRoute for Fake {
-        fn dial<'a>(
+    impl Route for Fake {
+        fn again(&self) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>> {
+            Box::pin(async { Err(DesktopError::Cancelled) })
+        }
+
+        fn kdc<'a>(
             &'a self,
             host: &'a str,
             _: u16,
@@ -231,14 +246,15 @@ mod tests {
     fn the_realm_comes_from_the_domain_then_the_username() {
         assert_eq!(
             realm("alice", Some("corp.example.com")).as_deref(),
-            Some("corp.example.com")
+            Some("CORP.EXAMPLE.COM")
         );
         assert_eq!(realm("CORP\\alice", Some(" ")).as_deref(), Some("CORP"));
         assert_eq!(
             realm("alice@corp.example.com", None).as_deref(),
-            Some("corp.example.com")
+            Some("CORP.EXAMPLE.COM")
         );
         assert_eq!(realm("alice", None), None);
+        assert_eq!(realm(".\\alice", None), None);
     }
 
     #[test]
@@ -267,8 +283,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_found_kdc_is_used_only_when_it_answers() {
-        std::env::set_var("SSPI_KDC_URL_kerberos-test.invalid", "tcp://dc1.corp:88");
-        let realm = || Some("kerberos-test.invalid".to_owned());
+        std::env::set_var("SSPI_KDC_URL_KERBEROS-TEST.INVALID", "tcp://dc1.corp:88");
+        let realm = || Some("KERBEROS-TEST.INVALID".to_owned());
         let up = fake(&["dc1.corp"]);
         let found = locate(&kerberos(None, &up), "desk.corp", realm()).await;
         assert_eq!(kdc_of(found.unwrap()), ("dc1.corp".to_owned(), Some(88)));
@@ -293,16 +309,33 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_kdc_exchange_sends_the_framed_request_and_keeps_the_reply_frame() {
-        let (route, mut kdc) = serving();
-        let serve = async {
-            let mut request = [0; 7];
-            kdc.read_exact(&mut request).await.unwrap();
-            assert_eq!(request, [0, 0, 0, 3, 1, 2, 3]);
-            kdc.write_all(&[0, 0, 0, 2, 9, 8]).await.unwrap();
-        };
-        let (reply, ()) = tokio::join!(exchange(&route, "dc1", 88, &[0, 0, 0, 3, 1, 2, 3]), serve);
-        assert_eq!(reply.unwrap(), [0, 0, 0, 2, 9, 8]);
+    async fn kdc_requests_go_over_tcp_with_one_length_prefix_and_keep_the_reply_frame() {
+        let requests = [
+            (
+                NetworkProtocol::Tcp,
+                "tcp://dc1:88",
+                vec![0, 0, 0, 3, 1, 2, 3],
+            ),
+            (NetworkProtocol::Udp, "udp://dc1:88", vec![1, 2, 3]),
+        ];
+        for (protocol, url, data) in requests {
+            let (route, mut kdc) = serving();
+            let serve = async {
+                let mut request = [0; 7];
+                kdc.read_exact(&mut request).await.unwrap();
+                assert_eq!(request, [0, 0, 0, 3, 1, 2, 3]);
+                kdc.write_all(&[0, 0, 0, 2, 9, 8]).await.unwrap();
+            };
+            let request = NetworkRequest {
+                protocol,
+                url: url.parse().unwrap(),
+                data,
+            };
+            let mut client = Client(Some(&route));
+            let sent = ironrdp_tokio::NetworkClient::send(&mut client, &request);
+            let (reply, ()) = tokio::join!(sent, serve);
+            assert_eq!(reply.unwrap(), [0, 0, 0, 2, 9, 8], "{protocol:?}");
+        }
     }
 
     #[tokio::test]

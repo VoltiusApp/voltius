@@ -14,7 +14,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
-use voltius_desktop::rdp::{Image, KdcRoute, Kerberos, Login, Rdp};
+use voltius_desktop::rdp::{Image, Kerberos, Login, Rdp, Route};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
@@ -207,25 +207,47 @@ impl Refusal {
     }
 }
 
-struct KdcVia<'a> {
+struct Via<'a> {
     redial: &'a target::Redial,
+    server: &'static str,
+    host: &'a str,
+    port: u16,
     user: &'a str,
 }
 
-impl KdcRoute for KdcVia<'_> {
-    fn dial<'a>(
+impl Via<'_> {
+    async fn redial(&self) -> Result<Box<dyn AsyncStream>, AppError> {
+        let (stream, _) = self
+            .redial
+            .dial(self.server, self.host, self.port, self.user)
+            .await?
+            .ok_or_else(|| unreached(self.server))?;
+        Ok(Box::new(stream))
+    }
+}
+
+fn unreached(server: &str) -> AppError {
+    AppError::from(format!("The {server} was not reached"))
+}
+
+fn io(e: AppError) -> DesktopError {
+    DesktopError::Io(std::io::Error::other(e.to_string()))
+}
+
+impl Route for Via<'_> {
+    fn kdc<'a>(
         &'a self,
         host: &'a str,
         port: u16,
     ) -> BoxFuture<'a, Result<Box<dyn AsyncStream>, DesktopError>> {
         Box::pin(async move {
-            let stream = self
-                .redial
-                .dial_beside("KDC", host, port, self.user)
-                .await
-                .map_err(|e| DesktopError::Io(std::io::Error::other(e.to_string())))?;
-            Ok(Box::new(stream) as Box<dyn AsyncStream>)
+            let stream = self.redial.dial_beside("KDC", host, port, self.user).await;
+            Ok(Box::new(stream.map_err(io)?) as Box<dyn AsyncStream>)
         })
+    }
+
+    fn again(&self) -> BoxFuture<'_, Result<Box<dyn AsyncStream>, DesktopError>> {
+        Box::pin(async move { self.redial().await.map_err(io) })
     }
 }
 
@@ -285,7 +307,6 @@ async fn connect(
         kdc,
     } = options;
     let server = protocol.server();
-    let unreached = || AppError::from(format!("The {server} was not reached"));
     let user = username.clone().unwrap_or_default();
     let to = Target {
         label: server,
@@ -296,7 +317,14 @@ async fn connect(
     };
     let (stream, redial, hops) =
         target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
-    let stream: Box<dyn AsyncStream> = Box::new(stream.ok_or_else(unreached)?);
+    let stream: Box<dyn AsyncStream> = Box::new(stream.ok_or_else(|| unreached(server))?);
+    let via = Via {
+        redial: &redial,
+        server,
+        host: &host,
+        port,
+        user: &user,
+    };
     step(SshStep::Authenticating, format!("{host}:{port}"));
     let refusal = Refusal::default();
     let prompt = AskPassword {
@@ -321,29 +349,18 @@ async fn connect(
                 tls: Some(&tls),
                 require_tls: pinned::pinned(&known_hosts, &host, port).await,
             };
-            let again = async {
-                let (stream, _) = redial
-                    .dial(server, &host, port, &user)
-                    .await?
-                    .ok_or_else(unreached)?;
-                Ok::<_, AppError>(Box::new(stream) as Box<dyn AsyncStream>)
-            };
             let (vnc, framebuffer, info) =
-                vencrypt::negotiate(stream, auth, &refusal, again).await?;
+                vencrypt::negotiate(stream, auth, &refusal, via.redial()).await?;
             (Session::Vnc(vnc, framebuffer), info)
         }
         DesktopProtocol::Rdp => {
-            let route = KdcVia {
-                redial: &redial,
-                user: &user,
-            };
             let login = Login {
                 username,
                 password,
                 domain,
                 prompt: &prompt,
                 tls: &tls,
-                kerberos: Some(Kerberos { kdc, route: &route }),
+                kerberos: Some(Kerberos { kdc, route: &via }),
             };
             let (rdp, image, info) =
                 Rdp::connect(stream, &host, login, RDP_SIZE, HANDSHAKE_TIMEOUT)

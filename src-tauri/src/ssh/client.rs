@@ -1166,10 +1166,19 @@ pub(crate) async fn knock_and_dial(
             .await
             .map_err(HopError::Knock)?;
     }
-    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
-    proxy::dial(proxy.as_ref(), host, port)
+    dial_through(route, host, port, user)
         .await
         .map_err(|e| after_knock(route, HopError::Proxy(e)))
+}
+
+pub(crate) async fn dial_through(
+    route: &HopRoute,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<proxy::Dialed, proxy::ProxyError> {
+    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
+    proxy::dial(proxy.as_ref(), host, port).await
 }
 
 pub(crate) fn hop_detail(host: &str, port: u16, suffix: &str, via: Option<&str>) -> String {

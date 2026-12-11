@@ -43,7 +43,7 @@ use ironrdp_session::{
 };
 use ironrdp_tokio::bytes::BytesMut;
 use ironrdp_tokio::{FramedWrite as _, MovableTokioFramed};
-pub use kerberos::{KdcRoute, Kerberos};
+pub use kerberos::{Kerberos, Route};
 use std::fmt::Display;
 use std::mem;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -95,6 +95,25 @@ pub struct Rdp {
 
 const CLIENT_NAME: &str = "Voltius";
 
+enum Failed {
+    Kerberos(DesktopError),
+    Other(DesktopError),
+}
+
+impl From<DesktopError> for Failed {
+    fn from(e: DesktopError) -> Self {
+        Self::Other(e)
+    }
+}
+
+impl From<Failed> for DesktopError {
+    fn from(failed: Failed) -> Self {
+        match failed {
+            Failed::Kerberos(e) | Failed::Other(e) => e,
+        }
+    }
+}
+
 impl Rdp {
     pub async fn connect(
         stream: Box<dyn AsyncStream>,
@@ -103,10 +122,35 @@ impl Rdp {
         size: (u16, u16),
         timeout: Duration,
     ) -> Result<(Self, Image, ConnectInfo), DesktopError> {
+        let mut known = login.password.clone();
+        let failed =
+            match Self::attempt(stream, server, &login, &mut known, true, size, timeout).await {
+                Err(Failed::Kerberos(e)) => e,
+                done => return done.map_err(DesktopError::from),
+            };
+        let Some(kerberos) = &login.kerberos else {
+            return Err(failed);
+        };
+        // Like mstsc: a Kerberos failure (unknown SPN, clock skew, ...) falls back to NTLM.
+        let stream = kerberos.route.again().await?;
+        Self::attempt(stream, server, &login, &mut known, false, size, timeout)
+            .await
+            .map_err(DesktopError::from)
+    }
+
+    async fn attempt(
+        stream: Box<dyn AsyncStream>,
+        server: &str,
+        login: &Login<'_>,
+        known: &mut Option<String>,
+        try_kerberos: bool,
+        size: (u16, u16),
+        timeout: Duration,
+    ) -> Result<(Self, Image, ConnectInfo), Failed> {
         let (clipboard, backend) = Clipboard::new();
         let display = DisplayControlClient::new(|_| Ok(Vec::new()));
         let mut connector = ClientConnector::new(
-            config(&login, size)?,
+            config(login, size)?,
             SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
         )
         .with_static_channel(CliprdrClient::new(Box::new(backend)))
@@ -132,10 +176,12 @@ impl Rdp {
         if nla {
             let username = login
                 .username
+                .clone()
                 .filter(|u| !u.is_empty())
                 .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
-            let password = password(login.password, login.prompt).await?;
-            if let Some(k) = &login.kerberos {
+            let password = password(known.take(), login.prompt).await?;
+            *known = Some(password.clone());
+            if let Some(k) = login.kerberos.as_ref().filter(|_| try_kerberos) {
                 let realm = kerberos::realm(&username, login.domain.as_deref());
                 kerberos_config = kerberos::locate(k, server, realm).await?;
             }
@@ -146,6 +192,7 @@ impl Rdp {
         let upgraded = ironrdp_tokio::mark_as_upgraded(begun, &mut connector);
         let mut framed = Framed::new(secured.stream);
         let mut kdc = kerberos::Client(login.kerberos.as_ref().map(|k| k.route));
+        let kerberos_used = kerberos_config.is_some();
         let connected = bounded(timeout, async {
             let finalize: BoxFuture<'_, _> = Box::pin(ironrdp_tokio::connect_finalize(
                 upgraded,
@@ -161,7 +208,12 @@ impl Rdp {
                 .and_then(ConnectionOutcome::into_connected)
                 .map_err(refused)
         })
-        .await?;
+        .await
+        .map_err(|e| match e {
+            DesktopError::Cancelled => Failed::Other(e),
+            e if kerberos_used => Failed::Kerberos(e),
+            e => Failed::Other(e),
+        })?;
         let stage = ActiveStageBuilder {
             static_channels: connected.static_channels,
             user_channel_id: connected.user_channel_id,
