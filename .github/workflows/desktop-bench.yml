@@ -11,10 +11,13 @@ on:
       - Cargo.lock
   workflow_dispatch:
 
-# A release build without LTO: debug decoders cost several times the CPU users see.
+# Release optimizations in the dev profile, which needs no built plugins: debug decoders cost
+# several times the CPU users see.
 env:
-  CARGO_PROFILE_RELEASE_LTO: 'false'
-  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+  CARGO_PROFILE_DEV_OPT_LEVEL: '3'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'false'
+  CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'false'
 
 jobs:
   linux:
@@ -37,7 +40,7 @@ jobs:
           VOLTIUS_RDP_TEST_USER: voltius
           VOLTIUS_BENCH_SERVER: xterm
           VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
-        run: cargo test --release -p voltius --lib remote_desktop::live::bench_ -- --ignored --nocapture --test-threads=1
+        run: cargo test -p voltius --lib remote_desktop::live::bench_ -- --ignored --nocapture --test-threads=1
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -72,7 +75,7 @@ jobs:
         env:
           VOLTIUS_BENCH_SERVER: windows
           VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
-        run: cargo test --release -p voltius --lib remote_desktop::live::bench_rdp_server -- --ignored --nocapture
+        run: cargo test -p voltius --lib remote_desktop::live::bench_rdp_server -- --ignored --nocapture
 
       - uses: actions/upload-artifact@v7
         if: always()
