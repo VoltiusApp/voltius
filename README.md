@@ -3,7 +3,7 @@
   <br/>
   <h1>Voltius</h1>
   
-  <p><strong>A local-first SSH/SFTP/Serial client with E2EE sync, plugins, and no account required — a modern alternative to Termius.</strong></p>
+  <p><strong>A local-first SSH/SFTP/RDP/VNC client with E2EE sync, plugins, and no account required — a modern alternative to Termius.</strong></p>
   
   <p>
     <a href="https://github.com/VoltiusApp/voltius/releases/latest"><img src="https://img.shields.io/github/v/release/VoltiusApp/voltius?label=release&color=3b82f6" alt="Latest release" /></a>
@@ -33,6 +33,9 @@ No account required. Everything below is free, forever.
 - **Local terminal & serial console** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
 - **Containers & monitoring** — Docker and Podman containers, Kubernetes pods, Proxmox LXC, live CPU/memory/disk stats, a process manager.
 
+**Remote desktops**
+- **RDP & VNC** — Native, no guacd or FreeRDP: tabs and splits, jump hosts and proxies, certificates pinned on first use, NLA and Kerberos, VeNCrypt and Apple Remote Desktop sign-in, text clipboard, resize to the pane. Touch gestures and a special-keys row on phones.
+
 **Files & databases**
 - **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers, saved pairs of hosts and folders that reopen both sides in one click. [More →](https://voltius.app/blog/sftp-tar-acceleration)
 - **My Devices** — Move files between your own devices over LAN or Tailscale (free account).
@@ -41,7 +44,7 @@ No account required. Everything below is free, forever.
 **Sync & data**
 - **Local network sync** — Device to device, end-to-end encrypted, over LAN or Tailscale/VPN. No server.
 - **Gist, Cloudflare & S3 sync** — End-to-end encrypted, through storage you own.
-- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC or CSV; export as open JSON.
+- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files or CSV; export as open JSON.
 
 **Security & automation**
 - **Encrypted vault, 2FA & app lock** — Authenticator app and passkeys; biometric lock on desktop and Android.
@@ -186,7 +189,7 @@ on macOS and Windows after installation.
 | **RAM, 3 SSH tabs**¹ | ~310MB | Needs an account | ~300MB | ~1,850MB | ~485MB |
 | **Installed Size**² | ~45MB | ~560MB | ~85MB | ~610MB | ~480MB |
 | **Sync** | Local network + Gist + Cloudflare + S3 (Free) / Voltius Cloud (Pro) | 🟡 Only Pro | 🟡 Via Turso (own account) | ✅ Through your self-hosted server | 🟡 Tabby Web server (E2EE opt-in) or community plugins |
-| **Import/Export** | ✅ Import from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, `~/.ssh/config` (optional two-way sync), CSV; JSON/CSV Export | 🟡 Import from `~/.ssh/config`, CSV, PuTTY, MobaXterm, SecureCRT; no export | 🟡 `~/.ssh/config` import; own encrypted backup | 🟡 `~/.ssh/config` + JSON import; JSON export | 🟡 `~/.ssh/config` import only |
+| **Import/Export** | ✅ Import from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files, `~/.ssh/config` (optional two-way sync), CSV; JSON/CSV Export | 🟡 Import from `~/.ssh/config`, CSV, PuTTY, MobaXterm, SecureCRT; no export | 🟡 `~/.ssh/config` import; own encrypted backup | 🟡 `~/.ssh/config` + JSON import; JSON export | 🟡 `~/.ssh/config` import only |
 | **Security** | **End-to-End Encrypted** | Proprietary E2EE | **End-to-End Encrypted** | Encrypted at rest, server holds the key | Local; optional encrypted vault |
 | **Persistent sessions** | ✅ uses tmux/screen, default behavior | 🟡 (via Mosh, must be installed on the host; not built-in) | ❌ | ✅ Kept on the server, optional tmux | 🟡 (community plugin) |
 | **Cross-device live resume** | ✅ Seamless pickup | ❌ | ❌ | ✅ Sessions run on the server | ❌ |
@@ -215,6 +218,7 @@ on macOS and Windows after installation.
 | **Proxmox LXC Integration** | ✅ | ❌ | ❌ | ✅ | ❌ |
 | **System Monitoring** | ✅ | ? | ✅ | ✅ | 🟡 (community plugin) |
 | **Jump Hosts** | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Remote desktop (RDP / VNC)** | ✅ Native, desktop and mobile | ❌ | ✅ | ✅ Plugin, in the browser | ❌ |
 | **Audit logs** | ✅ | 🟡 Teams plan | ❌ | ✅ | ❌ |
 | **Custom Themes** | ✅ | ? | ✅ | ✅ | ✅ |
 | **Keyword highlighting** | ✅ Editable rules | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
@@ -230,7 +234,7 @@ on macOS and Windows after installation.
 | **Resumable transfers** | ✅ SFTP, FTP, WebDAV, Docker | ? | ❌ | 🟡 Host↔host only | ❌ |
 | **Serial Console** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Local-first** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Languages** | 9 | English only | 9 | 42 | 24 |
+| **Languages** | 10 | English only | 9 | 42 | 24 |
 | **OS Detection** | ✅ | ✅ | ✅ | 🟡 Text only, in metrics | ❌ |
 
 </details>

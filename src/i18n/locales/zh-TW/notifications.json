@@ -1,0 +1,148 @@
+{
+  "notifications": {
+    "bell": {
+      "title": "通知",
+      "clearHistory": "清除歷史紀錄",
+      "noNotifications": "沒有通知",
+      "emptyHint": "所有通知皆已檢視",
+      "newSection": "最新",
+      "earlierSection": "較早"
+    },
+    "emailVerification": {
+      "banner": {
+        "message": "請驗證您的電子郵件以解鎖雲端功能。我們已將連結寄送至 {{email}}。",
+        "yourEmail": "您的電子郵件",
+        "resend": "重新寄送郵件",
+        "resending": "寄送中……",
+        "verified": "我已驗證",
+        "checking": "檢查中……",
+        "dismissAriaLabel": "關閉電子郵件驗證橫幅",
+        "undeliverable": "無法將郵件寄達 {{email}}。請檢查位址；若有誤，請加以變更。",
+        "changeEmail": "變更電子郵件"
+      },
+      "modal": {
+        "title": "請先驗證您的電子郵件",
+        "body": "升級雲端方案需要先驗證電子郵件位址。請檢查收件匣中的驗證連結，或重新寄送一封。",
+        "resend": "重新寄送郵件",
+        "resending": "寄送中……"
+      },
+      "toast": {
+        "sent": "已寄送驗證郵件。",
+        "sendFailed": "無法重新寄送驗證郵件。",
+        "refreshFailed": "無法重新整理工作階段。",
+        "verified": "電子郵件已完成驗證。",
+        "verifiedPending": "尚未完成驗證。請開啟郵件中的連結後再試一次。",
+        "verifiedOther": "已驗證 {{email}} 的電子郵件。",
+        "verifiedSwitch": "切換",
+        "verifiedUnknown": "電子郵件已完成驗證。請登入以繼續。",
+        "undeliverable": "寄往此位址的郵件遭到退信，因此無法寄送連結。請至「設定 → 帳號」變更您的電子郵件。"
+      }
+    },
+    "progressToast": {
+      "timedOut": "操作逾時"
+    },
+    "seededPluginsFailed": {
+      "message": "內建外掛程式載入失敗，應用程式目前已停用這些外掛程式繼續執行。這是程式錯誤，請協助回報。",
+      "action": "診斷資訊"
+    },
+    "inbox": {
+      "someone": "某位使用者",
+      "invite": {
+        "message": "{{inviter}} 邀請您加入 {{team}}",
+        "accept": "接受",
+        "decline": "婉拒"
+      },
+      "session": {
+        "message": "團隊成員共用了 {{name}}",
+        "join": "加入",
+        "joined": "已加入"
+      },
+      "sessionInvite": {
+        "message": "{{inviter}} 邀請您加入 {{name}}"
+      },
+      "sessionKnock": {
+        "message": "{{inviter}} 想要共用終端機",
+        "join": "加入",
+        "decline": "婉拒",
+        "blockPermanently": "永久封鎖"
+      },
+      "control": {
+        "request": "{{requester}} 正在請求控制權",
+        "grant": "核准",
+        "deny": "拒絕",
+        "granted": "您已取得控制權"
+      },
+      "awaitingKey": {
+        "message": "正在等待 {{team}} 的擁有者授與保險庫存取權限"
+      },
+      "membershipEnded": {
+        "message": "您已從 {{team}} 中移除。其主機、金鑰與指令片段已從此裝置刪除，您曾在此使用過的憑證應予以輪替。",
+        "review": "檢視憑證"
+      },
+      "secretsNotWiped": {
+        "message": "部分 {{team}} 的憑證無法從此裝置移除。在清除成功前，這些資料仍可在此讀取。",
+        "retry": "立即移除"
+      },
+      "sshConfigMigrated": {
+        "message": "您的 ~/.ssh/config 主機已不再自動同步。這些主機現在歸您管理，您的變更會保留下來。",
+        "turnOnSync": "開啟持續同步",
+        "dismiss": "確定"
+      },
+      "enroll": {
+        "invite": "您的組織在 Voltius 上使用 {{team}}",
+        "signIn": "登入",
+        "pending": {
+          "approval": "正在等待 {{team}} 的管理員核准您的請求",
+          "email_unverified": "請驗證您的電子郵件以加入 {{team}}",
+          "seat_limit": "{{team}} 目前沒有空餘席次，已通知管理員。"
+        },
+        "declined": "{{team}} 婉拒了您的請求",
+        "askAgain": "再次請求",
+        "joined": "您已加入 {{team}}"
+      }
+    },
+    "sshConfigOffer": {
+      "message_other": "在 ~/.ssh/config 中找到 {{count}} 部主機。要匯入至 Voltius 嗎？匯入後仍可自由編輯。",
+      "import": "匯入……",
+      "skip": "不匯入"
+    },
+    "sshConfigSync": {
+      "unreadable": "無法讀取 ~/.ssh/config。受管理的主機將維持現狀。",
+      "failed": "~/.ssh/config 同步失敗。請檢視紀錄。",
+      "vaultGone": "為 ~/.ssh/config 主機選擇的保險庫已不存在。請至「設定 › 主機」另選保險庫。",
+      "detachedToTeam_other": "移至團隊保險庫的 {{count}} 部主機已不再依循 ~/.ssh/config。",
+      "reviewHere": "您的帳號已開啟 ~/.ssh/config 同步。請先檢視此電腦的主機與金鑰，再於此處同步。",
+      "review": "檢視……",
+      "detachedUnsynced_other": "已排除同步的 {{count}} 部主機不再依循 ~/.ssh/config，因此您的其他電腦將不再等待這些主機。",
+      "detachedProxied_other": "~/.ssh/config 項目改用 ProxyCommand 的 {{count}} 部主機已不再依循該檔案。"
+    },
+    "tmux": {
+      "screen": "{{host}} 使用 GNU screen：全螢幕應用程式與滑鼠功能將受限",
+      "old": "{{host}} 的 tmux 版本為 {{version}}，過舊而無法提供完整支援",
+      "none": "{{host}} 未安裝 tmux：中斷連線時此工作階段將會結束",
+      "install": "安裝 tmux",
+      "connectFirst": "請先連線至此主機",
+      "installing": "正在安裝 tmux {{version}}…… {{step}}",
+      "step": {
+        "download": "下載中",
+        "upload": "上傳中",
+        "verify": "驗證中",
+        "link": "完成中",
+        "done": "完成"
+      },
+      "installed": "已安裝 tmux {{version}}。新開啟的工作階段將獲得完整支援。",
+      "updated": "已將 {{host}} 上的 tmux 更新至 {{version}}",
+      "openNewTab": "開啟新分頁",
+      "failed": {
+        "download": "無法為 {{host}} 下載 tmux",
+        "checksum": "為 {{host}} 下載的 tmux 總和檢查碼不符，已刪除",
+        "noSha256": "此主機沒有 sha256sum 或 shasum，Voltius 無法驗證下載檔案。",
+        "version": "無法在此主機的 ~/.voltius/bin 執行 tmux（家目錄是否以 noexec 掛載？）",
+        "unsupported": "不支援 {{host}}：Voltius 僅支援在 Linux x86_64 與 arm64 上安裝 tmux",
+        "inside": "請從 {{host}} 本身的工作階段安裝 tmux，而非在容器內安裝",
+        "newer": "{{host}} 已有較新版本的 Voltius tmux",
+        "other": "無法在 {{host}} 上安裝 tmux"
+      }
+    }
+  }
+}

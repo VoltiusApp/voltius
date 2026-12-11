@@ -1,9 +1,15 @@
-// Only the Android backend seals; elsewhere the stub never builds an outcome.
-#![cfg_attr(not(target_os = "android"), allow(dead_code))]
+// Only the Android and Windows backends seal; elsewhere the stub never builds an outcome.
+#![cfg_attr(
+    not(any(target_os = "android", target_os = "windows")),
+    allow(dead_code)
+)]
 
 use serde::Serialize;
 
+#[cfg(any(target_os = "android", test))]
 pub const ANDROID: u8 = 1;
+#[cfg(any(target_os = "windows", test))]
+pub const WINDOWS: u8 = 2;
 const MAGIC: &[u8; 3] = b"VS1";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -58,7 +64,7 @@ pub trait Sealer {
 
 pub struct PlatformSealer;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "windows")))]
 impl Sealer for PlatformSealer {
     fn available(&self) -> bool {
         false

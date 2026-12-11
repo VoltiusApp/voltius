@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.94.2] - 2026-12-11
+
+### Added
+
+- RDP sessions use the graphics pipeline when the server offers it, without H.264: Windows sends about half the data while text scrolls (#1123).
+- When an RDP desktop fills its pane, Voltius tells the server your display scaling, so text is the right size on high-resolution screens (#1128).
+
+### Fixed
+
+- An RDP server without NLA, such as xrdp, asks for the password when a host has a username but no saved password, instead of showing the server's login screen (#1127).
+- An xrdp session no longer drops with "the server closed the session" right after signing in: resizes now wait until the session has started (#1127).
+
+## [0.94.1] - 2026-12-11
+
+### Fixed
+
+- The iOS app builds again, so RDP and VNC hosts reach the App Store (#1124).
+
+## [0.94.0] - 2026-12-11
+
+### Added
+
+- RDP and VNC hosts, built in and free. A remote desktop opens in a tab or a split like a terminal, goes through the host's jump hosts or proxy, and pins the server's certificate the first time you connect. Plain unencrypted VNC shows a warning (#1108, #1113, #1115).
+- VNC: VeNCrypt encryption with X.509 certificates, macOS Screen Sharing sign-in, Tight, ZRLE and other encodings, view only, and resizing the remote screen to fit the pane (#1114).
+- RDP: NLA, text clipboard both ways, and resizing the remote desktop to fit the pane. Hosts in a domain sign in with Kerberos, through an optional domain controller (KDC) field or the KDC found from the domain, and fall back to NTLM when Kerberos is unavailable (#1115, #1120).
+- On phones, remote desktops take touch gestures: tap to click, long press or two-finger tap for a right click, two fingers to scroll, pinch to zoom, and a keys row with Ctrl, Alt, Win, F1-F12 and Ctrl+Alt+Del (#1116).
+- Import RDP and VNC hosts from MobaXterm, Remmina and `.rdp` files (#1117, #1119).
+
+### Fixed
+
+- MobaXterm import no longer skips SSH sessions that use a custom icon (#1117).
+
 ## [0.93.1] - 2026-12-10
 
 ### Added

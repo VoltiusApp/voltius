@@ -1,0 +1,16 @@
+<resources>
+    <string name="tunnel_channel_name">背景連線</string>
+    <string name="tunnel_notification_text">輕觸以管理連接埠轉送</string>
+    <plurals name="tunnel_notification_title">
+        <item quantity="other">已轉送 %d 個連接埠</item>
+    </plurals>
+    <string name="session_notification_text">輕觸以返回 Voltius</string>
+    <plurals name="session_notification_title">
+        <item quantity="other">已連線 %d 個 SSH 工作階段</item>
+    </plurals>
+    <string name="shortcut_host_removed">此主機已刪除</string>
+    <string name="tunnel_action_stop">停止通道</string>
+    <plurals name="tunnel_notification_more">
+        <item quantity="other">另有 %d 個</item>
+    </plurals>
+</resources>

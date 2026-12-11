@@ -1,0 +1,85 @@
+name: desktop-bench
+
+on:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - crates/voltius-desktop/**
+      - src-tauri/src/remote_desktop/**
+      - tests/remote-desktop/**
+      - .github/workflows/desktop-bench.yml
+      - Cargo.lock
+  workflow_dispatch:
+
+# Release optimizations in the dev profile, which needs no built plugins: debug decoders cost
+# several times the CPU users see.
+env:
+  CARGO_PROFILE_DEV_OPT_LEVEL: '3'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'false'
+  CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'false'
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start TigerVNC and xrdp
+        run: tests/remote-desktop/start-servers.sh
+
+      - uses: ./.github/actions/linux-rust-env
+
+      # The Tauri build script only needs `dist/` to exist; these tests load no frontend.
+      - run: mkdir -p dist
+
+      - name: Bench xrdp and TigerVNC
+        env:
+          VOLTIUS_VNC_TEST_ADDR: 127.0.0.1:5900
+          VOLTIUS_RDP_TEST_ADDR: 127.0.0.1:3389
+          VOLTIUS_RDP_TEST_USER: voltius
+          VOLTIUS_BENCH_SERVER: xterm
+          VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
+        run: cargo test -p voltius --lib remote_desktop::live::bench_ -- --ignored --nocapture --test-threads=1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-bench-linux
+          path: ${{ runner.temp }}/desktop-bench
+          if-no-files-found: ignore
+
+      - name: Server logs
+        if: failure()
+        run: tests/remote-desktop/server-logs.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: mkdir dist
+
+      - name: Turn on Remote Desktop with NLA on this runner
+        shell: pwsh
+        run: tests/remote-desktop/windows-rdp.ps1
+
+      - name: Bench Windows Server over RDP
+        env:
+          VOLTIUS_BENCH_SERVER: windows
+          VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
+        run: cargo test -p voltius --lib remote_desktop::live::bench_rdp_server -- --ignored --nocapture
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-bench-windows
+          path: ${{ runner.temp }}/desktop-bench
+          if-no-files-found: ignore

@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect, useMemo, type ComponentProps 
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { type HostChoice, type SidePhase, type FileEntry } from "./SFTPTypes";
 import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
@@ -231,7 +232,7 @@ export function SidePane({
               <NavBtn
                 icon="lucide:download"
                 title={selected.length > 0
-                  ? t("fileTransfer.side.download", { count: selected.length, name: selected[0]?.name })
+                  ? translateSingleOrCount(t, "fileTransfer.side.download", selected.length, selected[0]?.name)
                   : t("fileTransfer.side.selectFilesToDownload")}
                 disabled={selected.length === 0}
                 onClick={() => onDownloadFiles(selected)}

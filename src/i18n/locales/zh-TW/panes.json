@@ -1,0 +1,55 @@
+{
+  "panes": {
+    "badge": {
+      "ssh": "SSH",
+      "serial": "序列埠",
+      "multiplayer": "MPX",
+      "local": "本機",
+      "web": "WEB",
+      "database": "資料庫",
+      "desktop": "遠端桌面"
+    },
+    "header": {
+      "copied": "已複製！",
+      "loading": "載入中……",
+      "localSystem": "本機系統",
+      "excludedFromBroadcast": "已排除廣播",
+      "mcpBadge": "MCP",
+      "mcpTooltip": "由 {{client}} 開啟",
+      "mcpTooltipUnknown": "由 MCP 用戶端開啟",
+      "mcpTooltipDisconnected": "由 {{client}} 開啟（已中斷連線）",
+      "disableBroadcast": "停用廣播",
+      "broadcastInput": "廣播輸入",
+      "detachPane": "分離窗格",
+      "restorePane": "還原窗格",
+      "maximizePane": "最大化窗格",
+      "closePane": "關閉窗格",
+      "latencyTooltip": "{{ms}} ms——點選以複製",
+      "reconnect": "重新連線",
+      "rename": "重新命名……",
+      "duplicate": "複製分頁",
+      "duplicateSplit": "複製至分割窗格",
+      "split": "分割",
+      "splitLeft": "向左分割",
+      "splitRight": "向右分割",
+      "splitTop": "向上分割",
+      "splitBottom": "向下分割",
+      "noSessionToSplit": "請開啟另一個工作階段，或將現有分頁拖曳至窗格上以進行分割。",
+      "sparkline": {
+        "min": "最低 {{ms}} ms",
+        "avg": "平均 {{ms}} ms",
+        "max": "最高 {{ms}} ms"
+      }
+    },
+    "terminal": {
+      "emptyTitle": "分割工作區是空的",
+      "emptyHint": "將工作階段分頁拖曳至此即可開始分割窗格。",
+      "serialSubtitle": "{{port}} · {{baud}} 鮑率"
+    },
+    "dragToast": {
+      "alreadyVisible": "該工作階段已顯示在分割工作區中。",
+      "invalidDropTarget": "請拖放到使用中的終端機或分割窗格上以建立分割。",
+      "cannotDuplicate": "此工作階段無法複製。"
+    }
+  }
+}

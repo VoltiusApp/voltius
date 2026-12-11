@@ -4096,6 +4096,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fee3f59f4321dab0c78d828942e7aa09d0bd8ad6e78a501977e6bf3d02938045"
 dependencies = [
  "cc",
+ "libc",
  "pkg-config",
  "vcpkg",
 ]
@@ -8823,7 +8824,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voltius"
-version = "0.93.1"
+version = "0.94.2"
 dependencies = [
  "aes 0.9.4",
  "anstream",
@@ -8865,6 +8866,7 @@ dependencies = [
  "keyring-core",
  "libc",
  "libsecret",
+ "libz-sys",
  "linux-keyutils-keyring-store",
  "log",
  "machine-uid",
@@ -8996,6 +8998,7 @@ dependencies = [
  "ironrdp-core",
  "ironrdp-displaycontrol",
  "ironrdp-dvc",
+ "ironrdp-egfx",
  "ironrdp-graphics",
  "ironrdp-pdu",
  "ironrdp-session",

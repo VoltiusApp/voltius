@@ -59,9 +59,12 @@ export interface DesktopState extends DesktopSize {
 const REMOTE_MIN: DesktopSize = { width: 320, height: 200 };
 const REMOTE_MAX = 8192;
 
-export function remoteSize(cssWidth: number, cssHeight: number, dpr: number): DesktopSize {
+/** `scale` is the display scaling in percent, so the server draws text at the size the viewer expects. */
+export interface RemoteSize extends DesktopSize { scale: number }
+
+export function remoteSize(cssWidth: number, cssHeight: number, dpr: number): RemoteSize {
   const clamp = (v: number, min: number) => Math.min(Math.max(Math.floor(v * dpr), min), REMOTE_MAX);
-  return { width: clamp(cssWidth, REMOTE_MIN.width) & ~1, height: clamp(cssHeight, REMOTE_MIN.height) };
+  return { width: clamp(cssWidth, REMOTE_MIN.width) & ~1, height: clamp(cssHeight, REMOTE_MIN.height), scale: Math.round(dpr * 100) };
 }
 
 const FRAME_TAG = 0;
@@ -171,7 +174,7 @@ export class DesktopSession {
     this.setState({ scale });
   }
 
-  requestSize(size: DesktopSize) {
+  requestSize(size: RemoteSize) {
     const { canResize, scale, width, height, viewOnly } = this.state;
     const same = (other: DesktopSize | null) => other?.width === size.width && other.height === size.height;
     if (viewOnly || !canResize || scale !== "remote" || same({ width, height }) || same(this.requested)) return;
@@ -330,8 +333,8 @@ export function desktopClipboard(sessionId: string, text: string): Promise<void>
   return invoke("desktop_clipboard", { sessionId, text });
 }
 
-export function desktopResize(sessionId: string, { width, height }: DesktopSize): Promise<void> {
-  return invoke("desktop_resize", { sessionId, width, height });
+export function desktopResize(sessionId: string, { width, height, scale }: RemoteSize): Promise<void> {
+  return invoke("desktop_resize", { sessionId, width, height, scale });
 }
 
 export function desktopVisible(sessionId: string, visible: boolean): Promise<void> {

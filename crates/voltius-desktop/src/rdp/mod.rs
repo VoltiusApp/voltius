@@ -1,4 +1,5 @@
 mod clipboard;
+mod graphics;
 mod input;
 mod kerberos;
 #[cfg(test)]
@@ -49,8 +50,11 @@ use std::mem;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 use x509_cert::der::Decode as _;
 
+// xrdp 0.9 drops the connection when a resize swaps xorgxrdp's buffer while the first paints are in flight.
+const RESIZE_SETTLE: Duration = Duration::from_millis(1500);
 const STANDARD_SECURITY_ONLY: &str = "This RDP server only offers Standard RDP Security, whose RC4 encryption Voltius does not support. Enable TLS or Network Level Authentication (NLA) on the server.";
 const NEEDS_USERNAME: &str = "The server requires Network Level Authentication (NLA), which needs a username. Set the host's Username.";
 
@@ -154,7 +158,11 @@ impl Rdp {
             SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
         )
         .with_static_channel(CliprdrClient::new(Box::new(backend)))
-        .with_static_channel(DrdynvcClient::new().with_dynamic_channel(display));
+        .with_static_channel(
+            DrdynvcClient::new()
+                .with_dynamic_channel(display)
+                .with_dynamic_channel(graphics::pipeline()),
+        );
         let mut framed = Framed::new(stream);
         let begun = bounded(timeout, async {
             let begin: BoxFuture<'_, _> =
@@ -173,18 +181,18 @@ impl Rdp {
         }
         let secured = login.tls.upgrade(stream).await?;
         let mut kerberos_config = None;
-        if nla {
-            let username = login
-                .username
-                .clone()
-                .filter(|u| !u.is_empty())
-                .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
+        let username = login.username.clone().filter(|u| !u.is_empty());
+        if nla && username.is_none() {
+            return Err(DesktopError::Unsupported(NEEDS_USERNAME.to_owned()).into());
+        }
+        // Without NLA a username and a password asked here still sign in; with no username the server shows its own screen.
+        if let Some(username) = username {
             let password = match known.take() {
                 Some(typed) if !try_kerberos => typed,
                 given => password(given, login.prompt).await?,
             };
             *known = Some(password.clone());
-            if let Some(k) = login.kerberos.as_ref().filter(|_| try_kerberos) {
+            if let Some(k) = login.kerberos.as_ref().filter(|_| nla && try_kerberos) {
                 let realm = kerberos::realm(&username, login.domain.as_deref());
                 kerberos_config = kerberos::locate(k, server, realm).await?;
             }
@@ -261,9 +269,18 @@ impl Rdp {
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         let at = self.framed.last_read_at();
-        let outputs = screen
-            .with(|image| self.stage.process(&mut image.0, action, frame, at))
-            .map_err(session)?;
+        let (outputs, before, after) = screen.with(|image| {
+            let before = image.size();
+            let outputs = self.stage.process(&mut image.0, action, frame, at);
+            (outputs, before, image.size())
+        });
+        let outputs = outputs.map_err(session)?;
+        if before != after {
+            screen.event(ServerEvent::Resized {
+                width: after.0,
+                height: after.1,
+            });
+        }
         for region in self.stage.take_damage_regions() {
             screen.damage(rect(&region));
         }
@@ -355,10 +372,20 @@ impl Rdp {
         Ok(())
     }
 
-    fn resize(&mut self, screen: &Screen<Image>, width: u16, height: u16, out: &mut Vec<u8>) {
+    fn resize(
+        &mut self,
+        screen: &Screen<Image>,
+        width: u16,
+        height: u16,
+        scale: u16,
+        out: &mut Vec<u8>,
+    ) {
         let (width, height) =
             MonitorLayoutEntry::adjust_display_size(u32::from(width), u32::from(height));
-        match self.stage.encode_resize(width, height, None, None) {
+        match self
+            .stage
+            .encode_resize(width, height, Some(u32::from(scale)), None)
+        {
             Some(Ok(bytes)) => out.extend_from_slice(&bytes),
             Some(Err(_)) => screen.event(ServerEvent::ResizeRejected),
             None => {}
@@ -399,6 +426,8 @@ impl Protocol for Rdp {
         let mut visible = screen.visibility();
         let mut inputs = Inputs::default();
         let mut resizable = false;
+        let mut settled = Instant::now() + RESIZE_SETTLE;
+        let mut pending = None;
         loop {
             let mut out = Vec::new();
             tokio::select! {
@@ -407,7 +436,13 @@ impl Protocol for Rdp {
                     self.received(&screen, action, &frame, &mut out).await?;
                     if !resizable && self.stage.display_control_ready() == Some(true) {
                         resizable = true;
+                        settled = Instant::now() + RESIZE_SETTLE;
                         screen.event(ServerEvent::ResizeSupported);
+                    }
+                }
+                () = tokio::time::sleep_until(settled), if pending.is_some() => {
+                    if let Some((width, height, scale)) = pending.take() {
+                        self.resize(&screen, width, height, scale, &mut out);
                     }
                 }
                 command = commands.recv() => match command {
@@ -421,8 +456,11 @@ impl Protocol for Rdp {
                     Some(Command::Clipboard(text)) => {
                         self.clipboard.copy(&mut self.stage, text, &mut out)?;
                     }
-                    Some(Command::Resize { width, height }) => {
-                        self.resize(&screen, width, height, &mut out);
+                    Some(Command::Resize { width, height, scale }) if Instant::now() < settled => {
+                        pending = Some((width, height, scale));
+                    }
+                    Some(Command::Resize { width, height, scale }) => {
+                        self.resize(&screen, width, height, scale, &mut out);
                     }
                 },
                 Ok(()) = visible.changed() => {
@@ -480,7 +518,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
         compression_type: Some(CompressionType::Rdp61),
         pointer_software_rendering: false,
         multitransport_flags: None,
-        support_dyn_vc_gfx_protocol: false,
+        support_dyn_vc_gfx_protocol: true,
         performance_flags: PerformanceFlags::default(),
         desktop_scale_factor: 0,
         desktop_physical_size: None,

@@ -1,0 +1,287 @@
+{
+  "snippets": {
+    "sequence": {
+      "summary": {
+        "partial": "{{count}} 個成功，{{details}}",
+        "failed": "失敗",
+        "success_other": "指令片段已在 {{count}} 個目標上執行"
+      },
+      "connectFailed": "無法開啟終端機工作階段",
+      "flatten": {
+        "tooDeep": "指令片段在「{{name}}」處巢狀層級過深",
+        "tooManySteps": "指令片段展開的步驟過多",
+        "cycle": "在「{{name}}」中偵測到指令片段循環參照",
+        "missingRef": "指令片段步驟參照了不存在的指令片段（{{id}}）"
+      },
+      "error": {
+        "needsTerminal": "指令碼步驟需要此目標具備開啟中的終端機工作階段",
+        "noSftp": "傳輸步驟沒有可用的 SFTP 連線",
+        "destExists": "目的地已存在：{{path}}"
+      },
+      "resumeFailed": "指令片段執行失敗：{{error}}"
+    },
+    "toolbar": {
+      "filterPlaceholder": "篩選指令片段……",
+      "gridLabel": "格狀",
+      "listLabel": "清單",
+      "sortNameAsc": "A → Z",
+      "sortNameDesc": "Z → A",
+      "sortNewest": "最新優先",
+      "sortOldest": "最舊優先",
+      "newSnippet": "新增指令片段",
+      "newSnippetOptions": "新增指令片段選項",
+      "newFolder": "新增資料夾"
+    },
+    "card": {
+      "duplicate": "建立副本",
+      "unpin": "取消釘選",
+      "pin": "釘選",
+      "unpinForMe": "為自己取消釘選",
+      "showInMyView": "在我的檢視中顯示",
+      "hideForMe": "對自己隱藏",
+      "pinForMe": "為自己釘選",
+      "unpinForTeam": "為團隊取消釘選",
+      "pinForTeam": "為團隊釘選",
+      "export": "匯出",
+      "insert": "插入",
+      "execute": "執行",
+      "noContent": "沒有內容"
+    },
+    "form": {
+      "nameLabel": "名稱",
+      "namePlaceholder": "我的指令片段",
+      "contentLabel": "內容",
+      "variablesLabel": "變數：",
+      "autoBadge": "自動",
+      "descriptionLabel": "說明（選填）",
+      "descriptionPlaceholder": "這個指令片段的用途是什麼？",
+      "tagsLabel": "標籤",
+      "folderLabel": "資料夾",
+      "starred": "已釘選",
+      "starThisSnippet": "釘選此指令片段",
+      "generalSection": "一般",
+      "contextualFiltersSection": "情境篩選器",
+      "contextualFiltersHint": "留空即對所有連線顯示。不符合條件的指令片段會變灰顯示，而不會隱藏。",
+      "onlyForConnectionTags": "僅限符合連線標籤",
+      "connectionTagsPlaceholder": "例如 production",
+      "onlyForDistros": "僅限作業系統發行版",
+      "distrosPlaceholder": "例如 ubuntu, debian",
+      "removeTagAriaLabel": "移除標籤 {{tag}}",
+      "dynamicVars": {
+        "connectionHost": "目前 SSH 主機名稱 / IP",
+        "connectionUsername": "目前 SSH 使用者名稱",
+        "connectionName": "目前連線名稱",
+        "date": "今日日期（YYYY-MM-DD）",
+        "datetime": "日期與時間（YYYY-MM-DD HH:MM:SS）",
+        "timestamp": "Unix 時間戳記",
+        "clipboard": "目前剪貼簿內容",
+        "connectionSudoPassword": "主機已儲存的 sudo 密碼（僅限整份指令片段單獨使用）",
+        "connectionPort": "目前 SSH 連接埠",
+        "connectionOs": "偵測到的主機作業系統",
+        "terminalCwd": "各終端機的目前目錄",
+        "terminalSelection": "終端機中選取的文字",
+        "time": "時間（HH:MM:SS）",
+        "uuid": "隨機 UUID，同一次執行中所有主機共用相同的值"
+      },
+      "syntaxHint": "輸入 <code>{{open}}</code> 即可自動完成。自訂提示：<code>{{prompt}}</code>（文字 · 數字 · 密碼 · 布林值 · <code>{{choice}}</code>）",
+      "sudoPasswordMixed": "{{variable}} 僅能單獨作為整份指令片段使用。請建立僅包含此變數的指令片段，並在 sudo 詢問密碼時執行。"
+    },
+    "step": {
+      "kind": {
+        "script": "指令碼",
+        "transfer": "傳輸",
+        "snippet": "呼叫指令片段"
+      },
+      "endpoint": {
+        "local": "本機",
+        "remote": "遠端"
+      },
+      "from": "來源",
+      "to": "目的地",
+      "mode": {
+        "copy": "複製",
+        "move": "移動"
+      },
+      "conflict": {
+        "label": "若已存在",
+        "overwrite": "覆寫",
+        "skip": "略過",
+        "fail": "失敗"
+      },
+      "remotePicker": {
+        "title": "瀏覽遠端路徑",
+        "pickHost": "選擇要瀏覽的主機",
+        "selectHostTitle": "選取主機",
+        "back": "返回",
+        "connecting": "連線中……",
+        "select": "選取",
+        "selectFolder": "使用此資料夾"
+      },
+      "file": "檔案",
+      "folder": "資料夾",
+      "localPath": "本機路徑",
+      "remotePath": "遠端路徑",
+      "browse": "瀏覽",
+      "dragToReorder": "拖曳以重新排序",
+      "selectSnippet": "選取指令片段……",
+      "addScript": "+ 指令碼",
+      "addTransfer": "+ 傳輸",
+      "addSnippet": "+ 呼叫指令片段",
+      "addStep": "新增步驟",
+      "moveUp": "上移步驟",
+      "moveDown": "下移步驟",
+      "remove": "移除步驟"
+    },
+    "page": {
+      "emptyState": {
+        "title": "目前沒有指令片段",
+        "subtitle": "儲存可重複使用且支援動態變數的終端機指令。",
+        "cta": "建立第一個指令片段"
+      },
+      "pinned": "已釘選",
+      "folders": "資料夾",
+      "snippetsSection": "指令片段",
+      "other": "其他",
+      "allSnippets": "所有指令片段",
+      "addSnippet": "新增指令片段",
+      "noSearchResults": "沒有符合「{{search}}」的指令片段",
+      "clearSearch": "清除搜尋",
+      "ejectMoveTo": "移至 {{name}}",
+      "ejectRemoveFromFolder": "從資料夾移除",
+      "recent": {
+        "title": "最近",
+        "clear": "清除",
+        "showLess": "顯示較少",
+        "showMore": "再顯示 {{count}} 筆",
+        "deletedSnippet": "已刪除的指令片段",
+        "unknownTarget": "未知",
+        "targetMore": "{{name}} 以及其他 {{count}} 個",
+        "modeRun": "執行",
+        "modeInsert": "插入",
+        "replay": "重播"
+      },
+      "bulk": {
+        "duplicateSnippets": "建立 {{count}} 個指令片段副本",
+        "moveItemsTo_other": "將 {{count}} 個項目移至",
+        "copyItemsTo_other": "將 {{count}} 個項目複製到",
+        "exportSnippets_other": "匯出 {{count}} 個指令片段",
+        "deleteSnippets": "刪除 {{count}} 個指令片段"
+      },
+      "confirmDelete": {
+        "title_other": "刪除 {{count}} 個項目",
+        "message_other": "確定要刪除 {{count}} 個項目嗎？此操作無法復原。",
+        "folderCascade_other": "已歸檔於所選資料夾中的 {{count}} 個指令片段也會一併刪除。"
+      },
+      "confirmDeleteFolder": {
+        "title": "要刪除「{{name}}」嗎？",
+        "message_other": "這將會刪除此資料夾、其子資料夾以及其中的 {{count}} 個指令片段。此操作無法復原。",
+        "messageEmpty": "這將會刪除此資料夾及其中的所有內容。此操作無法復原。",
+        "confirmLabel": "刪除資料夾"
+      }
+    },
+    "community": {
+      "shareTitle": "分享至社群",
+      "shareIntro": "以下為即將提交的內容。系統不會自動上傳，您需要開啟 Pull Request 並由維護者審查。",
+      "shareCopy": "複製 JSON",
+      "shareCopied": "已複製",
+      "shareOpenGithub": "開啟 GitHub",
+      "shareGuidelines": "閱讀貢獻指南",
+      "shareAuthor": "您的名稱或代號",
+      "shareDescription": "簡短說明",
+      "secretsTitle": "分享前請先檢查這些項目",
+      "secretsIntro": "以下內容看起來像是您的個人資訊，而非通用內容：",
+      "secretKind_privateKey": "私鑰",
+      "secretKind_credential": "密碼或金鑰",
+      "secretKind_token": "權杖",
+      "secretKind_host": "主機或位址",
+      "secretsNone": "未偵測到疑似機密的內容。",
+      "shareFailed": "無法分享此項目：{{error}}",
+      "tabMine": "我的指令片段",
+      "tabCommunity": "社群",
+      "packs": "指令包",
+      "snippets": "指令片段",
+      "searchPlaceholder": "搜尋社群",
+      "snippetCount_other": "{{count}} 個指令片段",
+      "by": "作者：{{author}}",
+      "updated": "更新於 {{date}}",
+      "back": "社群",
+      "loading": "正在載入目錄……",
+      "offline": "離線中，目前顯示上次儲存的副本",
+      "empty": "目前沒有社群指令片段。",
+      "noResults": "沒有符合「{{search}}」的結果。",
+      "retry": "重試",
+      "loadFailed": "無法載入社群目錄。",
+      "install_other": "將 {{count}} 個指令片段安裝至 {{vault}}",
+      "installing": "安裝中……",
+      "installed_other": "已安裝 {{count}} 個指令片段",
+      "installFailed": "安裝失敗：{{error}}",
+      "autoIncluded": "因「{{name}}」呼叫了此指令片段而自動納入",
+      "steps": "步驟",
+      "stepScript": "指令碼",
+      "stepTransfer": "傳輸",
+      "stepSnippet": "執行指令片段",
+      "selectAll": "全選",
+      "selectNone": "清除",
+      "error": {
+        "unsupportedCatalog": "此版本 Voltius 無法辨識這份指令片段目錄的格式。請嘗試更新應用程式。"
+      }
+    },
+    "deepLinkInstall": {
+      "title": "要安裝這些指令片段嗎？",
+      "body": "此連結將從 Voltius 社群目錄安裝指令片段。指令片段是在您使用時於主機上執行的 Shell 指令。",
+      "summary": "{{name}}（作者：{{author}}）· {{count}} 個指令片段",
+      "unknownAuthor": "未具名作者",
+      "destination": "這些指令片段將會新增至 {{vault}} 保險庫。",
+      "action": "安裝",
+      "failed": "無法安裝這些指令片段"
+    },
+    "variable": {
+      "unknown": "未傳送至 {{targets}}：{{variables}} 在該目標上沒有值。",
+      "unknownHere": "{{variables}} 在此主機上沒有值，因此未執行任何操作。",
+      "button": "變數",
+      "title": "插入變數",
+      "search": "搜尋變數",
+      "noMatch": "沒有符合的變數。",
+      "sudoWholeOnly": "僅能單獨作為整份指令片段使用。請清空編輯器後再使用。",
+      "ask": "執行時詢問……",
+      "askHint": "每次執行指令片段時提示輸入值",
+      "name": "名稱",
+      "namePlaceholder": "environment",
+      "nameReserved": "該名稱為內建變數。",
+      "nameInvalid": "僅可使用英文字母、數字、「_」與「-」，且須以英文字母開頭。",
+      "type": "類型",
+      "choices": "選項，以逗號分隔",
+      "default": "預設值",
+      "optional": "選填",
+      "label": "詢問時顯示的標籤",
+      "insert": "插入",
+      "update": "全部更新",
+      "edit": "編輯變數",
+      "groups": {
+        "host": "主機",
+        "terminal": "終端機",
+        "time": "時間",
+        "clipboard": "剪貼簿",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "文字",
+        "number": "數字",
+        "password": "密碼",
+        "boolean": "是/否",
+        "choice": "選項"
+      }
+    },
+    "sudo": {
+      "sent": "已將 sudo 密碼傳送至 {{targets}}。",
+      "skipped": {
+        "notSsh": "{{targets}}：僅 SSH 終端機可接收 sudo 密碼。",
+        "noPassword": "{{targets}}：尚未儲存 sudo 密碼。",
+        "atPrompt": "{{targets}}：目前沒有執行中的指令，因此沒有程式在詢問密碼。"
+      },
+      "unknown": "{{targets}}：Shell 整合已關閉，Voltius 無法判斷 sudo 是否正在詢問密碼。請僅在確認詢問時傳送。",
+      "sendAnyway": "仍然傳送",
+      "mixed": "未執行「{{name}}」：{{variable}} 僅能單獨作為整份指令片段並從終端機執行。"
+    }
+  }
+}

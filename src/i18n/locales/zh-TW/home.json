@@ -1,0 +1,59 @@
+{
+  "home": {
+    "greeting": {
+      "morning": "早安",
+      "afternoon": "午安",
+      "evening": "晚安"
+    },
+    "quickActions": {
+      "export": "匯出",
+      "import": "匯入"
+    },
+    "recentHosts": {
+      "title": "最近使用的主機",
+      "seeAll": "檢視全部"
+    },
+    "allHosts": {
+      "back": "返回",
+      "title": "所有主機",
+      "empty": "尚無主機。"
+    },
+    "hostCard": {
+      "pin": "釘選",
+      "unpin": "取消釘選",
+      "serial": "序列埠",
+      "baud": "{{rate}} 鮑率",
+      "pinHost": "釘選 {{name}}",
+      "unpinHost": "取消釘選 {{name}}",
+      "status": {
+        "up": "可連線",
+        "down": "無法連線",
+        "unknown": "狀態未知",
+        "knock": "等待連接埠敲門後開啟"
+      }
+    },
+    "serialFallback": "序列埠",
+    "vaultCard": {
+      "hostCount_other": "{{count}} 部主機",
+      "empty": "尚無主機",
+      "more": "另有 {{count}} 部"
+    },
+    "firstRun": {
+      "title": "連線至您的第一部伺服器",
+      "body": "輸入位址立即開啟終端機，或新增為主機以便保存。",
+      "addressPlaceholder": "user@host 或 user@host:2222",
+      "addressLabel": "伺服器位址",
+      "addressHint": "請輸入 user@host，若連接埠非 22 請加上 :port。這裡也支援工作階段邀請碼。",
+      "join": "加入",
+      "importOther": "從其他應用程式匯入",
+      "localTerminal": "開啟本機終端機",
+      "importSshConfig_other": "從 ~/.ssh/config 匯入 {{count}} 部主機"
+    },
+    "connect": {
+      "label": "連線至伺服器",
+      "placeholder": "user@host、主機名稱或邀請碼",
+      "search": "搜尋",
+      "searchEverything": "搜尋所有內容"
+    }
+  }
+}

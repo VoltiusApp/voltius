@@ -1,0 +1,165 @@
+{
+  "logs": {
+    "gate": {
+      "noVaultSelected": {
+        "title": "未選取保險庫",
+        "description": "請選取單一保險庫以檢視稽核紀錄。"
+      },
+      "restricted": {
+        "title": "存取受限",
+        "description": "您需要「檢視稽核紀錄」權限才能存取此頁面。"
+      }
+    },
+    "filters": {
+      "searchPlaceholder": "篩選紀錄……",
+      "allActors": "所有執行者",
+      "fromDate": "開始日期",
+      "toDate": "結束日期",
+      "dateRangeSeparator": "至",
+      "reset": "重設",
+      "actionOptions": {
+        "all": "所有動作",
+        "memberInvited": "已邀請成員",
+        "memberJoined": "成員已加入",
+        "memberRemoved": "已移除成員",
+        "memberRoleChanged": "角色已變更",
+        "memberPermissionsChanged": "權限已變更",
+        "connectionCreated": "已建立主機",
+        "connectionUpdated": "已更新主機",
+        "connectionDeleted": "已刪除主機",
+        "identityCreated": "已建立身分",
+        "identityUpdated": "已更新身分",
+        "identityDeleted": "已刪除身分",
+        "keyCreated": "已建立金鑰",
+        "keyUpdated": "已更新金鑰",
+        "keyDeleted": "已刪除金鑰",
+        "snippetCreated": "已建立指令片段",
+        "snippetUpdated": "已更新指令片段",
+        "snippetDeleted": "已刪除指令片段",
+        "folderCreated": "已建立資料夾",
+        "folderUpdated": "已更新資料夾",
+        "folderDeleted": "已刪除資料夾",
+        "portForwardCreated": "已建立連接埠轉送",
+        "portForwardUpdated": "已更新連接埠轉送",
+        "portForwardDeleted": "已刪除連接埠轉送",
+        "vaultRenamed": "已重新命名保險庫",
+        "vaultKeyRotated": "已輪替金鑰",
+        "teamLockPolicySet": "已設定鎖定原則",
+        "teamLockPolicyRemoved": "已移除鎖定原則",
+        "roleCreated": "已建立角色",
+        "roleUpdated": "已更新角色",
+        "roleDeleted": "已刪除角色",
+        "connectionStarted": "連線已開始",
+        "connectionEnded": "連線已結束",
+        "secretViewed": "已檢視機密",
+        "sessionStarted": "工作階段已開始",
+        "sessionEnded": "工作階段已結束",
+        "sessionJoined": "已加入工作階段",
+        "memberRenamed": "已重新命名成員",
+        "permissionGranted": "已授與權限",
+        "permissionRevoked": "已撤銷權限",
+        "sessionLeft": "已離開工作階段",
+        "vaultCreated": "已建立保險庫",
+        "vaultDeleted": "已刪除保險庫"
+      }
+    },
+    "timeRange": {
+      "lastDay": "過去 24 小時",
+      "lastWeek": "過去一週",
+      "lastMonth": "過去 30 天",
+      "all": "全部時間",
+      "custom": "自訂範圍"
+    },
+    "layout": {
+      "timeline": "時間軸",
+      "horizontal": "視覺化",
+      "list": "清單"
+    },
+    "export": {
+      "button": "匯出",
+      "failed": "匯出失敗"
+    },
+    "badges": {
+      "client": "用戶端",
+      "clientTooltip": "由用戶端應用程式回報——非權威來源",
+      "ownKey": "自有金鑰",
+      "ownKeyTooltip": "使用成員自身的身分連線；該身分絕不會離開其裝置",
+      "shared": "已共用 · {{name}}",
+      "sharedUnknown": "已共用"
+    },
+    "eventLabels": {
+      "memberInvited": "邀請了 {{name}}",
+      "memberJoined": "以 {{role}} 身分加入團隊",
+      "memberRemoved": "移除了 {{name}}",
+      "memberRenamed": "將 {{name}} 命名為「{{to}}」",
+      "memberNameRemoved": "移除了 {{name}} 的名稱",
+      "memberRoleChanged": "變更了 {{name}} 的角色",
+      "memberPermissionsChanged": "變更了 {{name}} 的權限",
+      "vaultCreated": "建立了保險庫「{{name}}」",
+      "vaultDeleted": "刪除了保險庫「{{name}}」",
+      "vaultRenamed": "將保險庫重新命名為「{{name}}」",
+      "vaultKeyRotated": "輪替了保險庫「{{name}}」的金鑰",
+      "lockPolicySet": "設定了鎖定原則（自動鎖定：{{timeout}}）",
+      "lockPolicySetVault": "設定了鎖定原則（自動鎖定：{{timeout}}，必須鎖定保險庫）",
+      "lockPolicyRemoved": "移除了鎖定原則",
+      "roleCreated": "建立了角色「{{name}}」",
+      "roleUpdated": "更新了角色「{{name}}」",
+      "roleDeleted": "刪除了角色「{{name}}」",
+      "permissionGranted": "授與了 {{name}} 的權限",
+      "permissionRevoked": "撤銷了 {{name}} 的權限",
+      "connectionCreated": "建立了主機「{{name}}」",
+      "connectionUpdated": "更新了主機「{{name}}」",
+      "connectionDeleted": "刪除了主機「{{name}}」",
+      "connectionStarted": "連線至 {{name}}",
+      "connectionEnded": "中斷與 {{name}} 的連線",
+      "identityCreated": "建立了身分「{{name}}」",
+      "identityUpdated": "更新了身分「{{name}}」",
+      "identityDeleted": "刪除了身分「{{name}}」",
+      "keyCreated": "建立了金鑰「{{name}}」",
+      "keyUpdated": "更新了金鑰「{{name}}」",
+      "keyDeleted": "刪除了金鑰「{{name}}」",
+      "snippetCreated": "建立了指令片段「{{name}}」",
+      "snippetUpdated": "更新了指令片段「{{name}}」",
+      "snippetDeleted": "刪除了指令片段「{{name}}」",
+      "folderCreated": "建立了資料夾「{{name}}」",
+      "folderUpdated": "更新了資料夾「{{name}}」",
+      "folderDeleted": "刪除了資料夾「{{name}}」",
+      "portForwardCreated": "建立了連接埠轉送「{{name}}」",
+      "portForwardUpdated": "更新了連接埠轉送「{{name}}」",
+      "portForwardDeleted": "刪除了連接埠轉送「{{name}}」",
+      "secretViewed": "檢視了機密「{{name}}」",
+      "sessionStarted": "開始了終端機工作階段",
+      "sessionEnded": "結束了終端機工作階段",
+      "sessionJoined": "加入了終端機工作階段",
+      "sessionLeft": "離開了終端機工作階段",
+      "fallbackUser": "一位使用者",
+      "fallbackMember": "一位成員",
+      "fallbackRole": "成員",
+      "fallbackResource": "一項資源",
+      "fallbackHost": "一部主機",
+      "you": "您"
+    },
+    "timeline": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "weekOf": "{{date}} 當週"
+    },
+    "list": {
+      "columns": {
+        "actor": "執行者",
+        "action": "動作",
+        "target": "目標",
+        "time": "時間"
+      }
+    },
+    "pagination": {
+      "prev": "上一頁",
+      "next": "下一頁",
+      "pageOf": "第 {{page}} / {{totalPages}} 頁"
+    },
+    "emptyState": "沒有符合篩選條件的事件。",
+    "error": {
+      "retry": "重試"
+    }
+  }
+}

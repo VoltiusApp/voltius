@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import { writeAndTouchUnlessLocked } from "./appSettingsTimestampStore";
 import { storeSetting } from "@/services/policy/effectiveCore";
 
-export type Locale = "en" | "de" | "fr" | "ru" | "zh" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT" | "ja";
+export type Locale = "en" | "de" | "fr" | "ru" | "zh" | "zh-TW" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT" | "ja";
 
 export const SUPPORTED_LOCALES: { value: Locale; label: string }[] = [
   { value: "en", label: "English" },
@@ -11,6 +11,7 @@ export const SUPPORTED_LOCALES: { value: Locale; label: string }[] = [
   { value: "fr", label: "Français" },
   { value: "ru", label: "Русский" },
   { value: "zh", label: "简体中文" },
+  { value: "zh-TW", label: "正體中文（臺灣）" },
   { value: "tr", label: "Türkçe" },
   { value: "cs", label: "Čeština" },
   { value: "pt", label: "Português" },
@@ -25,6 +26,7 @@ export function systemLocale(languages: readonly string[] = globalThis.navigator
     const lower = tag.toLowerCase();
     const exact = SUPPORTED_LOCALES.find((l) => l.value.toLowerCase() === lower);
     if (exact) return exact.value;
+    if (lower === "zh-hant" || lower.startsWith("zh-hant-") || lower === "zh-hk" || lower === "zh-mo") return "zh-TW";
     const primary = lower.split("-")[0];
     const match = SUPPORTED_LOCALES.find((l) => l.value === primary);
     if (match) return match.value;

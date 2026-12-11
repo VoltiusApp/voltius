@@ -1,0 +1,164 @@
+{
+  "keychain": {
+    "common": {
+      "general": "一般",
+      "label": "名稱",
+      "tags": "標籤",
+      "folder": "資料夾",
+      "optional": "（選填）",
+      "username": "使用者名稱",
+      "password": "密碼",
+      "privateKey": "私鑰",
+      "publicKey": "公鑰",
+      "passphrase": "密碼片語",
+      "addToHost": "加入至主機"
+    },
+    "toolbar": {
+      "filterPlaceholder": "篩選……",
+      "newKey": "新增金鑰",
+      "newKeyOptionsAriaLabel": "新增金鑰選項",
+      "generateKeyPair": "產生金鑰組",
+      "newIdentity": "新增身分",
+      "newFolder": "新增資料夾"
+    },
+    "page": {
+      "all": "全部",
+      "folders": "資料夾",
+      "new": "新增",
+      "pinned": "已釘選",
+      "ejectMoveTo": "移至 {{name}}",
+      "ejectRemoveFromFolder": "從資料夾移除",
+      "bulk": {
+        "moveItemsTo_other": "將 {{count}} 個項目移至",
+        "copyItemsTo_other": "將 {{count}} 個項目複製到",
+        "exportPublicKeys_other": "匯出 {{count}} 把公鑰",
+        "deleteItems_other": "刪除 {{count}} 個項目"
+      },
+      "confirmDeleteFolder": {
+        "title": "刪除資料夾",
+        "message_other": "這將會刪除此資料夾、其子資料夾以及其中的 {{count}} 個項目。此操作無法復原。",
+        "messageEmpty": "這將會刪除此資料夾及其中的所有內容。此操作無法復原。"
+      },
+      "confirmDelete": {
+        "title_other": "刪除 {{count}} 個項目",
+        "message_other": "確定要刪除 {{count}} 個項目嗎？此操作無法復原。",
+        "folderCascade_other": "已選取資料夾內的 {{count}} 個項目也會一併刪除。"
+      }
+    },
+    "cards": {
+      "certificate": {
+        "valid": "憑證",
+        "expired": "憑證已過期",
+        "notYetValid": "憑證尚未生效",
+        "unusable": "憑證無法使用"
+      },
+      "addedOn": "新增於 {{date}}",
+      "passwordBadge": "密碼",
+      "sshKeysLabel": "SSH 金鑰",
+      "identitiesLabel": "身分",
+      "keySection": {
+        "emptyTitle": "尚無 SSH 金鑰",
+        "emptyDescription": "儲存可重複使用的 SSH 金鑰組",
+        "addButton": "新增金鑰"
+      },
+      "identitySection": {
+        "emptyTitle": "尚無身分",
+        "emptyDescription": "將使用者名稱與認證資料結合，以便在多臺主機間重複使用",
+        "addButton": "新增身分"
+      },
+      "pin": {
+        "unpinForMe": "為自己取消釘選",
+        "showInMyView": "在我的檢視中顯示",
+        "hideForMe": "對自己隱藏",
+        "pinForMe": "為自己釘選",
+        "unpin": "取消釘選",
+        "pin": "釘選",
+        "unpinForTeam": "為團隊取消釘選",
+        "pinForTeam": "為團隊釘選"
+      }
+    },
+    "keyForm": {
+      "titleEdit": "編輯金鑰",
+      "modeImport": "匯入",
+      "modeGenerate": "產生",
+      "sectionKeyMaterial": "金鑰內容",
+      "sectionImportFromFile": "從檔案匯入",
+      "sectionKeyExport": "匯出金鑰",
+      "unknownType": "未知類型",
+      "invalidKey": "無效的金鑰",
+      "invalidPublicKey": "這不是 SSH 公鑰，格式應為單行的「ssh-ed25519 AAAA…… comment」。此內容不會儲存，也無法加入至主機。",
+      "keyPassphrasePlaceholder": "金鑰密碼片語",
+      "certificate": "憑證",
+      "certificateHint": "由您的 CA 核發的 -cert.pub 憑證。信任該 CA 的伺服器會接受它，其他伺服器仍會直接使用金鑰本身。",
+      "certificateInvalid": "這不是 OpenSSH 憑證（應以類似 ssh-ed25519-cert-v01@openssh.com 的字串開頭）。",
+      "certificateStatus": {
+        "otherKey": "此憑證屬於另一組金鑰，因此不會使用。",
+        "unreadable": "無法讀取此憑證。",
+        "expired": "已於 {{date}} 過期，伺服器會拒絕它，因此只會嘗試使用金鑰本身",
+        "notYetValid": "將於 {{date}} 起生效",
+        "validUntil": "有效期限至 {{date}}",
+        "validForever": "永久有效",
+        "principals": "主體：{{principals}}",
+        "anyPrincipal": "任何使用者"
+      },
+      "incompleteKey": "不完整的金鑰",
+      "unrecognizedKey": "無法辨識的金鑰格式"
+    },
+    "identityForm": {
+      "titleEdit": "編輯身分",
+      "sectionCredentials": "認證資料",
+      "sectionNewKeyMaterial": "新金鑰內容",
+      "sectionLinkedTo": "連結至",
+      "sshKeyLabel": "SSH 金鑰",
+      "noKey": "無金鑰",
+      "newKeyInline": "新增內嵌金鑰……",
+      "unnamedKey": "未命名金鑰",
+      "namePlaceholder": "我的身分（選填）",
+      "keyLabel": "金鑰名稱",
+      "keyLabelPlaceholder": "我的 SSH 金鑰（選填）",
+      "editHostTitle": "編輯主機",
+      "unlinkTitle": "取消連結，將認證資料內嵌複製到主機",
+      "editIdentityTitle": "編輯身分",
+      "unlinkNoPermission": "您沒有權限取消此主機的連結",
+      "unlinkFailed": "無法取消「{{name}}」的連結：{{error}}"
+    },
+    "exportPanel": {
+      "exportSectionLabel": "匯出",
+      "destinationHost": "目標主機",
+      "selectHostPlaceholder": "選擇主機……",
+      "location": "位置",
+      "filename": "檔案名稱",
+      "unixOnlyNotice": "匯出金鑰目前僅支援 UNIX 系統。請使用「進階」區段自訂匯出指令碼。",
+      "missingPublicKeyNotice": "此金鑰缺少可傳送的公鑰部分。請在鑰匙圈中開啟它並貼上其 .pub 內容，或輸入其密碼片語以便從私鑰推導出公鑰。",
+      "advanced": "進階",
+      "exportScriptLabel": "匯出指令碼",
+      "successMessage": "已成功匯出金鑰",
+      "exportingLabel": "匯出中……",
+      "publicKeyNotFoundError": "找不到公鑰",
+      "multilinePublicKeyError": "公鑰無效，必須為單行格式",
+      "invalidPublicKeyError": "公鑰無效，必須為「type base64 [comment]」格式的 SSH 公鑰",
+      "invalidLocationError": "位置必須是遠端主目錄下的路徑，且不可包含「..」區段",
+      "invalidFilenameError": "檔案名稱不可包含路徑分隔符號",
+      "remoteCommandFailedError": "遠端指令執行失敗：{{detail}}",
+      "remoteCommandFailedUnknownError": "遠端指令執行失敗（結束代碼 {{code}}）"
+    },
+    "dropZone": {
+      "loaded": "已載入金鑰檔案",
+      "error": "無法讀取檔案",
+      "dropToLoad": "放開以載入金鑰檔案",
+      "dropHere": "將金鑰檔案拖放至此",
+      "hint": ".pem、.key、.pub 或任何 SSH 金鑰檔案"
+    },
+    "genFields": {
+      "sectionKeyType": "金鑰類型",
+      "ellipticCurve": "橢圓曲線",
+      "keySizeBits": "金鑰長度（位元）",
+      "passphrasePlaceholder": "密碼片語（選填）",
+      "savePassphrase": "儲存密碼片語",
+      "cipher": "加密演算法",
+      "rounds": "迭代次數",
+      "roundsTooltip": "從密碼片語推導加密金鑰時使用的 bcrypt-pbkdf 迭代次數。數值越高越能減緩暴力破解攻擊，但載入金鑰會稍微變慢。OpenSSH 預設為 16，100 是不錯的平衡值。",
+      "generating": "產生中……"
+    }
+  }
+}
