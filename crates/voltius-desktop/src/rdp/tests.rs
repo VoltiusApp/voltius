@@ -68,6 +68,7 @@ async fn attempt(answer: Vec<u8>, username: Option<&str>, password: Option<&str>
         domain: None,
         prompt: &prompt,
         tls: &tls,
+        kerberos: None,
     };
     let serve = async {
         request(&mut server).await;
@@ -145,6 +146,7 @@ fn config_offers_tls_and_nla_but_never_standard_security() {
         domain: Some(String::new()),
         prompt: &prompt,
         tls: &prompt,
+        kerberos: None,
     };
     let plain = config(&login, (800, 600)).unwrap();
     assert!(plain.enable_tls && plain.enable_credssp);
@@ -196,4 +198,29 @@ fn image_rows_are_rgba_slices_of_the_decoded_image() {
     let image = Image::new(4, 2);
     assert_eq!(image.size(), (4, 2));
     assert_eq!(image.rgba_row(1, 1, 3).len(), 8);
+}
+
+#[test]
+fn only_kerberos_environment_failures_retry_with_ntlm() {
+    let credssp = |kind, text: &str| {
+        ConnectorError::new(
+            "CredSSP",
+            ConnectorErrorKind::Credssp(sspi::Error::new(kind, text)),
+        )
+    };
+    for kind in [
+        sspi::ErrorKind::TimeSkew,
+        sspi::ErrorKind::UnknownCredentials,
+    ] {
+        assert!(kerberos_unusable(&credssp(kind, "kerberos")), "{kind:?}");
+    }
+    let wrong = credssp(sspi::ErrorKind::KdcInvalidRequest, KDC_WRONG_PASSWORD);
+    assert!(!kerberos_unusable(&wrong));
+    assert!(matches!(refused(wrong), DesktopError::AuthFailed(m) if m.contains("incorrect")));
+    assert!(!kerberos_unusable(&credssp(
+        sspi::ErrorKind::LogonDenied,
+        "denied"
+    )));
+    let denied = ConnectorError::new("access", ConnectorErrorKind::AccessDenied);
+    assert!(!kerberos_unusable(&denied));
 }

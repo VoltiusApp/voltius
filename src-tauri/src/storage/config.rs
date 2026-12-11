@@ -106,6 +106,8 @@ pub struct VncSettings {
 pub struct RdpSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kdc: Option<String>,
     #[serde(default)]
     pub view_only: bool,
 }
@@ -1705,7 +1707,7 @@ mod tests {
             ("vnc", serde_json::json!({ "view_only": true })),
             (
                 "rdp",
-                serde_json::json!({ "domain": "CORP", "view_only": true }),
+                serde_json::json!({ "domain": "CORP", "kdc": "dc1.corp.example.com", "view_only": true }),
             ),
             ("rdp", serde_json::json!({ "view_only": false })),
         ];
@@ -1733,6 +1735,7 @@ mod tests {
             loaded.rdp,
             Some(RdpSettings {
                 domain: Some("CORP".into()),
+                kdc: None,
                 view_only: false
             })
         );

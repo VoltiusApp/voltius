@@ -1,5 +1,6 @@
 mod clipboard;
 mod input;
+mod kerberos;
 #[cfg(test)]
 mod tests;
 
@@ -14,9 +15,9 @@ use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_connector::connection_activation::{
     ConnectionActivationFactory, ConnectionActivationState,
 };
-use ironrdp_connector::sspi::{self, generator::NetworkRequest};
+use ironrdp_connector::sspi;
 use ironrdp_connector::{
-    general_err, AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
+    AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
     ConnectionOutcome, ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials,
     DesktopSize, Sequence, ServerName,
 };
@@ -42,6 +43,7 @@ use ironrdp_session::{
 };
 use ironrdp_tokio::bytes::BytesMut;
 use ironrdp_tokio::{FramedWrite as _, MovableTokioFramed};
+pub use kerberos::{Kerberos, Route};
 use std::fmt::Display;
 use std::mem;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -79,6 +81,7 @@ pub struct Login<'a> {
     pub domain: Option<String>,
     pub prompt: &'a dyn Prompt,
     pub tls: &'a dyn TlsUpgrade,
+    pub kerberos: Option<Kerberos<'a>>,
 }
 
 pub struct Rdp {
@@ -90,11 +93,24 @@ pub struct Rdp {
     suppress_output: bool,
 }
 
-struct NoKdc;
+const CLIENT_NAME: &str = "Voltius";
 
-impl ironrdp_tokio::NetworkClient for NoKdc {
-    async fn send(&mut self, _: &NetworkRequest) -> ConnectorResult<Vec<u8>> {
-        Err(general_err!("Kerberos is not supported yet"))
+enum Failed {
+    Kerberos(DesktopError),
+    Other(DesktopError),
+}
+
+impl From<DesktopError> for Failed {
+    fn from(e: DesktopError) -> Self {
+        Self::Other(e)
+    }
+}
+
+impl From<Failed> for DesktopError {
+    fn from(failed: Failed) -> Self {
+        match failed {
+            Failed::Kerberos(e) | Failed::Other(e) => e,
+        }
     }
 }
 
@@ -106,10 +122,35 @@ impl Rdp {
         size: (u16, u16),
         timeout: Duration,
     ) -> Result<(Self, Image, ConnectInfo), DesktopError> {
+        let mut known = login.password.clone();
+        let failed =
+            match Self::attempt(stream, server, &login, &mut known, true, size, timeout).await {
+                Err(Failed::Kerberos(e)) => e,
+                done => return done.map_err(DesktopError::from),
+            };
+        let Some(kerberos) = &login.kerberos else {
+            return Err(failed);
+        };
+        // Like mstsc: a Kerberos failure (unknown SPN, clock skew, ...) falls back to NTLM.
+        let stream = kerberos.route.again().await?;
+        Self::attempt(stream, server, &login, &mut known, false, size, timeout)
+            .await
+            .map_err(DesktopError::from)
+    }
+
+    async fn attempt(
+        stream: Box<dyn AsyncStream>,
+        server: &str,
+        login: &Login<'_>,
+        known: &mut Option<String>,
+        try_kerberos: bool,
+        size: (u16, u16),
+        timeout: Duration,
+    ) -> Result<(Self, Image, ConnectInfo), Failed> {
         let (clipboard, backend) = Clipboard::new();
         let display = DisplayControlClient::new(|_| Ok(Vec::new()));
         let mut connector = ClientConnector::new(
-            config(&login, size)?,
+            config(login, size)?,
             SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
         )
         .with_static_channel(CliprdrClient::new(Box::new(backend)))
@@ -128,23 +169,35 @@ impl Rdp {
         );
         let (stream, leftover) = framed.into_inner();
         if !leftover.is_empty() {
-            return Err(protocol("the server sent data before the TLS handshake"));
+            return Err(protocol("the server sent data before the TLS handshake").into());
         }
         let secured = login.tls.upgrade(stream).await?;
+        let mut kerberos_config = None;
         if nla {
             let username = login
                 .username
+                .clone()
                 .filter(|u| !u.is_empty())
                 .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
-            let password = password(login.password, login.prompt).await?;
+            let password = match known.take() {
+                Some(typed) if !try_kerberos => typed,
+                given => password(given, login.prompt).await?,
+            };
+            *known = Some(password.clone());
+            if let Some(k) = login.kerberos.as_ref().filter(|_| try_kerberos) {
+                let realm = kerberos::realm(&username, login.domain.as_deref());
+                kerberos_config = kerberos::locate(k, server, realm).await?;
+            }
             connector.config.credentials = Credentials::UsernamePassword { username, password };
             connector.config.autologon = true;
         }
         let public_key = server_public_key(&secured.certificate)?;
         let upgraded = ironrdp_tokio::mark_as_upgraded(begun, &mut connector);
         let mut framed = Framed::new(secured.stream);
-        let connected = bounded(timeout, async {
-            let mut kdc = NoKdc;
+        let mut kdc = kerberos::Client(login.kerberos.as_ref().map(|k| k.route));
+        let kerberos_used = kerberos_config.is_some();
+        let mut unusable = false;
+        let finalized = bounded(timeout, async {
             let finalize: BoxFuture<'_, _> = Box::pin(ironrdp_tokio::connect_finalize(
                 upgraded,
                 connector,
@@ -152,14 +205,21 @@ impl Rdp {
                 &mut kdc,
                 ServerName::new(server),
                 public_key,
-                None,
+                kerberos_config,
             ));
             finalize
                 .await
                 .and_then(ConnectionOutcome::into_connected)
-                .map_err(refused)
+                .map_err(|e| {
+                    unusable = kerberos_used && kerberos_unusable(&e);
+                    refused(e)
+                })
         })
-        .await?;
+        .await;
+        let connected = finalized.map_err(|e| match unusable {
+            true => Failed::Kerberos(e),
+            false => Failed::Other(e),
+        })?;
         let stage = ActiveStageBuilder {
             static_channels: connected.static_channels,
             user_channel_id: connected.user_channel_id,
@@ -385,7 +445,12 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
             username: login.username.clone().unwrap_or_default(),
             password,
         },
-        domain: login.domain.clone().filter(|d| !d.is_empty()),
+        domain: login
+            .domain
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .map(str::to_owned),
         enable_tls: true,
         enable_credssp: true,
         enable_standard_rdp_security: false,
@@ -404,7 +469,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
             codecs,
         }),
         client_build: 0,
-        client_name: "Voltius".to_owned(),
+        client_name: CLIENT_NAME.to_owned(),
         client_dir: "C:\\Windows\\System32\\mstscax.dll".to_owned(),
         platform: MajorPlatformType::UNSPECIFIED,
         enable_server_pointer: true,
@@ -483,6 +548,21 @@ fn ended(reason: GracefulDisconnectReason) -> DesktopError {
     })
 }
 
+const KDC_WRONG_PASSWORD: &str = "pre-authentication information was invalid";
+
+/// Where sspi itself would fall back to NTLM, plus KDC network failures; never a wrong password.
+fn kerberos_unusable(e: &ConnectorError) -> bool {
+    use sspi::ErrorKind::*;
+    match e.kind() {
+        ConnectorErrorKind::Custom => true,
+        ConnectorErrorKind::Credssp(e) => matches!(
+            e.error_type,
+            TimeSkew | NoAuthenticatingAuthority | CertificateUnknown | UnknownCredentials
+        ),
+        _ => false,
+    }
+}
+
 fn refused(e: ConnectorError) -> DesktopError {
     match e.kind() {
         ConnectorErrorKind::Negotiation(failure)
@@ -490,7 +570,10 @@ fn refused(e: ConnectorError) -> DesktopError {
         {
             DesktopError::Unsupported(STANDARD_SECURITY_ONLY.to_owned())
         }
-        ConnectorErrorKind::Credssp(e) if e.error_type == sspi::ErrorKind::LogonDenied => {
+        ConnectorErrorKind::Credssp(e)
+            if e.error_type == sspi::ErrorKind::LogonDenied
+                || e.description.contains(KDC_WRONG_PASSWORD) =>
+        {
             DesktopError::AuthFailed("the username or password is incorrect".to_owned())
         }
         ConnectorErrorKind::Credssp(e) => DesktopError::AuthFailed(e.description.clone()),

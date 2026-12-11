@@ -4,8 +4,8 @@ use russh::client::Handle;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::client::{
-    client_config, connect_jumps, hop_detail, knock_and_dial, HopRoute, JumpHostConnect, Progress,
-    SshClient, SshStep,
+    client_config, connect_jumps, dial_through, hop_detail, knock_and_dial, HopRoute,
+    JumpHostConnect, Progress, SshClient, SshStep,
 };
 use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::AppError;
@@ -124,15 +124,44 @@ impl Redial {
                 host: target,
                 port: target_port,
             } => {
-                let channel = open_target(last, target, *target_port, 0)
-                    .await
-                    .map_err(|e| {
-                        AppError::caused(format!("Failed to open tunnel to {label} {host}"), &e)
-                    })?;
-                Ok(Some((Box::new(channel.into_stream()), None)))
+                let failed = format!("Failed to open tunnel to {label} {host}");
+                Ok(Some((
+                    tunnel(last, target, *target_port, failed).await?,
+                    None,
+                )))
             }
         }
     }
+
+    /// Reaches another host the same way as the target, without knocking.
+    pub(crate) async fn dial_beside(
+        &self,
+        label: &str,
+        host: &str,
+        port: u16,
+        user: &str,
+    ) -> Result<BoxedStream, AppError> {
+        let failed = format!("Failed to reach {label} {host}:{port}");
+        let dialed = match self {
+            Self::Direct => proxy::dial(None, host, port).await,
+            Self::Route(route) => dial_through(route, host, port, user).await,
+            Self::Tunnel { last, .. } => return tunnel(last, host, port, failed).await,
+        };
+        let dialed = dialed.map_err(|e| AppError::caused(failed, &e))?;
+        Ok(Box::new(dialed.stream))
+    }
+}
+
+async fn tunnel(
+    last: &Handle<SshClient>,
+    host: &str,
+    port: u16,
+    failed: String,
+) -> Result<BoxedStream, AppError> {
+    let channel = open_target(last, host, port, 0)
+        .await
+        .map_err(|e| AppError::caused(failed, &e))?;
+    Ok(Box::new(channel.into_stream()))
 }
 
 pub(crate) struct Target<'a> {
