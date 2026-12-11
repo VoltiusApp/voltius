@@ -1,0 +1,55 @@
+{
+  "panes": {
+    "badge": {
+      "ssh": "SSH",
+      "serial": "シリアル",
+      "multiplayer": "MPX",
+      "local": "ローカル",
+      "web": "Web",
+      "database": "DB",
+      "desktop": "デスクトップ"
+    },
+    "header": {
+      "copied": "コピーしました！",
+      "loading": "読み込み中…",
+      "localSystem": "ローカルシステム",
+      "excludedFromBroadcast": "ブロードキャストから除外",
+      "mcpBadge": "MCP",
+      "mcpTooltip": "{{client}} により開かれました",
+      "mcpTooltipUnknown": "MCP クライアントにより開かれました",
+      "mcpTooltipDisconnected": "{{client}} により開かれました（切断済み）",
+      "disableBroadcast": "ブロードキャストを無効にする",
+      "broadcastInput": "入力をブロードキャスト",
+      "detachPane": "ペインを切り離す",
+      "restorePane": "ペインを元に戻す",
+      "maximizePane": "ペインを最大化",
+      "closePane": "ペインを閉じる",
+      "latencyTooltip": "{{ms}}ms — クリックしてコピー",
+      "reconnect": "再接続",
+      "rename": "名前を変更…",
+      "duplicate": "複製",
+      "duplicateSplit": "分割して複製",
+      "split": "分割",
+      "splitLeft": "左に分割",
+      "splitRight": "右に分割",
+      "splitTop": "上に分割",
+      "splitBottom": "下に分割",
+      "noSessionToSplit": "別のセッションを開くか、既存のタブをペインにドラッグして分割してください。",
+      "sparkline": {
+        "min": "最小 {{ms}}ms",
+        "avg": "平均 {{ms}}ms",
+        "max": "最大 {{ms}}ms"
+      }
+    },
+    "terminal": {
+      "emptyTitle": "分割ワークスペースは空です",
+      "emptyHint": "セッションのタブをここにドラッグして、ペインの分割を開始してください。",
+      "serialSubtitle": "{{port}} · {{baud}} ボー"
+    },
+    "dragToast": {
+      "alreadyVisible": "そのセッションは、すでに分割ワークスペースに表示されています。",
+      "invalidDropTarget": "分割を作成するには、アクティブなターミナルまたは分割ペインにドロップしてください。",
+      "cannotDuplicate": "このセッションは複製できません。"
+    }
+  }
+}

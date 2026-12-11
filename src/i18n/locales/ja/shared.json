@@ -1,0 +1,290 @@
+{
+  "shared": {
+    "signOutConfirm": {
+      "title": "サインアウトして、このデバイスのデータを消去しますか？",
+      "noServerCopy": "このアカウントのホスト、鍵、スニペットはこのデバイスにのみ保存されています。サインアウトするとこれらは消去され、復元できません。",
+      "unsynced": "同期が一時停止されているか、サーバーに接続できなかったため、このデバイスでの最近の変更がサーバーに保存されていない可能性があります。サインアウトすると、このデバイスのコピーは消去されます。",
+      "confirm": "消去してサインアウト"
+    },
+    "deleteAccount": {
+      "action": "アカウントを削除",
+      "actionSub": "Voltius クラウドアカウントとそのデータを完全に削除します",
+      "title": "Voltius アカウントを削除しますか？",
+      "message": "クラウドアカウント、暗号化された保管庫、Voltius サーバー上のすべてのクラウド同期データが完全に削除されます。所属しているチームからも退出します。この操作は元に戻せません。",
+      "deviceNote": "このデバイスはサインアウトされ、サインアウトのときと同様に、ホスト、鍵、スニペットのローカルコピーが消去されます。他のデバイス上のコピーはリモートでは削除されません。",
+      "subscriptionNote": "サブスクリプションもアカウントとともに解約されます。更新されることはなく、以後請求されることもありません。",
+      "typeToConfirm": "確認のため {{target}} と入力してください",
+      "confirm": "アカウントを削除",
+      "deleting": "削除中…",
+      "deletedTitle": "アカウントを削除しました",
+      "deleted": "Voltius アカウントを削除しました。",
+      "failed": "アカウントを削除できませんでした（エラー {{status}}）。後でもう一度お試しいただくか、サポートにお問い合わせください。",
+      "ownsTeamWithMembers": "他のメンバーがいるチーム（{{teams}}）の唯一の所有者になっています。別のメンバーを所有者にするか、メンバーを削除するか、チームを削除してから、もう一度お試しください。",
+      "subscriptionCancelFailed": "サブスクリプションを解約できなかったため、アカウントは削除されませんでした。数分後にもう一度お試しいただくか、サポートにお問い合わせください。"
+    },
+    "errorBanner": {
+      "dismiss": "閉じる"
+    },
+    "promos": {
+      "close": "閉じる",
+      "verifyCta": "メールアドレスを認証して有効にする",
+      "activateFailed": "トライアルを開始できませんでした。もう一度お試しください。",
+      "pro": {
+        "title": "Pro を 14 日間お試しいただけます",
+        "titleVaults": "保管庫は Pro なら無制限です",
+        "titleSync": "リアルタイム同期は Pro の機能です",
+        "body": "ホスト、鍵、スニペットがすべてのデバイスにすぐに反映されます。14 日間は、有効にした時点から始まります。",
+        "benefits": {
+          "sync": "リアルタイムのクラウド同期",
+          "devices": "すべてのデバイスで 1 つのセッション",
+          "vaults": "非公開の保管庫が無制限",
+          "share": "ライブターミナルをゲスト 1 人と共有"
+        },
+        "cta": "Pro を 14 日間有効にする",
+        "note": "クレジットカード不要 · 解約の手続き不要 · 終了後もデータはそのまま残ります",
+        "later": "後で",
+        "install": "別のデバイスにインストール",
+        "activated": "Pro が 14 日間有効になりました",
+        "demo": {
+          "label": "ノート PC で追加したホストが、少し後にスマートフォンに表示されます",
+          "laptop": "ノート PC",
+          "phone": "スマートフォン",
+          "new": "新規",
+          "encrypted": "暗号化済み",
+          "caption": "Voltius Cloud によるリアルタイム同期 · エンドツーエンド暗号化 · 設定不要"
+        }
+      },
+      "teams": {
+        "title": "チームで Voltius を使いましょう",
+        "titleTeam": "Teams なら同僚と共有できます",
+        "body": "ホスト、鍵、ライブターミナルを同僚と共有できます。エンドツーエンド暗号化され、リアルタイムで同期されます。14 日間無料です。",
+        "benefits": {
+          "vaults": {
+            "title": "チーム保管庫",
+            "desc": "ホスト、鍵、スニペットを 1 か所で共有"
+          },
+          "terminals": {
+            "title": "ライブ共有ターミナル",
+            "desc": "本番の不具合を一緒にデバッグ（1 セッションにつき最大 10 人）"
+          },
+          "roles": {
+            "title": "ロールと監査ログ",
+            "desc": "新人には接続のみのアクセス権を付与し、誰が何をしたか記録に残せます"
+          }
+        },
+        "cta": "14 日間の Teams トライアルを開始",
+        "note": "クレジットカード不要 · チームメイトは最大 10 人 · 自動的に Free に戻ります",
+        "later": "後で",
+        "activated": "Teams が 14 日間有効になりました",
+        "demo": {
+          "label": "ループデモ: あなたとチームメイトが、2 台のマシンから同じライブターミナルに入力しています",
+          "you": "あなた · ノート PC",
+          "shared": "共有中",
+          "teammate": "Maxime · 自宅",
+          "joined": "参加しました",
+          "fixed": "40 秒で一緒に解決しました",
+          "vault": "プラットフォームチームの保管庫",
+          "editor": "編集者",
+          "connectOnly": "接続のみ"
+        }
+      },
+      "ended": {
+        "titleProTrial": "Pro トライアルが終了しました",
+        "titleTeamsTrial": "Teams トライアルが終了しました",
+        "titleSubscription": "サブスクリプションが終了しました",
+        "titleMember": "{{team}} の Teams トライアルが終了しました",
+        "bodyMember": "このチームの共有機能は一時停止されています。チームの所有者に Teams を継続するよう依頼してください。",
+        "body": "どちらの場合も、データは安全です。削除されるものはありません。",
+        "recapHosts": "台のホストを同期していました",
+        "paused": "本日から一時停止されるもの",
+        "pausedSync": "デバイス間のリアルタイム同期",
+        "pausedSessions": "デバイス間のライブセッション",
+        "pausedVaults": "最初の 1 つを超える保管庫",
+        "pausedTeam": "チーム保管庫とチームのライブセッション",
+        "free": "引き続き無料で利用できるもの",
+        "freeCore": "SSH、SFTP、コンテナー、プラグイン",
+        "freeSync": "自分の Gist / S3 を使った同期",
+        "freeExport": "インポートとエクスポート（ロックインなし）",
+        "cta": "{{plan}} を継続 · ${{annual}}/月（年払い）",
+        "ctaNote": "または月払い ${{monthly}} · いつでも解約できます",
+        "ctaTeams": "Teams を継続 · ${{annual}}/ユーザー/月（年払い）",
+        "ctaNoteTeams": "または月払い ${{monthly}}/ユーザー · 最低 3 シート",
+        "continueFree": "Free で続ける",
+        "tryTeams": "ほかの人と作業しますか？ Teams を無料で試す",
+        "gotIt": "了解",
+        "payment": {
+          "title": "サブスクリプションを更新できませんでした",
+          "body": "お支払いが完了しませんでした。{{plan}} を継続するには、支払い方法を更新してください。それまでは何も変わりません。",
+          "cta": "支払い方法を更新",
+          "later": "後で"
+        }
+      }
+    },
+    "createVaultModal": {
+      "title": "新しい保管庫",
+      "subtitle": "保管庫で認証情報を整理できます",
+      "nameLabel": "保管庫名",
+      "namePlaceholder": "例: 仕事、個人、ステージング…",
+      "createButton": "保管庫を作成"
+    },
+    "vaultCascadeModal": {
+      "headingMove": "関連する項目の移動先：",
+      "headingCopy": "関連する項目のコピー先：",
+      "fallbackDescriptionMoved": "次の関連項目は別の保管庫にあり、一緒に移動されます:",
+      "fallbackDescriptionCopied": "次の関連項目は別の保管庫にあり、一緒にコピーされます:",
+      "confirmMove": "すべて移動",
+      "confirmCopy": "すべてコピー",
+      "typeLabel": {
+        "identity": "ID",
+        "key": "SSH 鍵"
+      }
+    },
+    "formSelect": {
+      "title": "選択"
+    },
+    "folderSelector": {
+      "noFolder": "フォルダーなし",
+      "namePlaceholder": "フォルダー名",
+      "newFolder": "新しいフォルダー"
+    },
+    "tagSelector": {
+      "placeholder": "タグを追加…",
+      "removeTag": "タグ {{tag}} を削除"
+    },
+    "portInput": {
+      "placeholder": "/dev/ttyUSB0 または COM3"
+    },
+    "avatarStack": {
+      "participantCount_one": "{{count}} 人の参加者",
+      "participantCount_other": "{{count}} 人の参加者"
+    },
+    "presence": {
+      "hasControl": "操作権限あり"
+    },
+    "panel": {
+      "saveState": {
+        "dirty": "編集中...",
+        "saving": "保存中...",
+        "saved": "保存しました"
+      }
+    },
+    "vaultPicker": {
+      "memberBadge": "メンバー"
+    },
+    "pickers": {
+      "thisComputer": "このコンピューター",
+      "recent": "最近"
+    },
+    "sessionPicker": {
+      "insertTitle": "挿入先...",
+      "executeTitle": "実行先...",
+      "insertConfirm_one": "{{count}} 件の対象に挿入",
+      "insertConfirm_other": "{{count}} 件の対象に挿入",
+      "executeConfirm_one": "{{count}} 件の対象で実行",
+      "executeConfirm_other": "{{count}} 件の対象で実行",
+      "noActiveSessions": "アクティブなセッションはありません",
+      "activeSessionsHeader": "アクティブなセッション",
+      "openNewConnectionHeader": "新しい接続を開く",
+      "localShellFallbackName": "ローカルシェル",
+      "sshSessionSub": "SSH セッション",
+      "noRemoteHostsFound": "リモートホストが見つかりません",
+      "noHostsFound": "ホストが見つかりません"
+    },
+    "hostPicker": {
+      "selectHostTitle": "ホストを選択",
+      "filterPlaceholder": "ホストをフィルター...",
+      "localMachineName": "ローカルマシン",
+      "wslSub": "WSL",
+      "noHostsConfigured": "ホストが設定されていません",
+      "noHostsMatch": "一致するホストがありません",
+      "allVaults": "すべての保管庫"
+    },
+    "sort": {
+      "nameAsc": "A → Z",
+      "nameDesc": "Z → A",
+      "newest": "新しい順",
+      "oldest": "古い順"
+    },
+    "tagFilter": {
+      "filterByTag": "タグで絞り込み",
+      "emptyTitle": "タグを追加",
+      "emptyDescription": "タグを使うとホストを絞り込めます。タグはホストの編集時に追加できます。",
+      "searchPlaceholder": "タグをフィルター...",
+      "clearSelection": "選択を解除（{{count}}）",
+      "noTagsMatch": "「{{search}}」に一致するタグはありません",
+      "deleteTagTitle": "タグ「{{tag}}」を削除しますか？",
+      "deleteTagBody_one": "{{count}} 台のホストからこのタグが削除されます。ホスト自体は削除されません。",
+      "deleteTagBody_other": "{{count}} 台のホストからこのタグが削除されます。ホスト自体は削除されません。",
+      "renameTagTitle": "タグの名前を変更",
+      "deleteTagButtonTitle": "タグを削除"
+    },
+    "vaultUnavailable": {
+      "note": "保管庫を読み取れなかったため、保存されているシークレットはここに表示されません。保存済みの内容を保持するには、フィールドを空のままにしてください。新しい値を入力すると置き換えられます。"
+    },
+    "teamVaultUndecryptable_one": "このチーム保管庫の {{count}} 件の項目を復号できなかったため、非表示になっています。このデバイスのチーム暗号鍵が利用できないか、同期されていない可能性があります。",
+    "teamVaultUndecryptable_other": "このチーム保管庫の {{count}} 件の項目を復号できなかったため、非表示になっています。このデバイスのチーム暗号鍵が利用できないか、同期されていない可能性があります。",
+    "teamCredentials": {
+      "unavailable": "このチーム保管庫に保存されている認証情報を読み込めなかったため、保存済みのパスワード、鍵、パスフレーズが必要なホストには接続できません。保管庫の管理者に、保管庫のシークレットへのアクセス権を自分のロールに付与するよう依頼してください。"
+    },
+    "vaultBackups": {
+      "title": "保管庫のバックアップ",
+      "description": "開けなかったために退避された保管庫ファイルです。復元すると、そのファイルが保管庫として戻り、現在の保管庫は新しいバックアップとして保持されます。削除されるものはありません。",
+      "empty": "このデバイスに保管庫のバックアップはありません。",
+      "restore": "復元",
+      "confirm": "このバックアップを復元",
+      "cancel": "キャンセル",
+      "warn": "このバックアップがあなたの保管庫になります。作成時に使用していたマスターパスワードで開くため、サインアウトされ、ロック解除を求められます。",
+      "warnReadable": "現在の保管庫は読み取れます。復元すると置き換えられますが、現在の保管庫は新しいバックアップとして保持されます。サインアウトされ、復元したファイルを作成したときのパスワードでロック解除を求められます。",
+      "restoredToast": "バックアップを復元しました。以前の保管庫は {{file}} として保持されています。",
+      "restoredToastNoPrevious": "バックアップを復元しました。"
+    },
+    "tunnelStatus": {
+      "noRemoteListener": "リモートポートでリッスンしているものはありません"
+    },
+    "permissions": {
+      "everyone": "@everyone",
+      "moveWarning": {
+        "title": "権限が変更されます",
+        "body": "ここに移動すると、このフォルダーの権限が適用されます:",
+        "bodyUnknown": "ここに移動すると、このフォルダーの権限が適用されます。",
+        "line": "{{subject}} · {{permission}}: {{before}} → {{after}}",
+        "confirm": "移動",
+        "cancelled": "移動をキャンセルしました"
+      },
+      "section": {
+        "title": "権限",
+        "titleKey": "この鍵を使用できるユーザー",
+        "titleIdentity": "この ID を使用できるユーザー",
+        "adminNote": "所有者と管理者は、すべての鍵を常に使用できます。",
+        "syncedWith": "{{folder}} と同期中",
+        "syncedTeam": "チームの権限を使用しています",
+        "notSynced": "未同期",
+        "syncNow": "今すぐ同期",
+        "ownPermissions": "独自の権限",
+        "useTeams": "チームの権限を使用",
+        "addSubject": "ロールまたはメンバーを追加",
+        "searchSubjects": "ロールとメンバーを検索…",
+        "noSubjectsLeft": "すべてのロールとメンバーがすでに一覧にあります",
+        "use": "使用",
+        "requiresConnect": "{{connect}} が必要です",
+        "roleCount_one": "{{count}} 件のロール",
+        "roleCount_other": "{{count}} 件のロール",
+        "loadFailed": "権限を読み込めませんでした"
+      }
+    },
+    "businessLock": {
+      "title": "Business プランの機能",
+      "upgrade": "Business にアップグレード",
+      "ownerOnly": "アップグレードできるのはチームの所有者のみです。",
+      "removeRules": "ルールを削除",
+      "confirmClear": "もう一度クリックして削除",
+      "rolesBody": "カスタムロールにはチームの Business プランが必要です。",
+      "memberLapsed": "Business プランが失効しました: {{name}} に付与された権限は無効ですが、制限は引き続き適用されます。",
+      "objectLapsed": "Business プランが失効しました: 許可ルールは無効ですが、拒否ルールは引き続き適用されます。",
+      "memberLine": "メンバーごとの権限には Business が必要です。",
+      "objectLine": "オブジェクトごとの権限には Business が必要です。",
+      "removeOverrides": "上書きを削除"
+    },
+    "availableWith": "{{plan}} で利用可能"
+  }
+}

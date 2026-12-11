@@ -1,0 +1,47 @@
+{
+  "knownHosts": {
+    "tlsBadge": "TLS",
+    "learnedBadge": "学習済み",
+    "learnedHint": "自動的に追加されました: サーバーがこの鍵を通知し、保有していることを証明しました",
+    "caVerified": "認証局",
+    "toolbar": {
+      "deleteSelected": "選択項目を削除",
+      "deleteButton": "削除"
+    },
+    "page": {
+      "noSearchResults": "検索に一致する既知のホストはありません",
+      "emptyState": "既知のホストはまだありません — サーバーに接続すると表示されます",
+      "confirmDelete": {
+        "title_one": "既知のホストを削除しますか？",
+        "title_other": "{{count}} 件の既知のホストを削除しますか？",
+        "message_one": "信頼済みのフィンガープリントが削除されます。次回これらのホストに接続すると、新規として扱われます。",
+        "message_other": "信頼済みのフィンガープリントが削除されます。次回これらのホストに接続すると、新規として扱われます。"
+      }
+    },
+    "authorities": {
+      "title": "認証局",
+      "hint": "これらの認証局のいずれかが署名したホスト証明書を持つサーバーは、OpenSSH の known_hosts の @cert-authority と同様に、確認なしで信頼されます。認証局の対象でありながらそのような証明書を提示せず、保存済みの鍵もないホストは、確認なしで信頼されることはありません。",
+      "add": "追加",
+      "import": "~/.ssh/known_hosts からインポート",
+      "importFile": "ファイルからインポート",
+      "importDesktopOnly": "デスクトップでのみ利用できます。ここではファイルからインポートを使用してください。",
+      "empty": "信頼している認証局はありません。",
+      "everyPort": "すべてのポート",
+      "onPort": "ポート {{port}}",
+      "alreadyTrusted": "この認証局は、これらのホストですでに信頼されています。",
+      "imported": "インポートしました: {{added}} 件追加、{{existing}} 件は信頼済み、{{skipped}} 件はスキップ。",
+      "form": {
+        "patterns": "ホスト",
+        "port": "ポート",
+        "anyPort": "すべてのポート",
+        "publicKey": "認証局の公開鍵",
+        "trust": "信頼",
+        "invalidPort": "1 ～ 65535 のポートを入力してください。空欄の場合は 22 になります。"
+      },
+      "confirmDelete": {
+        "title": "この認証局を信頼しないようにしますか？",
+        "message": "{{patterns}} に一致するホストは、再び鍵のフィンガープリントで確認されます。"
+      }
+    }
+  }
+}

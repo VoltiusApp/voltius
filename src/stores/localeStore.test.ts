@@ -10,7 +10,7 @@ describe("localeStore", () => {
   });
 
   it("starts a fresh install in the first supported system language", () => {
-    expect(systemLocale(["ja-JP", "cs-CZ", "fr-FR"])).toBe("cs");
+    expect(systemLocale(["ko-KR", "cs-CZ", "fr-FR"])).toBe("cs");
     expect(systemLocale(["zh-CN"])).toBe("zh");
     expect(systemLocale(["zh-TW"])).toBe("zh-TW");
     expect(systemLocale(["zh-Hant-TW"])).toBe("zh-TW");
@@ -20,10 +20,11 @@ describe("localeStore", () => {
     expect(systemLocale(["TR"])).toBe("tr");
     expect(systemLocale(["pt-BR"])).toBe("pt-BR");
     expect(systemLocale(["pt-PT"])).toBe("pt-PT");
+    expect(systemLocale(["ja-JP"])).toBe("ja");
   });
 
   it("falls back to English when no system language is supported", () => {
-    expect(systemLocale(["ja-JP", "ko"])).toBe("en");
+    expect(systemLocale(["it-IT", "ko"])).toBe("en");
     expect(systemLocale(["de-AT"])).toBe("de");
     expect(systemLocale([])).toBe("en");
   });
@@ -49,7 +50,7 @@ describe("localeStore", () => {
 
   it("exposes every shipped locale, English first", () => {
     const values = SUPPORTED_LOCALES.map((l) => l.value);
-    expect(values).toEqual(["en", "de", "fr", "ru", "zh", "zh-TW", "tr", "cs", "pt", "pt-BR", "pt-PT"]);
+    expect(values).toEqual(["en", "de", "fr", "ru", "zh", "zh-TW", "tr", "cs", "pt", "pt-BR", "pt-PT", "ja"]);
   });
 
   it("every supported locale is settable and carries a native label", () => {

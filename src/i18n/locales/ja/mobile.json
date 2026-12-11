@@ -1,0 +1,353 @@
+{
+  "mobile": {
+    "tabBar": {
+      "terminal": "ターミナル",
+      "sftp": "SFTP",
+      "more": "その他"
+    },
+    "filterBar": {
+      "placeholder": "絞り込み…"
+    },
+    "snippets": {
+      "searchPlaceholder": "スニペットを検索",
+      "noMatches": "一致する項目はありません",
+      "empty": "スニペットはまだありません",
+      "insertAriaLabel": "挿入",
+      "executeAriaLabel": "実行",
+      "moreAriaLabel": "その他",
+      "newFolderTitle": "新しいフォルダー"
+    },
+    "terminalGestures": {
+      "paste": "貼り付け",
+      "jumpToBottom": "一番下へ移動"
+    },
+    "terminalTopBar": {
+      "exitAriaLabel": "ターミナルを終了",
+      "newSessionAriaLabel": "新しいセッション",
+      "panelsAriaLabel": "パネル"
+    },
+    "keysDrawer": {
+      "toggleAriaLabel": "その他のキー",
+      "tabs": {
+        "nav": "移動",
+        "edit": "編集",
+        "fn": "Fn",
+        "panels": "パネル",
+        "system": "システム"
+      },
+      "captions": {
+        "lineStart": "行頭",
+        "lineEnd": "行末",
+        "wordLeft": "単語 ←",
+        "wordRight": "単語 →",
+        "search": "検索",
+        "clear": "消去",
+        "deleteWordLeft": "単語削除 ←",
+        "deleteWordRight": "単語削除 →",
+        "deleteToStart": "先頭まで削除",
+        "deleteToEnd": "末尾まで削除",
+        "interrupt": "割り込み",
+        "endInput": "入力終了",
+        "startMenu": "スタートメニュー",
+        "security": "セキュリティ",
+        "taskManager": "タスクマネージャー",
+        "switchWindow": "ウィンドウ切替",
+        "closeWindow": "ウィンドウを閉じる",
+        "screenshot": "スクリーンショット"
+      }
+    },
+    "panelItems": {
+      "sftp": "SFTP"
+    },
+    "morePages": {
+      "keychain": "キーチェーン",
+      "portForwarding": "ポートフォワーディング",
+      "knownHosts": "既知のホスト",
+      "members": "メンバー",
+      "logs": "ログ"
+    },
+    "account": {
+      "title": "アカウント",
+      "email": "メールアドレス",
+      "notSignedIn": "サインインしていません",
+      "plan": "プラン",
+      "off": "オフ",
+      "cancelsOn": "{{date}} にキャンセルされます。それまではご利用いただけます。",
+      "periodEnd": "期間の終了日",
+      "renewsOn": "{{date}} に更新されます。",
+      "subscriptionActive": "サブスクリプションは有効です。",
+      "seats": "シート",
+      "seatsUsed": "{{used}} / {{total}} 使用中",
+      "upgradeToPro": "Pro にアップグレード",
+      "upgradeToTeams": "Teams を {{days}} 日間無料で試す",
+      "teamsTrialNote": "クレジットカード不要 · チームメンバー 10 名まで",
+      "activateProTrial": "Pro を 14 日間有効にする",
+      "upgradeTeamsPlain": "Teams にアップグレード",
+      "manageBilling": "請求を管理",
+      "viewAllPlans": "すべてのプランを表示",
+      "signInToSync": "Voltius にサインイン",
+      "signOutConfirm": "サインアウトしますか？暗号化された保管庫はこのデバイスから削除され、再度サインインすると再同期されます。",
+      "signOut": "サインアウト"
+    },
+    "more": {
+      "settings": "設定"
+    },
+    "host": {
+      "newTitle": "新しいホスト",
+      "editTitle": "ホストを編集"
+    },
+    "hostsScreen": {
+      "searchPlaceholder": "ホストを検索",
+      "clearSearchAriaLabel": "検索をクリア",
+      "emptyNoHosts": "ホストはまだありません — ＋をタップして追加"
+    },
+    "keychainScreen": {
+      "filterPlaceholder": "キーチェーンを絞り込み…",
+      "sshKeysHeader": "SSH 鍵",
+      "identitiesHeader": "ID",
+      "addedOn": "{{date}} に追加",
+      "noSearchMatches": "検索に一致する項目はありません",
+      "empty": "キーチェーンは空です",
+      "generateKey": "SSH 鍵を生成",
+      "importKey": "SSH 鍵をインポート",
+      "newIdentity": "新しい ID"
+    },
+    "knownHostsScreen": {
+      "filterPlaceholder": "ホストを絞り込み…",
+      "noSearchMatches": "検索に一致する既知のホストはありません",
+      "empty": "既知のホストはまだありません — サーバーに接続すると表示されます。"
+    },
+    "logsScreen": {
+      "filterPlaceholder": "ログを絞り込み…",
+      "retry": "再試行",
+      "prev": "前へ",
+      "next": "次へ",
+      "pageIndicator": "{{page}} / {{total}} ページ"
+    },
+    "portForwardingScreen": {
+      "filterPlaceholder": "ルールを絞り込み…",
+      "summary": "合計 {{total}} 件 · {{active}} 件が有効",
+      "noSearchMatches": "検索に一致するルールはありません",
+      "empty": "ポートフォワーディングのルールはまだありません"
+    },
+    "snippetEdit": {
+      "editTitle": "スニペットを編集",
+      "newTitle": "新しいスニペット",
+      "namePlaceholder": "スニペット名",
+      "contentPlaceholder": "echo hello",
+      "delete": "スニペットを削除",
+      "nameLabel": "名前",
+      "contentLabel": "スクリプト"
+    },
+    "editForm": {
+      "required": "必須",
+      "incompleteTitle": "保存せずに閉じますか？",
+      "incompleteBody": "必須項目が空のため、最新の変更はまだ保存できません。",
+      "unsavedTitle": "変更を破棄しますか？",
+      "unsavedBody": "このスニペットへの変更は保存されていません。",
+      "keepEditing": "編集を続ける",
+      "discard": "破棄"
+    },
+    "snippetsScreen": {
+      "newSnippetLabel": "新しいスニペット"
+    },
+    "terminalScreen": {
+      "noActiveSessions": "アクティブなセッションはありません",
+      "pickHost": "ホストを選択"
+    },
+    "sftp": {
+      "transferFailed": "転送に失敗しました",
+      "chooseHost": "ホストを選択",
+      "hidden": "隠しファイルあり",
+      "visible": "隠しファイルなし",
+      "connecting": "接続中…",
+      "reconnecting": "再接続中…",
+      "reconnectNow": "今すぐ再接続",
+      "permissionDenied": "アクセスが拒否されました",
+      "goUp": "上へ移動",
+      "emptyFolder": "空のフォルダー",
+      "downloadSelectedAriaLabel": "選択項目をダウンロード",
+      "deleteSelectedAriaLabel": "選択項目を削除",
+      "copyToOtherPane": "もう一方のペインにコピー",
+      "download": "ダウンロード",
+      "details": "詳細",
+      "copyPath": "パスをコピー",
+      "renameTitle": "{{name}} の名前を変更",
+      "deleteConfirmTitle": "{{name}} を削除しますか？",
+      "detail": {
+        "path": "パス",
+        "type": "種類",
+        "size": "サイズ",
+        "permissions": "権限",
+        "modified": "更新日時"
+      },
+      "typeSymlink": "シンボリックリンク",
+      "typeFile": "ファイル",
+      "batchDeleteTitle_one": "{{count}} 件の項目を削除しますか？",
+      "batchDeleteTitle_other": "{{count}} 件の項目を削除しますか？",
+      "newFileOption": "新しいファイル",
+      "folderNamePlaceholder": "フォルダー名",
+      "fileNamePlaceholder": "ファイル名",
+      "onePane": "1 ペイン",
+      "twoPanes": "2 ペイン",
+      "itemActions": "{{name}} の操作"
+    },
+    "folders": {
+      "home": "ホーム"
+    },
+    "sheets": {
+      "newSession": {
+        "noHosts": "ホストがありません"
+      },
+      "shared": {
+        "moveToVault": "保管庫に移動",
+        "copyToVault": "保管庫にコピー",
+        "moveToFolder": "フォルダーに移動",
+        "back": "戻る",
+        "duplicate": "複製",
+        "pin": "ピン留め",
+        "unpin": "ピン留めを解除",
+        "confirmDeleteBody": "{{name}} を完全に削除しますか？この操作は元に戻せません。"
+      },
+      "folderActions": {
+        "deleteTitle": "フォルダーを削除しますか？",
+        "deleteBody": "{{name}} とその中のすべてを削除しますか？この操作は元に戻せません。"
+      },
+      "hostActions": {
+        "deleteTitle": "ホストを削除しますか？",
+        "openFiles": "ファイルを開く",
+        "copyAddress": "アドレスをコピー",
+        "copiedAddress": "{{host}} をコピーしました",
+        "enableReachabilityCheck": "到達性チェックを有効にする",
+        "disableReachabilityCheck": "到達性チェックを無効にする"
+      },
+      "keychainActions": {
+        "unnamedKey": "名前のない鍵",
+        "deleteKeyTitle": "鍵を削除しますか？",
+        "deleteIdentityTitle": "ID を削除しますか？",
+        "copyPublicKey": "公開鍵をコピー",
+        "copiedPublicKey": "公開鍵をコピーしました",
+        "noPublicKeyStored": "公開鍵が保存されていません",
+        "copyUsername": "ユーザー名をコピー",
+        "copiedUsername": "ユーザー名をコピーしました"
+      },
+      "knownHostActions": {
+        "deleteTitle": "既知のホストを削除しますか？",
+        "deleteBody": "信頼済みのフィンガープリントを削除します。このホストへの次回の接続は新規として扱われます。",
+        "copyFingerprint": "フィンガープリントをコピー",
+        "copiedFingerprint": "フィンガープリントをコピーしました"
+      },
+      "logsExport": {
+        "title": "ログをエクスポート",
+        "exportCsv": "CSV でエクスポート",
+        "exportJson": "JSON でエクスポート"
+      },
+      "snippetActions": {
+        "deleteTitle": "スニペットを削除しますか？"
+      },
+      "snippetTarget": {
+        "executeTitle": "「{{name}}」を実行",
+        "insertTitle": "「{{name}}」を挿入",
+        "confirmExecute_one": "{{count}} 件の対象で実行",
+        "confirmExecute_other": "{{count}} 件の対象で実行",
+        "confirmInsert_one": "{{count}} 件の対象に挿入",
+        "confirmInsert_other": "{{count}} 件の対象に挿入",
+        "activeSessions": "アクティブなセッション",
+        "openNewConnection": "新しい接続を開く",
+        "noHosts": "ホストがありません"
+      },
+      "ruleActions": {
+        "deleteTitle": "ルールを削除しますか？"
+      },
+      "sftpHostPicker": {
+        "noSshHosts": "SSH ホストがありません"
+      },
+      "vaultSwitcher": {
+        "newVault": "新しい保管庫",
+        "namePlaceholder": "保管庫名"
+      }
+    },
+    "shortcuts": {
+      "hostGone": "そのホストはもう存在しません。ショートカットは削除されました。"
+    },
+    "share": {
+      "action": "共有",
+      "publicKey": "公開鍵を共有",
+      "failed": "共有シートを開けませんでした",
+      "downloadFailed": "共有するファイルをダウンロードできませんでした",
+      "largeTitle": "{{size}} を共有しますか？",
+      "largeBody": "ファイルは先にこの端末にダウンロードされ、選択したアプリに渡されます。",
+      "tooLong": "テキストとして共有するには長すぎます"
+    },
+    "vaultSettings": {
+      "title": "保管庫の設定",
+      "gone": "この保管庫はこのデバイスにはもう存在しません。",
+      "openFor": "{{name}} の設定",
+      "nameRequired": "保管庫には名前が必要です。",
+      "nameReadOnly": "保管庫の名前を変更できるのは管理者のみです。",
+      "kindTeam": "チーム保管庫",
+      "kindPrivate": "プライベート保管庫",
+      "sections": {
+        "general": "一般",
+        "people": "参加者",
+        "danger": "危険な操作"
+      },
+      "rows": {
+        "name": "名前",
+        "share": "共有と招待",
+        "members": "メンバー",
+        "roles": "ロール",
+        "security": "セキュリティポリシー",
+        "makePrivate": "プライベートにする",
+        "delete": "保管庫を削除",
+        "leave": "保管庫から退出"
+      },
+      "summaries": {
+        "share": "ユーザーを招待し、参加リンクを管理します",
+        "members_one": "メンバー {{count}} 人",
+        "members_other": "メンバー {{count}} 人",
+        "roles": "各ロールでできること",
+        "security": "メンバー向けのロックとセッションのルール",
+        "makePrivate": "他のメンバーを全員削除し、個人用のコピーを残します",
+        "delete": "保管庫とその中身をすべて削除します",
+        "deleteTeam": "すべてのメンバーに対して削除されます",
+        "leave": "この保管庫へのアクセスを解除します"
+      }
+    },
+    "viewAs": {
+      "editAccess": "アクセスを編集",
+      "accessSubtitle": "変更はこのシートの背面でプレビューされます。まだ何も保存されていません。",
+      "areas": {
+        "hosts": "ホスト",
+        "keychain": "キーチェーン",
+        "snippets": "スニペット",
+        "portForwarding": "ポートフォワーディング",
+        "sessions": "セッション",
+        "members": "メンバー",
+        "logs": "監査ログ"
+      }
+    },
+    "selection": {
+      "selectedCount": "{{count}} 件を選択中",
+      "clearSelectionAriaLabel": "選択を解除",
+      "selectAll": "すべて選択",
+      "moreActions": "その他の操作"
+    },
+    "members": {
+      "selectSelf": "自分自身は選択できません",
+      "selectOwner": "所有者のロールの変更や削除はできません",
+      "assignRole": "ロールを割り当て",
+      "removeRole": "ロールを削除",
+      "pickRole": "ロールを選択",
+      "keyHeld": "保管庫の鍵を保持しています",
+      "keyAwaiting": "保管庫の鍵を待機中",
+      "alreadyAssigned": "割り当て済み",
+      "notAssigned": "未割り当て",
+      "keyNoAccess": "保管庫の鍵にアクセスできません: 接続権限がありません",
+      "invite": {
+        "resend": "招待を再送",
+        "revoke": "招待を取り消し"
+      }
+    }
+  }
+}

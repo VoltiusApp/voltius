@@ -1,0 +1,152 @@
+{
+  "notifications": {
+    "bell": {
+      "title": "通知",
+      "clearHistory": "履歴を消去",
+      "noNotifications": "通知はありません",
+      "emptyHint": "すべて確認済みです",
+      "newSection": "新着",
+      "earlierSection": "以前"
+    },
+    "emailVerification": {
+      "banner": {
+        "message": "クラウド機能を利用するには、メールアドレスを認証してください。{{email}} にリンクを送信しました。",
+        "yourEmail": "ご自身のメールアドレス",
+        "resend": "メールを再送",
+        "resending": "送信中...",
+        "verified": "認証しました",
+        "checking": "確認中...",
+        "dismissAriaLabel": "メール認証のバナーを閉じる",
+        "undeliverable": "{{email}} にメールを配信できませんでした。アドレスを確認し、誤りがあれば変更してください。",
+        "changeEmail": "メールアドレスを変更"
+      },
+      "modal": {
+        "title": "先にメールアドレスを認証してください",
+        "body": "クラウドのアップグレードには、認証済みのメールアドレスが必要です。受信トレイで認証リンクを確認するか、新しいリンクを送信してください。",
+        "resend": "メールを再送",
+        "resending": "送信中..."
+      },
+      "toast": {
+        "sent": "認証メールを送信しました。",
+        "sendFailed": "認証メールを再送できませんでした。",
+        "refreshFailed": "セッションを更新できませんでした。",
+        "verified": "メールアドレスを認証しました。",
+        "verifiedPending": "まだ認証されていません。メール内のリンクを開いてから、もう一度お試しください。",
+        "verifiedOther": "{{email}} のメールアドレスを認証しました。",
+        "verifiedSwitch": "切り替え",
+        "verifiedUnknown": "メールアドレスを認証しました。続けるにはサインインしてください。",
+        "undeliverable": "このアドレス宛のメールは返送されるため、リンクを送信できません。設定 → アカウントでメールアドレスを変更してください。"
+      }
+    },
+    "progressToast": {
+      "timedOut": "操作がタイムアウトしました"
+    },
+    "seededPluginsFailed": {
+      "message": "組み込みプラグインを読み込めなかったため、アプリはそれらなしで動作しています。これは不具合です。報告してください。",
+      "action": "診断"
+    },
+    "inbox": {
+      "someone": "誰か",
+      "invite": {
+        "message": "{{inviter}} さんが {{team}} に招待しました",
+        "accept": "承諾",
+        "decline": "辞退"
+      },
+      "session": {
+        "message": "チームメイトが {{name}} を共有しました",
+        "join": "参加",
+        "joined": "参加済み"
+      },
+      "sessionInvite": {
+        "message": "{{inviter}} さんが {{name}} に招待しました"
+      },
+      "sessionKnock": {
+        "message": "{{inviter}} さんがターミナルを共有しようとしています",
+        "join": "参加",
+        "decline": "辞退",
+        "blockPermanently": "永久にブロック"
+      },
+      "control": {
+        "request": "{{requester}} さんが操作権限を要求しています",
+        "grant": "許可",
+        "deny": "拒否",
+        "granted": "操作権限があります"
+      },
+      "awaitingKey": {
+        "message": "{{team}} の所有者が保管庫へのアクセスを許可するのを待っています"
+      },
+      "membershipEnded": {
+        "message": "{{team}} から削除されました。そのホスト、鍵、スニペットはこのデバイスから削除されています。そこで使用していた認証情報はローテーションしてください。",
+        "review": "認証情報を確認"
+      },
+      "secretsNotWiped": {
+        "message": "{{team}} の一部の認証情報をこのデバイスから削除できませんでした。削除に成功するまで、ここで読み取れる状態が続きます。",
+        "retry": "今すぐ削除"
+      },
+      "sshConfigMigrated": {
+        "message": "~/.ssh/config のホストは自動的に同期されなくなりました。今後はご自身のものとして扱われ、変更内容は保持されます。",
+        "turnOnSync": "継続的な同期をオンにする",
+        "dismiss": "OK"
+      },
+      "enroll": {
+        "invite": "組織が Voltius で {{team}} を使用しています",
+        "signIn": "サインイン",
+        "pending": {
+          "approval": "{{team}} の管理者がリクエストを承認するのを待っています",
+          "email_unverified": "{{team}} に参加するにはメールアドレスを認証してください",
+          "seat_limit": "{{team}} に空きシートがありません。管理者に通知しました。"
+        },
+        "declined": "{{team}} がリクエストを却下しました",
+        "askAgain": "再度リクエスト",
+        "joined": "{{team}} に参加しました"
+      }
+    },
+    "sshConfigOffer": {
+      "message_one": "~/.ssh/config にホストが {{count}} 台見つかりました。Voltius にインポートしますか？ インポート後は自由に編集できます。",
+      "message_other": "~/.ssh/config にホストが {{count}} 台見つかりました。Voltius にインポートしますか？ インポート後は自由に編集できます。",
+      "import": "インポート…",
+      "skip": "インポートしない"
+    },
+    "sshConfigSync": {
+      "unreadable": "~/.ssh/config を読み取れませんでした。管理対象のホストはそのまま保持されます。",
+      "failed": "~/.ssh/config の同期に失敗しました。ログを確認してください。",
+      "vaultGone": "~/.ssh/config のホストに選択した保管庫が存在しません。設定 › ホストで別の保管庫を選択してください。",
+      "detachedToTeam_one": "チーム保管庫に移動したホストは、~/.ssh/config に追従しなくなりました。",
+      "detachedToTeam_other": "チーム保管庫に移動した {{count}} 台のホストは、~/.ssh/config に追従しなくなりました。",
+      "reviewHere": "お使いのアカウントで ~/.ssh/config の同期が有効です。同期される前に、このコンピューターのホストと鍵を確認してください。",
+      "review": "確認…",
+      "detachedUnsynced_one": "同期から除外されたホストは ~/.ssh/config に追従しなくなったため、他のコンピューターはそのホストを待たなくなります。",
+      "detachedUnsynced_other": "同期から除外された {{count}} 台のホストは ~/.ssh/config に追従しなくなったため、他のコンピューターはそれらを待たなくなります。",
+      "detachedProxied_one": "~/.ssh/config のエントリが ProxyCommand を使うようになったホストは、このファイルに追従しなくなりました。",
+      "detachedProxied_other": "~/.ssh/config のエントリが ProxyCommand を使うようになった {{count}} 台のホストは、このファイルに追従しなくなりました。"
+    },
+    "tmux": {
+      "screen": "{{host}} は GNU screen を使用しています: フルスクリーンアプリとマウスの利用は制限されます",
+      "old": "{{host}} の tmux {{version}} は古すぎるため、完全には対応できません",
+      "none": "{{host}} には tmux がありません: 切断するとこのセッションは終了します",
+      "install": "tmux をインストール",
+      "connectFirst": "先にこのホストに接続してください",
+      "installing": "tmux {{version}} をインストールしています… {{step}}",
+      "step": {
+        "download": "ダウンロード中",
+        "upload": "アップロード中",
+        "verify": "検証中",
+        "link": "仕上げ中",
+        "done": "完了"
+      },
+      "installed": "tmux {{version}} をインストールしました。新しいセッションでは完全に利用できます。",
+      "updated": "{{host}} の tmux を {{version}} にアップデートしました",
+      "openNewTab": "新しいタブで開く",
+      "failed": {
+        "download": "{{host}} 用の tmux をダウンロードできませんでした",
+        "checksum": "{{host}} 用の tmux のダウンロードがチェックサムと一致しなかったため、削除しました",
+        "noSha256": "このホストには sha256sum も shasum もないため、Voltius はダウンロードを検証できません。",
+        "version": "このホストの ~/.voltius/bin から tmux を実行できませんでした（ホームフォルダーが noexec でマウントされていませんか？）",
+        "unsupported": "{{host}} には対応していません: Voltius が tmux をインストールできるのは Linux の x86_64 と arm64 のみです",
+        "inside": "コンテナーの中ではなく、{{host}} 自体のセッションから tmux をインストールしてください",
+        "newer": "{{host}} には Voltius がインストールしたより新しい tmux がすでにあります",
+        "other": "{{host}} に tmux をインストールできませんでした"
+      }
+    }
+  }
+}

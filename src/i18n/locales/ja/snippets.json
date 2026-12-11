@@ -1,0 +1,298 @@
+{
+  "snippets": {
+    "sequence": {
+      "summary": {
+        "partial": "{{count}} 件成功：{{details}}",
+        "failed": "失敗",
+        "success_one": "{{count}} 件のターゲットでスニペットを実行しました",
+        "success_other": "{{count}} 件のターゲットでスニペットを実行しました"
+      },
+      "connectFailed": "ターミナルセッションを開けませんでした",
+      "flatten": {
+        "tooDeep": "「{{name}}」でスニペットのネストが深すぎます",
+        "tooManySteps": "スニペットが展開したステップ数が多すぎます",
+        "cycle": "「{{name}}」でスニペットの循環が検出されました",
+        "missingRef": "スニペットのステップが存在しないスニペット（{{id}}）を参照しています"
+      },
+      "error": {
+        "needsTerminal": "スクリプトステップには、このターゲットで開いているターミナルセッションが必要です",
+        "noSftp": "転送ステップに使用できる SFTP 接続がありません",
+        "destExists": "転送先はすでに存在します：{{path}}"
+      },
+      "resumeFailed": "スニペットが失敗しました：{{error}}"
+    },
+    "toolbar": {
+      "filterPlaceholder": "スニペットを絞り込み...",
+      "gridLabel": "グリッド",
+      "listLabel": "リスト",
+      "sortNameAsc": "A → Z",
+      "sortNameDesc": "Z → A",
+      "sortNewest": "新しい順",
+      "sortOldest": "古い順",
+      "newSnippet": "新規スニペット",
+      "newSnippetOptions": "新規スニペットのオプション",
+      "newFolder": "新規フォルダー"
+    },
+    "card": {
+      "duplicate": "複製",
+      "unpin": "ピン留めを解除",
+      "pin": "ピン留め",
+      "unpinForMe": "自分のピン留めを解除",
+      "showInMyView": "自分の表示に表示",
+      "hideForMe": "自分には非表示",
+      "pinForMe": "自分用にピン留め",
+      "unpinForTeam": "チームのピン留めを解除",
+      "pinForTeam": "チーム用にピン留め",
+      "export": "エクスポート",
+      "insert": "挿入",
+      "execute": "実行",
+      "noContent": "内容なし"
+    },
+    "form": {
+      "nameLabel": "名前",
+      "namePlaceholder": "マイスニペット",
+      "contentLabel": "内容",
+      "variablesLabel": "変数：",
+      "autoBadge": "自動",
+      "descriptionLabel": "説明（任意）",
+      "descriptionPlaceholder": "このスニペットは何をしますか？",
+      "tagsLabel": "タグ",
+      "folderLabel": "フォルダー",
+      "starred": "ピン留め済み",
+      "starThisSnippet": "このスニペットをピン留め",
+      "generalSection": "全般",
+      "contextualFiltersSection": "コンテキストフィルター",
+      "contextualFiltersHint": "空のままにすると、すべての接続に表示されます。一致しないスニペットは非表示ではなく、グレーアウトされます。",
+      "onlyForConnectionTags": "接続タグのみ",
+      "connectionTagsPlaceholder": "例：production",
+      "onlyForDistros": "ディストリビューションのみ",
+      "distrosPlaceholder": "例：ubuntu, debian",
+      "removeTagAriaLabel": "タグ {{tag}} を削除",
+      "dynamicVars": {
+        "connectionHost": "アクティブな SSH のホスト名 / IP",
+        "connectionUsername": "アクティブな SSH のユーザー名",
+        "connectionName": "アクティブな接続の名前",
+        "date": "今日の日付：YYYY-MM-DD",
+        "datetime": "日付と時刻：YYYY-MM-DD HH:MM:SS",
+        "timestamp": "Unix タイムスタンプ",
+        "clipboard": "現在のクリップボードの内容",
+        "connectionSudoPassword": "ホストに保存された sudo パスワード（スニペット全体の場合のみ）",
+        "connectionPort": "アクティブな SSH ポート",
+        "connectionOs": "検出されたホストの OS",
+        "terminalCwd": "各ターミナルのカレントディレクトリ",
+        "terminalSelection": "ターミナルで選択したテキスト",
+        "time": "時刻：HH:MM:SS",
+        "uuid": "ランダムな UUID（1 回の実行内ではすべてのホストで同じ値）"
+      },
+      "syntaxHint": "<code>{{open}}</code> と入力すると自動補完されます。カスタムプロンプト：<code>{{prompt}}</code> — テキスト · 数値 · パスワード · 真偽値 · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} は、スニペット全体としてのみ使用できます。この変数だけのスニペットを作成し、sudo がパスワードを要求したときに実行してください。"
+    },
+    "step": {
+      "kind": {
+        "script": "スクリプト",
+        "transfer": "転送",
+        "snippet": "スニペットを呼び出し"
+      },
+      "endpoint": {
+        "local": "ローカル",
+        "remote": "リモート"
+      },
+      "from": "転送元",
+      "to": "転送先",
+      "mode": {
+        "copy": "コピー",
+        "move": "移動"
+      },
+      "conflict": {
+        "label": "すでに存在する場合",
+        "overwrite": "上書き",
+        "skip": "スキップ",
+        "fail": "失敗にする"
+      },
+      "remotePicker": {
+        "title": "リモートパスを参照",
+        "pickHost": "参照するホストを選択",
+        "selectHostTitle": "ホストを選択",
+        "back": "戻る",
+        "connecting": "接続中…",
+        "select": "選択",
+        "selectFolder": "このフォルダーを使用"
+      },
+      "file": "ファイル",
+      "folder": "フォルダー",
+      "localPath": "ローカルパス",
+      "remotePath": "リモートパス",
+      "browse": "参照",
+      "dragToReorder": "ドラッグして並べ替え",
+      "selectSnippet": "スニペットを選択...",
+      "addScript": "+ スクリプト",
+      "addTransfer": "+ 転送",
+      "addSnippet": "+ スニペットを呼び出し",
+      "addStep": "ステップを追加",
+      "moveUp": "ステップを上へ移動",
+      "moveDown": "ステップを下へ移動",
+      "remove": "ステップを削除"
+    },
+    "page": {
+      "emptyState": {
+        "title": "スニペットはまだありません",
+        "subtitle": "動的変数を使える、再利用可能なターミナルコマンドを保存します。",
+        "cta": "最初のスニペットを作成"
+      },
+      "pinned": "ピン留め",
+      "folders": "フォルダー",
+      "snippetsSection": "スニペット",
+      "other": "その他",
+      "allSnippets": "すべてのスニペット",
+      "addSnippet": "スニペットを追加",
+      "noSearchResults": "「{{search}}」に一致するスニペットはありません",
+      "clearSearch": "検索をクリア",
+      "ejectMoveTo": "{{name}} に移動",
+      "ejectRemoveFromFolder": "フォルダーから削除",
+      "recent": {
+        "title": "最近",
+        "clear": "消去",
+        "showLess": "表示を減らす",
+        "showMore": "さらに {{count}} 件を表示",
+        "deletedSnippet": "削除されたスニペット",
+        "unknownTarget": "不明",
+        "targetMore": "{{name}} ほか {{count}} 件",
+        "modeRun": "実行",
+        "modeInsert": "挿入",
+        "replay": "再実行"
+      },
+      "bulk": {
+        "duplicateSnippets": "{{count}} 件のスニペットを複製",
+        "moveItemsTo_one": "{{count}} 件の項目の移動先",
+        "moveItemsTo_other": "{{count}} 件の項目の移動先",
+        "copyItemsTo_one": "{{count}} 件の項目のコピー先",
+        "copyItemsTo_other": "{{count}} 件の項目のコピー先",
+        "exportSnippets_one": "{{count}} 件のスニペットをエクスポート",
+        "exportSnippets_other": "{{count}} 件のスニペットをエクスポート",
+        "deleteSnippets": "{{count}} 件のスニペットを削除"
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} 件を削除",
+        "title_other": "{{count}} 件を削除",
+        "message_one": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "message_other": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "folderCascade_one": "選択したフォルダー内の {{count}} 件のスニペットも削除されます。",
+        "folderCascade_other": "選択したフォルダー内の {{count}} 件のスニペットも削除されます。"
+      },
+      "confirmDeleteFolder": {
+        "title": "「{{name}}」を削除しますか？",
+        "message_one": "フォルダー、そのサブフォルダー、および内部の {{count}} 件のスニペットが削除されます。この操作は元に戻せません。",
+        "message_other": "フォルダー、そのサブフォルダー、および内部の {{count}} 件のスニペットが削除されます。この操作は元に戻せません。",
+        "messageEmpty": "フォルダーとその中身がすべて削除されます。この操作は元に戻せません。",
+        "confirmLabel": "フォルダーを削除"
+      }
+    },
+    "community": {
+      "shareTitle": "コミュニティに共有",
+      "shareIntro": "送信される内容は次のとおりです。何もアップロードされません。プルリクエストを作成すると、メンテナーがレビューします。",
+      "shareCopy": "JSON をコピー",
+      "shareCopied": "コピーしました",
+      "shareOpenGithub": "GitHub を開く",
+      "shareGuidelines": "コントリビューションガイドラインを読む",
+      "shareAuthor": "お名前またはハンドル",
+      "shareDescription": "簡単な説明",
+      "secretsTitle": "共有する前に確認してください",
+      "secretsIntro": "次の内容は、全員向けではなく、あなた個人のものである可能性があります：",
+      "secretKind_privateKey": "秘密鍵",
+      "secretKind_credential": "パスワードまたは鍵",
+      "secretKind_token": "トークン",
+      "secretKind_host": "ホストまたはアドレス",
+      "secretsNone": "シークレットらしきものはありません。",
+      "shareFailed": "共有できません：{{error}}",
+      "tabMine": "マイスニペット",
+      "tabCommunity": "コミュニティ",
+      "packs": "パック",
+      "snippets": "スニペット",
+      "searchPlaceholder": "コミュニティを検索",
+      "snippetCount_one": "{{count}} 件のスニペット",
+      "snippetCount_other": "{{count}} 件のスニペット",
+      "by": "{{author}} 作",
+      "updated": "{{date}} 更新",
+      "back": "コミュニティ",
+      "loading": "カタログを読み込み中…",
+      "offline": "オフライン：最後に保存されたコピーを表示しています",
+      "empty": "コミュニティスニペットはまだありません。",
+      "noResults": "「{{search}}」に一致するものはありません。",
+      "retry": "再試行",
+      "loadFailed": "コミュニティカタログを読み込めませんでした。",
+      "install_one": "{{count}} 件のスニペットを {{vault}} にインストール",
+      "install_other": "{{count}} 件のスニペットを {{vault}} にインストール",
+      "installing": "インストール中…",
+      "installed_one": "{{count}} 件のスニペットをインストールしました",
+      "installed_other": "{{count}} 件のスニペットをインストールしました",
+      "installFailed": "インストールに失敗しました：{{error}}",
+      "autoIncluded": "「{{name}}」が呼び出すため、含まれています",
+      "steps": "ステップ",
+      "stepScript": "スクリプト",
+      "stepTransfer": "転送",
+      "stepSnippet": "スニペットを実行",
+      "selectAll": "すべて選択",
+      "selectNone": "選択解除",
+      "error": {
+        "unsupportedCatalog": "このスニペットカタログは、このバージョンの Voltius が理解できない形式です。アプリをアップデートしてみてください。"
+      }
+    },
+    "deepLinkInstall": {
+      "title": "これらのスニペットをインストールしますか？",
+      "body": "このリンクは、Voltius コミュニティカタログからスニペットをインストールします。スニペットはシェルコマンドであり、使用するとホスト上で実行されます。",
+      "summary": "{{name}}（作者：{{author}}）— {{count}} 件のスニペット",
+      "unknownAuthor": "不明",
+      "destination": "{{vault}} 保管庫に追加されます。",
+      "action": "インストール",
+      "failed": "これらのスニペットをインストールできませんでした"
+    },
+    "variable": {
+      "unknown": "{{targets}} には送信されません：{{variables}} に値がありません。",
+      "unknownHere": "このホストには {{variables}} の値がないため、何も実行されませんでした。",
+      "button": "変数",
+      "title": "変数を挿入",
+      "search": "変数を検索",
+      "noMatch": "一致する変数がありません。",
+      "sudoWholeOnly": "スニペット全体としてのみ使用できます。使用するにはエディターを空にしてください。",
+      "ask": "実行時に確認…",
+      "askHint": "スニペットを実行するたびに値の入力を求めます",
+      "name": "名前",
+      "namePlaceholder": "environment",
+      "nameReserved": "その名前は組み込み変数です。",
+      "nameInvalid": "英字、数字、_ と - を使用でき、先頭は英字にしてください。",
+      "type": "種類",
+      "choices": "選択肢（カンマ区切り）",
+      "default": "既定値",
+      "optional": "任意",
+      "label": "確認時に表示するラベル",
+      "insert": "挿入",
+      "update": "すべての箇所を更新",
+      "edit": "変数を編集",
+      "groups": {
+        "host": "ホスト",
+        "terminal": "ターミナル",
+        "time": "時刻",
+        "clipboard": "クリップボード",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "テキスト",
+        "number": "数値",
+        "password": "パスワード",
+        "boolean": "はい/いいえ",
+        "choice": "選択"
+      }
+    },
+    "sudo": {
+      "sent": "sudo パスワードを {{targets}} に送信しました。",
+      "skipped": {
+        "notSsh": "{{targets}}：sudo パスワードが使えるのは SSH ターミナルのみです。",
+        "noPassword": "{{targets}}：sudo パスワードが保存されていません。",
+        "atPrompt": "{{targets}}：コマンドが実行されていないため、パスワードを要求しているものはありません。"
+      },
+      "unknown": "{{targets}}：シェル統合がオフのため、sudo がパスワードを要求しているかどうか Voltius で判別できません。要求されている場合のみ送信してください。",
+      "sendAnyway": "とにかく送信",
+      "mixed": "「{{name}}」は実行されませんでした：{{variable}} は、スニペット全体としてのみ、ターミナルから実行できます。"
+    }
+  }
+}
