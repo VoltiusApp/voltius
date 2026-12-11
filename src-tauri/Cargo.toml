@@ -170,6 +170,8 @@ objc2-foundation = { version = "0.3", features = [
 ] }
 # iOS has only the data-protection keychain.
 apple-native-keyring-store = { version = "1", features = ["protected"] }
+# IronRDP's smart card support switches flate2 to C zlib; Xcode links libapp.a without cargo's `-lz`.
+libz-sys = { version = "1", features = ["static"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
