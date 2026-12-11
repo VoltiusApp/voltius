@@ -233,7 +233,7 @@ async fn counted(addr: &str) -> (Counted<TcpStream>, Arc<AtomicU64>) {
 
 fn cpu_ms() -> u64 {
     let pid = sysinfo::get_current_pid().unwrap();
-    let mut system = System::new();
+    let mut system = System::new().unwrap();
     let cpu = ProcessRefreshKind::nothing().with_cpu();
     system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, cpu);
     system.process(pid).map_or(0, |p| p.accumulated_cpu_time())
