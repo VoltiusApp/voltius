@@ -14,7 +14,7 @@
     "conflict": {
       "title": "檔案已存在",
       "conflictOf": "第 {{number}} / {{total}} 個衝突",
-      "description": "目的地已存在同名項目，你要如何處理？",
+      "description": "目的地已存在同名項目，您要如何處理？",
       "skip": "略過",
       "skipAll": "全部略過",
       "overwrite": "覆寫",
@@ -101,6 +101,7 @@
       "filterPlaceholder": "篩選……",
       "uploadHere": "上傳檔案至此",
       "selectFilesToDownload": "選擇要下載的檔案",
+      "download_one": "下載「{{name}}」",
       "download_other": "下載 {{count}} 個項目",
       "viewOptions": "檢視選項",
       "moreOptions": "更多選項",
@@ -112,7 +113,9 @@
       }
     },
     "page": {
+      "transferLeftToRight_one": "傳輸「{{name}}」→",
       "transferLeftToRight_other": "傳輸 {{count}} 個項目 →",
+      "transferRightToLeft_one": "傳輸「{{name}}」←",
       "transferRightToLeft_other": "傳輸 {{count}} 個項目 ←",
       "selectFileLeft": "請在左側選取檔案",
       "selectFileRight": "請在右側選取檔案",
@@ -210,7 +213,7 @@
     "myDevices": {
       "title": "我的裝置",
       "fileAccessOff": "此裝置已關閉檔案存取",
-      "needsAccount": "在你的裝置之間存取檔案需要 Voltius 帳號。",
+      "needsAccount": "在您的裝置之間存取檔案需要 Voltius 帳號。",
       "offlineSeen": "離線 · 上次上線於 {{ago}}",
       "offline": "離線",
       "routeChip": "{{route}} · {{ms}} ms",

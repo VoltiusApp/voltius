@@ -165,7 +165,7 @@
       "switchFailed": "切換帳號失敗：{{error}}",
       "saveFailed": "無法將此帳號儲存至切換清單：{{error}}",
       "leaveLocalTitle": "要離開此本機帳號嗎？",
-      "leaveLocalMessage": "此帳號的主機、金鑰與指令片段僅儲存在這台電腦上。切換至 {{account}} 將會清除這些資料，且無法復原。",
+      "leaveLocalMessage": "此帳號的主機、金鑰與指令片段僅儲存在這臺電腦上。切換至 {{account}} 將會清除這些資料，且無法復原。",
       "leaveLocalConfirm": "清除並切換",
       "removeTitle": "要從此裝置移除此帳號嗎？",
       "removeMessage": "儲存在此裝置上的 {{account}} 主機、金鑰與指令片段將會被刪除。任何尚未同步的資料都無法復原。",
@@ -215,7 +215,7 @@
         "pause": "暫停本機同步",
         "resume": "繼續本機同步",
         "status": {
-          "live_other": "已與 {{count}} 台裝置即時同步",
+          "live_other": "已與 {{count}} 臺裝置即時同步",
           "syncing": "正在與 {{name}} 同步……",
           "none": "附近沒有裝置",
           "paused": "本機同步已暫停",
@@ -239,7 +239,7 @@
           "keyChanged": "無法驗證此裝置 · 請重新配對以驗證",
           "moved": "已移至 Voltius 帳號，請登入該帳號以繼續同步"
         },
-        "catchUp": "下次兩台裝置同時上線且可互通時，變更就會同步至對方。",
+        "catchUp": "下次兩臺裝置同時上線且可互通時，變更就會同步至對方。",
         "upsell": "即使裝置未同時上線，Voltius Cloud 也能讓所有裝置保持同步。",
         "tooltip": "正在與附近裝置同步",
         "toast": {
@@ -249,8 +249,8 @@
         },
         "pair": {
           "title": "配對裝置",
-          "searching": "請在另一台裝置上也開啟「配對裝置」，並確保兩台裝置位於同一個網路。",
-          "signedInHint": "另一台裝置已登入 Voltius 帳號嗎？請改為在這裡登入相同帳號。",
+          "searching": "請在另一臺裝置上也開啟「配對裝置」，並確保兩臺裝置位於同一個網路。",
+          "signedInHint": "另一臺裝置已登入 Voltius 帳號嗎？請改為在這裡登入相同帳號。",
           "compare": "請確認兩個畫面顯示相同的配對碼",
           "confirm": "配對碼相符",
           "cancel": "取消",
@@ -296,7 +296,7 @@
         "partial": "部分已同步",
         "partialAt": "部分已同步 · {{time}}",
         "partialTooltip": "部分已同步：{{error}}",
-        "partialDetail_other": "有 {{count}} 台裝置無法同步"
+        "partialDetail_other": "有 {{count}} 臺裝置無法同步"
       },
       "showDevices": "顯示裝置 →"
     },

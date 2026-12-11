@@ -108,7 +108,7 @@
       "socksPort": "SOCKS 代理伺服器連接埠",
       "whoCanConnect": "允許誰連線",
       "audience": {
-        "thisComputer": "僅限這台電腦",
+        "thisComputer": "僅限這臺電腦",
         "serverOnly": "僅限伺服器",
         "network": "區域網路",
         "custom": "自訂",

@@ -15,6 +15,8 @@ describe("localeStore", () => {
     expect(systemLocale(["zh-TW"])).toBe("zh-TW");
     expect(systemLocale(["zh-Hant-TW"])).toBe("zh-TW");
     expect(systemLocale(["zh-Hant"])).toBe("zh-TW");
+    expect(systemLocale(["zh-HK"])).toBe("zh-TW");
+    expect(systemLocale(["zh-MO"])).toBe("zh-TW");
     expect(systemLocale(["TR"])).toBe("tr");
     expect(systemLocale(["pt-BR"])).toBe("pt-BR");
     expect(systemLocale(["pt-PT"])).toBe("pt-PT");

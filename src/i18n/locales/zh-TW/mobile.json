@@ -75,7 +75,7 @@
       "cancelsOn": "將於 {{date}} 取消，在此之前仍可正常使用。",
       "periodEnd": "計費週期結束時",
       "renewsOn": "將於 {{date}} 續訂。",
-      "subscriptionActive": "你的訂閱目前有效。",
+      "subscriptionActive": "您的訂閱目前有效。",
       "seats": "席次",
       "seatsUsed": "已使用 {{used}} / {{total}}",
       "upgradeToPro": "升級至 Pro",
@@ -86,7 +86,7 @@
       "manageBilling": "管理帳單",
       "viewAllPlans": "檢視所有方案",
       "signInToSync": "登入 Voltius",
-      "signOutConfirm": "確定要登出嗎？你的加密保險庫將會從此裝置移除，並在你重新登入時重新同步。",
+      "signOutConfirm": "確定要登出嗎？您的加密保險庫將會從此裝置移除，並在您重新登入時重新同步。",
       "signOut": "登出"
     },
     "more": {
@@ -144,7 +144,7 @@
       "incompleteTitle": "不儲存並離開？",
       "incompleteBody": "尚有必填欄位為空，因此無法儲存最新變更。",
       "unsavedTitle": "捨棄變更？",
-      "unsavedBody": "你對此指令片段所做的變更尚未儲存。",
+      "unsavedBody": "您對此指令片段所做的變更尚未儲存。",
       "keepEditing": "繼續編輯",
       "discard": "捨棄"
     },
@@ -273,7 +273,7 @@
       "failed": "無法開啟分享選單",
       "downloadFailed": "無法下載要分享的檔案",
       "largeTitle": "要分享 {{size}} 嗎？",
-      "largeBody": "檔案會先下載到此手機，再交由你選擇的應用程式處理。",
+      "largeBody": "檔案會先下載到此手機，再交由您選擇的應用程式處理。",
       "tooLong": "內容過長，無法以文字形式分享"
     },
     "vaultSettings": {
@@ -307,7 +307,7 @@
         "makePrivate": "移除其他所有成員並保留私人副本",
         "delete": "刪除保險庫及其中的所有內容",
         "deleteTeam": "為所有成員刪除此保險庫",
-        "leave": "移除你對此保險庫的存取權限"
+        "leave": "移除您對此保險庫的存取權限"
       }
     },
     "viewAs": {

@@ -25,7 +25,7 @@ export function systemLocale(languages: readonly string[] = globalThis.navigator
     const lower = tag.toLowerCase();
     const exact = SUPPORTED_LOCALES.find((l) => l.value.toLowerCase() === lower);
     if (exact) return exact.value;
-    if (lower === "zh-hant" || lower.startsWith("zh-hant-")) return "zh-TW";
+    if (lower === "zh-hant" || lower.startsWith("zh-hant-") || lower === "zh-hk" || lower === "zh-mo") return "zh-TW";
     const primary = lower.split("-")[0];
     const match = SUPPORTED_LOCALES.find((l) => l.value === primary);
     if (match) return match.value;

@@ -26,8 +26,8 @@
       "unpin": "取消釘選",
       "pinned": "已釘選",
       "pinnedByTeam": "由 {{name}} 為團隊釘選",
-      "pinnedByTeamAndPersonal": "由 {{name}} 為團隊釘選 · 你也釘選了此項目",
-      "hiddenPinnedByTeam": "已從你的檢視隱藏 · 由 {{name}} 為團隊釘選",
+      "pinnedByTeamAndPersonal": "由 {{name}} 為團隊釘選 · 您也釘選了此項目",
+      "hiddenPinnedByTeam": "已從您的檢視隱藏 · 由 {{name}} 為團隊釘選",
       "teamMemberFallback": "團隊成員",
       "unpinForMe": "為自己取消釘選",
       "showInMyView": "在我的檢視中顯示",
@@ -106,14 +106,14 @@
     "teamSessions": {
       "title": "共用工作階段",
       "joinByCode": "使用邀請碼加入",
-      "emptyHint": "與你共用的終端機將會顯示於此。有邀請連結或邀請碼嗎？請點選「使用邀請碼加入」。",
+      "emptyHint": "與您共用的終端機將會顯示於此。有邀請連結或邀請碼嗎？請點選「使用邀請碼加入」。",
       "live": "進行中",
       "sharedBy": "由 {{name}} 共用",
       "pasteInviteCode": "貼上邀請連結或邀請碼以加入私人工作階段：",
       "inviteCodePlaceholder": "voltius://join?…… 或 sessionId:token",
       "join": "加入",
       "resume": "繼續",
-      "invalidCodeFormat": "邀請碼無效，請貼上主辦方與你分享的連結或邀請碼",
+      "invalidCodeFormat": "邀請碼無效，請貼上主辦方與您分享的連結或邀請碼",
       "failedToJoinSession": "加入工作階段失敗",
       "sharedTerminalFallback": "共用終端機"
     },
@@ -141,7 +141,7 @@
     },
     "connectAs": {
       "title": "連線身分",
-      "yours": "你的",
+      "yours": "您的",
       "hostDefault": "主機預設",
       "vaultDefault": "我在 {{vault}} 的身分……",
       "clearPick": "清除我的選擇"

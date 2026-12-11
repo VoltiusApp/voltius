@@ -89,7 +89,7 @@
       "invalidPublicKey": "這不是 SSH 公鑰，格式應為單行的「ssh-ed25519 AAAA…… comment」。此內容不會儲存，也無法加入至主機。",
       "keyPassphrasePlaceholder": "金鑰密碼片語",
       "certificate": "憑證",
-      "certificateHint": "由你的 CA 核發的 -cert.pub 憑證。信任該 CA 的伺服器會接受它，其他伺服器仍會直接使用金鑰本身。",
+      "certificateHint": "由您的 CA 核發的 -cert.pub 憑證。信任該 CA 的伺服器會接受它，其他伺服器仍會直接使用金鑰本身。",
       "certificateInvalid": "這不是 OpenSSH 憑證（應以類似 ssh-ed25519-cert-v01@openssh.com 的字串開頭）。",
       "certificateStatus": {
         "otherKey": "此憑證屬於另一組金鑰，因此不會使用。",
@@ -119,7 +119,7 @@
       "editHostTitle": "編輯主機",
       "unlinkTitle": "取消連結，將認證資料內嵌複製到主機",
       "editIdentityTitle": "編輯身分",
-      "unlinkNoPermission": "你沒有權限取消此主機的連結",
+      "unlinkNoPermission": "您沒有權限取消此主機的連結",
       "unlinkFailed": "無法取消「{{name}}」的連結：{{error}}"
     },
     "exportPanel": {

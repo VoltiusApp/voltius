@@ -2,7 +2,7 @@
   "shared": {
     "signOutConfirm": {
       "title": "要登出並清除此裝置的資料嗎？",
-      "noServerCopy": "此帳號的主機、金鑰與指令片段僅儲存在這台裝置上。登出將會清除這些資料，且無法復原。",
+      "noServerCopy": "此帳號的主機、金鑰與指令片段僅儲存在這臺裝置上。登出將會清除這些資料，且無法復原。",
       "unsynced": "同步目前已暫停或無法連線至伺服器，因此此裝置上最近的變更可能尚未儲存至伺服器。登出將會清除此裝置的副本。",
       "confirm": "清除並登出"
     },
@@ -33,7 +33,7 @@
         "title": "14 天 Pro 免費試用等您體驗",
         "titleVaults": "無限保險庫屬於 Pro 方案功能",
         "titleSync": "即時同步屬於 Pro 方案功能",
-        "body": "您的主機、金鑰與指令片段會即時同步至每台裝置。14 天試用期將於您啟用後才開始計算。",
+        "body": "您的主機、金鑰與指令片段會即時同步至每臺裝置。14 天試用期將於您啟用後才開始計算。",
         "benefits": {
           "sync": "即時雲端同步",
           "devices": "所有裝置共用同一個工作階段",
@@ -77,13 +77,13 @@
         "later": "稍後再說",
         "activated": "Teams 方案已啟用 14 天",
         "demo": {
-          "label": "循環示範：您與團隊成員在兩台電腦上同時於同一個即時終端機輸入指令",
+          "label": "循環示範：您與團隊成員在兩臺電腦上同時於同一個即時終端機輸入指令",
           "you": "您 · 筆記型電腦",
           "shared": "已共用",
           "teammate": "Maxime · 在家",
           "joined": "已加入",
           "fixed": "40 秒內共同修復完成",
-          "vault": "平台團隊保險庫",
+          "vault": "平臺團隊保險庫",
           "editor": "編輯者",
           "connectOnly": "僅限連線"
         }
@@ -95,7 +95,7 @@
         "titleMember": "{{team}} 的 Teams 試用已結束",
         "bodyMember": "此團隊的共用功能目前已暫停。請聯絡團隊擁有者續訂 Teams 方案。",
         "body": "無論是否續訂，您的資料都很安全，不會被刪除。",
-        "recapHosts": "台主機保持同步",
+        "recapHosts": "臺主機保持同步",
         "paused": "自今日起暫停的功能",
         "pausedSync": "跨裝置即時同步",
         "pausedSessions": "跨裝置即時工作階段",
@@ -104,7 +104,7 @@
         "free": "永久免費的功能",
         "freeCore": "SSH、SFTP、容器、外掛程式",
         "freeSync": "使用您自己的 Gist/S3 同步",
-        "freeExport": "自由匯入與匯出，不受平台鎖定",
+        "freeExport": "自由匯入與匯出，不受平臺鎖定",
         "cta": "保留 {{plan}} · 每年計費，每月 ${{annual}}",
         "ctaNote": "或每月計費 ${{monthly}} · 隨時可取消",
         "ctaTeams": "保留 Teams · 每年計費，每位使用者每月 ${{annual}}",
@@ -171,7 +171,7 @@
       "memberBadge": "成員"
     },
     "pickers": {
-      "thisComputer": "這台電腦",
+      "thisComputer": "這臺電腦",
       "recent": "最近使用"
     },
     "sessionPicker": {
@@ -210,7 +210,7 @@
       "clearSelection": "清除選取（{{count}}）",
       "noTagsMatch": "找不到符合「{{search}}」的標籤",
       "deleteTagTitle": "要刪除標籤「{{tag}}」嗎？",
-      "deleteTagBody_other": "這會從 {{count}} 台主機中移除此標籤，但主機本身不會被刪除。",
+      "deleteTagBody_other": "這會從 {{count}} 臺主機中移除此標籤，但主機本身不會被刪除。",
       "renameTagTitle": "重新命名標籤",
       "deleteTagButtonTitle": "刪除標籤"
     },

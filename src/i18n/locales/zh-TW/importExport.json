@@ -15,7 +15,7 @@
       "formatCsvDescription": "僅包含連線，適合試算表使用",
       "formatJsonDescription": "完整資料，包含金鑰內容",
       "encryptBackup": "加密備份",
-      "plaintextSecretsWarning": "此匯出檔案以純文字包含密碼、金鑰或主機備註。除非你確實需要未加密的檔案，否則請保持啟用加密。",
+      "plaintextSecretsWarning": "此匯出檔案以純文字包含密碼、金鑰或主機備註。除非您確實需要未加密的檔案，否則請保持啟用加密。",
       "snippetRefMissing": "「{{name}}」會執行另一個未包含在此次匯出中的指令片段（{{target}}）。請將它加入選取範圍，或移除該步驟。",
       "exportFailed": "無法匯出：{{error}}",
       "confirmPasswordPlaceholder": "確認密碼",
@@ -149,8 +149,8 @@
       },
       "openssh": {
         "sub": "~/.ssh/config",
-        "hint": "會讀取 ~/.ssh/config、其 Include 檔案以及 IdentityFile 指定的金鑰。你也可以貼上設定內容或開啟檔案。",
-        "hintMobile": "貼上你的 ~/.ssh/config 或開啟檔案。金鑰會依檔名與保險庫中既有的金鑰進行比對。",
+        "hint": "會讀取 ~/.ssh/config、其 Include 檔案以及 IdentityFile 指定的金鑰。您也可以貼上設定內容或開啟檔案。",
+        "hintMobile": "貼上您的 ~/.ssh/config 或開啟檔案。金鑰會依檔名與保險庫中既有的金鑰進行比對。",
         "placeholder": "Host my-server\n  HostName 10.0.0.5\n  User alex\n  IdentityFile ~/.ssh/id_ed25519",
         "notFound": "在此電腦上找不到 ~/.ssh/config。",
         "unreadable": "無法讀取 ~/.ssh/config（{{reason}}）。"
@@ -172,17 +172,17 @@
       },
       "putty": {
         "sub": ".reg 或工作階段",
-        "hint": "在 Windows 上會從登錄檔讀取已儲存的工作階段，在 Linux 與 macOS 上則從 ~/.putty/sessions 讀取。你也可以拖放 .reg 匯出檔或貼上工作階段檔案。將匯入 SSH 與序列工作階段、代理伺服器與通道，不包含金鑰檔案。",
+        "hint": "在 Windows 上會從登錄檔讀取已儲存的工作階段，在 Linux 與 macOS 上則從 ~/.putty/sessions 讀取。您也可以拖放 .reg 匯出檔或貼上工作階段檔案。將匯入 SSH 與序列工作階段、代理伺服器與通道，不包含金鑰檔案。",
         "placeholder": "將 PuTTY .reg 匯出檔拖放至此，或貼上工作階段檔案……"
       },
       "securecrt": {
         "sub": "工作階段 .ini · XML 匯出",
-        "hint": "「自動擷取」會讀取 SecureCRT 的本機設定。你也可以拖放 Config/Sessions 中的工作階段 .ini，或由「檔案 → 匯出設定」產生的 XML 檔案。將匯入 SSH 與序列工作階段及其已儲存的密碼；Telnet、RLogin、Raw 與其他通訊協定將略過。",
+        "hint": "「自動擷取」會讀取 SecureCRT 的本機設定。您也可以拖放 Config/Sessions 中的工作階段 .ini，或由「檔案 → 匯出設定」產生的 XML 檔案。將匯入 SSH 與序列工作階段及其已儲存的密碼；Telnet、RLogin、Raw 與其他通訊協定將略過。",
         "placeholder": "將 SecureCRT 工作階段 .ini 或匯出設定 .xml 拖放至此，或貼上其內容……"
       },
       "remmina": {
         "sub": "設定檔 · .remmina",
-        "hint": "會從 ~/.local/share/remmina 讀取 Remmina 設定檔（Linux）。你也可以拖放 .remmina 檔案。將匯入 RDP、VNC 與 SSH 設定檔及已儲存密碼（系統鑰匙圈內的密碼除外）；其他通訊協定將略過。",
+        "hint": "會從 ~/.local/share/remmina 讀取 Remmina 設定檔（Linux）。您也可以拖放 .remmina 檔案。將匯入 RDP、VNC 與 SSH 設定檔及已儲存密碼（系統鑰匙圈內的密碼除外）；其他通訊協定將略過。",
         "placeholder": "將 .remmina 設定檔拖放至此，或貼上其內容……"
       },
       "rdpfile": {
@@ -198,7 +198,7 @@
     },
     "passwordManagers": {
       "chip": "密碼管理工具",
-      "hint": "Voltius 會透過該密碼管理工具本身的 CLI 讀取一次項目，並在你的保險庫中保留一份副本，不會維持持續連線。",
+      "hint": "Voltius 會透過該密碼管理工具本身的 CLI 讀取一次項目，並在您的保險庫中保留一份副本，不會維持持續連線。",
       "loading": "正在讀取項目……",
       "missing": "尚未安裝 {{cli}}，或未加入 PATH 環境變數。",
       "signedOut": "請先在終端機中登入一次，然後再試一次：",
@@ -211,7 +211,7 @@
       "noEntries": "沒有符合條件的項目。",
       "alreadyImported": "已匯入",
       "importSelected": "匯入已選項目（{{count}}）",
-      "imported": "已匯入 {{count}} 個物件。Voltius 會在 {{manager}} 有後續變更時通知你。",
+      "imported": "已匯入 {{count}} 個物件。Voltius 會在 {{manager}} 有後續變更時通知您。",
       "pickManager": "選擇密碼管理工具以讀取其項目。",
       "totpSkipped": "已略過 {{count}} 個 TOTP 金鑰。Voltius 僅支援 Base32 金鑰或 otpauth://totp 連結。",
       "desktopOnly": "從密碼管理工具匯入需要使用桌面版應用程式：此功能會透過管理工具的 CLI（op、bw 或 pass-cli）讀取項目，手機端無法使用。",

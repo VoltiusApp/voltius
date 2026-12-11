@@ -12,6 +12,7 @@ const TIME_FORMAT_CHANGED = "timeFormatChanged";
 i18n.use(initReactI18next).init({
   resources: { en: { translation: englishBundle } },
   lng: localeSetting.get(),
+  load: "currentOnly",
   fallbackLng: { "pt-BR": ["pt", "en"], "pt-PT": ["pt", "en"], "zh-TW": ["en"], default: ["en"] },
   interpolation: { escapeValue: false },
   returnNull: false,

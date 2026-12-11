@@ -79,7 +79,7 @@
       "setAsDark": "設為深色主題",
       "keyHints": "Alt+L 設為淺色 · Alt+D 設為深色 · Enter 套用",
       "modeManual": "手動",
-      "modeManualDesc": "使用你選擇的主題，不自動切換",
+      "modeManualDesc": "使用您選擇的主題，不自動切換",
       "modeSystem": "依系統設定",
       "modeSystemDesc": "配合作業系統的淺色 / 深色設定",
       "modeSchedule": "排程",

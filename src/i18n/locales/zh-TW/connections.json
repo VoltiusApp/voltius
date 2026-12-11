@@ -128,8 +128,8 @@
         "commandHint": "於此裝置執行，並以標準輸入與輸出承載 SSH 連線，類似 OpenSSH 的 ProxyCommand。%h 與 %n 代表主機，%p 代表連接埠，%r 代表使用者，%% 代表百分比符號。每部裝置在首次執行前皆會詢問一次。",
         "commandMissing": "請輸入用來連線的指令",
         "commandDesktopOnly": "僅限桌面應用程式",
-        "commandNotWithJumpHosts": "不可與跳板機併用：請改在第一台跳板機上設定",
-        "commandWithJumpHosts": "此主機同時設定了跳板機。請移除跳板機，或改在第一台跳板機上設定代理指令。",
+        "commandNotWithJumpHosts": "不可與跳板機併用：請改在第一臺跳板機上設定",
+        "commandWithJumpHosts": "此主機同時設定了跳板機。請移除跳板機，或改在第一臺跳板機上設定代理指令。",
         "jumpHostsNotWithCommand": "不可與代理指令併用"
       },
       "connectAsHost": "主機登入資訊",

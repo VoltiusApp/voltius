@@ -74,6 +74,7 @@
       "followWaiting": "正追蹤終端機目前目錄 · 等待 Shell 回報目前目錄（需要 Shell 整合）",
       "followTitle": "追蹤終端機目前目錄",
       "uploadFiles": "上傳檔案",
+      "downloadTitle_one": "下載「{{name}}」",
       "downloadTitle_other": "下載 {{count}} 個項目",
       "selectFilesToDownload": "選取要下載的檔案",
       "viewOptions": "檢視選項",

@@ -392,7 +392,7 @@
       "copyLinkTitle": "複製可於 Voltius 開啟此註冊流程的連結"
     },
     "offboarding": {
-      "removeTitle_other": "要從此團隊移除 {{count}} 位成員嗎？",
+      "removeTitle_other": "要從此團隊移除 {{names}} 嗎？",
       "leaveTitle": "要退出此團隊嗎？",
       "removeConfirm_other": "移除 {{count}} 位",
       "leaveConfirm": "退出團隊",
@@ -670,7 +670,7 @@
       "menuItem": "以 {{name}} 的身分檢視",
       "summary": {
         "title": "檢視 {{name}} 可存取的內容",
-        "counts": "{{hosts}} 台主機 · {{snippets}} 個指令片段 · {{keys}} 把金鑰 · {{hidden}} 項已隱藏"
+        "counts": "{{hosts}} 臺主機 · {{snippets}} 個指令片段 · {{keys}} 把金鑰 · {{hidden}} 項已隱藏"
       }
     }
   }
