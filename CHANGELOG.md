@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.94.2] - 2026-12-11
+
+### Added
+
+- RDP sessions use the graphics pipeline when the server offers it, without H.264: Windows sends about half the data while text scrolls (#1123).
+- When an RDP desktop fills its pane, Voltius tells the server your display scaling, so text is the right size on high-resolution screens (#1128).
+
+### Fixed
+
+- An RDP server without NLA, such as xrdp, asks for the password when a host has a username but no saved password, instead of showing the server's login screen (#1127).
+- An xrdp session no longer drops with "the server closed the session" right after signing in: resizes now wait until the session has started (#1127).
+
 ## [0.94.1] - 2026-12-11
 
 ### Fixed
