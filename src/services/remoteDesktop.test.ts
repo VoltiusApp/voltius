@@ -143,13 +143,13 @@ describe("DesktopSession", () => {
 
 describe("remoteSize", () => {
   it("asks for device pixels with an even width", () => {
-    expect(remoteSize(1001, 700, 1)).toEqual({ width: 1000, height: 700 });
-    expect(remoteSize(500.4, 300.2, 2)).toEqual({ width: 1000, height: 600 });
+    expect(remoteSize(1001, 700, 1)).toEqual({ width: 1000, height: 700, scale: 100 });
+    expect(remoteSize(500.4, 300.2, 2)).toEqual({ width: 1000, height: 600, scale: 200 });
   });
 
   it("clamps tiny and huge panes", () => {
-    expect(remoteSize(10, 10, 1)).toEqual({ width: 320, height: 200 });
-    expect(remoteSize(9000, 9000, 2)).toEqual({ width: 8192, height: 8192 });
+    expect(remoteSize(10, 10, 1)).toEqual({ width: 320, height: 200, scale: 100 });
+    expect(remoteSize(9000, 9000, 2)).toEqual({ width: 8192, height: 8192, scale: 200 });
   });
 });
 
@@ -167,25 +167,25 @@ describe("DesktopSession remote resize and view-only", () => {
   it("resizes the remote once the server supports it, once per size, and falls back to fit when refused", async () => {
     const desk = new DesktopSession("s");
     desk.opened(info);
-    desk.requestSize({ width: 1000, height: 700 });
+    desk.requestSize({ width: 1000, height: 700, scale: 125 });
     expect(desk.state).toMatchObject({ scale: "fit", canResize: false });
 
     desk.events.onmessage({ kind: "resizeSupported" });
     expect(desk.state).toMatchObject({ scale: "remote", canResize: true });
-    desk.requestSize({ width: 1000, height: 700 });
-    desk.requestSize({ width: 1000, height: 700 });
-    desk.requestSize({ width: 800, height: 600 });
+    desk.requestSize({ width: 1000, height: 700, scale: 125 });
+    desk.requestSize({ width: 1000, height: 700, scale: 125 });
+    desk.requestSize({ width: 800, height: 600, scale: 125 });
     await settle();
-    expect(calls("desktop_resize")).toEqual([["desktop_resize", { sessionId: "s", width: 1000, height: 700 }]]);
+    expect(calls("desktop_resize")).toEqual([["desktop_resize", { sessionId: "s", width: 1000, height: 700, scale: 125 }]]);
 
     desk.events.onmessage({ kind: "resizeRejected" });
     expect(desk.state.scale).toBe("fit");
-    desk.requestSize({ width: 1200, height: 700 });
+    desk.requestSize({ width: 1200, height: 700, scale: 125 });
     await settle();
     expect(calls("desktop_resize")).toHaveLength(1);
 
     desk.setScale("remote");
-    desk.requestSize({ width: 1000, height: 700 });
+    desk.requestSize({ width: 1000, height: 700, scale: 125 });
     await settle();
     expect(calls("desktop_resize")).toHaveLength(2);
     desk.dispose();
@@ -206,7 +206,7 @@ describe("DesktopSession remote resize and view-only", () => {
     desk.events.onmessage({ kind: "resizeSupported" });
     expect(desk.state).toMatchObject({ scale: "fit", canResize: true });
     desk.setScale("remote");
-    desk.requestSize({ width: 1000, height: 700 });
+    desk.requestSize({ width: 1000, height: 700, scale: 125 });
     await settle();
     expect(calls("desktop_resize")).toEqual([]);
     desk.dispose();

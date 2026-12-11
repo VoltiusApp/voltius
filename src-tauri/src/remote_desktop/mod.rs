@@ -573,9 +573,17 @@ pub async fn desktop_resize(
     session_id: String,
     width: u16,
     height: u16,
+    scale: u16,
 ) -> Result<(), AppError> {
     sessions
-        .send(&session_id, Command::Resize { width, height })
+        .send(
+            &session_id,
+            Command::Resize {
+                width,
+                height,
+                scale,
+            },
+        )
         .await
 }
 

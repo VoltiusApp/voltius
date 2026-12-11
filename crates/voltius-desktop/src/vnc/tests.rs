@@ -715,6 +715,7 @@ async fn set_desktop_size_waits_for_support_and_handles_the_reply() {
         .send(Command::Resize {
             width: 6,
             height: 3,
+            scale: 100,
         })
         .await
         .unwrap();
@@ -735,6 +736,7 @@ async fn set_desktop_size_waits_for_support_and_handles_the_reply() {
         .send(Command::Resize {
             width: 6,
             height: 3,
+            scale: 100,
         })
         .await
         .unwrap();
@@ -909,7 +911,11 @@ async fn live_vnc_server_resizes_on_request() {
     let (width, height) = (live.info.width, live.info.height);
     for (width, height) in [(1024, 768), (width, height)] {
         live.commands
-            .send(Command::Resize { width, height })
+            .send(Command::Resize {
+                width,
+                height,
+                scale: 100,
+            })
             .await
             .unwrap();
         live.event(move |e| *e == ServerEvent::Resized { width, height })

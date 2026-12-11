@@ -356,6 +356,17 @@ async fn bench<S: Surface>(mut running: Running<S>, server: &str, label: &str, w
         .measure("scrolling text", wire, Duration::from_secs(15))
         .await;
     running.snapshot(&format!("{label}-scrolling"));
+    running
+        .send(Command::Resize {
+            width: 1600,
+            height: 900,
+            scale: 200,
+        })
+        .await;
+    running
+        .measure("scaled", wire, Duration::from_secs(5))
+        .await;
+    running.snapshot(&format!("{label}-scaled-200"));
     report(label, &[settle, steady, busy]);
     running.close().await;
 }
@@ -496,6 +507,7 @@ async fn live_rdp_server() {
             .send(Command::Resize {
                 width: 1280,
                 height: 720,
+                scale: 150,
             })
             .await;
         let resized = running

@@ -46,7 +46,12 @@ pub enum Input {
 pub enum Command {
     Input(Vec<Input>),
     Clipboard(String),
-    Resize { width: u16, height: u16 },
+    /// `scale` is the viewer's display scaling in percent; servers that cannot use it ignore it.
+    Resize {
+        width: u16,
+        height: u16,
+        scale: u16,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

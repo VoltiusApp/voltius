@@ -372,10 +372,20 @@ impl Rdp {
         Ok(())
     }
 
-    fn resize(&mut self, screen: &Screen<Image>, width: u16, height: u16, out: &mut Vec<u8>) {
+    fn resize(
+        &mut self,
+        screen: &Screen<Image>,
+        width: u16,
+        height: u16,
+        scale: u16,
+        out: &mut Vec<u8>,
+    ) {
         let (width, height) =
             MonitorLayoutEntry::adjust_display_size(u32::from(width), u32::from(height));
-        match self.stage.encode_resize(width, height, None, None) {
+        match self
+            .stage
+            .encode_resize(width, height, Some(u32::from(scale)), None)
+        {
             Some(Ok(bytes)) => out.extend_from_slice(&bytes),
             Some(Err(_)) => screen.event(ServerEvent::ResizeRejected),
             None => {}
@@ -431,8 +441,8 @@ impl Protocol for Rdp {
                     }
                 }
                 () = tokio::time::sleep_until(settled), if pending.is_some() => {
-                    if let Some((width, height)) = pending.take() {
-                        self.resize(&screen, width, height, &mut out);
+                    if let Some((width, height, scale)) = pending.take() {
+                        self.resize(&screen, width, height, scale, &mut out);
                     }
                 }
                 command = commands.recv() => match command {
@@ -446,11 +456,11 @@ impl Protocol for Rdp {
                     Some(Command::Clipboard(text)) => {
                         self.clipboard.copy(&mut self.stage, text, &mut out)?;
                     }
-                    Some(Command::Resize { width, height }) if Instant::now() < settled => {
-                        pending = Some((width, height));
+                    Some(Command::Resize { width, height, scale }) if Instant::now() < settled => {
+                        pending = Some((width, height, scale));
                     }
-                    Some(Command::Resize { width, height }) => {
-                        self.resize(&screen, width, height, &mut out);
+                    Some(Command::Resize { width, height, scale }) => {
+                        self.resize(&screen, width, height, scale, &mut out);
                     }
                 },
                 Ok(()) = visible.changed() => {
