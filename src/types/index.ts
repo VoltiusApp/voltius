@@ -179,6 +179,7 @@ export interface VncSettings {
 
 export interface RdpSettings {
   domain?: string;
+  kdc?: string;
   view_only?: boolean;
 }
 

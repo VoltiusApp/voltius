@@ -14,7 +14,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
-use voltius_desktop::rdp::{Image, Login, Rdp};
+use voltius_desktop::rdp::{Image, KdcRoute, Kerberos, Login, Rdp};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
@@ -69,6 +69,8 @@ pub struct DesktopOpenOptions {
     pub password: Option<String>,
     #[serde(default)]
     pub domain: Option<String>,
+    #[serde(default)]
+    pub kdc: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -205,6 +207,28 @@ impl Refusal {
     }
 }
 
+struct KdcVia<'a> {
+    redial: &'a target::Redial,
+    user: &'a str,
+}
+
+impl KdcRoute for KdcVia<'_> {
+    fn dial<'a>(
+        &'a self,
+        host: &'a str,
+        port: u16,
+    ) -> BoxFuture<'a, Result<Box<dyn AsyncStream>, DesktopError>> {
+        Box::pin(async move {
+            let stream = self
+                .redial
+                .dial_beside("KDC", host, port, self.user)
+                .await
+                .map_err(|e| DesktopError::Io(std::io::Error::other(e.to_string())))?;
+            Ok(Box::new(stream) as Box<dyn AsyncStream>)
+        })
+    }
+}
+
 struct AskPassword<'a> {
     ask: &'a AuthAsk,
     refusal: &'a Refusal,
@@ -258,6 +282,7 @@ async fn connect(
         username,
         password,
         domain,
+        kdc,
     } = options;
     let server = protocol.server();
     let unreached = || AppError::from(format!("The {server} was not reached"));
@@ -308,12 +333,17 @@ async fn connect(
             (Session::Vnc(vnc, framebuffer), info)
         }
         DesktopProtocol::Rdp => {
+            let route = KdcVia {
+                redial: &redial,
+                user: &user,
+            };
             let login = Login {
                 username,
                 password,
                 domain,
                 prompt: &prompt,
                 tls: &tls,
+                kerberos: Some(Kerberos { kdc, route: &route }),
             };
             let (rdp, image, info) =
                 Rdp::connect(stream, &host, login, RDP_SIZE, HANDSHAKE_TIMEOUT)
@@ -679,11 +709,12 @@ mod tests {
 
         let rdp: DesktopOpenOptions = serde_json::from_value(json!({
             "protocol": "rdp", "host": "desk", "port": 3389,
-            "username": "me", "domain": "CORP"
+            "username": "me", "domain": "CORP", "kdc": "dc1.corp.example.com"
         }))
         .unwrap();
         assert_eq!(rdp.protocol, DesktopProtocol::Rdp);
         assert_eq!(rdp.domain.as_deref(), Some("CORP"));
+        assert_eq!(rdp.kdc.as_deref(), Some("dc1.corp.example.com"));
         assert_eq!(options.domain, None);
     }
 }

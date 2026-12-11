@@ -368,6 +368,7 @@ export async function openDesktop(
         username: creds.username || undefined,
         password: creds.password || undefined,
         domain: settings?.domain || undefined,
+        kdc: settings?.kdc || undefined,
       },
       jumpHosts: jumpHosts.length ? jumpHosts : null,
       proxy: proxy ?? null,

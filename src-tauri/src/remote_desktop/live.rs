@@ -181,6 +181,7 @@ async fn live_rdp_server() {
         domain: std::env::var("VOLTIUS_RDP_TEST_DOMAIN").ok(),
         prompt: &Unasked,
         tls: &tls,
+        kerberos: None,
     };
     let tcp = TcpStream::connect(&addr).await.unwrap();
     let (rdp, image, info) =

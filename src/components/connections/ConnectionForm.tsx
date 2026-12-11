@@ -142,6 +142,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
   const [viewOnly, setViewOnly] = useState(!!(initial && desktopSettings(initial)?.view_only));
   const [domain, setDomain] = useState(initial?.rdp?.domain ?? "");
+  const [kdc, setKdc] = useState(initial?.rdp?.kdc ?? "");
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
   const [showClientCert, setShowClientCert] = useState(false);
@@ -355,7 +356,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       };
     }
     if (desktop) {
-      const settings = desktop === "rdp" ? { rdp: { domain: domain.trim() || undefined, view_only: viewOnly } } : { vnc: { view_only: viewOnly } };
+      const settings = desktop === "rdp" ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly } } : { vnc: { view_only: viewOnly } };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
@@ -444,7 +445,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -1067,19 +1068,21 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             )}
 
             {desktop === "rdp" && (
-              <div>
-                <label className={formLabelClass} style={formLabelStyle}>
-                  <OptionalLabel label={t("connections.form.rdpDomain")} optional={t("connections.form.optional")} />
-                </label>
-                <input
-                  className={formInputClass}
-                  style={formInputStyle}
+              <>
+                <OptionalField
+                  label={t("connections.form.rdpDomain")}
+                  hint={t("connections.form.rdpDomainHint")}
                   value={domain}
-                  onChange={(e) => { markDirty(); setDomain(e.target.value); }}
-                  {...formIdentifierProps}
+                  onChange={(v) => { markDirty(); setDomain(v); }}
                 />
-                <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.rdpDomainHint")}</p>
-              </div>
+                <OptionalField
+                  label={t("connections.form.rdpKdc")}
+                  hint={t("connections.form.rdpKdcHint")}
+                  value={kdc}
+                  placeholder="dc1.corp.example.com"
+                  onChange={(v) => { markDirty(); setKdc(v); }}
+                />
+              </>
             )}
 
             {initial && usesIdentity && <YouConnectAsRow connection={initial} credential={credential} />}
@@ -1263,3 +1266,23 @@ const ConnectionForm = withEditAccess("connection", (p: Props & RefAttributes<Co
 
 export default ConnectionForm;
 export type { ConnectionFormHandle };
+
+function OptionalField({ label, hint, value, placeholder, onChange }: { label: string; hint: string; value: string; placeholder?: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <label className={formLabelClass} style={formLabelStyle}>
+        <OptionalLabel label={label} optional={t("connections.form.optional")} />
+      </label>
+      <input
+        className={formInputClass}
+        style={formInputStyle}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        {...formIdentifierProps}
+      />
+      <p className="mt-1 text-xs text-(--t-text-dim)">{hint}</p>
+    </div>
+  );
+}

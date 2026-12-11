@@ -1,5 +1,6 @@
 mod clipboard;
 mod input;
+mod kerberos;
 #[cfg(test)]
 mod tests;
 
@@ -14,9 +15,9 @@ use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_connector::connection_activation::{
     ConnectionActivationFactory, ConnectionActivationState,
 };
-use ironrdp_connector::sspi::{self, generator::NetworkRequest};
+use ironrdp_connector::sspi;
 use ironrdp_connector::{
-    general_err, AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
+    AudioPlaybackMode, BitmapConfig, ClientConnector, ClientConnectorState, Config,
     ConnectionOutcome, ConnectorError, ConnectorErrorKind, ConnectorResult, Credentials,
     DesktopSize, Sequence, ServerName,
 };
@@ -42,6 +43,7 @@ use ironrdp_session::{
 };
 use ironrdp_tokio::bytes::BytesMut;
 use ironrdp_tokio::{FramedWrite as _, MovableTokioFramed};
+pub use kerberos::{KdcRoute, Kerberos};
 use std::fmt::Display;
 use std::mem;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -79,6 +81,7 @@ pub struct Login<'a> {
     pub domain: Option<String>,
     pub prompt: &'a dyn Prompt,
     pub tls: &'a dyn TlsUpgrade,
+    pub kerberos: Option<Kerberos<'a>>,
 }
 
 pub struct Rdp {
@@ -90,13 +93,7 @@ pub struct Rdp {
     suppress_output: bool,
 }
 
-struct NoKdc;
-
-impl ironrdp_tokio::NetworkClient for NoKdc {
-    async fn send(&mut self, _: &NetworkRequest) -> ConnectorResult<Vec<u8>> {
-        Err(general_err!("Kerberos is not supported yet"))
-    }
-}
+const CLIENT_NAME: &str = "Voltius";
 
 impl Rdp {
     pub async fn connect(
@@ -131,20 +128,25 @@ impl Rdp {
             return Err(protocol("the server sent data before the TLS handshake"));
         }
         let secured = login.tls.upgrade(stream).await?;
+        let mut kerberos_config = None;
         if nla {
             let username = login
                 .username
                 .filter(|u| !u.is_empty())
                 .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
             let password = password(login.password, login.prompt).await?;
+            if let Some(k) = &login.kerberos {
+                let realm = kerberos::realm(&username, login.domain.as_deref());
+                kerberos_config = kerberos::locate(k, server, realm).await?;
+            }
             connector.config.credentials = Credentials::UsernamePassword { username, password };
             connector.config.autologon = true;
         }
         let public_key = server_public_key(&secured.certificate)?;
         let upgraded = ironrdp_tokio::mark_as_upgraded(begun, &mut connector);
         let mut framed = Framed::new(secured.stream);
+        let mut kdc = kerberos::Client(login.kerberos.as_ref().map(|k| k.route));
         let connected = bounded(timeout, async {
-            let mut kdc = NoKdc;
             let finalize: BoxFuture<'_, _> = Box::pin(ironrdp_tokio::connect_finalize(
                 upgraded,
                 connector,
@@ -152,7 +154,7 @@ impl Rdp {
                 &mut kdc,
                 ServerName::new(server),
                 public_key,
-                None,
+                kerberos_config,
             ));
             finalize
                 .await
@@ -404,7 +406,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
             codecs,
         }),
         client_build: 0,
-        client_name: "Voltius".to_owned(),
+        client_name: CLIENT_NAME.to_owned(),
         client_dir: "C:\\Windows\\System32\\mstscax.dll".to_owned(),
         platform: MajorPlatformType::UNSPECIFIED,
         enable_server_pointer: true,

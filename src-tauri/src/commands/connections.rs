@@ -512,6 +512,7 @@ mod tests {
             vnc: Some(VncSettings { view_only: true }),
             rdp: Some(RdpSettings {
                 domain: Some("CORP".into()),
+                kdc: Some("dc1.corp.example.com".into()),
                 view_only: true,
             }),
             notes: Some("new note".into()),

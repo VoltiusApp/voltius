@@ -133,6 +133,31 @@ impl Redial {
             }
         }
     }
+
+    /// Reaches another host the same way as the target, without knocking.
+    pub(crate) async fn dial_beside(
+        &self,
+        label: &str,
+        host: &str,
+        port: u16,
+        user: &str,
+    ) -> Result<BoxedStream, AppError> {
+        let failed = || format!("Failed to reach {label} {host}:{port}");
+        let proxy = match self {
+            Self::Direct => None,
+            Self::Route(route) => route.proxy.as_ref().map(|p| p.signing_in_as(user)),
+            Self::Tunnel { last, .. } => {
+                let channel = open_target(last, host, port, 0)
+                    .await
+                    .map_err(|e| AppError::caused(failed(), &e))?;
+                return Ok(Box::new(channel.into_stream()));
+            }
+        };
+        let dialed = proxy::dial(proxy.as_ref(), host, port)
+            .await
+            .map_err(|e| AppError::caused(failed(), &e))?;
+        Ok(Box::new(dialed.stream))
+    }
 }
 
 pub(crate) struct Target<'a> {

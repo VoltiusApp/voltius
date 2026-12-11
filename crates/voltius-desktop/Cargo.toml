@@ -23,9 +23,13 @@ ironrdp-tokio = { version = "0.12", default-features = false }
 md-5 = "0.11"
 num-bigint = "0.4"
 thiserror = "2"
-tokio = { version = "1", features = ["io-util", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }
 x509-cert = { version = "0.2", default-features = false, features = ["std"] }
 zune-jpeg = "0.5"
+
+# Windows and Apple look up KDC SRV records natively; elsewhere sspi needs hickory.
+[target.'cfg(not(any(windows, target_os = "macos", target_os = "ios")))'.dependencies]
+sspi = { version = "0.24", default-features = false, features = ["dns_resolver"] }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }

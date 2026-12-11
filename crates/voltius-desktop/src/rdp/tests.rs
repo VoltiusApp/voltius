@@ -68,6 +68,7 @@ async fn attempt(answer: Vec<u8>, username: Option<&str>, password: Option<&str>
         domain: None,
         prompt: &prompt,
         tls: &tls,
+        kerberos: None,
     };
     let serve = async {
         request(&mut server).await;
@@ -145,6 +146,7 @@ fn config_offers_tls_and_nla_but_never_standard_security() {
         domain: Some(String::new()),
         prompt: &prompt,
         tls: &prompt,
+        kerberos: None,
     };
     let plain = config(&login, (800, 600)).unwrap();
     assert!(plain.enable_tls && plain.enable_credssp);
