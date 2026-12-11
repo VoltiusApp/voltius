@@ -85,7 +85,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          filters=(device_files policy::acl_windows mcp::transport::windows win_security)
+          filters=(device_files policy::acl_windows mcp::transport::windows win_security system_auth::windows)
           list=$(cargo test -p voltius --lib -- --list)
           for f in "${filters[@]}"; do
             grep -q "$f.*: test" <<< "$list" || { echo "::error::filter '$f' matches no test"; exit 1; }
