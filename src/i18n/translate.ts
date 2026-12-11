@@ -12,11 +12,7 @@ export function translateWith(t: Translate, key: string, options?: Record<string
   return options ? t(key, options) : t(key);
 }
 
-/**
- * Resolves a key whose `_one` form displays `{{name}}` while `_other` displays `{{count}}`.
- * Locales with only the CLDR `other` plural category (e.g. `zh`, `zh-TW`) never select `_one`
- * through `{ count: 1 }`, so a single item picks `${key}_one` directly.
- */
+/** Picks `${key}_one` by name for one item: `zh`/`zh-TW` only have the CLDR `other` category. */
 export function translateSingleOrCount(
   t: Translate,
   key: string,
