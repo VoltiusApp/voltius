@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.94.1] - 2026-12-11
+
+### Fixed
+
+- The iOS app builds again, so RDP and VNC hosts reach the App Store (#1124).
+
 ## [0.94.0] - 2026-12-11
 
 ### Added
