@@ -1,0 +1,54 @@
+{
+  "notes": {
+    "toolbar": {
+      "heading": "標題",
+      "h1": "標題 1",
+      "h2": "標題 2",
+      "h3": "標題 3",
+      "bold": "粗體",
+      "italic": "斜體",
+      "code": "行內程式碼",
+      "link": "連結",
+      "bullet": "項目符號清單",
+      "ordered": "編號清單",
+      "task": "待辦清單",
+      "codeBlock": "程式碼區塊",
+      "more": "更多格式",
+      "preview": "預覽",
+      "edit": "編輯"
+    },
+    "editor": {
+      "placeholder": "使用 Markdown 撰寫筆記——輸入 / 插入區塊"
+    },
+    "slash": {
+      "h1": "標題 1",
+      "h2": "標題 2",
+      "h3": "標題 3",
+      "bullet": "項目符號清單",
+      "numbered": "編號清單",
+      "todo": "待辦清單",
+      "code": "程式碼區塊",
+      "table": "表格",
+      "divider": "分隔線",
+      "link": "連結"
+    },
+    "empty": {
+      "title": "尚無筆記",
+      "start": "開始撰寫"
+    },
+    "code": {
+      "copy": "複製",
+      "copied": "已複製",
+      "sendToTerminal": "傳送至終端機"
+    },
+    "panel": {
+      "noHost": "筆記會附掛於已儲存的主機",
+      "readOnly": "唯讀",
+      "conflict": "筆記已在其他位置變更",
+      "reload": "重新載入",
+      "keepMine": "保留我的版本",
+      "saveFailed": "無法儲存筆記：{{error}}",
+      "retry": "重試"
+    }
+  }
+}

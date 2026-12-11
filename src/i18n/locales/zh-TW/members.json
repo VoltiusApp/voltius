@@ -1,0 +1,677 @@
+{
+  "members": {
+    "roles": "角色",
+    "info": "資訊",
+    "memberSince": "加入日期",
+    "invitedBy": "邀請者",
+    "dangerZone": "危險區域",
+    "ownership": {
+      "title": "擁有權",
+      "primary": "主要擁有者",
+      "primaryHintBilling": "負責支付此團隊的費用，且是唯一能刪除此團隊的成員。",
+      "primaryHintSelfHosted": "唯一能刪除此團隊的成員。",
+      "makePrimary": "設為主要擁有者",
+      "leaveBlocked": "退出此團隊前，請先將其他擁有者設為主要擁有者。",
+      "confirmPrimary": {
+        "title": "要將 {{name}} 設為主要擁有者嗎？",
+        "bodyBilling": "即日起，將由 {{name}} 自己的 Teams 或 Business 訂閱支付團隊費用，且只有對方能刪除此團隊。您的訂閱維持不變：請自行減少席位或取消訂閱。",
+        "bodySelfHosted": "只有 {{name}} 能夠刪除此團隊。您仍會保留擁有者身分，之後即可退出。"
+      },
+      "invite": {
+        "title": "要邀請 {{name}} 成為擁有者嗎？",
+        "body": "擁有者具有所有權限，包括新增與移除其他擁有者。主要擁有者與計費方式將維持不變。",
+        "confirm": "傳送擁有者邀請"
+      },
+      "grant": {
+        "title": "要將 {{name}} 設為擁有者嗎？",
+        "body": "擁有者具有所有權限，包括新增與移除其他擁有者。",
+        "confirm": "設為擁有者"
+      },
+      "revoke": {
+        "title": "要移除 {{name}} 的擁有者身分嗎？",
+        "body": "{{name}} 會保留其擁有的其他角色。",
+        "confirm": "移除擁有者"
+      }
+    },
+    "confirmRemoval": "再按一下以確認移除",
+    "removeFromTeam": "從團隊移除",
+    "newRole": "新增角色",
+    "you": "您",
+    "youBadge": "您",
+    "kick": "踢除",
+    "morePermissions": "+{{count}} 項更多權限",
+    "noRole": "無角色",
+    "noRoleAddPrompt": "無角色 · 新增 →",
+    "ownerRoleLabel": "擁有者",
+    "loading": "正在載入成員……",
+    "noMatch": "找不到符合「{{search}}」的成員",
+    "revokeInvitationTitle": "撤銷邀請",
+    "pendingBadge": "待處理",
+    "toolbar": {
+      "filterPlaceholder": "篩選成員……",
+      "sortByRole": "依角色排序",
+      "selectedCount": "已選取 {{count}} 項",
+      "inviteBtn": "邀請",
+      "clear": "清除"
+    },
+    "heading": {
+      "members": "成員",
+      "pendingInvitations": "待處理的邀請"
+    },
+    "permission": {
+      "VIEW_SECRETS": "檢視機密資料",
+      "COPY_SECRETS": "複製機密資料",
+      "CONNECT": "連線",
+      "EDIT_CONNECTIONS": "編輯連線",
+      "EDIT_IDENTITIES": "編輯身分",
+      "EDIT_KEYS": "編輯金鑰",
+      "EDIT_SNIPPETS": "編輯指令片段",
+      "EDIT_FOLDERS": "編輯資料夾",
+      "VIEW_AUDIT_LOG": "檢視稽核紀錄",
+      "INVITE_MEMBERS": "邀請成員",
+      "MANAGE_MEMBERS": "管理成員",
+      "CREATE_CUSTOM_ROLES": "管理角色（舊版）",
+      "MANAGE_ROLES": "管理角色",
+      "MANAGE_VAULT": "管理保險庫",
+      "START_TERMINAL_SESSION": "啟動工作階段",
+      "JOIN_TERMINAL_SESSION": "加入工作階段",
+      "VIEW_TERMINAL_SESSIONS": "檢視工作階段",
+      "VIEW": "檢視",
+      "ADMINISTRATOR": "管理員"
+    },
+    "permissions": {
+      "youLack": "您沒有執行此操作的權限",
+      "youCannotEdit": "您沒有編輯此項目的權限",
+      "title": "權限",
+      "inheritedFrom": "繼承自 {{roles}}",
+      "notGranted": "沒有任何角色授予此權限",
+      "effectiveAllowed": "允許",
+      "effectiveDenied": "拒絕",
+      "withExceptions": "含例外狀況",
+      "state": {
+        "deny": "拒絕",
+        "inherit": "繼承",
+        "allow": "允許"
+      },
+      "readOnlyNoManage": "您需要「管理成員」權限",
+      "readOnlyOwner": "無法覆寫擁有者的權限",
+      "readOnlySelf": "您無法變更自己的權限",
+      "readOnlyHigherRole": "此成員的角色層級高於或等同於您",
+      "readOnlyNotHeld": "您無法授予自己未擁有的權限",
+      "overrideMarker": "具有權限覆寫",
+      "filterPlaceholder": "篩選權限……",
+      "group": {
+        "administration": "管理",
+        "secrets": "機密資料與連線",
+        "vaultContent": "保險庫內容",
+        "team": "團隊與保險庫",
+        "sessions": "工作階段"
+      }
+    },
+    "revokeKeyAccess": {
+      "title": "要撤銷 {{name}} 的保險庫金鑰存取權嗎？",
+      "body": "{{name}} 將無法再連線或檢視此保險庫中的機密資料。對方仍保有目前金鑰的副本，且仍可讀取已同步至其裝置的機密資料，因此系統將會為其餘成員輪替保險庫金鑰。",
+      "confirm": "撤銷並輪替金鑰"
+    },
+    "convert": {
+      "title": "要與其他人共用「{{vault}}」嗎？",
+      "body": "這會將您的私人保險庫轉換為團隊保險庫。保險庫中既有的所有內容都會一併移入，您新增的成員也能看到這些內容。",
+      "offlineWarning": "僅在 Voltius 能連線至同步伺服器時開啟，無法離線存取。",
+      "keyCustody": "每位您新增的成員都會取得一份金鑰副本。日後將其移除時無法收回該副本。",
+      "change": "您日後仍可將其轉回私人保險庫，這會移除所有人的存取權，但無法移除對方已擁有的副本。",
+      "cancel": "取消",
+      "confirm": "轉換為團隊保險庫"
+    },
+    "share": {
+      "shareVerb": "共用",
+      "title": "共用 {{vault}}",
+      "tabPeople": "成員",
+      "tabInvite": "邀請",
+      "manage": "管理成員與角色",
+      "inviteSomeone": "邀請成員",
+      "loadFailed": "無法載入所有成員，請再試一次",
+      "tabLinks": "連結"
+    },
+    "detail": {
+      "nameLabel": "在此團隊中的名稱",
+      "nameHint": "留空則顯示對方代號。"
+    },
+    "invite": {
+      "ownerOnlyOwners": "只有擁有者可以邀請他人成為擁有者",
+      "nameLabel": "在此團隊中的名稱",
+      "namePlaceholder": "例如：王小明",
+      "nameHint": "團隊成員會看到此名稱而非對方代號。只有管理員可以變更。",
+      "title": "邀請成員",
+      "seatsLabel": "席位",
+      "seatsSummary": "已使用 {{used}} · 尚餘 {{available}} · 共 {{total}} 個",
+      "seatsScope": "此計算涵蓋您擁有的所有團隊，而非僅限此團隊。",
+      "seatsTrialClamp": "在試用期結束前，您最多只能使用 {{cap}} 個席位（共購買 {{purchased}} 個）。",
+      "buySeats": "購買席位",
+      "initialRoles": "初始角色",
+      "initialRole": "初始角色",
+      "searchOrInviteLabel": "搜尋代號或輸入電子郵件",
+      "searchUserLabel": "依代號或電子郵件搜尋",
+      "searchUserPlaceholder": "依代號或電子郵件搜尋……",
+      "addWithRole": "新增（{{role}}）",
+      "addAsRole": "以{{role}}身分新增",
+      "noRoleFallback": "無角色",
+      "sendInviteLabel": "傳送邀請給",
+      "inviteArrow": "邀請 →",
+      "handleRule": "僅自訂代號支援部分名稱比對。若為系統產生的代號（例如 rapid-violet-8884），請輸入完整代號或改用對方的電子郵件。",
+      "seatsUnknown": "無法取得席位數量，請檢查您與同步伺服器的連線",
+      "seatsUnlimited": "已使用 {{used}} / ∞ 個席位",
+      "inviteAction": "邀請",
+      "joinsAs": "加入身分為",
+      "selectRoleHint": "邀請前請先選取至少一個角色",
+      "expiresIn_other": "{{count}} 天後到期",
+      "expiresToday": "今天到期",
+      "expired": "已過期",
+      "resendTitle": "重新傳送此邀請",
+      "expiredOn": "已於 {{date}} 到期"
+    },
+    "roleBlurb": {
+      "owner": "擁有者具有所有權限，包括新增與移除其他擁有者。",
+      "manager": "管理者可以邀請成員、變更角色及管理連結。",
+      "editor": "編輯者可以在此保險庫中新增與修改主機、金鑰及指令片段。",
+      "member": "成員可以使用此保險庫中的所有項目，但無法修改。",
+      "connect-only": "僅限連線角色可以建立連線，但永遠看不到背後的驗證資訊。"
+    },
+    "toast": {
+      "makingPrimaryOwner": "正在將 {{name}} 設為主要擁有者……",
+      "primaryOwnerChanged": "{{name}} 已成為主要擁有者",
+      "removingRoleFrom": "正在從 {{name}} 移除「{{role}}」角色……",
+      "roleRemovedFrom": "已從 {{name}} 移除「{{role}}」角色",
+      "assigningRoleTo": "正在將「{{role}}」角色指派給 {{name}}……",
+      "roleAssignedTo": "已將「{{role}}」角色指派給 {{name}}",
+      "removingMember": "正在移除 {{name}}……",
+      "memberRemoved": "已移除 {{name}}",
+      "revokingInvitation": "正在撤銷給 {{name}} 的邀請……",
+      "invitationRevoked": "已撤銷給 {{name}} 的邀請",
+      "invitingUser": "正在邀請 {{name}}……",
+      "invitationSentToUser": "已傳送邀請給 {{name}}",
+      "userAdded": "已新增 {{name}}",
+      "invitingEmail": "正在邀請 {{email}}……",
+      "invitationSentToEmail": "已傳送邀請給 {{email}}",
+      "invitationEmailNotSent": "邀請已儲存，但無法將電子郵件寄送至 {{email}}。對方使用此電子郵件註冊後即可加入團隊。",
+      "invitingToSession": "正在邀請 {{name}} 加入工作階段……",
+      "invitedToSession": "已邀請 {{name}} 加入工作階段",
+      "convertingVault": "正在將 {{vault}} 轉換為團隊保險庫……",
+      "vaultConverted": "{{vault}} 已成為團隊保險庫",
+      "grantingKey": "正在授予 {{name}} 保險庫存取權……",
+      "keyGranted": "{{name}} 現在可以開啟保險庫了",
+      "leavingTeam": "正在退出團隊……",
+      "leftTeam": "您已退出團隊"
+    },
+    "error": {
+      "cannotRemoveOwnerRole": "請先將其他擁有者設為主要擁有者",
+      "failedToUpdateRole": "無法更新角色",
+      "failedToUpdatePermissions": "無法更新權限",
+      "failedToRemoveMember": "無法移除成員",
+      "failedToAddMember": "無法新增成員",
+      "inviteFailed": "無法邀請 {{name}}：{{reason}}",
+      "seatLimitReached": "已無可用席位。請聯絡您的伺服器管理員提高席位上限。",
+      "convertFailed": "無法將 {{vault}} 轉換為團隊保險庫：{{reason}}",
+      "serverUnreachable": "無法連線至同步伺服器",
+      "removeFailed": "無法移除 {{name}}：{{reason}}",
+      "removePartial": "已移除 {{removed}} 位。無法移除 {{failed}}：{{reason}}",
+      "undoRolesNotRestorable": "復原操作無法還原 {{name}} 原本的角色。請重新邀請對方並手動設定角色。",
+      "revokeFailed": "無法撤銷給 {{name}} 的邀請：{{reason}}",
+      "grantKeyFailed": "無法授予 {{name}} 保險庫存取權：{{reason}}",
+      "memberHasNoPublicKey": "對方尚未發布公鑰，請先請對方登入一次。",
+      "notAKeyHolder": "您未持有此保險庫的金鑰，因此無法授予存取權。"
+    },
+    "history": {
+      "removeRole": "移除角色：{{name}}",
+      "assignRole": "指派角色：{{name}}",
+      "changePermissions": "變更 {{name}} 的權限",
+      "remove": "移除：{{name}}",
+      "assignRoleBulk": "批次指派角色 ×{{count}}",
+      "removeRoleBulk": "批次移除角色 ×{{count}}",
+      "removeBulk": "批次移除 ×{{count}}"
+    },
+    "contextMenu": {
+      "viewDetails": "檢視詳細資訊",
+      "inviteToSession": "邀請加入工作階段",
+      "noActiveSessions": "沒有作用中的工作階段",
+      "noInvitableSessions": "沒有可接受此邀請的工作階段",
+      "assignRoleBulk": "指派角色（{{count}}）",
+      "removeRoleBulk": "移除角色（{{count}}）",
+      "kickBulk_other": "踢除 {{count}} 位成員"
+    },
+    "empty": {
+      "noVaultTitle": "未選取保險庫",
+      "noVaultDesc": "請在側邊欄選取保險庫以管理其成員。",
+      "signInToInvite": "請登入以邀請團隊成員加入此保險庫。",
+      "vaultNotFound": "找不到保險庫。"
+    },
+    "people": {
+      "pending": "待處理",
+      "awaitingKey": "等待金鑰中，對方尚無法開啟此保險庫",
+      "grantKey": "立即授予",
+      "copyInviteLink": "複製邀請連結",
+      "revoke": "撤銷邀請",
+      "remove": "從保險庫移除",
+      "inviteLinkCopied": "已複製邀請連結，對方開啟後將在 Voltius 中檢視邀請。"
+    },
+    "cta": {
+      "signInTitle": "登入以使用團隊功能",
+      "signInDesc": "必須先擁有雲端帳號，才能升級方案、管理團隊，以及使用成員、邀請與共用保險庫存取功能。",
+      "signInBtn": "登入或建立雲端帳號 →",
+      "upgradeTitle": "團隊保險庫需要 Teams 方案",
+      "ownPlanTitle": "將保險庫轉換為團隊需要您自己的 Teams 方案",
+      "upgradeDesc": "邀請成員、指派角色，並與團隊安全共用登入資訊。",
+      "upgradeBtn": "免費試用 Teams {{days}} 天 →",
+      "upgradePlainBtn": "升級至 Teams →",
+      "ownPlanBtn": "取得您自己的 Teams 方案 →",
+      "trialNote": "無須信用卡 · 最多 10 位團隊成員"
+    },
+    "joinLinks": {
+      "explainer": "擁有此連結者都能以您選取的角色加入此保險庫。連結本身不含保險庫金鑰，待已持有金鑰的成員上線後，金鑰才會另外傳送。",
+      "empty": "目前沒有有效的連結。",
+      "loadFailed": "無法載入連結：{{reason}}",
+      "joinsAs": "加入身分為",
+      "usesLabel": "使用次數",
+      "expiryLabel": "有效期限",
+      "create": "建立連結",
+      "copy": "複製",
+      "copied": "已複製",
+      "revoke": "撤銷連結",
+      "shownOnce": "連結僅在建立當下顯示一次，之後將無法再次檢視。",
+      "secretNotRecoverable": "已無法再檢視此連結，請將其撤銷並建立新連結。",
+      "usesLeft_other": "尚可使用 {{count}} 次（共 {{max}} 次）",
+      "expiringNow": "即將到期",
+      "expiresIn": {
+        "minutes_other": "剩餘 {{count}} 分鐘",
+        "hours_other": "剩餘 {{count}} 小時",
+        "days_other": "剩餘 {{count}} 天"
+      },
+      "ttl": {
+        "hour1": "1 小時",
+        "day1": "1 天",
+        "day7": "7 天",
+        "day30": "30 天"
+      },
+      "toast": {
+        "creating": "正在建立連結……",
+        "created": "已建立連結",
+        "createFailed": "無法建立連結：{{reason}}",
+        "revoking": "正在撤銷連結……",
+        "revoked": "已撤銷連結",
+        "revokeFailed": "無法撤銷連結：{{reason}}"
+      },
+      "error": {
+        "notFound": "此連結無效。",
+        "revokedOrExpired": "此連結已被撤銷或已過期。",
+        "exhausted": "此連結的使用次數已達上限。",
+        "seatLimit": "此團隊已無可用席位。請聯絡寄出連結的人員新增席位。",
+        "noPublicKey": "您的裝置尚未發布公鑰。請先登入一次，再重新開啟此連結。",
+        "generic": "伺服器拒絕了要求（{{status}}）。"
+      },
+      "confirm": {
+        "title": "要加入 {{team}} 嗎？",
+        "titleGeneric": "要加入團隊保險庫嗎？",
+        "loading": "正在檢查連結……",
+        "body": "此連結會將您以「{{role}}」身分加入 {{team}}。",
+        "bodyNamed": "{{inviter}} 邀請您以「{{role}}」身分加入 {{team}}。",
+        "keyFollowsLater": "您會立即加入，但保險庫將維持鎖定狀態，直到已持有金鑰的成員上線為止。",
+        "action": "加入",
+        "failed": "無法加入，此連結可能已被撤銷。"
+      },
+      "newLink": "新連結",
+      "cancel": "取消"
+    },
+    "enrollment": {
+      "title": "裝置註冊",
+      "explainer": "用於以 Ansible 或 MDM 部署 Voltius 的全公司通用權杖。使用此權杖的人員將會申請加入 {{team}}。",
+      "domainsLabel": "允許的電子郵件網域",
+      "domainPlaceholder": "新增網域",
+      "removeDomain": "移除 {{domain}}",
+      "invalidDomain": "{{domain}} 不是有效的網域名稱（例如 example.com）。",
+      "approve": "每次加入皆須由管理員核准",
+      "noEmail": "此伺服器無法寄送電子郵件，因此每次加入都必須由管理員核准。",
+      "expiresLabel": "有效期限",
+      "expiry": {
+        "never": "永不過期",
+        "day30": "30 天",
+        "day90": "90 天",
+        "year1": "1 年"
+      },
+      "create": "建立權杖",
+      "guardHint": "每次加入都需要符合允許的電子郵件網域、管理員核准，或兩者兼具。",
+      "copyNow": "請立即複製，此權杖不會再次顯示。",
+      "example": "範例",
+      "tokenLabel": "註冊權杖",
+      "approvalOn": "須管理員核准",
+      "approvalOff": "免核准",
+      "expiresOn": "{{date}} 到期",
+      "neverExpires": "永不過期",
+      "expiredOn": "已於 {{date}} 到期",
+      "expiredHint": "請輪替以核發可用的新權杖。",
+      "createdBy": "由 {{name}} 建立 · {{date}}",
+      "createdOn": "建立於 {{date}}",
+      "lastUsed": "上次使用：{{when}}",
+      "neverUsed": "從未使用",
+      "counts": "{{joined}} 人已加入 · {{waiting}} 人等待中",
+      "notShownAgain": "權杖不會再次顯示。請輪替以取得新權杖。",
+      "rotate": "輪替",
+      "rotateTitle": "要輪替註冊權杖嗎？",
+      "rotateMessage": "目前的權杖將無法再用於新裝置註冊。已使用此權杖註冊的裝置仍會繼續接收團隊原則。",
+      "rotateConfirm": "輪替權杖",
+      "revoke": "撤銷",
+      "revokeTitle": "要撤銷註冊權杖嗎？",
+      "revokeMessage": "裝置將無法再使用此權杖註冊，已註冊的裝置也會停止接收團隊原則。已經加入的人員仍會保留成員身分。",
+      "revokeConfirm": "撤銷權杖",
+      "lapsed": "裝置註冊需要團隊的 Business 方案。",
+      "loadFailed": "無法載入註冊權杖：{{reason}}",
+      "toast": {
+        "create": {
+          "pending": "正在建立權杖……",
+          "done": "已建立註冊權杖",
+          "failed": "無法建立權杖：{{reason}}"
+        },
+        "rotate": {
+          "pending": "正在輪替權杖……",
+          "done": "已輪替註冊權杖",
+          "failed": "無法輪替權杖：{{reason}}"
+        },
+        "revoke": {
+          "pending": "正在撤銷權杖……",
+          "done": "已撤銷註冊權杖",
+          "failed": "無法撤銷權杖：{{reason}}"
+        }
+      },
+      "error": {
+        "gone": "此註冊權杖已被撤銷或已過期。",
+        "needsGuard": "請新增電子郵件網域或要求管理員核准。",
+        "needsApproval": "此伺服器無法寄送電子郵件，因此每次加入都需要管理員核准。",
+        "domainMismatch": "此電子郵件網域不在權杖的允許清單中。",
+        "invalid": "伺服器拒絕了這些設定。",
+        "forbidden": "您沒有管理裝置註冊的權限。"
+      },
+      "copyLink": "複製連結",
+      "copyLinkTitle": "複製可於 Voltius 開啟此註冊流程的連結"
+    },
+    "offboarding": {
+      "removeTitle_other": "要從此團隊移除 {{count}} 位成員嗎？",
+      "leaveTitle": "要退出此團隊嗎？",
+      "removeConfirm_other": "移除 {{count}} 位",
+      "leaveConfirm": "退出團隊",
+      "pointAccessEnds": "對方在所有裝置上存取此保險庫主機、金鑰與指令片段的權限將立即終止。",
+      "pointLocalWipe": "此保險庫的內容將從對方裝置上刪除，包含已儲存的密碼與私鑰。",
+      "pointAlreadySeen": "對方仍保有先前已看過的資訊，請輪替對方曾存取過的驗證資訊。",
+      "pointSessions": "對方將立即被移出任何已加入的共用終端機工作階段。",
+      "leavePointAccessEnds": "您將失去在所有裝置上存取此保險庫主機、金鑰與指令片段的權限。",
+      "leavePointLocalWipe": "此保險庫的內容將從此裝置上刪除，包含已儲存的密碼與私鑰。",
+      "leavePointIrreversible": "除非收到新的邀請，否則您無法再次加入。"
+    },
+    "leaveTeam": "退出團隊",
+    "roleName": {
+      "owner": "擁有者",
+      "manager": "管理者",
+      "editor": "編輯者",
+      "member": "成員",
+      "connect-only": "僅限連線"
+    },
+    "security": {
+      "button": "安全性",
+      "title": "安全性原則",
+      "enforce": "強制自動鎖定",
+      "enforceDesc": "成員可以選擇更短的時間，但絕不能超過上限。",
+      "maxLabel": "最長鎖定間隔",
+      "forceVault": "強制使用「鎖定保險庫」",
+      "forceVaultDesc": "成員無法選擇「鎖定螢幕」，確保鎖定時一律會從記憶體中清除保險庫金鑰。",
+      "immediateVaultWarning": "同時啟用「立即」與「鎖定保險庫」時，只要成員離開 Voltius（即使是短暫離開），所有開啟的工作階段都會關閉。",
+      "appliesToAll": "適用於所有成員（包含您自己）。",
+      "lockBody": "鎖定原則需要團隊的 Business 方案。",
+      "lapsed": "Business 方案已過期：此原則仍會持續強制套用，您也可以將其移除。",
+      "remove": "移除原則",
+      "saving": "正在儲存鎖定原則……",
+      "saved": "已儲存鎖定原則"
+    },
+    "keyHealth": {
+      "title": "保險庫金鑰狀態",
+      "state": {
+        "upToDate": "最新狀態",
+        "rotationPending": "需要新金鑰",
+        "reencryptPending": "正在重新加密",
+        "attention": "需要注意",
+        "unavailable": "無法使用"
+      },
+      "version": "金鑰版本 {{version}} · 變更於 {{time}}",
+      "versionNever": "金鑰版本 {{version}} · 從未變更",
+      "uncovered_other": "有 {{count}} 位成員缺少目前的金鑰。",
+      "requested": "有成員於 {{time}} 離開，因此需要更換新金鑰。",
+      "remaining_other": "仍有 {{count}} 個項目使用舊金鑰。",
+      "remainingUnknown": "部分項目仍使用舊金鑰。",
+      "blocked": "在這些項目重新加密完成前，無法建立新金鑰。",
+      "fromServer": "由伺服器回報。",
+      "device": {
+        "never": "此裝置尚未嘗試過。",
+        "finished": "此裝置上次於 {{time}} 完成嘗試。",
+        "failed_other": "此裝置曾於 {{time}} 嘗試：有 {{count}} 個項目失敗。",
+        "stopped": "此裝置曾於 {{time}} 嘗試並中止：{{reason}}",
+        "skipped_other": "有 {{count}} 個項目需要具備編輯權限的成員處理。"
+      },
+      "step": {
+        "status": "無法連線至伺服器。",
+        "rotate": "伺服器拒絕了新金鑰。",
+        "drain": "無法重新加密保險庫。"
+      },
+      "loadFailed": "無法讀取金鑰狀態。請檢查連線後重新整理。",
+      "retry": "立即重試",
+      "retrying": "正在重試……",
+      "refresh": "重新整理",
+      "retryDenied": "建立新金鑰需要「檢視密碼」與「複製密碼」權限。",
+      "stuck": {
+        "title": "仍使用舊金鑰的項目",
+        "truncated": "僅顯示前 {{count}} 個項目。",
+        "hidden_other": "另有 {{count}} 個項目已對您隱藏，需要看得到這些項目的成員進行重試。"
+      },
+      "reason": {
+        "orphan": "已刪除項目的殘留資料",
+        "undecryptable": "無法解密",
+        "uploadFailed": "無法儲存，請重試。",
+        "needsEditor": "需要具備編輯權限的成員處理",
+        "waiting": "等待下一次嘗試"
+      },
+      "kind": {
+        "secret": "{{name}} 的密碼或金鑰",
+        "deleted": "已刪除的項目",
+        "blob": "舊版保險庫資料"
+      },
+      "unnamed": "未命名的{{type}}",
+      "type": {
+        "connection": "主機",
+        "identity": "身分",
+        "key": "SSH 金鑰",
+        "folder": "資料夾",
+        "snippet": "指令片段",
+        "snippet_folder": "指令片段資料夾",
+        "port_forwarding_rule": "連接埠轉送規則"
+      },
+      "remove": "移除",
+      "removeTitle": "要移除 {{name}} 嗎？",
+      "removeBody": "此項目無法解密，導致保險庫無法取得新金鑰。移除後將從所有成員的保險庫中刪除，且無法復原。",
+      "removeOrphanBody": "此資料屬於已不存在的項目。移除後，此保險庫即可再次取得新金鑰。",
+      "removing": "正在移除……",
+      "removed": "已移除",
+      "note": "新金鑰僅能保護今後儲存的資料，無法收回前成員先前已複製的任何內容。"
+    },
+    "devicePolicy": {
+      "title": "裝置原則",
+      "empty": "鎖定所有成員 Voltius 上的設定。採用與 policy.json 相同的格式。",
+      "locked_other": "已鎖定 {{count}} 項",
+      "limited_other": "已限制 {{count}} 項",
+      "updatedBy": "由 {{name}} 於 {{time}} 更新",
+      "updated": "更新於 {{time}}",
+      "show_other": "顯示 {{count}} 項設定",
+      "hide": "隱藏設定",
+      "import": "匯入",
+      "export": "匯出",
+      "clear": "清除",
+      "lapsed": "匯入原則需要 Business 方案。",
+      "olderVersions": "舊版 Voltius 僅會套用應用程式鎖定設定。",
+      "loadFailed": "無法載入裝置原則。",
+      "rangeMin": "下限 {{value}}",
+      "rangeMax": "上限 {{value}}",
+      "rangeBetween": "{{min}}–{{max}}",
+      "previewTitle": "匯入團隊原則",
+      "fixErrors_other": "請修正檔案中的 {{count}} 個錯誤後再重新匯入。警告不會阻擋儲存。",
+      "warningsOnly": "警告不會阻擋儲存。",
+      "replaces": "儲存後將會取代所有成員 Voltius 上的團隊原則。",
+      "save": "儲存原則",
+      "saving": "正在儲存團隊原則……",
+      "saved": "已儲存團隊原則",
+      "clearTitle": "要清除團隊原則嗎？",
+      "clearMessage": "所有成員的 Voltius 都將還原為各自原本設定，並一併移除上方的應用程式鎖定限制。",
+      "clearConfirm": "清除原則",
+      "clearing": "正在清除團隊原則……",
+      "cleared": "已清除團隊原則",
+      "issue": {
+        "machineOnly": "僅能在本機原則中設定",
+        "defaults": "預設值應設定於本機原則，而非團隊原則",
+        "unknownKey": "此版本無法辨識，較新版本的應用程式可能會使用它",
+        "type": "的值不符合此設定的格式",
+        "range": "的範圍不符合此設定的要求",
+        "newerVersion": "此檔案需要較新版本的 Voltius",
+        "file": "此檔案不是有效的 policy.json",
+        "plainTimeout": "僅適用於較新版本的 Voltius。舊版本需要設定上限：{{example}}"
+      }
+    },
+    "joinRequests": {
+      "title": "加入要求",
+      "via": "經由裝置註冊",
+      "reason": {
+        "approval": "等待核准",
+        "email_unverified": "等待電子郵件驗證",
+        "seat_limit": "已無可用席位"
+      },
+      "approve": "核准",
+      "deny": "拒絕",
+      "noSeatToast": "已無可用席位。請先新增席位，再重新核准。",
+      "emailUnverifiedToast": "對方尚未驗證電子郵件地址。請待對方完成驗證後再重新核准。",
+      "gone": "此要求已處理完畢。",
+      "toast": {
+        "approve": {
+          "pending": "正在核准加入要求……",
+          "done": "已核准加入要求",
+          "failed": "無法核准要求：{{reason}}"
+        },
+        "deny": {
+          "pending": "正在拒絕加入要求……",
+          "done": "已拒絕加入要求",
+          "failed": "無法拒絕要求：{{reason}}"
+        }
+      }
+    },
+    "viewAs": {
+      "loading": "正在檢查存取權限……",
+      "discardDraft": {
+        "title": "要捨棄未儲存的變更嗎？",
+        "body": "結束預覽將會捨棄您對 {{name}} 存取權限所做的未儲存變更。",
+        "confirm": "捨棄並離開"
+      },
+      "reason": {
+        "needsBusiness": "「以此身分檢視」為 Business 方案專屬功能",
+        "needsManage": "您需要「管理成員」或「管理角色」權限才能使用「以此身分檢視」",
+        "self": "無法對自己使用「以此身分檢視」",
+        "serverTooOld": "請更新您的伺服器以使用「以此身分檢視」",
+        "previewing": "請先結束目前的預覽"
+      },
+      "noPermission": "您沒有預覽此項目的權限",
+      "ended": "預覽已結束：此成員或角色已不存在",
+      "failed": "無法載入預覽",
+      "readOnly": "唯讀預覽",
+      "lacksPermission": "此成員的角色不允許執行此操作",
+      "locked": {
+        "auditLog": "此成員無法存取稽核紀錄",
+        "sessions": "此成員無法存取終端機工作階段"
+      },
+      "viewingAs": "正以 {{name}} 的身分檢視",
+      "viewingAsReadOnly": "正以 {{name}} 的身分檢視 · 唯讀",
+      "unsaved_other": "{{count}} 項未儲存的變更",
+      "discard": "捨棄",
+      "save": "儲存",
+      "saveConfirm": "儲存……",
+      "exit": "離開",
+      "changesAccess_other": "將變更 {{count}} 位成員的存取權限",
+      "roleTitle": "角色：{{name}}",
+      "manageRolesRequired": "您需要「管理角色」權限",
+      "builtinReadOnly": "無法編輯內建角色",
+      "affects_other": "影響 {{count}} 位成員",
+      "roleKeyLoss": {
+        "title": "要移除保險庫金鑰存取權嗎？",
+        "body": "{{names}} 將失去保險庫金鑰，系統會為其他所有成員輪替金鑰。",
+        "confirm": "儲存並輪替金鑰"
+      },
+      "hiddenFrom": "已對 {{name}} 隱藏",
+      "hiddenNoKey": "{{name}} 沒有保險庫金鑰",
+      "cannotEdit": "此成員的角色不允許編輯",
+      "draftBadge": "草稿",
+      "draftTag": "（草稿）",
+      "draftChange": "草稿：{{from}} → {{to}}",
+      "ownerElsewhere": "擁有者變更須於其他位置進行",
+      "keyLoss": "儲存後，{{name}} 將失去保險庫金鑰，且系統會為其他成員輪替金鑰。",
+      "saveFailed": "共 {{total}} 項變更中有 {{failed}} 項未套用成功",
+      "access": {
+        "title": "{{name}} 的存取權限",
+        "subtitle": "編輯內容會即時預覽於左側，尚未儲存。",
+        "can": "{{name}} 可以",
+        "allPermissions": "所有權限……"
+      },
+      "step": {
+        "overrides": "權限覆寫",
+        "addRole": "新增{{role}}",
+        "removeRole": "移除{{role}}"
+      },
+      "level": {
+        "hidden": "隱藏",
+        "view": "僅供檢視",
+        "connect": "可連線",
+        "edit": "可編輯"
+      },
+      "secrets": {
+        "yes": "可檢視機密資料",
+        "no": "已隱藏機密資料"
+      },
+      "why": {
+        "noVaultKey": "{{name}} 沒有保險庫金鑰，因此無法開啟此保險庫中的任何項目",
+        "as": "以 {{name}} 的身分",
+        "gets": "{{name}} 在此處取得的權限",
+        "addsUp": "權限計算方式",
+        "order": "依序套用：所有人、{{name}} 的角色，最後是 {{name}} 本人。每一步的「允許」都可覆蓋先前的「拒絕」，但 {{name}} 本人的全團隊「拒絕」一律優先。",
+        "decidedByServer": "由伺服器決定",
+        "notGranted": "{{name}} 的所有角色皆未允許此項",
+        "someRole": "對方的其中一個角色",
+        "thisItem": "此項目",
+        "editRules": "編輯 {{folder}} 的規則",
+        "editRulesLocked": "您需要 {{folder}} 的「管理角色」權限才能編輯其規則",
+        "editRulesUnavailable": "無法在此處編輯 {{folder}} 的規則",
+        "editAccess": "編輯 {{name}} 的存取權限",
+        "step": {
+          "roles_other": "由 {{roles}} 角色允許",
+          "teamAllow": "{{name}} 在全團隊範圍內獲允許",
+          "teamDeny": "{{name}} 在全團隊範圍內遭拒絕",
+          "administrator": "{{name}} 擁有管理員權限",
+          "everyoneDeny": "所有人在 {{folder}} 中皆遭拒絕",
+          "everyoneAllow": "所有人在 {{folder}} 中皆獲允許",
+          "rolesDeny_other": "{{roles}} 在 {{folder}} 中遭拒絕",
+          "rolesAllow_other": "{{roles}} 在 {{folder}} 中獲允許",
+          "memberDeny": "{{name}} 在 {{folder}} 中遭拒絕",
+          "memberAllow": "{{name}} 在 {{folder}} 中獲允許",
+          "teamDenyLast": "{{name}} 的全團隊拒絕優先於 {{folder}}",
+          "noView": "已對 {{name}} 隱藏，因此不適用其他規則",
+          "needsConnect": "存取機密資料需要連線權限，而 {{name}} 在此處沒有該權限",
+          "ruleNotShown": "由 {{folder}} 上的規則決定"
+        }
+      },
+      "viewAs": "以此身分檢視",
+      "previewAsRole": "以角色預覽",
+      "menuItem": "以 {{name}} 的身分檢視",
+      "summary": {
+        "title": "檢視 {{name}} 可存取的內容",
+        "counts": "{{hosts}} 台主機 · {{snippets}} 個指令片段 · {{keys}} 把金鑰 · {{hidden}} 項已隱藏"
+      }
+    }
+  }
+}

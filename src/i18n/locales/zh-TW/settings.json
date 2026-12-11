@@ -1,0 +1,1901 @@
+{
+  "settings": {
+    "terminal": {
+      "commandHistory": {
+        "title": "指令歷程紀錄",
+        "desc": "記住您在終端機中執行的指令。只有當終端機回顯該行內容時才會保留，因此在隱藏提示中輸入的密碼絕對不會儲存；以空白開頭的指令行也不會儲存。關閉此選項將停止記錄，已儲存的內容會保留至您從「歷程紀錄」面板清除為止。"
+      },
+      "heading": "終端機行為",
+      "preferredShell": {
+        "title": "偏好 Shell"
+      },
+      "scrollback": {
+        "title": "終端機捲動緩衝區",
+        "desc": "每個終端機工作階段保留的行數，套用於新開啟的終端機。",
+        "option": "{{count}} 行"
+      },
+      "cursorStyle": {
+        "title": "游標樣式",
+        "desc": "終端機游標的形狀。",
+        "bar": "直線",
+        "block": "方塊",
+        "underline": "底線"
+      },
+      "cursorBlink": {
+        "title": "游標閃爍",
+        "desc": "讓終端機游標閃爍。"
+      },
+      "minimap": {
+        "title": "捲動縮圖",
+        "desc": "在終端機旁顯示捲動緩衝區的迷你預覽。"
+      },
+      "selectToCopy": {
+        "title": "選取即複製",
+        "desc": "在終端機中選取文字時立即複製到剪貼簿。"
+      },
+      "dragSelectsText": {
+        "title": "拖曳選取文字",
+        "desc": "即使程式（tmux、vim、htop）正在接收滑鼠事件，仍可直接拖曳選取文字。點選事件仍會傳送給該程式；若要將拖曳傳送給程式，請按住 Ctrl 鍵拖曳。"
+      },
+      "ignoreBracketedPaste": {
+        "title": "純文字貼上（停用括號貼上模式）",
+        "desc": "以純文字貼上，不加上 \\x1b[200~ / \\x1b[201~ 標記。貼上至 sudo 提示或不支援括號貼上模式的 CLI 應用程式時，可避免出現亂碼（例如「200~」）。"
+      },
+      "pasteImageAsPath": {
+        "title": "將圖片貼上為檔案路徑",
+        "desc": "當剪貼簿內容為圖片時，將其上傳至 SSH 主機（~/.cache/voltius/pastes，僅擁有者可存取，7 天後自動清理）並貼上路徑。讓主機上的工具（如 Claude Code）能附加螢幕截圖。若從該主機再透過 SSH 連線至其他主機，路徑仍指向此第一部主機。"
+      },
+      "volumeDownCtrl": {
+        "title": "將降低音量鍵作為 Ctrl 使用",
+        "desc": "在終端機中輸入時，按住降低音量鍵可為按鍵加上 Ctrl：降低音量鍵 + C 會傳送 Ctrl+C。在終端機以外則照常調整音量。"
+      },
+      "keywordHighlight": {
+        "title": "關鍵字醒目提示",
+        "desc": "在指令輸出中為「error」或「warning」等字詞標示色彩。適用於啟用 Shell 整合的工作階段。",
+        "addRule": "新增規則",
+        "deleteRule": "刪除規則",
+        "ruleEnabled": "啟用規則",
+        "color": "色彩",
+        "wordsPlaceholder": "新增字詞……",
+        "removeWord": "移除 {{word}}"
+      }
+    },
+    "appearance": {
+      "marketplace": {
+        "installedLabel": "市集",
+        "available": "來自市集",
+        "get": "取得",
+        "remove": "移除",
+        "fromSource": "來自 {{source}}",
+        "desktopOnly": "僅限桌面版",
+        "partOfPlugin": "屬於 {{plugin}} 的一部分，請在外掛程式中管理。",
+        "browseAll": "在市集中瀏覽全部",
+        "loading": "正在載入主題……",
+        "unreachable_other": "有 {{count}} 個市集無法連線"
+      },
+      "themeActions": "主題操作",
+      "interface": "介面",
+      "language": {
+        "title": "語言"
+      },
+      "timeFormat": {
+        "title": "時間格式",
+        "desc": "整個應用程式中時間的顯示方式。",
+        "auto": "自動（依語言）",
+        "12h": "12 小時制",
+        "24h": "24 小時制"
+      },
+      "groupTabsByHost": {
+        "title": "依主機分組分頁",
+        "desc": "同一部主機的工作階段共用一個分頁。將游標移至上方即可切換。"
+      },
+      "databaseCompactRows": {
+        "title": "精簡資料表列高",
+        "desc": "在資料庫結果格線中一次顯示更多資料列，並縮小列間距。"
+      },
+      "databaseAlternateRows": {
+        "title": "交替列底色",
+        "desc": "在資料庫結果格線中隔列加上底色，方便在寬資料表中對照閱讀。"
+      },
+      "colorTheme": "色彩主題",
+      "import": "匯入",
+      "importTitle": "匯入主題",
+      "exportAll": "全部匯出",
+      "exportAllTitle": "匯出所有自訂主題",
+      "exportTheme": "匯出主題",
+      "editTheme": "編輯主題",
+      "deleteTheme": "刪除主題",
+      "newCustomTheme": "新增自訂主題",
+      "dynamicThemeHint": "取自您的桌布",
+      "uiScale": {
+        "clickHintMobile": "輕觸以輸入數值",
+        "title": "介面縮放",
+        "desc": "放大或縮小整個介面。",
+        "clickHint": "點選以輸入數值",
+        "zoomOut": "縮小",
+        "zoomIn": "放大",
+        "resetTitle": "重設縮放",
+        "reset": "重設"
+      },
+      "terminalFontSize": {
+        "clickHintMobile": "輕觸以輸入數值",
+        "title": "終端機字型大小",
+        "desc": "單獨調整終端機文字大小，不影響介面其他部分的縮放比例。",
+        "clickHint": "點選以輸入數值",
+        "zoomOut": "縮小文字",
+        "zoomIn": "放大文字",
+        "resetTitle": "使用主題的字型大小",
+        "reset": "重設"
+      },
+      "automation": {
+        "themeMode": "自動主題模式",
+        "title": "自動切換主題",
+        "desc": "自動在淺色與深色主題之間切換",
+        "lightTheme": "淺色主題",
+        "darkTheme": "深色主題",
+        "mode": "模式",
+        "modeManual": "手動",
+        "modeSystem": "與系統相同",
+        "modeSchedule": "排程",
+        "modeSunset": "日出／日落",
+        "lightStarts": "淺色開始時間",
+        "darkStarts": "深色開始時間",
+        "useMyLocation": "使用我的位置",
+        "latitude": "緯度",
+        "longitude": "經度",
+        "sunToday": "今日：日出 {{sunrise}}，日落 {{sunset}}",
+        "locationNeeded": "請設定位置以使用日出／日落切換"
+      }
+    },
+    "nav": {
+      "appearance": {
+        "mobileSub": "主題、縮放、語言",
+        "label": "外觀",
+        "keywords": [
+          "主題",
+          "色彩",
+          "字型",
+          "介面"
+        ]
+      },
+      "account": {
+        "mobileSub": "帳號模式、應用程式鎖定",
+        "label": "帳號",
+        "keywords": [
+          "個人檔案",
+          "登入",
+          "驗證"
+        ]
+      },
+      "sync": {
+        "mobileSub": "雲端、本機網路與同步項目",
+        "label": "同步",
+        "keywords": [
+          "備份",
+          "雲端",
+          "gist",
+          "同步",
+          "pro",
+          "本機",
+          "網路",
+          "附近",
+          "wifi",
+          "區域網路",
+          "配對",
+          "裝置",
+          "tailscale",
+          "vpn"
+        ]
+      },
+      "plugins": {
+        "mobileSub": "已安裝的外掛程式與目錄",
+        "label": "外掛程式",
+        "keywords": [
+          "擴充功能",
+          "附加元件",
+          "市集"
+        ]
+      },
+      "integrations": {
+        "mobileSub": "密碼管理工具、MCP 伺服器",
+        "label": "整合",
+        "keywords": [
+          "mcp",
+          "claude",
+          "Claude Code",
+          "伺服器",
+          "通訊端",
+          "代理"
+        ]
+      },
+      "terminal": {
+        "mobileSub": "游標、捲動緩衝區、貼上",
+        "label": "終端機",
+        "keywords": [
+          "捲動緩衝區",
+          "游標",
+          "貼上",
+          "括號",
+          "複製",
+          "縮圖",
+          "緩衝區"
+        ]
+      },
+      "devices": {
+        "mobileSub": "讓您的裝置開啟這裡的檔案",
+        "label": "檔案共用",
+        "keywords": [
+          "裝置",
+          "檔案",
+          "sftp",
+          "共用",
+          "資料夾",
+          "存取"
+        ]
+      },
+      "sftp": {
+        "mobileSub": "下載、傳輸、編輯器",
+        "label": "SFTP",
+        "keywords": [
+          "檔案",
+          "傳輸",
+          "ftp",
+          "檔案管理"
+        ]
+      },
+      "portForwarding": {
+        "mobileSub": "自動轉送",
+        "label": "連接埠轉送",
+        "keywords": [
+          "通道",
+          "轉送",
+          "連接埠",
+          "ssh",
+          "自動"
+        ]
+      },
+      "hosts": {
+        "mobileSub": "可連線性、連線保持、代理伺服器",
+        "label": "主機",
+        "keywords": [
+          "ping",
+          "可連線性",
+          "連線狀態",
+          "狀態"
+        ]
+      },
+      "shortcuts": {
+        "label": "快速鍵",
+        "keywords": [
+          "按鍵設定",
+          "熱鍵",
+          "快速鍵",
+          "重新指派",
+          "鍵盤"
+        ]
+      },
+      "diagnostics": {
+        "mobileSub": "紀錄與錯誤回報",
+        "label": "診斷",
+        "keywords": [
+          "診斷",
+          "錯誤",
+          "回報",
+          "紀錄",
+          "除錯",
+          "問題"
+        ]
+      },
+      "about": {
+        "mobileSub": "版本與連結",
+        "label": "關於",
+        "keywords": [
+          "版本",
+          "更新",
+          "發行",
+          "更新紀錄"
+        ]
+      }
+    },
+    "chrome": {
+      "title": "設定",
+      "close": "關閉設定",
+      "back": "返回",
+      "openHint": "按 {{shortcut}} 開啟",
+      "expandPluginGroup": "展開外掛程式設定",
+      "collapsePluginGroup": "收合外掛程式設定"
+    },
+    "shared": {
+      "reset": "重設",
+      "rowActions": "設定操作",
+      "sync": {
+        "label": "同步此設定",
+        "on": "在您的裝置間同步",
+        "off": "僅保留在此裝置上",
+        "deviceDefault": "預設僅保留在此裝置上"
+      },
+      "cancel": "取消",
+      "resetToDefault": "重設為預設值",
+      "modifiedFromDefault": "已與預設值不同"
+    },
+    "account": {
+      "modeTitle": "帳號模式",
+      "currentMode": "目前模式",
+      "mode": {
+        "localNoPassword": "本機（作業系統鑰匙圈）",
+        "local": "本機（主密碼）",
+        "server": "雲端帳號",
+        "unknown": "未知"
+      },
+      "sessionSecurity": {
+        "rememberPassword": {
+          "toggle": "記住主密碼",
+          "desc": "啟動時直接開啟保險庫，無須再次輸入密碼。啟用期間，密碼會儲存在此裝置的系統鑰匙圈中；在 Linux 與 Windows 上，以您身分執行的其他程式也能讀取此密碼。關閉後每次啟動皆須輸入主密碼。",
+          "enableTitle": "記住您的主密碼",
+          "enableBody": "輸入您的主密碼，將其儲存在此裝置的系統鑰匙圈中。",
+          "systemAuthNeedsIt": "需在此裝置上啟用「記住主密碼」。若未啟用，Voltius 會在啟動時與保險庫鎖定後要求輸入主密碼，僅鎖定畫面可透過系統身分驗證解鎖。",
+          "removeFailed": "無法從系統鑰匙圈移除已儲存的主密碼。",
+          "storeFailed": "無法將主密碼儲存至系統鑰匙圈。"
+        },
+        "title": "工作階段安全性",
+        "autoLockLabel": "閒置後自動鎖定",
+        "autoLockDesc": "閒置達此時間後，或在您離開應用程式時立即鎖定 Voltius。",
+        "timeout": {
+          "never": "永不",
+          "5min": "5 分鐘",
+          "15min": "15 分鐘",
+          "30min": "30 分鐘",
+          "1h": "1 小時",
+          "4h": "4 小時",
+          "minutes_other": "{{count}} 分鐘",
+          "immediately": "立即"
+        },
+        "lockAction": {
+          "label": "鎖定時",
+          "vault": "鎖定保險庫（關閉工作階段）",
+          "screen": "鎖定畫面（保持工作階段執行）",
+          "vaultDesc": "從記憶體中清除保險庫金鑰。已開啟的工作階段將會關閉，且 Voltius 會重新載入。",
+          "screenDesc": "遮蔽 Voltius 畫面，同時保持工作階段、連接埠轉送與檔案傳輸繼續執行。"
+        },
+        "systemAuth": {
+          "toggle": "使用系統身分驗證解鎖",
+          "desc": "使用 {{method}} 取代輸入主密碼。",
+          "unavailable": "此裝置不支援。",
+          "status": {
+            "bound": "已繫結至此裝置的硬體。",
+            "unbound": "尚未繫結至此裝置的硬體。",
+            "os-login": "受您的裝置登入保護。",
+            "no-password": "受您的裝置登入保護。設定主密碼即可將金鑰繫結至此裝置的硬體。"
+          },
+          "bindNow": "立即繫結",
+          "confirm": "確認",
+          "enableTitle": "將保險庫金鑰繫結至此裝置",
+          "enableBody": "請輸入您的主密碼。若此裝置的登入方式變更，您將需要使用此密碼。",
+          "disableTitle": "關閉系統身分驗證",
+          "disableBody": "請輸入您的主密碼，以便啟動時繼續無須提示即可解鎖。",
+          "method": {
+            "windows": "Windows Hello",
+            "macos": "Touch ID 或您的 Mac 密碼",
+            "linux": "您的系統密碼",
+            "android": "您的指紋或螢幕鎖定",
+            "ios": "Face ID、Touch ID 或您的密碼"
+          }
+        },
+        "needsSystemAuth": "請開啟系統身分驗證，才能鎖定未設定主密碼的帳號。",
+        "immediateVaultWarning": "使用「鎖定保險庫」時，即使短暫離開 Voltius 也會關閉所有已開啟的工作階段。「鎖定畫面」則會讓工作階段繼續執行。",
+        "policy": {
+          "timeout": "由 {{teams}} 設定：最長 {{duration}}。",
+          "timeoutImmediately": "由 {{teams}} 設定：離開 Voltius 時立即鎖定。",
+          "vault": "由 {{teams}} 設定：必須使用「鎖定保險庫」。"
+        }
+      },
+      "email": "電子郵件",
+      "editEmail": {
+        "title": "變更電子郵件",
+        "currentLabel": "目前：",
+        "newPlaceholder": "新的電子郵件地址",
+        "passwordPlaceholder": "目前的主密碼",
+        "errorInvalidEmail": "電子郵件地址無效",
+        "errorSameEmail": "新的電子郵件必須與目前不同",
+        "errorPasswordRequired": "需要輸入密碼以確認變更",
+        "pausedNote": "完成驗證前，付費功能將暫停使用。",
+        "done": "完成",
+        "saving": "正在儲存……",
+        "save": "儲存",
+        "toastVerification": "已將驗證信寄至 {{email}}。",
+        "updated": "電子郵件已更新為 <email>{{email}}</email>。請前往收件匣檢視驗證連結。"
+      },
+      "handle": {
+        "title": "代號",
+        "copy": "複製",
+        "copied": "已複製",
+        "choose": "選擇代號",
+        "change": "變更代號",
+        "chooseSub": "自訂代號可讓團隊以外的人找到您。",
+        "generatedNote": "您目前的代號已可直接分享給他人以找到您。",
+        "unverified": "請先驗證電子郵件，才能選擇自訂代號。",
+        "managed": "由您的組織管理，請聯絡管理員進行變更。",
+        "placeholder": "your-handle",
+        "inputLabel": "代號",
+        "save": "儲存",
+        "errorInvalid": "代號僅能包含英文字母、數字與連字號。",
+        "errorTaken": "該代號已被使用。",
+        "errorEmailNotVerified": "請先驗證您的電子郵件，再選擇代號。",
+        "errorCooldown": "您很快就能再次變更代號。",
+        "errorGeneric": "無法更新您的代號。"
+      },
+      "strangerInvites": {
+        "label": "允許任何人傳送邀請",
+        "desc": "允許團隊以外的人透過 @handle 或電子郵件邀請您加入共享終端機。"
+      },
+      "changeMasterPassword": {
+        "label": "變更主密碼",
+        "sub": "更新密碼而不重新加密保險庫",
+        "title": "變更主密碼",
+        "currentPlaceholder": "目前密碼",
+        "verifyWithDevice": "忘記密碼？改以 {{method}} 確認",
+        "verifiedWithDevice": "已在此裝置上確認",
+        "deviceReason": "確認以變更您的主密碼",
+        "deviceFailed": "此裝置無法驗證您的身分，請改為輸入目前的密碼。",
+        "deviceSignedOut": "此裝置已登出，可能是因為在其他裝置上變更了密碼。請使用新密碼重新登入。",
+        "newPlaceholder": "新密碼（至少 8 個字元）",
+        "confirmPlaceholder": "確認新密碼",
+        "errorCurrentRequired": "請輸入目前密碼",
+        "errorMinLength": "新密碼至少須包含 8 個字元",
+        "errorSamePassword": "新密碼必須與目前密碼不同",
+        "successMsg": "密碼已成功變更。",
+        "successNote": "您仍維持登入狀態，保險庫項目維持不變。",
+        "done": "完成",
+        "changing": "正在變更……",
+        "changeBtn": "變更密碼"
+      },
+      "sessions": {
+        "title": "已登入的裝置",
+        "loading": "正在載入裝置……",
+        "empty": "目前尚無可顯示的裝置。",
+        "unknownDevice": "未知裝置",
+        "thisDevice": "此裝置",
+        "cli": "CLI",
+        "signedIn": "登入於 {{date}}",
+        "lastActive": "最後活動於 {{ago}}",
+        "signOut": "登出",
+        "signOutNamed": "登出 {{name}}",
+        "signOutOthers": "登出其他裝置",
+        "signOutEverywhere": "登出所有裝置",
+        "working": "正在登出……",
+        "retry": "重試",
+        "note": "登出裝置會終止該裝置存取您帳號的權限，但不會抹除其上已有的資料。在此更新前已登入的裝置，會在下次重新整理登入狀態後顯示於此。",
+        "offline": "您目前處於離線狀態。",
+        "unsupported": "您的伺服器尚未支援此功能。",
+        "unavailable": "裝置清單尚未載入。",
+        "ended": "此裝置已登出。請重新登入以管理您的裝置。",
+        "confirm": {
+          "one": {
+            "title": "確定要登出 {{name}} 嗎？",
+            "message": "{{name}} 將失去存取您帳號的權限，必須重新登入。該裝置上已有的資料不會被抹除。"
+          },
+          "this": {
+            "title": "確定要登出此裝置嗎？",
+            "message": "此裝置將停止同步，直到您重新登入。本機資料將會保留。"
+          },
+          "others": {
+            "title": "確定要登出其他裝置嗎？",
+            "message": "所有其他裝置（包含尚未列出的裝置）都必須重新登入，此裝置將維持登入。裝置上已有的資料不會被抹除。"
+          },
+          "all": {
+            "title": "確定要登出所有裝置嗎？",
+            "message": "所有裝置（包含此裝置）都必須重新登入。裝置上已有的資料不會被抹除。"
+          }
+        }
+      },
+      "twoFactor": {
+        "label": "雙重驗證",
+        "subOff": "在新裝置登入時要求驗證碼或通行金鑰",
+        "subOn": "已開啟。在新裝置登入時需要第二步驗證",
+        "intro": "在新裝置登入時，輸入主密碼後將會要求第二步驗證。請先選擇一種方式，之後隨時可新增另一種。",
+        "introDevices": "開啟此功能會登出您的其他裝置。這些裝置需要較新版本的 Voltius 才能重新登入。",
+        "continue": "繼續",
+        "scan": "請使用驗證器應用程式掃描此 QR 碼，或手動輸入下方金鑰。",
+        "qrLabel": "供驗證器應用程式掃描的 QR 碼",
+        "copyKey": "複製金鑰",
+        "confirmPrompt": "接著請輸入應用程式顯示的 6 位數驗證碼。",
+        "turnOn": "開啟",
+        "codesTitle": "儲存您的救援代碼",
+        "codesBody": "若您遺失驗證器或通行金鑰，每組代碼僅供單次登入使用，且不會再次顯示。",
+        "copy": "複製",
+        "copied": "已複製",
+        "save": "儲存至檔案",
+        "saved": "我已妥善儲存",
+        "manageBody": "在新裝置登入時，輸入主密碼後需要以下其中一項驗證。",
+        "newCodes": "產生新的救援代碼",
+        "newCodesSub": "目前的代碼將隨即失效",
+        "turnOff": "關閉",
+        "turnOffSub": "僅使用主密碼登入",
+        "generate": "產生",
+        "regeneratePrompt": "請使用第二重驗證確認以替換您的救援代碼。",
+        "disablePrompt": "請輸入主密碼並透過第二重驗證確認，以關閉雙重驗證。",
+        "authenticator": "驗證器應用程式",
+        "authenticatorSub": "來自手機應用程式的 6 位數驗證碼",
+        "authenticatorOn": "已開啟",
+        "authenticatorIntro": "在新裝置登入時，將會要求來自驗證器應用程式的 6 位數驗證碼。",
+        "passkey": "通行金鑰",
+        "passkeys": "通行金鑰",
+        "passkeySub": "透過瀏覽器使用指紋、臉部辨識或安全金鑰",
+        "passkeyIntro": "Voltius 將開啟瀏覽器以建立通行金鑰，完成後再返回此處。",
+        "passkeyName": "名稱，例如「筆電」",
+        "passkeyCreate": "在瀏覽器中繼續",
+        "passkeyAdd": "新增通行金鑰",
+        "passkeyAdded": "新增於 {{date}}",
+        "passkeyUsed": "最後使用於 {{date}}",
+        "passkeyRemove": "移除 {{name}}",
+        "remove": "移除",
+        "removeAuthenticatorPrompt": "請輸入主密碼並透過第二重驗證確認，以移除驗證器應用程式。",
+        "removePasskeyPrompt": "請輸入主密碼並透過第二重驗證確認，以移除通行金鑰「{{name}}」。",
+        "lastFactor": "這是您唯一的第二重驗證方式。移除後將會關閉雙重驗證，並登出您的其他裝置。",
+        "codesLeft": "未使用的代碼：{{count}}",
+        "back": "返回"
+      },
+      "setMasterPassword": {
+        "label": "設定主密碼",
+        "sub": "在本機保護您的保險庫，無須雲端同步"
+      },
+      "lockVault": {
+        "label": "立即鎖定",
+        "sub": "依上方選擇的方式鎖定 Voltius"
+      },
+      "signOut": {
+        "label": "登出雲端帳號",
+        "sub": "清除快取密碼與同步權杖"
+      },
+      "wipeData": {
+        "label": "清除所有本機資料",
+        "sub": "永久刪除所有連線、金鑰、保險庫與鑰匙圈項目"
+      },
+      "confirmWipe": {
+        "confirm": "全部清除",
+        "desc": "這將永久刪除<strong>所有本機資料</strong>：連線、SSH 金鑰、身分、保險庫機密與作業系統鑰匙圈項目。此操作無法復原。"
+      },
+      "setPassword": {
+        "desc": "選擇一組主密碼，您現有的資料將會重新加密。",
+        "newPlaceholder": "新的主密碼",
+        "confirmPlaceholder": "確認密碼",
+        "submit": "設定密碼"
+      },
+      "error": {
+        "minLength": "至少 4 個字元",
+        "mismatch": "密碼不相符",
+        "updateFailed": "更新失敗"
+      },
+      "success": {
+        "passwordSet": "主密碼已設定，您的保險庫現在受到密碼保護。"
+      },
+      "loading": "處理中……",
+      "plan": {
+        "name": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "business": "Business"
+        },
+        "trialName": "{{plan}} 試用版",
+        "trialLeft": "{{plan}}——剩餘 {{daysLeft}} 天",
+        "viaSeat": "{{plan}} · 透過您在 {{team}} 的席位",
+        "viaTooltip": "透過 {{team}}",
+        "throughSeat": "透過您在 {{team}} 的席位",
+        "ownLine": "您的 {{plan}} 訂閱方案",
+        "title": "方案",
+        "manageBilling": "管理帳單 →",
+        "subscription": {
+          "cancelled": "將於 {{date}} 取消，在此之前您仍可繼續使用。",
+          "cancelledNoPeriod": "將於本期結束時取消，在此之前您仍可繼續使用。",
+          "renews": "將於 {{date}} 續訂。",
+          "active": "您的訂閱方案有效。"
+        },
+        "seats": "席位",
+        "seatsUsed": "已使用 {{used}} / {{total}}",
+        "upgradeToPro": "升級以解鎖雲端同步與更多功能",
+        "upgrade": "升級",
+        "upgradeToTeams": "免費試用 Teams {{days}} 天——免綁定信用卡",
+        "teamsButton": "開始試用",
+        "activateTrial": "啟用 14 天 Pro 試用",
+        "activate": "啟用",
+        "upgradeToTeamsPlain": "升級至 Teams：為團隊提供共享保險庫與角色管理。",
+        "viewAllPlans": "檢視所有方案 →",
+        "everythingIn": "包含 {{plan}} 的所有功能，另加：",
+        "nextAdds": "{{plan}} 新增功能：",
+        "freeForEveryone": "所有使用者皆可免費使用：",
+        "feature": {
+          "privateVault": "1 個私人保險庫",
+          "localSync": "本機網路同步",
+          "deviceFiles": "裝置間檔案傳輸",
+          "syncPlugins": "Gist、Cloudflare 與 S3 同步外掛程式",
+          "cli": "命令列工具（voltius-cli）",
+          "machinePolicy": "用於機群部署的本機原則",
+          "mdm": "受管設定（MDM）",
+          "auditLogs": "本機稽核紀錄",
+          "cloudSync": "雲端同步，即使裝置未同時上線也能同步",
+          "cloudBackup": "Voltius Cloud 加密備份",
+          "crossDeviceSessions": "跨裝置工作階段",
+          "unlimitedVaults": "無上限私人保險庫",
+          "terminalSharing_other": "終端機共享：{{count}} 個工作階段，每個最多 {{guests}} 位訪客",
+          "teamVaults": "團隊共享保險庫與邀請",
+          "builtInRoles": "內建角色",
+          "teamAuditLogs": "團隊稽核紀錄",
+          "granularPermissions": "自訂角色、依成員與物件設定權限，並支援「檢視身分預覽」",
+          "teamPolicy": "團隊原則：為所有成員鎖定任意設定",
+          "enrolment": "用於機群部署的裝置註冊權杖",
+          "commercialLicense": "自行架設商業授權",
+          "prioritySupport": "優先技術支援"
+        }
+      },
+      "buySeats": {
+        "title": "無可用席位",
+        "seatsUsed": "已使用 {{used}} / {{total}} 個席位",
+        "inviting": "邀請中",
+        "additionalSeats": "新增席位",
+        "seatsTotal": "總計 {{from}} → {{to}}",
+        "priceRow_other": "{{count}} 個席位 × ${{price}}／月",
+        "totalPerMonth": "${{amount}}／月",
+        "proratedNote": "將依目前帳單週期剩餘天數按比例立即計費。",
+        "processing": "處理中……",
+        "buyAndInvite_other": "購買 {{count}} 個席位並邀請",
+        "errorNotConnected": "尚未連線至伺服器",
+        "errorNoSubscription": "找不到有效的訂閱方案",
+        "errorUpdateSeats": "無法更新席位：{{status}}"
+      }
+    },
+    "diagnostics": {
+      "intro": "使用 Voltius 時遇到問題嗎？建立回報並傳送給開發者，有助於追蹤難以重現的錯誤。",
+      "troubleshootingTitle": "疑難排解",
+      "verboseLabel": "詳細紀錄（僅限本次工作階段）",
+      "verboseSub": "記錄額外細節以協助診斷問題，重新啟動 Voltius 後將恢復為一般模式。",
+      "verboseHint": "詳細紀錄已開啟。若要擷取問題：\n1. 現在重現該問題\n2. 回到此處建立錯誤回報",
+      "reportTitle": "錯誤回報",
+      "createButton": "建立錯誤回報",
+      "creatingButton": "正在收集紀錄……",
+      "createdButton": "回報已儲存",
+      "reportSub": "包含應用程式紀錄與系統資訊，絕不包含您的密碼、金鑰或終端機內容。",
+      "whatsIncluded": "包含哪些內容？",
+      "includedBody": "包含項目：\n• 應用程式紀錄（Voltius 的執行過程，已移除敏感數值）\n• 應用程式版本、作業系統與啟用中的外掛程式\n不包含項目：\n• 密碼、保險庫內容或私鑰\n• 終端機輸出或您輸入的任何內容\n回報會儲存至您的電腦，不會自動傳送，由您自行決定要分享至何處。",
+      "toastSaved": "回報已儲存：{{name}}",
+      "toastError": "無法建立回報：{{reason}}",
+      "toastGenericError": "發生錯誤。"
+    },
+    "integrations": {
+      "mcp": {
+        "title": "MCP",
+        "desktopOnly": "僅限桌面版：MCP 用戶端透過您電腦上的本機通訊端連線至 Voltius。",
+        "sub": "允許本機 MCP 用戶端（例如 Claude Code）透過私人通訊端執行以下操作：在您保險庫中的所有主機與本機電腦上執行指令、讀取／寫入／刪除檔案；建立、變更或刪除已儲存的連線、金鑰與身分；在這些主機上執行您儲存的指令片段；授權 SSH 主機金鑰；讀取您輸入過的指令；檢視、取消或重試檔案傳輸；檢視已儲存主機的可連線狀態；重新排列終端機分頁與分割窗格；管理團隊成員與邀請；將終端機工作階段分享給團隊或移交控制權；讀取與變更此應用程式的所有設定，以及讀取您的訂閱資訊。授權核准是在該用戶端進行，而非在 Voltius 中。預設為關閉。該用戶端亦可安裝、更新與移除外掛程式，並匯出或匯入您儲存的物件。",
+        "running": "執行中",
+        "quickSetup": {
+          "title": "快速設定",
+          "help": "自動設定在此電腦上偵測到的所有 AI 代理，不影響您的其他設定。需要 Node.js。"
+        },
+        "manualSetup": {
+          "toggleLabel": "手動設定",
+          "toggleSub": "未安裝 Node.js，或上述指令尚未支援您的用戶端嗎？請於下方手動設定。"
+        },
+        "setup": {
+          "title": "用戶端設定",
+          "clientLabel": "MCP 用戶端",
+          "clients": {
+            "claudeCode": "Claude Code",
+            "mcpServers": "Claude Desktop / Cursor / Cline / Windsurf",
+            "vscode": "VS Code / GitHub Copilot",
+            "opencode": "OpenCode"
+          },
+          "help": {
+            "claudeCode": "執行一次此指令，將 Voltius 註冊至 Claude Code。上方伺服器必須處於啟用狀態，用戶端才能連線。",
+            "mcpServers": "將此區塊加入 claude_desktop_config.json（Claude Desktop）或 .cursor/mcp.json（Cursor、Cline、Windsurf）。上方伺服器必須處於啟用狀態，用戶端才能連線。",
+            "vscode": "將此區塊加入 .vscode/mcp.json。VS Code 使用的是「servers」而非「mcpServers」；若直接貼上 Cursor 格式的區塊，系統會靜默略過而不載入任何內容。",
+            "opencode": "將此區塊加入 opencode.json（專案）或 ~/.config/opencode/opencode.json（全域）。"
+          },
+          "exePathLabel": "執行檔路徑",
+          "socketLabel": "通訊端路徑",
+          "copied": "已複製"
+        },
+        "plugins": {
+          "title": "開放給用戶端的外掛程式工具",
+          "sub": "已安裝外掛程式可將自身指令加入 MCP 伺服器。若不想解除安裝，可關閉單一外掛程式以將其移出工具清單。",
+          "empty": "目前沒有已安裝的外掛程式開放工具。",
+          "count_other": "{{count}} 個工具"
+        }
+      },
+      "passwordManagers": {
+        "title": "密碼管理工具",
+        "hint": "已匯入項目會在啟動時及每 6 小時與密碼管理工具比對一次（僅在 CLI 已解鎖時執行）。未經您的選擇，不會自動套用任何變更。",
+        "linked": "已連結：{{count}}",
+        "noLinks": "無已連結項目",
+        "lastChecked": "上次檢查於 {{when}}",
+        "never": "尚未檢查",
+        "checkNow": "立即檢查",
+        "unlink": "取消連結",
+        "unlinkConfirm": "要忘記與 {{manager}} 的 {{count}} 個連結嗎？已匯入的物件會保留，但不再回報其變更。",
+        "noChanges": "{{manager}} 中沒有變更。",
+        "desktopOnly": "僅限桌面版：變更檢查會執行密碼管理工具的 CLI（op、bw 或 pass-cli），手機裝置不支援此功能。",
+        "state": {
+          "unlocked": "已解鎖",
+          "locked": "已鎖定",
+          "signedOut": "尚未登入",
+          "missing": "找不到 CLI"
+        },
+        "changes": {
+          "title": "密碼管理工具中的變更",
+          "toast": "密碼管理工具中已匯入的項目有變更：{{count}}",
+          "review": "檢視",
+          "apply": "套用",
+          "later": "稍後",
+          "applyFailed": "無法套用 {{count}} 個項目，這些項目將保留在清單中。",
+          "removed": "已從 {{manager}} 移除。要取消連結嗎？Voltius 中的副本將會保留。",
+          "conflict": "在 Voltius 中亦有變更",
+          "fields": {
+            "username": "使用者名稱",
+            "password": "密碼",
+            "totp": "TOTP 金鑰",
+            "privateKey": "私鑰",
+            "publicKey": "公鑰",
+            "host": "主機",
+            "port": "連接埠"
+          }
+        }
+      }
+    },
+    "mcp": {
+      "consequence": {
+        "autoUpdate": "將關閉自動下載更新，安全性修補不會再自動送達。",
+        "pluginInstallReview": "將關閉安裝外掛程式前的同意畫面；但若外掛程式要求敏感權限，仍會顯示該畫面。",
+        "sessionTimeout": "將關閉或延長自動鎖定時間。",
+        "lockAction": "將鎖定方式切換為「鎖定畫面」，會把您的保險庫金鑰保留在記憶體中。",
+        "systemAuthUnlock": "允許使用裝置登入解鎖 Voltius，鎖定期間會將您的保險庫金鑰保留在系統鑰匙圈中。"
+      }
+    },
+    "about": {
+      "versionTitle": "版本",
+      "loading": "正在載入……",
+      "updatesTitle": "更新",
+      "checkForUpdate": "檢查更新",
+      "restartToUpdate": "重新啟動以更新 · v{{version}}",
+      "downloadUpdate": "下載更新 · v{{version}}",
+      "status": {
+        "idle": "尚未檢查",
+        "checking": "正在檢查更新……",
+        "upToDate": "已是最新版本",
+        "downloading": "正在下載 v{{version}}（{{progress}}%）",
+        "ready": "v{{version}} 已準備就緒，可供安裝",
+        "available": "有可用的 v{{version}} 版本"
+      },
+      "autoDownload": {
+        "title": "自動下載更新",
+        "desc": "在背景下載新版本。無論是否開啟，Voltius 都會檢查更新。"
+      },
+      "whatsNew": {
+        "title": "更新後顯示新功能",
+        "desc": "推出新版本時自動開啟更新紀錄"
+      },
+      "linksTitle": "連結",
+      "links": {
+        "github": "GitHub",
+        "documentation": "文件",
+        "x": "X",
+        "kofi": "Ko-Fi",
+        "contact": "聯絡我們"
+      },
+      "reportBug": "回報錯誤"
+    },
+    "sync": {
+      "voltiusCloud": "Voltius Cloud",
+      "local": {
+        "pairSub": "無須帳號，即可與您網路上的其他裝置同步。",
+        "title": "本機同步",
+        "pauseSub": "暫停與附近其他裝置的同步，直到您恢復為止。",
+        "footer": "當兩部裝置同時上線時，您的個人保險庫會在相同網路或 Tailscale 等 VPN 上直接於裝置間同步。完全免費且不經過任何伺服器。不包含團隊保險庫。"
+      },
+      "active": {
+        "title": "雲端同步已啟用",
+        "syncing": "同步中……",
+        "error": "錯誤：{{error}}",
+        "lastSync": "上次同步：{{time}}",
+        "offline": "無法連線至伺服器",
+        "offlineDetail": "無法連線至伺服器：{{error}}",
+        "idle": "尚未同步",
+        "paused": "已在此裝置暫停",
+        "syncNow": "立即同步"
+      },
+      "pause": {
+        "label": "在此裝置暫停雲端同步",
+        "sub": "停止與伺服器的背景同步。恢復前團隊保險庫將停止更新且啟動時不會載入。「立即同步」只會同步您自己的資料。"
+      },
+      "requiresPro": {
+        "title": "雲端同步",
+        "sub": "需要 Pro 訂閱方案",
+        "upgrade": "升級"
+      },
+      "notConnected": {
+        "title": "尚未登入",
+        "sub": "即使裝置未同時上線，Voltius Cloud 也能保持各裝置同步並提供加密備份。使用免費帳號即可讓您的裝置自動配對。",
+        "signIn": "登入"
+      },
+      "providersTitle": "同步外掛程式",
+      "prefsTitle": "同步偏好設定",
+      "prefsFooter": "已停用的類型絕不會離開此裝置。您也可以在個別物件的編輯面板中將其排除。",
+      "quickToggleLabel": "同步 {{label}}",
+      "objectType": {
+        "connection": {
+          "label": "主機",
+          "sub": "SSH 連線"
+        },
+        "identity": {
+          "label": "身分",
+          "sub": "使用者名稱與憑證"
+        },
+        "key": {
+          "label": "SSH 金鑰",
+          "sub": "儲存於鑰匙圈的金鑰對"
+        },
+        "folder": {
+          "label": "資料夾",
+          "sub": "用於整理物件的資料夾結構"
+        },
+        "snippet": {
+          "label": "指令片段",
+          "sub": "已儲存的指令與指令碼"
+        },
+        "port-forwarding-rule": {
+          "label": "連接埠轉送",
+          "sub": "已儲存的通道規則"
+        },
+        "plugin": {
+          "label": "外掛程式",
+          "sub": "已安裝的外掛程式"
+        }
+      },
+      "settingsTitle": "設定",
+      "settingsFooter": "任何已關閉的項目皆僅保留在此裝置上，絕不會傳送至他處（即使經過加密）。重新開啟同步將會發布此裝置的設定值。",
+      "settingDomain": {
+        "themes": {
+          "label": "主題",
+          "sub": "使用中主題與自訂主題"
+        },
+        "uiPreferences": {
+          "label": "介面",
+          "sub": "縮放、版面配置與排序方式"
+        },
+        "shortcuts": {
+          "label": "快速鍵",
+          "sub": "自訂鍵盤對應"
+        },
+        "appSettings": {
+          "label": "應用程式設定",
+          "sub": "終端機、SFTP、外掛程式、語言"
+        },
+        "recentPeople": {
+          "label": "最近互動對象",
+          "sub": "您近期邀請過的人員"
+        },
+        "sftpPairs": {
+          "label": "SFTP 配對",
+          "sub": "已儲存的主機與資料夾配對"
+        }
+      },
+      "settingKey": {
+        "preferredShell": "預設 Shell",
+        "pluginOverrides": "已啟用的外掛程式",
+        "themeLocation": "日出／日落位置"
+      },
+      "keyButton": {
+        "hold": "將此設定保留在此裝置",
+        "resume": "未同步——點選以重新同步此設定",
+        "deviceDefault": "未同步：專屬於此裝置。點選仍可強制同步。",
+        "domainOff": "此整個群組已關閉同步"
+      },
+      "heldBack": {
+        "summary": "保留在此裝置：{{count}}",
+        "deviceDefault": "裝置預設",
+        "yourChoice": "您的選擇",
+        "resume": "恢復同步"
+      },
+      "devices": {
+        "title": "雲端副本",
+        "footer": "每部裝置會各自上傳加密副本。此清單顯示此裝置是否能讀取各裝置的最新副本。",
+        "empty": "尚無其他裝置同步。",
+        "unnamed": "裝置 {{id}}",
+        "state": {
+          "synced": "已同步",
+          "pending": "等待下次同步",
+          "unavailable": "無法下載",
+          "unavailableStatus": "無法下載（HTTP {{status}}）",
+          "undecryptable": "無法解密：使用了此裝置沒有的金鑰加密",
+          "unreadable": "其副本已損毀，無法讀取"
+        },
+        "hint": {
+          "unavailable": "通常是暫時性問題，Voltius 會在下次同步時重試。",
+          "undecryptable": "該裝置可能仍在使用較舊的保險庫金鑰。請在該裝置上開啟 Voltius 以上傳新副本；若不再使用，亦可在此將其移除。",
+          "unreadable": "請在該裝置上開啟 Voltius 以上傳新副本；若不再使用，亦可在此將其移除。"
+        },
+        "changed": "變更於 {{time}}",
+        "lastSynced": "上次讀取於 {{time}}",
+        "neverSynced": "尚未讀取",
+        "retry": "重試",
+        "retryNone": "無項目可重試",
+        "remove": "移除",
+        "removeTitle": "要將 {{name}} 從雲端同步移除嗎？",
+        "removeBody": "系統會從伺服器刪除該裝置的加密副本，此裝置已同步過來的資料將會保留。若您仍在使用該裝置，下次同步時將會上傳新副本。",
+        "removeFailed": "無法移除裝置：{{error}}"
+      }
+    },
+    "vaults": {
+      "general": {
+        "renameFailedToast": "無法重新命名此保險庫。{{reason}}",
+        "vaultNameLabel": "保險庫名稱",
+        "save": "儲存",
+        "makePrivate": {
+          "title": "改為私人",
+          "confirmAll": "確定移除所有成員並改為私人嗎？",
+          "confirm_other": "確定移除 {{count}} 位成員並改為私人嗎？",
+          "converting": "正在轉換……",
+          "confirmBtn": "確認",
+          "copyFailedToast": "無法完整複製團隊中的所有資料——未刪除任何內容，此保險庫仍為團隊保險庫。",
+          "removeMembersFailedToast": "無法移除成員——此保險庫仍為團隊保險庫。{{reason}}",
+          "failedToast": "無法將此保險庫改為私人——{{reason}}"
+        },
+        "deleteVault": {
+          "title": "刪除保險庫",
+          "confirmDesc": "將永久刪除此保險庫及其中的 {{count}} 個項目。此操作無法復原。",
+          "confirmDescTeam": "將為所有成員永久刪除此保險庫及其中的 {{count}} 個項目。此操作無法復原。",
+          "confirmBtn": "確認刪除",
+          "deleting": "正在刪除……",
+          "failedToast": "無法完成刪除此保險庫——保險庫仍在，但部分項目可能已被刪除。{{reason}}",
+          "teamFailedToast": "無法刪除此保險庫——未刪除任何內容。{{reason}}"
+        },
+        "madePrivateToast_other": "保險庫已改為私人，{{count}} 位成員已失去存取權限。",
+        "madePrivateToastEmpty": "保險庫已改為私人。"
+      },
+      "rolesPanel": {
+        "permGroup": {
+          "administration": "系統管理",
+          "dataAccess": "資料存取",
+          "connectionManagement": "連線管理",
+          "teamAdministration": "團隊管理",
+          "terminalSessions": "終端機工作階段"
+        },
+        "perm": {
+          "VIEW": "檢視物件的存在",
+          "ADMINISTRATOR": "無論規則為何，擁有所有物件的全部權限",
+          "VIEW_SECRETS": "以明文檢視密碼與私鑰",
+          "COPY_SECRETS": "將密碼與金鑰複製到剪貼簿",
+          "CONNECT": "啟動 SSH 連線",
+          "EDIT_CONNECTIONS": "建立、修改與刪除連線",
+          "EDIT_IDENTITIES": "建立、修改與刪除 SSH 身分",
+          "EDIT_KEYS": "建立、修改與刪除 SSH 金鑰",
+          "EDIT_SNIPPETS": "建立、修改與刪除指令片段",
+          "EDIT_FOLDERS": "管理資料夾結構",
+          "VIEW_AUDIT_LOG": "檢視活動稽核紀錄",
+          "INVITE_MEMBERS": "邀請新成員加入保險庫",
+          "MANAGE_MEMBERS": "指派角色與移除成員",
+          "CREATE_CUSTOM_ROLES": "已淘汰的權限——為相容性保留",
+          "MANAGE_ROLES": "建立、編輯與刪除角色",
+          "MANAGE_VAULT": "重新命名保險庫與管理保險庫設定",
+          "START_TERMINAL_SESSION": "啟動多人終端機工作階段",
+          "JOIN_TERMINAL_SESSION": "加入現有的終端機工作階段",
+          "VIEW_TERMINAL_SESSIONS": "檢視進行中的終端機工作階段"
+        },
+        "builtinBadge": "內建",
+        "dragToReorder": "拖曳以重新排序",
+        "deleteRoleTitle": "刪除角色",
+        "clickToConfirm": "再點選一次以確認",
+        "failedToDelete": "刪除失敗",
+        "editRole": "編輯角色",
+        "newRole": "新增自訂角色",
+        "roleName": "角色名稱",
+        "roleNamePlaceholder": "例如：唯讀、部署、DevOps……",
+        "colorLabel": "色彩",
+        "clearColor": "清除",
+        "preview": "預覽",
+        "permissionsLabel": "權限",
+        "objectOverrideNote": "任何主機、金鑰、身分、指令片段或資料夾皆可覆寫這些權限。",
+        "saveChanges": "儲存變更",
+        "createRole": "建立角色",
+        "errorNameRequired": "名稱為必填項目",
+        "errorFailedToSave": "儲存角色失敗",
+        "builtinRoles": "內建角色",
+        "customRoles": "自訂角色",
+        "newRoleBtn": "新增角色",
+        "noCustomRolesCanEdit": "尚無自訂角色。建立角色以指派特定權限。",
+        "noCustomRoles": "此團隊尚未定義自訂角色。"
+      }
+    },
+    "plugins": {
+      "categoryLabel": "外掛程式",
+      "sync": {
+        "installedOne": "已從 {{device}} 安裝 {{plugin}}",
+        "installedOneUnknown": "已從其他裝置安裝 {{plugin}}",
+        "installedMany": "已從您的其他裝置安裝 {{count}} 個外掛程式",
+        "removedOne": "已移除 {{plugin}}（已於 {{device}} 移除）",
+        "removedOneUnknown": "已移除 {{plugin}}（已於其他裝置移除）",
+        "removedMany": "已移除 {{count}} 個外掛程式（已於您的其他裝置移除）",
+        "notHere": "未安裝於此裝置",
+        "keepHere": "保留在此裝置",
+        "blocked": {
+          "localSource": "由本機檔案或網址安裝，其他裝置無法取得",
+          "managed": "由您的組織管理",
+          "typeOff": "同步設定中的外掛程式同步已關閉",
+          "noChannel": "請開啟同步或加入本機同步群組以同步外掛程式"
+        }
+      },
+      "tabs": {
+        "installed": "已安裝（{{count}}）",
+        "browse": "瀏覽",
+        "updateCount_other": "• {{count}} 個更新"
+      },
+      "installed": {
+        "filterPlaceholder": "篩選外掛程式……",
+        "scanTitle": "掃描本機外掛程式",
+        "pluginSettingsTitle": "{{name}} 設定",
+        "noConfig": "沒有可調整的設定。",
+        "bundledBadge": "內建",
+        "settingsTitle": "外掛程式設定",
+        "reloadTitle": "重新載入外掛程式",
+        "uninstallTitle": "解除安裝外掛程式",
+        "noMatch": "沒有符合搜尋條件的外掛程式。",
+        "noneInstalled": "尚未安裝任何外掛程式。",
+        "sourceLocal": "本機",
+        "sourceUrl": "網址",
+        "sourceInstalled": "已安裝",
+        "sourceOrganization": "組織",
+        "unverified": "未驗證",
+        "update": "更新",
+        "updating": "正在更新……",
+        "updateTitle": "更新至 v{{version}}",
+        "confirmUninstallSeeded": {
+          "title": "確定要解除安裝 {{name}} 嗎？",
+          "message": "{{name}} 是內建外掛程式。解除安裝會將它從清單移除，您隨時可以在「瀏覽」分頁重新安裝。",
+          "confirm": "解除安裝"
+        }
+      },
+      "browse": {
+        "searchPlaceholder": "搜尋外掛程式……",
+        "refreshTitle": "重新整理目錄",
+        "manageSourcesTitle": "管理來源",
+        "sourcesHeader": "外掛程式來源",
+        "addSource": "新增來源",
+        "addSourcePlaceholder": "https://example.com/plugins.json",
+        "add": "新增",
+        "installedBadge": "已安裝",
+        "installsOff": "您的組織已停用安裝外掛程式。",
+        "byAuthor": "作者：{{author}} · v{{version}}",
+        "noCatalog": "目錄中沒有外掛程式。",
+        "noResults": "沒有結果。",
+        "removing": "正在移除……",
+        "uninstall": "解除安裝",
+        "installing": "正在安裝……",
+        "install": "安裝",
+        "updateBadge": "有可用更新",
+        "requiresVersion": "需要 v{{version}} 或更新版本"
+      },
+      "installFromFile": {
+        "button": "從檔案安裝",
+        "title": "從包含 manifest.json 與 index.js 的 .zip 檔案安裝外掛程式",
+        "localNote": "此外掛程式來自此裝置上的檔案，未經任何市集檢查，同步功能也不會將其安裝至您的其他裝置。",
+        "replaces": "這將取代已安裝的 {{name}}（v{{version}}）。"
+      },
+      "install": {
+        "integrityFailed": "外掛程式封裝檔完整性檢查失敗，已封鎖安裝。",
+        "alreadyInstalling": "此外掛程式正在安裝中，請檢視「設定 › 外掛程式」。",
+        "failed": "安裝外掛程式失敗。",
+        "versionUnsupported": "此外掛程式需要應用程式版本 {{version}} 或更新版本。",
+        "bundle": {
+          "unreadable": "此檔案不是有效的外掛程式封裝檔，請使用根目錄包含 manifest.json 與 index.js 的 .zip 檔案。（{{reason}}）",
+          "badManifest": "外掛程式的 manifest.json 無效：{{reason}}",
+          "badId": "外掛程式 ID「{{id}}」無效。請以小寫英文字母或數字開頭，僅使用小寫英文字母、數字、點號、連字號與底線。"
+        }
+      },
+      "deepLinkInstall": {
+        "title": "要安裝此外掛程式嗎？",
+        "body": "此連結將安裝一個外掛程式。外掛程式會在 Voltius 內執行程式碼，並取得以下列出的權限。",
+        "summary": "{{name}} {{version}}（作者：{{author}}）",
+        "source": "來自 {{source}} 目錄。",
+        "action": "安裝",
+        "failed": "此連結未指定 Voltius 可安裝的外掛程式"
+      },
+      "permissionModal": {
+        "installTitle": "要安裝 {{name}} 嗎？",
+        "installBody": "此外掛程式將以應用程式的完整權限執行，並要求以下權限：",
+        "updateTitle": "要更新 {{name}} 嗎？",
+        "updateBody": "此更新要求新的權限，請先檢視再繼續：",
+        "newPermissions": "新增的權限",
+        "noPermissions": "此外掛程式不需要特殊權限。",
+        "installConfirm": "安裝",
+        "updateConfirm": "更新",
+        "permissions": {
+          "readOnlyHeading": "唯讀存取",
+          "readOnlyWarning": "外掛程式可以檢視這些內容，但無法變更或刪除任何資料。",
+          "dangerHeading": "高權限存取",
+          "dangerWarning": "這些權限賦予外掛程式廣泛的存取能力，請僅授予您信任的外掛程式。",
+          "terminalRead": {
+            "label": "讀取終端機輸出",
+            "description": "讀取終端機工作階段的可見輸出與捲動緩衝區。"
+          },
+          "terminalStream": {
+            "label": "即時監看終端機輸出",
+            "description": "持續即時監看終端機工作階段中輸出的所有內容。"
+          },
+          "terminalWrite": {
+            "label": "在終端機中輸入",
+            "description": "在終端機工作階段中傳送輸入並執行指令，如同您親自輸入。"
+          },
+          "keychainRead": {
+            "label": "讀取自身儲存的機密",
+            "description": "讀取此外掛程式先前儲存在裝置鑰匙圈中的機密。"
+          },
+          "keychainWrite": {
+            "label": "在裝置上儲存機密",
+            "description": "將機密儲存至您裝置的作業系統鑰匙圈。"
+          },
+          "metricsRead": {
+            "label": "讀取系統指標",
+            "description": "從您連線的主機讀取 CPU、記憶體、磁碟與網路統計資料。"
+          },
+          "dockerRead": {
+            "label": "讀取 Docker 資訊",
+            "description": "列出容器、映像檔、磁碟區、網路與堆疊，並讀取容器紀錄。紀錄中可能包含密碼或權杖。"
+          },
+          "processesRead": {
+            "label": "讀取行程資訊",
+            "description": "列出您連線主機上正在執行的行程。"
+          },
+          "processesManage": {
+            "label": "管理行程",
+            "description": "列出並終止您連線主機上正在執行的行程。"
+          },
+          "dockerManage": {
+            "label": "管理 Docker",
+            "description": "列出、啟動、停止與刪除容器、映像檔、磁碟區、網路與堆疊。此操作可能永久毀損資料。"
+          },
+          "portsForward": {
+            "label": "轉送連接埠至此電腦",
+            "description": "從已連線主機開啟 SSH 通道至本機連接埠，並在瀏覽器中開啟或將產生的位址複製至剪貼簿。"
+          },
+          "proxmoxRead": {
+            "label": "讀取 Proxmox 資訊",
+            "description": "列出 LXC 容器及其快照。"
+          },
+          "proxmoxManage": {
+            "label": "管理 Proxmox",
+            "description": "列出並控制 LXC 容器，包括建立、刪除與還原快照。此操作可能永久毀損資料。"
+          },
+          "sftpRead": {
+            "label": "讀取檔案",
+            "description": "瀏覽並讀取已儲存 SSH／FTP 主機及本機電腦上的檔案。"
+          },
+          "sftpWrite": {
+            "label": "寫入與移動檔案",
+            "description": "在已儲存的 SSH／FTP 主機及本機電腦上建立、重新命名、覆寫與刪除檔案，以及在其間複製檔案。此操作可能永久毀損資料。"
+          },
+          "hostExec": {
+            "label": "在主機上執行任意指令",
+            "description": "以您的身分在任何已開啟主機及本機電腦上執行任意指令並讀取輸出。此為完整 Shell 權限，可讀取機密、變更設定並永久毀損資料。"
+          },
+          "audit": {
+            "label": "記錄稽核事件",
+            "description": "在您的稽核紀錄中記錄外掛程式操作。若主機位於團隊保險庫中，這些紀錄也會傳送至該團隊伺服器。"
+          },
+          "auditRead": {
+            "label": "讀取活動紀錄",
+            "description": "讀取此裝置的活動紀錄，包括曾連線主機、存取過檔案與其他外掛程式的動作。若指定團隊，亦會讀取該團隊伺服器端紀錄，涵蓋所有成員活動。"
+          },
+          "mcpContribute": {
+            "label": "向外部 AI 代理開放工具",
+            "description": "允許此外掛程式將自身指令加入 Voltius MCP 伺服器，讓已連線的外部 AI 代理可依此外掛程式權限執行這些指令。"
+          },
+          "vaultsRead": {
+            "label": "檢視您的保險庫",
+            "description": "檢視您的保險庫名稱（包含團隊保險庫）及其組織方式。"
+          },
+          "vaultsWrite": {
+            "label": "建立與刪除保險庫",
+            "description": "建立、重新命名與刪除您的保險庫。刪除保險庫可能會刪除歸檔其中的所有項目。"
+          },
+          "foldersRead": {
+            "label": "檢視您的資料夾",
+            "description": "檢視您用於整理主機、金鑰、連接埠轉送與指令片段的資料夾。"
+          },
+          "foldersWrite": {
+            "label": "建立與刪除資料夾",
+            "description": "建立、重新命名與刪除資料夾。刪除資料夾可能會刪除歸檔其中的所有項目。"
+          },
+          "sessionsRead": {
+            "label": "檢視您的工作階段",
+            "description": "檢視已開啟的終端機工作階段及其變更時機。"
+          },
+          "sessionsWrite": {
+            "label": "開啟與關閉工作階段",
+            "description": "開啟新終端機工作階段，並關閉現有工作階段。"
+          },
+          "connectionsRead": {
+            "label": "讀取您的連線",
+            "description": "讀取您已儲存的連線與其詳細資訊。"
+          },
+          "connectionsWrite": {
+            "label": "管理您的連線",
+            "description": "建立、編輯與刪除您已儲存的連線。"
+          },
+          "keysRead": {
+            "label": "讀取您的 SSH 金鑰",
+            "description": "列出您已儲存的 SSH 金鑰，並可透過 SSH 將金鑰附加至已儲存主機的 authorized_keys。"
+          },
+          "keysWrite": {
+            "label": "管理您的 SSH 金鑰",
+            "description": "代表您建立與刪除 SSH 金鑰。"
+          },
+          "identitiesRead": {
+            "label": "讀取您的身分",
+            "description": "列出您已儲存的身分。"
+          },
+          "identitiesWrite": {
+            "label": "管理您的身分",
+            "description": "代表您建立與刪除身分。"
+          },
+          "snippetsRead": {
+            "label": "讀取您的指令片段",
+            "description": "列出已儲存指令片段及其執行的指令。"
+          },
+          "snippetsWrite": {
+            "label": "管理您的指令片段",
+            "description": "建立、編輯、移動與刪除您已儲存的指令片段。"
+          },
+          "snippetsRun": {
+            "label": "在主機上執行您的指令片段",
+            "description": "在主機上執行已儲存的指令片段（必要時會自動建立連線）。指令將以您的權限執行，與您親自執行完全相同。"
+          },
+          "portForwardingRead": {
+            "label": "讀取您的連接埠轉送",
+            "description": "列出已儲存連接埠轉送規則與目前開啟中的通道。"
+          },
+          "portForwardingWrite": {
+            "label": "管理您的連接埠轉送",
+            "description": "建立、編輯、移動與刪除您已儲存的連接埠轉送規則。"
+          },
+          "knownHostsRead": {
+            "label": "讀取您的已知主機",
+            "description": "列出您已信任的 SSH 主機金鑰及其指紋。"
+          },
+          "knownHostsWrite": {
+            "label": "信任與移除主機金鑰",
+            "description": "授權 SSH 主機金鑰或刪除已信任的金鑰。金鑰獲信任後，連線至該主機時將直接接受而不再次詢問。"
+          },
+          "historyRead": {
+            "label": "讀取您的指令歷程紀錄",
+            "description": "搜尋您在終端機中輸入過的指令。其中可能包含您以純文字輸入的密碼或權杖。"
+          },
+          "transfersRead": {
+            "label": "檢視檔案傳輸",
+            "description": "檢視正在進行的檔案傳輸，包括檔案名稱、進度與錯誤。"
+          },
+          "transfersWrite": {
+            "label": "取消與重試傳輸",
+            "description": "取消正在進行的檔案傳輸，或重新啟動失敗的傳輸，包括由您自行啟動的傳輸。"
+          },
+          "healthRead": {
+            "label": "檢視主機可連線性",
+            "description": "檢視已儲存主機上次回應可連線性檢查的狀態與速度。"
+          },
+          "vaultRead": {
+            "label": "讀取您的保險庫",
+            "description": "讀取儲存在您保險庫中的資料。"
+          },
+          "vaultWrite": {
+            "label": "寫入您的保險庫",
+            "description": "在您的保險庫中儲存與變更資料。"
+          },
+          "syncRead": {
+            "label": "讀取同步資料",
+            "description": "讀取此外掛程式在各裝置間同步的專屬資料，並檢視您的設定同步狀態。"
+          },
+          "syncWrite": {
+            "label": "寫入同步資料",
+            "description": "儲存與變更在您各裝置間同步的資料。"
+          },
+          "panesRead": {
+            "label": "讀取終端機版面配置",
+            "description": "檢視您開啟的分頁與分割窗格，以及每個窗格中的工作階段。"
+          },
+          "panesWrite": {
+            "label": "排列終端機窗格",
+            "description": "分割、移動、分離與聚焦終端機窗格。工作階段會維持開啟，不會關閉任何項目。"
+          },
+          "teamRead": {
+            "label": "讀取您的團隊",
+            "description": "檢視您的團隊、成員名單、角色，以及哪些成員持有團隊保險庫金鑰。"
+          },
+          "teamWrite": {
+            "label": "管理團隊成員",
+            "description": "邀請人員加入您的團隊、移除成員及變更成員角色。"
+          },
+          "sharingRead": {
+            "label": "讀取共享終端機",
+            "description": "檢視您已共享的終端機工作階段、正在觀看的人員以及目前持有控制權者。"
+          },
+          "sharingWrite": {
+            "label": "共享即時終端機",
+            "description": "將即時終端機工作階段串流給團隊成員、停止共享，以及將控制權移交給提出要求的參與者。"
+          },
+          "settingsRead": {
+            "label": "讀取應用程式設定",
+            "description": "檢視此應用程式的每一項設定與其目前數值。"
+          },
+          "settingsWrite": {
+            "label": "變更應用程式設定",
+            "description": "變更此應用程式的任何設定，包括關閉安全防護的設定。"
+          },
+          "accountRead": {
+            "label": "讀取您的訂閱資訊",
+            "description": "檢視您的方案、試用狀態、席位與帳單狀態。"
+          },
+          "pluginsManage": {
+            "label": "管理外掛程式",
+            "description": "安裝、更新、移除、啟用與停用外掛程式，並新增市集來源。已安裝外掛程式會依宣告權限在 Voltius 內執行程式碼。"
+          },
+          "importExportRead": {
+            "label": "匯出您的資料",
+            "description": "匯出連線、身分、SSH 金鑰、指令片段與連接埠轉送規則。包含密碼或私鑰的封裝檔僅能以加密方式匯出。"
+          },
+          "importExportWrite": {
+            "label": "匯入資料",
+            "description": "將連線、身分、SSH 金鑰、指令片段與連接埠轉送規則匯入保險庫。絕不會覆寫現有項目。"
+          },
+          "databaseRead": {
+            "label": "檢視已開啟的資料庫",
+            "description": "列出您已開啟的資料庫分頁並讀取其結構描述：資料表、檢視表與欄位類型。絕不會讀取資料表內容。"
+          },
+          "databaseQuery": {
+            "label": "查詢您的資料庫",
+            "description": "在您已開啟的資料庫分頁上執行唯讀 SQL、讀取或匯出傳回的資料列、將 SQL 填入分頁編輯器供您執行，以及取消執行中的查詢。會變更資料的陳述式將被拒絕。"
+          },
+          "storage": {
+            "label": "儲存外掛程式資料",
+            "description": "在您裝置上儲存此外掛程式自身的設定與資料。"
+          },
+          "http": {
+            "label": "存取網路",
+            "description": "向外部服務發出網路請求。"
+          },
+          "cryptoDerive": {
+            "label": "衍生加密金鑰",
+            "description": "從您提供的密碼片語衍生加密金鑰，不會授予存取您已儲存機密的權限。"
+          },
+          "fs": {
+            "label": "存取檔案",
+            "description": "讀取與寫入您裝置上的檔案。"
+          },
+          "ui": {
+            "label": "顯示介面元件",
+            "description": "在應用程式中新增專屬面板與控制項。"
+          },
+          "notifications": {
+            "label": "顯示通知",
+            "description": "向您顯示通知與提示訊息。"
+          },
+          "settingsPage": {
+            "label": "新增設定頁面",
+            "description": "在「設定」中新增專屬頁面。"
+          },
+          "rightPanel": {
+            "label": "新增側邊面板",
+            "description": "在工作階段側邊區域新增面板。"
+          },
+          "globalPanel": {
+            "label": "新增全應用程式面板",
+            "description": "新增可在整個應用程式中使用的面板。"
+          },
+          "themes": {
+            "label": "新增色彩主題",
+            "description": "新增可供您在應用程式中選擇的專屬色彩主題。"
+          },
+          "omniCommands": {
+            "label": "新增指令面板操作",
+            "description": "在指令面板中新增專屬操作。"
+          },
+          "uiContributions": {
+            "label": "新增介面元件",
+            "description": "在應用程式介面中新增專屬元件。"
+          }
+        }
+      }
+    },
+    "devices": {
+      "fileAccess": {
+        "title": "檔案存取",
+        "enable": {
+          "title": "允許其他裝置開啟此電腦上的檔案",
+          "desc": "您的其他 Voltius 裝置可透過 SFTP 瀏覽下方資料夾。預設為關閉。"
+        },
+        "folders": "共用資料夾",
+        "addFolder": "新增資料夾",
+        "noFolders": "新增資料夾以與您的裝置共用。",
+        "removeFolder": "停止共用 {{folder}}",
+        "readOnly": {
+          "title": "唯讀",
+          "desc": "裝置可從此處複製檔案，但無法修改或刪除。"
+        }
+      },
+      "allowed": {
+        "title": "允許的裝置",
+        "asksEachTime": "每次詢問",
+        "alwaysAllowed": "一律允許",
+        "connectedNow": "目前連線中",
+        "disconnect": "中斷連線",
+        "revoke": "撤銷",
+        "needsKey": "先連線一次即可允許",
+        "alwaysLabel": "一律允許 {{name}}",
+        "empty": "尚無其他裝置。"
+      }
+    },
+    "sftp": {
+      "downloads": {
+        "title": "下載",
+        "folderLabel": "下載資料夾",
+        "notSet": "尚未設定——將於首次下載時選擇",
+        "changeFolder": "變更資料夾"
+      },
+      "transfers": {
+        "title": "傳輸",
+        "parallel": "同時傳輸數量",
+        "tarAcceleration": {
+          "title": "Tar 加速",
+          "desc": "傳輸前先將目錄封裝為單一 tar.gz 檔，傳輸大量小型檔案時速度大幅提升。雙方皆須安裝 <code>tar</code>。"
+        }
+      },
+      "filePanel": {
+        "showHidden": {
+          "title": "顯示隱藏檔案"
+        },
+        "title": "檔案面板",
+        "autoRefresh": {
+          "title": "自動重新整理",
+          "desc": "在背景靜默重新取得目錄內容"
+        },
+        "refreshInterval": {
+          "title": "重新整理間隔",
+          "desc": "最短 0.5 秒",
+          "unit": "秒"
+        }
+      },
+      "editor": {
+        "maxBytes": {
+          "title": "可編輯檔案大小上限"
+        },
+        "title": "編輯器",
+        "autoSave": {
+          "title": "自動儲存",
+          "desc": "輸入時自動儲存檔案變更"
+        }
+      }
+    },
+    "portForwarding": {
+      "automationTitle": "自動化",
+      "autoForward": {
+        "title": "自動連接埠轉送",
+        "desc": "在 SSH 工作階段期間自動轉送偵測到的監聽連接埠"
+      },
+      "notifications": {
+        "title": "轉送通知",
+        "desc": "每次自動轉送連接埠時顯示通知"
+      }
+    },
+    "hosts": {
+      "sshLinks": {
+        "title": "ssh:// 連結",
+        "toggle": "使用 Voltius 開啟 ssh:// 連結",
+        "desc": "如 ssh://user@host:22 的連結會開啟並預填快速連線提示，仍須由您按下「連線」。關閉後會取消 Voltius 作為您使用者帳號的處理程式。",
+        "overridden": "Windows 目前將 ssh:// 連結交由您在「設定 › 應用程式 › 預設應用程式」中選擇的其他程式開啟。請先至該處重設選項，才能讓 Voltius 開啟這些連結。",
+        "unsupported": {
+          "store": "Microsoft Store 版本無法接管 ssh:// 連結，因為 Windows 限制 Store 應用程式存取這些設定。從 voltius.app 下載的安裝程式則支援此功能。",
+          "platform": "macOS 不支援此功能。"
+        }
+      },
+      "connectivityTitle": "連線能力",
+      "reachability": {
+        "title": "可連線性檢查",
+        "desc": "探測 SSH 連接埠並在每張主機卡片上顯示狀態指示點與延遲時間。可在個別主機設定中停用。"
+      },
+      "pollInterval": {
+        "title": "輪詢間隔",
+        "desc": "主機頁面的背景檢查頻率。"
+      },
+      "ms": "毫秒",
+      "activeInterval": {
+        "title": "作用中工作階段間隔",
+        "desc": "終端機狀態列延遲指標使用的較高檢查頻率。"
+      },
+      "keepalive": {
+        "title": "連線保持",
+        "desc": "當伺服器停止回應時，判定工作階段中斷的速度。{{detail}}。可依個別主機覆寫。"
+      },
+      "keepalivePresets": {
+        "fast": {
+          "label": "快速",
+          "detail": "約 4 秒內偵測到斷線"
+        },
+        "balanced": {
+          "label": "平衡",
+          "detail": "約 9 秒，可容忍短暫網路波動"
+        },
+        "tolerant": {
+          "label": "寬鬆",
+          "detail": "約 20 秒，適用於不穩定的網路"
+        },
+        "off": {
+          "label": "關閉",
+          "detail": "不傳送連線保持探測"
+        }
+      },
+      "proxy": {
+        "title": "代理伺服器",
+        "desc": "透過代理伺服器路由 SSH、SFTP 與可連線性檢查。各主機可個別覆寫此設定。",
+        "modes": {
+          "none": "不使用代理伺服器",
+          "system": "系統",
+          "socks5": "SOCKS5",
+          "http": "HTTP",
+          "https": "HTTPS"
+        },
+        "detected": "偵測到：{{kind}} {{host}}:{{port}}",
+        "detectedNone": "偵測到：無（直接連線）",
+        "passwordSaveFailed": "無法儲存代理伺服器密碼：{{error}}"
+      },
+      "proxyCommands": {
+        "title": "允許的代理指令",
+        "empty": "此裝置尚未允許任何代理指令。",
+        "desc": "當使用該指令的主機連線時於此裝置執行。撤銷後下次將重新詢問。",
+        "revoke": "撤銷",
+        "revokeOne": "撤銷指令",
+        "revokeFailed": "撤銷失敗：{{error}}",
+        "desktopOnly": "代理指令僅於桌面版應用程式執行。"
+      },
+      "persistentSessions": {
+        "title": "持續工作階段",
+        "desc": "透過將遠端 Shell 包裝在 tmux（若無則退回使用 screen）中，即使斷線也能保持 Shell 與執行中的行程運作。主機須安裝 tmux 或 screen。可在個別主機連線設定的「進階」中覆寫；若主機沒有 tmux，Voltius 也可從主機設定中自行安裝（無須 root 權限）。"
+      },
+      "tmuxAutoUpdate": {
+        "title": "自動更新 Voltius 安裝的 tmux",
+        "desc": "在由 Voltius 安裝 tmux 的主機上，連線時自動安裝新版本。執行中的工作階段會維持原版本直到結束。每次下載皆會比對此 Voltius 版本隨附的檢查碼。關閉後僅能從主機設定手動更新。"
+      },
+      "voltiusTmux": {
+        "title": "由 Voltius 安裝的 tmux",
+        "desc": "tmux {{active}} · ~/.voltius/bin",
+        "available": "有可用版本 {{pin}}",
+        "stillUsed_other": "{{old}} 仍由 {{count}} 個工作階段使用中，結束後將自動移除",
+        "updateNow": "立即更新",
+        "installing": "正在安裝……"
+      },
+      "detachedTtl": {
+        "title": "關閉閒置的已分離工作階段",
+        "desc": "當持續工作階段在指定時間內沒有任何裝置附加，且其中沒有執行中的程式時自動關閉。適用於安裝 tmux 3.2 或更新版本的 Linux 主機；screen 與較舊版本的 tmux 將維持原狀。變更將於下次附加該工作階段時套用。",
+        "durationTitle": "超過此時間後關閉",
+        "hours_other": "{{count}} 小時",
+        "days_other": "{{count}} 天"
+      },
+      "terminalTitle": "終端機",
+      "shellIntegration": {
+        "title": "Shell 整合",
+        "desc": "掛鉤遠端／本機 Shell 以回報目前工作目錄（OSC 7），讓檔案面板能即時追蹤路徑。若某部主機的歡迎訊息或提示字元顯示異常，請在該主機設定中停用。可在個別主機連線設定的「進階」中覆寫。"
+      },
+      "teamPresenceTitle": "團隊使用狀態",
+      "teamPresence": {
+        "title": "分享您正在使用的團隊保險庫主機",
+        "desc": "開啟後，當您開啟某部主機的終端機時，您的頭像會顯示在該主機卡片上。只有具備該主機存取權限的團隊成員才能看見。"
+      },
+      "sshConfig": {
+        "switch": {
+          "title": "持續同步 ~/.ssh/config",
+          "desc": "您設定檔中的主機將在您所有電腦的 Voltius 中建立並保持最新狀態。適合搭配自動寫入設定檔的工具（gcloud、MDM 等）使用。"
+        },
+        "vault": {
+          "title": "保險庫",
+          "desc": "新增受管主機的存放位置，僅限私人保險庫。",
+          "personal": "個人"
+        },
+        "status": {
+          "title": "狀態",
+          "line": "上次讀取於 {{when}} · {{managed}} 部受管 · {{skipped}} 部未同步",
+          "never": "尚未讀取",
+          "view": "檢視主機……",
+          "syncNow": "立即同步"
+        },
+        "off": {
+          "title": "確定要關閉持續同步嗎？",
+          "message_other": "這 {{count}} 部受管主機將保留在 Voltius 中並轉為一般主機，您的所有電腦都不會再同步 ~/.ssh/config。",
+          "confirm": "關閉"
+        },
+        "dialog": {
+          "activateTitle": "開啟持續同步",
+          "reviewTitle": "來自 ~/.ssh/config 的主機",
+          "intro": "已連結主機將保留原有名稱、資料夾與設定；只有檔案中設定的項目（主機、連接埠，以及有指定時的使用者、金鑰或跳板機）會在您所有電腦上依檔案內容同步。",
+          "turnOn": "開啟",
+          "cancel": "取消",
+          "close": "關閉",
+          "linkAgain": "重新連結",
+          "recreate": "重新建立",
+          "counts": "將建立 {{create}} 部 · 將連結 {{link}} 部 · 未同步 {{skipped}} 部 · 保險庫 {{vault}}"
+        },
+        "row": {
+          "create": "將會建立",
+          "link": {
+            "legacy": "將連結至「{{name}}」· 先前同步",
+            "detached": "將連結至「{{name}}」· 先前已分離",
+            "name": "將連結至「{{name}}」· 名稱與位址相同",
+            "address": "將連結至「{{name}}」· 位址相同"
+          },
+          "ambiguous": "無法確定（符合 {{names}}）· 將建立新主機",
+          "managed": "受管 ·「{{name}}」",
+          "detached": "已分離 ·「{{name}}」不再與此檔案同步",
+          "deleted": "已刪除 · 同步不會重新建立",
+          "ignored": "已忽略 · 不會同步",
+          "identityReplaced": "身分「{{name}}」將由檔案中的金鑰取代",
+          "skipped": {
+            "pattern": "未同步 · 萬用字元模式而非單一主機",
+            "match": "未同步 · Match 區塊",
+            "include": "未同步 · 無法讀取 Include",
+            "includeOutside": "未同步 · Include 位於 ~/.ssh 之外",
+            "proxyCommand": "未同步 · 含 ProxyCommand 的主機請透過匯入加入",
+            "key": "無法讀取金鑰 · 已建立無金鑰的主機",
+            "keyNotCopied": "未複製金鑰 · 已建立無金鑰的主機",
+            "pending": "等待中 · 該主機尚未從您的其他裝置同步過來"
+          }
+        },
+        "keys": {
+          "title": "金鑰",
+          "switch": "將私鑰複製到保險庫",
+          "warning": "複製的金鑰會儲存至 {{vault}} 並加密同步至您的所有裝置（包含手機）。",
+          "settingDesc": "關閉時：主機會使用保險庫中已有金鑰（相同公鑰或名稱），或不使用金鑰。已複製金鑰將同步至您所有裝置。",
+          "copy": "將會複製",
+          "notCopied": "未複製",
+          "exists": "已在保險庫中",
+          "unreadable": "無法讀取"
+        },
+        "here": {
+          "title": "此電腦",
+          "desc": "您的帳號已開啟同步，但尚未檢視此電腦的 ~/.ssh/config。在您檢視前，不會讀取或複製本機的任何資料。",
+          "action": "檢視……"
+        }
+      }
+    },
+    "toggleDefs": {
+      "commandHistory": {
+        "label": "指令歷程紀錄"
+      },
+      "cursorBlink": {
+        "label": "游標閃爍"
+      },
+      "scrollMinimap": {
+        "label": "捲動縮圖"
+      },
+      "selectToCopy": {
+        "label": "選取即複製"
+      },
+      "dragSelectsText": {
+        "label": "拖曳選取文字"
+      },
+      "groupTabsByHost": {
+        "label": "依主機分組分頁"
+      },
+      "databaseCompactRows": {
+        "label": "精簡資料表列高"
+      },
+      "databaseAlternateRows": {
+        "label": "交替列底色"
+      },
+      "ignoreBracketedPaste": {
+        "label": "純文字貼上（停用括號貼上模式）"
+      },
+      "pasteImageAsPath": {
+        "label": "將圖片貼上為檔案路徑"
+      },
+      "volumeDownCtrl": {
+        "label": "將降低音量鍵作為 Ctrl 使用"
+      },
+      "keywordHighlight": {
+        "label": "關鍵字醒目提示"
+      },
+      "autoForward": {
+        "label": "自動連接埠轉送"
+      },
+      "forwardingNotifications": {
+        "label": "連接埠轉送通知"
+      },
+      "sftpTar": {
+        "label": "SFTP tar 加速"
+      },
+      "sftpAutoRefresh": {
+        "label": "SFTP 自動重新整理"
+      },
+      "reachability": {
+        "label": "可連線性檢查"
+      },
+      "teamPresence": {
+        "label": "團隊使用狀態"
+      },
+      "shellIntegration": {
+        "label": "Shell 整合"
+      },
+      "persistentSessions": {
+        "label": "持續工作階段"
+      },
+      "tmuxAutoUpdate": {
+        "label": "自動更新 Voltius 安裝的 tmux"
+      },
+      "detachedSessionTtl": {
+        "label": "關閉閒置的已分離工作階段"
+      },
+      "restoreWorkspace": {
+        "label": "啟動時還原工作區"
+      },
+      "crossDeviceSessions": {
+        "label": "跨裝置工作階段"
+      },
+      "changelogPopup": {
+        "label": "更新後顯示新功能"
+      },
+      "pluginInstallReview": {
+        "label": "安裝外掛程式前檢視權限"
+      },
+      "mcpServer": {
+        "label": "MCP 伺服器"
+      },
+      "passwordManagerChanges": {
+        "label": "回報密碼管理工具的變更"
+      }
+    },
+    "shortcuts": {
+      "searchPlaceholder": "搜尋快速鍵……",
+      "clearSearch": "清除搜尋",
+      "resetAll": "全部重設",
+      "resetAllTitle": "將所有快速鍵重設為預設值",
+      "statusRecording": "請按下組合鍵……（按 Esc 取消）",
+      "statusIdle": "點選快速鍵以重新指派。",
+      "result_other": "{{count}} 筆結果",
+      "noMatch": "沒有符合「{{query}}」的快速鍵",
+      "bindingRecordingTitle": "請按下組合鍵，或按 Esc 取消",
+      "bindingIdleTitle": "點選以重新指派",
+      "pressKey": "請按鍵……",
+      "unbound": "尚未設定",
+      "conflict": "衝突",
+      "aliasTitle": "固定快速鍵——一律啟用",
+      "group": {
+        "global": "全域",
+        "tabs": "分頁",
+        "navigation": "導覽",
+        "editing": "編輯",
+        "other": "其他"
+      },
+      "items": {
+        "omni": {
+          "label": "全域搜尋",
+          "desc": "從單一入口存取所有功能"
+        },
+        "shortcuts": {
+          "label": "鍵盤快速鍵",
+          "desc": "開啟快速鍵設定"
+        },
+        "themes": {
+          "label": "設定",
+          "desc": "開啟設定"
+        },
+        "newTab": {
+          "label": "新增分頁",
+          "desc": "前往主機檢視"
+        },
+        "newWindow": {
+          "label": "新增視窗",
+          "desc": "開啟另一個工作區視窗"
+        },
+        "openLocalTerminal": {
+          "label": "開啟本機終端機",
+          "desc": "在新分頁開啟您的偏好 Shell"
+        },
+        "duplicateSession": {
+          "label": "複製工作階段",
+          "desc": "在同一部主機上開啟第二個終端機"
+        },
+        "duplicateSessionSplit": {
+          "label": "複製至分割窗格",
+          "desc": "在目前終端機旁開啟第二個終端機"
+        },
+        "closeTab": {
+          "label": "關閉分頁",
+          "desc": "關閉目前的工作階段"
+        },
+        "nextTab": {
+          "label": "下一個分頁",
+          "desc": "切換至下一個分頁"
+        },
+        "prevTab": {
+          "label": "上一個分頁",
+          "desc": "切換至上一個分頁"
+        },
+        "sidebar": {
+          "label": "切換側邊欄",
+          "desc": "顯示／隱藏側邊欄"
+        },
+        "delete": {
+          "label": "刪除選取項目",
+          "desc": "刪除選取的項目"
+        },
+        "rename": {
+          "label": "重新命名選取項目",
+          "desc": "就地重新命名選取的項目"
+        },
+        "copy": {
+          "label": "複製",
+          "desc": "將選取的項目複製到剪貼簿"
+        },
+        "cut": {
+          "label": "剪下",
+          "desc": "將選取的項目剪下到剪貼簿"
+        },
+        "paste": {
+          "label": "貼上",
+          "desc": "將剪貼簿中的項目貼上至目前資料夾"
+        },
+        "undo": {
+          "label": "復原",
+          "desc": "復原上一個操作"
+        },
+        "redo": {
+          "label": "重做",
+          "desc": "重做上一個已復原的操作"
+        },
+        "filter": {
+          "label": "聚焦篩選器",
+          "desc": "將游標移至搜尋篩選欄位"
+        },
+        "terminalSearch": {
+          "label": "在終端機中尋找",
+          "desc": "搜尋終端機捲動緩衝區"
+        },
+        "terminalClear": {
+          "label": "清除終端機",
+          "desc": "清除輸出與捲動緩衝區，但不停止執行中的程式"
+        },
+        "terminalSelectAll": {
+          "label": "全選終端機內容",
+          "desc": "選取所有終端機輸出以便複製"
+        },
+        "history": {
+          "label": "歷程紀錄面板",
+          "desc": "在右側面板開啟指令歷程紀錄"
+        },
+        "snippets": {
+          "label": "指令片段面板",
+          "desc": "在右側面板開啟指令片段"
+        },
+        "panelThemes": {
+          "label": "主題面板",
+          "desc": "在右側面板開啟主題"
+        },
+        "panelNotes": {
+          "label": "備註面板",
+          "desc": "在右側面板開啟主機備註"
+        }
+      }
+    },
+    "search": {
+      "placeholder": "搜尋設定",
+      "clear": "清除搜尋",
+      "changed": "已變更",
+      "changedTitle": "已與預設值不同",
+      "results_other": "{{count}} 筆結果",
+      "changedOnly": "僅顯示已變更",
+      "open": "開啟",
+      "openSection": "開啟 {{section}}",
+      "undo": "復原",
+      "resetAll": "全部重設",
+      "resetAllConfirm_other": "確定重設 {{count}} 項設定嗎？團隊受管、安全性與同步設定將維持不變。",
+      "cancel": "取消",
+      "emptyChanged": "所有設定皆為預設值。",
+      "emptyQuery": "沒有符合「{{query}}」的設定。",
+      "emptyQueryChanged": "沒有符合「{{query}}」的已變更設定。",
+      "changedSub_other": "有 {{count}} 項設定與預設值不同"
+    }
+  }
+}

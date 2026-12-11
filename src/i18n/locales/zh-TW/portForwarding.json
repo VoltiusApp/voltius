@@ -1,0 +1,151 @@
+{
+  "portForwarding": {
+    "toolbar": {
+      "filterPlaceholder": "篩選規則……",
+      "deleteSelected": "刪除已選取項目",
+      "deleteButton": "刪除",
+      "newRule": "新增規則",
+      "newFolder": "新增資料夾"
+    },
+    "reach": { "copied": "已將 {{address}} 複製至剪貼簿" },
+    "page": {
+      "all": "全部",
+      "folders": "資料夾",
+      "new": "新增",
+      "noRulesMatchSearch": "沒有符合搜尋條件的規則。",
+      "noRulesYet": "尚無規則。建立一條規則即可開始。",
+      "addRule": "新增規則",
+      "ejectMoveTo": "移至 {{name}}",
+      "ejectRemoveFromFolder": "從資料夾移除",
+      "activeCount": "{{count}} 個使用中",
+      "errorCount": "{{count}} 個錯誤",
+      "confirmDelete": {
+        "title": "刪除規則",
+        "message": "此規則將會永久刪除。"
+      },
+      "confirmDeleteBulk": {
+        "title_other": "刪除 {{count}} 條規則",
+        "message_other": "確定要刪除 {{count}} 條規則嗎？此操作無法復原。"
+      },
+      "confirmDeleteFolder": {
+        "title": "刪除資料夾",
+        "message_other": "這會刪除此資料夾、其子資料夾以及裡面的 {{count}} 條規則。此操作無法復原。",
+        "messageEmpty": "這會刪除此資料夾以及裡面的所有內容。此操作無法復原。"
+      },
+      "bulk": {
+        "duplicateRules": "複製 {{count}} 條規則",
+        "exportRules": "匯出 {{count}} 條規則",
+        "deleteRules": "刪除 {{count}} 條規則"
+      }
+    },
+    "ruleCard": {
+      "pause": "暫停",
+      "resume": "繼續",
+      "openWebLink": "開啟網頁連結",
+      "activateInSession": "在工作階段中啟用",
+      "duplicate": "複製",
+      "pauseForwarding": "暫停轉送",
+      "resumeForwarding": "繼續轉送",
+      "active": "使用中",
+      "error": "錯誤",
+      "stopped": "已停止",
+      "noSshSession": "沒有 SSH 工作階段",
+      "openUrl": "開啟 {{url}}",
+      "scopedToConnections_other": "限定於 {{count}} 個連線",
+      "connectionsCount_other": "{{count}} 個連線"
+    },
+    "activeTunnels": {
+      "sectionTitle": "使用中的工作階段轉送",
+      "tunnelCount_other": "{{count}} 條通道",
+      "forwardCount_other": "{{count}} 個轉送",
+      "errorCount": "{{count}} 個錯誤",
+      "activeCountLabel": "{{count}} 個使用中",
+      "connected": "已連線",
+      "local": "本機",
+      "remote": "遠端",
+      "socks5": "SOCKS5",
+      "auto": "自動",
+      "adHoc": "臨時",
+      "portLabel": "連接埠 {{port}}",
+      "socksPortLabel": "SOCKS5 :{{port}}",
+      "pauseForwarding": "暫停轉送",
+      "resumeForwarding": "繼續轉送",
+      "openUrl": "開啟 {{url}}"
+    },
+    "ruleForm": {
+      "editRule": "編輯規則",
+      "newRule": "新增規則",
+      "general": "一般",
+      "name": "名稱",
+      "namePlaceholder": "我的通道",
+      "description": "說明",
+      "descriptionPlaceholder": "開發伺服器、資料庫代理伺服器……",
+      "type": "類型",
+      "tunnelTypes": {
+        "local": {
+          "label": "本機",
+          "title": "本機通道",
+          "summary": "從本機存取 SSH 伺服器端的服務。"
+        },
+        "remote": {
+          "label": "遠端",
+          "title": "遠端通道",
+          "summary": "將您電腦上的服務公開到 SSH 伺服器上。"
+        },
+        "dynamic": {
+          "label": "動態",
+          "title": "動態 SOCKS 代理伺服器",
+          "summary": "建立本機 SOCKS5 代理伺服器，將應用程式流量透過 SSH 伺服器轉送。"
+        }
+      },
+      "route": "路由",
+      "yourComputer": "您的電腦",
+      "sshServer": "SSH 伺服器",
+      "service": "服務",
+      "anyDestination": "任意目的地",
+      "anyDestinationHelp": "由各應用程式決定連線目標，流量將從 SSH 伺服器送出。",
+      "listenPort": "監聽連接埠",
+      "socksPort": "SOCKS 代理伺服器連接埠",
+      "whoCanConnect": "允許誰連線",
+      "audience": {
+        "thisComputer": "僅限這台電腦",
+        "serverOnly": "僅限伺服器",
+        "network": "區域網路",
+        "custom": "自訂",
+        "customAddress": "監聽位址"
+      },
+      "sharedWarning": {
+        "computer": "其他能連線至此位址的裝置都能使用此通道。",
+        "server": "任何能連線至伺服器上此位址的人都能使用此通道。"
+      },
+      "host": "主機",
+      "port": "連接埠",
+      "hostOrSocket": "主機或 Unix 通訊端",
+      "socketHint": "輸入路徑即指定伺服器上的 Unix 通訊端，類似 ssh -L port:/path。伺服器必須允許此功能（AllowStreamLocalForwarding）。",
+      "socketProblem": {
+        "length": "通訊端路徑超過 Unix 通訊端所允許的 107 位元組上限。",
+        "control": "通訊端路徑不能包含換行符號或控制字元。"
+      },
+      "throughTunnel": "經由通道",
+      "reaches": "連線至",
+      "backThroughTunnel": "經由通道回傳",
+      "summary": {
+        "incomplete": "請填入連接埠以檢視流量路徑。",
+        "invalidSocket": "請修正通訊端路徑以檢視流量路徑。",
+        "local": "在此電腦開啟 <b>{{listener}}</b>，即可透過 SSH 伺服器連線至 <b>{{target}}</b>。",
+        "localShared": "網路上的裝置開啟 <b>{{listener}}</b>，即可透過 SSH 伺服器連線至 <b>{{target}}</b>。",
+        "remote": "SSH 伺服器監聽 <b>{{listener}}</b>，並將每個連線轉送至此電腦上的 <b>{{target}}</b>。",
+        "dynamic": "將 <b>{{listener}}</b> 設為 SOCKS5 代理伺服器的應用程式，將透過 SSH 伺服器存取網路。",
+        "dynamicShared": "將 <b>{{listener}}</b> 設為 SOCKS5 代理伺服器的裝置，將透過 SSH 伺服器存取網路。",
+        "anyAddress": "<your-ip>",
+        "anyHost": "<host>",
+        "copyCommand": "複製指令"
+      },
+      "applyTo": "套用至",
+      "allConnections": "所有連線",
+      "specificConnections": "指定連線",
+      "noSavedConnections": "沒有已儲存的連線。",
+      "removeHost": "移除 {{name}}"
+    }
+  }
+}

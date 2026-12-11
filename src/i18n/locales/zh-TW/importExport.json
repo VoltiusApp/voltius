@@ -1,0 +1,221 @@
+{
+  "importExport": {
+    "modal": {
+      "title": "匯入 / 匯出",
+      "sectionUserData": "使用者資料",
+      "tabExport": "匯出",
+      "tabImport": "匯入"
+    },
+    "include": "包含",
+    "copied": "已複製！",
+    "downloadExt": "下載 .{{ext}}",
+    "passwordPlaceholder": "密碼",
+    "export": {
+      "format": "格式",
+      "formatCsvDescription": "僅包含連線，適合試算表使用",
+      "formatJsonDescription": "完整資料，包含金鑰內容",
+      "encryptBackup": "加密備份",
+      "plaintextSecretsWarning": "此匯出檔案以純文字包含密碼、金鑰或主機備註。除非你確實需要未加密的檔案，否則請保持啟用加密。",
+      "snippetRefMissing": "「{{name}}」會執行另一個未包含在此次匯出中的指令片段（{{target}}）。請將它加入選取範圍，或移除該步驟。",
+      "exportFailed": "無法匯出：{{error}}",
+      "confirmPasswordPlaceholder": "確認密碼",
+      "passwordsDontMatch": "密碼不相符",
+      "building": "建立中……",
+      "nothingToExport": "沒有可匯出的項目",
+      "downloadEncrypted": "下載加密檔案",
+      "hidePreview": "隱藏預覽",
+      "showPreview": "顯示預覽",
+      "selectedItem_other": "已選取 {{count}} 個項目",
+      "autoInclude": {
+        "connections_other": "{{count}} 個連線",
+        "snippets_other": "{{count}} 個指令片段"
+      },
+      "autoIncludeHint": "一併包含：由匯出項目所使用，以確保匯入後仍可正常運作",
+      "relatedCredentials": "包含已連結的認證資料",
+      "relatedCredentialsHint": "這些連線所使用的身分與 SSH 金鑰。若關閉則僅匯出連線設定；匯入時將重新連結至保險庫中相符的既有身分或金鑰。",
+      "checkboxLabel": {
+        "connections_other": "連線（{{count}}）",
+        "identities_other": "身分（{{count}}）",
+        "keys_other": "SSH 金鑰（{{count}}）",
+        "snippets": "指令片段（{{count}}）",
+        "portForwarding": "連接埠轉送（{{count}}）"
+      }
+    },
+    "import": {
+      "importFrom": "匯入來源",
+      "importInto": "匯入至",
+      "autoExtractTitle": "從 {{label}} 自動擷取",
+      "autoExtractDescription": "直接讀取本機的 {{label}} 資料，無須手動匯出",
+      "extracting": "擷取中……",
+      "extractFrom": "從 {{label}} 擷取",
+      "chooseConfigFolder": "或選擇 {{label}} 設定資料夾……",
+      "orImportFromFile": "或從檔案匯入",
+      "openFileLabel": "開啟 {{sub}} 檔案……",
+      "encryptedBackupTitle": "加密備份，請輸入密碼以解鎖",
+      "unlock": "解鎖",
+      "configPassphraseTitle": "此 SecureCRT 設定設有密碼片語，請輸入以匯入已儲存的密碼",
+      "skipPasswords": "匯入但不含已儲存的密碼",
+      "reviewItems_other": "檢視 {{count}} 個項目",
+      "back": "返回",
+      "reviewImportTitle": "檢視匯入內容",
+      "reIncludeDuplicates": "重新包含重複項目",
+      "skipAllDuplicates": "略過所有重複項目",
+      "filterItemsPlaceholder": "篩選項目……",
+      "groupConnections": "連線",
+      "groupKeys": "SSH 金鑰",
+      "groupIdentities": "身分",
+      "groupLinkedCredentials": "已連結的認證資料",
+      "linkedTo": "已連結至此保險庫中的「{{name}}」",
+      "linkedNotFound": "此保險庫中找不到，請於匯入後指派",
+      "groupPortForwarding": "連接埠轉送",
+      "selectAll": "全選",
+      "deselectAll": "取消全選",
+      "advanced": "進階",
+      "tagLabel": "標籤：",
+      "tagPlaceholder": "選填",
+      "importing": "匯入中……",
+      "importButton_other": "匯入 {{count}} 個項目",
+      "importButtonMultiVault_other": "匯入 {{count}} 個項目 × {{vaultCount}} 個保險庫",
+      "nothingSelected": "未選取任何項目",
+      "unnamedKey": "未命名金鑰",
+      "sshKeyFallback": "SSH 金鑰",
+      "actionSkip": "略過",
+      "actionInclude": "匯入",
+      "actionOverwrite": "覆寫",
+      "resultImportedSuccess_other": "已成功匯入 {{count}} 個項目{{vaultNote}}。",
+      "resultVaultNote": "（跨 {{count}} 個保險庫）",
+      "resultError": "錯誤：{{error}}",
+      "resultImportedWithErrors_other": "已匯入 {{count}} 個項目{{vaultNote}}，{{errors}} 個失敗。",
+      "groupNotImported": "未匯入",
+      "viaJump": "經由 {{hosts}}",
+      "teamKeysWarning": "這些私鑰將會與 {{team}} 的所有成員共用。",
+      "notice": {
+        "pattern": "模式：已套用至相符的主機，不會單獨匯入",
+        "match": "Match 區塊：不支援，已忽略",
+        "include": "無法讀取 Include 檔案",
+        "includeOutside": "位於 ~/.ssh 之外的 Include 檔案：未讀取",
+        "key": "IdentityFile 路徑包含無法解析的權杖",
+        "proxyCommand": "目前尚未支援 ProxyCommand",
+        "gateway": "不支援 RD Gateway：已匯入該主機但不含閘道設定"
+      }
+    },
+    "fileInput": {
+      "openFileDefault": "開啟檔案……",
+      "pasteFromClipboard": "從剪貼簿貼上",
+      "clear": "清除",
+      "dropToLoad": "放開以載入"
+    },
+    "userData": {
+      "import": {
+        "openFileLabel": "開啟檔案……",
+        "placeholder": "在此貼上 Voltius 設定 JSON，或拖放檔案……\n\n{ \"type\": \"voltius-user-data\", \"version\": 2, \"sections\": { ... } }",
+        "foundSections_other": "找到 {{count}} 個設定區段",
+        "applying": "套用中……",
+        "applyButton_other": "套用 {{count}} 個區段",
+        "applyDefault": "套用",
+        "resultApplied_other": "已套用 {{count}} 項設定：{{list}}。",
+        "resultError": "錯誤：{{error}}",
+        "themesReplaceWarning": "這將會取代此裝置上的自訂主題。"
+      },
+      "handlers": {
+        "themes": { "label": "主題" },
+        "uiPreferences": { "label": "介面偏好設定" },
+        "shortcuts": { "label": "快速鍵" },
+        "appSettings": { "label": "應用程式設定" },
+        "recentPeople": { "label": "最近聯絡人" },
+        "sftpPairs": { "label": "SFTP 配對" },
+        "vaults": { "label": "保險庫" }
+      },
+      "describe": {
+        "themes_other": "{{count}} 個自訂主題",
+        "uiPreferences": "縮放 {{scale}}× · {{layout}} 版面配置",
+        "shortcutsOverrides_other": "{{count}} 項自訂覆寫",
+        "shortcutsDefaults": "預設值",
+        "appSettingsShell": "Shell：{{shell}}",
+        "appSettingsDefault": "預設設定",
+        "recentPeople_other": "{{count}} 位最近聯絡人",
+        "sftpPairs_other": "{{count}} 組已儲存配對",
+        "vaults_other": "{{count}} 個保險庫"
+      }
+    },
+    "importers": {
+      "voltius": {
+        "sub": "JSON",
+        "placeholder": "在此貼上 Voltius JSON，或拖放 .json 檔案……\n\n{ \"version\": 1, \"connections\": [...] }"
+      },
+      "csv": {
+        "sub": "試算表",
+        "placeholder": "在此貼上 CSV，或拖放檔案……\n\nname,host,port,username,auth_type,tags"
+      },
+      "openssh": {
+        "sub": "~/.ssh/config",
+        "hint": "會讀取 ~/.ssh/config、其 Include 檔案以及 IdentityFile 指定的金鑰。你也可以貼上設定內容或開啟檔案。",
+        "hintMobile": "貼上你的 ~/.ssh/config 或開啟檔案。金鑰會依檔名與保險庫中既有的金鑰進行比對。",
+        "placeholder": "Host my-server\n  HostName 10.0.0.5\n  User alex\n  IdentityFile ~/.ssh/id_ed25519",
+        "notFound": "在此電腦上找不到 ~/.ssh/config。",
+        "unreadable": "無法讀取 ~/.ssh/config（{{reason}}）。"
+      },
+      "mobaxterm": {
+        "sub": "本機安裝 · 自動解密",
+        "hint": "需要已安裝 MobaXterm（僅限 Windows）。",
+        "placeholder": "將 MobaXterm.ini 拖放至此，或貼上其內容……"
+      },
+      "termius": {
+        "sub": "本機安裝 · 自動擷取",
+        "hint": "需要已安裝並登入 Termius。",
+        "placeholder": "請對 Termius 使用「自動擷取」。不支援貼上舊版 Termius 傾印資料來進行完整匯入。"
+      },
+      "zoc": {
+        "sub": "主機目錄 · .zhd",
+        "hint": "檔案位於 Documents\\ZOC9 Files\\Options（Windows）或 ~/Library/Application Support/ZOC9 Files/Options（macOS）。將匯入 SSH 與序列項目，不包含已儲存的密碼。",
+        "placeholder": "將 HostDirectory.zhd 拖放至此，或貼上其內容……"
+      },
+      "putty": {
+        "sub": ".reg 或工作階段",
+        "hint": "在 Windows 上會從登錄檔讀取已儲存的工作階段，在 Linux 與 macOS 上則從 ~/.putty/sessions 讀取。你也可以拖放 .reg 匯出檔或貼上工作階段檔案。將匯入 SSH 與序列工作階段、代理伺服器與通道，不包含金鑰檔案。",
+        "placeholder": "將 PuTTY .reg 匯出檔拖放至此，或貼上工作階段檔案……"
+      },
+      "securecrt": {
+        "sub": "工作階段 .ini · XML 匯出",
+        "hint": "「自動擷取」會讀取 SecureCRT 的本機設定。你也可以拖放 Config/Sessions 中的工作階段 .ini，或由「檔案 → 匯出設定」產生的 XML 檔案。將匯入 SSH 與序列工作階段及其已儲存的密碼；Telnet、RLogin、Raw 與其他通訊協定將略過。",
+        "placeholder": "將 SecureCRT 工作階段 .ini 或匯出設定 .xml 拖放至此，或貼上其內容……"
+      },
+      "remmina": {
+        "sub": "設定檔 · .remmina",
+        "hint": "會從 ~/.local/share/remmina 讀取 Remmina 設定檔（Linux）。你也可以拖放 .remmina 檔案。將匯入 RDP、VNC 與 SSH 設定檔及已儲存密碼（系統鑰匙圈內的密碼除外）；其他通訊協定將略過。",
+        "placeholder": "將 .remmina 設定檔拖放至此，或貼上其內容……"
+      },
+      "rdpfile": {
+        "sub": "遠端桌面 .rdp",
+        "hint": "開啟由「遠端桌面連線」儲存的 .rdp 檔案。檔案內儲存的密碼與原建立者 Windows 帳號綁定，因此不會匯入；RD Gateway 亦不會匯入。",
+        "placeholder": "將 .rdp 檔案拖放至此，或貼上其內容……"
+      }
+    },
+    "menu": {
+      "export": "匯出",
+      "importEllipsis": "匯入……",
+      "exportEllipsis": "匯出……"
+    },
+    "passwordManagers": {
+      "chip": "密碼管理工具",
+      "hint": "Voltius 會透過該密碼管理工具本身的 CLI 讀取一次項目，並在你的保險庫中保留一份副本，不會維持持續連線。",
+      "loading": "正在讀取項目……",
+      "missing": "尚未安裝 {{cli}}，或未加入 PATH 環境變數。",
+      "signedOut": "請先在終端機中登入一次，然後再試一次：",
+      "lockedOp": "1Password 已鎖定。請解鎖 1Password 應用程式（或執行 op signin），然後再試一次。",
+      "masterPassword": "Bitwarden 主密碼",
+      "unlock": "解鎖",
+      "retry": "再試一次",
+      "search": "搜尋項目",
+      "all": "所有項目",
+      "noEntries": "沒有符合條件的項目。",
+      "alreadyImported": "已匯入",
+      "importSelected": "匯入已選項目（{{count}}）",
+      "imported": "已匯入 {{count}} 個物件。Voltius 會在 {{manager}} 有後續變更時通知你。",
+      "pickManager": "選擇密碼管理工具以讀取其項目。",
+      "totpSkipped": "已略過 {{count}} 個 TOTP 金鑰。Voltius 僅支援 Base32 金鑰或 otpauth://totp 連結。",
+      "desktopOnly": "從密碼管理工具匯入需要使用桌面版應用程式：此功能會透過管理工具的 CLI（op、bw 或 pass-cli）讀取項目，手機端無法使用。",
+      "lockedPass": "Proton Pass 已鎖定或無法連線。請在終端機中執行 pass-cli session unlock（或 pass-cli info），然後再試一次。"
+    }
+  }
+}

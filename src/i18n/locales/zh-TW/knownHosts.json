@@ -1,0 +1,45 @@
+{
+  "knownHosts": {
+    "tlsBadge": "TLS",
+    "learnedBadge": "已學習",
+    "learnedHint": "已自動新增：伺服器宣告了此金鑰並證明持有其私鑰",
+    "caVerified": "憑證授權單位",
+    "toolbar": {
+      "deleteSelected": "刪除已選取項目",
+      "deleteButton": "刪除"
+    },
+    "page": {
+      "noSearchResults": "沒有符合搜尋條件的已知主機",
+      "emptyState": "尚無已知主機——連線至伺服器後就會顯示在這裡",
+      "confirmDelete": {
+        "title_other": "刪除 {{count}} 部已知主機？",
+        "message_other": "這會移除受信任的指紋。下次連線至這些主機時，系統會將其視為新主機。"
+      }
+    },
+    "authorities": {
+      "title": "憑證授權單位",
+      "hint": "若伺服器的主機憑證由下列憑證授權單位簽署，系統將直接信任而不再詢問，類似 OpenSSH known_hosts 中的 @cert-authority。若主機雖在涵蓋範圍內，卻未提供此類憑證且沒有已儲存的金鑰，系統仍會先向您確認。",
+      "add": "新增",
+      "import": "從 ~/.ssh/known_hosts 匯入",
+      "importFile": "從檔案匯入",
+      "importDesktopOnly": "僅限桌面版。請改用「從檔案匯入」。",
+      "empty": "尚未信任任何憑證授權單位。",
+      "everyPort": "所有連接埠",
+      "onPort": "連接埠 {{port}}",
+      "alreadyTrusted": "這些主機已信任此憑證授權單位。",
+      "imported": "已匯入：新增 {{added}} 個，已信任 {{existing}} 個，略過 {{skipped}} 個。",
+      "form": {
+        "patterns": "主機",
+        "port": "連接埠",
+        "anyPort": "所有連接埠",
+        "publicKey": "憑證授權單位公鑰",
+        "trust": "信任",
+        "invalidPort": "請輸入 1 到 65535 之間的連接埠。留空則預設為 22。"
+      },
+      "confirmDelete": {
+        "title": "停止信任此憑證授權單位？",
+        "message": "符合 {{patterns}} 的主機將恢復以金鑰指紋進行驗證。"
+      }
+    }
+  }
+}

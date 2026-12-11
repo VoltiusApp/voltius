@@ -57,6 +57,7 @@ test("plan rows reuse each locale's enrolment-token and machine-policy terms", (
     ru: ["токен", "политика компьютера"],
     tr: ["belirteç", "makine politikası"],
     zh: ["令牌", "本机策略"],
+    "zh-TW": ["權杖", "本機原則"],
   };
   for (const [locale, [token, policy]] of Object.entries(terms)) {
     const feature = locales[`../i18n/locales/${locale}/settings.json`].settings.account.plan.feature;

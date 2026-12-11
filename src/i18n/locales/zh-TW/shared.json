@@ -1,0 +1,284 @@
+{
+  "shared": {
+    "signOutConfirm": {
+      "title": "要登出並清除此裝置的資料嗎？",
+      "noServerCopy": "此帳號的主機、金鑰與指令片段僅儲存在這台裝置上。登出將會清除這些資料，且無法復原。",
+      "unsynced": "同步目前已暫停或無法連線至伺服器，因此此裝置上最近的變更可能尚未儲存至伺服器。登出將會清除此裝置的副本。",
+      "confirm": "清除並登出"
+    },
+    "deleteAccount": {
+      "action": "刪除帳號",
+      "actionSub": "永久刪除您的 Voltius 雲端帳號與所有資料",
+      "title": "要刪除您的 Voltius 帳號嗎？",
+      "message": "這會從 Voltius 伺服器上永久刪除您的雲端帳號、加密保險庫與所有雲端同步資料，您也會一併退出所有加入的團隊。此操作無法復原。",
+      "deviceNote": "接著此裝置會登出，並清除本機儲存的主機、金鑰與指令片段副本，效果與登出相同。您其他裝置上的副本不會被遠端移除。",
+      "subscriptionNote": "您的訂閱也會隨帳號一併取消，不會自動續訂，也不會再向您收費。",
+      "typeToConfirm": "請輸入 {{target}} 以確認",
+      "confirm": "刪除帳號",
+      "deleting": "正在刪除……",
+      "deletedTitle": "帳號已刪除",
+      "deleted": "您的 Voltius 帳號已刪除。",
+      "failed": "無法刪除您的帳號（錯誤 {{status}}）。請稍後再試，或聯絡支援團隊。",
+      "ownsTeamWithMembers": "您是仍有其他成員的團隊（{{teams}}）的唯一擁有者。請先將其他成員設為擁有者、移除所有成員或刪除團隊，然後再試一次。",
+      "subscriptionCancelFailed": "無法取消您的訂閱，因此尚未刪除您的帳號。請幾分鐘後再試，或聯絡支援團隊。"
+    },
+    "errorBanner": {
+      "dismiss": "關閉"
+    },
+    "promos": {
+      "close": "關閉",
+      "verifyCta": "驗證您的電子郵件以啟用",
+      "activateFailed": "無法開始試用，請再試一次。",
+      "pro": {
+        "title": "14 天 Pro 免費試用等您體驗",
+        "titleVaults": "無限保險庫屬於 Pro 方案功能",
+        "titleSync": "即時同步屬於 Pro 方案功能",
+        "body": "您的主機、金鑰與指令片段會即時同步至每台裝置。14 天試用期將於您啟用後才開始計算。",
+        "benefits": {
+          "sync": "即時雲端同步",
+          "devices": "所有裝置共用同一個工作階段",
+          "vaults": "無限個私人保險庫",
+          "share": "與 1 位訪客共用即時終端機"
+        },
+        "cta": "啟用我的 14 天 Pro 試用",
+        "note": "無須信用卡 · 無須手動取消 · 試用結束後資料仍歸您所有",
+        "later": "保留至稍後啟用",
+        "install": "在其他裝置上安裝",
+        "activated": "Pro 方案已啟用 14 天",
+        "demo": {
+          "label": "在筆記型電腦上新增的主機，片刻後即顯示於手機上",
+          "laptop": "筆記型電腦",
+          "phone": "手機",
+          "new": "新增",
+          "encrypted": "已加密",
+          "caption": "經由 Voltius Cloud 即時同步 · 端對端加密、免設定"
+        }
+      },
+      "teams": {
+        "title": "邀請您的團隊一起使用 Voltius",
+        "titleTeam": "Teams 方案讓您能與同事共用",
+        "body": "與同事共用主機、金鑰與即時終端機。全程端對端加密、即時同步。免費試用 14 天。",
+        "benefits": {
+          "vaults": {
+            "title": "團隊保險庫",
+            "desc": "集中共用主機、金鑰與指令片段的專屬空間"
+          },
+          "terminals": {
+            "title": "即時共用終端機",
+            "desc": "共同為正式環境除錯，每個工作階段最多支援 10 人"
+          },
+          "roles": {
+            "title": "角色與稽核紀錄",
+            "desc": "為新進成員設定僅限連線權限，並完整留存操作軌跡"
+          }
+        },
+        "cta": "開始我的 14 天 Teams 試用",
+        "note": "無須信用卡 · 最多 10 位團隊成員 · 到期後自動回復免費版",
+        "later": "稍後再說",
+        "activated": "Teams 方案已啟用 14 天",
+        "demo": {
+          "label": "循環示範：您與團隊成員在兩台電腦上同時於同一個即時終端機輸入指令",
+          "you": "您 · 筆記型電腦",
+          "shared": "已共用",
+          "teammate": "Maxime · 在家",
+          "joined": "已加入",
+          "fixed": "40 秒內共同修復完成",
+          "vault": "平台團隊保險庫",
+          "editor": "編輯者",
+          "connectOnly": "僅限連線"
+        }
+      },
+      "ended": {
+        "titleProTrial": "您的 Pro 試用已結束",
+        "titleTeamsTrial": "您的 Teams 試用已結束",
+        "titleSubscription": "您的訂閱已結束",
+        "titleMember": "{{team}} 的 Teams 試用已結束",
+        "bodyMember": "此團隊的共用功能目前已暫停。請聯絡團隊擁有者續訂 Teams 方案。",
+        "body": "無論是否續訂，您的資料都很安全，不會被刪除。",
+        "recapHosts": "台主機保持同步",
+        "paused": "自今日起暫停的功能",
+        "pausedSync": "跨裝置即時同步",
+        "pausedSessions": "跨裝置即時工作階段",
+        "pausedVaults": "第一個以外的其他保險庫",
+        "pausedTeam": "團隊保險庫與即時團隊工作階段",
+        "free": "永久免費的功能",
+        "freeCore": "SSH、SFTP、容器、外掛程式",
+        "freeSync": "使用您自己的 Gist/S3 同步",
+        "freeExport": "自由匯入與匯出，不受平台鎖定",
+        "cta": "保留 {{plan}} · 每年計費，每月 ${{annual}}",
+        "ctaNote": "或每月計費 ${{monthly}} · 隨時可取消",
+        "ctaTeams": "保留 Teams · 每年計費，每位使用者每月 ${{annual}}",
+        "ctaNoteTeams": "或每月計費每位使用者 ${{monthly}} · 最少 3 個席位",
+        "continueFree": "繼續使用免費版",
+        "tryTeams": "需要與他人協作嗎？免費試用 Teams",
+        "gotIt": "我知道了",
+        "payment": {
+          "title": "無法續訂您的訂閱",
+          "body": "您的付款未成功。請更新付款方式以保留 {{plan}}，在此之前您的設定維持不變。",
+          "cta": "更新付款方式",
+          "later": "稍後"
+        }
+      }
+    },
+    "createVaultModal": {
+      "title": "新增保險庫",
+      "subtitle": "保險庫可協助您有條理地管理登入資訊",
+      "nameLabel": "保險庫名稱",
+      "namePlaceholder": "例如：工作、個人、預備環境……",
+      "createButton": "建立保險庫"
+    },
+    "vaultCascadeModal": {
+      "headingMove": "將關聯項目移至",
+      "headingCopy": "將關聯項目複製至",
+      "fallbackDescriptionMoved": "以下關聯項目位於其他保險庫中，也將會一併移動：",
+      "fallbackDescriptionCopied": "以下關聯項目位於其他保險庫中，也將會一併複製：",
+      "confirmMove": "全部移動",
+      "confirmCopy": "全部複製",
+      "typeLabel": {
+        "identity": "身分",
+        "key": "SSH 金鑰"
+      }
+    },
+    "formSelect": {
+      "title": "選擇"
+    },
+    "folderSelector": {
+      "noFolder": "無資料夾",
+      "namePlaceholder": "資料夾名稱",
+      "newFolder": "新增資料夾"
+    },
+    "tagSelector": {
+      "placeholder": "新增標籤……",
+      "removeTag": "移除標籤 {{tag}}"
+    },
+    "portInput": {
+      "placeholder": "/dev/ttyUSB0 或 COM3"
+    },
+    "avatarStack": {
+      "participantCount_other": "{{count}} 位參與者"
+    },
+    "presence": {
+      "hasControl": "擁有控制權"
+    },
+    "panel": {
+      "saveState": {
+        "dirty": "編輯中……",
+        "saving": "儲存中……",
+        "saved": "已儲存"
+      }
+    },
+    "vaultPicker": {
+      "memberBadge": "成員"
+    },
+    "pickers": {
+      "thisComputer": "這台電腦",
+      "recent": "最近使用"
+    },
+    "sessionPicker": {
+      "insertTitle": "插入至……",
+      "executeTitle": "執行於……",
+      "insertConfirm_other": "插入至 {{count}} 個目標",
+      "executeConfirm_other": "執行於 {{count}} 個目標",
+      "noActiveSessions": "沒有作用中的工作階段",
+      "activeSessionsHeader": "作用中的工作階段",
+      "openNewConnectionHeader": "開啟新連線",
+      "localShellFallbackName": "本機 Shell",
+      "sshSessionSub": "SSH 工作階段",
+      "noRemoteHostsFound": "找不到遠端主機",
+      "noHostsFound": "找不到主機"
+    },
+    "hostPicker": {
+      "selectHostTitle": "選取主機",
+      "filterPlaceholder": "篩選主機……",
+      "localMachineName": "本機電腦",
+      "wslSub": "WSL",
+      "noHostsConfigured": "尚未設定主機",
+      "noHostsMatch": "找不到符合的主機",
+      "allVaults": "所有保險庫"
+    },
+    "sort": {
+      "nameAsc": "A → Z",
+      "nameDesc": "Z → A",
+      "newest": "由新到舊",
+      "oldest": "由舊到新"
+    },
+    "tagFilter": {
+      "filterByTag": "依標籤篩選",
+      "emptyTitle": "新增標籤",
+      "emptyDescription": "標籤可協助您篩選主機。您可以在編輯主機時新增標籤。",
+      "searchPlaceholder": "篩選標籤……",
+      "clearSelection": "清除選取（{{count}}）",
+      "noTagsMatch": "找不到符合「{{search}}」的標籤",
+      "deleteTagTitle": "要刪除標籤「{{tag}}」嗎？",
+      "deleteTagBody_other": "這會從 {{count}} 台主機中移除此標籤，但主機本身不會被刪除。",
+      "renameTagTitle": "重新命名標籤",
+      "deleteTagButtonTitle": "刪除標籤"
+    },
+    "vaultUnavailable": {
+      "note": "無法讀取保險庫，因此這裡不會顯示已儲存的機密資料。欄位留空可保留既有內容，輸入新值則會將其取代。"
+    },
+    "teamVaultUndecryptable_other": "此團隊保險庫中有 {{count}} 個項目無法解密，目前已隱藏。此裝置上的團隊加密金鑰可能無法使用或尚未同步。",
+    "teamCredentials": {
+      "unavailable": "無法載入此團隊保險庫中已儲存的登入資訊，因此需要已儲存密碼、金鑰或密碼片語的主機將無法連線。請聯絡保險庫管理員，授予您所屬角色存取機密資料的權限。"
+    },
+    "vaultBackups": {
+      "title": "保險庫備份",
+      "description": "這些是先前無法開啟而被移至一旁的保險庫檔案。還原備份會將其設為您目前的保險庫，並將現有保險庫保留為新備份，不會刪除任何資料。",
+      "empty": "此裝置上沒有保險庫備份。",
+      "restore": "還原",
+      "confirm": "還原此備份",
+      "cancel": "取消",
+      "warn": "此備份將成為您的保險庫。它需要使用建立當時的主密碼開啟，因此系統會先登出並請您重新解鎖。",
+      "warnReadable": "您目前的保險庫仍可讀取。還原後將會取代它，原本的保險庫會保留為新備份；系統也會先登出，並請您使用建立該還原檔案時的密碼解鎖。",
+      "restoredToast": "已還原備份。您先前的保險庫已保留為 {{file}}。",
+      "restoredToastNoPrevious": "已還原備份。"
+    },
+    "tunnelStatus": {
+      "noRemoteListener": "遠端連接埠上沒有任何監聽中的服務"
+    },
+    "permissions": {
+      "everyone": "@everyone",
+      "moveWarning": {
+        "title": "權限將會變更",
+        "body": "移至這裡將會套用此資料夾的權限：",
+        "bodyUnknown": "移至這裡將會套用此資料夾的權限。",
+        "line": "{{subject}} · {{permission}}：{{before}} → {{after}}",
+        "confirm": "移動",
+        "cancelled": "已取消移動"
+      },
+      "section": {
+        "title": "權限",
+        "titleKey": "誰可以使用此金鑰",
+        "titleIdentity": "誰可以使用此身分",
+        "adminNote": "擁有者與管理員一律可以使用所有金鑰。",
+        "syncedWith": "與 {{folder}} 同步",
+        "syncedTeam": "使用團隊權限",
+        "notSynced": "未同步",
+        "syncNow": "立即同步",
+        "ownPermissions": "自訂權限",
+        "useTeams": "使用團隊權限",
+        "addSubject": "新增角色或成員",
+        "searchSubjects": "搜尋角色與成員……",
+        "noSubjectsLeft": "所有角色與成員皆已列出",
+        "use": "使用",
+        "requiresConnect": "需要{{connect}}",
+        "roleCount_other": "{{count}} 個角色",
+        "loadFailed": "無法載入權限"
+      }
+    },
+    "businessLock": {
+      "title": "Business 方案專屬功能",
+      "upgrade": "升級至 Business",
+      "ownerOnly": "只有團隊擁有者可以升級。",
+      "removeRules": "移除規則",
+      "confirmClear": "再按一下以移除",
+      "rolesBody": "自訂角色需要團隊的 Business 方案。",
+      "memberLapsed": "Business 方案已過期：授予 {{name}} 的權限已停用，但限制規則仍持續生效。",
+      "objectLapsed": "Business 方案已過期：允許規則已停用，但拒絕規則仍持續生效。",
+      "memberLine": "個別成員權限需要 Business 方案。",
+      "objectLine": "個別項目權限需要 Business 方案。",
+      "removeOverrides": "移除覆寫"
+    },
+    "availableWith": "適用方案：{{plan}}"
+  }
+}

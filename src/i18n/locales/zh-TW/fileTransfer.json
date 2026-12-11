@@ -1,0 +1,225 @@
+{
+  "fileTransfer": {
+    "common": {
+      "localMachine": "本機電腦",
+      "remoteFallback": "遠端",
+      "itemsCount_other": "{{count}} 個項目"
+    },
+    "acceleratedBadge": {
+      "title": "Tar 加速",
+      "description": "打包為單一封存檔後於另一端解壓縮，往返次數遠少於逐檔傳輸。",
+      "howItWorks": "運作方式"
+    },
+    "perFileBadge": { "reason": "逐檔傳輸：此主機無法串流 tar" },
+    "conflict": {
+      "title": "檔案已存在",
+      "conflictOf": "第 {{number}} / {{total}} 個衝突",
+      "description": "目的地已存在同名項目，你要如何處理？",
+      "skip": "略過",
+      "skipAll": "全部略過",
+      "overwrite": "覆寫",
+      "overwriteAll": "全部覆寫"
+    },
+    "pane": {
+      "toolbar": {
+        "parentDirectory": "上層目錄",
+        "homeDirectory": "主目錄",
+        "browse": "瀏覽……",
+        "selectFolder": "選擇資料夾",
+        "newFolder": "新增資料夾",
+        "newFile": "新增檔案",
+        "refresh": "重新整理"
+      },
+      "dropToTransfer": "放開以傳輸",
+      "placeholder": {
+        "folderName": "資料夾名稱",
+        "fileName": "檔案名稱"
+      },
+      "emptyDirectory": "空目錄",
+      "refreshFailed": "無法重新整理：{{reason}}",
+      "selection": {
+        "selected": "已選取 {{count}} 個",
+        "clear": "清除"
+      },
+      "confirmDelete": {
+        "title": "確認刪除",
+        "messageSingle": "確定要刪除「{{name}}」嗎？",
+        "messageMulti": "確定要刪除 {{count}} 個項目嗎？"
+      },
+      "menu": {
+        "download_other": "下載 {{count}} 個項目",
+        "copyToTarget_other": "將 {{count}} 個項目複製到目標",
+        "moveToTarget_other": "將 {{count}} 個項目移至目標",
+        "delete_other": "刪除 {{count}} 個項目",
+        "copyPath_other": "複製 {{count}} 個路徑",
+        "permissions": "權限……",
+        "compress": "壓縮為 .tar.gz",
+        "extractHere": "在此解壓縮",
+        "openInTerminal": "在終端機中開啟",
+        "uploadFiles": "上傳檔案",
+        "selectAll": "全選",
+        "deselect": "取消選取",
+        "disconnect": "中斷連線",
+        "hideHiddenFiles": "不顯示隱藏檔",
+        "showHiddenFiles": "顯示隱藏檔",
+        "sizeColumn": "大小欄",
+        "dateColumn": "日期欄",
+        "permissionsColumn": "權限欄"
+      },
+      "columns": {
+        "name": "名稱",
+        "size": "大小",
+        "modified": "修改時間",
+        "permissions": "權限"
+      }
+    },
+    "permissions": {
+      "items_other": "{{count}} 個項目",
+      "bit": "{{who}}：{{what}}",
+      "read": "讀取",
+      "write": "寫入",
+      "execute": "執行",
+      "owner": "擁有者",
+      "group": "群組",
+      "others": "其他使用者",
+      "octal": "八進位模式",
+      "uid": "uid {{id}}",
+      "gid": "gid {{id}}",
+      "mixed": "混合",
+      "noShell": "變更擁有者或資料夾內容需要主機具備 POSIX Shell。",
+      "recurse": "遞迴套用",
+      "scopeAll": "全部",
+      "scopeFiles": "檔案",
+      "scopeDirs": "資料夾",
+      "apply": "套用",
+      "applyItems_other": "套用至 {{count}} 個項目"
+    },
+    "side": {
+      "chooseHost": "選擇主機……",
+      "back": "上一頁",
+      "forward": "下一頁",
+      "filterPlaceholder": "篩選……",
+      "uploadHere": "上傳檔案至此",
+      "selectFilesToDownload": "選擇要下載的檔案",
+      "download_other": "下載 {{count}} 個項目",
+      "viewOptions": "檢視選項",
+      "moreOptions": "更多選項",
+      "tryAgain": "再試一次",
+      "sparkline": {
+        "min": "最低 {{value}} ms",
+        "avg": "平均 {{value}} ms",
+        "max": "最高 {{value}} ms"
+      }
+    },
+    "page": {
+      "transferLeftToRight_other": "傳輸 {{count}} 個項目 →",
+      "transferRightToLeft_other": "傳輸 {{count}} 個項目 ←",
+      "selectFileLeft": "請在左側選取檔案",
+      "selectFileRight": "請在右側選取檔案",
+      "compareTitle": "比較「{{leftName}}」↔「{{rightName}}」",
+      "compareHint": "請在左右兩側各選取一個檔案以進行比較",
+      "selectFilesToUpload": "選擇要上傳的檔案",
+      "downloadToFolder": "下載至資料夾",
+      "connectionLost": "連線中斷",
+      "moveSourceNotDeleted": "已複製，但無法移除 {{names}} 的原始項目：{{error}}"
+    },
+    "pairs": {
+      "label": "已儲存的配對",
+      "save": "將兩側儲存為配對",
+      "needsBothSides": "請先連線至兩側",
+      "noTeamHosts": "配對不可包含來自團隊保險庫的主機",
+      "hostUnavailable": "此配對的其中一臺主機不在此裝置上",
+      "nameLabel": "配對名稱",
+      "update": "更新為目前資料夾",
+      "replace": "以目前窗格取代",
+      "alreadySaved": "這些資料夾已儲存為配對",
+      "updateNeedsSameHosts": "請先在兩側窗格開啟此配對的主機",
+      "noLocalPane": "此配對使用本機資料夾，在此裝置上無法使用",
+      "otherOs": "此配對的本機資料夾儲存於其他作業系統"
+    },
+    "queue": {
+      "queued": "排隊中",
+      "title": "傳輸項目",
+      "transferCount_other": "{{count}} 項傳輸",
+      "combinedThroughput": "總傳輸速率",
+      "cancelAll": "取消所有傳輸",
+      "clearFinished": "清除已完成的傳輸",
+      "cancelTransfer": "取消傳輸",
+      "retryTransfer": "重試傳輸",
+      "waiting": "等待連線中……",
+      "resumedAt": "已從 {{size}} 續傳",
+      "resumedTooltip": "從先前中斷的傳輸位置繼續",
+      "skipped_other": "已略過 {{count}} 個此系統無法儲存的名稱：",
+      "mcpTooltip": "由 {{client}} 啟動",
+      "mcpTooltipUnknown": "由 MCP 用戶端啟動",
+      "status": {
+        "done": "完成",
+        "error": "錯誤",
+        "cancelled": "已取消"
+      },
+      "transferCountActive_other": "{{transfers}} · {{count}} 項進行中"
+    },
+    "editor": {
+      "common": {
+        "saveCtrlS": "儲存（Ctrl+S）",
+        "saveFailed": "儲存失敗",
+        "retrySave": "重試儲存",
+        "retry": "重試",
+        "dismiss": "關閉"
+      },
+      "diff": {
+        "loadError": "無法載入其中一個或兩個檔案以進行差異比較。",
+        "loading": "載入差異中……",
+        "previousChange": "上一處變更",
+        "nextChange": "下一處變更",
+        "saveErrorLine": "{{label}}：{{msg}}",
+        "applyToRight": "套用至右側（→）",
+        "applyToLeft": "套用至左側（←）"
+      },
+      "tab": {
+        "autoSave": "自動儲存",
+        "saveFailedReason": "儲存失敗：{{error}}",
+        "error": {
+          "default": "開啟檔案失敗。",
+          "tooLarge": "檔案過大（{{size}} 位元組，上限為 {{limit}}），請改用下載。",
+          "binary": "二進位檔案無法編輯，請改用下載。"
+        }
+      },
+      "image": {
+        "fit": "符合大小",
+        "toggleFit": "符合分頁大小或顯示實際大小（0 / 1）",
+        "zoomIn": "放大（+）",
+        "zoomOut": "縮小（−）",
+        "copy": "複製圖片",
+        "copied": "已將圖片複製到剪貼簿",
+        "copyFailed": "無法複製圖片：{{error}}",
+        "download": "下載",
+        "tooLarge": "此圖片大小為 {{size}}，超過 {{limit}} 的預覽上限。",
+        "previewAnyway": "仍要預覽"
+      },
+      "tabStrip": {
+        "filesTab": "檔案",
+        "pendingNameFallback": "此檔案",
+        "pendingNameDiffFallback": "此差異比較",
+        "discardTitle": "捨棄未儲存的變更？",
+        "discardMessage": "「{{name}}」有未儲存的變更。關閉此分頁將會捨棄這些變更。",
+        "discard": "捨棄",
+        "diffTitle": "差異：{{name}}"
+      }
+    },
+    "myDevices": {
+      "title": "我的裝置",
+      "fileAccessOff": "此裝置已關閉檔案存取",
+      "needsAccount": "在你的裝置之間存取檔案需要 Voltius 帳號。",
+      "offlineSeen": "離線 · 上次上線於 {{ago}}",
+      "offline": "離線",
+      "routeChip": "{{route}} · {{ms}} ms",
+      "readOnlyBadge": "唯讀",
+      "readOnlyShare": "{{name}} 以唯讀方式共用這些資料夾。"
+    },
+    "connect": {
+      "deviceDialing": "連線中……",
+      "deviceApproval": "正在等待 {{name}} 核准……"
+    }
+  }
+}
