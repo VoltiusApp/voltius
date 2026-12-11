@@ -55,7 +55,7 @@ function DesktopSettings() {
   }, [hits]);
 
   return (
-    <Modal onClose={() => setOpen(false)} blur>
+    <Modal onClose={() => setOpen(false)} blur={false}>
       <div
         className="surface-modal-solid rounded-[var(--r-lg)] flex overflow-hidden animate-fadeIn"
         style={{

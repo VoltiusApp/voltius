@@ -72,7 +72,7 @@ function WhatsNewInner() {
   const older = entries?.slice(1) ?? [];
 
   return (
-    <Modal onClose={handleClose}>
+    <Modal onClose={handleClose} blur={false}>
       <ModalCard
         solid
         className="flex flex-col overflow-hidden animate-fadeIn"
