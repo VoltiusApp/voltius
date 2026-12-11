@@ -52,6 +52,7 @@ test("plan rows reuse each locale's enrolment-token and machine-policy terms", (
     cs: ["token", "zásady počítače"],
     de: ["token", "rechnerrichtlinie"],
     fr: ["jeton", "règle machine"],
+    ja: ["トークン", "マシンポリシー"],
     pt: ["token", "política da máquina"],
     "pt-PT": ["token", "política da máquina"],
     ru: ["токен", "политика компьютера"],

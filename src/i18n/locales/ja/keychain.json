@@ -1,0 +1,172 @@
+{
+  "keychain": {
+    "common": {
+      "general": "全般",
+      "label": "ラベル",
+      "tags": "タグ",
+      "folder": "フォルダー",
+      "optional": "（任意）",
+      "username": "ユーザー名",
+      "password": "パスワード",
+      "privateKey": "秘密鍵",
+      "publicKey": "公開鍵",
+      "passphrase": "パスフレーズ",
+      "addToHost": "ホストに追加"
+    },
+    "toolbar": {
+      "filterPlaceholder": "絞り込み...",
+      "newKey": "新規鍵",
+      "newKeyOptionsAriaLabel": "新規鍵のオプション",
+      "generateKeyPair": "鍵ペアを生成",
+      "newIdentity": "新規 ID",
+      "newFolder": "新規フォルダー"
+    },
+    "page": {
+      "all": "すべて",
+      "folders": "フォルダー",
+      "new": "新規",
+      "pinned": "ピン留め",
+      "ejectMoveTo": "{{name}} に移動",
+      "ejectRemoveFromFolder": "フォルダーから削除",
+      "bulk": {
+        "moveItemsTo_one": "{{count}} 件の項目の移動先",
+        "moveItemsTo_other": "{{count}} 件の項目の移動先",
+        "copyItemsTo_one": "{{count}} 件の項目のコピー先",
+        "copyItemsTo_other": "{{count}} 件の項目のコピー先",
+        "exportPublicKeys_one": "{{count}} 件の公開鍵をエクスポート",
+        "exportPublicKeys_other": "{{count}} 件の公開鍵をエクスポート",
+        "deleteItems_one": "{{count}} 件の項目を削除",
+        "deleteItems_other": "{{count}} 件の項目を削除"
+      },
+      "confirmDeleteFolder": {
+        "title": "フォルダーを削除",
+        "message_one": "フォルダー、そのサブフォルダー、および内部の {{count}} 件の項目が削除されます。この操作は元に戻せません。",
+        "message_other": "フォルダー、そのサブフォルダー、および内部の {{count}} 件の項目が削除されます。この操作は元に戻せません。",
+        "messageEmpty": "フォルダーとその中身がすべて削除されます。この操作は元に戻せません。"
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} 件を削除",
+        "title_other": "{{count}} 件を削除",
+        "message_one": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "message_other": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "folderCascade_one": "選択したフォルダー内の {{count}} 件の項目も削除されます。",
+        "folderCascade_other": "選択したフォルダー内の {{count}} 件の項目も削除されます。"
+      }
+    },
+    "cards": {
+      "certificate": {
+        "valid": "証明書",
+        "expired": "証明書の有効期限切れ",
+        "notYetValid": "証明書はまだ有効ではありません",
+        "unusable": "証明書は使用できません"
+      },
+      "addedOn": "{{date}} に追加",
+      "passwordBadge": "パスワード",
+      "sshKeysLabel": "SSH 鍵",
+      "identitiesLabel": "ID",
+      "keySection": {
+        "emptyTitle": "SSH 鍵がありません",
+        "emptyDescription": "再利用できる SSH 鍵ペアを保存します",
+        "addButton": "鍵を追加"
+      },
+      "identitySection": {
+        "emptyTitle": "ID がありません",
+        "emptyDescription": "ユーザー名と認証情報を組み合わせて、複数のホストで再利用します",
+        "addButton": "ID を追加"
+      },
+      "pin": {
+        "unpinForMe": "自分のピン留めを解除",
+        "showInMyView": "自分の表示に表示",
+        "hideForMe": "自分には非表示",
+        "pinForMe": "自分用にピン留め",
+        "unpin": "ピン留めを解除",
+        "pin": "ピン留め",
+        "unpinForTeam": "チームのピン留めを解除",
+        "pinForTeam": "チーム用にピン留め"
+      }
+    },
+    "keyForm": {
+      "titleEdit": "鍵を編集",
+      "modeImport": "インポート",
+      "modeGenerate": "生成",
+      "sectionKeyMaterial": "鍵データ",
+      "sectionImportFromFile": "ファイルからインポート",
+      "sectionKeyExport": "鍵のエクスポート",
+      "unknownType": "不明な種類",
+      "invalidKey": "無効な鍵",
+      "invalidPublicKey": "SSH 公開鍵ではありません。1 行で「ssh-ed25519 AAAA… comment」の形式にしてください。保存できず、ホストにも追加できません。",
+      "keyPassphrasePlaceholder": "鍵のパスフレーズ",
+      "certificate": "証明書",
+      "certificateHint": "CA から発行された、この鍵の -cert.pub です。CA を信頼するサーバーはこれを受け付けます。それ以外のサーバーでは、引き続き鍵そのものが使われます。",
+      "certificateInvalid": "これは OpenSSH 証明書ではありません（ssh-ed25519-cert-v01@openssh.com のような文字列で始まる必要があります）。",
+      "certificateStatus": {
+        "otherKey": "この証明書は別の鍵用のため、使用されません。",
+        "unreadable": "この証明書を読み取れません。",
+        "expired": "{{date}} に期限切れ：サーバーに拒否されるため、鍵そのものだけが試されます",
+        "notYetValid": "{{date}} より前は無効です",
+        "validUntil": "{{date}} まで有効",
+        "validForever": "期限なし",
+        "principals": "プリンシパル：{{principals}}",
+        "anyPrincipal": "すべてのユーザー"
+      },
+      "incompleteKey": "不完全な鍵",
+      "unrecognizedKey": "認識できない鍵の形式"
+    },
+    "identityForm": {
+      "titleEdit": "ID を編集",
+      "sectionCredentials": "認証情報",
+      "sectionNewKeyMaterial": "新しい鍵データ",
+      "sectionLinkedTo": "リンク先",
+      "sshKeyLabel": "SSH 鍵",
+      "noKey": "鍵なし",
+      "newKeyInline": "新規鍵（インライン）...",
+      "unnamedKey": "名前のない鍵",
+      "namePlaceholder": "マイ ID（任意）",
+      "keyLabel": "鍵のラベル",
+      "keyLabelPlaceholder": "マイ SSH 鍵（任意）",
+      "editHostTitle": "ホストを編集",
+      "unlinkTitle": "リンク解除：認証情報をホストにインラインでコピー",
+      "editIdentityTitle": "ID を編集",
+      "unlinkNoPermission": "このホストのリンクを解除する権限がありません",
+      "unlinkFailed": "「{{name}}」のリンクを解除できませんでした：{{error}}"
+    },
+    "exportPanel": {
+      "exportSectionLabel": "エクスポート",
+      "destinationHost": "エクスポート先ホスト",
+      "selectHostPlaceholder": "ホストを選択…",
+      "location": "場所",
+      "filename": "ファイル名",
+      "unixOnlyNotice": "鍵のエクスポートは現在 UNIX 系システムのみに対応しています。エクスポートスクリプトをカスタマイズするには「詳細設定」を使用してください。",
+      "missingPublicKeyNotice": "この鍵には送信できる公開鍵がありません。キーチェーンで開いて .pub の行を貼り付けるか、パスフレーズを追加して秘密鍵から公開鍵を導出できるようにしてください。",
+      "advanced": "詳細設定",
+      "exportScriptLabel": "エクスポートスクリプト",
+      "successMessage": "鍵をエクスポートしました",
+      "exportingLabel": "エクスポート中…",
+      "publicKeyNotFoundError": "公開鍵が見つかりません",
+      "multilinePublicKeyError": "公開鍵が無効です：1 行である必要があります",
+      "invalidPublicKeyError": "公開鍵が無効です：「type base64 [comment]」形式の SSH 公開鍵である必要があります",
+      "invalidLocationError": "場所はリモートのホーム配下のパスで、「..」を含めないでください",
+      "invalidFilenameError": "ファイル名にパス区切り文字を含めないでください",
+      "remoteCommandFailedError": "リモートコマンドが失敗しました：{{detail}}",
+      "remoteCommandFailedUnknownError": "リモートコマンドが失敗しました（終了コード {{code}}）"
+    },
+    "dropZone": {
+      "loaded": "鍵ファイルを読み込みました",
+      "error": "ファイルを読み取れませんでした",
+      "dropToLoad": "ドロップして鍵ファイルを読み込み",
+      "dropHere": "ここに鍵ファイルをドロップ",
+      "hint": ".pem、.key、.pub、またはその他の SSH 鍵ファイル"
+    },
+    "genFields": {
+      "sectionKeyType": "鍵の種類",
+      "ellipticCurve": "楕円曲線",
+      "keySizeBits": "鍵のサイズ（ビット）",
+      "passphrasePlaceholder": "パスフレーズ（任意）",
+      "savePassphrase": "パスフレーズを保存",
+      "cipher": "暗号方式",
+      "rounds": "ラウンド数",
+      "roundsTooltip": "パスフレーズから暗号化鍵を導出するのに使用する bcrypt-pbkdf の反復回数です。値を大きくすると総当たり攻撃を遅らせられますが、鍵の読み込みがわずかに遅くなります。OpenSSH の既定値は 16 で、100 がバランスのよい値です。",
+      "generating": "生成中…"
+    }
+  }
+}

@@ -1,0 +1,1662 @@
+{
+  "settings": {
+    "terminal": {
+      "commandHistory": {
+        "title": "コマンド履歴",
+        "desc": "ターミナルで実行したコマンドを記憶します。ターミナルが表示した行だけが保存されるため、非表示のプロンプトに入力したパスワードは保存されません。先頭にスペースがある行も保存されません。オフにすると記録を停止しますが、保存済みの内容は履歴パネルから消去するまで残ります。"
+      },
+      "heading": "ターミナルの動作",
+      "preferredShell": {
+        "title": "優先するシェル"
+      },
+      "scrollback": {
+        "title": "ターミナルのスクロールバック",
+        "desc": "ターミナルセッションごとに保持する行数です。新しいターミナルに適用されます。",
+        "option": "{{count}} 行"
+      },
+      "cursorStyle": {
+        "title": "カーソルのスタイル",
+        "desc": "ターミナルカーソルの形状です。",
+        "bar": "バー",
+        "block": "ブロック",
+        "underline": "下線"
+      },
+      "cursorBlink": {
+        "title": "カーソルの点滅",
+        "desc": "ターミナルカーソルを点滅させます。"
+      },
+      "minimap": {
+        "title": "スクロールミニマップ",
+        "desc": "ターミナルの横にスクロールバックの縮小表示を表示します。"
+      },
+      "selectToCopy": {
+        "title": "選択してコピー",
+        "desc": "ターミナルでテキストを選択するとすぐにクリップボードへコピーします。"
+      },
+      "dragSelectsText": {
+        "title": "ドラッグでテキストを選択",
+        "desc": "プログラム（tmux、vim、htop）がマウスを使用中でも、通常のドラッグでテキストを選択します。クリックは引き続きプログラムに渡されます。ドラッグをプログラムに渡したい場合は、Ctrl を押しながらドラッグしてください。"
+      },
+      "ignoreBracketedPaste": {
+        "title": "通常の貼り付け（ブラケットペーストなし）",
+        "desc": "\\x1b[200~ / \\x1b[201~ のマーカーを付けず、プレーンテキストとして貼り付けます。sudo のプロンプトや、ブラケットペーストに対応していない CLI アプリに貼り付けたときに入力が乱れる問題（例：\"200~\"）を解消します。"
+      },
+      "pasteImageAsPath": {
+        "title": "画像をファイルパスとして貼り付け",
+        "desc": "クリップボードに画像があるとき、SSH ホスト（~/.cache/voltius/pastes、所有者のみアクセス可、7 日後に削除）へアップロードし、そのパスを貼り付けます。ホスト上の Claude Code などのツールでスクリーンショットを添付できます。そこからさらに SSH 接続する場合、パスは最初のホストを指します。"
+      },
+      "volumeDownCtrl": {
+        "title": "音量下げキーを Ctrl として使用",
+        "desc": "ターミナルで入力中に音量下げボタンを押し続けると、押したキーに Ctrl が加わります。音量下げ + C で Ctrl+C を送信します。ターミナル以外では、ボタンは通常どおり音量を変更します。"
+      },
+      "keywordHighlight": {
+        "title": "キーワードのハイライト",
+        "desc": "コマンド出力内の「error」や「warning」などの単語に色を付けます。シェル統合のあるセッションで動作します。",
+        "addRule": "ルールを追加",
+        "deleteRule": "ルールを削除",
+        "ruleEnabled": "ルールを有効にする",
+        "color": "色",
+        "wordsPlaceholder": "単語を追加…",
+        "removeWord": "{{word}} を削除"
+      }
+    },
+    "appearance": {
+      "marketplace": {
+        "installedLabel": "マーケットプレイス",
+        "available": "マーケットプレイスから",
+        "get": "入手",
+        "remove": "削除",
+        "fromSource": "{{source}} から",
+        "desktopOnly": "デスクトップのみ",
+        "partOfPlugin": "{{plugin}} の一部です。プラグインで管理してください。",
+        "browseAll": "マーケットプレイスですべて見る",
+        "loading": "テーマを読み込み中…",
+        "unreachable_one": "{{count}} 件のマーケットプレイスに接続できません",
+        "unreachable_other": "{{count}} 件のマーケットプレイスに接続できません"
+      },
+      "themeActions": "テーマの操作",
+      "interface": "インターフェース",
+      "language": {
+        "title": "言語"
+      },
+      "timeFormat": {
+        "title": "時刻の形式",
+        "desc": "アプリ全体での時刻の表示方法です。",
+        "auto": "自動（言語に合わせる）",
+        "12h": "12 時間制",
+        "24h": "24 時間制"
+      },
+      "groupTabsByHost": {
+        "title": "ホストごとにタブをグループ化",
+        "desc": "同じホストのセッションを 1 つのタブにまとめます。ホバーすると切り替えられます。"
+      },
+      "databaseCompactRows": {
+        "title": "テーブル行をコンパクトにする",
+        "desc": "データベースの結果グリッドで、行の余白を減らして一度により多くの行を表示します。"
+      },
+      "databaseAlternateRows": {
+        "title": "行の色を交互にする",
+        "desc": "データベースの結果グリッドで 1 行おきに背景色を付け、幅の広いテーブルでも行を追いやすくします。"
+      },
+      "colorTheme": "カラーテーマ",
+      "import": "インポート",
+      "importTitle": "テーマをインポート",
+      "exportAll": "すべてエクスポート",
+      "exportAllTitle": "すべてのカスタムテーマをエクスポート",
+      "exportTheme": "テーマをエクスポート",
+      "editTheme": "テーマを編集",
+      "deleteTheme": "テーマを削除",
+      "newCustomTheme": "新しいカスタムテーマ",
+      "dynamicThemeHint": "壁紙から作成",
+      "uiScale": {
+        "clickHintMobile": "タップして値を入力",
+        "title": "UI スケール",
+        "desc": "インターフェース全体を拡大または縮小します。",
+        "clickHint": "クリックして値を入力",
+        "zoomOut": "縮小",
+        "zoomIn": "拡大",
+        "resetTitle": "スケールをリセット",
+        "reset": "リセット"
+      },
+      "terminalFontSize": {
+        "clickHintMobile": "タップして値を入力",
+        "title": "ターミナルのフォントサイズ",
+        "desc": "ほかのインターフェースは拡大縮小せず、ターミナルのテキストだけサイズを変更します。",
+        "clickHint": "クリックして値を入力",
+        "zoomOut": "文字を小さくする",
+        "zoomIn": "文字を大きくする",
+        "resetTitle": "テーマのフォントサイズに合わせる",
+        "reset": "リセット"
+      },
+      "automation": {
+        "themeMode": "自動テーマモード",
+        "title": "自動テーマ",
+        "desc": "ライトテーマとダークテーマを自動で切り替えます",
+        "lightTheme": "ライトテーマ",
+        "darkTheme": "ダークテーマ",
+        "mode": "モード",
+        "modeManual": "手動",
+        "modeSystem": "システムに合わせる",
+        "modeSchedule": "スケジュール",
+        "modeSunset": "日の出 / 日の入り",
+        "lightStarts": "ライトの開始",
+        "darkStarts": "ダークの開始",
+        "useMyLocation": "現在地を使用",
+        "latitude": "緯度",
+        "longitude": "経度",
+        "sunToday": "本日：日の出 {{sunrise}}、日の入り {{sunset}}",
+        "locationNeeded": "日の出 / 日の入りを使用するには場所を設定してください"
+      }
+    },
+    "nav": {
+      "appearance": {
+        "mobileSub": "テーマ、スケール、言語",
+        "label": "外観",
+        "keywords": [
+          "テーマ",
+          "色",
+          "フォント",
+          "ui"
+        ]
+      },
+      "account": {
+        "mobileSub": "アカウントモード、アプリロック",
+        "label": "アカウント",
+        "keywords": [
+          "プロフィール",
+          "ログイン",
+          "認証"
+        ]
+      },
+      "sync": {
+        "mobileSub": "クラウド、ローカルネットワーク、同期対象",
+        "label": "同期",
+        "keywords": [
+          "バックアップ",
+          "クラウド",
+          "gist",
+          "同期",
+          "pro",
+          "ローカル",
+          "ネットワーク",
+          "近くのデバイス",
+          "wifi",
+          "lan",
+          "ペアリング",
+          "デバイス",
+          "tailscale",
+          "vpn"
+        ]
+      },
+      "plugins": {
+        "mobileSub": "インストール済みのプラグインとカタログ",
+        "label": "プラグイン",
+        "keywords": [
+          "拡張機能",
+          "アドオン",
+          "マーケットプレイス"
+        ]
+      },
+      "integrations": {
+        "mobileSub": "パスワードマネージャー、MCP サーバー",
+        "label": "連携",
+        "keywords": [
+          "mcp",
+          "claude",
+          "claude code",
+          "サーバー",
+          "ソケット",
+          "エージェント"
+        ]
+      },
+      "terminal": {
+        "mobileSub": "カーソル、スクロールバック、貼り付け",
+        "label": "ターミナル",
+        "keywords": [
+          "スクロールバック",
+          "カーソル",
+          "貼り付け",
+          "ブラケット",
+          "コピー",
+          "ミニマップ",
+          "バッファ"
+        ]
+      },
+      "devices": {
+        "mobileSub": "デバイスからここのファイルを開けるようにします",
+        "label": "ファイル共有",
+        "keywords": ["デバイス", "ファイル", "sftp", "共有", "フォルダー", "アクセス"]
+      },
+      "sftp": {
+        "mobileSub": "ダウンロード、転送、エディター",
+        "label": "SFTP",
+        "keywords": [
+          "ファイル",
+          "転送",
+          "ftp",
+          "ファイル"
+        ]
+      },
+      "portForwarding": {
+        "mobileSub": "自動フォワーディング",
+        "label": "ポートフォワーディング",
+        "keywords": [
+          "トンネル",
+          "フォワード",
+          "ポート",
+          "ssh",
+          "自動"
+        ]
+      },
+      "hosts": {
+        "mobileSub": "到達性、キープアライブ、プロキシ",
+        "label": "ホスト",
+        "keywords": [
+          "ping",
+          "到達性",
+          "接続性",
+          "ステータス"
+        ]
+      },
+      "shortcuts": {
+        "label": "ショートカット",
+        "keywords": [
+          "キーバインド",
+          "ホットキー",
+          "ショートカット",
+          "キー割り当て",
+          "キーボード"
+        ]
+      },
+      "diagnostics": {
+        "mobileSub": "ログとバグレポート",
+        "label": "診断",
+        "keywords": [
+          "診断",
+          "バグ",
+          "レポート",
+          "ログ",
+          "デバッグ",
+          "問題"
+        ]
+      },
+      "about": {
+        "mobileSub": "バージョンとリンク",
+        "label": "バージョン情報",
+        "keywords": [
+          "バージョン",
+          "アップデート",
+          "リリース",
+          "変更履歴"
+        ]
+      }
+    },
+    "chrome": {
+      "title": "設定",
+      "close": "設定を閉じる",
+      "back": "戻る",
+      "openHint": "{{shortcut}} で開く",
+      "expandPluginGroup": "プラグイン設定を展開",
+      "collapsePluginGroup": "プラグイン設定を折りたたむ"
+    },
+    "shared": {
+      "reset": "リセット",
+      "rowActions": "設定の操作",
+      "sync": {
+        "label": "この設定を同期",
+        "on": "デバイス間で同期されます",
+        "off": "このデバイスにのみ保存されます",
+        "deviceDefault": "既定ではこのデバイスにのみ保存されます"
+      },
+      "cancel": "キャンセル",
+      "resetToDefault": "既定値にリセット",
+      "modifiedFromDefault": "既定値から変更済み"
+    },
+    "account": {
+      "modeTitle": "アカウントモード",
+      "currentMode": "現在のモード",
+      "mode": {
+        "localNoPassword": "ローカル（OS キーチェーン）",
+        "local": "ローカル（マスターパスワード）",
+        "server": "クラウドアカウント",
+        "unknown": "不明"
+      },
+      "sessionSecurity": {
+        "rememberPassword": {
+          "toggle": "マスターパスワードを記憶",
+          "desc": "起動時にパスワードを求めずに保管庫を開きます。オンの間、パスワードはこのデバイスのシステムキーチェーンに保存されます。Linux と Windows では、ユーザーとして動作しているほかのプログラムがこれを読み取れます。起動のたびに入力したい場合はオフにしてください。",
+          "enableTitle": "マスターパスワードを記憶する",
+          "enableBody": "このデバイスのシステムキーチェーンに保存するため、マスターパスワードを入力してください。",
+          "systemAuthNeedsIt": "このデバイスで「マスターパスワードを記憶」が必要です。オフの場合、Voltius は起動時と保管庫のロック後にマスターパスワードを求めます。システム認証で開くのはロック画面のみです。",
+          "removeFailed": "保存済みのマスターパスワードをシステムキーチェーンから削除できませんでした。",
+          "storeFailed": "マスターパスワードをシステムキーチェーンに保存できませんでした。"
+        },
+        "title": "セッションのセキュリティ",
+        "autoLockLabel": "操作がない場合に自動ロック",
+        "autoLockDesc": "操作がない状態がこの時間続くか、アプリから離れるとすぐに Voltius をロックします。",
+        "timeout": {
+          "never": "なし",
+          "5min": "5 分",
+          "15min": "15 分",
+          "30min": "30 分",
+          "1h": "1 時間",
+          "4h": "4 時間",
+          "minutes_one": "{{count}} 分",
+          "minutes_other": "{{count}} 分",
+          "immediately": "すぐに"
+        },
+        "lockAction": {
+          "label": "ロック時の動作",
+          "vault": "保管庫をロック（セッションを閉じる）",
+          "screen": "画面をロック（セッションは実行したまま）",
+          "vaultDesc": "保管庫の鍵をメモリから削除します。開いているセッションは閉じられ、Voltius が再読み込みされます。",
+          "screenDesc": "セッション、ポートフォワード、転送を実行したまま Voltius を覆い隠します。"
+        },
+        "systemAuth": {
+          "toggle": "システム認証でロック解除",
+          "desc": "マスターパスワードを入力する代わりに {{method}} を使用します。",
+          "unavailable": "このデバイスでは利用できません。",
+          "status": {
+            "bound": "このデバイスのハードウェアに紐付けられています。",
+            "unbound": "このデバイスのハードウェアにはまだ紐付けられていません。",
+            "os-login": "デバイスのログインで保護されています。",
+            "no-password": "デバイスのログインで保護されています。マスターパスワードを設定すると、鍵をこのデバイスのハードウェアに紐付けられます。"
+          },
+          "bindNow": "今すぐ紐付け",
+          "confirm": "確認",
+          "enableTitle": "保管庫の鍵をこのデバイスに紐付ける",
+          "enableBody": "マスターパスワードを入力してください。このデバイスのサインインが変わった場合に必要になります。",
+          "disableTitle": "システム認証をオフにする",
+          "disableBody": "マスターパスワードを入力すると、起動時にプロンプトなしでロック解除を続けられます。",
+          "method": {
+            "windows": "Windows Hello",
+            "macos": "Touch ID または Mac のパスワード",
+            "linux": "システムのパスワード",
+            "android": "指紋または画面ロック",
+            "ios": "Face ID、Touch ID、またはパスコード"
+          }
+        },
+        "needsSystemAuth": "マスターパスワードのないアカウントをロックするには、システム認証をオンにしてください。",
+        "immediateVaultWarning": "「保管庫をロック」では、Voltius から少し離れただけでも開いているセッションが閉じられます。「画面をロック」ならセッションは実行されたままです。",
+        "policy": {
+          "timeout": "{{teams}} により設定されています：最大 {{duration}} です。",
+          "timeoutImmediately": "{{teams}} により設定されています：Voltius から離れるとすぐにロックします。",
+          "vault": "{{teams}} により設定されています：「保管庫をロック」が必須です。"
+        }
+      },
+      "email": "メールアドレス",
+      "editEmail": {
+        "title": "メールアドレスを変更",
+        "currentLabel": "現在：",
+        "newPlaceholder": "新しいメールアドレス",
+        "passwordPlaceholder": "現在のマスターパスワード",
+        "errorInvalidEmail": "メールアドレスが無効です",
+        "errorSameEmail": "新しいメールアドレスは現在のものと異なる必要があります",
+        "errorPasswordRequired": "変更を確定するにはパスワードが必要です",
+        "pausedNote": "確認が完了するまで、有料機能は一時停止されます。",
+        "done": "完了",
+        "saving": "保存中…",
+        "save": "保存",
+        "toastVerification": "確認メールを {{email}} に送信しました。",
+        "updated": "メールアドレスを <email>{{email}}</email> に更新しました。受信トレイで確認用リンクをご確認ください。"
+      },
+      "handle": {
+        "title": "ハンドル",
+        "copy": "コピー",
+        "copied": "コピーしました",
+        "choose": "ハンドルを選択",
+        "change": "ハンドルを変更",
+        "chooseSub": "カスタムハンドルを設定すると、チーム外の人からも見つけてもらえます。",
+        "generatedNote": "現在のハンドルは、お伝えした相手であればそのまま使えます。",
+        "unverified": "カスタムハンドルを選択するには、メールアドレスを確認してください。",
+        "managed": "組織によって管理されています。変更は管理者に依頼してください。",
+        "placeholder": "your-handle",
+        "inputLabel": "ハンドル",
+        "save": "保存",
+        "errorInvalid": "ハンドルに使用できるのは、英字、数字、ハイフンのみです。",
+        "errorTaken": "そのハンドルはすでに使用されています。",
+        "errorEmailNotVerified": "先にメールアドレスを確認してから、ハンドルを選択してください。",
+        "errorCooldown": "ハンドルはまもなく再変更できるようになります。",
+        "errorGeneric": "ハンドルを更新できませんでした。"
+      },
+      "strangerInvites": {
+        "label": "すべての人からの招待を許可",
+        "desc": "チーム外の人が @handle またはメールアドレスで、共有ターミナルにあなたを招待できるようにします。"
+      },
+      "changeMasterPassword": {
+        "label": "マスターパスワードを変更",
+        "sub": "保管庫を再暗号化せずにパスワードを更新します",
+        "title": "マスターパスワードを変更",
+        "currentPlaceholder": "現在のパスワード",
+        "verifyWithDevice": "お忘れですか？ 代わりに {{method}} で確認",
+        "verifiedWithDevice": "このデバイスで確認済み",
+        "deviceReason": "マスターパスワードを変更するには確認してください",
+        "deviceFailed": "このデバイスでは本人確認ができませんでした。代わりに現在のパスワードを入力してください。",
+        "deviceSignedOut": "このデバイスはサインアウトされました。ほかのデバイスでパスワードを変更したことが原因と考えられます。新しいパスワードで再度サインインしてください。",
+        "newPlaceholder": "新しいパスワード（8 文字以上）",
+        "confirmPlaceholder": "新しいパスワードを確認",
+        "errorCurrentRequired": "現在のパスワードは必須です",
+        "errorMinLength": "新しいパスワードは 8 文字以上にしてください",
+        "errorSamePassword": "新しいパスワードは現在のものと異なる必要があります",
+        "successMsg": "パスワードを変更しました。",
+        "successNote": "引き続きログインしたままです。保管庫のエントリは変更されていません。",
+        "done": "完了",
+        "changing": "変更中…",
+        "changeBtn": "パスワードを変更"
+      },
+      "sessions": {
+        "title": "サインイン中のデバイス",
+        "loading": "デバイスを読み込み中…",
+        "empty": "表示できるデバイスはまだありません。",
+        "unknownDevice": "不明なデバイス",
+        "thisDevice": "このデバイス",
+        "cli": "CLI",
+        "signedIn": "{{date}} にサインイン",
+        "lastActive": "{{ago}}にアクティブ",
+        "signOut": "サインアウト",
+        "signOutNamed": "{{name}} をサインアウト",
+        "signOutOthers": "ほかのデバイスをサインアウト",
+        "signOutEverywhere": "すべてサインアウト",
+        "working": "サインアウト中…",
+        "retry": "再試行",
+        "note": "デバイスをサインアウトすると、そのデバイスはアカウントにアクセスできなくなりますが、デバイス上のデータは消去されません。このアップデート前にサインインしたデバイスは、次にサインインを更新した後に表示されます。",
+        "offline": "オフラインです。",
+        "unsupported": "お使いのサーバーはまだこの機能に対応していません。",
+        "unavailable": "デバイスの一覧を読み込めませんでした。",
+        "ended": "このデバイスはサインアウトされています。デバイスを管理するには、再度サインインしてください。",
+        "confirm": {
+          "one": {
+            "title": "{{name}} をサインアウトしますか？",
+            "message": "{{name}} はアカウントにアクセスできなくなり、再度サインインする必要があります。デバイス上のデータは消去されません。"
+          },
+          "this": {
+            "title": "このデバイスをサインアウトしますか？",
+            "message": "再度サインインするまで、このデバイスでは同期が停止します。データはこのデバイスに残ります。"
+          },
+          "others": {
+            "title": "ほかのデバイスをサインアウトしますか？",
+            "message": "まだ一覧にないものも含め、ほかのすべてのデバイスで再度サインインが必要になります。このデバイスはサインインしたままです。デバイス上のデータは消去されません。"
+          },
+          "all": {
+            "title": "すべてサインアウトしますか？",
+            "message": "このデバイスを含むすべてのデバイスで再度サインインが必要になります。デバイス上のデータは消去されません。"
+          }
+        }
+      },
+      "twoFactor": {
+        "label": "2 要素認証",
+        "subOff": "新しいデバイスでサインインするときに、コードまたはパスキーを求めます",
+        "subOn": "オン。新しいデバイスでサインインするときに、2 段階目の認証を求めます",
+        "intro": "マスターパスワードの後、新しいデバイスでのサインイン時に 2 段階目の認証を求めます。どちらか 1 つを選択してください。もう一方は後から追加できます。",
+        "introDevices": "オンにすると、ほかのデバイスがサインアウトされます。再度サインインするには、Voltius の最新バージョンが必要です。",
+        "continue": "続行",
+        "scan": "認証アプリでこれをスキャンするか、下のキーをアプリに入力してください。",
+        "qrLabel": "認証アプリ用の QR コード",
+        "copyKey": "キーをコピー",
+        "confirmPrompt": "続いて、表示される 6 桁のコードを入力してください。",
+        "turnOn": "オンにする",
+        "codesTitle": "リカバリーコードを保存",
+        "codesBody": "認証アプリまたはパスキーを紛失した場合、各コードで 1 回ずつサインインできます。再表示はされません。",
+        "copy": "コピー",
+        "copied": "コピーしました",
+        "save": "ファイルに保存",
+        "saved": "保存しました",
+        "manageBody": "新しいデバイスでサインインするときは、マスターパスワードの後にこのいずれかを求められます。",
+        "newCodes": "新しいリカバリーコード",
+        "newCodesSub": "現在のコードは使えなくなります",
+        "turnOff": "オフにする",
+        "turnOffSub": "マスターパスワードのみでサインインします",
+        "generate": "生成",
+        "regeneratePrompt": "リカバリーコードを置き換えるには、2 番目の要素で確認してください。",
+        "disablePrompt": "2 要素認証をオフにするには、マスターパスワードを入力し、2 番目の要素で確認してください。",
+        "authenticator": "認証アプリ",
+        "authenticatorSub": "スマートフォンのアプリが表示する 6 桁のコード",
+        "authenticatorOn": "オン",
+        "authenticatorIntro": "新しいデバイスでサインインするときに、認証アプリの 6 桁のコードを求めます。",
+        "passkey": "パスキー",
+        "passkeys": "パスキー",
+        "passkeySub": "指紋、顔、またはセキュリティキー（ブラウザー経由）",
+        "passkeyIntro": "Voltius がブラウザーを開いてパスキーを作成し、完了後にここへ戻ります。",
+        "passkeyName": "名前（例：ノート PC）",
+        "passkeyCreate": "ブラウザーで続行",
+        "passkeyAdd": "パスキーを追加",
+        "passkeyAdded": "{{date}} に追加",
+        "passkeyUsed": "最終使用：{{date}}",
+        "passkeyRemove": "{{name}} を削除",
+        "remove": "削除",
+        "removeAuthenticatorPrompt": "認証アプリを削除するには、マスターパスワードを入力し、2 番目の要素で確認してください。",
+        "removePasskeyPrompt": "パスキー「{{name}}」を削除するには、マスターパスワードを入力し、2 番目の要素で確認してください。",
+        "lastFactor": "これが唯一の 2 番目の要素です。削除すると 2 要素認証がオフになり、ほかのデバイスがサインアウトされます。",
+        "codesLeft": "未使用のコード：{{count}}",
+        "back": "戻る"
+      },
+      "setMasterPassword": {
+        "label": "マスターパスワードを設定",
+        "sub": "クラウド同期なしで保管庫をローカルで保護します"
+      },
+      "lockVault": {
+        "label": "今すぐロック",
+        "sub": "上で選択した動作で Voltius をロックします"
+      },
+      "signOut": {
+        "label": "クラウドアカウントからサインアウト",
+        "sub": "キャッシュされたパスワードと同期トークンを消去します"
+      },
+      "wipeData": {
+        "label": "すべてのローカルデータを消去",
+        "sub": "すべての接続、鍵、保管庫、キーチェーンのエントリを完全に削除します"
+      },
+      "confirmWipe": {
+        "confirm": "すべて消去",
+        "desc": "<strong>すべてのローカルデータ</strong>（接続、SSH 鍵、ID、保管庫のシークレット、OS キーチェーンのエントリ）が完全に削除されます。この操作は元に戻せません。"
+      },
+      "setPassword": {
+        "desc": "マスターパスワードを選択してください。既存のデータは再暗号化されます。",
+        "newPlaceholder": "新しいマスターパスワード",
+        "confirmPlaceholder": "パスワードを確認",
+        "submit": "パスワードを設定"
+      },
+      "error": {
+        "minLength": "4 文字以上で入力してください",
+        "mismatch": "パスワードが一致しません",
+        "updateFailed": "更新に失敗しました"
+      },
+      "success": {
+        "passwordSet": "マスターパスワードを設定しました。保管庫はパスワードで保護されています。"
+      },
+      "loading": "処理中...",
+      "plan": {
+        "name": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "business": "Business"
+        },
+        "trialName": "{{plan}} トライアル",
+        "trialLeft": "{{plan}} — 残り {{daysLeft}} 日",
+        "viaSeat": "{{plan}} · {{team}} のシート経由",
+        "viaTooltip": "{{team}} 経由",
+        "throughSeat": "{{team}} のシート経由",
+        "ownLine": "あなたの {{plan}} サブスクリプション",
+        "title": "プラン",
+        "manageBilling": "請求を管理 →",
+        "subscription": {
+          "cancelled": "{{date}} にキャンセルされます。それまでは引き続きご利用いただけます。",
+          "cancelledNoPeriod": "期間の終了時にキャンセルされます。それまでは引き続きご利用いただけます。",
+          "renews": "{{date}} に更新されます。",
+          "active": "サブスクリプションは有効です。"
+        },
+        "seats": "シート",
+        "seatsUsed": "{{used}} / {{total}} 使用中",
+        "upgradeToPro": "アップグレードしてクラウド同期などを利用",
+        "upgrade": "アップグレード",
+        "upgradeToTeams": "Teams を {{days}} 日間無料で試す（クレジットカード不要）",
+        "teamsButton": "トライアルを開始",
+        "activateTrial": "Pro を 14 日間有効にする",
+        "activate": "有効にする",
+        "upgradeToTeamsPlain": "Teams にアップグレード：チーム向けの共有保管庫とロール。",
+        "viewAllPlans": "すべてのプランを見る →",
+        "everythingIn": "{{plan}} のすべての機能に加えて：",
+        "nextAdds": "{{plan}} で追加される機能：",
+        "freeForEveryone": "すべての方に無料：",
+        "feature": {
+          "privateVault": "プライベート保管庫 1 つ",
+          "localSync": "ローカルネットワーク同期",
+          "deviceFiles": "デバイス間のファイル転送",
+          "syncPlugins": "Gist、Cloudflare、S3 の同期プラグイン",
+          "cli": "コマンドライン（voltius-cli）",
+          "machinePolicy": "多数のマシンに展開するためのマシンポリシー",
+          "mdm": "管理構成（MDM）",
+          "auditLogs": "ローカル監査ログ",
+          "cloudSync": "デバイスが同時にオンラインにならなくても使えるクラウド同期",
+          "cloudBackup": "Voltius Cloud での暗号化バックアップ",
+          "crossDeviceSessions": "デバイス間セッション",
+          "unlimitedVaults": "プライベート保管庫は無制限",
+          "terminalSharing_one": "ターミナル共有：セッション 1 つ、ゲスト 1 人",
+          "terminalSharing_other": "ターミナル共有：セッション {{count}} 個、各 {{guests}} 人のゲスト",
+          "teamVaults": "チーム保管庫の共有と招待",
+          "builtInRoles": "組み込みロール",
+          "teamAuditLogs": "チーム監査ログ",
+          "granularPermissions": "カスタムロール、メンバー別・オブジェクト別の権限、「別ユーザーとして表示」でのプレビュー",
+          "teamPolicy": "チームポリシー：すべてのメンバーの設定をロック",
+          "enrolment": "多数のデバイスに展開するためのデバイス登録トークン",
+          "commercialLicense": "セルフホスト向け商用ライセンス",
+          "prioritySupport": "優先サポート"
+        }
+      },
+      "buySeats": {
+        "title": "利用可能なシートがありません",
+        "seatsUsed": "{{used}} / {{total}} シート使用中",
+        "inviting": "招待中",
+        "additionalSeats": "追加シート",
+        "seatsTotal": "合計 {{from}} → {{to}}",
+        "priceRow_one": "{{count}} シート × ${{price}}/月",
+        "priceRow_other": "{{count}} シート × ${{price}}/月",
+        "totalPerMonth": "${{amount}}/月",
+        "proratedNote": "現在の請求期間分の日割り料金がただちに請求されます。",
+        "processing": "処理中…",
+        "buyAndInvite_one": "{{count}} シートを購入して招待",
+        "buyAndInvite_other": "{{count}} シートを購入して招待",
+        "errorNotConnected": "サーバーに接続されていません",
+        "errorNoSubscription": "有効なサブスクリプションが見つかりません",
+        "errorUpdateSeats": "シートの更新に失敗しました：{{status}}"
+      }
+    },
+    "diagnostics": {
+      "intro": "Voltius で問題が発生しましたか？ レポートを作成して開発者に送信してください。再現しにくいバグの特定に役立ちます。",
+      "troubleshootingTitle": "トラブルシューティング",
+      "verboseLabel": "詳細ログ（このセッション）",
+      "verboseSub": "問題の診断に役立つよう、追加の詳細を記録します。Voltius を再起動すると通常に戻ります。",
+      "verboseHint": "詳細ログがオンです。問題を記録するには：\n1. 今すぐ問題を再現します\n2. ここに戻ってバグレポートを作成します",
+      "reportTitle": "バグレポート",
+      "createButton": "バグレポートを作成",
+      "creatingButton": "ログを収集中…",
+      "createdButton": "レポートを保存しました",
+      "reportSub": "アプリのログとシステム情報が含まれます。パスワード、鍵、ターミナルの内容は含まれません。",
+      "whatsIncluded": "含まれる内容",
+      "includedBody": "含まれるもの：\n• アプリのログ（Voltius の動作。機密性のある値は除去されます）\n• アプリのバージョン、オペレーティングシステム、有効なプラグイン\n含まれないもの：\n• パスワード、保管庫の内容、秘密鍵\n• ターミナルの出力や入力した内容\nレポートはお使いのコンピューターに保存されます。自動的には何も送信されません。共有先はご自身で選択してください。",
+      "toastSaved": "レポートを保存しました — {{name}}",
+      "toastError": "レポートを作成できませんでした：{{reason}}",
+      "toastGenericError": "問題が発生しました。"
+    },
+    "integrations": {
+      "mcp": {
+        "title": "MCP",
+        "desktopOnly": "デスクトップのみ：MCP クライアントは、お使いのコンピューター上のローカルソケット経由で Voltius に接続します。",
+        "sub": "ローカルの MCP クライアント（Claude Code など）が、非公開ソケットを通じて次の操作を行えるようにします：保管庫内のすべてのホストとこのコンピューターでのコマンド実行、ファイルの読み取り・書き込み・削除、保存済みの接続・鍵・ID の作成・変更・削除、保存済みのスニペットのそれらのホストでの実行、SSH ホスト鍵の承認、入力したコマンドの読み取り、ファイル転送の確認・キャンセル・再試行、保存済みホストへの到達可否の確認、ターミナルタブとペインの分割の並べ替え、チームのメンバーと招待の管理、ターミナルセッションのチームとの共有や操作の引き継ぎ、このアプリのすべての設定の読み取りと変更、サブスクリプションの読み取り。承認は Voltius ではなくそのクライアント側で行われます。既定ではオフです。プラグインのインストール・更新・削除や、保存済みオブジェクトのエクスポート・インポートも行えます。",
+        "running": "実行中",
+        "quickSetup": {
+          "title": "クイックセットアップ",
+          "help": "このコンピューター上で検出されたすべての AI エージェントを、ほかの設定には触れずに構成します。Node.js が必要です。"
+        },
+        "manualSetup": {
+          "toggleLabel": "手動セットアップ",
+          "toggleSub": "Node.js がインストールされていない、またはお使いのクライアントが上記のコマンドに対応していませんか？ 下記の手順で手動設定できます。"
+        },
+        "setup": {
+          "title": "クライアントのセットアップ",
+          "clientLabel": "MCP クライアント",
+          "clients": {
+            "claudeCode": "Claude Code",
+            "mcpServers": "Claude Desktop / Cursor / Cline / Windsurf",
+            "vscode": "VS Code / GitHub Copilot",
+            "opencode": "OpenCode"
+          },
+          "help": {
+            "claudeCode": "Voltius を Claude Code に登録するため、これを 1 回実行してください。クライアントが接続するには、上でサーバーを有効にしておく必要があります。",
+            "mcpServers": "このブロックを claude_desktop_config.json（Claude Desktop）または .cursor/mcp.json（Cursor、Cline、Windsurf）に追加してください。クライアントが接続するには、上でサーバーを有効にしておく必要があります。",
+            "vscode": "このブロックを .vscode/mcp.json に追加してください。VS Code は \"mcpServers\" ではなく \"servers\" を使用します。Cursor 形式のブロックをここに貼り付けても、何も読み込まれず、エラーも表示されません。",
+            "opencode": "このブロックを opencode.json（プロジェクト）または ~/.config/opencode/opencode.json（グローバル）に追加してください。"
+          },
+          "exePathLabel": "実行ファイルのパス",
+          "socketLabel": "ソケットのパス",
+          "copied": "コピーしました"
+        },
+        "plugins": {
+          "title": "クライアントに公開するプラグインのツール",
+          "sub": "インストール済みのプラグインは、独自のコマンドを MCP サーバーに追加できます。アンインストールせずにツール一覧から外すには、オフにしてください。",
+          "empty": "ツールを公開しているインストール済みプラグインはありません。",
+          "count_one": "{{count}} 個のツール",
+          "count_other": "{{count}} 個のツール"
+        }
+      },
+      "passwordManagers": {
+        "title": "パスワードマネージャー",
+        "hint": "インポートしたエントリは、起動時と 6 時間ごとに、CLI のロックが解除されている場合にのみパスワードマネージャーと比較されます。ご自身が選択しない限り、何も取り込まれません。",
+        "linked": "リンク済み：{{count}}",
+        "noLinks": "リンクされたエントリはありません",
+        "lastChecked": "{{when}} に確認",
+        "never": "未確認",
+        "checkNow": "今すぐ確認",
+        "unlink": "リンクを解除",
+        "unlinkConfirm": "{{manager}} への {{count}} 件のリンクを解除しますか？ インポートしたオブジェクトは残りますが、その変更は通知されなくなります。",
+        "noChanges": "{{manager}} に変更はありません。",
+        "desktopOnly": "デスクトップのみ：変更の確認はパスワードマネージャーの CLI（op、bw、pass-cli）を実行しますが、スマートフォンにはありません。",
+        "state": {
+          "unlocked": "ロック解除済み",
+          "locked": "ロック中",
+          "signedOut": "サインインしていません",
+          "missing": "CLI が見つかりません"
+        },
+        "changes": {
+          "title": "パスワードマネージャーでの変更",
+          "toast": "パスワードマネージャーでインポート済みのエントリが変更されました：{{count}}",
+          "review": "確認",
+          "apply": "適用",
+          "later": "後で",
+          "applyFailed": "{{count}} 件のエントリを取り込めませんでした。一覧に残ります。",
+          "removed": "{{manager}} から削除されました。リンクを解除しますか？ Voltius 側のコピーは残ります。",
+          "conflict": "Voltius でも変更されています",
+          "fields": {
+            "username": "ユーザー名",
+            "password": "パスワード",
+            "totp": "TOTP シークレット",
+            "privateKey": "秘密鍵",
+            "publicKey": "公開鍵",
+            "host": "ホスト",
+            "port": "ポート"
+          }
+        }
+      }
+    },
+    "mcp": {
+      "consequence": {
+        "autoUpdate": "自動アップデートのダウンロードをオフにするため、セキュリティ修正が自動的に届かなくなります。",
+        "pluginInstallReview": "プラグインのインストール前に表示される同意画面をオフにします。機密性の高い権限を要求するプラグインでは、引き続き表示されます。",
+        "sessionTimeout": "自動ロックをオフにするか、時間を長くします。",
+        "lockAction": "ロックを、保管庫の鍵をメモリに保持したままの画面ロックに切り替えます。",
+        "systemAuthUnlock": "デバイスのログインで Voltius のロックを解除できるようにし、ロック中も保管庫の鍵をシステムキーチェーンに保持します。"
+      }
+    },
+    "about": {
+      "versionTitle": "バージョン",
+      "loading": "読み込み中…",
+      "updatesTitle": "アップデート",
+      "checkForUpdate": "アップデートを確認",
+      "restartToUpdate": "再起動してアップデート · v{{version}}",
+      "downloadUpdate": "アップデートをダウンロード · v{{version}}",
+      "status": {
+        "idle": "未確認",
+        "checking": "アップデートを確認中…",
+        "upToDate": "最新の状態です",
+        "downloading": "v{{version}} をダウンロード中 — {{progress}}%",
+        "ready": "v{{version}} のインストール準備ができました",
+        "available": "v{{version}} が利用可能です"
+      },
+      "autoDownload": {
+        "title": "アップデートを自動ダウンロード",
+        "desc": "新しいバージョンをバックグラウンドでダウンロードします。確認はこの設定に関係なく行われます。"
+      },
+      "whatsNew": {
+        "title": "アップデート後に新機能を表示",
+        "desc": "新しいリリースで変更履歴を自動的に開きます"
+      },
+      "linksTitle": "リンク",
+      "links": {
+        "github": "GitHub",
+        "documentation": "ドキュメント",
+        "x": "X",
+        "kofi": "Ko-Fi",
+        "contact": "お問い合わせ"
+      },
+      "reportBug": "バグを報告"
+    },
+    "sync": {
+      "voltiusCloud": "Voltius Cloud",
+      "local": {
+        "pairSub": "アカウントなしで、ネットワーク上のほかのデバイスと同期します。",
+        "title": "ローカル同期",
+        "pauseSub": "再開するまで、近くのほかのデバイスとの同期を停止します。",
+        "footer": "個人用の保管庫は、同じネットワーク上、または Tailscale などの VPN 経由で、両方がオンラインの間にデバイス間で直接同期されます。無料で、間にサーバーは入りません。チーム保管庫は対象外です。"
+      },
+      "active": {
+        "title": "クラウド同期は有効です",
+        "syncing": "同期中…",
+        "error": "エラー：{{error}}",
+        "lastSync": "最終同期：{{time}}",
+        "offline": "サーバーに接続できません",
+        "offlineDetail": "サーバーに接続できません：{{error}}",
+        "idle": "まだ同期されていません",
+        "paused": "このデバイスでは一時停止中",
+        "syncNow": "今すぐ同期"
+      },
+      "pause": {
+        "label": "このデバイスでクラウド同期を一時停止",
+        "sub": "サーバーとのバックグラウンド同期を停止します。再開するまで、チーム保管庫は更新されず、起動時にも読み込まれません。「今すぐ同期」では自分のデータのみが同期されます。"
+      },
+      "requiresPro": {
+        "title": "クラウド同期",
+        "sub": "Pro サブスクリプションが必要です",
+        "upgrade": "アップグレード"
+      },
+      "notConnected": {
+        "title": "サインインしていません",
+        "sub": "Voltius Cloud は、デバイスが同時にオンラインでなくても同期を保ち、暗号化バックアップも作成します。無料アカウントでは、デバイスが自動的にペアリングされます。",
+        "signIn": "サインイン"
+      },
+      "providersTitle": "同期プラグイン",
+      "prefsTitle": "同期の設定",
+      "prefsFooter": "無効にした種類は、このデバイスの外に出ることはありません。個々のオブジェクトも、編集パネルから除外できます。",
+      "quickToggleLabel": "{{label}} を同期",
+      "objectType": {
+        "connection": {
+          "label": "ホスト",
+          "sub": "SSH 接続"
+        },
+        "identity": {
+          "label": "ID",
+          "sub": "ユーザー名と認証情報"
+        },
+        "key": {
+          "label": "SSH 鍵",
+          "sub": "キーチェーンに保存された鍵ペア"
+        },
+        "folder": {
+          "label": "フォルダー",
+          "sub": "オブジェクトを整理するためのフォルダー構造"
+        },
+        "snippet": {
+          "label": "スニペット",
+          "sub": "保存済みのコマンドとスクリプト"
+        },
+        "port-forwarding-rule": {
+          "label": "ポートフォワーディング",
+          "sub": "保存済みのトンネルルール"
+        },
+        "plugin": {
+          "label": "プラグイン",
+          "sub": "インストール済みのプラグイン"
+        }
+      },
+      "settingsTitle": "設定",
+      "settingsFooter": "オフにしたものはこのデバイスに残り、暗号化されていても外部へ送信されることはありません。同期を再びオンにすると、このデバイスの値がアップロードされます。",
+      "settingDomain": {
+        "themes": { "label": "テーマ", "sub": "有効なテーマとカスタムテーマ" },
+        "uiPreferences": { "label": "インターフェース", "sub": "スケール、レイアウト、並べ替え順" },
+        "shortcuts": { "label": "ショートカット", "sub": "キーボードの上書き設定" },
+        "appSettings": { "label": "アプリ設定", "sub": "ターミナル、SFTP、プラグイン、言語" },
+        "recentPeople": { "label": "最近の相手", "sub": "最近招待した人" },
+        "sftpPairs": { "label": "SFTP ペア", "sub": "保存済みのホストとフォルダーのペア" }
+      },
+      "settingKey": {
+        "preferredShell": "既定のシェル",
+        "pluginOverrides": "有効なプラグイン",
+        "themeLocation": "日の出 / 日の入りの場所"
+      },
+      "keyButton": {
+        "hold": "この設定をこのデバイスにのみ保持",
+        "resume": "同期されていません — クリックしてこの設定を再び同期",
+        "deviceDefault": "同期されていません：このデバイス固有の設定です。クリックすると同期します。",
+        "domainOff": "このグループ全体で同期がオフです"
+      },
+      "heldBack": {
+        "summary": "このデバイスに保持：{{count}}",
+        "deviceDefault": "デバイスの既定",
+        "yourChoice": "ユーザーの選択",
+        "resume": "同期を再開"
+      },
+      "devices": {
+        "title": "クラウド上のコピー",
+        "footer": "各デバイスが、それぞれ暗号化したコピーをアップロードします。この一覧では、このデバイスが各デバイスの最新のコピーを読み取れたかどうかを示します。",
+        "empty": "同期済みのほかのデバイスはまだありません。",
+        "unnamed": "デバイス {{id}}",
+        "state": {
+          "synced": "同期済み",
+          "pending": "次の同期を待機中",
+          "unavailable": "ダウンロードできませんでした",
+          "unavailableStatus": "ダウンロードできませんでした（HTTP {{status}}）",
+          "undecryptable": "復号できません：このデバイスにはない鍵で暗号化されています",
+          "unreadable": "コピーが破損しており、読み取れません"
+        },
+        "hint": {
+          "unavailable": "通常は一時的なものです。Voltius は次回の同期時に再試行します。",
+          "undecryptable": "そのデバイスは、古い保管庫の鍵をまだ使用している可能性があります。そのデバイスで Voltius を開いて新しいコピーをアップロードするか、使用していない場合はここで削除してください。",
+          "unreadable": "そのデバイスで Voltius を開いて新しいコピーをアップロードするか、使用していない場合はここで削除してください。"
+        },
+        "changed": "{{time}} に変更",
+        "lastSynced": "最終読み取り：{{time}}",
+        "neverSynced": "未読み取り",
+        "retry": "再試行",
+        "retryNone": "再試行するものはありません",
+        "remove": "削除",
+        "removeTitle": "{{name}} をクラウド同期から削除しますか？",
+        "removeBody": "暗号化されたコピーはサーバーから削除されます。このデバイスがすでに同期した内容は残ります。そのデバイスをまだ使用している場合は、次回の同期時に新しいコピーがアップロードされます。",
+        "removeFailed": "デバイスを削除できませんでした：{{error}}"
+      }
+    },
+    "vaults": {
+      "general": {
+        "renameFailedToast": "この保管庫の名前を変更できませんでした。{{reason}}",
+        "vaultNameLabel": "保管庫名",
+        "save": "保存",
+        "makePrivate": {
+          "title": "プライベートにする",
+          "confirmAll": "すべてのメンバーを削除してプライベートにしますか？",
+          "confirm_one": "{{count}} 人のメンバーを削除してプライベートにしますか？",
+          "confirm_other": "{{count}} 人のメンバーを削除してプライベートにしますか？",
+          "converting": "変換中…",
+          "confirmBtn": "確認",
+          "copyFailedToast": "チームからすべてをコピーできませんでした。何も削除されておらず、これは引き続きチーム保管庫です。",
+          "removeMembersFailedToast": "メンバーを削除できませんでした。これは引き続きチーム保管庫です。{{reason}}",
+          "failedToast": "この保管庫をプライベートにできませんでした — {{reason}}"
+        },
+        "deleteVault": {
+          "title": "保管庫を削除",
+          "confirmDesc": "この保管庫と {{count}} 件のアイテムを完全に削除します。この操作は元に戻せません。",
+          "confirmDescTeam": "この保管庫と {{count}} 件のアイテムを、すべてのメンバーについて完全に削除します。この操作は元に戻せません。",
+          "confirmBtn": "削除を確定",
+          "deleting": "削除中…",
+          "failedToast": "この保管庫の削除を完了できませんでした。保管庫は残っていますが、一部のアイテムはすでに削除されている可能性があります。{{reason}}",
+          "teamFailedToast": "この保管庫を削除できませんでした。何も削除されていません。{{reason}}"
+        },
+        "madePrivateToast_one": "保管庫はプライベートになりました。{{count}} 人のメンバーがアクセスできなくなりました。",
+        "madePrivateToast_other": "保管庫はプライベートになりました。{{count}} 人のメンバーがアクセスできなくなりました。",
+        "madePrivateToastEmpty": "保管庫はプライベートになりました。"
+      },
+      "rolesPanel": {
+        "permGroup": {
+          "administration": "管理",
+          "dataAccess": "データアクセス",
+          "connectionManagement": "接続管理",
+          "teamAdministration": "チーム管理",
+          "terminalSessions": "ターミナルセッション"
+        },
+        "perm": {
+          "VIEW": "オブジェクトを表示する",
+          "ADMINISTRATOR": "あらゆるオブジェクトに対するすべての権限（ルールに関係なく）",
+          "VIEW_SECRETS": "パスワードと秘密鍵を平文で表示する",
+          "COPY_SECRETS": "パスワードと鍵をクリップボードにコピーする",
+          "CONNECT": "SSH 接続を開始する",
+          "EDIT_CONNECTIONS": "接続の作成、変更、削除",
+          "EDIT_IDENTITIES": "SSH ID の作成、変更、削除",
+          "EDIT_KEYS": "SSH 鍵の作成、変更、削除",
+          "EDIT_SNIPPETS": "コマンドスニペットの作成、変更、削除",
+          "EDIT_FOLDERS": "フォルダー構造の管理",
+          "VIEW_AUDIT_LOG": "アクティビティ監査ログの閲覧",
+          "INVITE_MEMBERS": "保管庫に新しいメンバーを招待する",
+          "MANAGE_MEMBERS": "ロールの割り当てとメンバーの削除",
+          "CREATE_CUSTOM_ROLES": "廃止された権限 — 互換性のために残されています",
+          "MANAGE_ROLES": "ロールの作成、編集、削除",
+          "MANAGE_VAULT": "保管庫の名前変更と保管庫設定の管理",
+          "START_TERMINAL_SESSION": "マルチプレイヤーターミナルセッションを開始する",
+          "JOIN_TERMINAL_SESSION": "既存のターミナルセッションに参加する",
+          "VIEW_TERMINAL_SESSIONS": "アクティブなターミナルセッションを表示する"
+        },
+        "builtinBadge": "組み込み",
+        "dragToReorder": "ドラッグして並べ替え",
+        "deleteRoleTitle": "ロールを削除",
+        "clickToConfirm": "もう一度クリックして確定",
+        "failedToDelete": "削除に失敗しました",
+        "editRole": "ロールを編集",
+        "newRole": "新しいカスタムロール",
+        "roleName": "ロール名",
+        "roleNamePlaceholder": "例：読み取り専用、デプロイ、DevOps…",
+        "colorLabel": "色",
+        "clearColor": "クリア",
+        "preview": "プレビュー",
+        "permissionsLabel": "権限",
+        "objectOverrideNote": "ホスト、鍵、ID、スニペット、フォルダーは、これらの設定を個別に上書きできます。",
+        "saveChanges": "変更を保存",
+        "createRole": "ロールを作成",
+        "errorNameRequired": "名前は必須です",
+        "errorFailedToSave": "ロールの保存に失敗しました",
+        "builtinRoles": "組み込みロール",
+        "customRoles": "カスタムロール",
+        "newRoleBtn": "新しいロール",
+        "noCustomRolesCanEdit": "カスタムロールはまだありません。特定の権限を割り当てるには、作成してください。",
+        "noCustomRoles": "このチームにはカスタムロールが定義されていません。"
+      }
+    },
+    "plugins": {
+      "categoryLabel": "プラグイン",
+      "sync": {
+        "installedOne": "{{device}} から {{plugin}} をインストールしました",
+        "installedOneUnknown": "ほかのデバイスから {{plugin}} をインストールしました",
+        "installedMany": "ほかのデバイスから {{count}} 個のプラグインをインストールしました",
+        "removedOne": "{{plugin}} を削除しました（{{device}} で削除）",
+        "removedOneUnknown": "{{plugin}} を削除しました（ほかのデバイスで削除）",
+        "removedMany": "{{count}} 個のプラグインを削除しました（ほかのデバイスで削除）",
+        "notHere": "このデバイスにはありません",
+        "keepHere": "このデバイスに保持",
+        "blocked": {
+          "localSource": "ファイルまたは URL からインストールされたため、ほかのデバイスは取得できません",
+          "managed": "組織によって管理されています",
+          "typeOff": "プラグインの同期は、同期設定でオフになっています",
+          "noChannel": "プラグインを同期するには、同期をオンにするか、ローカル同期グループに参加してください"
+        }
+      },
+      "tabs": {
+        "installed": "インストール済み（{{count}}）",
+        "browse": "参照",
+        "updateCount_one": "• {{count}} 件のアップデート",
+        "updateCount_other": "• {{count}} 件のアップデート"
+      },
+      "installed": {
+        "filterPlaceholder": "プラグインを絞り込み…",
+        "scanTitle": "ローカルのプラグインをスキャン",
+        "pluginSettingsTitle": "{{name}} の設定",
+        "noConfig": "設定できる項目はありません。",
+        "bundledBadge": "同梱",
+        "settingsTitle": "プラグインの設定",
+        "reloadTitle": "プラグインを再読み込み",
+        "uninstallTitle": "プラグインをアンインストール",
+        "noMatch": "検索に一致するプラグインはありません。",
+        "noneInstalled": "インストール済みのプラグインはありません。",
+        "sourceLocal": "ローカル",
+        "sourceUrl": "URL",
+        "sourceInstalled": "インストール済み",
+        "sourceOrganization": "組織",
+        "unverified": "未検証",
+        "update": "アップデート",
+        "updating": "アップデート中…",
+        "updateTitle": "v{{version}} にアップデート",
+        "confirmUninstallSeeded": {
+          "title": "{{name}} をアンインストールしますか？",
+          "message": "{{name}} は組み込みのプラグインです。アンインストールすると一覧から削除されますが、「参照」タブからいつでも再インストールできます。",
+          "confirm": "アンインストール"
+        }
+      },
+      "browse": {
+        "searchPlaceholder": "プラグインを検索…",
+        "refreshTitle": "カタログを更新",
+        "manageSourcesTitle": "ソースを管理",
+        "sourcesHeader": "プラグインのソース",
+        "addSource": "ソースを追加",
+        "addSourcePlaceholder": "https://example.com/plugins.json",
+        "add": "追加",
+        "installedBadge": "インストール済み",
+        "installsOff": "組織によってプラグインのインストールが無効にされています。",
+        "byAuthor": "作者：{{author}} · v{{version}}",
+        "noCatalog": "カタログにプラグインがありません。",
+        "noResults": "結果がありません。",
+        "removing": "削除中…",
+        "uninstall": "アンインストール",
+        "installing": "インストール中…",
+        "install": "インストール",
+        "updateBadge": "アップデートあり",
+        "requiresVersion": "v{{version}} 以降が必要です"
+      },
+      "installFromFile": {
+        "button": "ファイルからインストール",
+        "title": "manifest.json と index.js を含む .zip からプラグインをインストールします",
+        "localNote": "このプラグインは、このデバイス上のファイルから取得されたものです。どのマーケットプレイスでも確認されておらず、同期でほかのデバイスにインストールされることもありません。",
+        "replaces": "インストール済みの {{name}}（v{{version}}）を置き換えます。"
+      },
+      "install": {
+        "integrityFailed": "プラグインのバンドルが整合性チェックに失敗したため、インストールをブロックしました。",
+        "alreadyInstalling": "このプラグインはすでにインストール中です。設定 › プラグインをご確認ください。",
+        "failed": "プラグインのインストールに失敗しました。",
+        "versionUnsupported": "このプラグインにはアプリのバージョン {{version}} 以降が必要です。",
+        "bundle": {
+          "unreadable": "このファイルはプラグインのバンドルではありません。manifest.json と index.js をルートに含む .zip を使用してください。（{{reason}}）",
+          "badManifest": "プラグインの manifest.json が無効です：{{reason}}",
+          "badId": "プラグイン ID「{{id}}」は使用できません。英小文字、数字、ドット、ハイフン、アンダースコアを使用し、先頭は英字または数字にしてください。"
+        }
+      },
+      "deepLinkInstall": {
+        "title": "このプラグインをインストールしますか？",
+        "body": "このリンクはプラグインをインストールします。プラグインは、下に示す権限で Voltius 内でコードを実行します。",
+        "summary": "{{name}} {{version}}（作者：{{author}}）",
+        "source": "{{source}} のカタログから。",
+        "action": "インストール",
+        "failed": "このリンクは、Voltius がインストールできるプラグインを指していません"
+      },
+      "permissionModal": {
+        "installTitle": "{{name}} をインストールしますか？",
+        "installBody": "このプラグインは、アプリの完全な権限で実行されます。次の権限を要求しています：",
+        "updateTitle": "{{name}} をアップデートしますか？",
+        "updateBody": "このアップデートは新しい権限を要求しています。続行する前に内容をご確認ください：",
+        "newPermissions": "新しい権限",
+        "noPermissions": "このプラグインは特別な権限を要求していません。",
+        "installConfirm": "インストール",
+        "updateConfirm": "アップデート",
+        "permissions": {
+          "readOnlyHeading": "読み取り専用アクセス",
+          "readOnlyWarning": "プラグインはこれを参照できますが、これを使って何かを変更・削除することはできません。",
+          "dangerHeading": "強力な権限",
+          "dangerWarning": "これらの権限は、プラグインに広範なアクセスを与えます。信頼できるプラグインにのみ許可してください。",
+          "terminalRead": { "label": "ターミナル出力の読み取り", "description": "ターミナルセッションに表示されている出力とスクロールバックを読み取ります。" },
+          "terminalStream": { "label": "ターミナル出力のライブ監視", "description": "ターミナルセッションに出力されるすべての内容を、リアルタイムで継続的に監視します。" },
+          "terminalWrite": { "label": "ターミナルへの入力", "description": "ご自身で入力するのと同じように、ターミナルセッションに入力を送信し、コマンドを実行します。" },
+          "keychainRead": { "label": "自身が保存したシークレットの読み取り", "description": "このプラグインが以前にデバイスのキーチェーンに保存したシークレットを読み取ります。" },
+          "keychainWrite": { "label": "デバイスへのシークレットの保存", "description": "シークレットをデバイスの OS キーチェーンに保存します。" },
+          "metricsRead": { "label": "システムメトリクスの読み取り", "description": "接続中のホストから CPU、メモリ、ディスク、ネットワークの統計情報を読み取ります。" },
+          "dockerRead": { "label": "Docker 情報の読み取り", "description": "コンテナー、イメージ、ボリューム、ネットワーク、スタックを一覧表示し、コンテナーのログを読み取ります。ログにパスワードやトークンが含まれている場合があります。" },
+          "processesRead": { "label": "プロセス情報の読み取り", "description": "接続中のホストで実行中のプロセスを一覧表示します。" },
+          "processesManage": { "label": "プロセスの管理", "description": "接続中のホストで実行中のプロセスを一覧表示し、終了します。" },
+          "dockerManage": { "label": "Docker の管理", "description": "コンテナー、イメージ、ボリューム、ネットワーク、スタックを一覧表示、起動、停止、削除します。データが完全に失われる可能性があります。" },
+          "portsForward": { "label": "このコンピューターへのポートフォワード", "description": "接続中のホストから、このコンピューターのローカルポートへの SSH トンネルを開き、生成されたアドレスをブラウザーで開くかクリップボードにコピーします。" },
+          "proxmoxRead": { "label": "Proxmox 情報の読み取り", "description": "LXC コンテナーとそのスナップショットを一覧表示します。" },
+          "proxmoxManage": { "label": "Proxmox の管理", "description": "LXC コンテナーを一覧表示して制御します。スナップショットの作成、削除、ロールバックも含まれます。データが完全に失われる可能性があります。" },
+          "sftpRead": { "label": "ファイルの読み取り", "description": "保存済みの SSH/FTP ホストとこのコンピューター上のファイルを参照し、読み取ります。" },
+          "sftpWrite": { "label": "ファイルの書き込みと移動", "description": "保存済みの SSH/FTP ホストとこのコンピューター上のファイルの作成、名前変更、上書き、削除を行い、それらの間でファイルをコピーします。データが完全に失われる可能性があります。" },
+          "hostExec": { "label": "ホストで任意のコマンドを実行", "description": "開いている任意のホストとこのコンピューターで、ご自身として任意のコマンドを実行し、その出力を読み取ります。これは完全なシェルアクセスであり、シークレットの読み取り、設定の変更、データの完全な破壊が可能です。" },
+          "audit": { "label": "監査イベントの記録", "description": "実行した内容を示すエントリを監査ログに追加します。チーム保管庫のホストの場合、これらのエントリはそのチームのサーバーにも送信されます。" },
+          "auditRead": { "label": "アクティビティログの読み取り", "description": "このデバイスのアクティビティログを読み取ります。どのホストに到達したか、どのファイルが操作されたか、ほかのプラグインが何をしたかも含まれます。チームが指定されている場合は、そのチームのサーバー側ログ（全メンバーのアクティビティ）も読み取ります。" },
+          "mcpContribute": { "label": "外部 AI エージェントへのツールの公開", "description": "このプラグインが独自のコマンドを Voltius MCP サーバーに追加できるようにします。接続中の外部 AI エージェントは、このプラグイン自身の権限でそれらを実行できます。" },
+          "vaultsRead": { "label": "保管庫の表示", "description": "チーム保管庫を含む保管庫の名前と、その構成を表示します。" },
+          "vaultsWrite": { "label": "保管庫の作成と削除", "description": "保管庫の作成、名前変更、削除を行います。保管庫を削除すると、その中に整理されているすべてが削除される場合があります。" },
+          "foldersRead": { "label": "フォルダーの表示", "description": "ホスト、鍵、ポートフォワード、スニペットを整理しているフォルダーを表示します。" },
+          "foldersWrite": { "label": "フォルダーの作成と削除", "description": "フォルダーの作成、名前変更、削除を行います。フォルダーを削除すると、その中に整理されているすべてが削除される場合があります。" },
+          "sessionsRead": { "label": "セッションの表示", "description": "開いているターミナルセッションと、その変化を表示します。" },
+          "sessionsWrite": { "label": "セッションの開閉", "description": "新しいターミナルセッションを開き、既存のセッションを閉じます。" },
+          "connectionsRead": { "label": "接続の読み取り", "description": "保存済みの接続とその詳細を読み取ります。" },
+          "connectionsWrite": { "label": "接続の管理", "description": "保存済みの接続を作成、編集、削除します。" },
+          "keysRead": { "label": "SSH 鍵の読み取り", "description": "保存済みの SSH 鍵を一覧表示し、SSH 経由で保存済みホストの authorized_keys に追記します。" },
+          "keysWrite": { "label": "SSH 鍵の管理", "description": "ユーザーに代わって SSH 鍵を作成、削除します。" },
+          "identitiesRead": { "label": "ID の読み取り", "description": "保存済みの ID を一覧表示します。" },
+          "identitiesWrite": { "label": "ID の管理", "description": "ユーザーに代わって ID を作成、削除します。" },
+          "snippetsRead": { "label": "スニペットの読み取り", "description": "保存済みのスニペットと、実行するコマンドを一覧表示します。" },
+          "snippetsWrite": { "label": "スニペットの管理", "description": "保存済みのスニペットを作成、編集、移動、削除します。" },
+          "snippetsRun": { "label": "ホストでのスニペットの実行", "description": "保存済みのスニペットをホストに対して実行します。必要に応じてホストに接続します。コマンドは、ご自身で実行した場合とまったく同じ、ご自身のアクセス権で実行されます。" },
+          "portForwardingRead": { "label": "ポートフォワードの読み取り", "description": "保存済みのポートフォワーディングルールと、現在開いているトンネルを一覧表示します。" },
+          "portForwardingWrite": { "label": "ポートフォワードの管理", "description": "保存済みのポートフォワーディングルールを作成、編集、移動、削除します。" },
+          "knownHostsRead": { "label": "既知のホストの読み取り", "description": "信頼済みの SSH ホスト鍵を、フィンガープリントとともに一覧表示します。" },
+          "knownHostsWrite": { "label": "ホスト鍵の信頼と削除", "description": "SSH ホスト鍵を承認するか、信頼済みの鍵を削除します。鍵を信頼すると、そのホストへの接続は確認なしで受け入れられます。" },
+          "historyRead": { "label": "コマンド履歴の読み取り", "description": "ターミナルで入力したコマンドを検索します。平文で入力したパスワードやトークンが含まれている場合があります。" },
+          "transfersRead": { "label": "ファイル転送の表示", "description": "実行中のファイル転送を、ファイル名、進行状況、エラーを含めて表示します。" },
+          "transfersWrite": { "label": "転送のキャンセルと再試行", "description": "実行中のファイル転送をキャンセルするか、失敗した転送を再開します。ご自身が開始した転送も対象です。" },
+          "healthRead": { "label": "ホストの到達性の表示", "description": "保存済みのホストのうち、到達性チェックに最後に応答したものと、その応答速度を表示します。" },
+          "vaultRead": { "label": "保管庫の読み取り", "description": "保管庫に保存されているデータを読み取ります。" },
+          "vaultWrite": { "label": "保管庫への書き込み", "description": "保管庫内のデータを保存、変更します。" },
+          "syncRead": { "label": "同期データの読み取り", "description": "デバイス間で同期されたこのプラグイン自身のデータを読み取り、ご自身の設定同期の状態を表示します。" },
+          "syncWrite": { "label": "同期データの書き込み", "description": "デバイス間で同期されるデータを保存、変更します。" },
+          "panesRead": { "label": "ターミナルのレイアウトの読み取り", "description": "開いているタブとペインの分割、およびそれぞれのセッションを表示します。" },
+          "panesWrite": { "label": "ターミナルペインの配置", "description": "ターミナルペインを分割、移動、切り離し、フォーカスします。セッションは開いたままで、何も閉じられません。" },
+          "teamRead": { "label": "チームの読み取り", "description": "チーム、所属メンバー、そのロール、およびチーム保管庫の鍵を保持しているメンバーを表示します。" },
+          "teamWrite": { "label": "チームメンバーの管理", "description": "チームに人を招待し、メンバーを削除し、ロールを変更します。" },
+          "sharingRead": { "label": "共有ターミナルの読み取り", "description": "共有されているターミナルセッション、閲覧中の人、操作権を持つ人を表示します。" },
+          "sharingWrite": { "label": "ライブターミナルの共有", "description": "ライブのターミナルセッションをチームのメンバーにストリーミングし、共有を停止し、操作権を求めた参加者に引き渡します。" },
+          "settingsRead": { "label": "アプリ設定の読み取り", "description": "このアプリのすべての設定とその現在値を表示します。" },
+          "settingsWrite": { "label": "アプリ設定の変更", "description": "保護機能をオフにするものも含め、このアプリのあらゆる設定を変更します。" },
+          "accountRead": { "label": "サブスクリプションの読み取り", "description": "プラン、トライアルの状態、シート、請求の状態を表示します。" },
+          "pluginsManage": { "label": "プラグインの管理", "description": "プラグインのインストール、アップデート、削除、有効化、無効化を行い、マーケットプレイスのソースを追加します。インストールされたプラグインは、宣言した権限で Voltius 内でコードを実行します。" },
+          "importExportRead": { "label": "データのエクスポート", "description": "接続、ID、SSH 鍵、スニペット、ポートフォワーディングルールをエクスポートします。パスワードや秘密鍵を含むバンドルは、暗号化してのみエクスポートできます。" },
+          "importExportWrite": { "label": "データのインポート", "description": "接続、ID、SSH 鍵、スニペット、ポートフォワーディングルールを保管庫にインポートします。既存のアイテムが上書きされることはありません。" },
+          "databaseRead": { "label": "開いているデータベースの表示", "description": "開いているデータベースタブを一覧表示し、そのスキーマ（テーブル、ビュー、列の型）を読み取ります。テーブルのデータは読み取りません。" },
+          "databaseQuery": { "label": "データベースへのクエリ", "description": "開いているデータベースタブで読み取り専用の SQL を実行し、返された行を読み取りまたはエクスポートし、実行用にタブのエディターへ SQL を入力し、実行中のクエリをキャンセルします。データを変更する文は拒否されます。" },
+          "storage": { "label": "プラグインデータの保存", "description": "このプラグイン自身の設定とデータをデバイスに保存します。" },
+          "http": { "label": "ネットワークへのアクセス", "description": "外部サービスへネットワークリクエストを送信します。" },
+          "cryptoDerive": { "label": "暗号鍵の導出", "description": "指定されたパスフレーズから暗号鍵を導出します。保存されているシークレットへのアクセスは許可されません。" },
+          "fs": { "label": "ファイルへのアクセス", "description": "デバイス上のファイルを読み書きします。" },
+          "ui": { "label": "インターフェース要素の表示", "description": "独自のパネルやコントロールをアプリに追加します。" },
+          "notifications": { "label": "通知の表示", "description": "通知やトーストを表示します。" },
+          "settingsPage": { "label": "設定ページの追加", "description": "独自のページを設定に追加します。" },
+          "rightPanel": { "label": "サイドパネルの追加", "description": "セッションのサイド領域にパネルを追加します。" },
+          "globalPanel": { "label": "アプリ全体のパネルの追加", "description": "アプリ全体で使用できるパネルを追加します。" },
+          "themes": { "label": "カラーテーマの追加", "description": "アプリで選択できる独自のカラーテーマを追加します。" },
+          "omniCommands": { "label": "コマンドパレットのアクションの追加", "description": "独自のアクションをコマンドパレットに追加します。" },
+          "uiContributions": { "label": "インターフェース要素の追加", "description": "独自の要素をアプリのインターフェースに追加します。" }
+        }
+      }
+    },
+    "devices": {
+      "fileAccess": {
+        "title": "ファイルアクセス",
+        "enable": { "title": "デバイスからこのコンピューターのファイルを開けるようにする", "desc": "ほかの Voltius デバイスから、SFTP で下記のフォルダーを参照できます。既定ではオフです。" },
+        "folders": "共有フォルダー",
+        "addFolder": "フォルダーを追加",
+        "noFolders": "デバイスと共有するフォルダーを追加してください。",
+        "removeFolder": "{{folder}} の共有を停止",
+        "readOnly": { "title": "読み取り専用", "desc": "デバイスからファイルをコピーできますが、変更や削除はできません。" }
+      },
+      "allowed": {
+        "title": "許可されたデバイス",
+        "asksEachTime": "毎回確認",
+        "alwaysAllowed": "常に許可",
+        "connectedNow": "接続中",
+        "disconnect": "切断",
+        "revoke": "取り消し",
+        "needsKey": "一度接続して許可してください",
+        "alwaysLabel": "{{name}} を常に許可",
+        "empty": "ほかのデバイスはまだありません。"
+      }
+    },
+    "sftp": {
+      "downloads": {
+        "title": "ダウンロード",
+        "folderLabel": "ダウンロードフォルダー",
+        "notSet": "未設定 — 最初のダウンロード時に選択します",
+        "changeFolder": "フォルダーを変更"
+      },
+      "transfers": {
+        "title": "転送",
+        "parallel": "同時転送数",
+        "tarAcceleration": {
+          "title": "tar による高速化",
+          "desc": "転送前にディレクトリを 1 つの tar.gz にまとめます。小さなファイルが多い場合に大幅に高速化されます。両側に <code>tar</code> が必要です。"
+        }
+      },
+      "filePanel": {
+        "showHidden": {
+          "title": "隠しファイルを表示"
+        },
+        "title": "ファイルパネル",
+        "autoRefresh": {
+          "title": "自動更新",
+          "desc": "ディレクトリの内容をバックグラウンドで自動的に再取得します"
+        },
+        "refreshInterval": {
+          "title": "更新間隔",
+          "desc": "最小 0.5 秒",
+          "unit": "秒"
+        }
+      },
+      "editor": {
+        "maxBytes": {
+          "title": "編集可能なファイルの最大サイズ"
+        },
+        "title": "エディター",
+        "autoSave": {
+          "title": "自動保存",
+          "desc": "入力に合わせてファイルの変更を自動的に保存します"
+        }
+      }
+    },
+    "portForwarding": {
+      "automationTitle": "自動化",
+      "autoForward": {
+        "title": "自動ポートフォワーディング",
+        "desc": "SSH セッション中に検出された待ち受けポートを自動的にフォワードします"
+      },
+      "notifications": {
+        "title": "フォワーディングの通知",
+        "desc": "ポートが自動フォワードされるたびに通知を表示します"
+      }
+    },
+    "hosts": {
+      "sshLinks": {
+        "title": "ssh:// リンク",
+        "toggle": "ssh:// リンクを Voltius で開く",
+        "desc": "ssh://user@host:22 のようなリンクで、入力済みのクイック接続プロンプトが開きます。接続を実行するには、引き続き「接続」を押す必要があります。オフにすると、お使いのユーザーアカウントで Voltius がハンドラーから外れます。",
+        "overridden": "Windows は ssh:// リンクを、設定 › アプリ › 既定のアプリで選択された別のアプリに送っています。Voltius で開くには、そこで選択をリセットしてください。",
+        "unsupported": {
+          "store": "Microsoft Store 版は ssh:// リンクを受け付けられません。Windows が Store アプリをこれらの設定から除外しているためです。voltius.app のインストーラー版であれば対応しています。",
+          "platform": "macOS では利用できません。"
+        }
+      },
+      "connectivityTitle": "接続性",
+      "reachability": {
+        "title": "到達性チェック",
+        "desc": "SSH ポートを調べ、各ホストカードにステータスのドットと遅延を表示します。ホストごとの設定で無効にできます。"
+      },
+      "pollInterval": {
+        "title": "ポーリング間隔",
+        "desc": "ホストページのバックグラウンドチェックの間隔です。"
+      },
+      "ms": "ms",
+      "activeInterval": {
+        "title": "アクティブセッションの間隔",
+        "desc": "ターミナルのステータスバーの遅延表示に使用する、より短い間隔です。"
+      },
+      "keepalive": {
+        "title": "キープアライブ",
+        "desc": "サーバーが応答しなくなってから、セッションが失われたと判断するまでの速さです。{{detail}}。ホストごとに上書きできます。"
+      },
+      "keepalivePresets": {
+        "fast": {
+          "label": "高速",
+          "detail": "切断を約 4 秒で検出します"
+        },
+        "balanced": {
+          "label": "バランス",
+          "detail": "約 9 秒。短時間のネットワークの乱れは許容します"
+        },
+        "tolerant": {
+          "label": "緩め",
+          "detail": "約 20 秒。不安定なネットワーク向けです"
+        },
+        "off": {
+          "label": "オフ",
+          "detail": "キープアライブのプローブを送信しません"
+        }
+      },
+      "proxy": {
+        "title": "プロキシ",
+        "desc": "SSH、SFTP、到達性チェックをプロキシ経由にします。ホストごとに上書きできます。",
+        "modes": {
+          "none": "プロキシなし",
+          "system": "システム",
+          "socks5": "SOCKS5",
+          "http": "HTTP",
+          "https": "HTTPS"
+        },
+        "detected": "検出：{{kind}} {{host}}:{{port}}",
+        "detectedNone": "検出：なし（直接接続）",
+        "passwordSaveFailed": "プロキシのパスワードを保存できませんでした：{{error}}"
+      },
+      "proxyCommands": {
+        "title": "許可済みのプロキシコマンド",
+        "empty": "このデバイスで許可されたプロキシコマンドはまだありません。",
+        "desc": "それを使用するホストへの接続時に、このデバイス上で実行されます。取り消すと、次回から再度確認されます。",
+        "revoke": "取り消し",
+        "revokeOne": "コマンドを取り消し",
+        "revokeFailed": "取り消せませんでした：{{error}}",
+        "desktopOnly": "プロキシコマンドはデスクトップアプリでのみ実行されます。"
+      },
+      "persistentSessions": {
+        "title": "永続セッション",
+        "desc": "リモートシェルを tmux（なければ screen）でラップし、切断後もシェルと実行中のプロセスを維持します。ホストに tmux または screen が必要です。接続設定の「詳細設定」で、ホストごとに上書きできます。ホストに tmux がない場合は、ホストの設定から Voltius 独自の tmux をインストールできます（root 権限は不要）。"
+      },
+      "tmuxAutoUpdate": {
+        "title": "Voltius の tmux を自動アップデート",
+        "desc": "Voltius が tmux をインストールしたホストでは、接続時に新しいバージョンをインストールします。実行中のセッションは、終了するまで現在のバージョンのままです。ダウンロードはいずれも、この Voltius リリースに同梱されたチェックサムで検証されます。オフにすると、ホストの設定からのみアップデートします。"
+      },
+      "voltiusTmux": {
+        "title": "Voltius がインストールした tmux",
+        "desc": "tmux {{active}} · ~/.voltius/bin",
+        "available": "{{pin}} が利用可能",
+        "stillUsed_one": "{{old}} は {{count}} 個のセッションで使用中のため、終了時に削除されます",
+        "stillUsed_other": "{{old}} は {{count}} 個のセッションで使用中のため、終了時に削除されます",
+        "updateNow": "今すぐアップデート",
+        "installing": "インストール中…"
+      },
+      "detachedTtl": {
+        "title": "アイドル状態の切り離されたセッションを閉じる",
+        "desc": "どのデバイスも接続していない状態が指定した時間続いたら、ホスト上の永続セッションを閉じます。ただし、セッション内で何も実行されていない場合に限ります。tmux 3.2 以降を使用する Linux ホストで動作します。screen と古い tmux では、これまでどおりセッションが保持されます。変更は、次にそのセッションへ接続したときに適用されます。",
+        "durationTitle": "閉じるまでの時間",
+        "hours_one": "{{count}} 時間",
+        "hours_other": "{{count}} 時間",
+        "days_one": "{{count}} 日",
+        "days_other": "{{count}} 日"
+      },
+      "terminalTitle": "ターミナル",
+      "shellIntegration": {
+        "title": "シェル統合",
+        "desc": "リモート / ローカルのシェルにフックして作業ディレクトリ（OSC 7）を報告させ、ディレクトリに連動するファイルパネルを実現します。ホストのウェルカムバナーやプロンプトの表示が崩れる場合は、そのホストで無効にしてください。接続設定の「詳細設定」で、ホストごとに上書きできます。"
+      },
+      "teamPresenceTitle": "チームのプレゼンス",
+      "teamPresence": {
+        "title": "使用中のチーム保管庫のホストを共有",
+        "desc": "オンにすると、ターミナルを開いている間、ホストカードにあなたのアバターが表示されます。ホストにアクセスできるチームメイトにのみ表示されます。"
+      },
+      "sshConfig": {
+        "switch": {
+          "title": "~/.ssh/config から継続的に同期",
+          "desc": "config 内のホストが Voltius に作成され、すべてのコンピューターで最新の状態に保たれます。ツール（gcloud、MDM など）が config を書き込む場合に便利です。"
+        },
+        "vault": {
+          "title": "保管庫",
+          "desc": "新しい管理対象ホストの作成先です。個人用保管庫のみ指定できます。",
+          "personal": "個人用"
+        },
+        "status": {
+          "title": "ステータス",
+          "line": "最終読み取り：{{when}} · 管理対象 {{managed}} · 未同期 {{skipped}}",
+          "never": "未読み取り",
+          "view": "ホストを表示…",
+          "syncNow": "今すぐ同期"
+        },
+        "off": {
+          "title": "継続的な同期をオフにしますか？",
+          "message_one": "管理対象のホストは Voltius に残り、通常のホストになります。すべてのコンピューターで ~/.ssh/config に追従しなくなります。",
+          "message_other": "{{count}} 件の管理対象ホストは Voltius に残り、通常のホストになります。すべてのコンピューターで ~/.ssh/config に追従しなくなります。",
+          "confirm": "オフにする"
+        },
+        "dialog": {
+          "activateTitle": "継続的な同期をオンにする",
+          "reviewTitle": "~/.ssh/config のホスト",
+          "intro": "リンクされたホストは、名前、フォルダー、設定を保持します。ファイルで指定された内容（ホスト、ポート、および存在する場合はユーザー、鍵、踏み台ホスト）のみが、すべてのコンピューターでファイルに追従します。",
+          "turnOn": "オンにする",
+          "cancel": "キャンセル",
+          "close": "閉じる",
+          "linkAgain": "再リンク",
+          "recreate": "再作成",
+          "counts": "作成 {{create}} · リンク {{link}} · 未同期 {{skipped}} · 保管庫 {{vault}}"
+        },
+        "row": {
+          "create": "作成されます",
+          "link": {
+            "legacy": "「{{name}}」にリンクされます · 以前の同期",
+            "detached": "「{{name}}」にリンクされます · 以前に切り離し済み",
+            "name": "「{{name}}」にリンクされます · 名前とアドレスが同じ",
+            "address": "「{{name}}」にリンクされます · アドレスが同じ"
+          },
+          "ambiguous": "あいまい（{{names}} が一致）· 新しいホストが作成されます",
+          "managed": "管理対象 · 「{{name}}」",
+          "detached": "切り離し済み · 「{{name}}」はファイルに追従しなくなりました",
+          "deleted": "削除済み · 同期では再作成されません",
+          "ignored": "無視 · 同期されません",
+          "identityReplaced": "ID「{{name}}」は、ファイル内の鍵に置き換えられます",
+          "skipped": {
+            "pattern": "未同期 · ホストではなくパターンです",
+            "match": "未同期 · Match ブロック",
+            "include": "未同期 · Include を読み取れませんでした",
+            "includeOutside": "未同期 · ~/.ssh の外にある Include",
+            "proxyCommand": "未同期 · ProxyCommand を使用するホストはインポートで取り込みます",
+            "key": "鍵を読み取れません · 鍵なしでホストを作成しました",
+            "keyNotCopied": "鍵はコピーされていません · 鍵なしでホストを作成しました",
+            "pending": "待機中 · ほかのデバイスからホストがまだ届いていません"
+          }
+        },
+        "keys": {
+          "title": "鍵",
+          "switch": "秘密鍵を保管庫にコピー",
+          "warning": "コピーされた鍵は {{vault}} に保存され、スマートフォンを含むすべてのデバイスに同期されます（暗号化されます）。",
+          "settingDesc": "オフ：ホストは、保管庫内にすでにある鍵（同じ公開鍵または名前）を使用するか、鍵なしになります。コピーされた鍵はすべてのデバイスに同期されます。",
+          "copy": "コピーされます",
+          "notCopied": "コピーされません",
+          "exists": "保管庫に既にあります",
+          "unreadable": "読み取れません"
+        },
+        "here": {
+          "title": "このコンピューター",
+          "desc": "アカウントの同期はオンですが、このコンピューターの ~/.ssh/config は確認されていません。確認するまで、ここでは何も読み取られず、コピーもされません。",
+          "action": "確認…"
+        }
+      }
+    },
+    "toggleDefs": {
+      "commandHistory": {
+        "label": "コマンド履歴"
+      },
+      "cursorBlink": {
+        "label": "カーソルの点滅"
+      },
+      "scrollMinimap": {
+        "label": "スクロールミニマップ"
+      },
+      "selectToCopy": {
+        "label": "選択してコピー"
+      },
+      "dragSelectsText": {
+        "label": "ドラッグでテキストを選択"
+      },
+      "groupTabsByHost": {
+        "label": "ホストごとにタブをグループ化"
+      },
+      "databaseCompactRows": {
+        "label": "テーブル行をコンパクトにする"
+      },
+      "databaseAlternateRows": {
+        "label": "行の色を交互にする"
+      },
+      "ignoreBracketedPaste": {
+        "label": "通常の貼り付け（ブラケットペーストなし）"
+      },
+      "pasteImageAsPath": {
+        "label": "画像をファイルパスとして貼り付け"
+      },
+      "volumeDownCtrl": {
+        "label": "音量下げキーを Ctrl として使用"
+      },
+      "keywordHighlight": {
+        "label": "キーワードのハイライト"
+      },
+      "autoForward": {
+        "label": "自動ポートフォワーディング"
+      },
+      "forwardingNotifications": {
+        "label": "ポートフォワーディングの通知"
+      },
+      "sftpTar": {
+        "label": "SFTP の tar による高速化"
+      },
+      "sftpAutoRefresh": {
+        "label": "SFTP の自動更新"
+      },
+      "reachability": {
+        "label": "到達性チェック"
+      },
+      "teamPresence": {
+        "label": "チームのプレゼンス"
+      },
+      "shellIntegration": {
+        "label": "シェル統合"
+      },
+      "persistentSessions": {
+        "label": "永続セッション"
+      },
+      "tmuxAutoUpdate": {
+        "label": "Voltius の tmux を自動アップデート"
+      },
+      "detachedSessionTtl": {
+        "label": "アイドル状態の切り離されたセッションを閉じる"
+      },
+      "restoreWorkspace": {
+        "label": "起動時にワークスペースを復元"
+      },
+      "crossDeviceSessions": {
+        "label": "デバイス間セッション"
+      },
+      "changelogPopup": {
+        "label": "アップデート後に新機能を表示"
+      },
+      "pluginInstallReview": {
+        "label": "プラグインのインストール前に権限を確認"
+      },
+      "mcpServer": {
+        "label": "MCP サーバー"
+      },
+      "passwordManagerChanges": {
+        "label": "パスワードマネージャーでの変更を通知"
+      }
+    },
+    "shortcuts": {
+      "searchPlaceholder": "ショートカットを検索…",
+      "clearSearch": "検索をクリア",
+      "resetAll": "すべてリセット",
+      "resetAllTitle": "すべてのショートカットを既定値にリセット",
+      "statusRecording": "キーの組み合わせを押してください…（Esc でキャンセル）",
+      "statusIdle": "ショートカットをクリックして割り当てを変更します。",
+      "result_one": "{{count}} 件",
+      "result_other": "{{count}} 件",
+      "noMatch": "「{{query}}」に一致するショートカットはありません",
+      "bindingRecordingTitle": "キーの組み合わせを押すか、Esc でキャンセル",
+      "bindingIdleTitle": "クリックして割り当てを変更",
+      "pressKey": "キーを押してください…",
+      "unbound": "未設定",
+      "conflict": "競合",
+      "aliasTitle": "固定ショートカット — 常に有効",
+      "group": {
+        "global": "グローバル",
+        "tabs": "タブ",
+        "navigation": "ナビゲーション",
+        "editing": "編集",
+        "other": "その他"
+      },
+      "items": {
+        "omni": {
+          "label": "オムニ検索",
+          "desc": "すべてを 1 か所から呼び出す"
+        },
+        "shortcuts": {
+          "label": "キーボードショートカット",
+          "desc": "ショートカット設定を開く"
+        },
+        "themes": {
+          "label": "設定",
+          "desc": "設定を開く"
+        },
+        "newTab": {
+          "label": "新しいタブ",
+          "desc": "ホスト画面に移動"
+        },
+        "newWindow": {
+          "label": "新しいウィンドウ",
+          "desc": "別のワークスペースウィンドウを開く"
+        },
+        "openLocalTerminal": {
+          "label": "ローカルターミナルを開く",
+          "desc": "優先するシェルを新しいタブで開く"
+        },
+        "duplicateSession": {
+          "label": "セッションを複製",
+          "desc": "同じホストで 2 つ目のターミナルを開く"
+        },
+        "duplicateSessionSplit": {
+          "label": "分割して複製",
+          "desc": "現在のターミナルの隣に 2 つ目のターミナルを開く"
+        },
+        "closeTab": {
+          "label": "タブを閉じる",
+          "desc": "アクティブなセッションを閉じる"
+        },
+        "nextTab": {
+          "label": "次のタブ",
+          "desc": "次のタブに切り替える"
+        },
+        "prevTab": {
+          "label": "前のタブ",
+          "desc": "前のタブに切り替える"
+        },
+        "sidebar": {
+          "label": "サイドバーの切り替え",
+          "desc": "サイドバーを表示 / 非表示"
+        },
+        "delete": {
+          "label": "選択項目を削除",
+          "desc": "選択した項目を削除"
+        },
+        "rename": {
+          "label": "選択項目の名前を変更",
+          "desc": "選択した項目をその場で名前変更"
+        },
+        "copy": { "label": "コピー", "desc": "選択した項目をクリップボードにコピー" },
+        "cut": { "label": "切り取り", "desc": "選択した項目をクリップボードに切り取り" },
+        "paste": { "label": "貼り付け", "desc": "クリップボードの項目を現在のフォルダーに貼り付け" },
+        "undo": {
+          "label": "元に戻す",
+          "desc": "直前の操作を元に戻す"
+        },
+        "redo": {
+          "label": "やり直す",
+          "desc": "元に戻した直前の操作をやり直す"
+        },
+        "filter": {
+          "label": "フィルターにフォーカス",
+          "desc": "検索フィルターにフォーカスする"
+        },
+        "terminalSearch": {
+          "label": "ターミナル内を検索",
+          "desc": "ターミナルのスクロールバックを検索"
+        },
+        "terminalClear": {
+          "label": "ターミナルをクリア",
+          "desc": "実行中のプログラムを停止せずに、出力とスクロールバックをクリア"
+        },
+        "terminalSelectAll": {
+          "label": "ターミナル内をすべて選択",
+          "desc": "ターミナルの出力をすべて選択し、コピーできる状態にする"
+        },
+        "history": {
+          "label": "履歴パネル",
+          "desc": "コマンド履歴を右パネルで開く"
+        },
+        "snippets": {
+          "label": "スニペットパネル",
+          "desc": "スニペットを右パネルで開く"
+        },
+        "panelThemes": {
+          "label": "テーマパネル",
+          "desc": "テーマを右パネルで開く"
+        },
+        "panelNotes": {
+          "label": "メモパネル",
+          "desc": "ホストのメモを右パネルで開く"
+        }
+      }
+    },
+    "search": {
+      "placeholder": "設定を検索",
+      "clear": "検索をクリア",
+      "changed": "変更済み",
+      "changedTitle": "既定値から変更済み",
+      "results_one": "{{count}} 件",
+      "results_other": "{{count}} 件",
+      "changedOnly": "変更済みのみ",
+      "open": "開く",
+      "openSection": "{{section}} を開く",
+      "undo": "元に戻す",
+      "resetAll": "すべてリセット",
+      "resetAllConfirm_one": "{{count}} 件の設定をリセットしますか？ チーム管理、セキュリティ、同期の設定は変更されません。",
+      "resetAllConfirm_other": "{{count}} 件の設定をリセットしますか？ チーム管理、セキュリティ、同期の設定は変更されません。",
+      "cancel": "キャンセル",
+      "emptyChanged": "すべての設定が既定値です。",
+      "emptyQuery": "「{{query}}」に一致する設定はありません。",
+      "emptyQueryChanged": "「{{query}}」に一致する変更済みの設定はありません。",
+      "changedSub_one": "{{count}} 件の設定が既定値と異なります",
+      "changedSub_other": "{{count}} 件の設定が既定値と異なります"
+    }
+  }
+}

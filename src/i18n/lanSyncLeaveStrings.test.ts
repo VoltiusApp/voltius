@@ -13,6 +13,7 @@ const LEAVE_IN_BOTH_GROUPED: Record<string, string> = {
   de: "Diese Gruppe verlassen",
   en: "Leave the group",
   fr: "Quittez le groupe",
+  ja: "グループから退出",
   pt: "Saia do grupo",
   "pt-PT": "Saia do grupo",
   ru: "Покиньте группу",

@@ -1,0 +1,239 @@
+{
+  "fileTransfer": {
+    "common": {
+      "localMachine": "ローカルマシン",
+      "remoteFallback": "リモート",
+      "itemsCount_one": "{{count}} 件",
+      "itemsCount_other": "{{count}} 件"
+    },
+    "acceleratedBadge": {
+      "title": "Tar アクセラレーション",
+      "description": "1 つのアーカイブにまとめ、反対側で展開します。ファイルを 1 つずつ転送するよりも、往復回数が大幅に減ります。",
+      "howItWorks": "仕組み"
+    },
+    "perFileBadge": { "reason": "ファイルごとに転送：このホストは tar をストリーミングできません" },
+    "conflict": {
+      "title": "ファイルがすでに存在します",
+      "conflictOf": "競合 {{number}} / {{total}}",
+      "description": "同じ名前の項目が転送先にすでに存在します。どうしますか？",
+      "skip": "スキップ",
+      "skipAll": "すべてスキップ",
+      "overwrite": "上書き",
+      "overwriteAll": "すべて上書き"
+    },
+    "pane": {
+      "toolbar": {
+        "parentDirectory": "親ディレクトリ",
+        "homeDirectory": "ホームディレクトリ",
+        "browse": "参照…",
+        "selectFolder": "フォルダーを選択",
+        "newFolder": "新規フォルダー",
+        "newFile": "新規ファイル",
+        "refresh": "更新"
+      },
+      "dropToTransfer": "ドロップして転送",
+      "placeholder": {
+        "folderName": "フォルダー名",
+        "fileName": "ファイル名"
+      },
+      "emptyDirectory": "ディレクトリは空です",
+      "refreshFailed": "更新できませんでした：{{reason}}",
+      "selection": {
+        "selected": "{{count}} 件選択中",
+        "clear": "選択解除"
+      },
+      "confirmDelete": {
+        "title": "削除の確認",
+        "messageSingle": "「{{name}}」を削除しますか？",
+        "messageMulti": "{{count}} 件を削除しますか？"
+      },
+      "menu": {
+        "download_one": "ダウンロード",
+        "download_other": "{{count}} 件をダウンロード",
+        "copyToTarget_one": "ターゲットにコピー",
+        "copyToTarget_other": "{{count}} 件をターゲットにコピー",
+        "moveToTarget_one": "ターゲットに移動",
+        "moveToTarget_other": "{{count}} 件をターゲットに移動",
+        "delete_one": "削除",
+        "delete_other": "{{count}} 件を削除",
+        "copyPath_one": "パスをコピー",
+        "copyPath_other": "{{count}} 件のパスをコピー",
+        "permissions": "権限…",
+        "compress": ".tar.gz に圧縮",
+        "extractHere": "ここに展開",
+        "openInTerminal": "ターミナルで開く",
+        "uploadFiles": "ファイルをアップロード",
+        "selectAll": "すべて選択",
+        "deselect": "選択を解除",
+        "disconnect": "切断",
+        "hideHiddenFiles": "隠しファイルを非表示",
+        "showHiddenFiles": "隠しファイルを表示",
+        "sizeColumn": "サイズ列",
+        "dateColumn": "日付列",
+        "permissionsColumn": "権限列"
+      },
+      "columns": {
+        "name": "名前",
+        "size": "サイズ",
+        "modified": "更新日時",
+        "permissions": "権限"
+      }
+    },
+    "permissions": {
+      "items_one": "{{count}} 件",
+      "items_other": "{{count}} 件",
+      "bit": "{{who}}：{{what}}",
+      "read": "読み取り",
+      "write": "書き込み",
+      "execute": "実行",
+      "owner": "所有者",
+      "group": "グループ",
+      "others": "その他",
+      "octal": "8 進数モード",
+      "uid": "uid {{id}}",
+      "gid": "gid {{id}}",
+      "mixed": "混在",
+      "noShell": "所有者やフォルダーの内容を変更するには、ホストに POSIX シェルが必要です。",
+      "recurse": "再帰的",
+      "scopeAll": "すべて",
+      "scopeFiles": "ファイル",
+      "scopeDirs": "フォルダー",
+      "apply": "適用",
+      "applyItems_one": "{{count}} 件に適用",
+      "applyItems_other": "{{count}} 件に適用"
+    },
+    "side": {
+      "chooseHost": "ホストを選択…",
+      "back": "戻る",
+      "forward": "進む",
+      "filterPlaceholder": "絞り込み…",
+      "uploadHere": "ここにファイルをアップロード",
+      "selectFilesToDownload": "ダウンロードするファイルを選択",
+      "download_one": "「{{name}}」をダウンロード",
+      "download_other": "{{count}} 件をダウンロード",
+      "viewOptions": "表示オプション",
+      "moreOptions": "その他のオプション",
+      "tryAgain": "再試行",
+      "sparkline": {
+        "min": "最小 {{value}}ms",
+        "avg": "平均 {{value}}ms",
+        "max": "最大 {{value}}ms"
+      }
+    },
+    "page": {
+      "transferLeftToRight_one": "「{{name}}」を転送 →",
+      "transferLeftToRight_other": "{{count}} 件を転送 →",
+      "transferRightToLeft_one": "「{{name}}」を転送 ←",
+      "transferRightToLeft_other": "{{count}} 件を転送 ←",
+      "selectFileLeft": "左側のファイルを選択してください",
+      "selectFileRight": "右側のファイルを選択してください",
+      "compareTitle": "「{{leftName}}」と「{{rightName}}」を比較",
+      "compareHint": "比較するには、両側でファイルを 1 つずつ選択してください",
+      "selectFilesToUpload": "アップロードするファイルを選択",
+      "downloadToFolder": "ダウンロード先のフォルダー",
+      "connectionLost": "接続が切断されました",
+      "moveSourceNotDeleted": "コピーしましたが、{{names}} の元ファイルを削除できませんでした：{{error}}"
+    },
+    "pairs": {
+      "label": "保存済みのペア",
+      "save": "両側をペアとして保存",
+      "needsBothSides": "先に両側を接続してください",
+      "noTeamHosts": "チーム保管庫のホストはペアに含められません",
+      "hostUnavailable": "このペアのホストの 1 つが、このデバイスにありません",
+      "nameLabel": "ペア名",
+      "update": "現在のフォルダーに更新",
+      "replace": "現在のペインで置き換え",
+      "alreadySaved": "これらのフォルダーはすでにペアとして保存されています",
+      "updateNeedsSameHosts": "先にこのペアのホストを両方のペインで開いてください",
+      "noLocalPane": "このペアはローカルフォルダーを使用しており、このデバイスでは利用できません",
+      "otherOs": "このペアのローカルフォルダーは、別のオペレーティングシステムで保存されました"
+    },
+    "queue": {
+      "queued": "待機中",
+      "title": "転送",
+      "transferCount_one": "{{count}} 件の転送",
+      "transferCount_other": "{{count}} 件の転送",
+      "combinedThroughput": "合計スループット",
+      "cancelAll": "すべての転送をキャンセル",
+      "clearFinished": "完了した転送を消去",
+      "cancelTransfer": "転送をキャンセル",
+      "retryTransfer": "転送を再試行",
+      "waiting": "接続を待機中…",
+      "resumedAt": "{{size}} から再開しました",
+      "resumedTooltip": "中断された転送の続きから再開しました",
+      "skipped_one": "このシステムで保存できない名前を {{count}} 件スキップしました：",
+      "skipped_other": "このシステムで保存できない名前を {{count}} 件スキップしました：",
+      "mcpTooltip": "{{client}} が開始しました",
+      "mcpTooltipUnknown": "MCP クライアントが開始しました",
+      "status": {
+        "done": "完了",
+        "error": "エラー",
+        "cancelled": "キャンセル済み"
+      },
+      "transferCountActive_one": "{{transfers}} · {{count}} 件アクティブ",
+      "transferCountActive_other": "{{transfers}} · {{count}} 件アクティブ"
+    },
+    "editor": {
+      "common": {
+        "saveCtrlS": "保存 (Ctrl+S)",
+        "saveFailed": "保存に失敗しました",
+        "retrySave": "保存を再試行",
+        "retry": "再試行",
+        "dismiss": "閉じる"
+      },
+      "diff": {
+        "loadError": "差分のために、片方または両方のファイルを読み込めませんでした。",
+        "loading": "差分を読み込み中…",
+        "previousChange": "前の変更",
+        "nextChange": "次の変更",
+        "saveErrorLine": "{{label}}：{{msg}}",
+        "applyToRight": "右に適用 (→)",
+        "applyToLeft": "左に適用 (←)"
+      },
+      "tab": {
+        "autoSave": "自動保存",
+        "saveFailedReason": "保存に失敗しました：{{error}}",
+        "error": {
+          "default": "ファイルを開けませんでした。",
+          "tooLarge": "ファイルが大きすぎます（{{size}} バイト、上限 {{limit}}）。代わりにダウンロードしてください。",
+          "binary": "バイナリファイルのため編集できません。代わりにダウンロードしてください。"
+        }
+      },
+      "image": {
+        "fit": "フィット",
+        "toggleFit": "タブに合わせる、または実寸表示に切り替え (0 / 1)",
+        "zoomIn": "拡大 (+)",
+        "zoomOut": "縮小 (−)",
+        "copy": "画像をコピー",
+        "copied": "画像をクリップボードにコピーしました",
+        "copyFailed": "画像をコピーできませんでした：{{error}}",
+        "download": "ダウンロード",
+        "tooLarge": "この画像は {{size}} で、プレビューの上限 {{limit}} を超えています。",
+        "previewAnyway": "それでもプレビュー"
+      },
+      "tabStrip": {
+        "filesTab": "ファイル",
+        "pendingNameFallback": "このファイル",
+        "pendingNameDiffFallback": "この差分",
+        "discardTitle": "未保存の変更を破棄しますか？",
+        "discardMessage": "「{{name}}」に未保存の変更があります。このタブを閉じると変更は破棄されます。",
+        "discard": "破棄",
+        "diffTitle": "差分：{{name}}"
+      }
+    },
+    "myDevices": {
+      "title": "マイデバイス",
+      "fileAccessOff": "このデバイスではファイルアクセスがオフです",
+      "needsAccount": "デバイス間のファイルアクセスには、Voltius アカウントが必要です。",
+      "offlineSeen": "オフライン · 最終確認 {{ago}}",
+      "offline": "オフライン",
+      "routeChip": "{{route}} · {{ms}} ms",
+      "readOnlyBadge": "読み取り専用",
+      "readOnlyShare": "{{name}} は、これらのフォルダーを読み取り専用で共有しています。"
+    },
+    "connect": {
+      "deviceDialing": "接続中…",
+      "deviceApproval": "{{name}} での承認を待機中…"
+    }
+  }
+}

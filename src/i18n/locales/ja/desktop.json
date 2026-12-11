@@ -1,0 +1,27 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "Ctrl+Alt+Del をリモートコンピューターに送信",
+      "superKey": "Super キー",
+      "superKeyTip": "リモートコンピューターで Windows（Super）キーを押す",
+      "keyboard": "キーボード",
+      "keyboardTip": "キーボードの表示/非表示",
+      "scaleFit": "ウィンドウに合わせる",
+      "scaleFitShort": "合わせる",
+      "scaleActual": "実際のサイズ（1:1）",
+      "scaleRemoteShort": "リサイズ",
+      "scaleRemoteTip": "このタブに合わせてリモートデスクトップをリサイズ",
+      "viewOnly": "表示のみ",
+      "viewOnlyTip": "キーボード、マウス、クリップボードを送信せずに画面を見る",
+      "fullscreen": "全画面表示",
+      "exitFullscreen": "全画面表示を終了"
+    },
+    "warning": {
+      "unencrypted": "この接続は暗号化されていません。ネットワーク上の誰でも画面やキー入力を見られ、パスワードを狙った攻撃を受ける可能性があります。踏み台ホスト経由で接続し、SSH でトンネルしてください。"
+    },
+    "closed": "リモートデスクトップが接続を閉じました。",
+    "disconnected": "切断されました。",
+    "viewOnlyKeys": "「表示のみ」がオンです。キーを送信するには、ツールバーでオフにしてください。"
+  }
+}

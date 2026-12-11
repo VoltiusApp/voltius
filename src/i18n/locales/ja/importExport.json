@@ -1,0 +1,240 @@
+{
+  "importExport": {
+    "modal": {
+      "title": "インポート / エクスポート",
+      "sectionUserData": "ユーザーデータ",
+      "tabExport": "エクスポート",
+      "tabImport": "インポート"
+    },
+    "include": "含める",
+    "copied": "コピーしました！",
+    "downloadExt": ".{{ext}} をダウンロード",
+    "passwordPlaceholder": "パスワード",
+    "export": {
+      "format": "形式",
+      "formatCsvDescription": "接続情報のみ — 表計算ソフト向け",
+      "formatJsonDescription": "鍵の内容を含むすべてのデータ",
+      "encryptBackup": "バックアップを暗号化",
+      "plaintextSecretsWarning": "このエクスポートにはパスワード、鍵、ホストのメモが平文で含まれます。暗号化されていないファイルが本当に必要な場合を除き、暗号化をオンのままにしてください。",
+      "snippetRefMissing": "「{{name}}」は、このエクスポートに含まれない別のスニペット（{{target}}）を実行します。選択範囲に含めるか、その手順を削除してください。",
+      "exportFailed": "エクスポートできませんでした: {{error}}",
+      "confirmPasswordPlaceholder": "パスワードを確認",
+      "passwordsDontMatch": "パスワードが一致しません",
+      "building": "作成中…",
+      "nothingToExport": "エクスポートする項目がありません",
+      "downloadEncrypted": "暗号化してダウンロード",
+      "hidePreview": "プレビューを非表示",
+      "showPreview": "プレビューを表示",
+      "selectedItem_one": "選択した項目 {{count}} 件",
+      "selectedItem_other": "選択した項目 {{count}} 件",
+      "autoInclude": {
+        "connections_one": "接続 {{count}} 件",
+        "connections_other": "接続 {{count}} 件",
+        "snippets_one": "スニペット {{count}} 件",
+        "snippets_other": "スニペット {{count}} 件"
+      },
+      "autoIncludeHint": "併せて含まれるもの: エクスポートする項目が使用しているため、インポート後も動作します",
+      "relatedCredentials": "関連する認証情報を含める",
+      "relatedCredentialsHint": "これらの接続が使用する ID と SSH 鍵です。オフにすると接続設定のみをエクスポートします。インポート時は、保管庫内にある一致する ID または鍵に再リンクされます。",
+      "checkboxLabel": {
+        "connections_one": "接続 ({{count}})",
+        "connections_other": "接続 ({{count}})",
+        "identities_one": "ID ({{count}})",
+        "identities_other": "ID ({{count}})",
+        "keys_one": "SSH 鍵 ({{count}})",
+        "keys_other": "SSH 鍵 ({{count}})",
+        "snippets": "スニペット ({{count}})",
+        "portForwarding": "ポートフォワーディング ({{count}})"
+      }
+    },
+    "import": {
+      "importFrom": "インポート元",
+      "importInto": "インポート先",
+      "autoExtractTitle": "{{label}} から自動抽出",
+      "autoExtractDescription": "ローカルの {{label}} データを読み取ります — 手動でのエクスポートは不要です",
+      "extracting": "抽出中…",
+      "extractFrom": "{{label}} から抽出",
+      "chooseConfigFolder": "または {{label}} の Config フォルダーを選択…",
+      "orImportFromFile": "またはファイルからインポート",
+      "openFileLabel": "{{sub}} ファイルを開く…",
+      "encryptedBackupTitle": "暗号化されたバックアップ — パスワードを入力してロックを解除",
+      "unlock": "ロック解除",
+      "configPassphraseTitle": "この SecureCRT の構成には構成パスフレーズが設定されています — 保存済みパスワードをインポートするには入力してください",
+      "skipPasswords": "保存済みパスワードなしでインポート",
+      "reviewItems_one": "{{count}} 件の項目を確認",
+      "reviewItems_other": "{{count}} 件の項目を確認",
+      "back": "戻る",
+      "reviewImportTitle": "インポートの確認",
+      "reIncludeDuplicates": "重複を再度含める",
+      "skipAllDuplicates": "重複をすべてスキップ",
+      "filterItemsPlaceholder": "項目を絞り込み…",
+      "groupConnections": "接続",
+      "groupKeys": "SSH 鍵",
+      "groupIdentities": "ID",
+      "groupLinkedCredentials": "リンクされた認証情報",
+      "linkedTo": "この保管庫の「{{name}}」にリンク済み",
+      "linkedNotFound": "この保管庫にありません — インポート後に割り当ててください",
+      "groupPortForwarding": "ポートフォワーディング",
+      "selectAll": "すべて選択",
+      "deselectAll": "すべて選択解除",
+      "advanced": "詳細設定",
+      "tagLabel": "タグ:",
+      "tagPlaceholder": "任意",
+      "importing": "インポート中…",
+      "importButton_one": "{{count}} 件をインポート",
+      "importButton_other": "{{count}} 件をインポート",
+      "importButtonMultiVault_one": "{{count}} 件を {{vaultCount}} 個の保管庫にインポート",
+      "importButtonMultiVault_other": "{{count}} 件を {{vaultCount}} 個の保管庫にインポート",
+      "nothingSelected": "何も選択されていません",
+      "unnamedKey": "名前のない鍵",
+      "sshKeyFallback": "SSH 鍵",
+      "actionSkip": "スキップ",
+      "actionInclude": "インポート",
+      "actionOverwrite": "上書き",
+      "resultImportedSuccess_one": "{{count}} 件をインポートしました{{vaultNote}}。",
+      "resultImportedSuccess_other": "{{count}} 件をインポートしました{{vaultNote}}。",
+      "resultVaultNote": "（{{count}} 個の保管庫）",
+      "resultError": "エラー: {{error}}",
+      "resultImportedWithErrors_one": "{{count}} 件をインポートしました{{vaultNote}}。{{errors}} 件は失敗しました。",
+      "resultImportedWithErrors_other": "{{count}} 件をインポートしました{{vaultNote}}。{{errors}} 件は失敗しました。",
+      "groupNotImported": "インポートされませんでした",
+      "viaJump": "{{hosts}} 経由",
+      "teamKeysWarning": "これらの秘密鍵は {{team}} のすべてのメンバーに共有されます。",
+      "notice": {
+        "pattern": "パターン: 一致するホストに適用されます。単独ではインポートされません",
+        "match": "Match ブロック: 未対応のため無視されました",
+        "include": "Include を読み取れませんでした",
+        "includeOutside": "~/.ssh の外の Include: 読み取りませんでした",
+        "key": "IdentityFile のパスに解決できないトークンが含まれています",
+        "proxyCommand": "ProxyCommand にはまだ対応していません",
+        "gateway": "RD Gateway には対応していません: ホストは RD Gateway なしでインポートされました"
+      }
+    },
+    "fileInput": {
+      "openFileDefault": "ファイルを開く…",
+      "pasteFromClipboard": "クリップボードから貼り付け",
+      "clear": "消去",
+      "dropToLoad": "ドロップして読み込む"
+    },
+    "userData": {
+      "import": {
+        "openFileLabel": "ファイルを開く…",
+        "placeholder": "Voltius の設定 JSON をここに貼り付けるか、ファイルをドロップ…\n\n{ \"type\": \"voltius-user-data\", \"version\": 2, \"sections\": { ... } }",
+        "foundSections_one": "設定セクションが {{count}} 件見つかりました",
+        "foundSections_other": "設定セクションが {{count}} 件見つかりました",
+        "applying": "適用中…",
+        "applyButton_one": "{{count}} 個のセクションを適用",
+        "applyButton_other": "{{count}} 個のセクションを適用",
+        "applyDefault": "適用",
+        "resultApplied_one": "{{count}} 件の設定を適用しました: {{list}}。",
+        "resultApplied_other": "{{count}} 件の設定を適用しました: {{list}}。",
+        "resultError": "エラー: {{error}}",
+        "themesReplaceWarning": "このデバイスのカスタムテーマが置き換えられます。"
+      },
+      "handlers": {
+        "themes": { "label": "テーマ" },
+        "uiPreferences": { "label": "UI 設定" },
+        "shortcuts": { "label": "ショートカット" },
+        "appSettings": { "label": "アプリ設定" },
+        "recentPeople": { "label": "最近の相手" },
+        "sftpPairs": { "label": "SFTP ペア" },
+        "vaults": { "label": "保管庫" }
+      },
+      "describe": {
+        "themes_one": "カスタムテーマ {{count}} 件",
+        "themes_other": "カスタムテーマ {{count}} 件",
+        "uiPreferences": "倍率 {{scale}}× · {{layout}} レイアウト",
+        "shortcutsOverrides_one": "上書き {{count}} 件",
+        "shortcutsOverrides_other": "上書き {{count}} 件",
+        "shortcutsDefaults": "既定",
+        "appSettingsShell": "シェル: {{shell}}",
+        "appSettingsDefault": "既定の設定",
+        "recentPeople_one": "最近の相手 {{count}} 人",
+        "recentPeople_other": "最近の相手 {{count}} 人",
+        "sftpPairs_one": "保存済みのペア {{count}} 件",
+        "sftpPairs_other": "保存済みのペア {{count}} 件",
+        "vaults_one": "保管庫 {{count}} 個",
+        "vaults_other": "保管庫 {{count}} 個"
+      }
+    },
+    "importers": {
+      "voltius": {
+        "sub": "JSON",
+        "placeholder": "Voltius の JSON をここに貼り付けるか、.json ファイルをドロップ…\n\n{ \"version\": 1, \"connections\": [...] }"
+      },
+      "csv": {
+        "sub": "スプレッドシート",
+        "placeholder": "CSV をここに貼り付けるか、ファイルをドロップ…\n\nname,host,port,username,auth_type,tags"
+      },
+      "openssh": {
+        "sub": "~/.ssh/config",
+        "hint": "~/.ssh/config、その Include ファイル、IdentityFile で指定された鍵を読み取ります。config を貼り付けたり、ファイルを開いたりすることもできます。",
+        "hintMobile": "~/.ssh/config を貼り付けるか、ファイルを開いてください。鍵はファイル名で、保管庫にある鍵と照合されます。",
+        "placeholder": "Host my-server\n  HostName 10.0.0.5\n  User alex\n  IdentityFile ~/.ssh/id_ed25519",
+        "notFound": "このコンピューターに ~/.ssh/config が見つかりませんでした。",
+        "unreadable": "~/.ssh/config を読み取れませんでした（{{reason}}）。"
+      },
+      "mobaxterm": {
+        "sub": "ローカルインストール · 自動復号",
+        "hint": "MobaXterm のインストールが必要です（Windows のみ）。",
+        "placeholder": "MobaXterm.ini をここにドロップするか、内容を貼り付け…"
+      },
+      "termius": {
+        "sub": "ローカルインストール · 自動抽出",
+        "hint": "Termius がインストール済みでログインしている必要があります。",
+        "placeholder": "Termius では自動抽出を使用してください。貼り付けた旧形式の Termius ダンプは、忠実なインポートに対応していません。"
+      },
+      "zoc": {
+        "sub": "ホストディレクトリ · .zhd",
+        "hint": "Documents\\ZOC9 Files\\Options（Windows）または ~/Library/Application Support/ZOC9 Files/Options（macOS）にあります。SSH とシリアルのエントリがインポートされます。保存済みパスワードはインポートされません。",
+        "placeholder": "HostDirectory.zhd をここにドロップするか、内容を貼り付け…"
+      },
+      "putty": {
+        "sub": ".reg またはセッション",
+        "hint": "Windows ではレジストリから、Linux と macOS では ~/.putty/sessions から保存済みセッションを読み取ります。.reg エクスポートのドロップやセッションファイルの貼り付けも可能です。SSH とシリアルのセッション、プロキシ、トンネルがインポートされます。鍵ファイルはインポートされません。",
+        "placeholder": "PuTTY の .reg エクスポートをここにドロップするか、セッションファイルを貼り付け…"
+      },
+      "securecrt": {
+        "sub": "セッション .ini · XML エクスポート",
+        "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH とシリアルのセッションは保存済みパスワードとともにインポートされます。Telnet、RLogin、Raw などのプロトコルはスキップされます。",
+        "placeholder": "SecureCRT のセッション .ini または Export Settings の .xml をここにドロップするか、内容を貼り付け…"
+      },
+      "remmina": {
+        "sub": "プロファイル · .remmina",
+        "hint": "Remmina のプロファイルを ~/.local/share/remmina（Linux）から読み取ります。.remmina ファイルをドロップすることもできます。RDP、VNC、SSH のプロファイルは保存済みパスワードとともにインポートされます。ただし、システムのキーリングに保存されたパスワードは除きます。他のプロトコルはスキップされます。",
+        "placeholder": ".remmina プロファイルをここにドロップするか、内容を貼り付け…"
+      },
+      "rdpfile": {
+        "sub": "リモートデスクトップ .rdp",
+        "hint": "リモートデスクトップ接続で保存された .rdp ファイルを開きます。保存されたパスワードは、書き出した Windows アカウントに紐づいているためインポートされません。RD Gateway もインポートされません。",
+        "placeholder": ".rdp ファイルをここにドロップするか、内容を貼り付け…"
+      }
+    },
+    "menu": {
+      "export": "エクスポート",
+      "importEllipsis": "インポート…",
+      "exportEllipsis": "エクスポート…"
+    },
+    "passwordManagers": {
+      "chip": "パスワードマネージャー",
+      "hint": "Voltius はマネージャー自身の CLI を通じてエントリを一度だけ読み取り、コピーを保管庫に保存します。接続したままにはなりません。",
+      "loading": "エントリを読み取り中…",
+      "missing": "{{cli}} がインストールされていないか、PATH に含まれていません。",
+      "signedOut": "ターミナルで一度サインインしてから、もう一度お試しください:",
+      "lockedOp": "1Password がロックされています。1Password アプリのロックを解除するか op signin を実行してから、もう一度お試しください。",
+      "masterPassword": "Bitwarden のマスターパスワード",
+      "unlock": "ロック解除",
+      "retry": "再試行",
+      "search": "エントリを検索",
+      "all": "すべてのエントリ",
+      "noEntries": "一致するエントリはありません。",
+      "alreadyImported": "インポート済み",
+      "importSelected": "選択項目をインポート（{{count}}）",
+      "imported": "{{count}} 件のオブジェクトをインポートしました。{{manager}} 側の以降の変更は Voltius が通知します。",
+      "pickManager": "パスワードマネージャーを選択して、エントリを読み取ります。",
+      "totpSkipped": "除外された TOTP シークレット: {{count}} 件。Voltius が使用できるのは、Base32 シークレットまたは otpauth://totp リンクのみです。",
+      "desktopOnly": "パスワードマネージャーからのインポートにはデスクトップアプリが必要です。マネージャーの CLI（op、bw、pass-cli）を通じてエントリを読み取りますが、スマートフォンにはこれらがありません。",
+      "lockedPass": "Proton Pass がロックされているか、接続できません。ターミナルで pass-cli session unlock（または pass-cli info）を実行してから、もう一度お試しください。"
+    }
+  }
+}

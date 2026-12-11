@@ -1,0 +1,34 @@
+{
+  "folders": {
+    "card": {
+      "pin": "ピン留め",
+      "unpin": "ピン留めを解除",
+      "openFolder": "フォルダーを開く",
+      "unpinForMe": "自分のピン留めを解除",
+      "showInMyView": "自分の表示に表示",
+      "hideForMe": "自分には非表示",
+      "pinForMe": "自分用にピン留め",
+      "unpinForTeam": "チームのピン留めを解除",
+      "pinForTeam": "チーム用にピン留め",
+      "exportFolder": "フォルダーをエクスポート",
+      "deleteFolder": "フォルダーを削除",
+      "itemCount_one": "{{count}} 件",
+      "itemCount_other": "{{count}} 件"
+    },
+    "editPanel": {
+      "title": "フォルダーを編集",
+      "general": "一般",
+      "nameLabel": "名前",
+      "parentLabel": "親フォルダー"
+    },
+    "appearance": {
+      "title": "フォルダーの外観",
+      "change": "アイコンと色を変更",
+      "color": "色",
+      "icon": "アイコン",
+      "clear": "クリア"
+    },
+    "noPermissionCreate": "ここにフォルダーを作成する権限がありません",
+    "empty": "このフォルダーは空です"
+  }
+}

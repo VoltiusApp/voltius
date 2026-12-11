@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import { writeAndTouchUnlessLocked } from "./appSettingsTimestampStore";
 import { storeSetting } from "@/services/policy/effectiveCore";
 
-export type Locale = "en" | "de" | "fr" | "ru" | "zh" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT";
+export type Locale = "en" | "de" | "fr" | "ru" | "zh" | "tr" | "cs" | "pt" | "pt-BR" | "pt-PT" | "ja";
 
 export const SUPPORTED_LOCALES: { value: Locale; label: string }[] = [
   { value: "en", label: "English" },
@@ -16,6 +16,7 @@ export const SUPPORTED_LOCALES: { value: Locale; label: string }[] = [
   { value: "pt", label: "Português" },
   { value: "pt-BR", label: "Português (Brasil)" },
   { value: "pt-PT", label: "Português (Portugal)" },
+  { value: "ja", label: "日本語" },
 ];
 
 // Seeds a fresh install only; a saved choice always wins on rehydrate.
