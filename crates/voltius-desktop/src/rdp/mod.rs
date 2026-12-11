@@ -178,18 +178,18 @@ impl Rdp {
         }
         let secured = login.tls.upgrade(stream).await?;
         let mut kerberos_config = None;
-        if nla {
-            let username = login
-                .username
-                .clone()
-                .filter(|u| !u.is_empty())
-                .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
+        let username = login.username.clone().filter(|u| !u.is_empty());
+        if nla && username.is_none() {
+            return Err(DesktopError::Unsupported(NEEDS_USERNAME.to_owned()).into());
+        }
+        // Without NLA a username and a password asked here still sign in; with no username the server shows its own screen.
+        if let Some(username) = username {
             let password = match known.take() {
                 Some(typed) if !try_kerberos => typed,
                 given => password(given, login.prompt).await?,
             };
             *known = Some(password.clone());
-            if let Some(k) = login.kerberos.as_ref().filter(|_| try_kerberos) {
+            if let Some(k) = login.kerberos.as_ref().filter(|_| nla && try_kerberos) {
                 let realm = kerberos::realm(&username, login.domain.as_deref());
                 kerberos_config = kerberos::locate(k, server, realm).await?;
             }

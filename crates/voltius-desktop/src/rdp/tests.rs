@@ -117,8 +117,15 @@ async fn nla_asks_for_a_missing_password_after_tls() {
 }
 
 #[tokio::test]
-async fn tls_security_leaves_sign_in_to_the_server_and_needs_its_certificate() {
+async fn tls_asks_for_a_missing_password_when_the_username_is_set() {
     let attempt = attempt(confirm(2, SSL), Some("u"), None).await;
+    assert_eq!((attempt.upgrades, attempt.prompts), (1, 1));
+    assert!(matches!(error(attempt), DesktopError::Cancelled));
+}
+
+#[tokio::test]
+async fn tls_without_a_username_leaves_sign_in_to_the_server_and_needs_its_certificate() {
+    let attempt = attempt(confirm(2, SSL), None, None).await;
     assert_eq!((attempt.upgrades, attempt.prompts), (1, 0));
     let err = error(attempt);
     assert!(
