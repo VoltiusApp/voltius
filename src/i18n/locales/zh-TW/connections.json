@@ -315,7 +315,7 @@
       "unsupported": "無法使用 Google：其裝置與權杖端點位於與簽發者不同的來源。"
     },
     "totp": {
-      "secret": "TOTP 金鑰（兩步驟驗證）",
+      "secret": "TOTP 金鑰（雙重驗證）",
       "placeholder": "Base32 金鑰或 otpauth:// 連結",
       "invalid": "這不是有效的 TOTP 金鑰：請使用 Base32 金鑰或 otpauth:// 連結。",
       "currentCode": "目前驗證碼：",
