@@ -1,0 +1,349 @@
+{
+  "mobile": {
+    "tabBar": {
+      "terminal": "終端機",
+      "sftp": "SFTP",
+      "more": "更多"
+    },
+    "filterBar": {
+      "placeholder": "篩選……"
+    },
+    "snippets": {
+      "searchPlaceholder": "搜尋指令片段",
+      "noMatches": "沒有符合的項目",
+      "empty": "尚無指令片段",
+      "insertAriaLabel": "插入",
+      "executeAriaLabel": "執行",
+      "moreAriaLabel": "更多",
+      "newFolderTitle": "新增資料夾"
+    },
+    "terminalGestures": {
+      "paste": "貼上",
+      "jumpToBottom": "跳至底部"
+    },
+    "terminalTopBar": {
+      "exitAriaLabel": "離開終端機",
+      "newSessionAriaLabel": "新增工作階段",
+      "panelsAriaLabel": "面板"
+    },
+    "keysDrawer": {
+      "toggleAriaLabel": "更多按鍵",
+      "tabs": {
+        "nav": "導覽",
+        "edit": "編輯",
+        "fn": "Fn",
+        "panels": "面板",
+        "system": "系統"
+      },
+      "captions": {
+        "lineStart": "行首",
+        "lineEnd": "行尾",
+        "wordLeft": "前詞 ←",
+        "wordRight": "後詞 →",
+        "search": "搜尋",
+        "clear": "清除",
+        "deleteWordLeft": "刪前詞 ←",
+        "deleteWordRight": "刪後詞 →",
+        "deleteToStart": "刪至行首",
+        "deleteToEnd": "刪至行尾",
+        "interrupt": "中斷",
+        "endInput": "結束輸入",
+        "startMenu": "開始功能表",
+        "security": "安全性",
+        "taskManager": "工作管理員",
+        "switchWindow": "切換視窗",
+        "closeWindow": "關閉視窗",
+        "screenshot": "螢幕擷取"
+      }
+    },
+    "panelItems": {
+      "sftp": "SFTP"
+    },
+    "morePages": {
+      "keychain": "鑰匙圈",
+      "portForwarding": "連接埠轉送",
+      "knownHosts": "已知主機",
+      "members": "成員",
+      "logs": "紀錄"
+    },
+    "account": {
+      "title": "帳號",
+      "email": "電子郵件",
+      "notSignedIn": "尚未登入",
+      "plan": "方案",
+      "off": "關閉",
+      "cancelsOn": "將於 {{date}} 取消，在此之前仍可正常使用。",
+      "periodEnd": "計費週期結束時",
+      "renewsOn": "將於 {{date}} 續訂。",
+      "subscriptionActive": "您的訂閱目前有效。",
+      "seats": "席次",
+      "seatsUsed": "已使用 {{used}} / {{total}}",
+      "upgradeToPro": "升級至 Pro",
+      "upgradeToTeams": "免費試用 Teams {{days}} 天",
+      "teamsTrialNote": "免綁定信用卡 · 最多 10 位團隊成員",
+      "activateProTrial": "啟用 14 天 Pro 試用",
+      "upgradeTeamsPlain": "升級至 Teams",
+      "manageBilling": "管理帳單",
+      "viewAllPlans": "檢視所有方案",
+      "signInToSync": "登入 Voltius",
+      "signOutConfirm": "確定要登出嗎？您的加密保險庫將會從此裝置移除，並在您重新登入時重新同步。",
+      "signOut": "登出"
+    },
+    "more": {
+      "settings": "設定"
+    },
+    "host": {
+      "newTitle": "新增主機",
+      "editTitle": "編輯主機"
+    },
+    "hostsScreen": {
+      "searchPlaceholder": "搜尋主機",
+      "clearSearchAriaLabel": "清除搜尋",
+      "emptyNoHosts": "尚無主機，輕觸 + 以新增"
+    },
+    "keychainScreen": {
+      "filterPlaceholder": "篩選鑰匙圈……",
+      "sshKeysHeader": "SSH 金鑰",
+      "identitiesHeader": "身分",
+      "addedOn": "新增於 {{date}}",
+      "noSearchMatches": "沒有符合搜尋條件的項目",
+      "empty": "鑰匙圈是空的",
+      "generateKey": "產生 SSH 金鑰",
+      "importKey": "匯入 SSH 金鑰",
+      "newIdentity": "新增身分"
+    },
+    "knownHostsScreen": {
+      "filterPlaceholder": "篩選主機……",
+      "noSearchMatches": "沒有符合搜尋條件的已知主機",
+      "empty": "尚無已知主機，連線至伺服器後即會顯示於此。"
+    },
+    "logsScreen": {
+      "filterPlaceholder": "篩選紀錄……",
+      "retry": "重試",
+      "prev": "上一頁",
+      "next": "下一頁",
+      "pageIndicator": "第 {{page}} / {{total}} 頁"
+    },
+    "portForwardingScreen": {
+      "filterPlaceholder": "篩選規則……",
+      "summary": "共 {{total}} 條 · {{active}} 條啟用中",
+      "noSearchMatches": "沒有符合搜尋條件的規則",
+      "empty": "尚無連接埠轉送規則"
+    },
+    "snippetEdit": {
+      "editTitle": "編輯指令片段",
+      "newTitle": "新增指令片段",
+      "namePlaceholder": "指令片段名稱",
+      "contentPlaceholder": "echo hello",
+      "delete": "刪除指令片段",
+      "nameLabel": "名稱",
+      "contentLabel": "指令碼"
+    },
+    "editForm": {
+      "required": "必填",
+      "incompleteTitle": "不儲存並離開？",
+      "incompleteBody": "尚有必填欄位為空，因此無法儲存最新變更。",
+      "unsavedTitle": "捨棄變更？",
+      "unsavedBody": "您對此指令片段所做的變更尚未儲存。",
+      "keepEditing": "繼續編輯",
+      "discard": "捨棄"
+    },
+    "snippetsScreen": {
+      "newSnippetLabel": "新增指令片段"
+    },
+    "terminalScreen": {
+      "noActiveSessions": "沒有進行中的工作階段",
+      "pickHost": "選擇主機"
+    },
+    "sftp": {
+      "transferFailed": "傳輸失敗",
+      "chooseHost": "選擇主機",
+      "hidden": "隱藏",
+      "visible": "顯示",
+      "connecting": "連線中……",
+      "reconnecting": "重新連線中……",
+      "reconnectNow": "立即重新連線",
+      "permissionDenied": "權限不足",
+      "goUp": "上層目錄",
+      "emptyFolder": "空資料夾",
+      "downloadSelectedAriaLabel": "下載已選項目",
+      "deleteSelectedAriaLabel": "刪除已選項目",
+      "copyToOtherPane": "複製到另一窗格",
+      "download": "下載",
+      "details": "詳細資訊",
+      "copyPath": "複製路徑",
+      "renameTitle": "重新命名 {{name}}",
+      "deleteConfirmTitle": "要刪除 {{name}} 嗎？",
+      "detail": {
+        "path": "路徑",
+        "type": "類型",
+        "size": "大小",
+        "permissions": "權限",
+        "modified": "修改時間"
+      },
+      "typeSymlink": "符號連結",
+      "typeFile": "檔案",
+      "batchDeleteTitle_other": "要刪除 {{count}} 個項目嗎？",
+      "newFileOption": "新增檔案",
+      "folderNamePlaceholder": "資料夾名稱",
+      "fileNamePlaceholder": "檔案名稱",
+      "onePane": "單一窗格",
+      "twoPanes": "雙窗格",
+      "itemActions": "{{name}} 的操作"
+    },
+    "folders": {
+      "home": "主目錄"
+    },
+    "sheets": {
+      "newSession": {
+        "noHosts": "沒有主機"
+      },
+      "shared": {
+        "moveToVault": "移至保險庫",
+        "copyToVault": "複製到保險庫",
+        "moveToFolder": "移至資料夾",
+        "back": "返回",
+        "duplicate": "建立副本",
+        "pin": "釘選",
+        "unpin": "取消釘選",
+        "confirmDeleteBody": "確定要永久刪除 {{name}} 嗎？此操作無法復原。"
+      },
+      "folderActions": {
+        "deleteTitle": "刪除資料夾？",
+        "deleteBody": "確定要刪除 {{name}} 及其中的所有內容嗎？此操作無法復原。"
+      },
+      "hostActions": {
+        "deleteTitle": "刪除主機？",
+        "openFiles": "開啟檔案",
+        "copyAddress": "複製位址",
+        "copiedAddress": "已複製 {{host}}",
+        "enableReachabilityCheck": "啟用連線狀態檢查",
+        "disableReachabilityCheck": "停用連線狀態檢查"
+      },
+      "keychainActions": {
+        "unnamedKey": "未命名金鑰",
+        "deleteKeyTitle": "刪除金鑰？",
+        "deleteIdentityTitle": "刪除身分？",
+        "copyPublicKey": "複製公鑰",
+        "copiedPublicKey": "已複製公鑰",
+        "noPublicKeyStored": "未儲存公鑰",
+        "copyUsername": "複製使用者名稱",
+        "copiedUsername": "已複製使用者名稱"
+      },
+      "knownHostActions": {
+        "deleteTitle": "刪除已知主機？",
+        "deleteBody": "這將會移除已信任的指紋。下次連線至此主機時，將會視為新主機。",
+        "copyFingerprint": "複製指紋",
+        "copiedFingerprint": "已複製指紋"
+      },
+      "logsExport": {
+        "title": "匯出紀錄",
+        "exportCsv": "匯出為 CSV",
+        "exportJson": "匯出為 JSON"
+      },
+      "snippetActions": {
+        "deleteTitle": "刪除指令片段？"
+      },
+      "snippetTarget": {
+        "executeTitle": "執行「{{name}}」",
+        "insertTitle": "插入「{{name}}」",
+        "confirmExecute_other": "在 {{count}} 個目標上執行",
+        "confirmInsert_other": "插入至 {{count}} 個目標",
+        "activeSessions": "進行中的工作階段",
+        "openNewConnection": "開啟新連線",
+        "noHosts": "沒有主機"
+      },
+      "ruleActions": {
+        "deleteTitle": "刪除規則？"
+      },
+      "sftpHostPicker": {
+        "noSshHosts": "沒有 SSH 主機"
+      },
+      "vaultSwitcher": {
+        "newVault": "新增保險庫",
+        "namePlaceholder": "保險庫名稱"
+      }
+    },
+    "shortcuts": {
+      "hostGone": "該主機已不存在，已移除其捷徑。"
+    },
+    "share": {
+      "action": "分享",
+      "publicKey": "分享公鑰",
+      "failed": "無法開啟分享選單",
+      "downloadFailed": "無法下載要分享的檔案",
+      "largeTitle": "要分享 {{size}} 嗎？",
+      "largeBody": "檔案會先下載到此手機，再交由您選擇的應用程式處理。",
+      "tooLong": "內容過長，無法以文字形式分享"
+    },
+    "vaultSettings": {
+      "title": "保險庫設定",
+      "gone": "此保險庫已不存在於此裝置上。",
+      "openFor": "{{name}} 的設定",
+      "nameRequired": "保險庫必須有名稱。",
+      "nameReadOnly": "僅有此保險庫的管理者可以重新命名。",
+      "kindTeam": "團隊保險庫",
+      "kindPrivate": "私人保險庫",
+      "sections": {
+        "general": "一般",
+        "people": "人員",
+        "danger": "危險區域"
+      },
+      "rows": {
+        "name": "名稱",
+        "share": "分享與邀請",
+        "members": "成員",
+        "roles": "角色",
+        "security": "安全性原則",
+        "makePrivate": "轉為私人",
+        "delete": "刪除保險庫",
+        "leave": "退出保險庫"
+      },
+      "summaries": {
+        "share": "邀請成員並管理加入連結",
+        "members_other": "{{count}} 位成員",
+        "roles": "各角色可執行的操作",
+        "security": "成員的鎖定與工作階段規則",
+        "makePrivate": "移除其他所有成員並保留私人副本",
+        "delete": "刪除保險庫及其中的所有內容",
+        "deleteTeam": "為所有成員刪除此保險庫",
+        "leave": "移除您對此保險庫的存取權限"
+      }
+    },
+    "viewAs": {
+      "editAccess": "編輯存取權限",
+      "accessSubtitle": "變更會即時預覽於此表單後方，尚未儲存。",
+      "areas": {
+        "hosts": "主機",
+        "keychain": "鑰匙圈",
+        "snippets": "指令片段",
+        "portForwarding": "連接埠轉送",
+        "sessions": "工作階段",
+        "members": "成員",
+        "logs": "稽核紀錄"
+      }
+    },
+    "selection": {
+      "selectedCount": "已選取 {{count}} 個",
+      "clearSelectionAriaLabel": "清除選取",
+      "selectAll": "全選",
+      "moreActions": "更多操作"
+    },
+    "members": {
+      "selectSelf": "無法選取自己",
+      "selectOwner": "無法變更擁有者的角色或將其移除",
+      "assignRole": "指派角色",
+      "removeRole": "移除角色",
+      "pickRole": "選擇角色",
+      "keyHeld": "持有保險庫金鑰",
+      "keyAwaiting": "等待保險庫金鑰",
+      "alreadyAssigned": "已指派",
+      "notAssigned": "未指派",
+      "keyNoAccess": "無法存取保險庫金鑰：缺少「連線」權限",
+      "invite": {
+        "resend": "重新傳送邀請",
+        "revoke": "撤銷邀請"
+      }
+    }
+  }
+}

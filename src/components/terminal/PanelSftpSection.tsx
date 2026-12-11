@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import { Icon } from "@iconify/react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@/lib/invoke";
@@ -247,7 +248,7 @@ export default function PanelSftpSection() {
         <HeaderBtn
           icon="lucide:download"
           title={canDownload
-            ? t("terminal.sftp.downloadTitle", { count: selected.length, name: selected[0]?.name })
+            ? translateSingleOrCount(t, "terminal.sftp.downloadTitle", selected.length, selected[0]?.name)
             : t("terminal.sftp.selectFilesToDownload")}
           disabled={!canDownload}
           onClick={handleDownload}

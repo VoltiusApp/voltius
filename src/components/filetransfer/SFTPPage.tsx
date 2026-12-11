@@ -5,6 +5,7 @@ import { getCurrentWebview, Webview } from "@tauri-apps/api/webview";
 import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import {
   sftpClose,
   sftpUploadBatchTar, sftpDownloadBatchTar, sftpTransferBatchTar,
@@ -492,10 +493,10 @@ export default function SFTPPage() {
   const canTransferLR = leftSelected.length  > 0 && rightPhase.tag === "connected";
   const canTransferRL = rightSelected.length > 0 && leftPhase.tag  === "connected";
   const transferLRTitle = canTransferLR
-    ? t("fileTransfer.page.transferLeftToRight", { count: leftSelected.length, name: leftSelected[0]?.name })
+    ? translateSingleOrCount(t, "fileTransfer.page.transferLeftToRight", leftSelected.length, leftSelected[0]?.name)
     : t("fileTransfer.page.selectFileLeft");
   const transferRLTitle = canTransferRL
-    ? t("fileTransfer.page.transferRightToLeft", { count: rightSelected.length, name: rightSelected[0]?.name })
+    ? translateSingleOrCount(t, "fileTransfer.page.transferRightToLeft", rightSelected.length, rightSelected[0]?.name)
     : t("fileTransfer.page.selectFileRight");
 
   const hostLabelFor = (host: HostChoice | null) =>

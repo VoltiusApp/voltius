@@ -1,0 +1,22 @@
+{
+  "changelog": {
+    "title": "最新變更",
+    "autoDownload": "自動下載",
+    "quickLinks": {
+      "documentation": "說明文件"
+    },
+    "loading": "正在載入更新紀錄……",
+    "unavailable": "離線時無法檢視更新紀錄。請重新連線以檢視最新變更。",
+    "hidePreviousReleases": "隱藏先前版本",
+    "previousReleases": "先前版本（{{count}}）",
+    "newBadge": "新功能",
+    "updateBanner": {
+      "checking": "正在檢查更新……",
+      "downloading": "正在下載 v{{version}}…… {{progress}}%",
+      "ready": "v{{version}} 已準備就緒，可供安裝",
+      "restartToUpdate": "重新啟動以更新",
+      "available": "已有新版本 v{{version}}",
+      "download": "下載"
+    }
+  }
+}

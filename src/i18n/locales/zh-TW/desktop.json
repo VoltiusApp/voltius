@@ -1,0 +1,27 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "傳送 Ctrl+Alt+Del 至遠端電腦",
+      "superKey": "Super 鍵",
+      "superKeyTip": "在遠端電腦上按下 Windows（Super）鍵",
+      "keyboard": "鍵盤",
+      "keyboardTip": "顯示或隱藏鍵盤",
+      "scaleFit": "符合視窗大小",
+      "scaleFitShort": "符合視窗",
+      "scaleActual": "實際大小（1:1）",
+      "scaleRemoteShort": "調整解析度",
+      "scaleRemoteTip": "調整遠端桌面大小以符合此分頁",
+      "viewOnly": "僅檢視",
+      "viewOnlyTip": "僅觀看畫面，不傳送鍵盤、滑鼠或剪貼簿內容",
+      "fullscreen": "全螢幕",
+      "exitFullscreen": "結束全螢幕"
+    },
+    "warning": {
+      "unencrypted": "此連線未加密：網路上的任何人都能看到畫面與按鍵輸入，並可能攻擊密碼。請經由跳板機建立 SSH 通道來連線至此主機。"
+    },
+    "closed": "遠端桌面已關閉連線。",
+    "disconnected": "已中斷連線。",
+    "viewOnlyKeys": "目前已開啟「僅檢視」模式：請先在工具列關閉，才能傳送按鍵。"
+  }
+}

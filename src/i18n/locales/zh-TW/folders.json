@@ -1,0 +1,33 @@
+{
+  "folders": {
+    "card": {
+      "pin": "釘選",
+      "unpin": "取消釘選",
+      "openFolder": "開啟資料夾",
+      "unpinForMe": "為自己取消釘選",
+      "showInMyView": "在我的檢視中顯示",
+      "hideForMe": "對自己隱藏",
+      "pinForMe": "為自己釘選",
+      "unpinForTeam": "為團隊取消釘選",
+      "pinForTeam": "為團隊釘選",
+      "exportFolder": "匯出資料夾",
+      "deleteFolder": "刪除資料夾",
+      "itemCount_other": "{{count}} 個項目"
+    },
+    "editPanel": {
+      "title": "編輯資料夾",
+      "general": "一般",
+      "nameLabel": "名稱",
+      "parentLabel": "上層資料夾"
+    },
+    "appearance": {
+      "title": "資料夾外觀",
+      "change": "變更圖示與色彩",
+      "color": "色彩",
+      "icon": "圖示",
+      "clear": "清除"
+    },
+    "noPermissionCreate": "您沒有權限在此建立資料夾",
+    "empty": "此資料夾是空的"
+  }
+}
