@@ -50,8 +50,11 @@ use std::mem;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 use x509_cert::der::Decode as _;
 
+// xrdp 0.9 drops the connection when a resize swaps xorgxrdp's buffer while the first paints are in flight.
+const RESIZE_SETTLE: Duration = Duration::from_millis(1500);
 const STANDARD_SECURITY_ONLY: &str = "This RDP server only offers Standard RDP Security, whose RC4 encryption Voltius does not support. Enable TLS or Network Level Authentication (NLA) on the server.";
 const NEEDS_USERNAME: &str = "The server requires Network Level Authentication (NLA), which needs a username. Set the host's Username.";
 
@@ -413,6 +416,8 @@ impl Protocol for Rdp {
         let mut visible = screen.visibility();
         let mut inputs = Inputs::default();
         let mut resizable = false;
+        let mut settled = Instant::now() + RESIZE_SETTLE;
+        let mut pending = None;
         loop {
             let mut out = Vec::new();
             tokio::select! {
@@ -421,7 +426,13 @@ impl Protocol for Rdp {
                     self.received(&screen, action, &frame, &mut out).await?;
                     if !resizable && self.stage.display_control_ready() == Some(true) {
                         resizable = true;
+                        settled = Instant::now() + RESIZE_SETTLE;
                         screen.event(ServerEvent::ResizeSupported);
+                    }
+                }
+                () = tokio::time::sleep_until(settled), if pending.is_some() => {
+                    if let Some((width, height)) = pending.take() {
+                        self.resize(&screen, width, height, &mut out);
                     }
                 }
                 command = commands.recv() => match command {
@@ -434,6 +445,9 @@ impl Protocol for Rdp {
                     }
                     Some(Command::Clipboard(text)) => {
                         self.clipboard.copy(&mut self.stage, text, &mut out)?;
+                    }
+                    Some(Command::Resize { width, height }) if Instant::now() < settled => {
+                        pending = Some((width, height));
                     }
                     Some(Command::Resize { width, height }) => {
                         self.resize(&screen, width, height, &mut out);
