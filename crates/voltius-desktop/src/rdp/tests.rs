@@ -199,3 +199,28 @@ fn image_rows_are_rgba_slices_of_the_decoded_image() {
     assert_eq!(image.size(), (4, 2));
     assert_eq!(image.rgba_row(1, 1, 3).len(), 8);
 }
+
+#[test]
+fn only_kerberos_environment_failures_retry_with_ntlm() {
+    let credssp = |kind, text: &str| {
+        ConnectorError::new(
+            "CredSSP",
+            ConnectorErrorKind::Credssp(sspi::Error::new(kind, text)),
+        )
+    };
+    for kind in [
+        sspi::ErrorKind::TimeSkew,
+        sspi::ErrorKind::UnknownCredentials,
+    ] {
+        assert!(kerberos_unusable(&credssp(kind, "kerberos")), "{kind:?}");
+    }
+    let wrong = credssp(sspi::ErrorKind::KdcInvalidRequest, KDC_WRONG_PASSWORD);
+    assert!(!kerberos_unusable(&wrong));
+    assert!(matches!(refused(wrong), DesktopError::AuthFailed(m) if m.contains("incorrect")));
+    assert!(!kerberos_unusable(&credssp(
+        sspi::ErrorKind::LogonDenied,
+        "denied"
+    )));
+    let denied = ConnectorError::new("access", ConnectorErrorKind::AccessDenied);
+    assert!(!kerberos_unusable(&denied));
+}

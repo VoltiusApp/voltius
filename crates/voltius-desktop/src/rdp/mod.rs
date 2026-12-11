@@ -179,7 +179,10 @@ impl Rdp {
                 .clone()
                 .filter(|u| !u.is_empty())
                 .ok_or_else(|| DesktopError::Unsupported(NEEDS_USERNAME.to_owned()))?;
-            let password = password(known.take(), login.prompt).await?;
+            let password = match known.take() {
+                Some(typed) if !try_kerberos => typed,
+                given => password(given, login.prompt).await?,
+            };
             *known = Some(password.clone());
             if let Some(k) = login.kerberos.as_ref().filter(|_| try_kerberos) {
                 let realm = kerberos::realm(&username, login.domain.as_deref());
@@ -193,7 +196,8 @@ impl Rdp {
         let mut framed = Framed::new(secured.stream);
         let mut kdc = kerberos::Client(login.kerberos.as_ref().map(|k| k.route));
         let kerberos_used = kerberos_config.is_some();
-        let connected = bounded(timeout, async {
+        let mut unusable = false;
+        let finalized = bounded(timeout, async {
             let finalize: BoxFuture<'_, _> = Box::pin(ironrdp_tokio::connect_finalize(
                 upgraded,
                 connector,
@@ -206,13 +210,15 @@ impl Rdp {
             finalize
                 .await
                 .and_then(ConnectionOutcome::into_connected)
-                .map_err(refused)
+                .map_err(|e| {
+                    unusable = kerberos_used && kerberos_unusable(&e);
+                    refused(e)
+                })
         })
-        .await
-        .map_err(|e| match e {
-            DesktopError::Cancelled => Failed::Other(e),
-            e if kerberos_used => Failed::Kerberos(e),
-            e => Failed::Other(e),
+        .await;
+        let connected = finalized.map_err(|e| match unusable {
+            true => Failed::Kerberos(e),
+            false => Failed::Other(e),
         })?;
         let stage = ActiveStageBuilder {
             static_channels: connected.static_channels,
@@ -439,7 +445,12 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
             username: login.username.clone().unwrap_or_default(),
             password,
         },
-        domain: login.domain.clone().filter(|d| !d.is_empty()),
+        domain: login
+            .domain
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .map(str::to_owned),
         enable_tls: true,
         enable_credssp: true,
         enable_standard_rdp_security: false,
@@ -537,6 +548,21 @@ fn ended(reason: GracefulDisconnectReason) -> DesktopError {
     })
 }
 
+const KDC_WRONG_PASSWORD: &str = "pre-authentication information was invalid";
+
+/// Where sspi itself would fall back to NTLM, plus KDC network failures; never a wrong password.
+fn kerberos_unusable(e: &ConnectorError) -> bool {
+    use sspi::ErrorKind::*;
+    match e.kind() {
+        ConnectorErrorKind::Custom => true,
+        ConnectorErrorKind::Credssp(e) => matches!(
+            e.error_type,
+            TimeSkew | NoAuthenticatingAuthority | CertificateUnknown | UnknownCredentials
+        ),
+        _ => false,
+    }
+}
+
 fn refused(e: ConnectorError) -> DesktopError {
     match e.kind() {
         ConnectorErrorKind::Negotiation(failure)
@@ -544,7 +570,10 @@ fn refused(e: ConnectorError) -> DesktopError {
         {
             DesktopError::Unsupported(STANDARD_SECURITY_ONLY.to_owned())
         }
-        ConnectorErrorKind::Credssp(e) if e.error_type == sspi::ErrorKind::LogonDenied => {
+        ConnectorErrorKind::Credssp(e)
+            if e.error_type == sspi::ErrorKind::LogonDenied
+                || e.description.contains(KDC_WRONG_PASSWORD) =>
+        {
             DesktopError::AuthFailed("the username or password is incorrect".to_owned())
         }
         ConnectorErrorKind::Credssp(e) => DesktopError::AuthFailed(e.description.clone()),
