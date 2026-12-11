@@ -113,6 +113,18 @@ jobs:
           $env:VOLTIUS_RDP_TEST_PASSWORD = $pw
           $env:VOLTIUS_RDP_TEST_SECURITY = 'nla'
           cargo test -p voltius --lib remote_desktop::live::live_rdp_server -- --ignored --nocapture
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:VOLTIUS_BENCH_SERVER = 'windows'
+          $env:VOLTIUS_BENCH_SHOTS = "$env:RUNNER_TEMP/desktop-bench"
+          cargo test -p voltius --lib remote_desktop::live::bench_rdp_server -- --ignored --nocapture
+
+      - name: Remote desktop bench screenshots
+        if: runner.os == 'Windows' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-bench-windows
+          path: ${{ runner.temp }}/desktop-bench
+          if-no-files-found: ignore
 
   # cfg(target_os = "android"/"ios") code and mobile-only dependency breaks otherwise
   # only surface in the release's store builds.
@@ -299,7 +311,25 @@ jobs:
           VOLTIUS_RDP_TEST_USER: voltius
           VOLTIUS_RDP_TEST_SECURITY: tls
           VOLTIUS_RDP_TEST_CLIPBOARD: '1'
-        run: cargo test -p voltius --lib remote_desktop::live -- --ignored --nocapture --test-threads=1
+        run: cargo test -p voltius --lib remote_desktop::live::live_ -- --ignored --nocapture --test-threads=1
+
+      # Runs last: it starts an endless listing in each server's second xterm.
+      - name: Remote desktop bench
+        env:
+          VOLTIUS_VNC_TEST_ADDR: 127.0.0.1:5900
+          VOLTIUS_RDP_TEST_ADDR: 127.0.0.1:3389
+          VOLTIUS_RDP_TEST_USER: voltius
+          VOLTIUS_BENCH_SERVER: xterm
+          VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
+        run: cargo test -p voltius --lib remote_desktop::live::bench_ -- --ignored --nocapture --test-threads=1
+
+      - name: Remote desktop bench screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-bench-linux
+          path: ${{ runner.temp }}/desktop-bench
+          if-no-files-found: ignore
 
       - name: Server logs
         if: failure()
