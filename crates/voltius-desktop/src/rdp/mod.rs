@@ -1,4 +1,5 @@
 mod clipboard;
+mod graphics;
 mod input;
 mod kerberos;
 #[cfg(test)]
@@ -154,7 +155,11 @@ impl Rdp {
             SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
         )
         .with_static_channel(CliprdrClient::new(Box::new(backend)))
-        .with_static_channel(DrdynvcClient::new().with_dynamic_channel(display));
+        .with_static_channel(
+            DrdynvcClient::new()
+                .with_dynamic_channel(display)
+                .with_dynamic_channel(graphics::pipeline()),
+        );
         let mut framed = Framed::new(stream);
         let begun = bounded(timeout, async {
             let begin: BoxFuture<'_, _> =
@@ -261,9 +266,18 @@ impl Rdp {
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         let at = self.framed.last_read_at();
-        let outputs = screen
-            .with(|image| self.stage.process(&mut image.0, action, frame, at))
-            .map_err(session)?;
+        let (outputs, before, after) = screen.with(|image| {
+            let before = image.size();
+            let outputs = self.stage.process(&mut image.0, action, frame, at);
+            (outputs, before, image.size())
+        });
+        let outputs = outputs.map_err(session)?;
+        if before != after {
+            screen.event(ServerEvent::Resized {
+                width: after.0,
+                height: after.1,
+            });
+        }
         for region in self.stage.take_damage_regions() {
             screen.damage(rect(&region));
         }
@@ -480,7 +494,7 @@ fn config(login: &Login<'_>, (width, height): (u16, u16)) -> Result<Config, Desk
         compression_type: Some(CompressionType::Rdp61),
         pointer_software_rendering: false,
         multitransport_flags: None,
-        support_dyn_vc_gfx_protocol: false,
+        support_dyn_vc_gfx_protocol: true,
         performance_flags: PerformanceFlags::default(),
         desktop_scale_factor: 0,
         desktop_physical_size: None,
