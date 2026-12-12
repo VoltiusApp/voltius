@@ -43,7 +43,7 @@ pub fn state(store: &impl Store) -> Result<State, String> {
     let plain = store.get(PLAIN)?.is_some();
     Ok(match (sealed, plain) {
         (true, true) => {
-            let _ = store.delete(PLAIN);
+            store.delete(PLAIN)?;
             State::Sealed
         }
         (true, false) => State::Sealed,
@@ -139,8 +139,8 @@ pub async fn set(
         Ok(_) => SealStatus::Failed,
         Err(status) => status,
     };
-    // The sealed copy holds the old password; keep the new one reachable instead.
-    match import(store, State::Plain, value) {
+    // The sealed copy holds the old password, and a plain copy would quietly undo the binding.
+    match clear(store) {
         Ok(()) => status,
         Err(_) => SealStatus::Failed,
     }
@@ -160,7 +160,10 @@ pub async fn bind(
             if store.set(SEALED, &blob).is_err() {
                 return SealStatus::Failed;
             }
-            let _ = store.delete(PLAIN);
+            if store.delete(PLAIN).is_err() {
+                let _ = store.delete(SEALED);
+                return SealStatus::Failed;
+            }
             SealStatus::Ok
         }
         Err(status) => status,
@@ -442,12 +445,30 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_reseal_keeps_the_new_password_in_plain() {
+    fn a_failed_reseal_keeps_neither_password() {
         let s = MemStore::default();
         run(bind(&s, &W, "r", "a"));
         assert_eq!(run(set(&s, &C, "r", "b")), SealStatus::Cancelled);
-        assert_eq!(state(&s), Ok(State::Plain));
-        assert_eq!(s.raw(PLAIN).as_deref(), Some("b"));
+        assert_eq!(state(&s), Ok(State::None));
+        assert_eq!(s.raw(PLAIN), None);
+    }
+
+    #[test]
+    fn a_bind_that_cannot_drop_the_plain_entry_fails_and_stays_unbound() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        s.fail_delete(PLAIN);
+        assert_eq!(run(bind(&s, &W, "r", "pw")), SealStatus::Failed);
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
+    fn state_reports_a_leftover_plain_entry_it_cannot_drop() {
+        let s = MemStore::default();
+        run(bind(&s, &W, "r", "pw"));
+        s.set(PLAIN, "pw").unwrap();
+        s.fail_delete(PLAIN);
+        assert!(state(&s).is_err());
     }
 
     #[test]
@@ -542,14 +563,6 @@ mod tests {
         let s = forgetting();
         import(&s, State::Sealed, "S:pw").unwrap();
         assert_eq!(state(&s), Ok(State::Sealed));
-    }
-
-    #[test]
-    fn forgetting_a_failed_reseal_leaves_no_plain_copy() {
-        let s = forgetting();
-        run(bind(&s, &W, "r", "a"));
-        assert_eq!(run(set(&s, &C, "r", "b")), SealStatus::Cancelled);
-        assert_eq!(state(&s), Ok(State::None));
     }
 
     #[test]

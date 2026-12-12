@@ -444,6 +444,7 @@
         "errorSamePassword": "Nové heslo se musí lišit od aktuálního",
         "successMsg": "Heslo bylo úspěšně změněno.",
         "successNote": "Zůstáváte přihlášeni. Položky trezoru se nezměnily.",
+        "deviceUnlockDropped": "{{method}} už na tomto zařízení Voltius neodemkne: nové heslo se nepodařilo uložit. Jednou odemkněte hlavním heslem a znovu se zapne.",
         "done": "Hotovo",
         "changing": "Změna…",
         "changeBtn": "Změnit heslo"

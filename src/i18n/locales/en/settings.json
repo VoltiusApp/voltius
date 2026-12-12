@@ -440,6 +440,7 @@
         "errorSamePassword": "New password must differ from the current one",
         "successMsg": "Password changed successfully.",
         "successNote": "You are still logged in. Your vault entries are unchanged.",
+        "deviceUnlockDropped": "{{method}} can no longer unlock Voltius on this device: it could not store the new password. Unlock once with your master password to turn it back on.",
         "done": "Done",
         "changing": "Changing…",
         "changeBtn": "Change password"

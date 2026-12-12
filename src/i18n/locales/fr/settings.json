@@ -442,6 +442,7 @@
         "errorSamePassword": "Le nouveau mot de passe doit être différent de l'actuel",
         "successMsg": "Mot de passe modifié avec succès.",
         "successNote": "Vous êtes toujours connecté. Les entrées de votre coffre-fort sont inchangées.",
+        "deviceUnlockDropped": "{{method}} ne peut plus déverrouiller Voltius sur cet appareil : le nouveau mot de passe n'a pas pu y être enregistré. Déverrouillez une fois avec votre mot de passe maître pour le réactiver.",
         "done": "Terminé",
         "changing": "Modification…",
         "changeBtn": "Changer le mot de passe"

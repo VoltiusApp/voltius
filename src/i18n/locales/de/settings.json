@@ -440,6 +440,7 @@
         "errorSamePassword": "Das neue Passwort muss sich vom aktuellen unterscheiden",
         "successMsg": "Passwort erfolgreich geändert.",
         "successNote": "Du bist weiterhin angemeldet. Deine Tresoreinträge sind unverändert.",
+        "deviceUnlockDropped": "{{method}} kann Voltius auf diesem Gerät nicht mehr entsperren: Das neue Passwort konnte nicht gespeichert werden. Entsperre einmal mit deinem Master-Passwort, um es wieder einzuschalten.",
         "done": "Fertig",
         "changing": "Wird geändert…",
         "changeBtn": "Passwort ändern"

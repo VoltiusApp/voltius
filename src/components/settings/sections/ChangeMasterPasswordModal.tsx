@@ -29,6 +29,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [deviceKeptPassword, setDeviceKeptPassword] = useState(true);
   const [methods, setMethods] = useState<TwoFactorMethod[]>(["totp", "recovery"]);
   const passkey = usePasskeyCeremony();
   const platform = usePlatform();
@@ -98,7 +99,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
     setLoading(true);
     setError("");
     try {
-      await changeMasterPassword(currentPassword, newPassword, twoFactorEnabled ? await getProof() : null);
+      setDeviceKeptPassword(await changeMasterPassword(currentPassword, newPassword, twoFactorEnabled ? await getProof() : null));
       setDone(true);
     } catch (e) {
       if (!wasCancelled(e)) setError(e instanceof Error ? e.message : String(e));
@@ -118,6 +119,14 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
           <p className="text-xs text-(--t-text-dim)">
             {t("settings.account.changeMasterPassword.successNote")}
           </p>
+          {!deviceKeptPassword && (
+            <div className="flex items-start gap-2 text-(--t-status-warning)">
+              <Icon icon="lucide:triangle-alert" width={14} className="mt-0.5 shrink-0" />
+              <p className="text-xs">
+                {t("settings.account.changeMasterPassword.deviceUnlockDropped", { method: t(systemAuthMethodKey(platform)) })}
+              </p>
+            </div>
+          )}
           <button
             onClick={onClose}
             className="btn btn-primary w-full py-1.5 rounded-lg text-sm font-medium"

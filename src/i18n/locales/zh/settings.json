@@ -308,6 +308,7 @@
         "errorSamePassword": "新密码必须与当前密码不同",
         "successMsg": "密码更改成功。",
         "successNote": "您仍处于登录状态。保险库条目未改变。",
+        "deviceUnlockDropped": "{{method}} 已无法在此设备上解锁 Voltius：无法保存新密码。使用主密码解锁一次即可重新启用。",
         "done": "完成",
         "changing": "正在更改…",
         "changeBtn": "更改密码"

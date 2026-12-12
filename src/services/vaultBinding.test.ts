@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   verify: vi.fn(async () => "ok"),
   systemAuthAvailable: true,
   systemAuthUnlock: true,
-  forgetOthers: vi.fn(async () => undefined),
+  forgetSaved: vi.fn(async () => undefined),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/account", () => ({
@@ -22,7 +22,7 @@ vi.mock("@/services/appLock", () => ({
   systemAuthVerify: h.verify,
   systemAuthAvailable: async () => h.systemAuthAvailable,
 }));
-vi.mock("@/services/savedAccounts", () => ({ forgetOtherPlainPasswords: h.forgetOthers }));
+vi.mock("@/services/savedAccounts", () => ({ forgetSavedPlainPasswords: h.forgetSaved }));
 vi.mock("@/stores/securityStore", () => ({
   useSecurityStore: { getState: () => ({ systemAuthUnlock: h.systemAuthUnlock }) },
 }));
@@ -41,7 +41,7 @@ beforeEach(() => {
   h.systemAuthAvailable = true;
   h.verify.mockReset();
   h.verify.mockResolvedValue("ok");
-  h.forgetOthers.mockClear();
+  h.forgetSaved.mockClear();
   h.invoke.mockReset();
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
@@ -175,17 +175,23 @@ test("an unlock that fails for another reason keeps the sealed secret", async ()
   expect(h.store.master_password_sealed).toBe("S:pw");
 });
 
-test("binding drops the plaintext copies other saved accounts hold", async () => {
+test("binding drops the plaintext copies every saved account holds", async () => {
   h.store.master_password = "pw";
-  await enableBinding("pw", "r");
-  expect(h.forgetOthers).toHaveBeenCalled();
+  expect(await enableBinding("pw", "r")).toBe("ok");
+  expect(h.forgetSaved).toHaveBeenCalled();
+});
+
+test("a bind whose switcher cleanup fails reports it", async () => {
+  h.store.master_password = "pw";
+  h.forgetSaved.mockRejectedValueOnce(new Error("Keychain write error"));
+  expect(await enableBinding("pw", "r")).toBe("failed");
 });
 
 test("a cancelled bind leaves other saved accounts alone", async () => {
   h.store.master_password = "pw";
   h.bindResult = "cancelled";
   await bindNow("r");
-  expect(h.forgetOthers).not.toHaveBeenCalled();
+  expect(h.forgetSaved).not.toHaveBeenCalled();
 });
 
 test("reading the password of a plain secret asks for the presence check first", async () => {

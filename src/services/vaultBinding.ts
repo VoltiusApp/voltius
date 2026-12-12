@@ -2,7 +2,7 @@ import { getAccountMode, isCurrentMasterPassword, openWithStoredSecret } from "@
 import { systemAuthAvailable, systemAuthVerify } from "@/services/appLock";
 import { useSecurityStore } from "@/stores/securityStore";
 import { canLockVault } from "@/utils/accountMode";
-import { forgetOtherPlainPasswords } from "@/services/savedAccounts";
+import { forgetSavedPlainPasswords } from "@/services/savedAccounts";
 import {
   bindSecret, clearSecret, importSecret, keepsPlainPassword, readPlainSecret, readSecret, sealAvailable, secretState,
   unbindSecret,
@@ -32,8 +32,8 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
 /** Once this device holds a sealed secret, plaintext copies in the switcher defeat it. */
 async function bind(password: string, reason: string): Promise<UnlockOutcome> {
   const status = (await bindSecret(password, reason)) as UnlockOutcome;
-  if (status === "ok") await forgetOtherPlainPasswords().catch(() => {});
-  return status;
+  if (status !== "ok") return status;
+  return forgetSavedPlainPasswords().then(() => "ok" as const, () => "failed" as const);
 }
 
 /** Seals the plain secret; null when there is none or the device can't seal. */

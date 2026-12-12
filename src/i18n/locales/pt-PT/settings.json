@@ -442,6 +442,7 @@
         "errorSamePassword": "A nova palavra-passe deve ser diferente da atual",
         "successMsg": "Palavra-passe alterada com sucesso.",
         "successNote": "Você continua conectado. Os itens do seu cofre não foram alterados.",
+        "deviceUnlockDropped": "O {{method}} já não consegue desbloquear o Voltius neste dispositivo: não foi possível guardar a nova palavra-passe. Desbloqueie uma vez com a sua palavra-passe mestra para o reativar.",
         "done": "Concluído",
         "changing": "A alterar…",
         "changeBtn": "Alterar palavra-passe"
