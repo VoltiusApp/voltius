@@ -572,7 +572,7 @@
       },
       "cancel": {
         "title": "İptal edilip geri alınsın mı?",
-        "message_one": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "message_one": "İptal işlemi bağlantıyı kapatır ve {{database}} üzerindeki açık işlemi geri alır.",
         "message_other": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
         "confirm": "İptal et ve geri al"
       }
