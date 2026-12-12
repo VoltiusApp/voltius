@@ -442,6 +442,7 @@
         "errorSamePassword": "A nova senha deve ser diferente da atual",
         "successMsg": "Senha alterada com sucesso.",
         "successNote": "Você continua conectado. Os itens do seu cofre não foram alterados.",
+        "deviceUnlockDropped": "O {{method}} não pode mais desbloquear o Voltius neste dispositivo: não foi possível salvar a nova senha. Desbloqueie uma vez com sua senha mestra para reativá-lo.",
         "done": "Concluído",
         "changing": "Alterando…",
         "changeBtn": "Alterar senha"

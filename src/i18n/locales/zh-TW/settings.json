@@ -445,6 +445,7 @@
         "errorSamePassword": "新密碼必須與目前密碼不同",
         "successMsg": "密碼已成功變更。",
         "successNote": "您仍維持登入狀態，保險庫項目維持不變。",
+        "deviceUnlockDropped": "{{method}} 已無法在此裝置上解鎖 Voltius：無法儲存新密碼。使用主密碼解鎖一次即可重新啟用。",
         "done": "完成",
         "changing": "正在變更……",
         "changeBtn": "變更密碼"

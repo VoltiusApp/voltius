@@ -1140,11 +1140,12 @@ async function passwordChangeMayHaveLanded(res: Response | null, newWrapped: str
   return !me || me.wrapped_user_secrets === newWrapped;
 }
 
+/** Resolves false when this device could not keep the new password for system-auth unlock. */
 export async function changeMasterPassword(
   currentPassword: string,
   newPassword: string,
   proof?: TwoFactorProof | null,
-): Promise<void> {
+): Promise<boolean> {
   const [accountId, jwt, serverUrl] = await Promise.all([
     keychainGet("account_id"),
     keychainGet("jwt"),
@@ -1201,12 +1202,13 @@ export async function changeMasterPassword(
   }
 
   const data = await res.json();
-  await replacePassword(newPassword, i18n.t("layout.appLock.sealReason"));
+  const stored = await replacePassword(newPassword, i18n.t("layout.appLock.sealReason"));
   await adoptSessionTokens(data);
   await keychainSet("wrapped_user_secrets", new_wrapped_user_secrets);
   useVaultKeysStore.getState().set({ dek: cachedDek, x25519Private: cachedX25519, kek: new_kek });
   if (undoMove) pushUnderNewVaultKey();
   reloadSubscription();
+  return stored === "ok";
 }
 
 /** The login key for the signed-in account, as the server expects it to re-prove a password. */

@@ -446,6 +446,7 @@
         "errorSamePassword": "Yeni parola mevcut paroladan farklı olmalıdır",
         "successMsg": "Parola başarıyla değiştirildi.",
         "successNote": "Oturumunuz hâlâ açık. Kasa kayıtlarınız değişmedi.",
+        "deviceUnlockDropped": "{{method}} artık bu cihazda Voltius'un kilidini açamıyor: yeni parola kaydedilemedi. Yeniden açmak için bir kez ana parolanızla kilidi açın.",
         "done": "Tamam",
         "changing": "Değiştiriliyor…",
         "changeBtn": "Parolayı değiştir"

@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   readFails: false,
   /** Keychain keys whose read fails while every other one still answers. */
   failKeys: [] as string[],
+  failWrites: [] as string[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
@@ -53,7 +54,7 @@ vi.mock("@/stores/persistedAccountUiState", () => ({
   dropAccountUiState: h.dropAccountUiState,
 }));
 
-import { adoptServerMove, getSavedAccounts, getSwitchTargets, saveCurrentAccount, removeSavedAccount, addAccount, switchToAccount, forgetOtherPlainPasswords, forgetSavedPlainPasswords, type SavedAccount } from "./savedAccounts";
+import { adoptServerMove, getSavedAccounts, getSwitchTargets, saveCurrentAccount, removeSavedAccount, addAccount, switchToAccount, forgetSavedPlainPasswords, type SavedAccount } from "./savedAccounts";
 import { AccountAlreadyActiveError, AccountNotSavedError } from "./accountErrors";
 import { usePolicyStore } from "@/stores/policyStore";
 import { ACCOUNT_CACHE_KEYS } from "./accountCacheKeys";
@@ -96,6 +97,7 @@ beforeEach(() => {
   h.valueCap = 0;
   h.readFails = false;
   h.failKeys = [];
+  h.failWrites = [];
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown> = {}) => {
     const vs = routeVaultSecret(h.store, cmd, args);
     if (vs.handled) {
@@ -109,6 +111,7 @@ beforeEach(() => {
       case "keychain_set": {
         const value = args.value as string;
         if (h.valueCap && value.length * 2 > h.valueCap) throw new Error("Keychain write error: too long");
+        if (h.failWrites.includes(args.key as string)) throw new Error("Keychain write error");
         h.store[args.key as string] = value;
         return undefined;
       }
@@ -684,13 +687,29 @@ test("switching away clears the outgoing account's secret in either form", async
   expect(h.store.master_password).toBe(CLOUD_B.master_password);
 });
 
-test("binding one account drops the plaintext passwords the others keep", async () => {
+test("saving a sealed account drops the plain password from every switcher entry, its own too", async () => {
   seed(CLOUD_A, CLOUD_B);
-  h.store.account_id = "a";
-  await forgetOtherPlainPasswords();
-  expect(JSON.parse(h.store[entryKey("a")]).master_password).toBe(CLOUD_A.master_password);
-  expect(JSON.parse(h.store[entryKey("b")]).master_password).toBeUndefined();
+  const { master_password: _pw, ...withoutPassword } = CLOUD_A;
+  activate({ ...withoutPassword, master_password_sealed: "S:pw" } as SavedAccount);
+  await saveCurrentAccount();
+  const plainCopies = Object.values(h.store).filter((v) => String(v).includes("\"master_password\":"));
+  expect(plainCopies).toEqual([]);
   expect(JSON.parse(h.store[entryKey("b")]).jwt).toBe(CLOUD_B.jwt);
+});
+
+test("a failed entry write still drops the other entries' passwords, then reports it", async () => {
+  const CLOUD_C = cloudAccount("c");
+  seed(CLOUD_A, CLOUD_B, CLOUD_C);
+  h.failWrites = [entryKey("a")];
+  await expect(forgetSavedPlainPasswords()).rejects.toThrow("Keychain write error");
+  expect(JSON.parse(h.store[entryKey("b")]).master_password).toBeUndefined();
+  expect(JSON.parse(h.store[entryKey("c")]).master_password).toBeUndefined();
+});
+
+test("an unreadable switcher index is reported, not taken as nothing to forget", async () => {
+  seed(CLOUD_A);
+  h.failKeys = [INDEX_KEY];
+  await expect(forgetSavedPlainPasswords()).rejects.toThrow();
 });
 
 test("a bound account's entry stores no empty secret field and fits under the Windows cap", async () => {
