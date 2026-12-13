@@ -90,6 +90,7 @@
     "db-design-stale": "Tablo, tasarımcıda açıldığından beri değişti. Yeniden yükleyip tekrar deneyin.",
     "db-design-changed": "Değişiklikler artık önizlemeyle eşleşmiyor. Yeniden gözden geçirin.",
     "db-design-blocked": "Bu değişiklikler engellendi. Önizlemedeki notları inceleyin.",
+    "desktop-sign-in-refused": "Uzak masaüstü oturum açmayı reddetti: {{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

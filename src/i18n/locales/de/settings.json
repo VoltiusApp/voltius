@@ -362,6 +362,11 @@
             "os-login": "Durch deine Geräteanmeldung geschützt.",
             "no-password": "Durch deine Geräteanmeldung geschützt. Lege ein Masterpasswort fest, um den Schlüssel an die Hardware dieses Geräts zu binden."
           },
+          "keyProtection": {
+            "hardware": "An das TPM dieses Geräts gebunden.",
+            "software": "An Windows Hello gebunden. Dieses Gerät hat kein nutzbares TPM, daher speichert Windows den Schlüssel in Software.",
+            "unknown": "An Windows Hello gebunden. Voltius konnte nicht prüfen, ob das TPM den Schlüssel hält."
+          },
           "bindNow": "Jetzt binden",
           "confirm": "Bestätigen",
           "enableTitle": "Tresorschlüssel an dieses Gerät binden",

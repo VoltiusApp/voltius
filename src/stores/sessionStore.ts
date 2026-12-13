@@ -708,17 +708,17 @@ const closeDesktop = (sessionId: string, reconnecting?: boolean) => import("@/se
 
 // Reconnect keeps the database workspace state; a removed session drops it with the backend session.
 const PANE_SESSIONS: Record<PaneSessionType, {
-  open: (connection: Connection, sessionId: string) => Promise<unknown>;
+  open: (connection: Connection, sessionId: string, interactive: boolean) => Promise<unknown>;
   closeForReconnect: (sessionId: string) => Promise<void>;
   release: (sessionId: string) => Promise<void>;
 }> = {
   database: {
-    open: (connection, sessionId) => import("@/services/database").then(({ openDatabase }) => openDatabase(connection, { sessionId, interactive: true })),
+    open: (connection, sessionId, interactive) => import("@/services/database").then(({ openDatabase }) => openDatabase(connection, { sessionId, interactive })),
     closeForReconnect: (sessionId) => import("@/services/database").then(({ dbClose }) => dbClose(sessionId, true)).catch(() => {}),
     release: (sessionId) => import("@/stores/databaseStore").then(({ useDatabaseStore }) => useDatabaseStore.getState().close(sessionId)).catch(() => {}),
   },
   desktop: {
-    open: (connection, sessionId) => import("@/services/remoteDesktop").then(({ openDesktop }) => openDesktop(connection, { sessionId, interactive: true })),
+    open: (connection, sessionId, interactive) => import("@/services/remoteDesktop").then(({ openDesktop }) => openDesktop(connection, { sessionId, interactive })),
     closeForReconnect: (sessionId) => closeDesktop(sessionId, true),
     release: (sessionId) => closeDesktop(sessionId),
   },
@@ -729,7 +729,7 @@ const isPaneSessionType = (type: TerminalSession["type"]): type is PaneSessionTy
 async function dialPaneSession(set: SessionSetter, sessionId: string, type: PaneSessionType, connection: Connection): Promise<void> {
   markSessionConnecting(set, sessionId);
   try {
-    await PANE_SESSIONS[type].open(connection, sessionId);
+    await PANE_SESSIONS[type].open(connection, sessionId, true);
   } catch (err) {
     markSessionError(set, sessionId, err);
     return;
@@ -1186,9 +1186,14 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         if (conn) void runHostCommand(conn, "pre", sessionId, "serial");
         return { ok: true };
       }
-      if (session.type !== "ssh") return { ok: false };
+      if (session.type !== "ssh" && !isPaneSessionType(session.type)) return { ok: false };
       const connection = findConnection(session.connectionId);
       if (!connection) return { ok: false, errorMessage: i18n.t("common.error.connectionConfigNotFound") };
+      if (isPaneSessionType(session.type)) {
+        await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
+        await PANE_SESSIONS[session.type].open(connection, sessionId, false);
+        return { ok: true };
+      }
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
       const credentials = await redialSsh(
         session,

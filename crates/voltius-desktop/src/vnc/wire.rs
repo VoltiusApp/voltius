@@ -128,6 +128,16 @@ pub(super) async fn read_bytes<R: AsyncRead + Unpin>(
     Ok(bytes)
 }
 
+pub(super) async fn skip<R: AsyncRead + Unpin>(io: &mut R, len: usize) -> Result<(), DesktopError> {
+    let mut limited = (&mut *io).take(len as u64);
+    let mut sink = tokio::io::sink();
+    let skipped = tokio::io::copy(&mut limited, &mut sink).await?;
+    if skipped < len as u64 {
+        return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
+    }
+    Ok(())
+}
+
 pub(super) async fn read_string<R: AsyncRead + Unpin>(io: &mut R) -> Result<Vec<u8>, DesktopError> {
     let len = io.read_u32().await?;
     read_bytes(io, len as usize).await

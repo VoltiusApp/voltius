@@ -90,6 +90,7 @@
     "db-design-stale": "Die Tabelle wurde geändert, seit der Designer sie geöffnet hat. Lade sie neu und versuche es erneut.",
     "db-design-changed": "Die Änderungen stimmen nicht mehr mit der Vorschau überein. Prüfe sie erneut.",
     "db-design-blocked": "Diese Änderungen sind blockiert. Sieh dir die Hinweise in der Vorschau an.",
+    "desktop-sign-in-refused": "Der Remote-Desktop hat die Anmeldung abgelehnt: {{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "Das andere Gerät ist mit einem Voltius-Konto angemeldet. Melde dich stattdessen hier mit demselben Konto an.",

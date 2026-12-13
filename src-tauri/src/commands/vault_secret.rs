@@ -1,5 +1,5 @@
 use crate::commands::keychain;
-use crate::system_auth::seal::{PlatformSealer, SealOutcome, SealStatus, Sealer};
+use crate::system_auth::seal::{KeyProtection, PlatformSealer, SealOutcome, SealStatus, Sealer};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -240,6 +240,11 @@ pub async fn vault_secret_state() -> Result<State, String> {
 #[tauri::command]
 pub async fn vault_secret_seal_available() -> bool {
     blocking(|| PlatformSealer.available())
+}
+
+#[tauri::command]
+pub async fn vault_secret_key_protection() -> Option<KeyProtection> {
+    blocking(|| PlatformSealer.key_protection())
 }
 
 #[tauri::command]

@@ -79,7 +79,11 @@ impl Protocol for Vnc {
                 command = commands.recv() => match command {
                     None => return Ok(()),
                     Some(Command::Input(events)) => inputs.encode(&events, &mut out),
-                    Some(Command::Clipboard(text)) => wire::cut_text(&mut out, &text),
+                    Some(Command::Clipboard(text)) => {
+                        if let Some(text) = crate::outgoing_clipboard(&screen, text) {
+                            wire::cut_text(&mut out, &text);
+                        }
+                    }
                     Some(Command::Resize { width, height, .. }) => {
                         if let Some(layout) = layout.filter(|_| width > 0 && height > 0) {
                             wire::set_desktop_size(&mut out, width, height, layout);

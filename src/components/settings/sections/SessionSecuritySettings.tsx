@@ -20,7 +20,7 @@ import {
   bindNow, bindingStatus, disableBinding, disableWithPassword, enableBinding, type BindingStatus,
 } from "@/services/vaultBinding";
 import { startRememberingMasterPassword, stopRememberingMasterPassword } from "@/services/masterPasswordMemory";
-import { keepsPlainPassword } from "@/services/vaultSecret";
+import { keepsPlainPassword, keyProtection, type KeyProtection } from "@/services/vaultSecret";
 import { BindPasswordDialog } from "./BindPasswordDialog";
 
 export function SessionSecuritySettings({ mode }: { mode: string | null }) {
@@ -50,6 +50,11 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   useEffect(() => { void systemAuthAvailable().then(setProviderAvailable); }, []);
   const refreshStatus = () => { void bindingStatus(mode).then(setStatus); };
   useEffect(refreshStatus, [mode, systemAuthUnlock]);
+  const [protection, setProtection] = useState<KeyProtection | null>(null);
+  useEffect(() => {
+    setProtection(null);
+    if (status === "bound") void keyProtection().then(setProtection);
+  }, [status]);
 
   const onRememberToggle = async (on: boolean) => {
     setRememberError("");
@@ -209,7 +214,9 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
             </p>
           ) : systemAuthUnlock && status && (
             <p className="text-xs mt-1 text-(--t-text-muted)">
-              {t(`settings.account.sessionSecurity.systemAuth.status.${status}`)}
+              {status === "bound" && protection
+                ? t(`settings.account.sessionSecurity.systemAuth.keyProtection.${protection}`)
+                : t(`settings.account.sessionSecurity.systemAuth.status.${status}`)}
               {status === "unbound" && (
                 <button
                   type="button"

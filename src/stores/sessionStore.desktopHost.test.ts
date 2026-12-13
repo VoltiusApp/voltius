@@ -81,6 +81,25 @@ describe("remote desktop sessions", () => {
     expect(desktopClose.mock.invocationCallOrder[0]).toBeLessThan(openDesktop.mock.invocationCallOrder[1]);
   });
 
+  test("a background reconnect attempt redials without the connection overlay", async () => {
+    const id = await useSessionStore.getState().connect("r1");
+    await settle();
+    vi.clearAllMocks();
+    await expect(useSessionStore.getState().reconnectAttempt(id)).resolves.toEqual({ ok: true });
+    expect(desktopClose).toHaveBeenCalledWith(id, true);
+    expect(openDesktop).toHaveBeenCalledWith(rdp, { sessionId: id, interactive: false });
+    expect(desktopClose.mock.invocationCallOrder[0]).toBeLessThan(openDesktop.mock.invocationCallOrder[0]);
+  });
+
+  test("a refused background attempt reports its code so the loop stops", async () => {
+    const id = await useSessionStore.getState().connect("r1");
+    await settle();
+    const { BackendError } = await import("@/services/backendErrors");
+    openDesktop.mockRejectedValueOnce(new BackendError("desktop-sign-in-refused", "Authentication failed: bad password", { reason: "bad password" }));
+    const result = await useSessionStore.getState().reconnectAttempt(id);
+    expect(result).toMatchObject({ ok: false, errorCode: "desktop-sign-in-refused" });
+  });
+
   test("the backend session closes whichever way the tab goes away", async () => {
     const a = await useSessionStore.getState().connect("v1");
     await settle();
