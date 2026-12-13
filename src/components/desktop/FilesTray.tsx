@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
+import { reasonTitle } from "@/components/shared/greyed";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { ShareConfirmSheet } from "@/components/mobile/sheets/ShareConfirmSheet";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
@@ -199,7 +200,7 @@ export function FilesTray({ listId, files, items, fetchFiles, zipFolder, dragOut
   const footer = (
     <div className={`flex items-center gap-2 ${phone ? "px-4 pt-2 pb-3" : "px-3 py-2.5 border-t border-t-(--t-border)"}`}>
       <ToolbarButton icon="lucide:upload" iconSize={16} label={t("desktop.files.sendFiles")} onClick={() => send(false)} className={phone ? "flex-1 justify-center" : "ml-auto"} />
-      <ToolbarButton compact icon="lucide:folder-up" iconSize={16} label={t("desktop.files.sendFolder")} title={phone ? t("desktop.files.phoneFilesOnly") : undefined} disabled={phone} onClick={() => send(true)} />
+      <ToolbarButton compact icon="lucide:folder-up" iconSize={16} label={t("desktop.files.sendFolder")} {...reasonTitle(phone && t("desktop.files.phoneFilesOnly"))} disabled={phone} onClick={() => send(true)} />
       <ToolbarButton icon={phone ? "lucide:share" : "lucide:download"} iconSize={16} label={t(phone ? "desktop.files.shareAll" : "desktop.files.saveAll")} className={phone ? "flex-1 justify-center" : ""} disabled={rows.length === 0} onClick={() => save(rows)} />
     </div>
   );

@@ -214,7 +214,9 @@ describe("FilesTray", () => {
   test("on desktop Send a folder… sends a folder", () => {
     const onSend = vi.fn();
     tray([], {}, onSend);
-    fireEvent.click(screen.getByTitle("Send a folder…"));
+    const folder = screen.getByTitle("Send a folder…");
+    expect(folder.hasAttribute("data-greyed-reason")).toBe(false);
+    fireEvent.click(folder);
     expect(onSend).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
@@ -296,7 +298,9 @@ describe("FilesTray on phones", () => {
   test("sends files only: the folder button is greyed with the reason", () => {
     const onSend = vi.fn();
     phoneTray([], [], onSend);
-    expect(screen.getByTitle("Phones can only send files")).toHaveProperty("disabled", true);
+    const folder = screen.getByTitle("Phones can only send files");
+    expect(folder).toHaveProperty("disabled", true);
+    expect(folder.hasAttribute("data-greyed-reason")).toBe(true);
     fireEvent.click(screen.getByText("Send files…"));
     expect(onSend).toHaveBeenCalledExactlyOnceWith(false);
   });

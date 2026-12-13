@@ -106,11 +106,14 @@ describe("DesktopToolbar", () => {
 
   test("phones get an icon-only Files button with its badge, greyed with the reason when unavailable", () => {
     toolbar({ compact: true, files: { count: 2, reason: "This server doesn't allow file copy", open: false, onToggle: vi.fn(), tray: null } });
-    expect(screen.getByTitle("This server doesn't allow file copy")).toHaveProperty("disabled", true);
+    const greyed = screen.getByTitle("This server doesn't allow file copy");
+    expect(greyed).toHaveProperty("disabled", true);
+    expect(greyed.hasAttribute("data-greyed-reason")).toBe(true);
     cleanup();
     const onToggle = vi.fn();
     toolbar({ compact: true, files: { count: 2, reason: undefined, open: false, onToggle, tray: null } });
     const button = screen.getByTitle("desktop.toolbar.filesTip");
+    expect(button.hasAttribute("data-greyed-reason")).toBe(false);
     expect(button.textContent).toBe("2");
     fireEvent.click(button);
     expect(onToggle).toHaveBeenCalled();
