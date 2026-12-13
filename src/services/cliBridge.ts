@@ -9,6 +9,7 @@ import { normalizeGlobalProxy } from "@/services/user-data/handlers/appSettings"
 import { effectiveBuiltIn } from "@/services/policy/adminDefaults";
 import { getPath } from "@/utils/dotPath";
 import { sanitizeKeywordRules } from "@/utils/keywordMatcher";
+import { sanitizeExtraKeys } from "@/components/mobile/extraKeysCore";
 import { rememberServer, storedServerUrl } from "@/utils/serverInstance";
 import { useAdminDefaultsStore } from "@/stores/adminDefaultsStore";
 import { touchAppSetting } from "@/stores/appSettingsTimestampStore";
@@ -29,8 +30,10 @@ const UNKNOWN = "unknown setting";
 const TERMINAL: ReadonlySet<string> = new Set([INVALID, UNKNOWN]);
 const SERVER_LOCK_KEY = "server.url";
 
+const ifArray = (sanitize: (v: unknown[]) => unknown) => (v: unknown) => (Array.isArray(v) ? sanitize(v) : v);
 const NORMALISED: Record<string, (v: unknown) => unknown> = {
-  "appSettings.terminal.keywordRules": (v) => (Array.isArray(v) ? sanitizeKeywordRules(v) : v),
+  "appSettings.terminal.keywordRules": ifArray(sanitizeKeywordRules),
+  "appSettings.terminal.extraKeys": ifArray(sanitizeExtraKeys),
   "appSettings.proxy": (v) => normalizeGlobalProxy(v) ?? v,
 };
 const asStored = (key: string, value: unknown): unknown => NORMALISED[key]?.(value) ?? value;

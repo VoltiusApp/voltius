@@ -58,6 +58,19 @@
         "color": "Renk",
         "wordsPlaceholder": "Kelime ekle…",
         "removeWord": "{{word}} kelimesini kaldır"
+      },
+      "extraKeys": {
+        "title": "Ek tuşlar",
+        "edit": "Ek tuşları düzenle",
+        "reset": "Sıfırla",
+        "preview": "Önizleme",
+        "alwaysFirst": "Her zaman ilk",
+        "swipeUp": "Yukarı kaydır: {{key}}",
+        "swipeUpNone": "yok",
+        "remove": "{{key}} kaldır",
+        "addKey": "Tuş ekle",
+        "hint": "Yaklaşık 8 tuştan sonra satır yana kayar.",
+        "dragToReorder": "Sıralamak için sürükleyin"
       }
     },
     "appearance": {

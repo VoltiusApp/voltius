@@ -58,6 +58,19 @@
         "color": "色彩",
         "wordsPlaceholder": "新增字詞……",
         "removeWord": "移除 {{word}}"
+      },
+      "extraKeys": {
+        "title": "額外按鍵",
+        "edit": "編輯額外按鍵",
+        "reset": "重設",
+        "preview": "預覽",
+        "alwaysFirst": "永遠在最前",
+        "swipeUp": "上滑：{{key}}",
+        "swipeUpNone": "無",
+        "remove": "移除 {{key}}",
+        "addKey": "新增按鍵",
+        "hint": "按鍵超過約 8 個時，按鍵列可橫向捲動。",
+        "dragToReorder": "拖曳以排序"
       }
     },
     "appearance": {

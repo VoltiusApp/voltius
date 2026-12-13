@@ -4,6 +4,7 @@ import { writeAndTouch, writeAndTouchUnlessLocked } from "./appSettingsTimestamp
 import { clampScrollbackLines, DEFAULT_SCROLLBACK_LINES } from "./terminalSettingsUtils";
 import { storeSetting } from "@/services/policy/effectiveCore";
 import { DEFAULT_KEYWORD_RULES, sanitizeKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
+import { DEFAULT_EXTRA_KEYS, sanitizeExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 
 export const CURSOR_STYLES = ["bar", "block", "underline"] as const;
 export type TerminalCursorStyle = (typeof CURSOR_STYLES)[number];
@@ -14,10 +15,12 @@ interface TerminalSettingsStore {
   scrollbackLines: number;
   cursorStyle: TerminalCursorStyle;
   keywordRules: KeywordRule[];
+  extraKeys: ExtraKeyEntry[];
   setPreferredShell: (shell: string | null) => void;
   setScrollbackLines: (lines: number) => void;
   setCursorStyle: (style: TerminalCursorStyle) => void;
   setKeywordRules: (rules: KeywordRule[]) => void;
+  setExtraKeys: (keys: ExtraKeyEntry[]) => void;
 }
 
 // Every setter reports its leaf; the settings registry decides whether it syncs.
@@ -40,10 +43,12 @@ export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
       scrollbackLines: DEFAULT_SCROLLBACK_LINES,
       cursorStyle: DEFAULT_CURSOR_STYLE,
       keywordRules: DEFAULT_KEYWORD_RULES,
+      extraKeys: sanitizeExtraKeys(DEFAULT_EXTRA_KEYS),
       setPreferredShell: (shell) => unlessLocked("preferredShell", () => set({ preferredShell: shell })),
       setScrollbackLines: (lines) => unlessLocked("scrollbackLines", () => set({ scrollbackLines: clampScrollbackLines(lines) })),
       setCursorStyle: (style) => unlessLocked("cursorStyle", () => set({ cursorStyle: style })),
       setKeywordRules: (rules) => writeAndTouch(terminalKey("keywordRules"), () => set({ keywordRules: sanitizeKeywordRules(rules) })),
+      setExtraKeys: (keys) => writeAndTouch(terminalKey("extraKeys"), () => set({ extraKeys: sanitizeExtraKeys(keys) })),
     }),
     {
       name: "voltius-terminal-settings",
@@ -54,6 +59,7 @@ export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
         state.scrollbackLines = clampScrollbackLines(state.scrollbackLines);
         if (!CURSOR_STYLES.includes(state.cursorStyle)) state.cursorStyle = DEFAULT_CURSOR_STYLE;
         state.keywordRules = sanitizeKeywordRules(state.keywordRules);
+        state.extraKeys = sanitizeExtraKeys(state.extraKeys);
         return state;
       },
     },
@@ -63,3 +69,4 @@ export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
 export const cursorStyleSetting = storeSetting(useTerminalSettingsStore, "cursorStyle", terminalKey("cursorStyle"));
 export const preferredShellSetting = storeSetting(useTerminalSettingsStore, "preferredShell", terminalKey("preferredShell"));
 export const keywordRulesSetting = storeSetting(useTerminalSettingsStore, "keywordRules", terminalKey("keywordRules"));
+export const extraKeysSetting = storeSetting(useTerminalSettingsStore, "extraKeys", terminalKey("extraKeys"));

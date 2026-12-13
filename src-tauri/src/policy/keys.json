@@ -188,6 +188,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.terminal.extraKeys",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.sftp.autoRefreshIntervalMs",
     "type": "bool",
     "enforced": true,
@@ -461,6 +467,13 @@
     "lock": "add",
     "implies": "appSettings.toggles.keyword-highlight",
     "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.terminal.extraKeys",
+    "type": "json",
+    "lock": "never",
+    "enforced": false,
     "defaultApplied": true
   },
   {

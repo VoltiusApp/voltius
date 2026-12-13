@@ -58,6 +58,19 @@
         "color": "Cor",
         "wordsPlaceholder": "Adicionar uma palavra…",
         "removeWord": "Remover {{word}}"
+      },
+      "extraKeys": {
+        "title": "Teclas extra",
+        "edit": "Editar teclas extra",
+        "reset": "Repor",
+        "preview": "Pré-visualização",
+        "alwaysFirst": "Sempre primeiro",
+        "swipeUp": "Deslizar para cima: {{key}}",
+        "swipeUpNone": "nenhuma",
+        "remove": "Remover {{key}}",
+        "addKey": "Adicionar tecla",
+        "hint": "Com mais de cerca de 8 teclas, a linha desliza para o lado.",
+        "dragToReorder": "Arraste para reordenar"
       }
     },
     "appearance": {

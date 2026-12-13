@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Панели"
     },
     "keysDrawer": {
+      "editKeys": "Изменить клавиши",
       "toggleAriaLabel": "Больше клавиш",
       "tabs": {
         "nav": "Навиг.",
@@ -54,6 +55,18 @@
         "switchWindow": "сменить окно",
         "closeWindow": "закрыть окно",
         "screenshot": "снимок экрана"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Добавить клавишу",
+      "altTitle": "Свайп вверх на {{key}}",
+      "noAlt": "Без клавиши свайпа",
+      "taken": "Серые клавиши уже есть в ряду.",
+      "groups": {
+        "keys": "Клавиши",
+        "symbols": "Символы",
+        "fn": "Fn",
+        "chords": "Сочетания"
       }
     },
     "panelItems": {

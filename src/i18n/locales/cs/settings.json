@@ -58,6 +58,19 @@
         "color": "Barva",
         "wordsPlaceholder": "Přidat slovo…",
         "removeWord": "Odebrat {{word}}"
+      },
+      "extraKeys": {
+        "title": "Další klávesy",
+        "edit": "Upravit další klávesy",
+        "reset": "Obnovit",
+        "preview": "Náhled",
+        "alwaysFirst": "Vždy první",
+        "swipeUp": "Přejetí nahoru: {{key}}",
+        "swipeUpNone": "žádná",
+        "remove": "Odebrat {{key}}",
+        "addKey": "Přidat klávesu",
+        "hint": "Při více než asi 8 klávesách se řada posouvá do strany.",
+        "dragToReorder": "Přetažením změníte pořadí"
       }
     },
     "appearance": {

@@ -19,12 +19,13 @@ import {
 import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type TimeFormat } from "@/stores/localeStore";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import type { KeywordRule } from "@/utils/keywordMatcher";
+import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 import { keysForDomain, relPath } from "../settingKeys";
 
 interface AppSettingsData {
   sftp?: { autoRefreshIntervalMs?: number };
-  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[] };
+  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[]; extraKeys?: ExtraKeyEntry[] };
   plugins?: { overrides?: Record<string, boolean> };
   toggles?: Partial<Record<string, boolean>>;
   keepalivePreset?: KeepalivePreset;
@@ -96,6 +97,7 @@ export const appSettingsHandler: UserDataHandler = {
         preferredShell: terminal.preferredShell,
         cursorStyle: terminal.cursorStyle,
         keywordRules: terminal.keywordRules,
+        extraKeys: terminal.extraKeys,
       },
       plugins: { overrides: plugins.overrides },
       toggles: { ...values },
@@ -123,6 +125,7 @@ export const appSettingsHandler: UserDataHandler = {
       const style = d.terminal.cursorStyle;
       if (style && CURSOR_STYLES.includes(style)) s.setCursorStyle(style);
       if (Array.isArray(d.terminal.keywordRules)) s.setKeywordRules(d.terminal.keywordRules);
+      if (Array.isArray(d.terminal.extraKeys)) s.setExtraKeys(d.terminal.extraKeys);
     }
     const overrides = d.plugins?.overrides;
     if (overrides) usePluginRegistryStore.setState({ overrides });

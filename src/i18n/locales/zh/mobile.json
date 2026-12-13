@@ -27,6 +27,7 @@
       "panelsAriaLabel": "面板"
     },
     "keysDrawer": {
+      "editKeys": "编辑按键",
       "toggleAriaLabel": "更多按键",
       "tabs": {
         "nav": "导航",
@@ -54,6 +55,18 @@
         "switchWindow": "切换窗口",
         "closeWindow": "关闭窗口",
         "screenshot": "截屏"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "添加按键",
+      "altTitle": "{{key}} 的上滑按键",
+      "noAlt": "无上滑按键",
+      "taken": "灰色按键已在按键行中。",
+      "groups": {
+        "keys": "按键",
+        "symbols": "符号",
+        "fn": "Fn",
+        "chords": "快捷键"
       }
     },
     "panelItems": {

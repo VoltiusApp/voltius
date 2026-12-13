@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Panely"
     },
     "keysDrawer": {
+      "editKeys": "Upravit klávesy",
       "toggleAriaLabel": "Další klávesy",
       "tabs": {
         "nav": "Nav",
@@ -54,6 +55,18 @@
         "switchWindow": "přepnout okno",
         "closeWindow": "zavřít okno",
         "screenshot": "snímek obrazovky"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Přidat klávesu",
+      "altTitle": "Přejetí nahoru na {{key}}",
+      "noAlt": "Žádná klávesa",
+      "taken": "Šedé klávesy už v řadě jsou.",
+      "groups": {
+        "keys": "Klávesy",
+        "symbols": "Symboly",
+        "fn": "Fn",
+        "chords": "Zkratky"
       }
     },
     "panelItems": {

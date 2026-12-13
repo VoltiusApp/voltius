@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Panels"
     },
     "keysDrawer": {
+      "editKeys": "Tasten bearbeiten",
       "toggleAriaLabel": "Weitere Tasten",
       "tabs": {
         "nav": "Nav",
@@ -54,6 +55,18 @@
         "switchWindow": "Fenster wechseln",
         "closeWindow": "Fenster schließen",
         "screenshot": "Bildschirmfoto"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Taste hinzufügen",
+      "altTitle": "Nach oben wischen auf {{key}}",
+      "noAlt": "Keine Wischtaste",
+      "taken": "Ausgegraute Tasten sind schon in der Leiste.",
+      "groups": {
+        "keys": "Tasten",
+        "symbols": "Symbole",
+        "fn": "Fn",
+        "chords": "Kürzel"
       }
     },
     "panelItems": {

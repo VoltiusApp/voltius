@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { DRAWER_KEYS, EXTRA_KEYS, keyForGesture, keyGesture, modTapAction, MOD_DOUBLE_TAP_MS } from "./extraKeysCore";
-import { keyToBytes } from "@/services/terminalKeyCore";
+import {
+  DEFAULT_EXTRA_KEYS, DRAWER_KEYS, EXTRA_KEYS, PALETTE, PALETTE_GROUPS, keyForGesture, keyGesture, modTapAction, MOD_DOUBLE_TAP_MS,
+  resolveExtraKeys, sameExtraKeys, sanitizeExtraKeys, type KeyId,
+} from "./extraKeysCore";
+import { keyToBytes, type SpecialKey } from "@/services/terminalKeyCore";
 
 const byKey = (k: string) => EXTRA_KEYS.find((x) => x.key === k)!;
 
@@ -19,11 +22,11 @@ describe("swipe-up alternates", () => {
 
   test("the alternates reach the PTY as the right bytes", () => {
     const m = { ctrl: false, alt: false, appCursor: false };
-    expect(keyToBytes(keyForGesture(byKey("/"), "alt")!, m)).toBe("\\");
-    expect(keyToBytes(keyForGesture(byKey("-"), "alt")!, m)).toBe("|");
-    expect(keyToBytes(keyForGesture(byKey("Up"), "alt")!, m)).toBe("\x1b[5~");
-    expect(keyToBytes(keyForGesture(byKey("Left"), "alt")!, m)).toBe("\x1b[H");
-    expect(keyToBytes(keyForGesture(byKey("Tab"), "alt")!, m)).toBe("\x1b[Z");
+    expect(keyToBytes(keyForGesture(byKey("/"), "alt") as SpecialKey, m)).toBe("\\");
+    expect(keyToBytes(keyForGesture(byKey("-"), "alt") as SpecialKey, m)).toBe("|");
+    expect(keyToBytes(keyForGesture(byKey("Up"), "alt") as SpecialKey, m)).toBe("\x1b[5~");
+    expect(keyToBytes(keyForGesture(byKey("Left"), "alt") as SpecialKey, m)).toBe("\x1b[H");
+    expect(keyToBytes(keyForGesture(byKey("Tab"), "alt") as SpecialKey, m)).toBe("\x1b[Z");
     expect(keyToBytes("\\", { ...m, ctrl: true })).toBe("\x1c");
   });
 
@@ -85,12 +88,67 @@ describe("drawer keys", () => {
   });
 
   test("Nav shows every swipe-up alternate of the row as a visible key", () => {
-    const nav = new Set(DRAWER_KEYS.nav.flatMap((k) => (k.kind === "key" ? [k.key] : [])));
+    const nav = new Set<KeyId>(DRAWER_KEYS.nav.flatMap((k) => (k.kind === "key" ? [k.key] : [])));
     for (const k of EXTRA_KEYS) expect(nav.has(k.alt!)).toBe(true);
   });
 
   test("readline chords send their control or meta bytes", () => {
     const bytes = Object.fromEntries(DRAWER_KEYS.edit.flatMap((k) => (k.kind === "chord" ? [[k.label, k.bytes]] : [])));
     expect(bytes).toMatchObject({ "^A": "\x01", "^W": "\x17", "^C": "\x03", "⌥B": "\x1bb", "⌥D": "\x1bd" });
+  });
+});
+
+describe("palette and saved layout", () => {
+  test("the default layout renders exactly the pre-customization row", () => {
+    expect(resolveExtraKeys(DEFAULT_EXTRA_KEYS)).toEqual([
+      { key: "Esc", label: "Esc", alt: "~", altLabel: "~" },
+      { key: "Tab", label: "Tab", alt: "ShiftTab", altLabel: "⇧Tab" },
+      { key: "-", label: "-", alt: "|", altLabel: "|" },
+      { key: "/", label: "/", alt: "\\", altLabel: "\\" },
+      { key: "Up", icon: "lucide:arrow-up", alt: "PgUp", altLabel: "PgUp" },
+      { key: "Down", icon: "lucide:arrow-down", alt: "PgDn", altLabel: "PgDn" },
+      { key: "Left", icon: "lucide:arrow-left", alt: "Home", altLabel: "Home" },
+      { key: "Right", icon: "lucide:arrow-right", alt: "End", altLabel: "End" },
+    ]);
+    expect(EXTRA_KEYS).toEqual(resolveExtraKeys(DEFAULT_EXTRA_KEYS));
+  });
+
+  test("every palette entry is keyed by its own id and sits in a known group", () => {
+    for (const [id, p] of Object.entries(PALETTE)) {
+      expect(p.id).toBe(id);
+      expect(PALETTE_GROUPS).toContain(p.group);
+    }
+    expect(PALETTE.Backspace).toMatchObject({ kind: "key", key: "Backspace", icon: "lucide:delete" });
+    expect(PALETTE["^W"]).toMatchObject({ kind: "chord", bytes: "\x17", group: "chords" });
+  });
+
+  test("unknown keys are dropped and the rest kept", () => {
+    expect(sanitizeExtraKeys([{ key: "Nope" }, { key: "Backspace", alt: "Delete" }])).toEqual([{ key: "Backspace", alt: "Delete" }]);
+  });
+
+  test("an empty, missing or unreadable layout falls back to a fresh default", () => {
+    for (const v of [[], null, undefined, "x", [{ key: "Nope" }], [null]]) {
+      const out = sanitizeExtraKeys(v);
+      expect(out).toEqual(DEFAULT_EXTRA_KEYS);
+      expect(out).not.toBe(DEFAULT_EXTRA_KEYS);
+    }
+  });
+
+  test("self alternates, unknown alternates and repeated keys are cleaned", () => {
+    expect(sanitizeExtraKeys([{ key: "Esc", alt: "Esc" }, { key: "Esc", alt: "~" }, { key: "Tab", alt: "Bogus" }]))
+      .toEqual([{ key: "Esc" }, { key: "Tab" }]);
+  });
+
+  test("chords can be row keys and alternates", () => {
+    expect(sanitizeExtraKeys([{ key: "^W", alt: "^U" }])).toEqual([{ key: "^W", alt: "^U" }]);
+    expect(keyForGesture({ key: "^W", alt: "^U" }, "alt")).toBe("^U");
+  });
+
+  test("sameExtraKeys compares keys, order and alternates", () => {
+    const a: { key: KeyId; alt?: KeyId }[] = [{ key: "Esc", alt: "~" }, { key: "Tab" }];
+    expect(sameExtraKeys(a, [{ key: "Esc", alt: "~" }, { key: "Tab" }])).toBe(true);
+    expect(sameExtraKeys(a, [{ key: "Tab" }, { key: "Esc", alt: "~" }])).toBe(false);
+    expect(sameExtraKeys(a, [{ key: "Esc" }, { key: "Tab" }])).toBe(false);
+    expect(sameExtraKeys(a, [{ key: "Esc", alt: "~" }])).toBe(false);
   });
 });

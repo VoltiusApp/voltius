@@ -255,6 +255,8 @@ interface UIStore {
   imagePasteNoticeSeen: boolean;
   markImagePasteNoticeSeen: () => void;
   terminalKeysDrawerOpen: boolean;
+  extraKeysEditorOpen: boolean;
+  setExtraKeysEditorOpen: (open: boolean) => void;
   toggleTerminalKeysDrawer: () => void;
   terminalKeysDrawerTab: KeysDrawerTab;
   setTerminalKeysDrawerTab: (tab: KeysDrawerTab) => void;
@@ -326,6 +328,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         lastSeenChangelogVersion: null as string | null,
         imagePasteNoticeSeen: false,
         terminalKeysDrawerOpen: false,
+        extraKeysEditorOpen: false,
         terminalKeysDrawerTab: "nav" as KeysDrawerTab,
         hostPanelPinned: false,
         mobileSftpTwoPanes: false,
@@ -413,6 +416,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         markChangelogSeen: (version) => set({ lastSeenChangelogVersion: version }),
         markImagePasteNoticeSeen: () => set({ imagePasteNoticeSeen: true }),
         toggleTerminalKeysDrawer: () => set((s) => ({ terminalKeysDrawerOpen: !s.terminalKeysDrawerOpen })),
+        setExtraKeysEditorOpen: (open) => set({ extraKeysEditorOpen: open }),
         setTerminalKeysDrawerTab: (tab) => set({ terminalKeysDrawerTab: tab }),
         setHostPanelPinned: (pinned) => set({ hostPanelPinned: pinned }),
         toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),

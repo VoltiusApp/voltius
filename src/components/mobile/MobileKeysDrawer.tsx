@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { Pills } from "@/components/shared/Pills";
 import { useUIStore, type KeysDrawerTab } from "@/stores/uiStore";
 import { DRAWER_KEYS } from "./extraKeysCore";
-import { KEY_STYLE, LatchKey, TapKey, keepKeyboardClosed, keyClass, noFocusSteal, useKeysTarget, type KeysTarget } from "./mobileKeys";
+import { KEY_STYLE, LatchKey, TapKey, keepKeyboardClosed, keyClass, noFocusSteal, useKeysTarget, useTapKey, type KeysTarget } from "./mobileKeys";
 import { useTerminalPanelItems } from "./terminalPanelItems";
 
 function PanelChips() {
@@ -17,6 +17,18 @@ function PanelChips() {
         </button>
       ))}
     </div>
+  );
+}
+
+function EditKeysButton() {
+  const { t } = useTranslation();
+  const setOpen = useUIStore((s) => s.setExtraKeysEditorOpen);
+  const tap = useTapKey(() => setOpen(true));
+  return (
+    <button data-mobile-keys-edit aria-label={t("mobile.keysDrawer.editKeys")} {...tap}
+      className="relative w-[30px] h-[30px] shrink-0 rounded-[9px] flex items-center justify-center" style={KEY_STYLE}>
+      <Icon icon="lucide:pencil" width={14} />
+    </button>
   );
 }
 
@@ -43,6 +55,7 @@ export default function MobileKeysDrawer({ keyboardOpen, target }: { keyboardOpe
             <Icon icon="lucide:arrow-big-up" width={14} />Shift
           </LatchKey>
         )}
+        {!target && <EditKeysButton />}
       </div>
       {/* Every tab is two key rows tall, so switching tabs never resizes the terminal. */}
       <div className="h-[78px]">

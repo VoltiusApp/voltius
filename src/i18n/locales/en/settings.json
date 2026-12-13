@@ -58,6 +58,19 @@
         "color": "Color",
         "wordsPlaceholder": "Add a word…",
         "removeWord": "Remove {{word}}"
+      },
+      "extraKeys": {
+        "title": "Extra keys",
+        "edit": "Edit extra keys",
+        "reset": "Reset",
+        "preview": "Preview",
+        "alwaysFirst": "Always first",
+        "swipeUp": "Swipe up: {{key}}",
+        "swipeUpNone": "none",
+        "remove": "Remove {{key}}",
+        "addKey": "Add key",
+        "hint": "Past about 8 keys the row scrolls sideways.",
+        "dragToReorder": "Drag to reorder"
       }
     },
     "appearance": {

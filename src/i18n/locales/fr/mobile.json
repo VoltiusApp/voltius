@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Panneaux"
     },
     "keysDrawer": {
+      "editKeys": "Modifier les touches",
       "toggleAriaLabel": "Plus de touches",
       "tabs": {
         "nav": "Nav",
@@ -54,6 +55,18 @@
         "switchWindow": "changer fenêtre",
         "closeWindow": "fermer fenêtre",
         "screenshot": "capture"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Ajouter une touche",
+      "altTitle": "Glisser vers le haut sur {{key}}",
+      "noAlt": "Aucune touche",
+      "taken": "Les touches grisées sont déjà dans la rangée.",
+      "groups": {
+        "keys": "Touches",
+        "symbols": "Symboles",
+        "fn": "Fn",
+        "chords": "Raccourcis"
       }
     },
     "panelItems": {
