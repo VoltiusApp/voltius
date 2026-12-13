@@ -158,7 +158,9 @@ pub fn folder_move_objects(
 ) -> Result<(), AppError> {
     let now = Utc::now().to_rfc3339();
     with_collection!(object_type.as_str(), items, [connection, identity, key], {
-        refile_into_folder(&mut items, &object_ids, &folder_id, &now, |o| &mut o.folder_id)
+        refile_into_folder(&mut items, &object_ids, &folder_id, &now, |o| {
+            &mut o.folder_id
+        })
     })
 }
 

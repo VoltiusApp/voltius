@@ -274,9 +274,7 @@ pub fn stamp_named<T: VaultObject>(
     Ok(())
 }
 
-/// For each listed type (`connection identity key folder snippet snippet_folder
-/// port_forwarding_rule`): loads its collection into `$items`, runs the block
-/// (a `Result<(), AppError>`), then saves. Any other type is an error.
+/// Loads the named type's collection into `$items`, runs the block, then saves it.
 macro_rules! with_collection {
     ($object_type:expr, $items:ident, [$($name:ident),+ $(,)?], $body:block) => {
         match $object_type {
