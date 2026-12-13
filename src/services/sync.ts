@@ -313,7 +313,7 @@ async function getEncKey(): Promise<number[]> {
 }
 
 /** Thrown when a sync blob can't be decrypted with any of the keys tried. */
-class BlobDecryptError extends Error {
+export class BlobDecryptError extends Error {
   constructor() {
     super("Sync blob could not be decrypted with any available key");
     this.name = "BlobDecryptError";
@@ -355,7 +355,7 @@ export function sessionBlobKeys(): number[][] {
  * decrypt) is re-thrown immediately — that is real corruption, not a key mismatch,
  * and trying other keys would only mask it.
  */
-async function decryptBlob(candidates: number[][], blobBytes: number[]): Promise<BlobPayload> {
+export async function decryptBlob(candidates: number[][], blobBytes: number[]): Promise<BlobPayload> {
   for (const encKey of candidates) {
     try {
       return await invoke<BlobPayload>("backup_decrypt", { encKey, blob: blobBytes });
@@ -508,7 +508,7 @@ export async function exportLocalBlob({ lanGroup = false }: { lanGroup?: boolean
 }
 
 /** Export local data and upload to server. */
-export async function push({ signal }: { signal?: AbortSignal } = {}): Promise<void> {
+export async function push({ signal, snapshotBefore }: { signal?: AbortSignal; snapshotBefore?: boolean } = {}): Promise<void> {
   assertNotHalted();
   const [serverUrl, deviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) throw new Error(i18n.t("common.error.notConnectedToServer"));
@@ -522,6 +522,7 @@ export async function push({ signal }: { signal?: AbortSignal } = {}): Promise<v
       device_id: deviceId,
       blob: bytesToBase64(blob),
       metadata: { device_id: deviceId, synced_at: new Date().toISOString() },
+      ...(snapshotBefore ? { snapshot_before: true } : {}),
     }),
     signal,
   });
