@@ -25,6 +25,7 @@ import { ErTablePicker } from "./ErTablePicker";
 import { edgeTitles, erSvg, moreText } from "./erSvg";
 import { findTables } from "./erFind";
 import { useDagre } from "./useDagre";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const NO_OFFSETS: ReadonlyMap<string, ErPoint> = new Map();
 
@@ -245,7 +246,7 @@ function ErDiagram({ sessionId, session, tab, connection, connected }: ToolViewP
         data-er-zoom
         aria-label={t("database.tools.er.actualSize")}
         aria-disabled={!!noDiagram || undefined}
-        title={noDiagram ?? t("database.tools.er.actualSize")}
+        {...reasonTitle(noDiagram, t("database.tools.er.actualSize"))}
         className="h-7 min-w-12 px-1.5 rounded-md text-xs tabular-nums text-(--t-text-secondary) hover:bg-(--t-bg-input) aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
         onClick={() => { if (!noDiagram) viewport.zoom(() => 1); }}
       >

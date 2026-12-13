@@ -6,6 +6,7 @@ import { Toggle } from "@/components/shared/Toggle";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { ToolOptionRow } from "../shared/ToolFrame";
 import { ToolFileRow } from "../shared/ToolFileRow";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const DELIMITERS: DbCsvDelimiter[] = ["auto", "comma", "semicolon", "tab", "pipe"];
 const NULLS: DbCsvNull[] = ["empty", "backslash_n", "null_word", "none"];
@@ -34,7 +35,7 @@ export function ImportFile({ tabId, state, busy }: { tabId: string; state: Impor
         />
       </ToolOptionRow>
       <ToolOptionRow label={t("database.import.header")}>
-        <span title={busy}>
+        <span {...reasonTitle(busy)}>
           <Toggle checked={format.header} disabled={running} aria-label={t("database.import.header")} onChange={(header) => void setFormat(tabId, { header })} />
         </span>
       </ToolOptionRow>

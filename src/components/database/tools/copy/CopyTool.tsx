@@ -16,6 +16,7 @@ import { useDiffSides, useScope, type SideTexts } from "../diff/useDiffSides";
 import { CopyFooter, CopyProgressBar } from "./CopyFooter";
 import { CopyPlan } from "./CopyPlan";
 import { copyText } from "./copyText";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const PLAN_DELAY_MS = 300;
 
@@ -131,7 +132,7 @@ export function CopyTool(props: ToolViewProps) {
       placeholder={t("database.copy.targetName")}
       value={name}
       disabled={!!busy}
-      title={busy}
+      {...reasonTitle(busy)}
       className={formInputClass}
       style={formInputStyle}
       onChange={(e) => actions.setTargetName(tab.id, e.target.value)}

@@ -515,7 +515,7 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
               ariaLabel={t("database.workspace.toolbar.database")}
               className="h-12 px-4 rounded-full max-w-[40%]"
               shrinks
-              disabled={!!picker.locked}
+              reason={picker.locked}
               onClick={openPicker}
             />
           )}

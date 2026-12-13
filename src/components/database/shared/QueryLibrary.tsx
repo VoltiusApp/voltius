@@ -24,6 +24,7 @@ import MobileFilterBar from "@/components/mobile/MobileFilterBar";
 import { ActionSheet } from "../mobile/ActionSheet";
 import { menuItems, type ActionChoice } from "./ExportControls";
 import { IconOnlyButton } from "./IconOnlyButton";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function closeCopy(tab: DbQueryTab, guard: CloseGuard): { key: string; fallback?: string } {
   if (guard !== "running") return { key: guard };
@@ -290,7 +291,7 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
           type="button"
           data-db-save-query
           disabled={save.disabled}
-          title={save.title}
+          {...reasonTitle(save.title)}
           className={`btn btn-primary flex-1 flex items-center justify-center gap-2 font-medium ${mobile ? "h-12 rounded-full text-sm" : "h-8 rounded-lg text-xs"}`}
           onClick={save.run}
         >

@@ -48,6 +48,7 @@ import { FilterBar, SearchAllOffer } from "./shared/FilterBar";
 import { useTabDatabase } from "./shared/useTabDatabase";
 import { TabDatabaseError } from "./shared/SchemaLoadState";
 import { ToolTabView } from "./tools/ToolTabView";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -310,7 +311,7 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, pick
           icon="lucide:bookmark-plus"
           iconSize={18}
           label={save.label}
-          title={save.title}
+          {...reasonTitle(save.title)}
           disabled={save.disabled}
           onClick={save.run}
         />
@@ -400,7 +401,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           icon="lucide:file-code"
           iconSize={18}
           label={t("database.table.openAsQuery")}
-          title={t(connected ? "database.table.openAsQueryTip" : "database.table.needsConnection")}
+          {...reasonTitle(!connected && t("database.table.needsConnection"), t("database.table.openAsQueryTip"))}
           disabled={!connected}
           onClick={() => void openTableAsQuery(sessionId)}
         />

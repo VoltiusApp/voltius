@@ -4,7 +4,6 @@ import { activityOf, type DbSessionState } from "@/stores/databaseStore";
 import { activityLabel, useTransactionControls } from "../shared/useTransactionControls";
 import { tapOrExplain } from "@/components/mobile/tapOrExplain";
 import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet } from "./MobileControls";
-import { reasonTitle } from "@/components/shared/greyed";
 
 type StatusPart = { label: string; title?: string };
 
@@ -19,9 +18,9 @@ export function TransactionModeChip({ sessionId, session, readOnly, connected }:
       <ChipButton
         icon={mode.icon}
         ariaLabel={mode.label}
-        {...reasonTitle(modeLock, mode.hint)}
+        title={mode.hint}
+        reason={modeLock}
         className="h-10 px-3 rounded-full"
-        disabled={!!modeLock}
         onClick={tapOrExplain(modeLock, () => setPicking(true))}
       />
       {picking && (

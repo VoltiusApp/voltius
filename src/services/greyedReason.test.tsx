@@ -6,12 +6,16 @@ import { Toggle } from "@/components/shared/Toggle";
 import { reasonTitle } from "@/components/shared/greyed";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { IconOnlyButton } from "@/components/database/shared/IconOnlyButton";
+import { NullToggle } from "@/components/database/shared/ResultCell";
+import { ChipButton } from "@/components/database/mobile/MobileControls";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { WindowScope } from "@/stores/workspaceWindowScope";
 import { touchTap } from "@/test/touchTap";
 import { installGreyedTapReasons } from "./greyedReason";
 
 vi.mock("@iconify/react", () => ({ Icon: () => <svg data-icon="" /> }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("@/components/mobile/sheets/BottomSheet", () => ({ default: () => null }));
 
 const REASON = "Ask an owner for the Edit permission";
 let uninstall: () => void;
@@ -132,4 +136,24 @@ test("a reason toast goes to the window that was tapped and stays out of notific
   useNotificationStore.getState().dismissToast(toast.id);
   expect(useNotificationStore.getState().toasts).toEqual([]);
   expect(useNotificationStore.getState().history).toEqual([]);
+});
+
+test("the NULL toggle of a column that cannot be null explains why, and a nullable one stays quiet", () => {
+  render(
+    <>
+      <NullToggle pressed={false} nullable={false} onToggle={() => {}} className="" />
+      <NullToggle pressed={false} nullable onToggle={() => {}} className="" />
+    </>,
+  );
+  for (const button of screen.getAllByRole("button")) tap(button);
+  expect(toasts()).toEqual([["info", "database.workspace.edit.notNullable"]]);
+});
+
+test("a database chip greyed with a reason carries the marker to the DOM", () => {
+  render(<ChipButton ariaLabel="Commit mode" title="Auto commit" reason={REASON} className="" onClick={() => {}} />);
+  const chip = screen.getByRole("button", { name: "Commit mode" });
+  expect(chip.getAttribute("title")).toBe(REASON);
+  expect(chip.getAttribute("aria-disabled")).toBe("true");
+  touchTap(chip);
+  expect(toasts()).toEqual([["info", REASON]]);
 });

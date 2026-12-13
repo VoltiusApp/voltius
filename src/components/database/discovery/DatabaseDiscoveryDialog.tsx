@@ -178,7 +178,7 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
           type="button"
           onClick={() => void runImport()}
           disabled={importing || chosen === 0 || !canCreate}
-          title={canCreate ? undefined : t("database.discover.noPermission")}
+          {...reasonTitle(!canCreate && t("database.discover.noPermission"))}
           data-discovery-import
           className={`btn btn-primary ${FOOTER_BUTTON}`}
         >

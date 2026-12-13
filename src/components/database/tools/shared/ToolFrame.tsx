@@ -107,7 +107,7 @@ export function ToolCheckRow({ label, icon, checked, group, nested, busy, onTogg
       role="checkbox"
       aria-checked={checked}
       aria-disabled={!!busy || undefined}
-      title={busy}
+      {...reasonTitle(busy)}
       onClick={() => { if (!busy) onToggle(); }}
       className={`flex items-center gap-2 w-full min-w-0 py-1.5 pr-3 text-left text-sm hover:bg-(--t-bg-hover) aria-disabled:opacity-50 ${nested ? "pl-9" : "pl-3"}`}
     >

@@ -7,6 +7,7 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { SMALL_BUTTON, ToolNote, ToolSection } from "../shared/ToolFrame";
 import type { DiffEnd, DiffSidesView } from "./useDiffSides";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const DIVIDED = "border-t border-t-(--t-border)";
 
@@ -82,7 +83,7 @@ export function DiffSidesSection({ view, tabId, actions, swap = true, extra = {}
             className={SMALL_BUTTON}
             label={t("database.diff.swap")}
             aria-disabled={!!busy || undefined}
-            title={busy}
+            {...reasonTitle(busy)}
             onClick={() => { if (!busy) actions.swap(tabId); }}
           />
         </div>

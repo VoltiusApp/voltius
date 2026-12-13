@@ -93,6 +93,7 @@ import MuxStatus from "./MuxStatus";
 import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { SecretInput, TagsAndFolderFields, vaultPickHandler } from "@/components/shared/vaultObjectForm";
 import { normalizeNotes } from "@/components/notes/notesText";
+import { reasonTitle } from "@/components/shared/greyed";
 import {
   AdvancedDisclosure,
   DrillInRow,
@@ -1157,7 +1158,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           <button
             type="button"
             disabled={!initial || !canConnect || !onConnect}
-            title={initial ? undefined : t("connections.form.connectNeedsHost")}
+            {...reasonTitle(!initial && t("connections.form.connectNeedsHost"))}
             onClick={connectNow}
             className={`btn btn-primary flex-1 ${FOOTER_BUTTON}`}
           >

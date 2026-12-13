@@ -205,7 +205,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
           <button
             onClick={remove.open}
             disabled={remove.disabled}
-            title={remove.title}
+            {...reasonTitle(remove.title)}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: "var(--t-bg-elevated)",

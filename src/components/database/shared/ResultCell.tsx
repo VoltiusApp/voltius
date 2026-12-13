@@ -8,6 +8,7 @@ import { formatNumber } from "@/utils/localeFormat";
 import { cellRefusal, valueText, type CellRefusal, type GridRow, type RowState } from "@/lib/database/editing";
 import { formIdentifierProps } from "@/components/shared/Panel";
 import { tint } from "@/components/shared/ListGrid";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const MATCH_STYLE = {
   backgroundColor: "color-mix(in srgb, var(--t-terminal-yellow) 20%, transparent)",
@@ -118,7 +119,7 @@ export function NullToggle({ pressed, nullable, onToggle, className }: {
       type="button"
       aria-pressed={pressed}
       aria-disabled={!nullable || undefined}
-      title={nullable ? t("database.workspace.edit.nullTip") : t("database.workspace.edit.notNullable")}
+      {...reasonTitle(!nullable && t("database.workspace.edit.notNullable"), t("database.workspace.edit.nullTip"))}
       className={`shrink-0 rounded font-semibold tracking-wider aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${className}`}
       style={pressed
         ? { background: tint(20), color: "var(--t-accent)" }

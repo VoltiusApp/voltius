@@ -49,6 +49,7 @@ import { knocksOnConnect } from "@/services/portKnock";
 import { memberLabel } from "@/services/memberLabel";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const EMPTY_TEAM_MEMBERS: TeamMember[] = [];
 
@@ -102,7 +103,8 @@ function HostCardBody({
   const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
   const viewOnly = usePreviewLevel("connection", connection.id) === "view";
   const cannotEditReason = useLackReason("edit");
-  const connectTitle = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : isDesktop ? t("hosts.card.openDesktopTitle") : t("hosts.card.connectTitle"));
+  const connectReason = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : null);
+  const connectTitle = reasonTitle(connectReason, fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : isDesktop ? t("hosts.card.openDesktopTitle") : t("hosts.card.connectTitle"));
   const connectDisabled = !canConnect || viewOnly;
   const editButton = (reveal: boolean) => (
     <CardActionButton
@@ -342,7 +344,7 @@ function HostCardBody({
               className="flex items-center justify-center p-1.5 rounded-lg transition-colors text-(--t-accent) disabled:opacity-40 disabled:cursor-not-allowed"
               onMouseEnter={(e) => (e.currentTarget.style.background = "color-mix(in srgb, var(--t-accent) 16%, transparent)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-              title={connectTitle}
+              {...connectTitle}
             >
               <Icon icon={openIcon(connection)} width={18} />
             </button>
@@ -408,7 +410,7 @@ function HostCardBody({
                 onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
                 className="terminal-connect-btn disabled:opacity-40 disabled:cursor-not-allowed -mt-5 -mr-[calc(0.75rem+2px)] -mb-[calc(0.75rem+2px)] pr-[calc(0.75rem+2px)] pb-3.5 pt-2.5 pl-3 rounded-tl-xl rounded-br-2xl bg-(--t-bg-terminal) text-(--t-terminal-foreground) hover:brightness-150 transition-all text-xs flex flex-col min-w-0 overflow-hidden max-w-[75%]"
                 style={{ fontFamily: "var(--t-terminal-font-family)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.07), inset 1px 0 0 rgba(255,255,255,0.07)" }}
-                title={connectTitle}
+                {...connectTitle}
               >
                 <div className="flex items-center gap-1 mb-1.5 shrink-0">
                   <span className="w-2 h-2 rounded-full bg-[#ff5f56]" />
