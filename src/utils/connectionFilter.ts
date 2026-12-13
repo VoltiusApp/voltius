@@ -2,8 +2,8 @@ import type { Connection } from "@/types";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { protocolLabel } from "@/utils/connectionType";
-import { compareStrings } from "@/utils/localeFormat";
 import { normalizeForSearch, searchMatcher } from "@/utils/search";
+import { compareByMode } from "@/utils/sortMode";
 
 function typeWords(c: Connection): string[] {
   const type = c.connection_type ?? "ssh";
@@ -20,11 +20,5 @@ export function matchesSearch(c: Connection, query: string): boolean {
 }
 
 export function compareConnections(a: Connection, b: Connection, sortMode: SortMode): number {
-  switch (sortMode) {
-    case "name-asc":  return compareStrings(a.name ?? a.host, b.name ?? b.host);
-    case "name-desc": return compareStrings(b.name ?? b.host, a.name ?? a.host);
-    case "newest":    return (b.created_at ?? "").localeCompare(a.created_at ?? "");
-    case "oldest":    return (a.created_at ?? "").localeCompare(b.created_at ?? "");
-    default:          return 0;
-  }
+  return compareByMode(a, b, sortMode, (c) => c.name ?? c.host);
 }

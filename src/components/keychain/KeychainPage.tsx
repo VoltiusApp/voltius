@@ -36,7 +36,8 @@ import { KeychainToolbar } from "./KeychainToolbar";
 import { KeySection, IdentitySection } from "./KeyCards";
 import { KeyForm } from "./KeyForm";
 import { IdentityForm } from "./IdentityForm";
-import { KeyExportPanel, sortByMode } from "./KeyExportPanel";
+import { KeyExportPanel } from "./KeyExportPanel";
+import { sortByMode } from "@/utils/sortMode";
 import { saveIdentityFromForm, saveKeyFromForm } from "@/services/keychainForm";
 import type { Folder, Identity, IdentityFormData, SshKey, SshKeyFormData } from "@/types";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
@@ -132,7 +133,7 @@ export default function KeychainPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "keychain");
+  } = useFolderNavigation(scopedFolders, "keychain", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("keychain", folderPath, saveFolder);
 
   const availableTags = useMemo(

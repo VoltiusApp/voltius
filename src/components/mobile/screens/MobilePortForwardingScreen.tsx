@@ -54,7 +54,7 @@ export default function MobilePortForwardingScreen() {
   const [addMode, setAddMode] = useState<AddMode>(null);
   const [folderSheet, setFolderSheet] = useState<Folder | null>(null);
 
-  const subfolders = useMemo(() => [...nav.visibleFolders].sort((a, b) => compareStrings(a.name, b.name)), [nav.visibleFolders]);
+  const subfolders = nav.visibleFolders;
 
   const rules = useMemo(() => {
     const match = searchMatcher(search);

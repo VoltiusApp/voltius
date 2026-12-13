@@ -70,7 +70,8 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { compareStrings, formatRelative } from "@/utils/localeFormat";
+import { formatRelative } from "@/utils/localeFormat";
+import { sortByMode } from "@/utils/sortMode";
 import { acceptsTerminalInput } from "@/utils/sessionType";
 import { refuseWhilePreviewing, snippetTarget, whenWritable } from "@/services/previewGuard";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
@@ -85,16 +86,6 @@ function isContextuallyRelevant(snippet: Snippet, conn: Connection | undefined):
     if (!snippet.only_for_distros.includes(conn.distro ?? "")) return false;
   }
   return true;
-}
-
-function sortSnippets(list: Snippet[], mode: SortMode): Snippet[] {
-  return [...list].sort((a, b) => {
-    if (mode === "name-asc")  return compareStrings(a.name, b.name);
-    if (mode === "name-desc") return compareStrings(b.name, a.name);
-    if (mode === "newest")    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    if (mode === "oldest")    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-    return 0;
-  });
 }
 
 // ─── Recent section ────────────────────────────────────────────────────────────
@@ -337,7 +328,7 @@ export function SnippetsPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "snippet");
+  } = useFolderNavigation(scopedFolders, "snippet", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("snippet", folderPath, saveFolder);
 
   useEffect(() => {
@@ -353,7 +344,7 @@ export function SnippetsPage() {
   // Base filter: search + vault access
   const filtered = useMemo(() => {
     const matches = snippetMatcher(search);
-    return sortSnippets(
+    return sortByMode(
       snippets.filter((s) => {
         const svid = s.vault_id ?? "personal";
         if (accessibleVaultIds.length > 0 && !accessibleVaultIds.includes(svid)) return false;

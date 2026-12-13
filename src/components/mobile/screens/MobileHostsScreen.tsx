@@ -136,10 +136,7 @@ export default function MobileHostsScreen() {
   const [addMode, setAddMode] = useState<AddMode>(null);
   const [folderSheet, setFolderSheet] = useState<Folder | null>(null);
 
-  const subFolders = useMemo(
-    () => [...nav.visibleFolders].sort((a, b) => compareStrings(a.name, b.name)),
-    [nav.visibleFolders],
-  );
+  const subFolders = nav.visibleFolders;
 
   const inVault = useMemo(() => connections.filter(inScope), [connections, inScope]);
   const folderCount = useMemo(() => folderItemCounter(inVault, connFolders), [inVault, connFolders]);
