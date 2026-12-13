@@ -2,6 +2,7 @@ import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
+import { appToast } from "@/services/appToast";
 import { base64ToBytes } from "@/utils/base64";
 import { useSessionStore } from "@/stores/sessionStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
@@ -36,6 +37,7 @@ export type DesktopEvent =
   | ({ kind: "cursor" } & DesktopCursor)
   | { kind: "cursorDefault" }
   | { kind: "clipboard"; text: string }
+  | { kind: "clipboardTooLarge"; bytes: number }
   | { kind: "bell" }
   | { kind: "resizeSupported" }
   | { kind: "resizeRejected" }
@@ -308,6 +310,9 @@ export class DesktopSession {
       case "clipboard":
         this.clipboard = event.text;
         writeClipboard(event.text).catch(() => {});
+        break;
+      case "clipboardTooLarge":
+        appToast("warning", i18n.t("desktop.clipboardTooLarge", { size: Math.ceil(event.bytes / 2 ** 20) }));
         break;
       case "resizeSupported":
         this.setState({ canResize: true, scale: this.autoScale(this.state.viewOnly, true) });

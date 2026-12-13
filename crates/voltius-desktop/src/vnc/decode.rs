@@ -54,8 +54,14 @@ pub(super) async fn run<R: AsyncRead + Unpin>(
             2 => screen.event(ServerEvent::Bell),
             3 => {
                 wire::read_bytes(&mut io, 3).await?;
-                let text = wire::read_string(&mut io).await?;
-                screen.event(ServerEvent::Clipboard(wire::latin1(&text)));
+                let len = io.read_u32().await? as usize;
+                if let Some(event) = crate::clipboard_too_large(len) {
+                    wire::skip(&mut io, len).await?;
+                    screen.event(event);
+                } else {
+                    let text = wire::read_bytes(&mut io, len).await?;
+                    screen.event(ServerEvent::Clipboard(wire::latin1(&text)));
+                }
             }
             other => {
                 return Err(DesktopError::Protocol(format!(

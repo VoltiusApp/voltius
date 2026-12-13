@@ -60,6 +60,7 @@ pub enum ServerEvent {
     Cursor(CursorImage),
     CursorDefault,
     Clipboard(String),
+    ClipboardTooLarge { bytes: usize },
     Bell,
     ResizeSupported,
     ResizeRejected,
@@ -116,6 +117,26 @@ pub trait Protocol: Sized + Send + 'static {
     ) -> impl Future<Output = Result<(), DesktopError>> + Send;
 }
 
+pub const MAX_CLIPBOARD_BYTES: usize = 8 << 20;
+
+fn clipboard_too_large(bytes: usize) -> Option<ServerEvent> {
+    if bytes > MAX_CLIPBOARD_BYTES {
+        Some(ServerEvent::ClipboardTooLarge { bytes })
+    } else {
+        None
+    }
+}
+
+fn outgoing_clipboard<S: Surface>(screen: &Screen<S>, text: String) -> Option<String> {
+    match clipboard_too_large(text.len()) {
+        Some(event) => {
+            screen.event(event);
+            None
+        }
+        None => Some(text),
+    }
+}
+
 pub trait AsyncStream: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> AsyncStream for T {}
 
@@ -137,5 +158,24 @@ pub(crate) async fn password(
     match given.filter(|p| !p.is_empty()) {
         Some(password) => Ok(password),
         None => prompt.password().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::recorder;
+
+    #[test]
+    fn outgoing_clipboard_text_over_the_cap_is_dropped_and_reported() {
+        let (sink, mut recorded) = recorder();
+        let screen = Screen::new(Framebuffer::new(1, 1), sink);
+        let fits = "a".repeat(MAX_CLIPBOARD_BYTES);
+        assert_eq!(outgoing_clipboard(&screen, fits.clone()), Some(fits));
+        assert!(recorded.events.try_recv().is_err());
+        let chars = MAX_CLIPBOARD_BYTES / 3 + 1;
+        assert_eq!(outgoing_clipboard(&screen, "€".repeat(chars)), None);
+        let event = recorded.events.try_recv().unwrap();
+        assert_eq!(event, ServerEvent::ClipboardTooLarge { bytes: chars * 3 });
     }
 }

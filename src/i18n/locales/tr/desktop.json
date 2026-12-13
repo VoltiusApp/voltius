@@ -21,6 +21,7 @@
       "unencrypted": "Bu bağlantı şifrelenmemiş: ağdaki herkes ekranı ve tuş vuruşlarınızı görebilir ve parolaya saldırabilir. SSH üzerinden tünellemek için sunucuya bir atlama sunucusu üzerinden bağlanın."
     },
     "closed": "Uzak masaüstü bağlantıyı kapattı.",
+    "clipboardTooLarge": "Pano metni kopyalanamayacak kadar büyük ({{size}} MB).",
     "disconnected": "Bağlantı kesildi.",
     "viewOnlyKeys": "“Yalnızca görüntüle” açık: tuş göndermek için araç çubuğundan kapatın."
   }

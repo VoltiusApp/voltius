@@ -137,6 +137,9 @@ pub enum DesktopEvent {
     Clipboard {
         text: String,
     },
+    ClipboardTooLarge {
+        bytes: usize,
+    },
     Bell,
     ResizeSupported,
     ResizeRejected,
@@ -174,6 +177,7 @@ impl From<ServerEvent> for DesktopEvent {
             },
             ServerEvent::CursorDefault => Self::CursorDefault,
             ServerEvent::Clipboard(text) => Self::Clipboard { text },
+            ServerEvent::ClipboardTooLarge { bytes } => Self::ClipboardTooLarge { bytes },
             ServerEvent::Bell => Self::Bell,
             ServerEvent::ResizeSupported => Self::ResizeSupported,
             ServerEvent::ResizeRejected => Self::ResizeRejected,
@@ -695,6 +699,10 @@ mod tests {
             (
                 DesktopEvent::Clipboard { text: "hi".into() },
                 json!({ "kind": "clipboard", "text": "hi" }),
+            ),
+            (
+                DesktopEvent::from(ServerEvent::ClipboardTooLarge { bytes: 9 }),
+                json!({ "kind": "clipboardTooLarge", "bytes": 9 }),
             ),
             (DesktopEvent::Bell, json!({ "kind": "bell" })),
             (
