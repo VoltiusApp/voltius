@@ -15,6 +15,7 @@ pub use screen::{FrameSink, Screen};
 
 use futures_util::future::BoxFuture;
 use std::future::Future;
+use std::path::PathBuf;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
@@ -52,6 +53,15 @@ pub enum Command {
         height: u16,
         scale: u16,
     },
+    FetchFiles {
+        transfer_id: String,
+        list_id: u64,
+        indices: Vec<u32>,
+        dest: PathBuf,
+    },
+    CancelTransfer {
+        transfer_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +83,15 @@ pub enum ServerEvent {
     RemoteFiles {
         list_id: u64,
         files: Vec<RemoteFile>,
+    },
+    TransferProgress {
+        transfer_id: String,
+        transferred: u64,
+        total: u64,
+    },
+    TransferEnded {
+        transfer_id: String,
+        error: Option<String>,
     },
 }
 

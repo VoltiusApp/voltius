@@ -9007,6 +9007,7 @@ dependencies = [
  "num-bigint 0.4.8",
  "rcgen",
  "sspi",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "x509-cert 0.2.5",

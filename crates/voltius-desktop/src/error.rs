@@ -16,6 +16,8 @@ pub enum DesktopError {
     TimedOut,
     #[error("Cancelled")]
     Cancelled,
+    #[error("{0}")]
+    Transfer(String),
 }
 
 impl DesktopError {

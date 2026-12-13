@@ -21,11 +21,13 @@ use voltius_desktop::{
     Protocol, RemoteFile, Screen, Security, ServerEvent, Surface,
 };
 
+use crate::commands::sftp::TransferProgress;
 use crate::connect_cancel::ConnectCancels;
 use crate::error::AppError;
 use crate::knock::KnockSpec;
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::proxy::ProxySpec;
+use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
 use crate::ssh::target::{self, Hops, Target, TargetAt};
@@ -149,6 +151,17 @@ pub enum DesktopEvent {
         list_id: u64,
         files: Vec<RemoteFileEntry>,
     },
+    #[serde(rename_all = "camelCase")]
+    TransferProgress {
+        transfer_id: String,
+        transferred: u64,
+        total: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    TransferEnded {
+        transfer_id: String,
+        error: Option<String>,
+    },
     Closed {
         reason: Option<String>,
         dropped: bool,
@@ -212,6 +225,18 @@ impl From<ServerEvent> for DesktopEvent {
                 list_id,
                 files: files.into_iter().map(Into::into).collect(),
             },
+            ServerEvent::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            } => Self::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            },
+            ServerEvent::TransferEnded { transfer_id, error } => {
+                Self::TransferEnded { transfer_id, error }
+            }
         }
     }
 }
@@ -227,18 +252,32 @@ fn security_name(security: &Security) -> &'static str {
     }
 }
 
-struct ChannelSink {
+struct ChannelSink<E: TransferEvents = AppHandle> {
+    app: E,
     frames: Channel<InvokeResponseBody>,
     events: Channel<DesktopEvent>,
 }
 
-impl FrameSink for ChannelSink {
+impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
     fn frame(&self, bytes: Vec<u8>) {
         let _ = self.frames.send(InvokeResponseBody::Raw(bytes));
     }
 
     fn event(&self, event: ServerEvent) {
-        let _ = self.events.send(event.into());
+        match DesktopEvent::from(event) {
+            DesktopEvent::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            } => {
+                let name = format!("sftp-progress-{transfer_id}");
+                let progress = TransferProgress { transferred, total };
+                self.app.send(&name, progress);
+            }
+            event => {
+                let _ = self.events.send(event);
+            }
+        }
     }
 }
 
@@ -567,6 +606,7 @@ pub async fn desktop_open(
         tunnelled,
     };
     let sink = Arc::new(ChannelSink {
+        app: app.clone(),
         frames,
         events: events.clone(),
     });
@@ -669,6 +709,7 @@ pub async fn desktop_close(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sftp::backend::test_tree::Recorder;
     use serde_json::json;
 
     #[test]
@@ -769,6 +810,13 @@ mod tests {
                 }),
             ),
             (
+                DesktopEvent::from(ServerEvent::TransferEnded {
+                    transfer_id: "t".into(),
+                    error: Some("Cancelled".into()),
+                }),
+                json!({ "kind": "transferEnded", "transferId": "t", "error": "Cancelled" }),
+            ),
+            (
                 DesktopEvent::closed(Ok(())),
                 json!({ "kind": "closed", "reason": null, "dropped": false }),
             ),
@@ -792,6 +840,36 @@ mod tests {
         for (event, expected) in cases {
             assert_eq!(serde_json::to_value(event).unwrap(), expected);
         }
+    }
+
+    #[test]
+    fn transfer_progress_becomes_the_sftp_progress_event_and_the_end_stays_on_the_channel() {
+        let (sent, mut received) = tokio::sync::mpsc::unbounded_channel();
+        let events = Channel::new(move |body| {
+            if let InvokeResponseBody::Json(json) = body {
+                let _ = sent.send(serde_json::from_str::<serde_json::Value>(&json).unwrap());
+            }
+            Ok(())
+        });
+        let sink = ChannelSink {
+            app: Recorder::default(),
+            frames: Channel::new(|_| Ok(())),
+            events,
+        };
+        sink.event(ServerEvent::TransferProgress {
+            transfer_id: "t".into(),
+            transferred: 3,
+            total: 9,
+        });
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "t".into(),
+            error: None,
+        });
+        let progress = sink.app.last("sftp-progress-t");
+        assert_eq!(progress, Some(json!({ "transferred": 3, "total": 9 })));
+        let ended = json!({ "kind": "transferEnded", "transferId": "t", "error": null });
+        assert_eq!(received.try_recv().unwrap(), ended);
+        assert!(received.try_recv().is_err());
     }
 
     #[test]

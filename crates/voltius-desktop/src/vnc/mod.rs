@@ -12,13 +12,15 @@ mod zrle;
 
 use crate::{
     AsyncStream, Command, ConnectInfo, DesktopError, Framebuffer, Prompt, Protocol, Rect, Screen,
-    Surface, TlsUpgrade,
+    ServerEvent, Surface, TlsUpgrade,
 };
 use std::time::Duration;
 use tokio::io::BufReader;
 use tokio::sync::mpsc;
 
 type Io = BufReader<Box<dyn AsyncStream>>;
+
+const NO_FILES: &str = "VNC has no file transfer";
 
 pub struct Vnc {
     io: Io,
@@ -89,6 +91,13 @@ impl Protocol for Vnc {
                             wire::set_desktop_size(&mut out, width, height, layout);
                         }
                     }
+                    Some(Command::FetchFiles { transfer_id, .. }) => {
+                        screen.event(ServerEvent::TransferEnded {
+                            transfer_id,
+                            error: Some(NO_FILES.to_owned()),
+                        });
+                    }
+                    Some(Command::CancelTransfer { .. }) => {}
                 },
             }
             if !out.is_empty() {
