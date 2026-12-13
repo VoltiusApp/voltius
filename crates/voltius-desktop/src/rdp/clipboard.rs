@@ -24,6 +24,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 const TEXT: ClipboardFormatId = ClipboardFormatId::CF_UNICODETEXT;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+const MOST_READS: usize = 8;
 const REPLACED: &str = "The remote clipboard changed before the copy finished";
 const REFUSED: &str = "The remote desktop refused to send the files";
 const NO_FILE_COPY: &str = "This server doesn't allow file copy";
@@ -299,6 +300,8 @@ pub(super) struct Clipboard {
     serial: u64,
     answers: VecDeque<Option<u64>>,
     paste: Vec<Input>,
+    reading: usize,
+    queued_reads: VecDeque<Read>,
     work: UnboundedSender<Work>,
     done: UnboundedReceiver<Work>,
 }
@@ -322,6 +325,8 @@ impl Clipboard {
                 serial: 0,
                 answers: VecDeque::new(),
                 paste: Vec::new(),
+                reading: 0,
+                queued_reads: VecDeque::new(),
                 work,
                 done,
             },
@@ -382,7 +387,9 @@ impl Clipboard {
                 Event::ContentsWanted(request) => match self.contents(&request) {
                     Answer::Now(response) => cliprdr.submit_file_contents(response),
                     Answer::Read(read) => {
-                        self.spawn(move || read.run());
+                        if let Some(read) = self.admit(read) {
+                            self.spawn(move || read.run());
+                        }
                         continue;
                     }
                 },
@@ -483,6 +490,21 @@ impl Clipboard {
         });
     }
 
+    fn admit(&mut self, read: Read) -> Option<Read> {
+        if self.reading >= MOST_READS {
+            self.queued_reads.push_back(read);
+            return None;
+        }
+        self.reading += 1;
+        Some(read)
+    }
+
+    fn release(&mut self) -> Option<Read> {
+        self.reading = self.reading.saturating_sub(1);
+        let next = self.queued_reads.pop_front()?;
+        self.admit(next)
+    }
+
     fn spawn(&self, job: impl FnOnce() -> Work + Send + 'static) {
         let work = self.work.clone();
         tokio::task::spawn_blocking(move || {
@@ -536,6 +558,9 @@ impl Clipboard {
                 }
             }
             Work::Read(read, result) => {
+                if let Some(next) = self.release() {
+                    self.spawn(move || next.run());
+                }
                 let response = self.served(read, result, emit);
                 let cliprdr = stage.get_svc_processor_mut::<CliprdrClient>();
                 match cliprdr.map(|cliprdr| cliprdr.submit_file_contents(response)) {
@@ -1240,6 +1265,23 @@ mod tests {
         clipboard.offer("b".into(), vec![path], None, |e| events.push(e));
         assert_eq!(events, [transfer_ended("a".into(), cancelled())]);
         assert_eq!(clipboard.building, ["b"]);
+    }
+
+    #[test]
+    fn reads_past_the_cap_wait_for_a_free_slot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let offer = offer_of(dir.path(), &[("a.txt", "abc")]);
+        clipboard.install("t".into(), offer, None, |_| {});
+        for stream_id in 0..MOST_READS as u32 {
+            let read = read_of(clipboard.contents(&range(stream_id, 0, 0, 3)));
+            assert!(clipboard.admit(read).is_some());
+        }
+        let late = read_of(clipboard.contents(&range(99, 0, 0, 3)));
+        assert!(clipboard.admit(late).is_none());
+        assert_eq!(clipboard.release().map(|next| next.stream_id), Some(99));
+        assert!(clipboard.release().is_none());
+        assert_eq!(clipboard.reading, MOST_READS - 1);
     }
 
     #[test]
