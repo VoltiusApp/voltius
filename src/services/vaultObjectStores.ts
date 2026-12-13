@@ -130,6 +130,7 @@ export const storeObjectPorts: VaultObjectPorts = {
   updateRule: (id, form) => usePortForwardingStore.getState().updateRule(id, form),
   deleteRule: (id) => usePortForwardingStore.getState().deleteRule(id),
   moveRuleFolder: (id, folderId) => usePortForwardingStore.getState().moveRuleFolder(id, folderId),
+  moveSnippetsToFolder: (ids, folderId) => useSnippetStore.getState().moveSnippetsToFolder(ids, folderId),
 
   moveObjectsToFolder: (ids, objectType, folderId) =>
     useFolderStore.getState().moveObjectsToFolder(ids, objectType, folderId),

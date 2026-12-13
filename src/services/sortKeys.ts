@@ -16,9 +16,10 @@ export async function setSortKeys(
   const keyOf = new Map<string, string | null>(entries.map((e) => [e.id, e.sort_key]));
   const { personalIds, byTeam, found } = partitionObjects(objectType, entries.map((e) => e.id));
   if (personalIds.length > 0) {
+    const store = teamObjectStores[objectType];
     await setSortKeyApi(objectType, personalIds.map((id) => ({ id, sort_key: keyOf.get(id) ?? null })));
-    await teamObjectStores[objectType].reload();
-    syncAfterEdit();
+    await store.reload();
+    syncAfterEdit(store.syncType);
   }
   await saveTeamObjects(objectType, byTeam, (item) => ({ sort_key: keyOf.get(item.id) ?? undefined }));
   if (opts.history === false) return;

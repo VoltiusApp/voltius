@@ -266,7 +266,6 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       syncAfterEdit("folder");
     }
     await saveTeamObjects(objectType, byTeam, () => ({ folder_id: folderId ?? undefined }));
-    await clearSortKeys(objectType, objectIds);
 
     useHistoryStore.getState().push({
       label: i18n.t("common.history.movedToFolder", { count: objectIds.length }),
@@ -282,6 +281,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       },
       redo: async () => { await useFolderStore.getState().moveObjectsToFolder(objectIds, objectType, folderId); },
     });
+    await clearSortKeys(objectType, objectIds);
   },
 
   moveFolder: async (id, parentFolderId) => {
@@ -294,12 +294,12 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
         parent_folder_id: parentFolderId ?? undefined,
       });
       set((s) => ({ teamFolders: upsertInTeamMap(s.teamFolders, teamId, updated) }));
-      await clearSortKeys("folder", [id]);
       useHistoryStore.getState().push({
         label: `Moved folder "${folder.name}"`,
         undo: async () => { await useFolderStore.getState().moveFolder(id, prevParentId); },
         redo: async () => { await useFolderStore.getState().moveFolder(id, parentFolderId); },
       });
+      await clearSortKeys("folder", [id]);
       return;
     }
 
@@ -315,12 +315,12 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     const folders = await api.listFolders();
     set({ folders });
     syncAfterEdit("folder", id);
-    await clearSortKeys("folder", [id]);
     useHistoryStore.getState().push({
       label: `Moved folder "${folder.name}"`,
       undo: async () => { await useFolderStore.getState().moveFolder(id, prevParentId); },
       redo: async () => { await useFolderStore.getState().moveFolder(id, parentFolderId); },
     });
+    await clearSortKeys("folder", [id]);
   },
 
   pinFolder: async (id, pinned) => {

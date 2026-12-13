@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   createSnippet: vi.fn(),
   loadSnippets: vi.fn(async () => {}),
   updateSnippet: vi.fn(async () => {}),
+  moveSnippetsToFolder: vi.fn(async () => {}),
   deleteSnippet: vi.fn(async () => {}),
   saveFolder: vi.fn(),
   updateFolder: vi.fn(async () => {}),
@@ -148,6 +149,7 @@ vi.mock("@/stores/snippetStore", () => ({
     loadSnippets: h.loadSnippets,
     createSnippet: h.createSnippet,
     updateSnippet: h.updateSnippet,
+    moveSnippetsToFolder: h.moveSnippetsToFolder,
     deleteSnippet: h.deleteSnippet,
     pinSnippet: vi.fn(async () => {}),
     setGlobalPendingInject: vi.fn(),
@@ -244,7 +246,7 @@ test("classify sorts a mixed selection into folders, snippets and neither", asyn
   expect(clipboard.items).toEqual([{ id: "s1", kind: "snippet" }]);
 });
 
-test("a cut into a folder reparents each snippet through updateSnippet", async () => {
+test("a cut into a folder refiles the snippets through moveSnippetsToFolder", async () => {
   h.folders = [folder("f1"), folder("f2")];
   h.snippets = [snippet("s1", { folder_id: "f1" }), snippet("s2", { folder_id: "f1" })];
   h.selected = ["s1", "s2"];
@@ -254,8 +256,8 @@ test("a cut into a folder reparents each snippet through updateSnippet", async (
   await dispatch("voltius:clipboard-cut");
   await dispatch("voltius:clipboard-paste");
 
-  expect(h.updateSnippet).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: "f2", vault_id: "personal" }));
-  expect(h.updateSnippet).toHaveBeenCalledWith("s2", expect.objectContaining({ folder_id: "f2", vault_id: "personal" }));
+  expect(h.moveSnippetsToFolder).toHaveBeenCalledWith(["s1", "s2"], "f2");
+  expect(h.updateSnippet).not.toHaveBeenCalled();
 });
 
 test("a folder is never reparented under its own descendant", async () => {
@@ -428,12 +430,12 @@ test("a same-vault paste is not gated on a confirmation", async () => {
   await dispatch("voltius:clipboard-paste");
 
   expect(h.confirmCrossVault).not.toHaveBeenCalled();
-  expect(h.updateSnippet).toHaveBeenCalled();
+  expect(h.moveSnippetsToFolder).toHaveBeenCalled();
 });
 
-// updateSnippet writes through its own store, so the adapter must not reload on
+// moveSnippetsToFolder writes through its own store, so the adapter must not reload on
 // top of it — that would double-fetch on every paste.
-test("a cut-paste leaves the refresh to updateSnippet instead of reloading again", async () => {
+test("a cut-paste leaves the refresh to moveSnippetsToFolder instead of reloading again", async () => {
   h.folders = [folder("f1"), folder("f2")];
   h.snippets = [snippet("s1", { folder_id: "f1" })];
   h.selected = ["s1"];
@@ -442,12 +444,12 @@ test("a cut-paste leaves the refresh to updateSnippet instead of reloading again
 
   await dispatch("voltius:clipboard-cut");
   await dispatch("voltius:clipboard-paste");
-  expect(h.updateSnippet).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: "f2" }));
+  expect(h.moveSnippetsToFolder).toHaveBeenCalledWith(["s1"], "f2");
   const afterPaste = h.loadSnippets.mock.calls.length;
 
   await act(async () => { await useHistoryStore.getState().undo(); });
 
-  expect(h.updateSnippet).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: "f1" }));
+  expect(h.moveSnippetsToFolder).toHaveBeenCalledWith(["s1"], "f1");
   expect(h.loadSnippets.mock.calls.length).toBe(afterPaste);
 });
 

@@ -61,6 +61,7 @@ export interface VaultObjectPorts {
   updateRule(id: string, form: PortForwardingRuleFormData): Promise<unknown>;
   deleteRule(id: string): Promise<unknown>;
   moveRuleFolder(id: string, folderId: string | null): Promise<unknown>;
+  moveSnippetsToFolder(ids: string[], folderId: string | null): Promise<unknown>;
 
   moveObjectsToFolder(
     ids: string[],
@@ -206,15 +207,15 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
     },
     moveWithinVault: async (kind, objects, folderId) => {
       if (objects.length === 0) return;
+      const ids = objects.map((o) => o.id);
       const objectType = FOLDER_OBJECT_TYPE[kind];
       if (objectType) {
-        await ports.moveObjectsToFolder(objects.map((o) => o.id), objectType, folderId);
+        await ports.moveObjectsToFolder(ids, objectType, folderId);
         await reload[kind]?.();
-        return;
-      }
-      for (const o of objects) {
-        if (kind === "port_forward") await ports.moveRuleFolder(o.id, folderId);
-        else await update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", folderId, links: {} }));
+      } else if (kind === "snippet") {
+        await ports.moveSnippetsToFolder(ids, folderId);
+      } else {
+        for (const id of ids) await ports.moveRuleFolder(id, folderId);
       }
     },
     relink: (kind, o, links) => update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", links })).then(() => {}),

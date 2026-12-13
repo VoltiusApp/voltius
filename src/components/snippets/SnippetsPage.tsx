@@ -37,7 +37,6 @@ import {
 import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
 import { snippetToForm } from "@/utils/snippetForm";
-import { clearSortKeys } from "@/services/sortKeys";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
 import { VaultCascadeModal } from "@/components/shared/VaultCascadeModal";
@@ -240,7 +239,7 @@ function SkeletonList() {
 
 export function SnippetsPage() {
   const { t } = useTranslation();
-  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet } = useSnippetStore();
+  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet, moveSnippetsToFolder } = useSnippetStore();
   const recentEntries = useSnippetRecentStore((s) => s.entries);
   const addRecentEntry = useSnippetRecentStore((s) => s.add);
   const removeRecentEntry = useSnippetRecentStore((s) => s.remove);
@@ -477,13 +476,7 @@ export function SnippetsPage() {
     selectedIdSet,
     folderIds: visibleFolderIds,
     ...folderDragHandlers({
-      moveItems: async (ids, folderId) => {
-        for (const id of ids) {
-          const s = snippets.find((x) => x.id === id);
-          if (s) await updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
-        }
-        await clearSortKeys("snippet", ids);
-      },
+      moveItems: (ids, folderId) => moveSnippetsToFolder(ids, folderId),
       moveFolders: async (folderDragIds, targetParentId) => {
         for (const id of folderDragIds) await moveFolder(id, targetParentId);
       },

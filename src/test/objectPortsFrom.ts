@@ -40,6 +40,7 @@ export function objectPortsFrom(h: Bag): VaultObjectPorts {
     updateRule: call("updateRule"),
     deleteRule: call("deleteRule"),
     moveRuleFolder: call("moveRuleFolder"),
+    moveSnippetsToFolder: call("moveSnippetsToFolder"),
     moveObjectsToFolder: call("moveObjectsToFolder"),
     saveFolder: call("saveFolder") as VaultObjectPorts["saveFolder"],
     updateFolder: call("updateFolder"),

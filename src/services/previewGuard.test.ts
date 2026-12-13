@@ -422,6 +422,7 @@ const storeWrites: [string, () => unknown][] = [
   ["key.pinKeyForTeam", () => useKeyStore.getState().pinKeyForTeam("k1", true)],
   ["snippet.createSnippet", () => useSnippetStore.getState().createSnippet(formData)],
   ["snippet.updateSnippet", () => useSnippetStore.getState().updateSnippet("sn1", formData)],
+  ["snippet.moveSnippetsToFolder", () => useSnippetStore.getState().moveSnippetsToFolder(["sn1"], "f1")],
   ["snippet.deleteSnippet", () => useSnippetStore.getState().deleteSnippet("sn1")],
   ["snippet.pinSnippet", () => useSnippetStore.getState().pinSnippet("sn1", true)],
   ["snippet.pinSnippetForTeam", () => useSnippetStore.getState().pinSnippetForTeam("sn1", true)],
