@@ -18,3 +18,4 @@ jobs:
     secrets: inherit
     with:
       ref: ${{ inputs.ref }}
+      upload-artifacts: true
