@@ -165,10 +165,10 @@ pub fn folder_move_objects(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn folder(id: &str, parent: Option<&str>) -> Folder {
+    pub(crate) fn folder(id: &str, parent: Option<&str>) -> Folder {
         Folder {
             id: id.to_string(),
             name: id.to_string(),

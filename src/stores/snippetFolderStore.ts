@@ -10,7 +10,7 @@ import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upser
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { folderSubtreeIds, overStoredFolder } from "@/utils/folderTree";
-import { clearSortKeys } from "@/services/sortKeys";
+import { recordFolderMove } from "@/services/sortKeys";
 
 interface SnippetFolderStore {
   folders: Folder[];
@@ -178,27 +178,24 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
   moveFolder: async (id, parentFolderId) => {
     assertNotPreviewing();
     const teamEntry = findTeamEntry(get().teamSnippetFolders, id);
+    const folder = teamEntry?.item ?? get().folders.find((f) => f.id === id);
+    if (!folder) return;
     if (teamEntry) {
-      const { teamId, item: folder } = teamEntry;
-      const updated = await saveStampedTeamObject(teamId, "snippet_folder", folder, {
+      const updated = await saveStampedTeamObject(teamEntry.teamId, "snippet_folder", folder, {
         parent_folder_id: parentFolderId ?? undefined,
       });
-      set((s) => ({ teamSnippetFolders: upsertInTeamMap(s.teamSnippetFolders, teamId, updated) }));
-      await clearSortKeys("snippet_folder", [id]);
-      return;
+      set((s) => ({ teamSnippetFolders: upsertInTeamMap(s.teamSnippetFolders, teamEntry.teamId, updated) }));
+    } else {
+      await api.updateSnippetFolder(id, {
+        name: folder.name,
+        object_type: folder.object_type,
+        parent_folder_id: parentFolderId ?? undefined,
+      });
+      const folders = await api.listSnippetFolders();
+      set({ folders });
+      syncAfterEdit();
     }
-
-    const folder = get().folders.find((f) => f.id === id);
-    if (!folder) return;
-    await api.updateSnippetFolder(id, {
-      name: folder.name,
-      object_type: folder.object_type,
-      parent_folder_id: parentFolderId ?? undefined,
-    });
-    const folders = await api.listSnippetFolders();
-    set({ folders });
-    syncAfterEdit();
-    await clearSortKeys("snippet_folder", [id]);
+    await recordFolderMove("snippet_folder", folder, parentFolderId, (fid, to) => useSnippetFolderStore.getState().moveFolder(fid, to));
   },
 
   pinSnippetFolder: async (id, pinned) => {

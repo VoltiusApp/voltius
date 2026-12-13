@@ -35,14 +35,8 @@ const CLOCK_FIELDS: &[&str] = &[
     "sort_key",
 ];
 
-const FOLDER_CLOCK_FIELDS: &[&str] = &[
-    "name",
-    "parent_id",
-    "color",
-    "icon",
-    "vault_id",
-    "sort_key",
-];
+const FOLDER_CLOCK_FIELDS: &[&str] =
+    &["name", "parent_id", "color", "icon", "vault_id", "sort_key"];
 
 vault_object_commands!(
     Snippet,

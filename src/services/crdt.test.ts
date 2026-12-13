@@ -157,3 +157,17 @@ describe("a build that cannot read a connection type", () => {
     expect(mergeEntities([oldPhone], [desktop])[0].database).toBeUndefined();
   });
 });
+
+describe("a build that cannot store sort_key", () => {
+  type Host = TimestampedEntity & { sort_key?: string };
+  const keyed: Host = { id: "c1", updated_at: T1, clocks: { sort_key: T1 }, sort_key: "V" };
+  const unkeyed: Host = { id: "c1", updated_at: T1, clocks: { sort_key: T1 } };
+
+  it("keeps a key against a side with the clock but not the value", () => {
+    expect(mergeEntities([keyed], [unkeyed])[0].sort_key).toBe("V");
+    for (const order of [[unkeyed, keyed], [keyed, unkeyed]]) {
+      const merged = order.reduce<Host[]>((acc, blob) => mergeEntities(acc, [blob], { fillGaps: true }), []);
+      expect(merged[0].sort_key).toBe("V");
+    }
+  });
+});

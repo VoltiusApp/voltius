@@ -251,7 +251,7 @@ pub fn cascade_tombstone<T: VaultObject>(
     touched
 }
 
-/// Stamps `field` on the named rows without reviving tombstones, unlike an update.
+/// Checks the named rows' vaults, then sets and stamps `field`; tombstones stay dead.
 pub fn stamp_named<T: VaultObject>(
     items: &mut [T],
     ids: &[String],
@@ -279,7 +279,7 @@ macro_rules! with_collection {
     ($object_type:expr, $items:ident, [$($name:ident),+ $(,)?], $body:block) => {
         match $object_type {
             $(
-                t if t == stringify!($name) => with_collection!(@arm $name, $items, $body),
+                stringify!($name) => with_collection!(@arm $name, $items, $body),
             )+
             other => Err(format!("Unknown object type: {}", other).into()),
         }
@@ -315,7 +315,6 @@ macro_rules! with_collection {
 }
 pub(crate) use with_collection;
 
-/// Refiles the named objects into `folder_id`.
 pub fn refile_into_folder<T: VaultObject>(
     items: &mut [T],
     ids: &[String],

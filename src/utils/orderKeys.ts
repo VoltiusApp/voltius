@@ -23,7 +23,7 @@ function mid(lo: string, hi: string | null): string {
   }
 }
 
-const isValidKey = (k: string) => /^[0-9A-Za-z]*$/.test(k) && !k.endsWith("0");
+const isValidKey = (k: string) => /^[0-9A-Za-z]+$/.test(k) && !k.endsWith("0");
 
 export function keyBetween(a: string | null, b: string | null): string {
   if ((a !== null && !isValidKey(a)) || (b !== null && !isValidKey(b))) throw new Error("keyBetween: invalid bound");
@@ -45,7 +45,7 @@ export function derivedKey(createdAt: string | undefined, id: string): string {
 }
 
 export function effectiveKey(o: Orderable): string {
-  return o.sort_key ?? derivedKey(o.created_at, o.id);
+  return o.sort_key || derivedKey(o.created_at, o.id);
 }
 
 export function planReorder<T extends Orderable>(

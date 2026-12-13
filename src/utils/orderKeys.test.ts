@@ -32,6 +32,11 @@ describe("keyBetween", () => {
     expect(() => keyBetween("a", "a-")).toThrow();
   });
 
+  test("throws on an empty bound instead of looping", () => {
+    expect(() => keyBetween(null, "")).toThrow();
+    expect(() => keyBetween("", null)).toThrow();
+  });
+
   test("500 repeated inserts at the same spot stay bounded", () => {
     let k = "2";
     for (let i = 0; i < 500; i++) {
@@ -81,6 +86,13 @@ describe("derivedKey", () => {
 
   test("equivalent timestamp spellings agree", () => {
     expect(derivedKey("2026-01-01T00:00:00Z", "a")).toBe(derivedKey("2026-01-01T00:00:00.000+00:00", "a"));
+  });
+});
+
+describe("effectiveKey", () => {
+  test("a stored empty key falls back to the derived key", () => {
+    const o = item("a", 1, "");
+    expect(effectiveKey(o)).toBe(derivedKey(o.created_at, "a"));
   });
 });
 

@@ -15,7 +15,7 @@ import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjec
 import { rulesSourceOf } from "@/services/ruleSetIntent";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaultMigration";
-import { clearSortKeys } from "@/services/sortKeys";
+import { recordRefile } from "@/services/sortKeys";
 
 export type GlobalPendingInject = SnippetPendingInject;
 
@@ -212,11 +212,16 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
 
   moveSnippetsToFolder: async (ids, folderId) => {
     assertNotPreviewing();
-    for (const id of ids) {
-      const s = get().snippets.find((x) => x.id === id) ?? findTeamEntry(get().teamSnippets, id)?.item;
-      if (s) await get().updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
-    }
-    await clearSortKeys("snippet", ids);
+    const from = new Map<string, string | null>();
+    await useHistoryStore.getState().withoutHistory(async () => {
+      for (const id of ids) {
+        const s = get().snippets.find((x) => x.id === id) ?? findTeamEntry(get().teamSnippets, id)?.item;
+        if (!s) continue;
+        from.set(id, s.folder_id ?? null);
+        await get().updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
+      }
+    });
+    await recordRefile("snippet", from, folderId, (moved, to) => useSnippetStore.getState().moveSnippetsToFolder(moved, to));
   },
 
   deleteSnippet: async (id) => {

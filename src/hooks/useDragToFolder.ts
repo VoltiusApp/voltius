@@ -302,7 +302,12 @@ export function useDragToFolder({
       } else {
         draggingFolderIdsRef.current = [p.id];
       }
-      if (optsRef.current.reorder) sourceListRef.current = p.el.closest(`[${REORDER_LIST}]`);
+      const list = optsRef.current.reorder ? p.el.closest(`[${REORDER_LIST}]`) : null;
+      const dragged = p.kind === "item" ? draggingItemIdsRef.current : draggingFolderIdsRef.current;
+      if (list) {
+        const listed = idsInList(list);
+        if (dragged.every((id) => listed.has(id))) sourceListRef.current = list;
+      }
 
       const { title, subtitle } = readSourceText(p.el);
       const avatar = readSourceAvatar(p.el);
@@ -337,8 +342,6 @@ export function useDragToFolder({
       if (targetIsFolder && !draggingFolders) return null;
       const ids = draggingFolders ? draggingFolderIdsRef.current : draggingItemIdsRef.current;
       if (ids.includes(targetId)) return null;
-      const listed = idsInList(list);
-      if (!ids.every((id) => listed.has(id))) return null;
       const side = dropZone(card.getBoundingClientRect(), x, y, reorder.axis, draggingFolders && targetIsFolder);
       if (side === "into") return null;
       const listId = list.getAttribute(REORDER_LIST)!;

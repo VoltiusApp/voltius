@@ -30,6 +30,9 @@ fn set_sort_keys<T: VaultObject>(
     entries: &[SortKeyEntry],
     now: &str,
 ) -> Result<(), AppError> {
+    for key in entries.iter().filter_map(|e| e.sort_key.as_deref()) {
+        validate_key(key)?;
+    }
     let keys: HashMap<&str, &Option<String>> = entries
         .iter()
         .map(|e| (e.id.as_str(), &e.sort_key))
@@ -47,9 +50,6 @@ pub fn vault_set_sort_keys(
     object_type: String,
     entries: Vec<SortKeyEntry>,
 ) -> Result<(), AppError> {
-    for key in entries.iter().filter_map(|e| e.sort_key.as_deref()) {
-        validate_key(key)?;
-    }
     let now = Utc::now().to_rfc3339();
     with_collection!(
         object_type.as_str(),
@@ -70,27 +70,9 @@ pub fn vault_set_sort_keys(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::config::Folder;
+    use crate::commands::folders::tests::folder;
 
     const NOW: &str = "2026-03-01T00:00:00Z";
-
-    fn folder(id: &str) -> Folder {
-        Folder {
-            id: id.to_string(),
-            name: id.to_string(),
-            created_at: "2026-01-01T00:00:00Z".to_string(),
-            parent_folder_id: None,
-            object_type: "connection".to_string(),
-            vault_id: "personal".to_string(),
-            pinned: None,
-            color: None,
-            icon: None,
-            updated_at: "2026-01-01T00:00:00Z".to_string(),
-            deleted_at: None,
-            clocks: HashMap::new(),
-            sort_key: None,
-        }
-    }
 
     fn entry(id: &str, key: Option<&str>) -> SortKeyEntry {
         SortKeyEntry {
@@ -101,7 +83,7 @@ mod tests {
 
     #[test]
     fn set_sort_keys_writes_and_clears() {
-        let mut items = vec![folder("a"), folder("b")];
+        let mut items = vec![folder("a", None), folder("b", None)];
         set_sort_keys(&mut items, &[entry("a", Some("V"))], NOW).unwrap();
         assert_eq!(items[0].sort_key.as_deref(), Some("V"));
         assert_eq!(items[0].clocks.get("sort_key").unwrap(), NOW);
@@ -120,10 +102,20 @@ mod tests {
 
     #[test]
     fn set_sort_keys_ignores_unknown_ids() {
-        let mut items = vec![folder("a")];
+        let mut items = vec![folder("a", None)];
         set_sort_keys(&mut items, &[entry("zz", Some("V"))], NOW).unwrap();
         assert_eq!(items[0].sort_key, None);
         assert!(items[0].clocks.is_empty());
+    }
+
+    #[test]
+    fn set_sort_keys_refuses_an_invalid_key_and_keeps_the_stored_one() {
+        let mut items = vec![folder("a", None)];
+        set_sort_keys(&mut items, &[entry("a", Some("V"))], NOW).unwrap();
+        let invalid = [entry("a", Some("W")), entry("a", Some("10"))];
+        assert!(set_sort_keys(&mut items, &invalid, "2026-04-01T00:00:00Z").is_err());
+        assert_eq!(items[0].sort_key.as_deref(), Some("V"));
+        assert_eq!(items[0].clocks.get("sort_key").unwrap(), NOW);
     }
 
     #[test]

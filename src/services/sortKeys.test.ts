@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach } from "vitest";
-import type { Connection, Snippet } from "@/types";
+import type { Connection, Folder, Snippet } from "@/types";
 
 const h = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -121,6 +121,31 @@ test("moving a keyed team host files it and clears its key in the team map", asy
   expect(savedTeam().map((c) => [c.id, c.folder_id, c.sort_key])).toEqual([["t1", "f1", "V"], ["t1", "f1", undefined]]);
   expect(teamHosts().map((c) => [c.id, c.folder_id, c.sort_key])).toEqual([["t1", "f1", undefined], ["t2", undefined, undefined]]);
   expect(h.invoke).not.toHaveBeenCalled();
+});
+
+test("undoing a refile of a keyed team host puts it back in its folder with its key", async () => {
+  seed([], [host("t1", { vault_id: "team-a", folder_id: "f0", sort_key: "V" })]);
+
+  await useFolderStore.getState().moveObjectsToFolder(["t1"], "connection", "f1");
+  expect(teamHosts().map((c) => [c.folder_id, c.sort_key])).toEqual([["f1", undefined]]);
+  await useHistoryStore.getState().undo();
+
+  expect(teamHosts().map((c) => [c.folder_id, c.sort_key])).toEqual([["f0", "V"]]);
+  expect(useHistoryStore.getState().future).toHaveLength(1);
+});
+
+test("undoing a keyed team folder move restores its parent and its key", async () => {
+  const folder: Folder = {
+    id: "g1", name: "g1", object_type: "connection", vault_id: "team-a", parent_folder_id: "p0", sort_key: "W",
+    created_at: "t0", updated_at: "t0", clocks: { updated_at: "t0" },
+  };
+  useFolderStore.setState({ teamFolders: { "team-a": [folder] } });
+
+  await useFolderStore.getState().moveFolder("g1", "p1");
+  await useHistoryStore.getState().undo();
+
+  const [restored] = useFolderStore.getState().teamFolders["team-a"];
+  expect([restored.parent_folder_id, restored.sort_key]).toEqual(["p0", "W"]);
 });
 
 test("a personal key change schedules no sync when its type is excluded from sync", async () => {
