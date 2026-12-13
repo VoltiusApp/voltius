@@ -750,7 +750,7 @@ impl Clipboard {
     fn on_file_contents(
         &mut self,
         response: &FileContentsResponse<'_>,
-        mut emit: impl FnMut(ServerEvent),
+        emit: impl FnMut(ServerEvent),
     ) {
         let Some(at) = self.position(|fetch| fetch.owns(response.stream_id())) else {
             return;
