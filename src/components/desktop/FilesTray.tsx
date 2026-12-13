@@ -69,7 +69,7 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
 
   useEffect(() => {
     if (!auto) return;
-    const idle = rows.filter((row) => stateOf(row.index).status === "idle").map((row) => row.index);
+    const idle = rows.filter((row) => stateOf(row.index).status === "idle").flatMap((row) => row.indices);
     if (idle.length) run(idle);
   }, [listId]);
 
@@ -109,12 +109,12 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
         {rows.length === 0 && <p className="px-3 py-3 text-xs text-(--t-text-dim)">{t("desktop.files.empty")}</p>}
         <div className="flex flex-col">
           {rows.map((row) => (
-            <FileRow key={row.index} item={row} state={stateOf(row.index)} onFetch={() => run([row.index])} onSave={() => void saveTo([row.index])} />
+            <FileRow key={row.index} item={row} state={stateOf(row.index)} onFetch={() => run(row.indices)} onSave={() => void saveTo(row.indices)} />
           ))}
         </div>
       </div>
       <div className="flex items-center gap-2 px-3 py-2.5 border-t border-t-(--t-border)">
-        <ToolbarButton icon="lucide:download" iconSize={16} label={t("desktop.files.saveAll")} className="ml-auto" disabled={rows.length === 0} onClick={() => void saveTo(rows.map((row) => row.index))} />
+        <ToolbarButton icon="lucide:download" iconSize={16} label={t("desktop.files.saveAll")} className="ml-auto" disabled={rows.length === 0} onClick={() => void saveTo(rows.flatMap((row) => row.indices))} />
       </div>
     </div>
   );

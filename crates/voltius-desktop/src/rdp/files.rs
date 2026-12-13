@@ -202,13 +202,13 @@ impl Fetch {
         fs::create_dir_all(base).map_err(saving)
     }
 
-    pub(crate) fn roots(&self) -> Vec<PathBuf> {
-        let mut roots: Vec<PathBuf> = Vec::new();
+    pub(crate) fn roots(&self) -> Vec<(u32, PathBuf)> {
+        let mut roots: Vec<(u32, PathBuf)> = Vec::new();
         for index in &self.picked {
             let part = self.parts.iter().find(|part| part.index == *index);
             let local = self.locals.get(index).or(part.map(|part| &part.path));
-            if let Some(path) = local.filter(|path| !roots.contains(path)) {
-                roots.push(path.clone());
+            if let Some(path) = local.filter(|_| !roots.iter().any(|(seen, _)| seen == index)) {
+                roots.push((*index, path.clone()));
             }
         }
         roots
@@ -633,8 +633,8 @@ mod tests {
         );
         assert_eq!(read(dest.path(), "x.txt"), b"1");
         assert_eq!(read(dest.path(), "x (2).txt"), b"2");
-        assert_eq!(first.roots(), [dest.path().join("x.txt")]);
-        assert_eq!(second.roots(), [dest.path().join("x (2).txt")]);
+        assert_eq!(first.roots(), [(0, dest.path().join("x.txt"))]);
+        assert_eq!(second.roots(), [(0, dest.path().join("x (2).txt"))]);
     }
 
     #[test]
@@ -664,13 +664,34 @@ mod tests {
         run(&mut fetch, &contents, usize::MAX);
         let roots = fetch.roots();
         let want = [
-            dest.path().join("d"),
-            dest.path().join("report (2).pdf"),
-            dest.path().join("e").join("n.txt"),
+            (0, dest.path().join("d")),
+            (2, dest.path().join("report (2).pdf")),
+            (3, dest.path().join("e").join("n.txt")),
         ];
         assert_eq!(roots, want);
-        assert!(roots.iter().all(|path| path.exists()));
+        assert!(roots.iter().all(|(_, path)| path.exists()));
         assert_eq!(read(dest.path(), "report.pdf"), b"old");
+    }
+
+    #[test]
+    fn roots_keep_each_index_apart_when_names_collide() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [
+            entry(0, "a.txt", Some(1)),
+            entry(1, "d/a.txt", Some(1)),
+            entry(2, "d/b.txt", Some(1)),
+        ];
+        let contents: HashMap<i32, Vec<u8>> = (0..3).map(|i| (i, vec![b'x'])).collect();
+        let mut fetch = Fetch::new("t".into(), &list, &[2, 0, 1, 0], dest.path()).unwrap();
+        run(&mut fetch, &contents, usize::MAX);
+        assert_eq!(
+            fetch.roots(),
+            [
+                (2, dest.path().join("d").join("b.txt")),
+                (0, dest.path().join("a.txt")),
+                (1, dest.path().join("d").join("a.txt")),
+            ]
+        );
     }
 
     #[test]

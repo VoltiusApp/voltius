@@ -92,7 +92,7 @@ pub enum ServerEvent {
     TransferEnded {
         transfer_id: String,
         error: Option<String>,
-        paths: Vec<PathBuf>,
+        paths: Vec<(u32, PathBuf)>,
     },
 }
 

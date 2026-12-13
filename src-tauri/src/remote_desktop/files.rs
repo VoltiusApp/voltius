@@ -66,7 +66,7 @@ pub fn clear_cache(app: &AppHandle) {
     }
 }
 
-type Ended = Result<Vec<PathBuf>, String>;
+type Ended = Result<Vec<(u32, PathBuf)>, String>;
 
 #[derive(Default)]
 struct Held {
@@ -190,7 +190,7 @@ pub(super) async fn settle(
     transfer_id: &str,
     mut ended: oneshot::Receiver<Ended>,
     token: CancellationToken,
-) -> Result<Vec<PathBuf>, AppError> {
+) -> Result<Vec<(u32, PathBuf)>, AppError> {
     let mut cancelled = false;
     loop {
         tokio::select! {
@@ -220,7 +220,7 @@ pub async fn desktop_files_fetch(
     list_id: u64,
     indices: Vec<u32>,
     dest: Option<String>,
-) -> Result<Vec<String>, AppError> {
+) -> Result<Vec<FetchedPath>, AppError> {
     let dest = match dest {
         Some(dest) => PathBuf::from(dest),
         None => Cache::of(&app)?.list(&session_id, list_id),
@@ -247,10 +247,23 @@ pub async fn desktop_files_fetch(
     };
     sftp.finish_transfer(&transfer_id).await;
     sessions.fetches.forget(&transfer_id);
-    result.map(|paths| {
-        let text = |path: PathBuf| path.to_string_lossy().into_owned();
-        paths.into_iter().map(text).collect()
-    })
+    result.map(|paths| paths.into_iter().map(FetchedPath::from).collect())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchedPath {
+    index: u32,
+    path: String,
+}
+
+impl From<(u32, PathBuf)> for FetchedPath {
+    fn from((index, path): (u32, PathBuf)) -> Self {
+        Self {
+            index,
+            path: path.to_string_lossy().into_owned(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -285,6 +298,15 @@ mod tests {
         assert_eq!(json["code"], "desktop-not-enough-space");
         assert_eq!(json["params"]["needed"], "3.0 MB");
         assert_eq!(json["params"]["free"], "1.0 MB");
+    }
+
+    #[test]
+    fn a_fetched_path_serializes_with_its_index() {
+        let json = serde_json::to_value(FetchedPath::from((3, at("/out/a (2).txt")))).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "index": 3, "path": "/out/a (2).txt" })
+        );
     }
 
     #[test]

@@ -30,7 +30,13 @@ describe("FilesTray", () => {
   test("a small list is fetched once with every top-level index", async () => {
     const fetchFiles = tray([f(0, "a.txt"), f(1, "d/x"), f(2, "d/y")]);
     await waitFor(() => expect(fetchFiles).toHaveBeenCalledTimes(1));
-    expect(fetchFiles).toHaveBeenCalledWith([0, 1], undefined);
+    expect(fetchFiles).toHaveBeenCalledWith([0, 1, 2], undefined);
+  });
+
+  test("a folder without an entry of its own is fetched through every file in it", async () => {
+    const fetchFiles = tray([f(3, "d/a"), f(4, "d/b")]);
+    await waitFor(() => expect(fetchFiles).toHaveBeenCalledTimes(1));
+    expect(fetchFiles).toHaveBeenCalledWith([3, 4], undefined);
   });
 
   test("a big list fetches nothing, offers Fetch and warns", () => {

@@ -28,14 +28,14 @@ describe("topLevel", () => {
   test("folds a folder's files into one row with its count and bytes", () => {
     const rows = topLevel([file(0, "d", null, true), file(1, "d/a", 10), file(2, "d/b", 5), file(3, "x.txt", 7)]);
     expect(rows).toEqual([
-      { index: 0, name: "d", isDir: true, fileCount: 2, bytes: 15 },
-      { index: 3, name: "x.txt", isDir: false, fileCount: 1, bytes: 7 },
+      { index: 0, indices: [0, 1, 2], name: "d", isDir: true, fileCount: 2, bytes: 15 },
+      { index: 3, indices: [3], name: "x.txt", isDir: false, fileCount: 1, bytes: 7 },
     ]);
   });
 
-  test("keeps the first index when the folder has no entry of its own", () => {
+  test("carries every index under a folder that has no entry of its own", () => {
     const rows = topLevel([file(4, "d/a", 1), file(5, "d/b", 1)]);
-    expect(rows).toEqual([{ index: 4, name: "d", isDir: true, fileCount: 2, bytes: 2 }]);
+    expect(rows).toEqual([{ index: 4, indices: [4, 5], name: "d", isDir: true, fileCount: 2, bytes: 2 }]);
   });
 
   test("an unknown size makes the row's bytes unknown", () => {
@@ -53,15 +53,29 @@ describe("filesDisabledReason", () => {
 });
 
 describe("localPathsFor", () => {
-  test("matches the written name, including a renumbered one", () => {
-    const written = ["/out/a.txt", "/out/d (2)", "/out/b (2).txt"];
-    const item = (name: string) => ({ index: 0, name, isDir: false, fileCount: 1, bytes: 1 });
-    expect(localPathsFor(item("a.txt"), written)).toEqual(["/out/a.txt"]);
-    expect(localPathsFor(item("d"), written)).toEqual(["/out/d (2)"]);
-    expect(localPathsFor(item("b.txt"), written)).toEqual(["/out/b (2).txt"]);
+  const files = [file(0, "a.txt"), file(1, "a (2).txt"), file(2, "d", null, true), file(3, "d/x"), file(4, "e/y"), file(5, "e/z")];
+  const rows = topLevel(files);
+  const row = (name: string) => rows.find((r) => r.name === name)!;
+  const written = [
+    { index: 0, path: "/out/a.txt" },
+    { index: 1, path: "/out/a (2).txt" },
+    { index: 2, path: "/out/d (2)" },
+    { index: 3, path: "/out/d (2)/x" },
+    { index: 4, path: "/out/e/y" },
+    { index: 5, path: "/out/e/z" },
+  ];
+
+  test("each row keeps only the paths written for its own indices", () => {
+    expect(localPathsFor(row("a.txt"), files, written)).toEqual(["/out/a.txt"]);
+    expect(localPathsFor(row("a (2).txt"), files, written)).toEqual(["/out/a (2).txt"]);
   });
 
-  test("a lone item gets whatever was written", () => {
-    expect(localPathsFor({ index: 0, name: "x", isDir: false, fileCount: 1, bytes: 1 }, ["C:\\out\\y"], true)).toEqual(["C:\\out\\y"]);
+  test("a folder row resolves to its top-level path, once", () => {
+    expect(localPathsFor(row("d"), files, written)).toEqual(["/out/d (2)"]);
+    expect(localPathsFor(row("e"), files, written)).toEqual(["/out/e"]);
+  });
+
+  test("walks up Windows paths too", () => {
+    expect(localPathsFor(row("e"), files, [{ index: 4, path: "C:\\out\\e\\y" }])).toEqual(["C:\\out\\e"]);
   });
 });

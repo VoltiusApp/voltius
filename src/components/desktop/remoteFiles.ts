@@ -3,7 +3,9 @@ import type { DesktopProtocol } from "@/utils/connectionType";
 
 export interface RemoteFile { index: number; path: string; size: number | null; isDir: boolean }
 
-export interface TrayItem { index: number; name: string; isDir: boolean; fileCount: number; bytes: number | null }
+export interface WrittenPath { index: number; path: string }
+
+export interface TrayItem { index: number; indices: number[]; name: string; isDir: boolean; fileCount: number; bytes: number | null }
 
 export type FileItemStatus = "idle" | "fetching" | "ready" | "error";
 
@@ -11,6 +13,7 @@ export interface FileItem {
   status: FileItemStatus;
   paths?: string[];
   error?: string;
+  owner?: number;
   transferred?: number;
   total?: number;
 }
@@ -27,10 +30,11 @@ export function topLevel(files: RemoteFile[]): TrayItem[] {
     const nested = rest.length > 0;
     let item = items.get(name);
     if (!item) {
-      item = { index: file.index, name, isDir: nested || file.isDir, fileCount: 0, bytes: 0 };
+      item = { index: file.index, indices: [], name, isDir: nested || file.isDir, fileCount: 0, bytes: 0 };
       items.set(name, item);
     }
     item.isDir ||= nested;
+    item.indices.push(file.index);
     if (file.isDir) continue;
     item.fileCount += 1;
     item.bytes = item.bytes === null || file.size === null ? null : item.bytes + file.size;
@@ -51,23 +55,17 @@ export function filesDisabledReason(protocol: DesktopProtocol, fileCopy: boolean
   return undefined;
 }
 
-const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+const parentOf = (path: string) => path.replace(/[\\/][^\\/]+$/, "");
 
-const splitExt = (name: string): [string, string] => {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-};
-
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-export function localPathsFor(item: TrayItem, written: string[], alone = false): string[] {
-  if (alone) return written;
-  const [stem, ext] = splitExt(item.name);
-  const renumbered = new RegExp(`^${escapeRegex(stem)} \\(\\d+\\)${escapeRegex(ext)}$`);
-  return written.filter((path) => {
-    const name = baseName(path);
-    return name === item.name || renumbered.test(name);
-  });
+export function localPathsFor(row: TrayItem, files: RemoteFile[], written: WrittenPath[]): string[] {
+  const depth = new Map(files.map((file) => [file.index, file.path.split("/").length]));
+  const roots = new Set<string>();
+  for (const { index, path } of written) {
+    const levels = depth.get(index);
+    if (levels === undefined || !row.indices.includes(index)) continue;
+    roots.add(Array.from({ length: levels - 1 }).reduce<string>(parentOf, path));
+  }
+  return [...roots];
 }
 
 export function totalBytes(items: TrayItem[]): number | null {

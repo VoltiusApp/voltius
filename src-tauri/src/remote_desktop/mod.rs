@@ -1002,9 +1002,12 @@ mod tests {
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "u".into(),
             error: None,
-            paths: vec![PathBuf::from("/out/a")],
+            paths: vec![(4, PathBuf::from("/out/a"))],
         });
-        assert_eq!(done.try_recv().unwrap(), Ok(vec![PathBuf::from("/out/a")]));
+        assert_eq!(
+            done.try_recv().unwrap(),
+            Ok(vec![(4, PathBuf::from("/out/a"))])
+        );
         sink.event(ServerEvent::RemoteFiles {
             list_id: 2,
             files: Vec::new(),

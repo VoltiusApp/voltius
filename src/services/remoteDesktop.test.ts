@@ -425,22 +425,22 @@ describe("DesktopSession file copy", () => {
   });
 
   it("fetching into the cache marks items ready with the written paths", async () => {
-    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/cache/a.txt", "/cache/d"] : undefined)) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? [{ index: 0, path: "/cache/a.txt" }, { index: 1, path: "/cache/d/x" }] : undefined)) as never);
     const desk = new DesktopSession("s");
     desk.events.onmessage(list(1));
     const written = await desk.fetchFiles([0, 1]);
-    expect(written).toEqual(["/cache/a.txt", "/cache/d"]);
+    expect(written).toEqual(["/cache/a.txt", "/cache/d/x"]);
     expect(calls("desktop_files_fetch")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", listId: 1, indices: [0, 1], dest: null });
-    expect(desk.state.fileItems).toEqual({ 0: { status: "ready", paths: ["/cache/a.txt"] }, 1: { status: "ready", paths: ["/cache/d"] } });
+    expect(desk.state.fileItems).toMatchObject({ 0: { status: "ready", paths: ["/cache/a.txt"] }, 1: { status: "ready", paths: ["/cache/d"] } });
     desk.dispose();
   });
 
   it("saving to a folder leaves the item's state as it was", async () => {
-    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/dest/a.txt"] : undefined)) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? [{ index: 0, path: "/dest/a.txt" }] : undefined)) as never);
     const desk = new DesktopSession("s");
     desk.events.onmessage(list(1));
     await desk.fetchFiles([0], "/dest");
-    expect(desk.state.fileItems[0]).toEqual({ status: "idle" });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
     expect(calls("desktop_files_fetch")[calls("desktop_files_fetch").length - 1][1]).toMatchObject({ dest: "/dest" });
     desk.dispose();
   });
@@ -467,16 +467,64 @@ describe("DesktopSession file copy", () => {
     desk.events.onmessage(list(1));
     const pending = desk.fetchFiles([0]);
     await settle();
-    expect(desk.state.fileItems[0]).toEqual({ status: "fetching" });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "fetching" });
     files.progress!({ transferred: 2, total: 5 });
-    expect(desk.state.fileItems[0]).toEqual({ status: "fetching", transferred: 2, total: 5 });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "fetching", transferred: 2, total: 5 });
     finish();
     await pending;
     desk.dispose();
   });
 
+  it("rows keep their own written path when two names differ only by a renumbering", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch"
+      ? [{ index: 0, path: "/cache/a (2).txt" }, { index: 1, path: "/cache/a.txt" }]
+      : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "remoteFiles", listId: 1, files: [{ index: 0, path: "a.txt", size: 1, isDir: false }, { index: 1, path: "a (2).txt", size: 1, isDir: false }] });
+    await desk.fetchFiles([0, 1]);
+    expect(desk.state.fileItems[0].paths).toEqual(["/cache/a (2).txt"]);
+    expect(desk.state.fileItems[1].paths).toEqual(["/cache/a.txt"]);
+    desk.dispose();
+  });
+
+  it("a folder without an entry of its own is fetched through all its files and resolves to its root", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch"
+      ? [{ index: 7, path: "/cache/d/a" }, { index: 8, path: "/cache/d/b" }]
+      : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "remoteFiles", listId: 1, files: [{ index: 7, path: "d/a", size: 1, isDir: false }, { index: 8, path: "d/b", size: 1, isDir: false }] });
+    await desk.fetchFiles([7, 8]);
+    expect(calls("desktop_files_fetch")[0][1]).toMatchObject({ indices: [7, 8] });
+    expect(Object.keys(desk.state.fileItems)).toEqual(["7"]);
+    expect(desk.state.fileItems[7].paths).toEqual(["/cache/d"]);
+    desk.dispose();
+  });
+
+  it("a save that overlaps a running fetch leaves the rows ready with their paths", async () => {
+    const finish: Record<string, () => void> = {};
+    vi.mocked(invoke).mockImplementation((async (command: string, args: { dest: string | null }) => {
+      if (command !== "desktop_files_fetch") return undefined;
+      await new Promise<void>((r) => (finish[args.dest ?? "cache"] = r));
+      return [{ index: 0, path: "/cache/a.txt" }, { index: 1, path: "/cache/d/x" }];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const auto = desk.fetchFiles([0, 1]);
+    await settle();
+    const save = desk.fetchFiles([0, 1], "/dest");
+    await settle();
+    finish.cache();
+    await auto;
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "ready", paths: ["/cache/a.txt"] });
+    finish["/dest"]();
+    await save;
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "ready", paths: ["/cache/a.txt"] });
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "ready", paths: ["/cache/d"] });
+    desk.dispose();
+  });
+
   it("a new list id clears item state, the same list id keeps it", async () => {
-    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/cache/a.txt"] : undefined)) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? [{ index: 0, path: "/cache/a.txt" }] : undefined)) as never);
     const desk = new DesktopSession("s");
     desk.events.onmessage(list(1));
     await desk.fetchFiles([0]);

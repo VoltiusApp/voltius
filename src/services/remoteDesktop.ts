@@ -10,7 +10,7 @@ import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/
 import { describeError } from "@/services/backendErrors";
 import { onTransferProgress } from "@/services/sftp";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
-import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem } from "@/components/desktop/remoteFiles";
+import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem, type WrittenPath } from "@/components/desktop/remoteFiles";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
@@ -152,6 +152,7 @@ export class DesktopSession {
   private scaleChosen = false;
   private requested: DesktopSize | null = null;
   private visible = true;
+  private fetchCalls = 0;
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
     this.state = {
@@ -243,26 +244,29 @@ export class DesktopSession {
   async fetchFiles(indices: number[], dest?: string): Promise<string[]> {
     const list = this.state.remoteFiles;
     if (!list) return [];
-    const { listId } = list;
-    const rows = topLevel(list.files).filter((row) => indices.includes(row.index));
-    const before = this.state.fileItems;
-    const patch = (change: (row: TrayItem) => FileItem) => {
+    const { listId, files } = list;
+    const rows = topLevel(files).filter((row) => row.indices.some((index) => indices.includes(index)));
+    const call = ++this.fetchCalls;
+    const update = (change: (row: TrayItem) => FileItem, claim = false) => {
       if (this.state.remoteFiles?.listId !== listId) return;
       const fileItems = { ...this.state.fileItems };
-      for (const row of rows) fileItems[row.index] = change(row);
+      for (const row of rows) {
+        const current = fileItems[row.index];
+        const takes = claim ? !dest || !current || current.status === "idle" || current.status === "error" : current?.owner === call;
+        if (takes) fileItems[row.index] = { ...change(row), owner: call };
+      }
       this.setState({ fileItems });
     };
-    const restore = () => patch(({ index }) => before[index] ?? { status: "idle" });
-    patch(() => ({ status: "fetching" }));
+    update(() => ({ status: "fetching" }), true);
     const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
-    let written: string[] = [];
+    let written: WrittenPath[] = [];
     let failure: unknown;
     let done = false;
     await useTransferQueueStore.getState().runTransfer(label, "←", async (tid) => {
       const off = await onTransferProgress(tid, ({ transferred, total }) =>
-        patch(() => ({ status: "fetching", transferred, total })));
+        update(() => ({ status: "fetching", transferred, total })));
       try {
-        written = await invoke<string[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
+        written = await invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
         done = true;
       } catch (e) {
         failure = e;
@@ -273,13 +277,13 @@ export class DesktopSession {
     });
     if (!done) {
       failure ??= new Error("cancelled");
-      if (/cancel/i.test(String(failure))) restore();
-      else patch(() => ({ status: "error", error: describeError(failure, i18n.t) }));
+      if (/cancel/i.test(String(failure))) update(() => ({ status: "idle" }));
+      else update(() => ({ status: "error", error: describeError(failure, i18n.t) }));
       throw failure;
     }
-    if (dest) restore();
-    else patch((row) => ({ status: "ready", paths: localPathsFor(row, written, rows.length === 1) }));
-    return written;
+    if (dest) update(() => ({ status: "idle" }));
+    else update((row) => ({ status: "ready", paths: localPathsFor(row, files, written) }));
+    return written.map(({ path }) => path);
   }
 
   dispose() {
