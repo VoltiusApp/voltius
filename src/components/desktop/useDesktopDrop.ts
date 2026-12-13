@@ -13,12 +13,14 @@ import type { DropMarker } from "./DesktopDropOverlay";
 
 export interface DropHover { count: number | null; marker: DropMarker | null }
 
-const pickFolder = () => pickLocalPath({ directory: true }).then((dir) => (dir ? [dir] : []));
-const pickFiles = (owner: string) => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles(owner) : pickLocalPaths());
+type Picked = { paths: string[]; release?: () => Promise<void> };
+
+const pickFolder = (): Promise<Picked> => pickLocalPath({ directory: true }).then((dir) => ({ paths: dir ? [dir] : [] }));
+const pickFiles = (): Promise<Picked> => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles() : pickLocalPaths().then((paths) => ({ paths })));
 
 export function sendLocalFiles(desk: DesktopSession, folder = false): Promise<void> {
-  return (folder ? pickFolder() : pickFiles(desk.id)).then(
-    (paths) => desk.offerFiles(paths),
+  return (folder ? pickFolder() : pickFiles()).then(
+    ({ paths, release }) => desk.offerFiles(paths, undefined, release),
     (e) => {
       appToast("error", describeError(e, i18n.t));
     },

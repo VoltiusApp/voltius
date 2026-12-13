@@ -160,17 +160,18 @@ describe("sendLocalFiles", () => {
     h.pickLocalPaths.mockResolvedValue(["/a", "/b"]);
     const desk = { offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
-    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"]);
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"], undefined, undefined);
   });
 
-  it("on a phone offers the picked files staged to local paths", async () => {
+  it("on a phone offers the picked files staged to local paths, with their release", async () => {
     h.platform = "android";
-    h.stagePickedFiles.mockResolvedValue(["/cache/voltius-uploads/t1/a.pdf"]);
+    const release = vi.fn(async () => {});
+    h.stagePickedFiles.mockResolvedValue({ paths: ["/cache/voltius-uploads/t1/a.pdf"], release });
     const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
     expect(h.pickLocalPaths).not.toHaveBeenCalled();
-    expect(h.stagePickedFiles).toHaveBeenCalledExactlyOnceWith("s1");
-    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"]);
+    expect(h.stagePickedFiles).toHaveBeenCalledOnce();
+    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
   });
 
   it("on a phone a staging failure is shown and nothing is offered", async () => {
@@ -184,10 +185,10 @@ describe("sendLocalFiles", () => {
 
   it("sends a picked folder, and nothing when the folder picker is cancelled", async () => {
     h.pickLocalPath.mockResolvedValueOnce("/home/a/d").mockResolvedValueOnce(null);
-    const desk = { offerFiles: vi.fn(async (_paths: string[]) => {}) };
+    const desk = { offerFiles: vi.fn(async (_paths: string[], _at?: unknown, _release?: unknown) => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession, true);
     await sendLocalFiles(desk as unknown as DesktopSession, true);
     expect(h.pickLocalPath).toHaveBeenCalledWith({ directory: true });
-    expect(desk.offerFiles.mock.calls).toEqual([[["/home/a/d"]], [[]]]);
+    expect(desk.offerFiles.mock.calls.map(([paths]) => paths)).toEqual([["/home/a/d"], []]);
   });
 });

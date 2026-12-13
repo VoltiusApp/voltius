@@ -298,7 +298,7 @@ export class DesktopSession {
     return invoke<string>("desktop_files_zip", { sessionId: this.id, listId, index });
   }
 
-  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {
+  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }, release?: () => Promise<void>): Promise<void> {
     if (paths.length === 0) return;
     const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
     let skipped = 0;
@@ -324,7 +324,7 @@ export class DesktopSession {
       undefined,
       undefined,
       { detached: true },
-    );
+    ).finally(release);
   }
 
   async dragOut(index: number, paths: string[]) {

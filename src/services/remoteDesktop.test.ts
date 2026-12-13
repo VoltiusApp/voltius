@@ -667,6 +667,28 @@ describe("DesktopSession offerFiles", () => {
     expect(calls("desktop_files_offer").map(([, args]) => (args as { pasteAt: unknown }).pasteAt)).toEqual([[4, 5], null]);
   });
 
+  it("releases the offered paths once the offer ends, not before", async () => {
+    let end!: () => void;
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_offer"
+      ? new Promise<void>((resolve) => { end = resolve; })
+      : undefined)) as never);
+    const release = vi.fn(async () => {});
+    const desk = new DesktopSession("s");
+    const offered = desk.offerFiles(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
+    await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(1));
+    expect(release).not.toHaveBeenCalled();
+    end();
+    await offered;
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("releases the offered paths when the offer fails", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("The clipboard changed"));
+    const release = vi.fn(async () => {});
+    await new DesktopSession("s").offerFiles(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("a second offer starts at once and leaves replacing the first to the session", async () => {
     vi.mocked(invoke).mockImplementation((async () => new Promise(() => {})) as never);
     const desk = new DesktopSession("s");

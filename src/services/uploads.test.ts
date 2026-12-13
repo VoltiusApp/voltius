@@ -26,27 +26,20 @@ describe("stagePickedFiles", () => {
   });
   const tidsOf = (uri: string) => calls("upload_stage").filter((args) => args.uri === uri).map((args) => args.transferId);
 
-  it("stages each picked file under its own transfer and clears that session's previous copies", async () => {
+  it("stages each picked file under its own transfer and clears a batch only on its release", async () => {
     picked(["content://a/1", "content://a/2"]);
-    const paths = await stagePickedFiles("s1");
+    const first = await stagePickedFiles();
     const staged = calls("upload_stage");
     expect(staged.map((args) => [args.uri, args.name])).toEqual([["content://a/1", "f0.txt"], ["content://a/2", "f1.txt"]]);
     expect(new Set(staged.map((args) => args.transferId)).size).toBe(2);
-    expect(paths).toEqual(staged.map((args) => `/cache/voltius-uploads/${args.transferId}/${args.name}`));
+    expect(first.paths).toEqual(staged.map((args) => `/cache/voltius-uploads/${args.transferId}/${args.name}`));
+    picked(["content://b/3"]);
+    const second = await stagePickedFiles();
     expect(calls("upload_stage_clear")).toEqual([]);
-    await stagePickedFiles("s1");
+    await first.release();
     expect(calls("upload_stage_clear").map((args) => args.transferId)).toEqual(staged.map((args) => args.transferId));
-  });
-
-  it("a send in one session keeps another session's staged copies", async () => {
-    picked(["content://a/x"]);
-    await stagePickedFiles("a");
-    picked(["content://b/y"]);
-    await stagePickedFiles("b");
-    expect(calls("upload_stage_clear")).toEqual([]);
-    picked(["content://a/z"]);
-    await stagePickedFiles("a");
-    expect(calls("upload_stage_clear").map((args) => args.transferId)).toEqual(tidsOf("content://a/x"));
+    await second.release();
+    expect(calls("upload_stage_clear").map((args) => args.transferId).slice(2)).toEqual(tidsOf("content://b/3"));
   });
 
   it("a failed staging clears what it copied and reports the error", async () => {
@@ -55,18 +48,14 @@ describe("stagePickedFiles", () => {
       if (command === "upload_stage" && args?.uri === "content://a/2") throw new Error("No space left on device");
       if (command === "upload_stage") return "/cache/voltius-uploads/x/a";
     });
-    await expect(stagePickedFiles("f")).rejects.toThrow("No space left on device");
+    await expect(stagePickedFiles()).rejects.toThrow("No space left on device");
     const tids = calls("upload_stage").map((args) => args.transferId);
     expect(calls("upload_stage_clear").map((args) => args.transferId).sort()).toEqual([...tids].sort());
-    h.invoke.mockClear();
-    picked(["content://a/3"]);
-    await stagePickedFiles("f");
-    expect(calls("upload_stage_clear")).toEqual([]);
   });
 
   it("a cancelled pick stages nothing", async () => {
     picked([]);
-    expect(await stagePickedFiles("c")).toEqual([]);
+    expect((await stagePickedFiles()).paths).toEqual([]);
     expect(calls("upload_stage")).toEqual([]);
   });
 });
