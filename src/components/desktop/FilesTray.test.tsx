@@ -26,7 +26,7 @@ const tray = (files: RemoteFile[], items = {}) => {
 beforeAll(async () => {
   const i18n = i18next.createInstance();
   await i18n.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
-  h.t = (key, options) => i18n.t(key, options) as string;
+  h.t = (key, options) => String(options ? i18n.t(key, options as { count: number }) : i18n.t(key));
 });
 
 afterEach(() => {
