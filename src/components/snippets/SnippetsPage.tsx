@@ -487,7 +487,6 @@ export function SnippetsPage() {
         favorites: { type: "snippet", items: favorites },
         snippets: { type: "snippet", items: mainSnippets },
       },
-      can,
       onError: notifyError,
     }),
     ...folderDragHandlers({

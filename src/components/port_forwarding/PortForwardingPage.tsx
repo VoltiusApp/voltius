@@ -314,7 +314,6 @@ export function PortForwardingPage() {
       filtering: !!q,
       layout: layoutMode,
       lists: { folders: { type: "folder", items: visibleFolders }, rules: { type: "port_forwarding_rule", items: filtered } },
-      can,
       onError: notifyError,
     }),
     ...folderDragHandlers({

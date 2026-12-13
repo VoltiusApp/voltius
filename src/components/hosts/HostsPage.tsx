@@ -356,7 +356,6 @@ export default function HostsPage() {
       filtering: !!searchQuery || tagFilter.length > 0,
       layout: layoutMode,
       lists: { folders: { type: "folder", items: visibleFolders }, hosts: { type: "connection", items: mainHosts } },
-      can,
       onError: setError,
     }),
     ...folderDragHandlers({

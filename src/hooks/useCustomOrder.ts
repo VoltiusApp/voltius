@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 import type { LayoutMode } from "@/components/shared/ToolbarViewControls";
 import type { ReorderOptions } from "@/hooks/useDragToFolder";
+import { usePermissions } from "@/hooks/usePermission";
+import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
-import { EDIT_PERMISSION_OF, type Permission } from "@/services/permissions";
+import { EDIT_PERMISSION_OF } from "@/services/permissions";
 import type { TeamObjectType } from "@/services/teamObjects";
 import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { planReorder, type Orderable } from "@/utils/orderKeys";
@@ -18,12 +20,12 @@ interface CustomOrderInput {
   filtering: boolean;
   layout: LayoutMode;
   lists: Record<string, OrderList>;
-  can(permission: Permission, vaultId: string, objectId?: string): boolean;
   onError(message: string): void;
 }
 
-export function useCustomOrder({ sortMode, filtering, layout, lists, can, onError }: CustomOrderInput): ReorderOptions | undefined {
+export function useCustomOrder({ sortMode, filtering, layout, lists, onError }: CustomOrderInput): ReorderOptions | undefined {
   const { t } = useTranslation();
+  const can = usePermissions();
   if (sortMode !== "custom") return undefined;
   return {
     axis: layout === "list" ? "y" : "x",
@@ -43,6 +45,6 @@ export function useCustomOrder({ sortMode, filtering, layout, lists, can, onErro
         if (entries.length > 0) await storeObjectPorts.setSortKeys(list.type, entries);
       })().catch((err: unknown) => onError(describeError(err, t)));
     },
-    onBlocked: onError,
+    onBlocked: (reason) => { appToast("info", reason); },
   };
 }

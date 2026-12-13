@@ -253,7 +253,6 @@ export default function KeychainPage() {
         keys: { type: "key", items: filteredKeys },
         identities: { type: "identity", items: filteredIdentities },
       },
-      can,
       onError: setError,
     }),
     ...folderDragHandlers({
