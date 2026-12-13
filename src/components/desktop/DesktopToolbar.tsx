@@ -68,26 +68,25 @@ export function DesktopToolbar({
           onClick={onSuper}
         />
       )}
-      {!compact && (
-        <div className="relative" {...{ [FILES_ANCHOR]: "" }}>
-          <ToolbarButton
-            pressed={files.open}
-            icon="lucide:files"
-            iconSize={18}
-            label={t("desktop.toolbar.files")}
-            {...reasonTitle(files.reason, t("desktop.toolbar.filesTip"))}
-            disabled={!!files.reason}
-            onClick={files.onToggle}
-          >
-            {files.count > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none bg-(--t-accent) text-(--t-on-accent)">
-                {files.count}
-              </span>
-            )}
-          </ToolbarButton>
-          {files.open && files.tray}
-        </div>
-      )}
+      <div className="relative" {...{ [FILES_ANCHOR]: "" }}>
+        <ToolbarButton
+          compact={compact}
+          pressed={files.open}
+          icon="lucide:files"
+          iconSize={18}
+          label={t("desktop.toolbar.files")}
+          {...reasonTitle(files.reason, t("desktop.toolbar.filesTip"))}
+          disabled={!!files.reason}
+          onClick={files.onToggle}
+        >
+          {files.count > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none bg-(--t-accent) text-(--t-on-accent)">
+              {files.count}
+            </span>
+          )}
+        </ToolbarButton>
+        {files.open && files.tray}
+      </div>
       <div className="ml-auto flex items-center gap-2">
         <Pills value={scale} onChange={onScale} options={scales} labelled={!compact} />
         <ToolbarButton

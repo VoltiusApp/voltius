@@ -51,7 +51,14 @@
       "pasted_one": "已将 {{count}} 个项目粘贴到远程电脑",
       "pasted_other": "已将 {{count}} 个项目粘贴到远程电脑",
       "pastedLeftOut_one": "已粘贴到远程电脑，{{count}} 个项目被略过（名称过长或无法读取）",
-      "pastedLeftOut_other": "已粘贴到远程电脑，{{count}} 个项目被略过（名称过长或无法读取）"
+      "pastedLeftOut_other": "已粘贴到远程电脑，{{count}} 个项目被略过（名称过长或无法读取）",
+      "share": "保存或分享",
+      "shareAll": "全部保存",
+      "asZip": "保存为 .zip",
+      "largeNotePhone": "已复制 {{size}}。大型复制不会自动下载。",
+      "largeNoteUnsizedPhone": "大型复制不会自动下载。",
+      "sendFolder": "发送文件夹…",
+      "phoneFilesOnly": "手机只能发送文件"
     }
   }
 }

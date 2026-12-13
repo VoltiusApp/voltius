@@ -51,7 +51,14 @@
       "pasted_one": "{{count}} öğe uzak bilgisayara yapıştırıldı",
       "pasted_other": "{{count}} öğe uzak bilgisayara yapıştırıldı",
       "pastedLeftOut_one": "Uzak bilgisayara yapıştırıldı, {{count}} öğe atlandı (ad çok uzun veya okunamıyor)",
-      "pastedLeftOut_other": "Uzak bilgisayara yapıştırıldı, {{count}} öğe atlandı (ad çok uzun veya okunamıyor)"
+      "pastedLeftOut_other": "Uzak bilgisayara yapıştırıldı, {{count}} öğe atlandı (ad çok uzun veya okunamıyor)",
+      "share": "Kaydet veya paylaş",
+      "shareAll": "Tümünü kaydet",
+      "asZip": ".zip olarak kaydedilir",
+      "largeNotePhone": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez.",
+      "largeNoteUnsizedPhone": "Büyük kopyalar otomatik indirilmez.",
+      "sendFolder": "Klasör gönder…",
+      "phoneFilesOnly": "Telefonlar yalnızca dosya gönderebilir"
     }
   }
 }

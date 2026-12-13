@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import type { ReactNode } from "react";
 import i18next from "i18next";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ pickLocalPath: vi.fn(), dragOut: vi.fn(async () => {}), platform: "windows" as string | null, t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string }));
+const h = vi.hoisted(() => ({
+  pickLocalPath: vi.fn(),
+  dragOut: vi.fn(async () => {}),
+  shareFiles: vi.fn((_paths: string[], _names: string[], _title: string) => true),
+  downloadTempPath: vi.fn(async (id: string, name: string) => `/cache/voltius-downloads/${id}/${name}`),
+  confirmBytes: 50 * 1024 * 1024,
+  platform: "windows" as string | null,
+  t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => h.t(key, options) }),
   initReactI18next: { type: "3rdParty", init: () => {} },
@@ -11,17 +20,30 @@ vi.mock("react-i18next", () => ({
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string | null) => p === "android" || p === "ios" }));
+vi.mock("@/services/downloads", () => ({ downloadTempPath: h.downloadTempPath }));
+vi.mock("@/services/share", () => ({ SHARE_CONFIRM_BYTES: h.confirmBytes, shareStageId: (id: string) => `share-${id}`, shareFiles: h.shareFiles }));
+vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
+vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
+vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
+  default: ({ title, children, footer }: { title?: string; children: ReactNode; footer?: ReactNode }) => <div role="dialog" aria-label={title}>{children}{footer}</div>,
+}));
 
 import en from "@/i18n/locales/en/desktop.json";
 import { FilesTray } from "./FilesTray";
-import { AUTO_FETCH_MAX_BYTES, type RemoteFile } from "./remoteFiles";
+import { AUTO_FETCH_MAX_BYTES, type RemoteFile, type WrittenPath } from "./remoteFiles";
 
 const f = (index: number, path: string, size: number | null = 100): RemoteFile => ({ index, path, size, isDir: false });
 
-const tray = (files: RemoteFile[], items = {}, onSend = vi.fn()) => {
-  const fetchFiles = vi.fn(async () => []);
-  render(<FilesTray listId={1} files={files} items={items} fetchFiles={fetchFiles} dragOut={h.dragOut} onSend={onSend} onClose={vi.fn()} />);
-  return fetchFiles;
+const tray = (files: RemoteFile[], items = {}, onSend = vi.fn(), fetched: WrittenPath[] = []) => {
+  const fetchFiles = vi.fn(async (_indices: number[], _dest?: string) => fetched);
+  const zipFolder = vi.fn(async (_listId: number, _index: number) => "/stage/d.zip");
+  render(<FilesTray listId={4} files={files} items={items} fetchFiles={fetchFiles} zipFolder={zipFolder} dragOut={h.dragOut} onSend={onSend} onClose={vi.fn()} />);
+  return Object.assign(fetchFiles, { zipFolder });
+};
+
+const phoneTray = (files: RemoteFile[], fetched: WrittenPath[] = [], onSend = vi.fn()) => {
+  h.platform = "android";
+  return tray(files, {}, onSend, fetched);
 };
 
 beforeAll(async () => {
@@ -34,6 +56,8 @@ afterEach(() => {
   cleanup();
   h.pickLocalPath.mockReset();
   h.dragOut.mockClear();
+  h.shareFiles.mockClear();
+  h.downloadTempPath.mockClear();
   h.platform = "windows";
 });
 
@@ -135,8 +159,8 @@ describe("FilesTray", () => {
 
   test("the phone layout has no grip and never drags", () => {
     h.platform = "android";
-    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onSend={vi.fn()} onClose={vi.fn()} />);
-    expect(container.querySelector(".cursor-grab")).toBeNull();
+    tray([f(0, "a.txt")], { 0: { status: "ready", paths: ["/c/a.txt"] } });
+    expect(document.querySelector(".cursor-grab")).toBeNull();
     dragRow("a.txt");
     expect(h.dragOut).not.toHaveBeenCalled();
   });
@@ -178,16 +202,79 @@ describe("FilesTray", () => {
     expect(h.dragOut).not.toHaveBeenCalled();
   });
 
-  test("without onSend there is no Send files… button", () => {
-    render(<FilesTray listId={1} files={[]} items={{}} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onClose={vi.fn()} />);
-    expect(screen.queryByText("Send files…")).toBeNull();
-    expect(screen.getByText("Save all…")).toBeTruthy();
-  });
-
   test("Send files… calls onSend even with nothing copied", () => {
     const onSend = vi.fn();
     tray([], {}, onSend);
     fireEvent.click(screen.getByText("Send files…"));
-    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  test("on desktop Send a folder… sends a folder", () => {
+    const onSend = vi.fn();
+    tray([], {}, onSend);
+    fireEvent.click(screen.getByTitle("Send a folder…"));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(true);
+  });
+});
+
+describe("FilesTray on phones", () => {
+  test("never fetches on open, even a small copy, and has no Fetch button", () => {
+    const fetchFiles = phoneTray([f(0, "a.txt"), f(1, "d/x")]);
+    expect(fetchFiles).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Copied on remote" })).toBeTruthy();
+    expect(screen.queryByText("Fetch")).toBeNull();
+  });
+
+  test("sharing a folder fetches it into a share folder, zips it, then shares the zip", async () => {
+    const fetchFiles = phoneTray([f(3, "d/a"), f(4, "d/b")], [{ index: 3, path: "/stage/d/a" }, { index: 4, path: "/stage/d/b" }]);
+    expect(screen.getByText("2 files · 200 B · saved as a .zip")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("Save or share"));
+    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/d.zip"], ["d.zip"], "d"));
+    expect(h.downloadTempPath).toHaveBeenCalledWith(expect.stringMatching(/^share-/), "share");
+    expect(fetchFiles).toHaveBeenCalledWith([3, 4], expect.stringMatching(/^\/cache\/voltius-downloads\/share-[^/]+$/));
+    expect(fetchFiles.zipFolder).toHaveBeenCalledExactlyOnceWith(4, 3);
+    expect(fetchFiles.mock.invocationCallOrder[0]).toBeLessThan(fetchFiles.zipFolder.mock.invocationCallOrder[0]);
+  });
+
+  test("Save all shares every row, files as fetched and folders zipped", async () => {
+    const fetchFiles = phoneTray([f(0, "a.txt"), f(1, "d/x")], [{ index: 0, path: "/stage/a.txt" }, { index: 1, path: "/stage/d/x" }]);
+    fireEvent.click(screen.getByText("Save all"));
+    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/a.txt", "/stage/d.zip"], ["a.txt", "d.zip"], ""));
+    expect(fetchFiles).toHaveBeenCalledWith([0, 1], expect.any(String));
+    expect(fetchFiles.zipFolder).toHaveBeenCalledExactlyOnceWith(4, 1);
+  });
+
+  test("a share above the confirm size asks before fetching", async () => {
+    const fetchFiles = phoneTray([f(0, "big.iso", h.confirmBytes + 1)], [{ index: 0, path: "/stage/big.iso" }]);
+    fireEvent.click(screen.getByTitle("Save or share"));
+    expect(fetchFiles).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("mobile.share.action"));
+    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/big.iso"], ["big.iso"], "big.iso"));
+    expect(fetchFiles.zipFolder).not.toHaveBeenCalled();
+  });
+
+  test("a failed fetch shares nothing", async () => {
+    const fetchFiles = phoneTray([f(0, "a.txt")]);
+    fetchFiles.mockRejectedValueOnce(new Error("Not enough space"));
+    fireEvent.click(screen.getByTitle("Save or share"));
+    await waitFor(() => expect(fetchFiles).toHaveBeenCalled());
+    expect(h.shareFiles).not.toHaveBeenCalled();
+  });
+
+  test("the large-copy note drops the drag clause, sized or not", () => {
+    phoneTray([f(0, "huge.bin", AUTO_FETCH_MAX_BYTES + 1)]);
+    expect(screen.getByText(/^\S+ MB copied\. Large copies aren't downloaded automatically\.$/)).toBeTruthy();
+    cleanup();
+    phoneTray([f(0, "d/a", null)]);
+    expect(screen.getByText("Large copies aren't downloaded automatically.")).toBeTruthy();
+    expect(screen.queryByText(/drag/)).toBeNull();
+  });
+
+  test("sends files only: the folder button is greyed with the reason", () => {
+    const onSend = vi.fn();
+    phoneTray([], [], onSend);
+    expect(screen.getByTitle("Phones can only send files")).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByText("Send files…"));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(false);
   });
 });

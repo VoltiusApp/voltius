@@ -61,7 +61,14 @@
       "pastedLeftOut_one": "Vloženo na vzdálený počítač, {{count}} položka vynechána (příliš dlouhý název nebo nečitelná)",
       "pastedLeftOut_few": "Vloženo na vzdálený počítač, {{count}} položky vynechány (příliš dlouhý název nebo nečitelné)",
       "pastedLeftOut_many": "Vloženo na vzdálený počítač, {{count}} položky vynecháno (příliš dlouhý název nebo nečitelné)",
-      "pastedLeftOut_other": "Vloženo na vzdálený počítač, {{count}} položek vynecháno (příliš dlouhý název nebo nečitelné)"
+      "pastedLeftOut_other": "Vloženo na vzdálený počítač, {{count}} položek vynecháno (příliš dlouhý název nebo nečitelné)",
+      "share": "Uložit nebo sdílet",
+      "shareAll": "Uložit vše",
+      "asZip": "uloží se jako .zip",
+      "largeNotePhone": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky.",
+      "largeNoteUnsizedPhone": "Velké kopie se nestahují automaticky.",
+      "sendFolder": "Odeslat složku…",
+      "phoneFilesOnly": "Telefony mohou odesílat jen soubory"
     }
   }
 }

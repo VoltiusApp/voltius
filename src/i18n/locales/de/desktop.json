@@ -51,7 +51,14 @@
       "pasted_one": "{{count}} Element auf dem Remote-Rechner eingefügt",
       "pasted_other": "{{count}} Elemente auf dem Remote-Rechner eingefügt",
       "pastedLeftOut_one": "Auf dem Remote-Rechner eingefügt, {{count}} Element ausgelassen (Name zu lang oder nicht lesbar)",
-      "pastedLeftOut_other": "Auf dem Remote-Rechner eingefügt, {{count}} Elemente ausgelassen (Name zu lang oder nicht lesbar)"
+      "pastedLeftOut_other": "Auf dem Remote-Rechner eingefügt, {{count}} Elemente ausgelassen (Name zu lang oder nicht lesbar)",
+      "share": "Speichern oder teilen",
+      "shareAll": "Alle speichern",
+      "asZip": "wird als .zip gespeichert",
+      "largeNotePhone": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen.",
+      "largeNoteUnsizedPhone": "Große Kopien werden nicht automatisch heruntergeladen.",
+      "sendFolder": "Ordner senden…",
+      "phoneFilesOnly": "Telefone können nur Dateien senden"
     }
   }
 }

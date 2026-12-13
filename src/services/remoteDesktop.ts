@@ -244,7 +244,7 @@ export class DesktopSession {
     if (!this.visible) this.setVisible(false);
   }
 
-  async fetchFiles(indices: number[], dest?: string): Promise<string[]> {
+  async fetchFiles(indices: number[], dest?: string): Promise<WrittenPath[]> {
     const list = this.state.remoteFiles;
     if (!list) return [];
     const { listId, files } = list;
@@ -291,7 +291,11 @@ export class DesktopSession {
     });
     if (!ran) failed(failure);
     if (!done) throw failure;
-    return written.map(({ path }) => path);
+    return written;
+  }
+
+  zipFolder(listId: number, index: number): Promise<string> {
+    return invoke<string>("desktop_files_zip", { sessionId: this.id, listId, index });
   }
 
   async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {

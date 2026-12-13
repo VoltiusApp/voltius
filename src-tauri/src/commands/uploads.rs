@@ -8,8 +8,6 @@ use tauri::{AppHandle, Manager};
 use super::raw_body;
 
 const AREA: &str = "voltius-uploads";
-// The remote name comes from the queue item; the staging copy only needs to be unique per transfer.
-const STAGED_NAME: &str = "upload";
 #[cfg(target_os = "android")]
 const DROP_EVENT: &str = "android://files-dropped";
 
@@ -224,9 +222,16 @@ pub async fn upload_stage_chunk(app: AppHandle, request: Request<'_>) -> Result<
     {
         return Err(crate::sftp::TRANSFER_CANCELLED.into());
     }
-    let dest = crate::scratch::transfer_file(&app, AREA, transfer_id, STAGED_NAME)?;
+    let name = staged_name(header("name")?);
+    let dest = crate::scratch::transfer_file(&app, AREA, transfer_id, &name)?;
     write_chunk(&dest, offset, bytes)?;
     Ok(dest.to_string_lossy().into_owned())
+}
+
+fn staged_name(header: &str) -> String {
+    percent_encoding::percent_decode_str(header)
+        .decode_utf8_lossy()
+        .into_owned()
 }
 
 /// Chunks arrive in order: offset 0 starts the copy over, any other must be its current end.
@@ -335,7 +340,7 @@ mod tests {
     #[test]
     fn chunks_append_in_order_and_offset_zero_starts_over() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(STAGED_NAME);
+        let path = dir.path().join("upload");
         write_chunk(&path, 0, b"abc").unwrap();
         write_chunk(&path, 3, b"de").unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"abcde");
@@ -346,6 +351,14 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"z");
         write_chunk(&path, 0, b"").unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"");
+    }
+
+    #[test]
+    fn the_staged_copy_keeps_the_picked_name() {
+        assert_eq!(staged_name("r%C3%A9sum%C3%A9%20v2.pdf"), "résumé v2.pdf");
+        assert_eq!(staged_name("a.txt"), "a.txt");
+        let flat = crate::scratch::safe_file_name(&staged_name("..%2F..%2Fetc"));
+        assert_eq!(flat, ".._.._etc");
     }
 
     #[test]

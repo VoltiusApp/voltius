@@ -443,9 +443,17 @@ describe("DesktopSession file copy", () => {
     const desk = new DesktopSession("s");
     desk.events.onmessage(list(1));
     const written = await desk.fetchFiles([0, 1]);
-    expect(written).toEqual(["/cache/a.txt", "/cache/d/x"]);
+    expect(written).toEqual([{ index: 0, path: "/cache/a.txt" }, { index: 1, path: "/cache/d/x" }]);
     expect(calls("desktop_files_fetch")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", listId: 1, indices: [0, 1], dest: null });
     expect(desk.state.fileItems).toMatchObject({ 0: { status: "ready", paths: ["/cache/a.txt"] }, 1: { status: "ready", paths: ["/cache/d"] } });
+    desk.dispose();
+  });
+
+  it("zips a fetched folder of the given list through the backend", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_zip" ? "/stage/d.zip" : undefined)) as never);
+    const desk = new DesktopSession("s");
+    expect(await desk.zipFolder(3, 7)).toBe("/stage/d.zip");
+    expect(calls("desktop_files_zip")[0][1]).toEqual({ sessionId: "s", listId: 3, index: 7 });
     desk.dispose();
   });
 

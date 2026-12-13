@@ -56,7 +56,14 @@
       "pasted_other": "{{count}} itens colados no computador remoto",
       "pastedLeftOut_one": "Colado no computador remoto, {{count}} item deixado de fora (nome muito longo ou ilegível)",
       "pastedLeftOut_many": "Colado no computador remoto, {{count}} itens deixados de fora (nome muito longo ou ilegível)",
-      "pastedLeftOut_other": "Colado no computador remoto, {{count}} itens deixados de fora (nome muito longo ou ilegível)"
+      "pastedLeftOut_other": "Colado no computador remoto, {{count}} itens deixados de fora (nome muito longo ou ilegível)",
+      "share": "Salvar ou compartilhar",
+      "shareAll": "Salvar tudo",
+      "asZip": "salvo como .zip",
+      "largeNotePhone": "{{size}} copiados. Cópias grandes não são baixadas automaticamente.",
+      "largeNoteUnsizedPhone": "Cópias grandes não são baixadas automaticamente.",
+      "sendFolder": "Enviar uma pasta…",
+      "phoneFilesOnly": "Celulares só podem enviar arquivos"
     }
   }
 }

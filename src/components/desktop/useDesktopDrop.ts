@@ -1,6 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
 import { webviewOf } from "@/lib/windowWebview";
-import { pickLocalPaths } from "@/services/sftp";
+import { pickLocalPath, pickLocalPaths } from "@/services/sftp";
+import { stagePickedFiles } from "@/services/uploads";
+import { getPlatformSync, isMobilePlatform } from "@/utils/platform";
 import type { DesktopSession } from "@/services/remoteDesktop";
 import { useWindowDocument, useWorkspaceWindow, windowOf } from "@/stores/workspaceWindowScope";
 import { pointOnRemote } from "./input";
@@ -8,8 +10,11 @@ import type { DropMarker } from "./DesktopDropOverlay";
 
 export interface DropHover { count: number | null; marker: DropMarker | null }
 
-export function sendLocalFiles(desk: DesktopSession): Promise<void> {
-  return pickLocalPaths().then((paths) => desk.offerFiles(paths)).catch(() => {});
+const pickFolder = () => pickLocalPath({ directory: true }).then((dir) => (dir ? [dir] : []));
+const pickFiles = () => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles() : pickLocalPaths());
+
+export function sendLocalFiles(desk: DesktopSession, folder = false): Promise<void> {
+  return (folder ? pickFolder() : pickFiles()).then((paths) => desk.offerFiles(paths)).catch(() => {});
 }
 
 export function useDesktopDrop(

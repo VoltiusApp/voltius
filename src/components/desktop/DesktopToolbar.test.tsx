@@ -84,13 +84,22 @@ describe("DesktopToolbar", () => {
     expect(screen.getByText("tray")).toBeTruthy();
   });
 
-  test("the Files button is greyed with the reason as its title, and absent when compact", () => {
+  test("the Files button is greyed with the reason as its title", () => {
     toolbar({ files: { count: 0, reason: "VNC has no file transfer", open: false, onToggle: vi.fn(), tray: null } });
     const button = screen.getByTitle("VNC has no file transfer");
     expect(button).toHaveProperty("disabled", true);
     expect(button.textContent).not.toMatch(/\d/);
+  });
+
+  test("phones get an icon-only Files button with its badge, greyed with the reason when unavailable", () => {
+    toolbar({ compact: true, files: { count: 2, reason: "This server doesn't allow file copy", open: false, onToggle: vi.fn(), tray: null } });
+    expect(screen.getByTitle("This server doesn't allow file copy")).toHaveProperty("disabled", true);
     cleanup();
-    toolbar({ compact: true });
-    expect(screen.queryByTitle("desktop.toolbar.filesTip")).toBeNull();
+    const onToggle = vi.fn();
+    toolbar({ compact: true, files: { count: 2, reason: undefined, open: false, onToggle, tray: null } });
+    const button = screen.getByTitle("desktop.toolbar.filesTip");
+    expect(button.textContent).toBe("2");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalled();
   });
 });

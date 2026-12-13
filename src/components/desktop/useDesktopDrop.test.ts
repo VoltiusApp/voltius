@@ -4,7 +4,13 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 type Handler = (event: { payload: Record<string, unknown> }) => void;
 
-const h = vi.hoisted(() => ({ handler: null as null | ((event: { payload: Record<string, unknown> }) => void), pickLocalPaths: vi.fn() }));
+const h = vi.hoisted(() => ({
+  handler: null as null | ((event: { payload: Record<string, unknown> }) => void),
+  pickLocalPaths: vi.fn(),
+  pickLocalPath: vi.fn(),
+  stagePickedFiles: vi.fn(),
+  platform: null as string | null,
+}));
 vi.mock("@/lib/windowWebview", () => ({
   webviewOf: async () => ({
     onDragDropEvent: async (fn: Handler) => {
@@ -15,7 +21,9 @@ vi.mock("@/lib/windowWebview", () => ({
     },
   }),
 }));
-vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths }));
+vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths, pickLocalPath: h.pickLocalPath }));
+vi.mock("@/services/uploads", () => ({ stagePickedFiles: h.stagePickedFiles }));
+vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/utils/platform")>()), getPlatformSync: () => h.platform }));
 
 import type { DesktopSession } from "@/services/remoteDesktop";
 import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
@@ -45,6 +53,9 @@ beforeEach(() => {
 afterEach(() => {
   h.handler = null;
   h.pickLocalPaths.mockReset();
+  h.pickLocalPath.mockReset();
+  h.stagePickedFiles.mockReset();
+  h.platform = null;
 });
 
 describe("useDesktopDrop", () => {
@@ -145,5 +156,23 @@ describe("sendLocalFiles", () => {
     const desk = { offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
     expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"]);
+  });
+
+  it("on a phone offers the picked files staged to local paths", async () => {
+    h.platform = "android";
+    h.stagePickedFiles.mockResolvedValue(["/cache/voltius-uploads/t1/a.pdf"]);
+    const desk = { offerFiles: vi.fn(async () => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession);
+    expect(h.pickLocalPaths).not.toHaveBeenCalled();
+    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"]);
+  });
+
+  it("sends a picked folder, and nothing when the folder picker is cancelled", async () => {
+    h.pickLocalPath.mockResolvedValueOnce("/home/a/d").mockResolvedValueOnce(null);
+    const desk = { offerFiles: vi.fn(async (_paths: string[]) => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession, true);
+    await sendLocalFiles(desk as unknown as DesktopSession, true);
+    expect(h.pickLocalPath).toHaveBeenCalledWith({ directory: true });
+    expect(desk.offerFiles.mock.calls).toEqual([[["/home/a/d"]], [[]]]);
   });
 });
