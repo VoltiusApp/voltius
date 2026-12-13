@@ -72,7 +72,8 @@ function drag(start: Start, source: string, over: string, x: number, whileOver: 
   });
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 60));
   cleanup();
   document.body.innerHTML = "";
   document.body.style.cursor = "";
