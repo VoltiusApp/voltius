@@ -53,6 +53,8 @@ error_codes! {
     ConnectionLostResumable,
     TransferVerifyFailed,
     TransferSourceChanged,
+    // Editor saves.
+    FileChangedSinceRead,
     // Port forwarding. Params: `port` and `attempts` for PortInUse, `address`
     // for BindAddressUnavailable.
     PortInUse,

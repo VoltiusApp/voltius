@@ -1,6 +1,9 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import CodeMirror from "@uiw/react-codemirror";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { unifiedMergeView } from "@codemirror/merge";
 import type { EditorReadError } from "@/services/sftp";
 import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { languageForPath } from "./languageForPath";
@@ -52,6 +55,7 @@ export function EditorTab({ doc }: { doc: EditorDoc }) {
           onClick={() => { if (!ed.saving) void ed.save(); }}
         />
       </div>
+      <ConflictBanner ed={ed} />
       <SaveErrorBanner ed={ed} />
       <EditorText doc={doc} ed={ed} readOnly={!!readOnlyTip} />
     </div>
@@ -99,10 +103,69 @@ export function SaveErrorBanner({ ed, className = "px-2 py-1 text-xs" }: { ed: E
   );
 }
 
+const conflictButton = "shrink-0 px-2 py-0.5 rounded-md font-medium text-(--t-text-primary) hover:bg-(--t-bg-input-hover)";
+
+/** Shown when a save found the file changed since it was read, and while the two are compared. */
+export function ConflictBanner({ ed, className = "px-2 py-1 text-xs" }: { ed: EditorDocState; className?: string }) {
+  const { t } = useTranslation();
+  if (!ed.conflict) return null;
+  const comparing = ed.conflict === "comparing";
+  return (
+    <div
+      data-editor-conflict={ed.conflict}
+      className={`flex flex-wrap items-center gap-x-2 gap-y-1 shrink-0 border-b ${className}`}
+      style={{
+        borderColor: "var(--t-border)",
+        background: `color-mix(in srgb, var(${comparing ? "--t-accent" : "--t-status-warning"}) 12%, transparent)`,
+        color: comparing ? "var(--t-text-secondary)" : "var(--t-status-warning)",
+      }}
+    >
+      <span className="min-w-48 flex-1">{t(comparing ? "fileTransfer.editor.conflict.comparing" : "fileTransfer.editor.conflict.changed")}</span>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {comparing ? (
+          <button className={conflictButton} onClick={ed.closeCompare}>{t("fileTransfer.editor.conflict.done")}</button>
+        ) : (
+          <>
+            <button className={conflictButton} onClick={() => void ed.compare()}>{t("fileTransfer.editor.conflict.compare")}</button>
+            <button className={conflictButton} onClick={() => void ed.reload()}>{t("fileTransfer.editor.conflict.reload")}</button>
+            <button className={conflictButton} style={{ color: "var(--t-status-warning)" }} onClick={() => void ed.overwrite()}>
+              {t("fileTransfer.editor.conflict.overwrite")}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const chunkButtons = EditorView.theme({
+  ".cm-deletedChunk .cm-chunkButtons": { position: "static", display: "flex", justifyContent: "flex-end", padding: "2px 4px" },
+  ".cm-deletedChunk button": {
+    fontFamily: "var(--t-font-family, 'Inter Variable', system-ui, sans-serif)",
+    fontSize: "12px",
+    padding: "1px 8px",
+    margin: "0 0 0 4px",
+    borderRadius: "6px",
+    border: "1px solid var(--t-border)",
+    color: "var(--t-text-primary)",
+    "&[name=accept], &[name=reject]": { background: "var(--t-bg-elevated)" },
+    "&:hover": { background: "var(--t-bg-input-hover)" },
+  },
+});
+
 export function EditorText({ doc, ed, readOnly }: { doc: EditorDoc; ed: EditorDocState; readOnly: boolean }) {
+  const { t } = useTranslation();
   const themeExt = useCmTheme();
   const ext = languageForPath(doc.path);
-  const extensions = useMemo(() => [...themeExt, ...(ext ? [ext] : [])], [themeExt, ext]);
+  const extensions = useMemo(() => [
+    ...themeExt,
+    ...(ext ? [ext] : []),
+    ...(ed.theirs === null ? [] : [
+      unifiedMergeView({ original: ed.theirs, gutter: true }),
+      chunkButtons,
+      EditorState.phrases.of({ Accept: t("fileTransfer.editor.conflict.keepMine"), Reject: t("fileTransfer.editor.conflict.useTheirs") }),
+    ]),
+  ], [themeExt, ext, ed.theirs, t]);
   return (
     <div className="relative min-h-0 flex-1">
       <CodeMirror

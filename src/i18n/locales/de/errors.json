@@ -12,6 +12,7 @@
     "connection-lost-resumable": "Die Verbindung wurde unterbrochen. Versuche die Übertragung erneut, um dort weiterzumachen, wo sie aufgehört hat",
     "transfer-verify-failed": "Die Kopie stimmte nicht mit dem Original überein und wurde verworfen. Versuche es erneut, um sie noch einmal zu kopieren",
     "transfer-source-changed": "Die Datei hat sich beim Kopieren ständig geändert. Versuche es erneut, sobald sie fertig geschrieben ist",
+    "file-changed-since-read": "Die Datei hat sich geändert, seit du sie geöffnet hast",
     "port-in-use": "Port {{port}} und die folgenden Ports sind bereits belegt ({{attempts}} versucht)",
     "bind-address-unavailable": "Dieser Computer hat keine Adresse {{address}}",
     "remote-forward-denied": "Der Server hat die Remote-Weiterleitung abgelehnt. Der Port ist dort eventuell schon belegt oder Weiterleitungen sind nicht erlaubt",

@@ -211,6 +211,17 @@
         "tooLarge": "Bu görsel {{size}}, {{limit}} önizleme sınırının üzerinde.",
         "previewAnyway": "Yine de önizle"
       },
+      "conflict": {
+        "changed": "Bu dosya, siz açtıktan sonra değişti. Hiçbir şey kaydedilmedi.",
+        "compare": "Karşılaştır",
+        "reload": "Yeniden yükle",
+        "overwrite": "Üzerine yaz",
+        "comparing": "Dosyayı açtığınızdan beri yapılan değişiklikler. Her biri için kendi sürümünüzü koruyun veya onlarınkini kullanın, sonra kaydedin.",
+        "done": "Bitti",
+        "keepMine": "Benimkini koru",
+        "useTheirs": "Onlarınkini kullan",
+        "readFailed": "Dosya yeniden okunamadı"
+      },
       "tabStrip": {
         "filesTab": "Dosyalar",
         "pendingNameFallback": "bu dosya",

@@ -18,6 +18,7 @@ export const BACKEND_ERROR_CODES = [
   "connection-lost-resumable",
   "transfer-verify-failed",
   "transfer-source-changed",
+  "file-changed-since-read",
   "port-in-use",
   "bind-address-unavailable",
   "remote-forward-denied",

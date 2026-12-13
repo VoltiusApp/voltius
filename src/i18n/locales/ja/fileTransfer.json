@@ -211,6 +211,17 @@
         "tooLarge": "この画像は {{size}} で、プレビューの上限 {{limit}} を超えています。",
         "previewAnyway": "それでもプレビュー"
       },
+      "conflict": {
+        "changed": "開いた後にこのファイルが変更されました。保存されていません。",
+        "compare": "比較",
+        "reload": "再読み込み",
+        "overwrite": "上書き",
+        "comparing": "ファイルを開いた後の変更です。それぞれ自分の版を残すか相手の版を使ってから保存してください。",
+        "done": "完了",
+        "keepMine": "自分の版を残す",
+        "useTheirs": "相手の版を使う",
+        "readFailed": "ファイルを再度読み込めませんでした"
+      },
       "tabStrip": {
         "filesTab": "ファイル",
         "pendingNameFallback": "このファイル",

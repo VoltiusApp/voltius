@@ -12,6 +12,7 @@
     "connection-lost-resumable": "Bağlantı koptu — kaldığı yerden devam etmek için aktarımı tekrar deneyin",
     "transfer-verify-failed": "Kopya orijinalle eşleşmediği için silindi — yeniden kopyalamak için tekrar deneyin",
     "transfer-source-changed": "Dosya kopyalanırken değişmeye devam etti — yazılması bittiğinde tekrar deneyin",
+    "file-changed-since-read": "Dosya, siz açtıktan sonra değişti",
     "port-in-use": "{{port}} portu ve sonrakiler zaten kullanımda ({{attempts}} port denendi)",
     "bind-address-unavailable": "Bu bilgisayarda {{address}} adresi yok",
     "remote-forward-denied": "Sunucu uzak yönlendirmeyi reddetti — port orada zaten kullanımda olabilir ya da yönlendirmeye izin verilmiyor olabilir",

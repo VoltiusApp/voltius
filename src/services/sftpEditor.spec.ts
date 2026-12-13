@@ -26,6 +26,19 @@ describe("sftp editor bindings", () => {
       sftpId: "s1",
       path: "/a.txt",
       content: "data",
+      expected: null,
+    });
+  });
+
+  it("passes the stamp the save must still match", async () => {
+    invoke.mockResolvedValue({ size: 4, mtime: 9 });
+    const after = await sftpWriteFile("s1", "/a.txt", "data", { size: 2, mtime: 7 });
+    expect(after).toEqual({ size: 4, mtime: 9 });
+    expect(invoke).toHaveBeenCalledWith("sftp_write_file", {
+      sftpId: "s1",
+      path: "/a.txt",
+      content: "data",
+      expected: { size: 2, mtime: 7 },
     });
   });
 });

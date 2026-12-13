@@ -533,8 +533,9 @@ pub async fn fs_extract(archive_path: String, dest_dir: String) -> Result<(), St
 
 // ── Editor (local) ─────────────────────────────────────────────────────────────
 use crate::commands::sftp::editor::{
-    read_capped, read_for_editor, read_image, EditorFile, ReadError,
+    read_capped, read_for_editor, read_image, stamp_of, write_checked, EditorFile, ReadError, Stamp,
 };
+use crate::commands::sftp::resume::endpoint::LocalFs;
 use tauri::ipc::Response;
 
 async fn read_local(path: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
@@ -555,10 +556,13 @@ async fn local_size(path: &str) -> Result<u64, ReadError> {
 
 #[tauri::command]
 pub async fn fs_read_file(path: String, max_bytes: u64) -> Result<EditorFile, ReadError> {
-    read_for_editor(local_size(&path).await?, max_bytes, |limit| {
+    let stamp = stamp_of(&LocalFs, &path).await.ok().flatten();
+    let mut file = read_for_editor(local_size(&path).await?, max_bytes, |limit| {
         read_local(&path, limit)
     })
-    .await
+    .await?;
+    file.stamp = stamp;
+    Ok(file)
 }
 
 #[tauri::command]
@@ -570,10 +574,24 @@ pub async fn fs_read_image(path: String, max_bytes: u64) -> Result<Response, Rea
 }
 
 #[tauri::command]
-pub async fn fs_write_file(path: String, content: String) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || std::fs::write(&path, content).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn fs_write_file(
+    path: String,
+    content: String,
+    expected: Option<Stamp>,
+) -> Result<Option<Stamp>, AppError> {
+    let target = path.clone();
+    write_checked(
+        expected,
+        || stamp_of(&LocalFs, &path),
+        || async move {
+            tokio::task::spawn_blocking(move || {
+                std::fs::write(&target, content).map_err(|e| e.to_string())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        },
+    )
+    .await
 }
 
 #[tauri::command]

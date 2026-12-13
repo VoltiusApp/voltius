@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { useEditorDoc } from "@/components/filetransfer/editor/useEditorDoc";
-import { EditorError, EditorLoading, EditorText, SaveErrorBanner } from "@/components/filetransfer/editor/EditorTab";
+import { ConflictBanner, EditorError, EditorLoading, EditorText, SaveErrorBanner } from "@/components/filetransfer/editor/EditorTab";
 import { useReadOnlyTip } from "@/services/deviceReadOnly";
 import { baseName, parentDir } from "@/components/filetransfer/moveTargetCore";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
@@ -49,6 +49,7 @@ export default function MobileEditorScreen({ doc, active }: { doc: EditorDoc; ac
             </label>
           )}
         </div>
+        <ConflictBanner ed={ed} className="px-4 py-2 text-sm" />
         <SaveErrorBanner ed={ed} className="px-4 py-2 text-sm" />
         <EditorText doc={doc} ed={ed} readOnly={!!readOnlyTip} />
       </>

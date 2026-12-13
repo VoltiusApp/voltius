@@ -12,6 +12,7 @@
     "connection-lost-resumable": "接続が失われました — 転送を再試行すると、中断したところから続行します",
     "transfer-verify-failed": "コピーが元のファイルと一致しなかったため破棄しました — 再試行してもう一度コピーしてください",
     "transfer-source-changed": "コピー中にファイルが変更され続けました — 書き込みが完了してから再試行してください",
+    "file-changed-since-read": "開いた後にファイルが変更されました",
     "port-in-use": "ポート {{port}} とそれ以降のポートはすでに使用されています（{{attempts}} 回試行）",
     "bind-address-unavailable": "このコンピューターにはアドレス {{address}} がありません",
     "remote-forward-denied": "サーバーがリモートフォワードを拒否しました — そのポートがすでに使用中か、フォワードが許可されていない可能性があります",
