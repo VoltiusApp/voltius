@@ -12,6 +12,7 @@ import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile"
 import { openInEditorPane, usePanelSessionId } from "@/services/editorPane";
 import { isMobileShell } from "@/utils/platform";
 import { useUIStore } from "@/stores/uiStore";
+import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import {
   pickLocalPaths,
   sftpRename, sftpDelete, sftpExists, fsRename, fsDelete, fsExists,
@@ -27,6 +28,7 @@ import type { FileEntry, VisibleCols } from "@/components/filetransfer/SFTPTypes
 import { SFTP_ICON } from "@/lib/conceptIcons";
 
 const PANEL_VISIBLE_COLS: VisibleCols = { size: false, modified: false, permissions: false };
+const NO_FOLDERS: string[] = [];
 
 export default function PanelSftpSection() {
   const { t } = useTranslation();
@@ -224,6 +226,13 @@ export default function PanelSftpSection() {
   }, [session, panelState, t]);
 
   const isReady = panelState?.tag === "connected";
+  const panelTree = useSftpSettingsStore((s) => s.panelTree);
+  const setPanelTree = useSftpSettingsStore((s) => s.setPanelTree);
+  const toggleExpanded = usePanelSftpStore((s) => s.toggleExpanded);
+  const expanded = panelState?.tag === "connected" ? panelState.expanded ?? NO_FOLDERS : NO_FOLDERS;
+  const tree = useMemo(() => (panelTree && activeSessionId
+    ? { expanded, onToggle: (path: string) => toggleExpanded(activeSessionId, path) }
+    : undefined), [panelTree, activeSessionId, expanded, toggleExpanded]);
 
   return (
     <div className="flex flex-col h-full">
@@ -315,6 +324,8 @@ export default function PanelSftpSection() {
             onRegisterMenuOpener={(opener) => setMenuOpener(() => opener)}
             onRegisterViewMenuOpener={(opener) => setViewMenuOpener(() => opener)}
             onEdit={handleEdit}
+            tree={tree}
+            onTreeView={() => setPanelTree(!panelTree)}
             onMoveWithin={(files, targetFolder) => void moveWithin(files, targetFolder)}
             onPaste={onPaste}
           />

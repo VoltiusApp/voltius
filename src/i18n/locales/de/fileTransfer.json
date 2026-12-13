@@ -68,6 +68,7 @@
         "disconnect": "Trennen",
         "hideHiddenFiles": "Versteckte Dateien ausblenden",
         "showHiddenFiles": "Versteckte Dateien anzeigen",
+        "treeView": "Baumansicht",
         "sizeColumn": "Spalte Größe",
         "dateColumn": "Spalte Datum",
         "permissionsColumn": "Spalte Berechtigungen"

@@ -68,6 +68,7 @@
         "disconnect": "Bağlantıyı kes",
         "hideHiddenFiles": "Gizli dosyaları gizle",
         "showHiddenFiles": "Gizli dosyaları göster",
+        "treeView": "Ağaç görünümü",
         "sizeColumn": "Boyut sütunu",
         "dateColumn": "Tarih sütunu",
         "permissionsColumn": "İzinler sütunu"

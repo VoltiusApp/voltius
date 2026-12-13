@@ -36,6 +36,7 @@ const SETTERS: Array<[string, () => void]> = [
   ["sftp.editorAutoSave", () => sftp().setEditorAutoSave(true)],
   ["sftp.editorMaxBytes", () => sftp().setEditorMaxBytes(1024)],
   ["sftp.showHidden", () => sftp().setShowHidden(true)],
+  ["sftp.panelTree", () => sftp().setPanelTree(true)],
   ["sftp.columnWidths", () => sftp().setColumnWidths((w) => ({ ...w }))],
   ["sftp.visibleColumns", () => sftp().setVisibleColumns((c) => ({ ...c }))],
   ["terminal.preferredShell", () => terminal().setPreferredShell("/bin/zsh")],

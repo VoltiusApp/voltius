@@ -74,6 +74,7 @@
         "disconnect": "Desconectar",
         "hideHiddenFiles": "Ocultar arquivos ocultos",
         "showHiddenFiles": "Mostrar arquivos ocultos",
+        "treeView": "Visualização em árvore",
         "sizeColumn": "Coluna de tamanho",
         "dateColumn": "Coluna de data",
         "permissionsColumn": "Coluna de permissões"

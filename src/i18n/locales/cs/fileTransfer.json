@@ -82,6 +82,7 @@
         "disconnect": "Odpojit",
         "hideHiddenFiles": "Skrýt skryté soubory",
         "showHiddenFiles": "Zobrazit skryté soubory",
+        "treeView": "Stromové zobrazení",
         "sizeColumn": "Sloupec Velikost",
         "dateColumn": "Sloupec Datum",
         "permissionsColumn": "Sloupec Oprávnění"
