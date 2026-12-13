@@ -37,7 +37,8 @@ import { sharedAxisPlan, useSwapThrough } from "@/hooks/pageTransition";
 import { PullIndicator, usePullToRefresh } from "../usePullToRefresh";
 import MobileSelectionBar from "../MobileSelectionBar";
 import { allSelected, pruneSelection, toggleAll, toggleItem } from "./sftpSelectionCore";
-import { canShareFiles as canShareStagedFiles, shareFiles, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
+import { ShareConfirmSheet } from "@/components/mobile/sheets/ShareConfirmSheet";
+import { canShareFiles as canShareStagedFiles, shareStaged, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
 import { reasonTitle } from "@/components/shared/greyed";
@@ -206,10 +207,7 @@ export default function MobileSftpPane({
         staged.push({ path: tmp, name: f.name });
       });
     }
-    if (staged.length < files.length) { appToast("error", t("mobile.share.downloadFailed")); return; }
-    if (!shareFiles(staged.map((x) => x.path), staged.map((x) => x.name), files.length === 1 ? files[0].name : "")) {
-      appToast("error", t("mobile.share.failed"));
-    }
+    shareStaged(staged.map((x) => x.path), staged.map((x) => x.name), files);
   };
 
   if (!connection && !device) {
@@ -391,14 +389,8 @@ export default function MobileSftpPane({
         </BottomSheet>
       )}
       {confirmShare && (
-        <BottomSheet title={t("mobile.share.largeTitle", { size: formatSize(shareTotalBytes(confirmShare)) })} onClose={() => setConfirmShare(null)}>
-          <div className="px-3 pt-1 pb-2 text-sm text-(--t-text-dim)">{t("mobile.share.largeBody")}</div>
-          <button data-sftp-share-go className="w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-(--t-text-primary)"
-            onClick={() => { const items = confirmShare; setConfirmShare(null); void share(items, true); }}>
-            <Icon icon="lucide:share-2" width={18} /><span className="text-sm font-medium">{t("mobile.share.action")}</span>
-          </button>
-          <button className="w-full px-3 py-3.5 rounded-xl text-sm text-(--t-text-dim)" onClick={() => setConfirmShare(null)}>{t("common.action.cancel")}</button>
-        </BottomSheet>
+        <ShareConfirmSheet bytes={shareTotalBytes(confirmShare)} onClose={() => setConfirmShare(null)}
+          onShare={() => { const items = confirmShare; setConfirmShare(null); void share(items, true); }} />
       )}
       {confirmBatchDelete && (
         <BottomSheet title={t("mobile.sftp.batchDeleteTitle", { count: selected.length })} onClose={() => setConfirmBatchDelete(false)}>

@@ -51,7 +51,14 @@
       "pasted_one": "{{count}} item pasted on the remote",
       "pasted_other": "{{count}} items pasted on the remote",
       "pastedLeftOut_one": "Pasted on the remote, {{count}} item left out (name too long or unreadable)",
-      "pastedLeftOut_other": "Pasted on the remote, {{count}} items left out (name too long or unreadable)"
+      "pastedLeftOut_other": "Pasted on the remote, {{count}} items left out (name too long or unreadable)",
+      "share": "Save or share",
+      "shareAll": "Save all",
+      "asZip": "saved as a .zip",
+      "largeNotePhone": "{{size}} copied. Large copies aren't downloaded automatically.",
+      "largeNoteUnsizedPhone": "Large copies aren't downloaded automatically.",
+      "sendFolder": "Send a folder…",
+      "phoneFilesOnly": "Phones can only send files"
     }
   }
 }

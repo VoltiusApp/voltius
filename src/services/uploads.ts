@@ -56,7 +56,7 @@ async function stageWebviewFile(file: File, tid: string): Promise<string> {
   let offset = 0;
   do {
     const bytes = new Uint8Array(await file.slice(offset, offset + CHUNK_BYTES).arrayBuffer());
-    path = await invoke<string>("upload_stage_chunk", bytes, { headers: { "transfer-id": tid, offset: String(offset) } });
+    path = await invoke<string>("upload_stage_chunk", bytes, { headers: { "transfer-id": tid, offset: String(offset), name: encodeURIComponent(file.name) } });
     offset += CHUNK_BYTES;
   } while (offset < file.size);
   return path;
@@ -82,6 +82,22 @@ export async function stageContentFile(file: ContentFile, tid: string, held = ta
 
 export function clearStaged(tid: string): Promise<void> {
   return invoke<void>("upload_stage_clear", { transferId: tid }).catch(() => {});
+}
+
+export interface StagedPick { paths: string[]; release: () => Promise<void> }
+
+export async function stagePickedFiles(): Promise<StagedPick> {
+  const files = await uploadPick();
+  const tids = files.map(() => crypto.randomUUID());
+  const release = async () => {
+    await Promise.all(tids.map(clearStaged));
+  };
+  try {
+    return { paths: await Promise.all(files.map((file, i) => stageContentFile(file, tids[i]))), release };
+  } catch (e) {
+    await release();
+    throw e;
+  }
 }
 
 async function uploadOne(f: FileEntry, sftpId: string, cwd: string, tid: string, held?: File): Promise<void> {

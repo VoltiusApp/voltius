@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::fs::{File, OpenOptions};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -17,6 +19,7 @@ use crate::scratch::{app_scratch_dir, safe_file_name};
 use crate::sftp::SftpManager;
 
 pub const CACHE_AREA: &str = "desktop-files";
+const NOT_FETCHED: &str = "This folder is no longer available to share";
 
 #[derive(Clone)]
 pub(super) struct Cache {
@@ -65,6 +68,7 @@ type Ended = Result<Vec<(u32, PathBuf)>, String>;
 #[derive(Default)]
 struct Held {
     lists: HashMap<String, (u64, Vec<RemoteFile>)>,
+    fetched: HashMap<String, (u64, HashMap<u32, PathBuf>)>,
     waiters: HashMap<String, (String, oneshot::Sender<Ended>)>,
 }
 
@@ -85,6 +89,27 @@ impl Fetches {
     pub(super) fn list(&self, session_id: &str, list_id: u64) -> Option<Vec<RemoteFile>> {
         match self.held().lists.get(session_id) {
             Some((current, files)) if *current == list_id => Some(files.clone()),
+            _ => None,
+        }
+    }
+
+    fn record(&self, session_id: &str, list_id: u64, paths: &[(u32, PathBuf)]) {
+        let mut held = self.held();
+        let fetched = held.fetched.entry(session_id.to_owned());
+        let (current, written) = fetched.or_insert_with(|| (list_id, HashMap::new()));
+        if list_id < *current {
+            return;
+        }
+        if list_id > *current {
+            *current = list_id;
+            written.clear();
+        }
+        written.extend(paths.iter().cloned());
+    }
+
+    fn fetched(&self, session_id: &str, list_id: u64, index: u32) -> Option<PathBuf> {
+        match self.held().fetched.get(session_id) {
+            Some((current, written)) if *current == list_id => written.get(&index).cloned(),
             _ => None,
         }
     }
@@ -123,7 +148,9 @@ impl Fetches {
 
     pub(super) fn end_session(&self, session_id: &str) {
         self.end_waiters(session_id);
-        self.held().lists.remove(session_id);
+        let mut held = self.held();
+        held.lists.remove(session_id);
+        held.fetched.remove(session_id);
     }
 }
 
@@ -233,6 +260,7 @@ pub async fn desktop_files_fetch(
         dest,
     };
     let paths = run_transfer(&sessions, &sftp, &session_id, &transfer_id, fetch).await?;
+    sessions.fetches.record(&session_id, list_id, &paths);
     Ok(paths.into_iter().map(FetchedPath::from).collect())
 }
 
@@ -252,6 +280,140 @@ pub async fn desktop_files_offer(
     };
     run_transfer(&sessions, &sftp, &session_id, &transfer_id, offer).await?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn desktop_files_zip(
+    app: AppHandle,
+    sessions: State<'_, DesktopSessions>,
+    session_id: String,
+    list_id: u64,
+    index: u32,
+) -> Result<String, AppError> {
+    let list = sessions
+        .fetches
+        .list(&session_id, list_id)
+        .ok_or_else(|| AppError::from(GONE))?;
+    let written = sessions
+        .fetches
+        .fetched(&session_id, list_id, index)
+        .ok_or_else(|| AppError::from(NOT_FETCHED))?;
+    let folder = fetched_folder(&list, index, &written, &app_scratch_dir(&app)?)?;
+    let zipped = tauri::async_runtime::spawn_blocking(move || zip_folder(&folder))
+        .await
+        .map_err(|e| AppError::from(e.to_string()))??;
+    Ok(zipped.to_string_lossy().into_owned())
+}
+
+fn fetched_folder(
+    list: &[RemoteFile],
+    index: u32,
+    written: &Path,
+    cache: &Path,
+) -> Result<PathBuf, AppError> {
+    let gone = || AppError::from(NOT_FETCHED);
+    let entry = list
+        .iter()
+        .find(|file| file.index == index)
+        .ok_or_else(gone)?;
+    let levels = entry.path.split('/').count();
+    let folder = written.ancestors().nth(levels - 1).ok_or_else(gone)?;
+    let folder = dunce::canonicalize(folder).map_err(|_| gone())?;
+    let cache = dunce::canonicalize(cache).map_err(|_| gone())?;
+    if folder == cache || !folder.starts_with(&cache) || !folder.is_dir() {
+        return Err(gone());
+    }
+    Ok(folder)
+}
+
+struct Entry {
+    name: String,
+    path: PathBuf,
+    size: Option<u64>,
+}
+
+fn entry_name(base: &Path, path: &Path) -> String {
+    let relative = path.strip_prefix(base).unwrap_or(path).components();
+    let parts: Vec<_> = relative
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect();
+    parts.join("/")
+}
+
+fn walk(base: &Path, dir: &Path, out: &mut Vec<Entry>) -> io::Result<()> {
+    out.push(Entry {
+        name: entry_name(base, dir),
+        path: dir.to_path_buf(),
+        size: None,
+    });
+    let mut children = std::fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
+    children.sort_by_key(|child| child.file_name());
+    for child in children {
+        let path = child.path();
+        let meta = std::fs::symlink_metadata(&path)?;
+        if meta.is_dir() {
+            walk(base, &path, out)?;
+        } else if meta.is_file() {
+            out.push(Entry {
+                name: entry_name(base, &path),
+                path,
+                size: Some(meta.len()),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn create_zip(dir: &Path, stem: &str) -> io::Result<(PathBuf, File)> {
+    let mut copy = 1;
+    loop {
+        let name = match copy {
+            1 => format!("{stem}.zip"),
+            _ => format!("{stem} ({copy}).zip"),
+        };
+        let path = dir.join(name);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => copy += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn write_zip(file: File, entries: &[Entry]) -> zip::result::ZipResult<()> {
+    let mut zip = zip::ZipWriter::new(io::BufWriter::new(file));
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for entry in entries {
+        match entry.size {
+            None => zip.add_directory(entry.name.as_str(), stored)?,
+            Some(size) => {
+                let options = stored.large_file(size >= u64::from(u32::MAX));
+                zip.start_file(entry.name.as_str(), options)?;
+                io::copy(&mut File::open(&entry.path)?, &mut zip)?;
+            }
+        }
+    }
+    zip.finish()?;
+    Ok(())
+}
+
+fn zip_folder(folder: &Path) -> Result<PathBuf, AppError> {
+    let failed = |e: io::Error| AppError::from(format!("Could not zip the folder: {e}"));
+    let (Some(parent), Some(stem)) = (folder.parent(), folder.file_name()) else {
+        return Err(AppError::from(NOT_FETCHED));
+    };
+    let mut entries = Vec::new();
+    walk(parent, folder, &mut entries).map_err(failed)?;
+    let bytes = entries.iter().filter_map(|entry| entry.size).sum();
+    needed_space_check(parent, bytes)?;
+    let stem = stem.to_string_lossy();
+    let (out, file) = create_zip(parent, &stem).map_err(failed)?;
+    write_zip(file, &entries).map_err(|e| {
+        let _ = std::fs::remove_file(&out);
+        failed(e.into())
+    })?;
+    Ok(out)
 }
 
 async fn run_transfer(
@@ -482,19 +644,88 @@ mod tests {
         assert_eq!(other.try_recv().unwrap(), Err(SESSION_ENDED.into()));
     }
 
+    fn remote(index: u32, path: &str, is_dir: bool) -> RemoteFile {
+        RemoteFile {
+            index,
+            path: path.into(),
+            size: Some(1),
+            is_dir,
+        }
+    }
+
     #[test]
     fn a_list_is_only_offered_for_its_own_id() {
         let fetches = Fetches::default();
-        let file = RemoteFile {
-            index: 0,
-            path: "a".into(),
-            size: Some(1),
-            is_dir: false,
-        };
-        fetches.set_list("s", 2, vec![file]);
+        fetches.set_list("s", 2, vec![remote(0, "a", false)]);
         assert!(fetches.list("s", 2).is_some());
         assert!(fetches.list("s", 1).is_none());
         fetches.end_session("s");
         assert!(fetches.list("s", 2).is_none());
+    }
+
+    #[test]
+    fn fetched_paths_are_kept_per_list_and_dropped_with_the_session() {
+        let fetches = Fetches::default();
+        fetches.record("s", 2, &[(0, at("/c/2/a")), (1, at("/c/2/d/x"))]);
+        fetches.record("s", 1, &[(0, at("/c/1/old"))]);
+        assert_eq!(fetches.fetched("s", 2, 1), Some(at("/c/2/d/x")));
+        assert_eq!(fetches.fetched("s", 1, 0), None);
+        fetches.record("s", 3, &[(5, at("/c/3/n"))]);
+        assert_eq!(fetches.fetched("s", 2, 0), None);
+        assert_eq!(fetches.fetched("s", 3, 5), Some(at("/c/3/n")));
+        fetches.end_session("s");
+        assert_eq!(fetches.fetched("s", 3, 5), None);
+    }
+
+    #[test]
+    fn a_zipped_folder_holds_every_entry_under_it_by_relative_name() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("d");
+        std::fs::create_dir_all(folder.join("sub")).unwrap();
+        std::fs::create_dir_all(folder.join("empty")).unwrap();
+        std::fs::write(folder.join("a.txt"), b"alpha").unwrap();
+        std::fs::write(folder.join("sub").join("b.txt"), b"beta").unwrap();
+        let zipped = zip_folder(&folder).unwrap();
+        assert_eq!(zipped, root.path().join("d.zip"));
+        let mut archive = zip::ZipArchive::new(File::open(&zipped).unwrap()).unwrap();
+        let mut names: Vec<String> = archive
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
+        names.sort();
+        let want = ["d/", "d/a.txt", "d/empty/", "d/sub/", "d/sub/b.txt"];
+        assert_eq!(names, want);
+        let mut entry = archive.by_name("d/sub/b.txt").unwrap();
+        assert_eq!(entry.compression(), zip::CompressionMethod::Stored);
+        let mut body = String::new();
+        io::Read::read_to_string(&mut entry, &mut body).unwrap();
+        assert_eq!(body, "beta");
+        assert_eq!(zip_folder(&folder).unwrap(), root.path().join("d (2).zip"));
+    }
+
+    #[test]
+    fn only_a_fetched_folder_inside_the_cache_is_zipped() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = root.path().join("cache");
+        let outside = root.path().join("outside");
+        let list = [
+            remote(0, "d", true),
+            remote(1, "d/a", false),
+            remote(2, "f", false),
+        ];
+        for dir in [cache.join("l/d"), outside.join("d")] {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("a"), b"x").unwrap();
+        }
+        std::fs::write(cache.join("l/f"), b"x").unwrap();
+        let folder = |index, written: PathBuf| fetched_folder(&list, index, &written, &cache);
+        let real = dunce::canonicalize(cache.join("l/d")).unwrap();
+        assert_eq!(folder(1, cache.join("l/d/a")).unwrap(), real);
+        assert_eq!(folder(0, cache.join("l/d")).unwrap(), real);
+        assert!(folder(1, outside.join("d/a")).is_err());
+        assert!(folder(2, cache.join("l/f")).is_err());
+        assert!(folder(0, cache.clone()).is_err());
+        assert!(folder(1, cache.join("a")).is_err());
+        assert!(folder(9, cache.join("l/d")).is_err());
     }
 }

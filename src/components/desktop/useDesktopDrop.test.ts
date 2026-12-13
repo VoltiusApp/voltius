@@ -4,7 +4,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 type Handler = (event: { payload: Record<string, unknown> }) => void;
 
-const h = vi.hoisted(() => ({ handler: null as null | ((event: { payload: Record<string, unknown> }) => void), pickLocalPaths: vi.fn() }));
+const h = vi.hoisted(() => ({
+  handler: null as null | ((event: { payload: Record<string, unknown> }) => void),
+  pickLocalPaths: vi.fn(),
+  pickLocalPath: vi.fn(),
+  stagePickedFiles: vi.fn(),
+  appToast: vi.fn(),
+  platform: null as string | null,
+}));
 vi.mock("@/lib/windowWebview", () => ({
   webviewOf: async () => ({
     onDragDropEvent: async (fn: Handler) => {
@@ -15,7 +22,12 @@ vi.mock("@/lib/windowWebview", () => ({
     },
   }),
 }));
-vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths }));
+vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths, pickLocalPath: h.pickLocalPath }));
+vi.mock("@/services/uploads", () => ({ stagePickedFiles: h.stagePickedFiles }));
+vi.mock("@/services/appToast", () => ({ appToast: h.appToast }));
+vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
+vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
+vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/utils/platform")>()), getPlatformSync: () => h.platform }));
 
 import type { DesktopSession } from "@/services/remoteDesktop";
 import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
@@ -45,6 +57,10 @@ beforeEach(() => {
 afterEach(() => {
   h.handler = null;
   h.pickLocalPaths.mockReset();
+  h.pickLocalPath.mockReset();
+  h.stagePickedFiles.mockReset();
+  h.appToast.mockReset();
+  h.platform = null;
 });
 
 describe("useDesktopDrop", () => {
@@ -144,6 +160,35 @@ describe("sendLocalFiles", () => {
     h.pickLocalPaths.mockResolvedValue(["/a", "/b"]);
     const desk = { offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
-    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"]);
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"], undefined, undefined);
+  });
+
+  it("on a phone offers the picked files staged to local paths, with their release", async () => {
+    h.platform = "android";
+    const release = vi.fn(async () => {});
+    h.stagePickedFiles.mockResolvedValue({ paths: ["/cache/voltius-uploads/t1/a.pdf"], release });
+    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession);
+    expect(h.pickLocalPaths).not.toHaveBeenCalled();
+    expect(h.stagePickedFiles).toHaveBeenCalledOnce();
+    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
+  });
+
+  it("on a phone a staging failure is shown and nothing is offered", async () => {
+    h.platform = "ios";
+    h.stagePickedFiles.mockRejectedValue(new Error("No space left on device"));
+    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession);
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("error", "Error: No space left on device");
+  });
+
+  it("sends a picked folder, and nothing when the folder picker is cancelled", async () => {
+    h.pickLocalPath.mockResolvedValueOnce("/home/a/d").mockResolvedValueOnce(null);
+    const desk = { offerFiles: vi.fn(async (_paths: string[], _at?: unknown, _release?: unknown) => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession, true);
+    await sendLocalFiles(desk as unknown as DesktopSession, true);
+    expect(h.pickLocalPath).toHaveBeenCalledWith({ directory: true });
+    expect(desk.offerFiles.mock.calls.map(([paths]) => paths)).toEqual([["/home/a/d"], []]);
   });
 });

@@ -51,7 +51,14 @@
       "pasted_one": "{{count}} 件をリモートに貼り付けました",
       "pasted_other": "{{count}} 件をリモートに貼り付けました",
       "pastedLeftOut_one": "リモートに貼り付けました。{{count}} 件を除外しました（名前が長すぎるか読み取れません）",
-      "pastedLeftOut_other": "リモートに貼り付けました。{{count}} 件を除外しました（名前が長すぎるか読み取れません）"
+      "pastedLeftOut_other": "リモートに貼り付けました。{{count}} 件を除外しました（名前が長すぎるか読み取れません）",
+      "share": "保存または共有",
+      "shareAll": "すべて保存",
+      "asZip": ".zip で保存",
+      "largeNotePhone": "{{size}} をコピーしました。大きなコピーは自動ではダウンロードされません。",
+      "largeNoteUnsizedPhone": "大きなコピーは自動ではダウンロードされません。",
+      "sendFolder": "フォルダーを送信…",
+      "phoneFilesOnly": "スマートフォンから送信できるのはファイルのみです"
     }
   }
 }

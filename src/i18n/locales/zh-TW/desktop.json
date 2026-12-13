@@ -46,7 +46,14 @@
       "dropToPaste": "放開即可貼上到遠端電腦的放開位置",
       "sendFiles": "傳送檔案…",
       "pasted_other": "已將 {{count}} 個項目貼上到遠端電腦",
-      "pastedLeftOut_other": "已貼上到遠端電腦，{{count}} 個項目被略過（名稱過長或無法讀取）"
+      "pastedLeftOut_other": "已貼上到遠端電腦，{{count}} 個項目被略過（名稱過長或無法讀取）",
+      "share": "儲存或分享",
+      "shareAll": "全部儲存",
+      "asZip": "儲存為 .zip",
+      "largeNotePhone": "已複製 {{size}}。大型複製不會自動下載。",
+      "largeNoteUnsizedPhone": "大型複製不會自動下載。",
+      "sendFolder": "傳送資料夾…",
+      "phoneFilesOnly": "手機只能傳送檔案"
     }
   }
 }

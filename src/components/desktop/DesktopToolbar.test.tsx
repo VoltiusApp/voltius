@@ -84,13 +84,38 @@ describe("DesktopToolbar", () => {
     expect(screen.getByText("tray")).toBeTruthy();
   });
 
-  test("the Files button is greyed with the reason as its title, and absent when compact", () => {
+  test("the Files button is greyed with the reason as its title", () => {
     toolbar({ files: { count: 0, reason: "VNC has no file transfer", open: false, onToggle: vi.fn(), tray: null } });
     const button = screen.getByTitle("VNC has no file transfer");
     expect(button).toHaveProperty("disabled", true);
     expect(button.textContent).not.toMatch(/\d/);
+  });
+
+  test("the phone toolbar scrolls sideways instead of clipping Disconnect", () => {
+    toolbar();
+    const bar = () => screen.getByTitle("desktop.toolbar.ctrlAltDelTip").parentElement!;
+    expect(bar().className).not.toContain("overflow-x-auto");
+    expect(bar().className).toContain("gap-2");
     cleanup();
-    toolbar({ compact: true });
-    expect(screen.queryByTitle("desktop.toolbar.filesTip")).toBeNull();
+    toolbar({ compact: true, canResize: true });
+    expect(bar().className).toContain("overflow-x-auto");
+    expect(bar().className).toContain("scrollbar-none");
+    expect(bar().className).toContain("gap-1.5");
+    expect(bar().contains(screen.getByTitle("common.action.disconnect"))).toBe(true);
+  });
+
+  test("phones get an icon-only Files button with its badge, greyed with the reason when unavailable", () => {
+    toolbar({ compact: true, files: { count: 2, reason: "This server doesn't allow file copy", open: false, onToggle: vi.fn(), tray: null } });
+    const greyed = screen.getByTitle("This server doesn't allow file copy");
+    expect(greyed).toHaveProperty("disabled", true);
+    expect(greyed.hasAttribute("data-greyed-reason")).toBe(true);
+    cleanup();
+    const onToggle = vi.fn();
+    toolbar({ compact: true, files: { count: 2, reason: undefined, open: false, onToggle, tray: null } });
+    const button = screen.getByTitle("desktop.toolbar.filesTip");
+    expect(button.hasAttribute("data-greyed-reason")).toBe(false);
+    expect(button.textContent).toBe("2");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalled();
   });
 });

@@ -244,7 +244,7 @@ export class DesktopSession {
     if (!this.visible) this.setVisible(false);
   }
 
-  async fetchFiles(indices: number[], dest?: string): Promise<string[]> {
+  async fetchFiles(indices: number[], dest?: string): Promise<WrittenPath[]> {
     const list = this.state.remoteFiles;
     if (!list) return [];
     const { listId, files } = list;
@@ -291,10 +291,14 @@ export class DesktopSession {
     });
     if (!ran) failed(failure);
     if (!done) throw failure;
-    return written.map(({ path }) => path);
+    return written;
   }
 
-  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {
+  zipFolder(listId: number, index: number): Promise<string> {
+    return invoke<string>("desktop_files_zip", { sessionId: this.id, listId, index });
+  }
+
+  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }, release?: () => Promise<void>): Promise<void> {
     if (paths.length === 0) return;
     const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
     let skipped = 0;
@@ -320,7 +324,7 @@ export class DesktopSession {
       undefined,
       undefined,
       { detached: true },
-    );
+    ).finally(release);
   }
 
   async dragOut(index: number, paths: string[]) {
