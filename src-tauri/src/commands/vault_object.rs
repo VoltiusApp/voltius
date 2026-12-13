@@ -261,6 +261,9 @@ pub fn stamp_named<T: VaultObject>(
 ) -> Result<(), crate::error::AppError> {
     let named = |item: &T| ids.iter().any(|id| id == item.id());
     let vaults: Vec<String> = vaults_of(items, named).into_iter().collect();
+    if vaults.is_empty() {
+        return Ok(());
+    }
     crate::vault_auth::check_vault_write(&vaults)?;
     for item in items.iter_mut() {
         if !ids.iter().any(|id| id == item.id()) {

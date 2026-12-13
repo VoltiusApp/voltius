@@ -290,7 +290,7 @@ test("a folder is never reparented under itself", async () => {
   expect(h.moveFolder).not.toHaveBeenCalled();
 });
 
-test("a paste at the root leaves each snippet in the vault it already had", async () => {
+test("a paste at the root refiles each snippet to the root of its own vault", async () => {
   h.folders = [folder("tf", { vault_id: "team-1" })];
   h.snippets = [snippet("s1", { vault_id: "team-1", folder_id: "tf" })];
   h.selected = ["s1"];
@@ -300,7 +300,7 @@ test("a paste at the root leaves each snippet in the vault it already had", asyn
   await dispatch("voltius:clipboard-cut");
   await dispatch("voltius:clipboard-paste");
 
-  expect(h.updateSnippet).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: undefined, vault_id: "team-1" }));
+  expect(h.moveSnippetsToFolder).toHaveBeenCalledWith(["s1"], null);
 });
 
 test("a folder paste at the root does not migrate the subtree out of its vault", async () => {
