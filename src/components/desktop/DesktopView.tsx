@@ -171,17 +171,19 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           <ToolbarButton compact icon="lucide:x" iconSize={16} label={t("common.action.dismiss")} onClick={dismissWarning} />
         </div>
       )}
-      <div ref={areaRef} className={`relative flex-1 min-h-0 ${native ? "overflow-auto flex" : "overflow-hidden"}`}>
-        <canvas
-          ref={canvasRef}
-          tabIndex={0}
-          aria-label={info.name}
-          className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
-          style={{
-            cursor: state.cursor,
-            ...(native && { width: state.width / dpr, height: state.height / dpr }),
-          }}
-        />
+      <div className="relative flex-1 min-h-0">
+        <div ref={areaRef} className={`absolute inset-0 ${native ? "overflow-auto flex" : "overflow-hidden"}`}>
+          <canvas
+            ref={canvasRef}
+            tabIndex={0}
+            aria-label={info.name}
+            className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
+            style={{
+              cursor: state.cursor,
+              ...(native && { width: state.width / dpr, height: state.height / dpr }),
+            }}
+          />
+        </div>
         {dropHover && <DesktopDropOverlay reason={filesReason} marker={dropHover.marker} count={dropHover.count} />}
       </div>
     </div>

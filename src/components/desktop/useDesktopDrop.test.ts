@@ -22,18 +22,18 @@ import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 
 const box = { left: 10, top: 20, width: 400, height: 300, right: 410, bottom: 320, x: 10, y: 20, toJSON: () => ({}) };
 
-function setup(enabled = true, reason?: string) {
+function setup(enabled = true, reason?: string, areaBox: Partial<typeof box> = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = 200;
   canvas.height = 100;
   canvas.getBoundingClientRect = () => box;
   const area = document.createElement("div");
-  area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0 });
+  area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0, ...areaBox });
   const desk = { offerFiles: vi.fn(async () => {}) };
   const canvasRef = { current: canvas };
   const areaRef = { current: area };
   const view = renderHook(() => useDesktopDrop(canvasRef, areaRef, desk as unknown as DesktopSession, enabled, reason));
-  return { desk, view };
+  return { desk, view, area };
 }
 
 const emit = (payload: Record<string, unknown>) => act(() => h.handler?.({ payload }));
@@ -69,6 +69,22 @@ describe("useDesktopDrop", () => {
     await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 30 } });
     await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 900, y: 900 } });
     expect(desk.offerFiles).not.toHaveBeenCalled();
+  });
+
+  it("ignores a drop on the image outside the visible desktop area", async () => {
+    const { desk } = setup(true, undefined, { width: 100, height: 100, right: 100, bottom: 100 });
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 170 } });
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+  });
+
+  it("places the marker in the area box, unaffected by scrolling", async () => {
+    const { view, area } = setup();
+    area.scrollLeft = 40;
+    area.scrollTop = 30;
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "enter", paths: ["/a"], position: { x: 210, y: 170 } });
+    expect(view.result.current).toEqual({ count: 1, marker: { left: 210, top: 170 } });
   });
 
   it("does nothing when sending is disabled", async () => {

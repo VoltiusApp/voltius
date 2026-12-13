@@ -35,14 +35,18 @@ export function useDesktopDrop(
       const canvas = canvasRef.current;
       return canvas ? pointOnRemote(point.x, point.y, canvas.getBoundingClientRect(), canvas.width, canvas.height) : null;
     };
+    const insideArea = (point: { x: number; y: number }) => {
+      const box = areaRef.current?.getBoundingClientRect();
+      const inside = box && point.x >= box.left && point.x < box.left + box.width && point.y >= box.top && point.y < box.top + box.height;
+      return inside ? box : null;
+    };
     const hoverAt = (point: { x: number; y: number }, count: number | undefined) => {
-      const area = areaRef.current;
-      const box = area?.getBoundingClientRect();
-      if (!area || !box || point.x < box.left || point.x >= box.left + box.width || point.y < box.top || point.y >= box.top + box.height) {
+      const box = insideArea(point);
+      if (!box) {
         setHover(null);
         return;
       }
-      const marker = locate(point) && { left: point.x - box.left + area.scrollLeft, top: point.y - box.top + area.scrollTop };
+      const marker = locate(point) && { left: point.x - box.left, top: point.y - box.top };
       setHover((prev) => ({ count: count ?? prev?.count ?? null, marker }));
     };
     void (async () => {
@@ -53,7 +57,8 @@ export function useDesktopDrop(
           hoverAt(cssPoint(payload.position), "paths" in payload ? payload.paths.length : undefined);
         } else if (payload.type === "drop") {
           setHover(null);
-          const at = reason || payload.paths.length === 0 ? null : locate(cssPoint(payload.position));
+          const point = cssPoint(payload.position);
+          const at = reason || payload.paths.length === 0 || !insideArea(point) ? null : locate(point);
           if (at) void desk.offerFiles(payload.paths, at).catch(() => {});
         } else {
           setHover(null);
