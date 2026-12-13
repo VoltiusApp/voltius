@@ -121,12 +121,11 @@ impl Offer {
         let mut children = fs::read_dir(path)?.flatten().collect::<Vec<_>>();
         children.sort_by_key(|child| child.file_name());
         for child in children {
-            let path = child.path();
-            if child.file_type().is_ok_and(|kind| kind.is_symlink()) && path.is_dir() {
+            if child.file_type().is_ok_and(|kind| kind.is_symlink()) {
                 continue;
             }
-            // Unreadable or dangling entries inside a dropped folder are left out, like FIFOs.
-            let _ = self.add(&path, Some(&wire), &child.file_name().to_string_lossy());
+            // Unreadable entries inside a dropped folder are left out, like FIFOs.
+            let _ = self.add(&child.path(), Some(&wire), &child.file_name().to_string_lossy());
         }
         Ok(())
     }
@@ -1015,11 +1014,14 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn offer_skips_dangling_symlinks_inside_a_folder() {
+    fn offer_skips_symlinks_inside_a_folder() {
         let root = tempfile::tempdir().unwrap();
         let top = root.path().join("top");
         fs::create_dir(&top).unwrap();
         fs::write(top.join("a.txt"), b"abc").unwrap();
+        let secret = root.path().join("secret");
+        fs::write(&secret, b"key").unwrap();
+        std::os::unix::fs::symlink(&secret, top.join("linked")).unwrap();
         std::os::unix::fs::symlink(root.path().join("gone"), top.join("dangling")).unwrap();
         let offer = Offer::build(&[top]).unwrap();
         assert_eq!(offer.count(), 2);
