@@ -10,7 +10,7 @@ export function DesktopDropOverlay({ reason, marker, count }: OverlayProps) {
   const { t } = useTranslation();
   return (
     <>
-      <DropOverlay label={reason ?? t("desktop.files.dropToPaste")} align="top" />
+      <DropOverlay label={reason ?? t("desktop.files.dropToPaste")} align="top" disabled={!!reason} />
       {!reason && marker && (
         <div className="absolute z-30 pointer-events-none" style={{ left: marker.left, top: marker.top }}>
           <div className="-translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_25%,transparent)]" />
