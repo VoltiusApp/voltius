@@ -28,6 +28,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "connection_ids",
     "folder_id",
     "vault_id",
+    "sort_key",
 ];
 
 vault_object_commands!(
@@ -75,6 +76,7 @@ fn build_pf_rule(
         updated_at: now.to_string(),
         deleted_at: None,
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -184,6 +186,7 @@ mod tests {
             "name",
             "remote_host",
             "remote_port",
+            "sort_key",
             "target_host",
             "tunnel_type",
             "vault_id",

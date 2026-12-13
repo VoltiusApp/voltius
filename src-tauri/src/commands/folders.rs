@@ -23,6 +23,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "vault_id",
     "color",
     "icon",
+    "sort_key",
 ];
 
 // `folder_save` authorized the vault before loading; the macro loads first. Both
@@ -54,6 +55,7 @@ fn build_folder(id: String, data: FolderFormData, now: &str, created_at: Option<
         updated_at: now.to_string(),
         deleted_at: None,
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -199,6 +201,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,
             clocks: std::collections::HashMap::new(),
+            sort_key: None,
         }
     }
 
@@ -227,6 +230,7 @@ mod tests {
                 "name",
                 "object_type",
                 "parent_folder_id",
+                "sort_key",
                 "vault_id"
             ]
         );

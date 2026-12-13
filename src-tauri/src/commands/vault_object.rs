@@ -26,6 +26,7 @@ pub trait VaultObject {
     fn deleted_at(&self) -> &Option<String>;
     fn updated_at(&self) -> &str;
     fn clocks_mut(&mut self) -> &mut HashMap<String, String>;
+    fn sort_key_mut(&mut self) -> &mut Option<String>;
     fn set_deleted_at(&mut self, at: Option<String>);
     fn set_updated_at(&mut self, at: String);
 }
@@ -55,6 +56,9 @@ macro_rules! impl_vault_object {
             }
             fn clocks_mut(&mut self) -> &mut std::collections::HashMap<String, String> {
                 &mut self.clocks
+            }
+            fn sort_key_mut(&mut self) -> &mut Option<String> {
+                &mut self.sort_key
             }
             fn set_deleted_at(&mut self, at: Option<String>) {
                 self.deleted_at = at;
@@ -247,15 +251,15 @@ pub fn cascade_tombstone<T: VaultObject>(
     touched
 }
 
-/// Refiles the named objects into `folder_id`, after checking every vault they
-/// sit in. Stamps `folder_id` and refreshes `updated_at` but deliberately does
-/// not revive a tombstoned row, which is why this is not an update.
-pub fn refile_into_folder<T: VaultObject>(
+/// Applies `apply` to the named objects after checking every vault they sit in,
+/// stamping `field` and refreshing `updated_at`. Deliberately does not revive a
+/// tombstoned row, which is why this is not an update.
+pub fn stamp_named<T: VaultObject>(
     items: &mut [T],
     ids: &[String],
-    folder_id: &Option<String>,
+    field: &str,
     now: &str,
-    folder_of: impl Fn(&mut T) -> &mut Option<String>,
+    apply: impl Fn(&mut T, &str),
 ) -> Result<(), crate::error::AppError> {
     let named = |item: &T| ids.iter().any(|id| id == item.id());
     let vaults: Vec<String> = vaults_of(items, named).into_iter().collect();
@@ -264,13 +268,25 @@ pub fn refile_into_folder<T: VaultObject>(
         if !ids.iter().any(|id| id == item.id()) {
             continue;
         }
-        *folder_of(item) = folder_id.clone();
-        item.clocks_mut()
-            .insert("folder_id".to_string(), now.to_string());
+        apply(item, field);
+        item.clocks_mut().insert(field.to_string(), now.to_string());
         let stamp = max_clock(item.clocks_mut(), now);
         item.set_updated_at(stamp);
     }
     Ok(())
+}
+
+/// Refiles the named objects into `folder_id`.
+pub fn refile_into_folder<T: VaultObject>(
+    items: &mut [T],
+    ids: &[String],
+    folder_id: &Option<String>,
+    now: &str,
+    folder_of: impl Fn(&mut T) -> &mut Option<String>,
+) -> Result<(), crate::error::AppError> {
+    stamp_named(items, ids, "folder_id", now, |item, _| {
+        *folder_of(item) = folder_id.clone();
+    })
 }
 
 // ── The four command bodies every module spells identically ──────────────────
@@ -451,6 +467,7 @@ mod tests {
         updated_at: String,
         deleted_at: Option<String>,
         clocks: HashMap<String, String>,
+        sort_key: Option<String>,
     }
     impl_vault_object!(Thing, "Thing");
 
@@ -462,6 +479,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,
             clocks: HashMap::new(),
+            sort_key: None,
         }
     }
 
@@ -581,6 +599,29 @@ mod tests {
         let mut item = thing("a");
         finish_update(&mut item, "2026-03-01T00:00:00Z");
         assert_eq!(item.updated_at, "2026-03-01T00:00:00Z");
+    }
+
+    #[test]
+    fn stamp_named_sets_stamps_and_bumps_updated_at() {
+        let mut items = vec![thing("a"), thing("b"), thing("c")];
+        let ids = vec!["a".to_string(), "c".to_string()];
+        stamp_named(
+            &mut items,
+            &ids,
+            "sort_key",
+            "2026-03-01T00:00:00Z",
+            |item, _| *item.sort_key_mut() = Some("k".into()),
+        )
+        .unwrap();
+        for i in [0, 2] {
+            assert_eq!(items[i].sort_key.as_deref(), Some("k"));
+            assert_eq!(
+                items[i].clocks.get("sort_key").unwrap(),
+                "2026-03-01T00:00:00Z"
+            );
+            assert_eq!(items[i].updated_at, "2026-03-01T00:00:00Z");
+        }
+        assert_eq!(items[1], thing("b"));
     }
 
     #[test]

@@ -41,6 +41,7 @@ pub mod remmina;
 pub mod securecrt;
 pub mod sftp;
 pub mod snippets;
+pub mod sort_keys;
 pub mod ssh;
 pub mod sync;
 pub mod sysinfo;

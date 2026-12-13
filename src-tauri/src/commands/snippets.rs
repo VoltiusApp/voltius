@@ -32,9 +32,17 @@ const CLOCK_FIELDS: &[&str] = &[
     "only_for_connection_tags",
     "only_for_distros",
     "vault_id",
+    "sort_key",
 ];
 
-const FOLDER_CLOCK_FIELDS: &[&str] = &["name", "parent_id", "color", "icon", "vault_id"];
+const FOLDER_CLOCK_FIELDS: &[&str] = &[
+    "name",
+    "parent_id",
+    "color",
+    "icon",
+    "vault_id",
+    "sort_key",
+];
 
 vault_object_commands!(
     Snippet,
@@ -73,6 +81,7 @@ fn build_snippet(
         deleted_at: None,
         vault_id: requested_vault(&data.vault_id)[0].clone(),
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -141,6 +150,7 @@ fn build_snippet_folder(
         deleted_at: None,
         vault_id: requested_vault(&data.vault_id)[0].clone(),
         clocks: initial_clocks(FOLDER_CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -254,6 +264,7 @@ mod tests {
                 "name",
                 "only_for_connection_tags",
                 "only_for_distros",
+                "sort_key",
                 "steps",
                 "tags",
                 "vault_id",
@@ -294,7 +305,10 @@ mod tests {
         );
         let mut fields: Vec<&str> = built.clocks.keys().map(String::as_str).collect();
         fields.sort();
-        assert_eq!(fields, ["color", "icon", "name", "parent_id", "vault_id"]);
+        assert_eq!(
+            fields,
+            ["color", "icon", "name", "parent_id", "sort_key", "vault_id"]
+        );
         assert_eq!(built.vault_id, "personal");
         assert_eq!(built.created_at, "2026-01-01T00:00:00Z");
         assert_eq!(built.deleted_at, None);
@@ -326,6 +340,7 @@ mod tests {
             deleted_at: None,
             vault_id: "personal".to_string(),
             clocks: std::collections::HashMap::new(),
+            sort_key: None,
         }
     }
 
