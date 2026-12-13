@@ -209,7 +209,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Nejnovější první",
-      "oldest": "Nejstarší první"
+      "oldest": "Nejstarší první",
+      "custom": "Vlastní"
     },
     "tagFilter": {
       "filterByTag": "Filtrovat podle štítku",

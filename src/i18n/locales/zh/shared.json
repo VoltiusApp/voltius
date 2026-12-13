@@ -203,7 +203,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "最新优先",
-      "oldest": "最早优先"
+      "oldest": "最早优先",
+      "custom": "自定义"
     },
     "tagFilter": {
       "filterByTag": "按标签筛选",

@@ -25,10 +25,6 @@
       "filterPlaceholder": "スニペットを絞り込み...",
       "gridLabel": "グリッド",
       "listLabel": "リスト",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "新しい順",
-      "sortOldest": "古い順",
       "newSnippet": "新規スニペット",
       "newSnippetOptions": "新規スニペットのオプション",
       "newFolder": "新規フォルダー"

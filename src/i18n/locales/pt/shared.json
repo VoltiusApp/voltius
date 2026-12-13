@@ -190,7 +190,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Mais recentes primeiro",
-      "oldest": "Mais antigos primeiro"
+      "oldest": "Mais antigos primeiro",
+      "custom": "Personalizada"
     },
     "tagFilter": {
       "filterByTag": "Filtrar por tag",

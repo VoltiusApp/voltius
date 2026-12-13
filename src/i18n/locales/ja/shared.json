@@ -203,7 +203,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "新しい順",
-      "oldest": "古い順"
+      "oldest": "古い順",
+      "custom": "カスタム"
     },
     "tagFilter": {
       "filterByTag": "タグで絞り込み",

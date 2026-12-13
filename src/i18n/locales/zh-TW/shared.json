@@ -200,7 +200,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "由新到舊",
-      "oldest": "由舊到新"
+      "oldest": "由舊到新",
+      "custom": "自訂"
     },
     "tagFilter": {
       "filterByTag": "依標籤篩選",

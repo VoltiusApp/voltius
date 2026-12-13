@@ -88,10 +88,6 @@
       "filterPlaceholder": "Filtrer les snippets...",
       "gridLabel": "Grille",
       "listLabel": "Liste",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Plus récents",
-      "sortOldest": "Plus anciens",
       "newSnippet": "Nouveau snippet",
       "newSnippetOptions": "Options du nouveau snippet",
       "newFolder": "Nouveau dossier"

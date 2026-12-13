@@ -58,7 +58,6 @@ import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
-import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
@@ -276,7 +275,8 @@ export function SnippetsPage() {
   const [search, setSearch] = useState("");
   const [communitySearch, setCommunitySearch] = useState("");
   const [sharing, setSharing] = useState<{ snippets: Snippet[]; packName?: string } | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("name-asc");
+  const sortMode = useUIStore((s) => s.snippetsSortMode);
+  const setSortMode = useUIStore((s) => s.setSnippetsSortMode);
   const [showAllRecent, setShowAllRecent] = useState(false);
 
   // Editing state

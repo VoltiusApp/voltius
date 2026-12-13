@@ -209,7 +209,8 @@
       "nameAsc": "А → Я",
       "nameDesc": "Я → А",
       "newest": "Сначала новые",
-      "oldest": "Сначала старые"
+      "oldest": "Сначала старые",
+      "custom": "Свой порядок"
     },
     "tagFilter": {
       "filterByTag": "Фильтр по тегу",

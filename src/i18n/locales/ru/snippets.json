@@ -92,10 +92,6 @@
       "filterPlaceholder": "Фильтр сниппетов...",
       "gridLabel": "Сетка",
       "listLabel": "Список",
-      "sortNameAsc": "А → Я",
-      "sortNameDesc": "Я → А",
-      "sortNewest": "Сначала новые",
-      "sortOldest": "Сначала старые",
       "newSnippet": "Новый сниппет",
       "newSnippetOptions": "Параметры нового сниппета",
       "newFolder": "Новая папка"

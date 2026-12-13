@@ -16,6 +16,7 @@ interface UIPrefsData {
   keychainSortMode: SortMode;
   portForwardingLayoutMode: LayoutMode;
   portForwardingSortMode: SortMode;
+  snippetsSortMode: SortMode;
 }
 
 export const uiPreferencesHandler: UserDataHandler = {
@@ -32,6 +33,7 @@ export const uiPreferencesHandler: UserDataHandler = {
       keychainSortMode: s.keychainSortMode,
       portForwardingLayoutMode: s.portForwardingLayoutMode,
       portForwardingSortMode: s.portForwardingSortMode,
+      snippetsSortMode: s.snippetsSortMode,
     };
   },
 
@@ -45,6 +47,7 @@ export const uiPreferencesHandler: UserDataHandler = {
     if (d.keychainSortMode) s.setKeychainSortMode(d.keychainSortMode);
     if (d.portForwardingLayoutMode) s.setPortForwardingLayoutMode(d.portForwardingLayoutMode);
     if (d.portForwardingSortMode) s.setPortForwardingSortMode(d.portForwardingSortMode);
+    if (d.snippetsSortMode) s.setSnippetsSortMode(d.snippetsSortMode);
   },
 
   merge: lastWriteWins,

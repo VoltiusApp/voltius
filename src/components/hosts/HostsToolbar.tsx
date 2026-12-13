@@ -99,6 +99,7 @@ export function HomeToolbar({
             onLayoutModeChange={onLayoutModeChange}
             sortMode={sortMode}
             onSortModeChange={onSortModeChange}
+            customOrder
             availableTags={availableTags}
             tagCounts={tagCounts}
             tagFilter={tagFilter}
