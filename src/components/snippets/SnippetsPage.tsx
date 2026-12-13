@@ -19,6 +19,8 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
+import { notifyError } from "@/utils/notifyError";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -472,9 +474,22 @@ export function SnippetsPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: hasSearch,
+      layout: layoutMode,
+      lists: {
+        folders: { type: "snippet_folder", items: visibleFolders },
+        favorites: { type: "snippet", items: favorites },
+        snippets: { type: "snippet", items: mainSnippets },
+      },
+      can,
+      onError: notifyError,
+    }),
     ...folderDragHandlers({
       moveItems: (ids, folderId) => moveSnippetsToFolder(ids, folderId),
       moveFolders: async (folderDragIds, targetParentId) => {
@@ -873,7 +888,7 @@ export function SnippetsPage() {
               {favorites.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.pinned")} count={favorites.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>{favorites.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("favorites")}>{favorites.map(renderCard)}</div>
                 </div>
               )}
 
@@ -881,7 +896,7 @@ export function SnippetsPage() {
               {visibleFolders.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.folders")} count={visibleFolders.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("folders")}>
                     {visibleFolders.map((folder) => (
                       <FolderCard
                         key={folder.id}
@@ -933,7 +948,7 @@ export function SnippetsPage() {
                       count={mainSnippets.length}
                     />
                   )}
-                  <div {...cardGridProps(layoutMode, "card")}>{mainSnippets.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("snippets")}>{mainSnippets.map(renderCard)}</div>
                 </div>
               ) : !hasSearch && activeFolderId ? (
                 <FolderEmptyState actions={canCreate ? [{ label: t("snippets.page.addSnippet"), onClick: () => openSnippet("new") }] : []} />

@@ -128,6 +128,7 @@ vi.mock("@/hooks/useDragToFolder", () => ({
     handleFolderDragStart: vi.fn(),
     folderDropProps: () => ({}),
     ejectDropProps: () => ({}),
+    reorderListProps: () => ({}),
   }),
 }));
 vi.mock("@/hooks/useSyncedFormKey", () => ({ useSyncedFormKey: () => 0 }));
@@ -201,6 +202,8 @@ vi.mock("@/stores/uiStore", () => ({
     setOmniOpen: vi.fn(),
     snippetsLayoutMode: "list",
     setSnippetsLayoutMode: vi.fn(),
+    snippetsSortMode: "name-asc",
+    setSnippetsSortMode: vi.fn(),
     snippetsPendingAction: null,
     setSnippetsPendingAction: vi.fn(),
     openImportExport: vi.fn(),

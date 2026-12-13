@@ -286,6 +286,11 @@
       "objectLine": "Per-object permissions need Business.",
       "removeOverrides": "Remove overrides"
     },
-    "availableWith": "Available with {{plan}}"
+    "availableWith": "Available with {{plan}}",
+    "reorder": {
+      "clearSearch": "Clear the search to reorder",
+      "readOnly": "Only members who can edit these items can change their order",
+      "unpin": "Unpin to change the order"
+    }
   }
 }

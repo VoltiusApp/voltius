@@ -286,6 +286,11 @@
       "objectLine": "Nesne bazlı izinler Business planını gerektirir.",
       "removeOverrides": "Geçersiz kılmaları kaldır"
     },
-    "availableWith": "{{plan}} ile kullanılabilir"
+    "availableWith": "{{plan}} ile kullanılabilir",
+    "reorder": {
+      "clearSearch": "Sıralamak için aramayı temizleyin",
+      "readOnly": "Bu öğelerin sırasını yalnızca onları düzenleyebilen üyeler değiştirebilir",
+      "unpin": "Sırayı değiştirmek için sabitlemeyi kaldırın"
+    }
   }
 }

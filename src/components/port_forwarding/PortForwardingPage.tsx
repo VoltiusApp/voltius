@@ -13,6 +13,8 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
+import { notifyError } from "@/utils/notifyError";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -303,9 +305,18 @@ export function PortForwardingPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!q,
+      layout: layoutMode,
+      lists: { folders: { type: "folder", items: visibleFolders }, rules: { type: "port_forwarding_rule", items: filtered } },
+      can,
+      onError: notifyError,
+    }),
     ...folderDragHandlers({
       moveItems: async (ids, folderId) => {
         for (const id of ids) await moveRuleFolder(id, folderId);
@@ -469,6 +480,7 @@ export function PortForwardingPage() {
                 />
                 <div
                   {...cardGridProps(layoutMode, "card")}
+                  {...reorderListProps("folders")}
                 >
                   {visibleFolders.map((folder) => {
                     const folderCanEdit = can("EDIT_FOLDERS", folder.vault_id ?? "personal", folder.id);
@@ -536,7 +548,7 @@ export function PortForwardingPage() {
                     {runningRuleCount.error > 0 && <StatusPill tone="error">{t("portForwarding.page.errorCount", { count: runningRuleCount.error })}</StatusPill>}
                   </>}
                 />
-                <div {...cardGridProps(layoutMode, "wide")}>
+                <div {...cardGridProps(layoutMode, "wide")} {...reorderListProps("rules")}>
                   {filtered.map((rule) => {
                     const { status, isActive, statusLabel, isBusy, webUrl } = statusFor(rule);
                     return (

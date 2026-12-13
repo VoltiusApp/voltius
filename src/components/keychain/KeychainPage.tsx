@@ -22,6 +22,7 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -239,9 +240,22 @@ export default function KeychainPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!q || tagFilter.length > 0,
+      layout: layoutMode,
+      lists: {
+        folders: { type: "folder", items: visibleFolders },
+        keys: { type: "key", items: filteredKeys },
+        identities: { type: "identity", items: filteredIdentities },
+      },
+      can,
+      onError: setError,
+    }),
     ...folderDragHandlers({
       moveItems: dropHandler,
       moveFolders: async (folderDragIds, targetParentId) => {
@@ -680,6 +694,7 @@ export default function KeychainPage() {
                 />
                 <div
                   {...cardGridProps(layoutMode, "card")}
+                  {...reorderListProps("folders")}
                 >
                   {visibleFolders.map((folder) => (
                     <FolderCard
@@ -723,7 +738,7 @@ export default function KeychainPage() {
             )}
 
             {(pinnedKeys.length > 0 || pinnedIdentities.length > 0) && (
-              <div className="mb-4">
+              <div className="mb-4" {...reorderListProps("pinned", t("shared.reorder.unpin"))}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("keychain.page.pinned")}</p>
                 {pinnedKeys.length > 0 && (
                   <KeySection
@@ -777,7 +792,7 @@ export default function KeychainPage() {
               ]} />
             )}
 
-            {showKeys && <KeySection
+            {showKeys && <div {...reorderListProps("keys")}><KeySection
               keys={filteredKeys}
               showDraft={showKeyForm && !editingKey}
               editingId={editingKey?.id ?? null}
@@ -795,9 +810,9 @@ export default function KeychainPage() {
               vaultOptions={vaultOptions}
               onMoveToVault={handleMoveToVault}
               onCopyToVault={handleCopyToVault}
-            />}
+            /></div>}
 
-            {showIdentities && <IdentitySection
+            {showIdentities && <div {...reorderListProps("identities")}><IdentitySection
               identities={filteredIdentities}
               keys={keys}
               layoutMode={layoutMode}
@@ -815,7 +830,7 @@ export default function KeychainPage() {
               vaultOptions={vaultOptions}
               onMoveToVault={handleMoveToVault}
               onCopyToVault={handleCopyToVault}
-            />}
+            /></div>}
           </div>
         </DragSelectSurface>
 

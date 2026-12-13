@@ -280,6 +280,11 @@
       "objectLine": "個別項目權限需要 Business 方案。",
       "removeOverrides": "移除覆寫"
     },
-    "availableWith": "適用方案：{{plan}}"
+    "availableWith": "適用方案：{{plan}}",
+    "reorder": {
+      "clearSearch": "清除搜尋後才能調整順序",
+      "readOnly": "只有可以編輯這些項目的成員才能變更其順序",
+      "unpin": "取消釘選後才能調整順序"
+    }
   }
 }

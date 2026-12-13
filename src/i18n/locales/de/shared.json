@@ -286,6 +286,11 @@
       "objectLine": "Berechtigungen pro Objekt erfordern Business.",
       "removeOverrides": "Überschreibungen entfernen"
     },
-    "availableWith": "Verfügbar mit {{plan}}"
+    "availableWith": "Verfügbar mit {{plan}}",
+    "reorder": {
+      "clearSearch": "Suche leeren, um die Reihenfolge zu ändern",
+      "readOnly": "Nur Mitglieder, die diese Einträge bearbeiten dürfen, können ihre Reihenfolge ändern",
+      "unpin": "Anheften aufheben, um die Reihenfolge zu ändern"
+    }
   }
 }
