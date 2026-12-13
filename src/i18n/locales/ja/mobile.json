@@ -27,6 +27,7 @@
       "panelsAriaLabel": "パネル"
     },
     "keysDrawer": {
+      "editKeys": "キーを編集",
       "toggleAriaLabel": "その他のキー",
       "tabs": {
         "nav": "移動",
@@ -54,6 +55,18 @@
         "switchWindow": "ウィンドウ切替",
         "closeWindow": "ウィンドウを閉じる",
         "screenshot": "スクリーンショット"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "キーを追加",
+      "altTitle": "{{key}} の上スワイプ",
+      "noAlt": "上スワイプなし",
+      "taken": "グレーのキーはすでに行にあります。",
+      "groups": {
+        "keys": "キー",
+        "symbols": "記号",
+        "fn": "Fn",
+        "chords": "ショートカット"
       }
     },
     "panelItems": {

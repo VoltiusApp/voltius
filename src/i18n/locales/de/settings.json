@@ -58,6 +58,19 @@
         "color": "Farbe",
         "wordsPlaceholder": "Wort hinzufügen…",
         "removeWord": "{{word}} entfernen"
+      },
+      "extraKeys": {
+        "title": "Zusatztasten",
+        "edit": "Zusatztasten bearbeiten",
+        "reset": "Zurücksetzen",
+        "preview": "Vorschau",
+        "alwaysFirst": "Immer zuerst",
+        "swipeUp": "Nach oben wischen: {{key}}",
+        "swipeUpNone": "keine",
+        "remove": "{{key}} entfernen",
+        "addKey": "Taste hinzufügen",
+        "hint": "Ab etwa 8 Tasten scrollt die Leiste seitlich.",
+        "dragToReorder": "Zum Sortieren ziehen"
       }
     },
     "appearance": {

@@ -90,6 +90,11 @@ function useTerminalKeys(): KeysTarget {
   };
 }
 
+export function PaletteKeyFace({ id }: { id: KeyId }) {
+  const p = PALETTE[id];
+  return p.kind === "key" && p.icon ? <Icon icon={p.icon} width={16} /> : <>{p.label}</>;
+}
+
 export function pressDrawerKey(target: KeysTarget, k: DrawerKey) {
   if (k.kind === "key") target.press(k.key);
   else target.send(k);

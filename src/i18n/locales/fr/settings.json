@@ -58,6 +58,19 @@
         "color": "Couleur",
         "wordsPlaceholder": "Ajouter un mot…",
         "removeWord": "Retirer {{word}}"
+      },
+      "extraKeys": {
+        "title": "Touches supplémentaires",
+        "edit": "Modifier les touches supplémentaires",
+        "reset": "Réinitialiser",
+        "preview": "Aperçu",
+        "alwaysFirst": "Toujours en premier",
+        "swipeUp": "Glisser vers le haut : {{key}}",
+        "swipeUpNone": "aucune",
+        "remove": "Retirer {{key}}",
+        "addKey": "Ajouter une touche",
+        "hint": "Au-delà d'environ 8 touches, la rangée défile horizontalement.",
+        "dragToReorder": "Faire glisser pour réordonner"
       }
     },
     "appearance": {

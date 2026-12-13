@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Painéis"
     },
     "keysDrawer": {
+      "editKeys": "Editar teclas",
       "toggleAriaLabel": "Mais teclas",
       "tabs": {
         "nav": "Nav",
@@ -54,6 +55,18 @@
         "switchWindow": "trocar janela",
         "closeWindow": "fechar janela",
         "screenshot": "captura de tela"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Adicionar uma tecla",
+      "altTitle": "Deslizar para cima em {{key}}",
+      "noAlt": "Sem tecla ao deslizar",
+      "taken": "As teclas a cinzento já estão na linha.",
+      "groups": {
+        "keys": "Teclas",
+        "symbols": "Símbolos",
+        "fn": "Fn",
+        "chords": "Atalhos"
       }
     },
     "panelItems": {

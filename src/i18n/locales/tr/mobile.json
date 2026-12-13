@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Paneller"
     },
     "keysDrawer": {
+      "editKeys": "Tuşları düzenle",
       "toggleAriaLabel": "Daha fazla tuş",
       "tabs": {
         "nav": "Gezinme",
@@ -54,6 +55,18 @@
         "switchWindow": "pencere değiştir",
         "closeWindow": "pencereyi kapat",
         "screenshot": "ekran görüntüsü"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Tuş ekle",
+      "altTitle": "{{key}} üzerinde yukarı kaydır",
+      "noAlt": "Kaydırma tuşu yok",
+      "taken": "Gri tuşlar zaten satırda.",
+      "groups": {
+        "keys": "Tuşlar",
+        "symbols": "Semboller",
+        "fn": "Fn",
+        "chords": "Kısayollar"
       }
     },
     "panelItems": {

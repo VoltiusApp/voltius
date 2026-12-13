@@ -27,6 +27,7 @@
       "panelsAriaLabel": "Panels"
     },
     "keysDrawer": {
+      "editKeys": "Edit keys",
       "toggleAriaLabel": "More keys",
       "tabs": {
         "nav": "Nav",
@@ -54,6 +55,18 @@
         "switchWindow": "switch window",
         "closeWindow": "close window",
         "screenshot": "screenshot"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Add a key",
+      "altTitle": "Swipe up on {{key}}",
+      "noAlt": "No swipe-up key",
+      "taken": "Greyed keys are already in the row.",
+      "groups": {
+        "keys": "Keys",
+        "symbols": "Symbols",
+        "fn": "Fn",
+        "chords": "Chords"
       }
     },
     "panelItems": {

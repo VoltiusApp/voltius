@@ -58,6 +58,19 @@
         "color": "色",
         "wordsPlaceholder": "単語を追加…",
         "removeWord": "{{word}} を削除"
+      },
+      "extraKeys": {
+        "title": "追加キー",
+        "edit": "追加キーを編集",
+        "reset": "リセット",
+        "preview": "プレビュー",
+        "alwaysFirst": "常に先頭",
+        "swipeUp": "上スワイプ: {{key}}",
+        "swipeUpNone": "なし",
+        "remove": "{{key}} を削除",
+        "addKey": "キーを追加",
+        "hint": "キーが約8個を超えると、行は横にスクロールします。",
+        "dragToReorder": "ドラッグして並べ替え"
       }
     },
     "appearance": {
