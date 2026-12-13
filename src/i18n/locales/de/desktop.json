@@ -21,6 +21,7 @@
       "unencrypted": "Diese Verbindung ist nicht verschlüsselt: Jeder im Netzwerk kann den Bildschirm und deine Tastatureingaben sehen und das Passwort angreifen. Erreiche den Host über einen Jump-Host, um sie per SSH zu tunneln."
     },
     "closed": "Der Remote-Desktop hat die Verbindung geschlossen.",
+    "clipboardTooLarge": "Text in der Zwischenablage ist zu groß zum Kopieren ({{size}} MB).",
     "disconnected": "Getrennt.",
     "viewOnlyKeys": "„Nur ansehen“ ist an: Schalte es in der Werkzeugleiste aus, um Tasten zu senden."
   }

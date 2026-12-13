@@ -21,6 +21,7 @@
       "unencrypted": "Esta conexão não é criptografada: qualquer pessoa na rede pode ver a tela e suas teclas digitadas e atacar a senha. Acesse o host por um jump host para tunelar via SSH."
     },
     "closed": "A área de trabalho remota encerrou a conexão.",
+    "clipboardTooLarge": "Texto da área de transferência grande demais para copiar ({{size}} MB).",
     "disconnected": "Desconectado.",
     "viewOnlyKeys": "O modo “Somente visualização” está ativo: desative-o na barra de ferramentas para enviar teclas."
   }

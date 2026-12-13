@@ -21,6 +21,7 @@
       "unencrypted": "Toto spojení není šifrované: kdokoli v síti vidí obrazovku a vaše stisky kláves a může útočit na heslo. Připojte se k hostu přes jump host, aby šel provoz tunelem SSH."
     },
     "closed": "Vzdálená plocha ukončila spojení.",
+    "clipboardTooLarge": "Text ve schránce je příliš velký na zkopírování ({{size}} MB).",
     "disconnected": "Odpojeno.",
     "viewOnlyKeys": "Režim „Pouze zobrazení“ je zapnutý: pro odesílání kláves ho vypněte na panelu nástrojů."
   }
