@@ -4,12 +4,13 @@ import { isAlive, type TimestampedEntity } from "@/services/crdt";
 import { mergeBlobPayload, parseEntities, type BlobPayload } from "@/services/sync";
 import { useHistoryStore } from "@/stores/historyStore";
 import { diffVaultStates } from "./diff";
-import { applyRestore, restoreAll, restoreItems } from "./restore";
+import { applyRestore, RestoreNotPushedError, restoreAll, restoreItems } from "./restore";
 
 const h = vi.hoisted(() => ({
   invoke: vi.fn(),
   push: vi.fn(),
-  syncNow: vi.fn(),
+  scheduleSync: vi.fn(),
+  syncInBackground: vi.fn(),
   reload: vi.fn(),
   calls: [] as string[],
 }));
@@ -17,7 +18,8 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/sync", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/sync")>()),
   push: h.push,
-  syncNow: h.syncNow,
+  scheduleSync: h.scheduleSync,
+  syncInBackground: h.syncInBackground,
   reloadAllStores: h.reload,
 }));
 
@@ -134,7 +136,8 @@ describe("applyRestore", () => {
     h.push.mockReset().mockImplementation(async (o?: { snapshotBefore?: boolean }) => {
       h.calls.push(o?.snapshotBefore ? "push:snapshot" : "push");
     });
-    h.syncNow.mockReset().mockImplementation(async (force?: boolean) => { h.calls.push(`syncNow:${force}`); });
+    h.scheduleSync.mockReset().mockImplementation(() => { h.calls.push("scheduleSync"); });
+    h.syncInBackground.mockReset().mockImplementation(async (force?: boolean) => { h.calls.push(`syncInBackground:${force}`); });
     h.reload.mockReset().mockImplementation(async () => { h.calls.push("reload"); });
   });
 
@@ -156,12 +159,21 @@ describe("applyRestore", () => {
     expect(isAlive(find(local, "a")!)).toBe(true);
   });
 
+  it("apply_whole_reports_a_failed_snapshot_push_as_not_pushed", async () => {
+    h.push.mockImplementationOnce(async () => {}).mockRejectedValueOnce(new Error("offline"));
+    const run = applyRestore(restored(), { whole: true, label: "Restore" });
+    await expect(run).rejects.toBeInstanceOf(RestoreNotPushedError);
+    expect(isAlive(find(local, "a")!)).toBe(true);
+    expect(h.calls).toContain("syncInBackground:true");
+  });
+
   it("apply_item_records_an_undoable_history_entry", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await applyRestore(restored(), { whole: false, label: "Recover a" });
     expect(isAlive(find(local, "a")!)).toBe(true);
     expect(local.secrets["password:a"]).toBe("pw");
-    expect(h.calls).toContain("syncNow:true");
+    expect(h.calls).toContain("scheduleSync");
+    expect(h.syncInBackground).not.toHaveBeenCalled();
     expect(h.push).not.toHaveBeenCalled();
     expect(useHistoryStore.getState().past.map((e) => e.label)).toEqual(["Recover a"]);
 

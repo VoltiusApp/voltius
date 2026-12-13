@@ -7,8 +7,10 @@ import {
   push,
   readLocalState,
   reloadAllStores,
+  runExclusiveSync,
+  scheduleSync,
   serialMerge,
-  syncNow,
+  syncInBackground,
   type BlobPayload,
 } from "@/services/sync";
 import { secretObjectId } from "@/services/syncExclusion";
@@ -101,15 +103,30 @@ function touchedItems(before: BlobPayload, after: BlobPayload): Item[] {
   return items;
 }
 
-function propagate(): void {
-  syncNow(true).catch(logFailure("push after a vault history restore"));
+/** The restore is applied on this device; the push carrying it (and its undo point) is retried by sync. */
+export class RestoreNotPushedError extends Error {
+  constructor(readonly reason: unknown) {
+    super("Vault restored on this device but not yet sent to your other devices");
+    this.name = "RestoreNotPushedError";
+  }
 }
 
 export async function applyRestore(next: BlobPayload, opts: { whole: boolean; label: string }): Promise<void> {
   if (opts.whole) {
-    await push();
-    await mergeIntoLocal(next);
-    await push({ snapshotBefore: true });
+    const failure = await runExclusiveSync(async () => {
+      await push();
+      await mergeIntoLocal(next);
+      try {
+        await push({ snapshotBefore: true });
+        return null;
+      } catch (e) {
+        return { e };
+      }
+    });
+    if (failure) {
+      syncInBackground(true).catch(logFailure("push after a vault history restore"));
+      throw new RestoreNotPushedError(failure.e);
+    }
     return;
   }
   const { before, after } = await mergeIntoLocal(next);
@@ -117,8 +134,8 @@ export async function applyRestore(next: BlobPayload, opts: { whole: boolean; la
   // Re-stamped rather than re-imported: other devices already hold the restore's newer clocks.
   const rewriteTo = (source: BlobPayload) => async () => {
     await mergeIntoLocal(writeBack(source, await readLocalState(), items, new Date().toISOString()));
-    propagate();
+    scheduleSync();
   };
   useHistoryStore.getState().push({ label: opts.label, undo: rewriteTo(before), redo: rewriteTo(after) });
-  propagate();
+  scheduleSync();
 }

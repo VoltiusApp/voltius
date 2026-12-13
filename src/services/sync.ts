@@ -102,6 +102,9 @@ let _pushOwed = false;
 let _loginSyncOwed = false;
 // Asked for while a sync ran; runs once that sync succeeds. A failed sync is retried instead.
 let _syncOwed = false;
+/** A `snapshot_before` push that failed: the next push carries the marker. */
+let _snapshotBeforeOwed = false;
+const syncIdle = createListeners<[]>();
 let _retryTimer: ReturnType<typeof setTimeout> | null = null;
 let _failedSyncs = 0;
 const _listeners = new Set<() => void>();
@@ -509,11 +512,13 @@ export async function exportLocalBlob({ lanGroup = false }: { lanGroup?: boolean
 
 /** Export local data and upload to server. */
 export async function push({ signal, snapshotBefore }: { signal?: AbortSignal; snapshotBefore?: boolean } = {}): Promise<void> {
+  _snapshotBeforeOwed ||= !!snapshotBefore;
   assertNotHalted();
   const [serverUrl, deviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) throw new Error(i18n.t("common.error.notConnectedToServer"));
 
   const blob = await exportLocalBlob();
+  const snapshot = _snapshotBeforeOwed;
 
   const res = await fetchWithAuth(`${serverUrl}/v1/sync/blob`, {
     method: "PUT",
@@ -522,13 +527,14 @@ export async function push({ signal, snapshotBefore }: { signal?: AbortSignal; s
       device_id: deviceId,
       blob: bytesToBase64(blob),
       metadata: { device_id: deviceId, synced_at: new Date().toISOString() },
-      ...(snapshotBefore ? { snapshot_before: true } : {}),
+      ...(snapshot ? { snapshot_before: true } : {}),
     }),
     signal,
   });
 
   if (!res.ok) throw new Error(i18n.t("common.error.serverError", { status: res.status }));
 
+  if (snapshot) _snapshotBeforeOwed = false;
   _blobSizeBytes = blob.length;
 }
 
@@ -889,12 +895,28 @@ export async function syncNow(forcePush = false): Promise<void> {
   } finally {
     const wait = holdUntil - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    _syncInFlight = false;
-    const owed = _syncOwed && succeeded;
-    _syncOwed = false;
     _failedSyncs = succeeded ? 0 : _failedSyncs + 1;
-    if (owed) syncInBackground().catch(logFailure("sync asked for during the previous one"));
+    releaseSync(succeeded);
     if (!succeeded) scheduleSyncRetry();
+  }
+}
+
+function releaseSync(runOwed: boolean): void {
+  _syncInFlight = false;
+  const owed = _syncOwed && runOwed;
+  _syncOwed = false;
+  syncIdle.emit();
+  if (owed) syncInBackground().catch(logFailure("sync asked for during the previous one"));
+}
+
+/** Runs `fn` as a sync of its own: syncs asked for meanwhile wait, then run once it ends. */
+export async function runExclusiveSync<T>(fn: () => Promise<T>): Promise<T> {
+  while (_syncInFlight) await new Promise<void>((resolve) => { const off = syncIdle.subscribe(() => { off(); resolve(); }); });
+  _syncInFlight = true;
+  try {
+    return await fn();
+  } finally {
+    releaseSync(true);
   }
 }
 
@@ -1179,6 +1201,7 @@ export function haltSync(): void {
   remoteSources.clear();
   forgetTeamDataSeen();
   _syncOwed = false;
+  _snapshotBeforeOwed = false;
   stopRealtimeSync();
   if (_syncTimer) clearTimeout(_syncTimer);
   _syncTimer = null;

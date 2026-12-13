@@ -38,6 +38,27 @@ beforeEach(async () => {
     return cmd.endsWith("_list") ? [] : null;
   });
   h.appFetch.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const { useSubscriptionStore } = await import("@/stores/subscriptionStore");
+  useSubscriptionStore.setState({ isPro: true });
+});
+
+test("push_owes_a_failed_snapshot_before_to_the_next_push", async () => {
+  h.appFetch.mockImplementationOnce(async () => ({ ok: false, status: 503, json: async () => ({}) }));
+  await expect(sync.push({ snapshotBefore: true })).rejects.toThrow();
+  await sync.push();
+  await sync.push();
+  expect(putBodies().map((b) => b.snapshot_before === true)).toEqual([true, true, false]);
+});
+
+test("a_sync_asked_for_during_an_exclusive_run_pushes_after_it", async () => {
+  await sync.runExclusiveSync(async () => {
+    await sync.push();
+    void sync.syncNow(true);
+    await new Promise((r) => setTimeout(r, 20));
+    await sync.push({ snapshotBefore: true });
+  });
+  await vi.waitFor(() => expect(putBodies()).toHaveLength(3), { timeout: 3000 });
+  expect(putBodies().map((b) => b.snapshot_before === true)).toEqual([false, true, false]);
 });
 
 test("push_sends_snapshot_before_only_when_asked", async () => {
