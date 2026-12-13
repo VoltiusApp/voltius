@@ -18,7 +18,7 @@ use voltius_desktop::rdp::{Image, Kerberos, Login, Rdp, Route};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
-    Protocol, Screen, Security, ServerEvent, Surface,
+    Protocol, RemoteFile, Screen, Security, ServerEvent, Surface,
 };
 
 use crate::connect_cancel::ConnectCancels;
@@ -143,10 +143,36 @@ pub enum DesktopEvent {
     Bell,
     ResizeSupported,
     ResizeRejected,
+    FileCopySupported,
+    #[serde(rename_all = "camelCase")]
+    RemoteFiles {
+        list_id: u64,
+        files: Vec<RemoteFileEntry>,
+    },
     Closed {
         reason: Option<String>,
         dropped: bool,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteFileEntry {
+    index: u32,
+    path: String,
+    size: Option<u64>,
+    is_dir: bool,
+}
+
+impl From<RemoteFile> for RemoteFileEntry {
+    fn from(file: RemoteFile) -> Self {
+        Self {
+            index: file.index,
+            path: file.path,
+            size: file.size,
+            is_dir: file.is_dir,
+        }
+    }
 }
 
 impl DesktopEvent {
@@ -181,6 +207,11 @@ impl From<ServerEvent> for DesktopEvent {
             ServerEvent::Bell => Self::Bell,
             ServerEvent::ResizeSupported => Self::ResizeSupported,
             ServerEvent::ResizeRejected => Self::ResizeRejected,
+            ServerEvent::FileCopySupported => Self::FileCopySupported,
+            ServerEvent::RemoteFiles { list_id, files } => Self::RemoteFiles {
+                list_id,
+                files: files.into_iter().map(Into::into).collect(),
+            },
         }
     }
 }
@@ -716,6 +747,26 @@ mod tests {
             (
                 DesktopEvent::ResizeRejected,
                 json!({ "kind": "resizeRejected" }),
+            ),
+            (
+                DesktopEvent::FileCopySupported,
+                json!({ "kind": "fileCopySupported" }),
+            ),
+            (
+                DesktopEvent::from(ServerEvent::RemoteFiles {
+                    list_id: 2,
+                    files: vec![RemoteFile {
+                        index: 1,
+                        path: "d/b".into(),
+                        size: None,
+                        is_dir: false,
+                    }],
+                }),
+                json!({
+                    "kind": "remoteFiles",
+                    "listId": 2,
+                    "files": [{ "index": 1, "path": "d/b", "size": null, "isDir": false }],
+                }),
             ),
             (
                 DesktopEvent::closed(Ok(())),

@@ -1,10 +1,11 @@
+use super::files::remote_files;
 use super::protocol;
 use crate::{clipboard_too_large, DesktopError, ServerEvent};
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
-    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
-    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
-    OwnedFormatDataResponse,
+    ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
+    FileContentsRequest, FileContentsResponse, FileDescriptor, FormatDataRequest,
+    FormatDataResponse, LockDataId, OwnedFormatDataResponse,
 };
 use ironrdp_cliprdr::Client;
 use ironrdp_cliprdr::{CliprdrClient, CliprdrSvcMessages};
@@ -18,6 +19,9 @@ enum Event {
     FormatsWanted,
     RemoteCopied,
     TextWanted(ClipboardFormatId),
+    FilesSupported,
+    RemoteFileFormat(ClipboardFormatId),
+    RemoteFileList(Vec<FileDescriptor>),
     Remote(ServerEvent),
 }
 
@@ -38,7 +42,11 @@ impl CliprdrBackend for Backend {
     }
 
     fn client_capabilities(&self) -> ClipboardGeneralCapabilityFlags {
-        ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
+        ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED
+            | ClipboardGeneralCapabilityFlags::FILECLIP_NO_FILE_PATHS
+            | ClipboardGeneralCapabilityFlags::CAN_LOCK_CLIPDATA
+            | ClipboardGeneralCapabilityFlags::HUGE_FILE_SUPPORT_ENABLED
+            | ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
     }
 
     fn on_ready(&mut self) {
@@ -49,11 +57,23 @@ impl CliprdrBackend for Backend {
         self.send(Event::FormatsWanted);
     }
 
-    fn on_process_negotiated_capabilities(&mut self, _: ClipboardGeneralCapabilityFlags) {}
+    fn on_process_negotiated_capabilities(&mut self, flags: ClipboardGeneralCapabilityFlags) {
+        if flags.contains(ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED) {
+            self.send(Event::FilesSupported);
+        }
+    }
 
     fn on_remote_copy(&mut self, formats: &[ClipboardFormat]) {
         if formats.iter().any(|format| format.id() == TEXT) {
             self.send(Event::RemoteCopied);
+        }
+        let file_list = formats.iter().find(|format| {
+            format
+                .name()
+                .is_some_and(|name| name.value() == ClipboardFormatName::FILE_LIST.value())
+        });
+        if let Some(format) = file_list {
+            self.send(Event::RemoteFileFormat(format.id()));
         }
     }
 
@@ -87,6 +107,10 @@ impl CliprdrBackend for Backend {
 
     fn on_file_contents_response(&mut self, _: FileContentsResponse<'_>) {}
 
+    fn on_remote_file_list(&mut self, files: &[FileDescriptor], _: Option<u32>) {
+        self.send(Event::RemoteFileList(files.to_vec()));
+    }
+
     fn on_lock(&mut self, _: LockDataId) {}
 
     fn on_unlock(&mut self, _: LockDataId) {}
@@ -95,6 +119,7 @@ impl CliprdrBackend for Backend {
 pub(super) struct Clipboard {
     events: Receiver<Event>,
     local: Option<String>,
+    list_id: u64,
 }
 
 impl Clipboard {
@@ -104,6 +129,7 @@ impl Clipboard {
             Self {
                 events,
                 local: None,
+                list_id: 0,
             },
             Backend(sender),
         )
@@ -133,9 +159,20 @@ impl Clipboard {
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         while let Ok(event) = self.events.try_recv() {
-            if let Event::Remote(event) = event {
-                emit(event);
-                continue;
+            match event {
+                Event::Remote(event) => {
+                    emit(event);
+                    continue;
+                }
+                Event::FilesSupported => {
+                    emit(ServerEvent::FileCopySupported);
+                    continue;
+                }
+                Event::RemoteFileList(list) => {
+                    emit(self.remote_files_event(&list));
+                    continue;
+                }
+                _ => {}
             }
             let Some(cliprdr) = stage.get_svc_processor_mut::<CliprdrClient>() else {
                 return Ok(());
@@ -144,12 +181,21 @@ impl Clipboard {
                 Event::FormatsWanted => cliprdr.initiate_copy(&self.formats()),
                 Event::RemoteCopied => cliprdr.initiate_paste(TEXT),
                 Event::TextWanted(format) => cliprdr.submit_format_data(self.answer(format)),
-                Event::Remote(_) => continue,
+                Event::RemoteFileFormat(format) => cliprdr.initiate_paste(format),
+                Event::Remote(_) | Event::FilesSupported | Event::RemoteFileList(_) => continue,
             }
             .map_err(protocol)?;
             send(stage, messages, out)?;
         }
         Ok(())
+    }
+
+    fn remote_files_event(&mut self, list: &[FileDescriptor]) -> ServerEvent {
+        self.list_id += 1;
+        ServerEvent::RemoteFiles {
+            list_id: self.list_id,
+            files: remote_files(list),
+        }
     }
 
     fn formats(&self) -> Vec<ClipboardFormat> {
@@ -218,6 +264,57 @@ mod tests {
                 Event::FormatsWanted,
             ]
         );
+    }
+
+    #[test]
+    fn file_copy_is_announced_only_when_the_server_negotiates_it() {
+        let (clipboard, mut backend) = Clipboard::new();
+        let caps = backend.client_capabilities();
+        for flag in [
+            ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED,
+            ClipboardGeneralCapabilityFlags::FILECLIP_NO_FILE_PATHS,
+            ClipboardGeneralCapabilityFlags::CAN_LOCK_CLIPDATA,
+            ClipboardGeneralCapabilityFlags::HUGE_FILE_SUPPORT_ENABLED,
+            ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES,
+        ] {
+            assert!(caps.contains(flag), "{flag:?}");
+        }
+        backend.on_process_negotiated_capabilities(
+            ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES,
+        );
+        assert_eq!(clipboard.events.try_iter().count(), 0);
+        backend.on_process_negotiated_capabilities(caps);
+        let events: Vec<Event> = clipboard.events.try_iter().collect();
+        assert_eq!(events, [Event::FilesSupported]);
+    }
+
+    #[test]
+    fn a_remote_file_offer_queues_a_paste_and_each_list_gets_a_newer_id() {
+        let (mut clipboard, mut backend) = Clipboard::new();
+        let id = ClipboardFormatId::new(0xC123);
+        backend
+            .on_remote_copy(&[ClipboardFormat::new(id).with_name(ClipboardFormatName::FILE_LIST)]);
+        backend.on_remote_file_list(&[FileDescriptor::new("a.txt")], None);
+        backend.on_remote_file_list(&[FileDescriptor::new("b.txt")], Some(4));
+        let events: Vec<Event> = clipboard.events.try_iter().collect();
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[0], Event::RemoteFileFormat(id));
+        let ids: Vec<u64> = events[1..]
+            .iter()
+            .map(|event| {
+                let Event::RemoteFileList(list) = event else {
+                    panic!("{event:?}");
+                };
+                let ServerEvent::RemoteFiles { list_id, files } =
+                    clipboard.remote_files_event(list)
+                else {
+                    unreachable!();
+                };
+                assert_eq!(files.len(), 1);
+                list_id
+            })
+            .collect();
+        assert!(ids[1] > ids[0]);
     }
 
     #[test]

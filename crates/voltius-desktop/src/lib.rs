@@ -56,14 +56,32 @@ pub enum Command {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerEvent {
-    Resized { width: u16, height: u16 },
+    Resized {
+        width: u16,
+        height: u16,
+    },
     Cursor(CursorImage),
     CursorDefault,
     Clipboard(String),
-    ClipboardTooLarge { bytes: usize },
+    ClipboardTooLarge {
+        bytes: usize,
+    },
     Bell,
     ResizeSupported,
     ResizeRejected,
+    FileCopySupported,
+    RemoteFiles {
+        list_id: u64,
+        files: Vec<RemoteFile>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteFile {
+    pub index: u32,
+    pub path: String,
+    pub size: Option<u64>,
+    pub is_dir: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
