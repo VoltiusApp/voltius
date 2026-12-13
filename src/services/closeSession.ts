@@ -43,6 +43,11 @@ export const holdTransactions = (sessionIds: string[], quit = false): string[] =
 
 export const holdsTransactions = (sessionIds: string[]): boolean => holdTransactions(sessionIds).length > 0;
 
+const withEditorPanes = (sessionIds: string[]): string[] => [
+  ...sessionIds,
+  ...useSessionStore.getState().sessions.filter((s) => s.type === "editor" && sessionIds.includes(s.editorFor ?? "") && !sessionIds.includes(s.id)).map((s) => s.id),
+];
+
 const hasUnsavedEdits = (sessionId: string): boolean =>
   useSessionStore.getState().sessions.some((s) => s.type === "editor" && (s.id === sessionId || s.editorFor === sessionId) && paneHasUnsavedEdits(s.id));
 
@@ -75,7 +80,8 @@ export function holdQuitWhileTransactionsOpen(): () => void {
 }
 
 /** Locked tabs stay and nudge; without `force`, tabs with an open transaction or unsaved edits stay until the user confirms. */
-export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {
+export function closeSessionTabs(requested: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {
+  const sessionIds = withEditorPanes(requested);
   const locked = sessionIds.filter(isSessionLocked);
   const unlocked = sessionIds.filter((id) => !locked.includes(id));
   const inTransaction = opts.force ? [] : holdTransactions(unlocked);

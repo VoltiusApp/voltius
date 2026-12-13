@@ -48,7 +48,7 @@ import { appToast } from "@/services/appToast";
 import { revealSession } from "@/services/tabActivation";
 import { isMobileShell } from "@/utils/platform";
 import { closeWebPane } from "@/services/webHost";
-import { closePaneTabs } from "./editorStore";
+import { closePaneTabs, paneHasUnsavedEdits } from "./editorStore";
 import { useMobileNavStore } from "./mobileNavStore";
 import { droppedScreenSessions, isSessionScreen } from "./mobileNavCore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
@@ -1427,8 +1427,11 @@ useSessionStore.subscribe((state, prev) => {
     if (s.type === "editor") closePaneTabs(s.id);
     if (isPaneSessionType(s.type)) void PANE_SESSIONS[s.type].release(s.id);
   }
-  const orphan = state.sessions.find((s) => s.type === "editor" && !state.sessions.some((x) => x.id === s.editorFor));
-  if (orphan) mainSessionStore.getState().removeSession(orphan.id);
+  // A pane with unsaved edits outlives its terminal until the user closes it; deferred so no set runs inside this one.
+  for (const s of state.sessions) {
+    if (s.type !== "editor" || state.sessions.some((x) => x.id === s.editorFor) || paneHasUnsavedEdits(s.id)) continue;
+    queueMicrotask(() => mainSessionStore.getState().removeSession(s.id));
+  }
 });
 
 useMobileNavStore.subscribe((state, prev) => {

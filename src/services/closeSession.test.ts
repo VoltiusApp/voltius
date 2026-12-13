@@ -165,7 +165,7 @@ describe("closing with unsaved edits in an editor pane", () => {
   });
 
   test("keeps the pane, or the terminal it belongs to, and asks", () => {
-    expect(closeSessionTabs(["term"])).toMatchObject({ closed: [], kept: ["term"], asked: ["term"] });
+    expect(closeSessionTabs(["term"])).toMatchObject({ closed: [], kept: ["term", "ed"], asked: ["term", "ed"] });
     expect(closeSessionTabs(["ed"])).toMatchObject({ closed: [], kept: ["ed"], asked: ["ed"] });
     expect(ids()).toEqual(["term", "ed"]);
     expect(useUnsavedCloseStore.getState().pending).toEqual(["term", "ed"]);
@@ -175,6 +175,16 @@ describe("closing with unsaved edits in an editor pane", () => {
     closeSessionTabs(["term"], { force: true });
     expect(ids()).toEqual([]);
     expect(useEditorStore.getState().tabs).toEqual([]);
+  });
+
+  test("a terminal that goes away on its own leaves a pane with unsaved edits open", async () => {
+    useSessionStore.getState().removeSession("term");
+    await Promise.resolve();
+    expect(ids()).toEqual(["ed"]);
+    useEditorStore.getState().setDirty(useEditorStore.getState().tabs[0].id, false);
+    useSessionStore.setState({ sessions: [...useSessionStore.getState().sessions] });
+    await Promise.resolve();
+    expect(ids()).toEqual([]);
   });
 
   test("closes at once when nothing is unsaved", () => {
