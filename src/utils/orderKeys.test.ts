@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { derivedKey, effectiveKey, keyBetween, keysBetween, planReorder, type Orderable } from "@/utils/orderKeys";
+import { derivedKey, effectiveKey, keyBetween, planReorder, type Orderable } from "@/utils/orderKeys";
 
 const item = (id: string, day: number, sort_key?: string): Orderable => ({
   id,
@@ -15,9 +15,9 @@ describe("keyBetween", () => {
   });
 
   test("result is strictly between and never ends with the lowest digit", () => {
-    for (const [a, b] of [["1", "2"], ["1", "1V"], ["1Z", "2"], ["0V", "0W"], ["abc", "abc1"]]) {
+    for (const [a, b] of [["1", "2"], ["1", "1V"], ["1Z", "2"], ["0V", "0W"], ["abc", "abc1"], ["1", "10V"], [null, "0V"], ["1", "101"]]) {
       const k = keyBetween(a, b);
-      expect(k > a && k < b).toBe(true);
+      expect((a === null || k > a) && k < b!).toBe(true);
       expect(k.endsWith("0")).toBe(false);
     }
   });
@@ -25,6 +25,11 @@ describe("keyBetween", () => {
   test("throws when the bounds are not ascending", () => {
     expect(() => keyBetween("b", "a")).toThrow();
     expect(() => keyBetween("a", "a")).toThrow();
+  });
+
+  test("throws on bounds outside the alphabet or ending with the lowest digit", () => {
+    expect(() => keyBetween("1", "10")).toThrow();
+    expect(() => keyBetween("a", "a-")).toThrow();
   });
 
   test("500 repeated inserts at the same spot stay bounded", () => {
@@ -46,15 +51,6 @@ describe("keyBetween", () => {
       k = next;
     }
   });
-});
-
-test("keysBetween returns ascending keys strictly inside the bounds", () => {
-  const keys = keysBetween("1", "2", 5);
-  expect(keys).toHaveLength(5);
-  for (let i = 0; i < keys.length; i++) {
-    expect(keys[i] > "1" && keys[i] < "2").toBe(true);
-    if (i > 0) expect(keys[i] > keys[i - 1]).toBe(true);
-  }
 });
 
 describe("derivedKey", () => {
@@ -110,6 +106,13 @@ describe("planReorder", () => {
     expect(plan.map((e) => e.id)).toEqual(["B", "D"]);
     expect(plan[0].sort_key! < plan[1].sort_key!).toBe(true);
     expect(plan[1].sort_key! < key("A")).toBe(true);
+  });
+
+  test("two devices moving different items into one gap get different keys", () => {
+    const fromC = planReorder(list, ["C"], "B", "before")[0].sort_key!;
+    const fromD = planReorder(list, ["D"], "B", "before")[0].sort_key!;
+    expect(fromC).not.toBe(fromD);
+    for (const k of [fromC, fromD]) expect(k > key("A") && k < key("B")).toBe(true);
   });
 
   test("returns nothing when the order would not change", () => {
