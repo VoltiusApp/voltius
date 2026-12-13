@@ -299,6 +299,7 @@ mod tests {
     fn a_remote_file_offer_queues_a_paste_and_each_list_gets_a_newer_id() {
         let (mut clipboard, mut backend) = Clipboard::new();
         let id = ClipboardFormatId::new(0xC123);
+        backend.on_process_negotiated_capabilities(backend.client_capabilities());
         backend
             .on_remote_copy(&[ClipboardFormat::new(id).with_name(ClipboardFormatName::FILE_LIST)]);
         backend.on_remote_file_list(&[FileDescriptor::new("a.txt")], None);
