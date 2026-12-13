@@ -465,6 +465,7 @@ pub fn run() {
             commands::keychain::keychain_delete,
             commands::vault_secret::vault_secret_state,
             commands::vault_secret::vault_secret_seal_available,
+            commands::vault_secret::vault_secret_key_protection,
             commands::vault_secret::vault_secret_get,
             commands::vault_secret::vault_secret_set,
             commands::vault_secret::vault_secret_bind,

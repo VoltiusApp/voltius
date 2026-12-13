@@ -373,6 +373,11 @@
             "os-login": "Chráněno přihlášením k zařízení.",
             "no-password": "Chráněno přihlášením k zařízení. Nastavte hlavní heslo, abyste klíč mohli vázat na hardware tohoto zařízení."
           },
+          "keyProtection": {
+            "hardware": "Vázáno na TPM tohoto zařízení.",
+            "software": "Vázáno na Windows Hello. Toto zařízení nemá použitelný TPM, takže Windows uchovává klíč softwarově.",
+            "unknown": "Vázáno na Windows Hello. Voltius nemohl ověřit, zda klíč drží TPM."
+          },
           "bindNow": "Svázat nyní",
           "confirm": "Potvrdit",
           "enableTitle": "Svázat klíč trezoru s tímto zařízením",

@@ -375,6 +375,11 @@
             "os-login": "Cihaz girişinizle korunuyor.",
             "no-password": "Cihaz girişinizle korunuyor. Anahtarı bu cihazın donanımına bağlamak için bir ana parola belirleyin."
           },
+          "keyProtection": {
+            "hardware": "Bu cihazın TPM'ine bağlı.",
+            "software": "Windows Hello'ya bağlı. Bu cihazda kullanılabilir bir TPM yok, bu yüzden Windows anahtarı yazılımda tutuyor.",
+            "unknown": "Windows Hello'ya bağlı. Voltius, anahtarı TPM'in tutup tutmadığını denetleyemedi."
+          },
           "bindNow": "Şimdi bağla",
           "confirm": "Onayla",
           "enableTitle": "Kasa anahtarını bu cihaza bağla",

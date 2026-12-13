@@ -362,6 +362,11 @@
             "os-login": "Protected by your device login.",
             "no-password": "Protected by your device login. Set a master password to bind the key to this device's hardware."
           },
+          "keyProtection": {
+            "hardware": "Bound to this device's TPM.",
+            "software": "Bound to Windows Hello. This device has no usable TPM, so Windows keeps the key in software.",
+            "unknown": "Bound to Windows Hello. Voltius couldn't check whether the TPM holds the key."
+          },
           "bindNow": "Bind now",
           "confirm": "Confirm",
           "enableTitle": "Bind your vault key to this device",

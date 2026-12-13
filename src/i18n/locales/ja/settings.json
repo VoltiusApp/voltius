@@ -362,6 +362,11 @@
             "os-login": "デバイスのログインで保護されています。",
             "no-password": "デバイスのログインで保護されています。マスターパスワードを設定すると、鍵をこのデバイスのハードウェアに紐付けられます。"
           },
+          "keyProtection": {
+            "hardware": "このデバイスの TPM に紐付けられています。",
+            "software": "Windows Hello に紐付けられています。このデバイスには使用可能な TPM がないため、Windows は鍵をソフトウェアで保管しています。",
+            "unknown": "Windows Hello に紐付けられています。鍵が TPM に保持されているかを Voltius は確認できませんでした。"
+          },
           "bindNow": "今すぐ紐付け",
           "confirm": "確認",
           "enableTitle": "保管庫の鍵をこのデバイスに紐付ける",
