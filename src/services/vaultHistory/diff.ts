@@ -1,0 +1,118 @@
+import { canonical, isAlive, type TimestampedEntity } from "@/services/crdt";
+import { ENTITY_FILES, parseEntities, type BlobPayload } from "@/services/sync";
+import { LAN_GROUP_FILE } from "@/services/lanGroupFiles";
+
+export type VaultObjectType =
+  | "connection"
+  | "identity"
+  | "key"
+  | "folder"
+  | "snippet"
+  | "snippetFolder"
+  | "portForward"
+  | "favoriteCommand"
+  | "plugin";
+
+export interface VaultChange {
+  id: string;
+  type: VaultObjectType;
+  file: string;
+  kind: "removed" | "modified" | "added";
+  name: string;
+  vaultId?: string;
+  changedFields: string[];
+  changedSecrets: string[];
+  before?: Record<string, unknown>;
+  now?: Record<string, unknown>;
+}
+
+const FILE_TYPES: Record<string, VaultObjectType> = {
+  "connections.json": "connection",
+  "identities.json": "identity",
+  "ssh_keys.json": "key",
+  "folders.json": "folder",
+  "snippets.json": "snippet",
+  "snippet_folders.json": "snippetFolder",
+  "port_forwarding_rules.json": "portForward",
+  "favorite_commands.json": "favoriteCommand",
+  "synced_plugins.json": "plugin",
+};
+
+const META_FIELDS = new Set(["clocks", "updated_at", "deleted_at"]);
+const KIND_ORDER = { removed: 0, modified: 1, added: 2 } as const;
+
+export function secretKeysFor(id: string, secrets: Record<string, string>): string[] {
+  return Object.keys(secrets).filter((k) => k.split(":")[1] === id);
+}
+
+function content(e: TimestampedEntity): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(e).filter(([k]) => !META_FIELDS.has(k)));
+}
+
+function earliestClock(e: TimestampedEntity): string {
+  const clocks = Object.values(e.clocks ?? {});
+  return clocks.length ? clocks.reduce((a, b) => (a < b ? a : b)) : e.updated_at;
+}
+
+function displayName(e: Record<string, unknown>, id: string): string {
+  for (const k of ["name", "label", "title"]) {
+    const v = e[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return id;
+}
+
+function changedFieldsOf(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((k) => canonical(a[k]) !== canonical(b[k]))
+    .sort();
+}
+
+function changedSecretsOf(id: string, a: Record<string, string>, b: Record<string, string>): string[] {
+  const keys = new Set([...secretKeysFor(id, a), ...secretKeysFor(id, b)]);
+  return [...keys].filter((k) => a[k] !== b[k]).sort();
+}
+
+export function diffVaultStates(
+  version: BlobPayload,
+  current: BlobPayload,
+  opts: { capturedAt: string; excludedIds: ReadonlySet<string> },
+): VaultChange[] {
+  const out: VaultChange[] = [];
+  for (const file of ENTITY_FILES) {
+    if (file === LAN_GROUP_FILE) continue;
+    const type = FILE_TYPES[file];
+    const past = new Map(parseEntities(version.files[file]).map((e) => [e.id, e]));
+    const now = new Map(parseEntities(current.files[file]).map((e) => [e.id, e]));
+    for (const id of new Set([...past.keys(), ...now.keys()])) {
+      if (opts.excludedIds.has(id)) continue;
+      const before = past.get(id);
+      const after = now.get(id);
+      const beforeAlive = !!before && isAlive(before);
+      const afterAlive = !!after && isAlive(after);
+      const base = { id, type, file } as const;
+      const vaultOf = (e: TimestampedEntity) => {
+        const v = (e as unknown as { vault_id?: unknown }).vault_id;
+        return typeof v === "string" ? { vaultId: v } : {};
+      };
+      if (beforeAlive && after && !afterAlive) {
+        const c = content(before);
+        out.push({ ...base, kind: "removed", name: displayName(c, id), ...vaultOf(before), changedFields: [],
+          changedSecrets: secretKeysFor(id, version.secrets), before: c });
+      } else if (beforeAlive && afterAlive) {
+        const b = content(before);
+        const n = content(after);
+        const changedFields = changedFieldsOf(b, n);
+        const changedSecrets = changedSecretsOf(id, version.secrets, current.secrets);
+        if (!changedFields.length && !changedSecrets.length) continue;
+        out.push({ ...base, kind: "modified", name: displayName(n, id), ...vaultOf(after), changedFields,
+          changedSecrets, before: b, now: n });
+      } else if (!before && afterAlive && earliestClock(after) > opts.capturedAt) {
+        const n = content(after);
+        out.push({ ...base, kind: "added", name: displayName(n, id), ...vaultOf(after), changedFields: [],
+          changedSecrets: secretKeysFor(id, current.secrets), now: n });
+      }
+    }
+  }
+  return out.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
+}
