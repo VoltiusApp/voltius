@@ -1,6 +1,7 @@
 import { canonical, isAlive, type TimestampedEntity } from "@/services/crdt";
 import { ENTITY_FILES, parseEntities, type BlobPayload } from "@/services/sync";
 import { LAN_GROUP_FILE } from "@/services/lanGroupFiles";
+import { secretObjectId } from "@/services/syncExclusion";
 
 export type VaultObjectType =
   | "connection"
@@ -41,8 +42,22 @@ const FILE_TYPES: Record<string, VaultObjectType> = {
 const META_FIELDS = new Set(["clocks", "updated_at", "deleted_at"]);
 const KIND_ORDER = { removed: 0, modified: 1, added: 2 } as const;
 
+type SecretIndex = Map<string, string[]>;
+
+function indexSecrets(secrets: Record<string, string>): SecretIndex {
+  const index: SecretIndex = new Map();
+  for (const k of Object.keys(secrets)) {
+    const id = secretObjectId(k);
+    if (id === null) continue;
+    const list = index.get(id);
+    if (list) list.push(k);
+    else index.set(id, [k]);
+  }
+  return index;
+}
+
 export function secretKeysFor(id: string, secrets: Record<string, string>): string[] {
-  return Object.keys(secrets).filter((k) => k.split(":")[1] === id);
+  return indexSecrets(secrets).get(id) ?? [];
 }
 
 function content(e: TimestampedEntity): Record<string, unknown> {
@@ -68,8 +83,14 @@ function changedFieldsOf(a: Record<string, unknown>, b: Record<string, unknown>)
     .sort();
 }
 
-function changedSecretsOf(id: string, a: Record<string, string>, b: Record<string, string>): string[] {
-  const keys = new Set([...secretKeysFor(id, a), ...secretKeysFor(id, b)]);
+function changedSecretsOf(
+  id: string,
+  past: SecretIndex,
+  a: Record<string, string>,
+  now: SecretIndex,
+  b: Record<string, string>,
+): string[] {
+  const keys = new Set([...(past.get(id) ?? []), ...(now.get(id) ?? [])]);
   return [...keys].filter((k) => a[k] !== b[k]).sort();
 }
 
@@ -79,6 +100,8 @@ export function diffVaultStates(
   opts: { capturedAt: string; excludedIds: ReadonlySet<string> },
 ): VaultChange[] {
   const out: VaultChange[] = [];
+  const pastSecrets = indexSecrets(version.secrets);
+  const nowSecrets = indexSecrets(current.secrets);
   for (const file of ENTITY_FILES) {
     if (file === LAN_GROUP_FILE) continue;
     const type = FILE_TYPES[file];
@@ -98,19 +121,19 @@ export function diffVaultStates(
       if (beforeAlive && after && !afterAlive) {
         const c = content(before);
         out.push({ ...base, kind: "removed", name: displayName(c, id), ...vaultOf(before), changedFields: [],
-          changedSecrets: secretKeysFor(id, version.secrets), before: c });
+          changedSecrets: pastSecrets.get(id) ?? [], before: c });
       } else if (beforeAlive && afterAlive) {
         const b = content(before);
         const n = content(after);
         const changedFields = changedFieldsOf(b, n);
-        const changedSecrets = changedSecretsOf(id, version.secrets, current.secrets);
+        const changedSecrets = changedSecretsOf(id, pastSecrets, version.secrets, nowSecrets, current.secrets);
         if (!changedFields.length && !changedSecrets.length) continue;
         out.push({ ...base, kind: "modified", name: displayName(n, id), ...vaultOf(after), changedFields,
           changedSecrets, before: b, now: n });
       } else if (!before && afterAlive && earliestClock(after) > opts.capturedAt) {
         const n = content(after);
         out.push({ ...base, kind: "added", name: displayName(n, id), ...vaultOf(after), changedFields: [],
-          changedSecrets: secretKeysFor(id, current.secrets), now: n });
+          changedSecrets: nowSecrets.get(id) ?? [], now: n });
       }
     }
   }

@@ -95,12 +95,15 @@ describe("diffVaultStates", () => {
 
   it("diff_of_5000_entities_runs_under_300ms", () => {
     const list = (port: number) => Array.from({ length: 5000 }, (_, i) => ent(`id${i}`, { port: i % 7 === 0 ? port : 22, host: "h" }));
-    const v = payload({ [C]: list(22) });
-    const c = payload({ [C]: list(2222) });
+    const secrets = (suffix: string) =>
+      Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`password:id${i}`, i % 5 === 0 ? `${suffix}${i}` : `p${i}`]));
+    const v = payload({ [C]: list(22) }, secrets("old"));
+    const c = payload({ [C]: list(2222) }, secrets("new"));
     const t = performance.now();
     const r = diffVaultStates(v, c, opts);
     expect(performance.now() - t).toBeLessThan(300);
     expect(r.length).toBeGreaterThan(0);
+    expect(r.some((x) => x.changedSecrets.length > 0)).toBe(true);
   });
 });
 
