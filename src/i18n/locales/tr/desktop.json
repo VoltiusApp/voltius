@@ -39,7 +39,10 @@
       "ready": "Hazır",
       "folderSize_one": "{{count}} dosya · {{size}}",
       "folderSize_other": "{{count}} dosya · {{size}}",
+      "folderFiles_one": "{{count}} dosya",
+      "folderFiles_other": "{{count}} dosya",
       "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
+      "largeNoteUnsized": "Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
       "empty": "Henüz bir şey kopyalanmadı. Burada görmek için uzak bilgisayarda dosya kopyalayın.",
       "transferLabel": "{{count}} kopyalanan dosya"
     }

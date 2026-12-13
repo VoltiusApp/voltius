@@ -39,7 +39,10 @@
       "ready": "Ready",
       "folderSize_one": "{{count}} file · {{size}}",
       "folderSize_other": "{{count}} files · {{size}}",
+      "folderFiles_one": "{{count}} file",
+      "folderFiles_other": "{{count}} files",
       "largeNote": "{{size}} copied. Large copies aren't downloaded automatically: fetch what you need.",
+      "largeNoteUnsized": "Large copies aren't downloaded automatically: fetch what you need.",
       "empty": "Nothing copied yet. Copy files on the remote computer to see them here.",
       "transferLabel": "{{count}} copied files"
     }

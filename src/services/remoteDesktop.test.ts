@@ -10,7 +10,10 @@ vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ 
 vi.mock("@/stores/reconnectBackoff", () => ({ sessionClosed: h.sessionClosed }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
-const files = vi.hoisted(() => ({ progress: null as null | ((p: { transferred: number; total: number }) => void) }));
+const files = vi.hoisted(() => ({
+  progress: null as null | ((p: { transferred: number; total: number }) => void),
+  rerun: null as null | ((tid: string) => Promise<void>),
+}));
 vi.mock("@/services/sftp", () => ({
   onTransferProgress: vi.fn(async (_tid: string, cb: (p: { transferred: number; total: number }) => void) => {
     files.progress = cb;
@@ -18,7 +21,14 @@ vi.mock("@/services/sftp", () => ({
   }),
 }));
 vi.mock("@/stores/transferQueueStore", () => ({
-  useTransferQueueStore: { getState: () => ({ runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>) => fn("tid-1").catch(() => {}) }) },
+  useTransferQueueStore: {
+    getState: () => ({
+      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>) => {
+        files.rerun = fn;
+        await fn("tid-1").catch(() => {});
+      },
+    }),
+  },
 }));
 
 import { invoke } from "@/lib/invoke";
@@ -454,6 +464,36 @@ describe("DesktopSession file copy", () => {
     await expect(desk.fetchFiles([0])).rejects.toThrow("disk full");
     expect(desk.state.fileItems[0]).toMatchObject({ status: "error" });
     expect(desk.state.fileItems[0].error).toContain("disk full");
+    desk.dispose();
+  });
+
+  it("a retry from the transfer panel settles the row it reruns", async () => {
+    let fails = true;
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command !== "desktop_files_fetch") return undefined;
+      if (fails) throw new Error("disk full");
+      return [{ index: 1, path: "/cache/d/x" }];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.fetchFiles([1])).rejects.toThrow("disk full");
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "error" });
+    fails = false;
+    await files.rerun!("tid-2");
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "ready", paths: ["/cache/d"] });
+    desk.dispose();
+  });
+
+  it("a cancelled fetch, first run or retry, leaves the row idle", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") throw new Error("Transfer cancelled");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.fetchFiles([0])).rejects.toThrow("cancelled");
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
+    await expect(files.rerun!("tid-2")).rejects.toThrow("cancelled");
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
     desk.dispose();
   });
 

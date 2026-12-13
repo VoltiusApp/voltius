@@ -27,8 +27,10 @@ function FileRow({ item, state, onFetch, onSave }: { item: TrayItem; state: File
   const { t } = useTranslation();
   const { status } = state;
   const pct = state.total ? Math.min(100, Math.round(((state.transferred ?? 0) / state.total) * 100)) : 0;
-  const size = item.bytes === null ? "" : formatSize(item.bytes);
-  const sizeLine = item.isDir ? t("desktop.files.folderSize", { count: item.fileCount, size }) : size;
+  const size = item.bytes === null ? null : formatSize(item.bytes);
+  const count = item.fileCount;
+  const folderLine = size === null ? t("desktop.files.folderFiles", { count }) : t("desktop.files.folderSize", { count, size });
+  const sizeLine = item.isDir ? folderLine : size;
   return (
     <div className="group flex items-center gap-2.5 px-2 py-1.5 rounded-lg">
       <Icon icon="lucide:grip-vertical" width={14} className="text-(--t-text-dim) opacity-30" />
@@ -103,7 +105,7 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
         {!auto && (
           <div className="mx-2 mt-1 mb-1.5 flex items-start gap-2 px-2.5 py-2 rounded-lg text-xs bg-[color-mix(in_srgb,var(--t-status-warning)_12%,transparent)] text-(--t-status-warning)">
             <Icon icon="lucide:hard-drive-download" width={14} className="shrink-0 mt-px" />
-            <span>{t("desktop.files.largeNote", { size: bytes === null ? "" : formatSize(bytes) })}</span>
+            <span>{bytes === null ? t("desktop.files.largeNoteUnsized") : t("desktop.files.largeNote", { size: formatSize(bytes) })}</span>
           </div>
         )}
         {rows.length === 0 && <p className="px-3 py-3 text-xs text-(--t-text-dim)">{t("desktop.files.empty")}</p>}

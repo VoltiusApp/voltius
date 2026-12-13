@@ -43,7 +43,12 @@
       "folderSize_few": "{{count}} soubory · {{size}}",
       "folderSize_many": "{{count}} souboru · {{size}}",
       "folderSize_other": "{{count}} souborů · {{size}}",
+      "folderFiles_one": "{{count}} soubor",
+      "folderFiles_few": "{{count}} soubory",
+      "folderFiles_many": "{{count}} souboru",
+      "folderFiles_other": "{{count}} souborů",
       "largeNote": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
+      "largeNoteUnsized": "Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
       "empty": "Zatím nic nebylo zkopírováno. Zkopírujte soubory na vzdáleném počítači a uvidíte je zde.",
       "transferLabel": "Zkopírované soubory: {{count}}"
     }

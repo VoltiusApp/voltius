@@ -39,7 +39,10 @@
       "ready": "就绪",
       "folderSize_one": "{{count}} 个文件 · {{size}}",
       "folderSize_other": "{{count}} 个文件 · {{size}}",
+      "folderFiles_one": "{{count}} 个文件",
+      "folderFiles_other": "{{count}} 个文件",
       "largeNote": "已复制 {{size}}。大型复制不会自动下载：请按需获取。",
+      "largeNoteUnsized": "大型复制不会自动下载：请按需获取。",
       "empty": "尚未复制任何内容。在远程计算机上复制文件后会显示在这里。",
       "transferLabel": "{{count}} 个已复制文件"
     }

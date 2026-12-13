@@ -41,7 +41,11 @@
       "folderSize_one": "{{count}} fichier · {{size}}",
       "folderSize_many": "{{count}} fichiers · {{size}}",
       "folderSize_other": "{{count}} fichiers · {{size}}",
+      "folderFiles_one": "{{count}} fichier",
+      "folderFiles_many": "{{count}} fichiers",
+      "folderFiles_other": "{{count}} fichiers",
       "largeNote": "{{size}} copiés. Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin.",
+      "largeNoteUnsized": "Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin.",
       "empty": "Rien n'a encore été copié. Copiez des fichiers sur l'ordinateur distant pour les voir ici.",
       "transferLabel": "{{count}} fichiers copiés"
     }

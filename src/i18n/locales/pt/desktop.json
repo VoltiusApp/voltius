@@ -41,7 +41,11 @@
       "folderSize_one": "{{count}} arquivo · {{size}}",
       "folderSize_many": "{{count}} arquivos · {{size}}",
       "folderSize_other": "{{count}} arquivos · {{size}}",
+      "folderFiles_one": "{{count}} arquivo",
+      "folderFiles_many": "{{count}} arquivos",
+      "folderFiles_other": "{{count}} arquivos",
       "largeNote": "{{size}} copiados. Cópias grandes não são baixadas automaticamente: busque o que precisar.",
+      "largeNoteUnsized": "Cópias grandes não são baixadas automaticamente: busque o que precisar.",
       "empty": "Nada copiado ainda. Copie arquivos no computador remoto para vê-los aqui.",
       "transferLabel": "{{count}} arquivos copiados"
     }

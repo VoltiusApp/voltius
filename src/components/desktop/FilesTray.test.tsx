@@ -95,4 +95,11 @@ describe("FilesTray", () => {
     tray([f(0, "d/a", 1)], { 0: { status: "ready", paths: [] } });
     expect(screen.getByText("1 file · 1 B")).toBeTruthy();
   });
+
+  test("an unknown size leaves no dangling separator on the folder row or the note", () => {
+    tray([f(0, "d/a", null), f(1, "d/b", 5)]);
+    expect(screen.getByText("2 files")).toBeTruthy();
+    expect(screen.getByText("Large copies aren't downloaded automatically: fetch what you need.")).toBeTruthy();
+    expect(screen.queryByText(/·\s*$/)).toBeNull();
+  });
 });

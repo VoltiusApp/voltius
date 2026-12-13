@@ -37,7 +37,9 @@
       "saveAll": "全部儲存…",
       "ready": "就緒",
       "folderSize_other": "{{count}} 個檔案 · {{size}}",
+      "folderFiles_other": "{{count}} 個檔案",
       "largeNote": "已複製 {{size}}。大型複製不會自動下載：請依需求取得。",
+      "largeNoteUnsized": "大型複製不會自動下載：請依需求取得。",
       "empty": "尚未複製任何內容。在遠端電腦上複製檔案後會顯示在這裡。",
       "transferLabel": "{{count}} 個已複製檔案"
     }

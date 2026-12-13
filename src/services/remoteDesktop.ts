@@ -259,30 +259,35 @@ export class DesktopSession {
     };
     update(() => ({ status: "fetching" }), true);
     const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
+    const failed = (e: unknown) => update(() => (/cancel/i.test(String(e))
+      ? { status: "idle" }
+      : { status: "error", error: describeError(e, i18n.t) }));
     let written: WrittenPath[] = [];
-    let failure: unknown;
+    let failure: unknown = new Error("cancelled");
+    let ran = false;
     let done = false;
+    // Retries rerun this function, so it settles the rows itself.
     await useTransferQueueStore.getState().runTransfer(label, "←", async (tid) => {
-      const off = await onTransferProgress(tid, ({ transferred, total }) =>
-        update(() => ({ status: "fetching", transferred, total })));
+      ran = true;
+      update(() => ({ status: "fetching" }));
+      let off = () => {};
       try {
-        written = await invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
+        off = await onTransferProgress(tid, ({ transferred, total }) =>
+          update(() => ({ status: "fetching", transferred, total })));
+        const paths = await invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
+        update((row) => (dest ? { status: "idle" } : { status: "ready", paths: localPathsFor(row, files, paths) }));
+        written = paths;
         done = true;
       } catch (e) {
         failure = e;
+        failed(e);
         throw e;
       } finally {
         off();
       }
     });
-    if (!done) {
-      failure ??= new Error("cancelled");
-      if (/cancel/i.test(String(failure))) update(() => ({ status: "idle" }));
-      else update(() => ({ status: "error", error: describeError(failure, i18n.t) }));
-      throw failure;
-    }
-    if (dest) update(() => ({ status: "idle" }));
-    else update((row) => ({ status: "ready", paths: localPathsFor(row, files, written) }));
+    if (!ran) failed(failure);
+    if (!done) throw failure;
     return written.map(({ path }) => path);
   }
 
