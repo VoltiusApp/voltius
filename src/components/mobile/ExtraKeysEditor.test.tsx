@@ -100,7 +100,9 @@ describe("drawer pencil", () => {
   test("the terminal drawer opens the editor", () => {
     useUIStore.setState({ extraKeysEditorOpen: false });
     const { container } = render(<MobileKeysDrawer />);
-    fireEvent.click(container.querySelector("[data-mobile-keys-edit]")!);
+    const pencil = container.querySelector("[data-mobile-keys-edit]")!;
+    fireEvent.touchStart(pencil, { touches: [{ clientX: 5, clientY: 5 }] });
+    fireEvent.touchEnd(pencil, { changedTouches: [{ clientX: 5, clientY: 5 }] });
     expect(useUIStore.getState().extraKeysEditorOpen).toBe(true);
   });
 
