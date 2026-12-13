@@ -260,6 +260,21 @@ pub async fn upload_stage_clear(app: AppHandle, transfer_id: String) -> Result<(
 pub fn sweep_stale_copies(app: &AppHandle) {
     if let Ok(cache) = crate::scratch::app_scratch_dir(app) {
         sweep_in(&cache);
+        #[cfg(target_os = "ios")]
+        sweep_share_stages(&cache);
+    }
+}
+
+// Android's FileProvider can start the app while a share is still read, so only iOS sweeps.
+#[cfg(any(target_os = "ios", test))]
+fn sweep_share_stages(cache: &Path) {
+    let Ok(stages) = std::fs::read_dir(cache.join(super::downloads::AREA)) else {
+        return;
+    };
+    for stage in stages.flatten() {
+        if stage.file_name().to_string_lossy().starts_with("share-") {
+            let _ = std::fs::remove_dir_all(stage.path());
+        }
     }
 }
 
@@ -294,6 +309,20 @@ mod tests {
             assert!(!cache.path().join(area).exists(), "{area}");
         }
         assert!(kept.join("1-0.tmp").exists());
+    }
+
+    #[test]
+    fn the_ios_startup_sweep_clears_share_stages_only() {
+        let cache = tempfile::tempdir().unwrap();
+        let downloads = cache.path().join(super::super::downloads::AREA);
+        for dir in ["share-1", "share-2", "t1"] {
+            std::fs::create_dir_all(downloads.join(dir)).unwrap();
+            std::fs::write(downloads.join(dir).join("a.zip"), b"x").unwrap();
+        }
+        sweep_share_stages(cache.path());
+        assert!(!downloads.join("share-1").exists());
+        assert!(!downloads.join("share-2").exists());
+        assert!(downloads.join("t1").join("a.zip").exists());
     }
 
     #[test]
