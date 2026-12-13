@@ -87,7 +87,7 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
             type="button"
             aria-pressed={active}
             aria-disabled={unavailable}
-            {...reasonTitle(unavailable && t(`fileTransfer.pairs.${hosts}`), whereTo(pair, hosts, t))}
+            {...(typeof hosts === "string" ? reasonTitle(t(`fileTransfer.pairs.${hosts}`)) : { title: whereTo(pair, hosts, t) })}
             className={`${CHIP} max-w-56 ${unavailable ? "cursor-not-allowed opacity-50" : "cursor-pointer hover-edge"}`}
             style={selectableChipStyle(active)}
             onClick={() => { if (!unavailable) onOpen(pair, hosts); }}
