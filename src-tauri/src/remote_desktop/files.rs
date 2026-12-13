@@ -272,7 +272,6 @@ async fn run_transfer(
     result
 }
 
-#[cfg(desktop)]
 fn existing_paths(paths: Vec<String>, unavailable: &str) -> Result<Vec<PathBuf>, AppError> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     if paths.is_empty()
@@ -285,6 +284,7 @@ fn existing_paths(paths: Vec<String>, unavailable: &str) -> Result<Vec<PathBuf>,
     Ok(paths)
 }
 
+#[cfg(desktop)]
 fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
     existing_paths(paths, "These files are no longer available to drag")
 }
