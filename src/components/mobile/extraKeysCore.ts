@@ -5,29 +5,38 @@ import { ALT, CTRL, SECURE_ATTENTION, SHIFT, SUPER, namedKey, type KeyCombo } fr
 import type { KeysDrawerTab } from "@/stores/uiStore";
 import type { LatchValue } from "@/stores/modifierLatchCore";
 
+export type ChordId = "^A" | "^E" | "⌥B" | "⌥F" | "^R" | "^L" | "^W" | "⌥D" | "^U" | "^K" | "^C" | "^D";
+export type KeyId = SpecialKey | ChordId;
+
 export interface ExtraKey {
-  key: SpecialKey;
+  key: KeyId;
   label?: string;
   icon?: string;
   /** Sent by a hold or swipe up on the key, previewed in a bubble above it while armed. */
-  alt?: SpecialKey;
+  alt?: KeyId;
   altLabel?: string;
 }
 
+/** One key of the saved row layout; labels and bytes come from PALETTE. */
+export interface ExtraKeyEntry {
+  key: KeyId;
+  alt?: KeyId;
+}
+
 /**
- * The row, left to right (symbols before the arrow cluster, like Termux). Alternates follow Termux's defaults where it has one (`-`→`|`,
+ * The default row, left to right (symbols before the arrow cluster, like Termux). Alternates follow Termux's defaults where it has one (`-`→`|`,
  * `/`→`\`, arrows→Home/End/PgUp/PgDn) so the rarer keys stay one swipe away instead of
  * pushing the row past the screen edge.
  */
-export const EXTRA_KEYS: readonly ExtraKey[] = [
-  { key: "Esc", label: "Esc", alt: "~", altLabel: "~" },
-  { key: "Tab", label: "Tab", alt: "ShiftTab", altLabel: "⇧Tab" },
-  { key: "-", label: "-", alt: "|", altLabel: "|" },
-  { key: "/", label: "/", alt: "\\", altLabel: "\\" },
-  { key: "Up", icon: "lucide:arrow-up", alt: "PgUp", altLabel: "PgUp" },
-  { key: "Down", icon: "lucide:arrow-down", alt: "PgDn", altLabel: "PgDn" },
-  { key: "Left", icon: "lucide:arrow-left", alt: "Home", altLabel: "Home" },
-  { key: "Right", icon: "lucide:arrow-right", alt: "End", altLabel: "End" },
+export const DEFAULT_EXTRA_KEYS: readonly ExtraKeyEntry[] = [
+  { key: "Esc", alt: "~" },
+  { key: "Tab", alt: "ShiftTab" },
+  { key: "-", alt: "|" },
+  { key: "/", alt: "\\" },
+  { key: "Up", alt: "PgUp" },
+  { key: "Down", alt: "PgDn" },
+  { key: "Left", alt: "Home" },
+  { key: "Right", alt: "End" },
 ];
 
 /** A finger that moved less than this is a tap. */
@@ -50,7 +59,7 @@ export function keyGesture(dx: number, dy: number, held = false): KeyGesture {
 }
 
 /** The key a gesture sends: the alternate for a swipe up (the key itself when it has none). */
-export function keyForGesture(k: ExtraKey, g: KeyGesture): SpecialKey | null {
+export function keyForGesture(k: Pick<ExtraKey, "key" | "alt">, g: KeyGesture): KeyId | null {
   if (g === "tap") return k.key;
   if (g === "alt") return k.alt ?? k.key;
   return null;
@@ -75,21 +84,78 @@ const combo = (label: string, keys: KeyCombo, caption?: string): DrawerKey => ({
 
 export const WIN_KEY = combo("Win", SUPER);
 
+export type PaletteGroup = "keys" | "symbols" | "fn" | "chords";
+export const PALETTE_GROUPS: readonly PaletteGroup[] = ["keys", "symbols", "fn", "chords"];
+export type PaletteKey = Extract<DrawerKey, { kind: "key" | "chord" }> & { id: KeyId; group: PaletteGroup };
+
+const CHORDS = [
+  chord("^A", "lineStart", "a", "ctrl"), chord("^E", "lineEnd", "e", "ctrl"),
+  chord("⌥B", "wordLeft", "b", "alt"), chord("⌥F", "wordRight", "f", "alt"),
+  chord("^R", "search", "r", "ctrl"), chord("^L", "clear", "l", "ctrl"),
+  chord("^W", "deleteWordLeft", "w", "ctrl"), chord("⌥D", "deleteWordRight", "d", "alt"),
+  chord("^U", "deleteToStart", "u", "ctrl"), chord("^K", "deleteToEnd", "k", "ctrl"),
+  chord("^C", "interrupt", "c", "ctrl"), chord("^D", "endInput", "d", "ctrl"),
+] as const;
+
+const FUNCTION_KEYS = (["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"] as const).map((f) => key(f));
+
+const PALETTE_KEYS: Record<Exclude<PaletteGroup, "chords">, readonly DrawerKey[]> = {
+  keys: [
+    key("Esc"), key("Tab"), key("ShiftTab", "⇧Tab"), key("Enter", "Enter", "lucide:corner-down-left"),
+    key("Backspace", "⌫", "lucide:delete"), key("Delete", "Del"), key("Insert", "Ins"),
+    key("Up", "Up", "lucide:arrow-up"), key("Down", "Down", "lucide:arrow-down"),
+    key("Left", "Left", "lucide:arrow-left"), key("Right", "Right", "lucide:arrow-right"),
+    key("Home"), key("End"), key("PgUp"), key("PgDn"),
+  ],
+  symbols: [key("-"), key("/"), key("|"), key("~"), key("\\"), key("`")],
+  fn: FUNCTION_KEYS,
+};
+
+export const PALETTE: Readonly<Record<KeyId, PaletteKey>> = Object.fromEntries([
+  ...Object.entries(PALETTE_KEYS).flatMap(([group, keys]) =>
+    keys.flatMap((k) => (k.kind === "key" ? [[k.key, { ...k, id: k.key, group }]] : []))),
+  ...CHORDS.map((k) => [k.label, { ...k, id: k.label as ChordId, group: "chords" }]),
+]) as Record<KeyId, PaletteKey>;
+
+const isKeyId = (v: unknown): v is KeyId => typeof v === "string" && Object.prototype.hasOwnProperty.call(PALETTE, v);
+
+/** A stored layout made safe to render: unknown or repeated keys go, an unusable one becomes the default. */
+export function sanitizeExtraKeys(v: unknown): ExtraKeyEntry[] {
+  const seen = new Set<KeyId>();
+  const out: ExtraKeyEntry[] = [];
+  for (const raw of Array.isArray(v) ? v : []) {
+    const k = (raw as Partial<ExtraKeyEntry> | null)?.key;
+    if (!isKeyId(k) || seen.has(k)) continue;
+    seen.add(k);
+    const alt = (raw as Partial<ExtraKeyEntry>).alt;
+    out.push(isKeyId(alt) && alt !== k ? { key: k, alt } : { key: k });
+  }
+  return out.length ? out : DEFAULT_EXTRA_KEYS.map((e) => ({ ...e }));
+}
+
+export const sameExtraKeys = (a: readonly ExtraKeyEntry[], b: readonly ExtraKeyEntry[]): boolean =>
+  a.length === b.length && a.every((e, i) => e.key === b[i].key && e.alt === b[i].alt);
+
+/** The row's visible text: an icon replaces the label (arrows), chords show their own label. */
+function face(id: KeyId): Pick<ExtraKey, "label" | "icon"> {
+  const p = PALETTE[id];
+  return p.kind === "key" && p.icon ? { icon: p.icon } : { label: p.label };
+}
+
+export function resolveExtraKeys(entries: readonly ExtraKeyEntry[]): ExtraKey[] {
+  return entries.map(({ key, alt }) => ({ key, ...face(key), ...(alt && { alt, altLabel: PALETTE[alt].label }) }));
+}
+
+export const EXTRA_KEYS: readonly ExtraKey[] = resolveExtraKeys(DEFAULT_EXTRA_KEYS);
+
 /** Two rows per tab. Nav surfaces the row's swipe-up alternates; Edit holds readline chords. */
 export const DRAWER_KEYS: Record<Exclude<KeysDrawerTab, "panels">, readonly DrawerKey[]> = {
   nav: [
     key("Home"), key("End"), key("PgUp"), key("PgDn"), key("Insert", "Ins"), key("Delete", "Del"),
     key("ShiftTab", "⇧Tab"), key("Enter", "Enter", "lucide:corner-down-left"), key("~"), key("|"), key("\\"), key("`"),
   ],
-  edit: [
-    chord("^A", "lineStart", "a", "ctrl"), chord("^E", "lineEnd", "e", "ctrl"),
-    chord("⌥B", "wordLeft", "b", "alt"), chord("⌥F", "wordRight", "f", "alt"),
-    chord("^R", "search", "r", "ctrl"), chord("^L", "clear", "l", "ctrl"),
-    chord("^W", "deleteWordLeft", "w", "ctrl"), chord("⌥D", "deleteWordRight", "d", "alt"),
-    chord("^U", "deleteToStart", "u", "ctrl"), chord("^K", "deleteToEnd", "k", "ctrl"),
-    chord("^C", "interrupt", "c", "ctrl"), chord("^D", "endInput", "d", "ctrl"),
-  ],
-  fn: (["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"] as const).map((f) => key(f)),
+  edit: CHORDS,
+  fn: FUNCTION_KEYS,
   system: [
     combo("Win", SUPER, "startMenu"), combo("Ctrl+Alt+Del", SECURE_ATTENTION, "security"),
     combo("Ctrl+Shift+Esc", [CTRL, SHIFT, namedKey("Escape")], "taskManager"),
