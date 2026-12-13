@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import type { Modifier } from "@/stores/modifierLatchCore";
 import { haptic } from "@/lib/haptics";
 import { KEY_HOLD_MS, keyForGesture, keyGesture, type ExtraKey } from "./extraKeysCore";
-import { DrawerToggle, KEY_CLASS, KEY_STYLE, LatchKey, TapKey, isTouch, keepKeyboardClosed, keyClass, noFocusSteal, useKeysTarget, type KeysTarget } from "./mobileKeys";
+import { DrawerToggle, KEY_CLASS, KEY_STYLE, LatchKey, TapKey, isTouch, keepKeyboardClosed, keyClass, noFocusSteal, pressKeyId, useKeysTarget, type KeysTarget } from "./mobileKeys";
 
 const MOD_LABELS: Record<Modifier, ReactNode> = {
   ctrl: "Ctrl",
@@ -65,10 +65,10 @@ export default function MobileExtraKeysRow({ keyboardOpen, target }: { keyboardO
         const g = gestureOf(e);
         endKeyTouch();
         const key = g && keyForGesture(k, g);
-        if (key) keys.press(key);
+        if (key) pressKeyId(keys, key);
       }}
       onTouchCancel={endKeyTouch}
-      onClick={(e) => { noFocusSteal(e); if (!isTouch()) keys.press(k.key); }}
+      onClick={(e) => { noFocusSteal(e); if (!isTouch()) pressKeyId(keys, k.key); }}
       className={`${cls} font-medium`}
       style={{ ...KEY_STYLE, ...(altArmed?.key === k && { background: "color-mix(in srgb, var(--t-accent) 25%, var(--t-bg-card))" }) }}>
       <span className="mt-2.5 flex">{k.icon ? <Icon icon={k.icon} width={16} /> : k.label}</span>

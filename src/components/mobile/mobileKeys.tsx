@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useUIStore, type KeysDrawerTab } from "@/stores/uiStore";
@@ -13,7 +13,8 @@ import { guestTypingBlockedKey } from "@/utils/multiplayerControl";
 import i18n from "@/i18n";
 import type { SpecialKey } from "@/services/terminalKeyCore";
 import { haptic } from "@/lib/haptics";
-import { DRAWER_TABS, EXTRA_KEYS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, modTapAction, type DrawerKey, type ExtraKey } from "./extraKeysCore";
+import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
+import { DRAWER_TABS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, PALETTE, modTapAction, resolveExtraKeys, type DrawerKey, type ExtraKey, type KeyId } from "./extraKeysCore";
 
 /** 38 dp keys that share the width like an IME row (Termux-sized): all eleven fit a 412 dp phone. */
 export const KEY_CLASS = "relative flex-[1_0_34px] h-[38px] px-1 rounded-[9px] text-sm flex items-center justify-center";
@@ -78,14 +79,23 @@ const TERMINAL_MODS: readonly Modifier[] = ["ctrl", "alt"];
 function useTerminalKeys(): KeysTarget {
   const sessionId = useSessionStore((s) => s.activeSessionId);
   const blocked = useTeamSessionStore((s) => !!sessionId && guestTypingBlockedKey(s.connections[sessionId]) !== null);
+  const layout = useTerminalSettingsStore((s) => s.extraKeys);
+  const row = useMemo(() => resolveExtraKeys(layout), [layout]);
   return {
-    blocked, mods: TERMINAL_MODS, lead: [], row: EXTRA_KEYS, tabs: DRAWER_TABS,
+    blocked, mods: TERMINAL_MODS, lead: [], row, tabs: DRAWER_TABS,
     press: (key) => pressKey(sessionId, key),
     send: (k) => {
       if (k.kind === "chord") typeFromKeys(sessionId, k.bytes);
     },
   };
 }
+
+export function pressDrawerKey(target: KeysTarget, k: DrawerKey) {
+  if (k.kind === "key") target.press(k.key);
+  else target.send(k);
+}
+
+export const pressKeyId = (target: KeysTarget, id: KeyId) => pressDrawerKey(target, PALETTE[id]);
 
 export function useKeysTarget(target?: KeysTarget): KeysTarget {
   const terminal = useTerminalKeys();
@@ -117,7 +127,7 @@ export function TapKey({ k, target, className, attr = "data-mobile-drawer-key" }
   k: DrawerKey; target: KeysTarget; className: string; attr?: "data-mobile-drawer-key" | "data-mobile-key";
 }) {
   const { t } = useTranslation();
-  const tapHandlers = useTapKey(() => (k.kind === "key" ? target.press(k.key) : target.send(k)));
+  const tapHandlers = useTapKey(() => pressDrawerKey(target, k));
   if (k.kind === "key" || !k.caption) {
     const icon = k.kind === "key" ? k.icon : undefined;
     return (
