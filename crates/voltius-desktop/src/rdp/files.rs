@@ -370,7 +370,8 @@ impl<'a> Dirs<'a, '_> {
         }
         let (parent, name) = split(remote);
         let base = self.resolve(parent, made_dirs)?;
-        let (path, ()) = claim(&base, name, &mut self.claimed, false, create_dir).map_err(saving)?;
+        let (path, ()) =
+            claim(&base, name, &mut self.claimed, false, create_dir).map_err(saving)?;
         made_dirs.push(path.clone());
         self.made.insert(remote, path.clone());
         Ok(path)
