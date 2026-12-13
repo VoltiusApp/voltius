@@ -19,7 +19,7 @@ const TEXT: ClipboardFormatId = ClipboardFormatId::CF_UNICODETEXT;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 const REPLACED: &str = "The remote clipboard changed before the copy finished";
 const REFUSED: &str = "The remote desktop refused to send the files";
-pub(super) const SESSION_ENDED: &str = "The remote desktop session ended before the copy finished";
+pub const SESSION_ENDED: &str = "The remote desktop session ended before the copy finished";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Event {

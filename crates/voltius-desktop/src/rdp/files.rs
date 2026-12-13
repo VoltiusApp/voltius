@@ -10,9 +10,9 @@ use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-const CHUNK: u32 = 1 << 20;
+const CHUNK: u32 = 256 << 10;
 const IN_FLIGHT: usize = 4;
-pub(crate) const GONE: &str = "These files are no longer on the remote clipboard";
+pub const GONE: &str = "These files are no longer on the remote clipboard";
 const UNASKED: &str = "The remote desktop answered a request Voltius did not send";
 const WRONG_AMOUNT: &str = "The remote desktop sent the wrong amount of file data";
 static STREAM_IDS: AtomicU32 = AtomicU32::new(1);
@@ -90,10 +90,13 @@ struct Part {
 
 impl Part {
     fn write(&mut self, position: u64, data: &[u8]) -> io::Result<()> {
-        let file = self
-            .file
-            .as_mut()
-            .ok_or_else(|| io::Error::other("the file was already finished"))?;
+        if self.done {
+            return Err(io::Error::other("the file was already finished"));
+        }
+        let file = match &mut self.file {
+            Some(file) => file,
+            slot => slot.insert(OpenOptions::new().write(true).open(&self.temp)?),
+        };
         file.seek(SeekFrom::Start(position))?;
         file.write_all(data)?;
         self.written += data.len() as u64;
@@ -147,33 +150,29 @@ impl Fetch {
             locals: HashMap::new(),
             built: false,
         };
-        let mut dirs: HashMap<&str, PathBuf> = HashMap::new();
-        let mut claimed = HashSet::new();
-        for file in selected(list, indices)? {
+        let picked = selected(list, indices)?;
+        fetch.make_dirs(dest)?;
+        let mut dirs = Dirs {
+            dest,
+            made: HashMap::new(),
+            claimed: HashSet::new(),
+        };
+        for file in picked {
             let remote = file.path.as_str();
-            let (parent, name) = remote.rsplit_once('/').unwrap_or(("", remote));
-            let base = match dirs.get(parent) {
-                Some(dir) => dir.clone(),
-                None => parent
-                    .split('/')
-                    .filter(|part| !part.is_empty())
-                    .fold(dest.to_path_buf(), |path, part| path.join(part)),
-            };
-            fetch.make_dirs(&base)?;
             if file.is_dir {
-                let (path, ()) =
-                    claim(&base, name, &mut claimed, false, create_dir).map_err(saving)?;
-                fetch.made_dirs.push(path.clone());
-                fetch.locals.insert(file.index, path.clone());
-                dirs.insert(remote, path);
-            } else if file.size == Some(0) {
-                let (path, _) =
-                    claim(&base, name, &mut claimed, false, create_new).map_err(saving)?;
+                let path = dirs.resolve(remote, &mut fetch.made_dirs)?;
+                fetch.locals.insert(file.index, path);
+                continue;
+            }
+            let (parent, name) = split(remote);
+            let base = dirs.resolve(parent, &mut fetch.made_dirs)?;
+            let claimed = &mut dirs.claimed;
+            if file.size == Some(0) {
+                let (path, _) = claim(&base, name, claimed, false, create_new).map_err(saving)?;
                 fetch.locals.insert(file.index, path.clone());
                 fetch.made_files.push(path);
             } else {
-                let (path, handle) =
-                    claim(&base, name, &mut claimed, true, create_new).map_err(saving)?;
+                let (path, _) = claim(&base, name, claimed, true, create_new).map_err(saving)?;
                 fetch.parts.push(Part {
                     index: file.index,
                     temp: temp_of(&path),
@@ -182,7 +181,7 @@ impl Fetch {
                     sizing: false,
                     requested: 0,
                     written: 0,
-                    file: Some(handle),
+                    file: None,
                     done: false,
                 });
             }
@@ -200,6 +199,11 @@ impl Fetch {
             .collect();
         self.made_dirs.extend(missing.into_iter().rev());
         fs::create_dir_all(base).map_err(saving)
+    }
+
+    #[cfg(test)]
+    fn open_files(&self) -> usize {
+        self.parts.iter().filter(|part| part.file.is_some()).count()
     }
 
     pub(crate) fn roots(&self) -> Vec<(u32, PathBuf)> {
@@ -316,6 +320,8 @@ impl Fetch {
         }
         if part.size == Some(part.written) {
             part.finish().map_err(saving)?;
+        } else if !self.asked.values().any(|(asked, _)| *asked == at) {
+            drop(part.file.take());
         }
         Ok(match self.finished() {
             true => Step::Done,
@@ -342,6 +348,37 @@ impl Drop for Fetch {
             let _ = fs::remove_dir(dir);
         }
     }
+}
+
+struct Dirs<'a, 'd> {
+    dest: &'d Path,
+    made: HashMap<&'a str, PathBuf>,
+    claimed: HashSet<String>,
+}
+
+impl<'a> Dirs<'a, '_> {
+    fn resolve(
+        &mut self,
+        remote: &'a str,
+        made_dirs: &mut Vec<PathBuf>,
+    ) -> Result<PathBuf, DesktopError> {
+        if remote.is_empty() {
+            return Ok(self.dest.to_path_buf());
+        }
+        if let Some(dir) = self.made.get(remote) {
+            return Ok(dir.clone());
+        }
+        let (parent, name) = split(remote);
+        let base = self.resolve(parent, made_dirs)?;
+        let (path, ()) = claim(&base, name, &mut self.claimed, false, create_dir).map_err(saving)?;
+        made_dirs.push(path.clone());
+        self.made.insert(remote, path.clone());
+        Ok(path)
+    }
+}
+
+fn split(remote: &str) -> (&str, &str) {
+    remote.rsplit_once('/').unwrap_or(("", remote))
 }
 
 pub fn selected<'a>(
@@ -490,6 +527,7 @@ mod tests {
             for request in window.iter().rev() {
                 let response = serve(request, contents, most);
                 steps.push(fetch.on_response(&response).unwrap());
+                assert!(fetch.open_files() <= IN_FLIGHT);
             }
         }
     }
@@ -557,7 +595,7 @@ mod tests {
     #[test]
     fn an_error_response_ends_the_fetch_and_removes_partial_files() {
         let dest = tempfile::tempdir().unwrap();
-        let big = pattern(3 << 19);
+        let big = pattern(CHUNK as usize * 3 / 2);
         let list = [entry(0, "big.bin", Some(big.len() as u64))];
         let contents = HashMap::from([(0, big)]);
         let mut fetch = Fetch::new("t".into(), &list, &[0], dest.path()).unwrap();
@@ -570,6 +608,25 @@ mod tests {
         assert!(fetch.on_response(&failed).is_err());
         drop(fetch);
         assert!(names(dest.path()).is_empty());
+    }
+
+    #[test]
+    fn a_fetch_of_many_files_keeps_only_the_files_in_flight_open() {
+        let dest = tempfile::tempdir().unwrap();
+        let sizes = |i: u32| 1 + (i % 3) as usize * CHUNK as usize;
+        let list: Vec<RemoteFile> = (0..50)
+            .map(|i| entry(i, &format!("f{i}.bin"), Some(sizes(i) as u64)))
+            .collect();
+        let contents: HashMap<i32, Vec<u8>> =
+            (0..50).map(|i| (i as i32, pattern(sizes(i)))).collect();
+        let indices: Vec<u32> = (0..50).collect();
+        let mut fetch = Fetch::new("t".into(), &list, &indices, dest.path()).unwrap();
+        assert_eq!(fetch.open_files(), 0);
+        let steps = run(&mut fetch, &contents, CHUNK as usize / 3);
+        assert_eq!(steps.last(), Some(&Step::Done));
+        assert_eq!(fetch.open_files(), 0);
+        assert_eq!(names(dest.path()).len(), 50);
+        assert_eq!(read(dest.path(), "f2.bin"), pattern(sizes(2)));
     }
 
     #[test]
@@ -617,6 +674,31 @@ mod tests {
         assert_eq!(read(root, "keep (2).txt"), b"3");
         assert_eq!(read(root, "a"), b"4");
         assert_eq!(read(&root.join("a (2)"), "in.txt"), b"6");
+    }
+
+    #[test]
+    fn a_missing_parent_never_merges_into_an_existing_local_folder() {
+        let dest = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dest.path().join("AppData").join("x")).unwrap();
+        let list = [entry(0, "AppData/x/y.txt", Some(1))];
+        let mut fetch = Fetch::new("t".into(), &list, &[0], dest.path()).unwrap();
+        run(&mut fetch, &HashMap::from([(0, b"y".to_vec())]), usize::MAX);
+        let fresh = dest.path().join("AppData (2)").join("x");
+        assert_eq!(read(&fresh, "y.txt"), b"y");
+        assert!(names(&dest.path().join("AppData").join("x")).is_empty());
+        assert_eq!(fetch.roots(), [(0, fresh.join("y.txt"))]);
+    }
+
+    #[test]
+    fn a_folder_listed_after_its_children_reuses_their_folder() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [entry(0, "d/a.txt", Some(1)), folder(1, "d")];
+        let mut fetch = Fetch::new("t".into(), &list, &[0, 1], dest.path()).unwrap();
+        run(&mut fetch, &HashMap::from([(0, b"a".to_vec())]), usize::MAX);
+        let d = dest.path().join("d");
+        assert_eq!(names(dest.path()), ["d"]);
+        assert_eq!(read(&d, "a.txt"), b"a");
+        assert_eq!(fetch.roots(), [(0, d.join("a.txt")), (1, d)]);
     }
 
     #[test]

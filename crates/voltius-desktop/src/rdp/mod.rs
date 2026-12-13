@@ -11,7 +11,8 @@ use crate::{
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
-pub use files::selected;
+pub use clipboard::SESSION_ENDED;
+pub use files::{selected, GONE};
 use futures_util::future::BoxFuture;
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
