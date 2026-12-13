@@ -29,18 +29,23 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
   return opened === "ok" || opened === "server-blocked" ? opened : "declined";
 }
 
+/** "undone": the prompt passed but the switcher cleanup failed, so the seal was rolled back. */
+type BindOutcome = UnlockOutcome | "undone";
+const reported = (s: BindOutcome): UnlockOutcome => (s === "undone" ? "failed" : s);
+const promptPassed = (s: BindOutcome) => s === "ok" || s === "undone";
+
 /** Once this device holds a sealed secret, plaintext copies in the switcher defeat it. */
-async function bind(password: string, reason: string): Promise<UnlockOutcome> {
+async function bind(password: string, reason: string): Promise<BindOutcome> {
   const status = (await bindSecret(password, reason)) as UnlockOutcome;
   if (status !== "ok") return status;
   if (await forgetSavedPlainPasswords().then(() => true, () => false)) return "ok";
   // Undo the seal so the device never reads as bound while a switcher entry still holds the password.
   await importSecret({ kind: "plain", value: password }).catch(() => clearSecret()).catch(() => {});
-  return "failed";
+  return "undone";
 }
 
 /** Seals the plain secret; null when there is none or the device can't seal. */
-async function bindPlain(reason: string): Promise<{ status: UnlockOutcome; password: string } | null> {
+async function bindPlain(reason: string): Promise<{ status: BindOutcome; password: string } | null> {
   const password = await readPlainSecret().catch(() => null);
   if (!password) return null;
   const status = await bind(password, reason);
@@ -74,7 +79,7 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
   const state = await secretState().catch(() => "none" as const);
   if (state === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return bound.status === "ok" ? unlocked(bound.password) : bound.status;
+    if (bound) return promptPassed(bound.status) ? unlocked(bound.password) : reported(bound.status);
   }
   const { outcome, password } = await readPasswordWithSystemAuth(reason);
   if (!password) return outcome;
@@ -94,7 +99,7 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
 export async function verifyForLockScreen(reason: string): Promise<UnlockOutcome> {
   if ((await secretState().catch(() => "none")) === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return bound.status;
+    if (bound) return promptPassed(bound.status) ? "ok" : reported(bound.status);
   }
   return systemAuthVerify(reason);
 }
@@ -114,7 +119,7 @@ export async function bindingStatus(mode: string | null): Promise<BindingStatus>
 
 export async function enableBinding(password: string, reason: string): Promise<"wrong-password" | UnlockOutcome> {
   if (!(await isCurrentMasterPassword(password))) return "wrong-password";
-  return bind(password, reason);
+  return reported(await bind(password, reason));
 }
 
 export async function disableBinding(reason: string): Promise<UnlockOutcome> {
@@ -134,5 +139,6 @@ export async function disableWithPassword(password: string): Promise<boolean> {
 }
 
 export async function bindNow(reason: string): Promise<UnlockOutcome> {
-  return (await bindPlain(reason))?.status ?? "unavailable";
+  const bound = await bindPlain(reason);
+  return bound ? reported(bound.status) : "unavailable";
 }

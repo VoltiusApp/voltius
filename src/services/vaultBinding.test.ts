@@ -190,13 +190,28 @@ test("a bind whose switcher cleanup fails is undone, so the device never reads a
   expect(await bindingStatus("local")).toBe("unbound");
 });
 
-test("the unlock after a failed switcher cleanup binds and cleans up again", async () => {
+test("an unlock whose switcher cleanup fails still opens the vault, unbound, and the next one binds", async () => {
   h.store.master_password = "pw";
   h.forgetSaved.mockRejectedValueOnce(new Error("Keychain write error"));
-  expect(await unlockWithSystemAuth("r")).toBe("failed");
+  expect(await unlockWithSystemAuth("r")).toBe("ok");
+  expect(await bindingStatus("local")).toBe("unbound");
   expect(await unlockWithSystemAuth("r")).toBe("ok");
   expect(h.forgetSaved).toHaveBeenCalledTimes(2);
   expect(await bindingStatus("local")).toBe("bound");
+});
+
+test("the lock screen passes when only the switcher cleanup fails", async () => {
+  h.store.master_password = "pw";
+  h.forgetSaved.mockRejectedValueOnce(new Error("Keychain write error"));
+  expect(await verifyForLockScreen("r")).toBe("ok");
+  expect(h.verify).not.toHaveBeenCalled();
+  expect(await bindingStatus("local")).toBe("unbound");
+});
+
+test("bind now reports a failed switcher cleanup", async () => {
+  h.store.master_password = "pw";
+  h.forgetSaved.mockRejectedValueOnce(new Error("Keychain write error"));
+  expect(await bindNow("r")).toBe("failed");
 });
 
 test("with Remember master password off, an undone bind leaves no plain copy", async () => {
