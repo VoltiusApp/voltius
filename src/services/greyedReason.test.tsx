@@ -4,6 +4,7 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import { IconOnlyButton } from "@/components/database/shared/IconOnlyButton";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { touchTap } from "@/test/touchTap";
 import { installGreyedTapReasons } from "./greyedReason";
 
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
@@ -21,16 +22,8 @@ afterEach(() => {
   cleanup();
 });
 
-const touch = (el: Element, type: string, x: number) => {
-  const event = new Event(type, { bubbles: true, cancelable: true });
-  const point = [{ clientX: x, clientY: 0 }];
-  Object.defineProperties(event, { touches: { value: type === "touchend" ? [] : point }, changedTouches: { value: point } });
-  el.dispatchEvent(event);
-};
-
-const tap = (el: Element, moveX = 0) => {
-  touch(el, "touchstart", 0);
-  touch(el, "touchend", moveX);
+const tap = (el: Element) => {
+  touchTap(el);
   fireEvent.click(el);
 };
 
@@ -91,9 +84,7 @@ test("an aria-disabled control that explains on click shows one toast per tap, a
 
 test("a finger that slides off as a scroll is not a tap", () => {
   render(<ToolbarButton icon="lucide:trash-2" label="Delete" disabled title={REASON} />);
-  const button = screen.getByRole("button");
-  touch(button, "touchstart", 0);
-  touch(button, "touchend", 40);
+  touchTap(screen.getByRole("button"), 40);
   expect(toasts()).toEqual([]);
 });
 
