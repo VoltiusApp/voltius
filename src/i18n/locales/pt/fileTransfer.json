@@ -225,6 +225,17 @@
         "tooLarge": "Esta imagem tem {{size}}, acima do limite de pré-visualização {{limit}}.",
         "previewAnyway": "Pré-visualizar mesmo assim"
       },
+      "conflict": {
+        "changed": "Este arquivo mudou desde que você o abriu. Nada foi salvo.",
+        "compare": "Comparar",
+        "reload": "Recarregar",
+        "overwrite": "Sobrescrever",
+        "comparing": "Alterações feitas desde que o arquivo foi aberto. Mantenha a sua ou use a deles em cada uma e depois salve.",
+        "done": "Concluir",
+        "keepMine": "Manter a minha",
+        "useTheirs": "Usar a deles",
+        "readFailed": "Não foi possível ler o arquivo novamente"
+      },
       "tabStrip": {
         "filesTab": "Arquivos",
         "pendingNameFallback": "este arquivo",

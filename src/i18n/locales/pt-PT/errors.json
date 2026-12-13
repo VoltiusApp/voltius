@@ -12,6 +12,7 @@
     "connection-lost-resumable": "A conexão foi perdida — tente a transferência novamente para continuar de onde parou",
     "transfer-verify-failed": "A cópia não correspondeu ao original, então foi descartada — tente copiar novamente",
     "transfer-source-changed": "O ficheiro continuou mudando enquanto era copiado — tente novamente depois que terminar de ser gravado",
+    "file-changed-since-read": "O ficheiro mudou desde que o abriu",
     "port-in-use": "A porta {{port}} e as portas seguintes já estão em uso ({{attempts}} tentativas)",
     "bind-address-unavailable": "Este computador não tem o endereço {{address}}",
     "remote-forward-denied": "O servidor recusou o encaminhamento remoto — a porta pode já estar em uso lá, ou o encaminhamento não é permitido",

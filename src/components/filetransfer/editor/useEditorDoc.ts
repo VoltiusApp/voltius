@@ -1,7 +1,7 @@
 import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { readEditorFile, writeEditorFile, type EditorReadError } from "@/services/sftp";
+import { changedSinceRead, readEditorFile, writeEditorFile, type EditorReadError, type FileStamp } from "@/services/sftp";
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { shouldHandleSaveKey } from "./editorSaveKey";
@@ -53,17 +53,28 @@ export function useEditorDoc(doc: EditorDoc) {
   const [saving, setSaving] = useState(false);
   const [asImage, setAsImage] = useState(() => doc.image === true || looksLikeImage(doc.path));
   const lastSaved = useRef<string>("");
+  const stamp = useRef<FileStamp | null>(null);
+  // "changed": the file moved on since it was read, so nothing saves until the user picks a way out.
+  // "comparing": the server's text is shown as changes against the buffer, and a save writes the buffer.
+  const [conflict, setConflictState] = useState<"changed" | "comparing" | null>(null);
+  const conflictRef = useRef(conflict);
+  const setConflict = (c: typeof conflict) => { conflictRef.current = c; setConflictState(c); };
+  const [theirs, setTheirs] = useState<string | null>(null);
 
-  const doSave = async (text: string): Promise<boolean> => {
+  const doSave = async (text: string, overwrite = false): Promise<boolean> => {
+    if (conflictRef.current === "changed" && !overwrite) return false;
     setSaving(true);
     try {
-      await writeEditorFile(doc.sftpId, doc.path, text);
+      stamp.current = await writeEditorFile(doc.sftpId, doc.path, text, overwrite ? null : stamp.current);
       lastSaved.current = text;
       setDirty(doc.id, false);
       setSaveError(null);
+      setConflict(null);
+      setTheirs(null);
       return true;
     } catch (e) {
-      setSaveError(typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
+      if (changedSinceRead(e)) setConflict("changed");
+      else setSaveError(typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
       return false;
     } finally {
       setSaving(false);
@@ -83,6 +94,7 @@ export function useEditorDoc(doc: EditorDoc) {
         if (cancelled) return;
         setContent(f.content);
         lastSaved.current = f.content;
+        stamp.current = f.stamp;
         setLoading(false);
       })
       .catch((e: EditorReadError) => {
@@ -102,12 +114,51 @@ export function useEditorDoc(doc: EditorDoc) {
   const onChange = (next: string) => {
     setContent(next);
     setDirty(doc.id, next !== lastSaved.current);
-    if (doc.autoSave) saverRef.current.schedule(next);
+    if (doc.autoSave && !conflictRef.current) saverRef.current.schedule(next);
   };
 
   const save = () => {
     saverRef.current.cancel();
     return doSave(content);
+  };
+
+  const readServer = async () => {
+    saverRef.current.cancel();
+    try {
+      const f = await readEditorFile(doc.sftpId, doc.path, maxBytes);
+      stamp.current = f.stamp;
+      return f.content;
+    } catch {
+      setSaveError(t("fileTransfer.editor.conflict.readFailed"));
+      return null;
+    }
+  };
+
+  const compare = async () => {
+    const server = await readServer();
+    if (server === null) return;
+    setTheirs(server);
+    setConflict("comparing");
+  };
+
+  const reload = async () => {
+    const server = await readServer();
+    if (server === null) return;
+    lastSaved.current = server;
+    setContent(server);
+    setDirty(doc.id, false);
+    setTheirs(null);
+    setConflict(null);
+  };
+
+  const overwrite = () => {
+    saverRef.current.cancel();
+    return doSave(content, true);
+  };
+
+  const closeCompare = () => {
+    setTheirs(null);
+    setConflict(null);
   };
 
   useEffect(() => {
@@ -129,5 +180,6 @@ export function useEditorDoc(doc: EditorDoc) {
   return {
     content, loading, error, saveError, saving, asImage, setAsImage, onChange, save,
     dismissSaveError: () => setSaveError(null),
+    conflict, theirs, compare, reload, overwrite, closeCompare,
   };
 }

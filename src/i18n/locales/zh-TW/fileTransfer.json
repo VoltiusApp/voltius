@@ -200,6 +200,17 @@
         "tooLarge": "此圖片大小為 {{size}}，超過 {{limit}} 的預覽上限。",
         "previewAnyway": "仍要預覽"
       },
+      "conflict": {
+        "changed": "此檔案在你開啟後已被變更，未儲存任何內容。",
+        "compare": "比較",
+        "reload": "重新載入",
+        "overwrite": "覆寫",
+        "comparing": "這些是開啟檔案後發生的變更。逐一選擇保留你的版本或使用對方的版本，然後儲存。",
+        "done": "完成",
+        "keepMine": "保留我的",
+        "useTheirs": "使用對方的",
+        "readFailed": "無法重新讀取檔案"
+      },
       "tabStrip": {
         "filesTab": "檔案",
         "pendingNameFallback": "此檔案",

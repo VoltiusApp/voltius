@@ -12,6 +12,7 @@
     "connection-lost-resumable": "連線已中斷，請重試傳輸以從中斷處繼續",
     "transfer-verify-failed": "副本與原始檔案不相符，因此已捨棄，請重試以重新複製",
     "transfer-source-changed": "複製期間檔案持續變動，請等待寫入完成後再重試",
+    "file-changed-since-read": "檔案在你開啟後已被變更",
     "port-in-use": "連接埠 {{port}} 及其後的連接埠皆已遭到使用（已嘗試 {{attempts}} 次）",
     "bind-address-unavailable": "此電腦沒有位址 {{address}}",
     "remote-forward-denied": "伺服器拒絕遠端轉送，該連接埠可能已遭到使用或不允許轉送",

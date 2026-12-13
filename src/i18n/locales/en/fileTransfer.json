@@ -211,6 +211,17 @@
         "tooLarge": "This image is {{size}}, above the {{limit}} preview limit.",
         "previewAnyway": "Preview anyway"
       },
+      "conflict": {
+        "changed": "This file changed since you opened it. Nothing was saved.",
+        "compare": "Compare",
+        "reload": "Reload",
+        "overwrite": "Overwrite",
+        "comparing": "Changes made since you opened the file. Keep yours or use theirs for each one, then save.",
+        "done": "Done",
+        "keepMine": "Keep mine",
+        "useTheirs": "Use theirs",
+        "readFailed": "Couldn't read the file again"
+      },
       "tabStrip": {
         "filesTab": "Files",
         "pendingNameFallback": "this file",

@@ -241,6 +241,17 @@
         "tooLarge": "Tento obrázek má {{size}}, což je nad limitem náhledu {{limit}}.",
         "previewAnyway": "Přesto zobrazit"
       },
+      "conflict": {
+        "changed": "Soubor se od otevření změnil. Nic se neuložilo.",
+        "compare": "Porovnat",
+        "reload": "Načíst znovu",
+        "overwrite": "Přepsat",
+        "comparing": "Změny provedené od otevření souboru. U každé ponechte svou verzi nebo použijte jejich, pak uložte.",
+        "done": "Hotovo",
+        "keepMine": "Ponechat moje",
+        "useTheirs": "Použít jejich",
+        "readFailed": "Soubor se nepodařilo znovu načíst"
+      },
       "tabStrip": {
         "filesTab": "Soubory",
         "pendingNameFallback": "tento soubor",

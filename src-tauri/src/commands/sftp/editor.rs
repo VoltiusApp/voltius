@@ -1,6 +1,8 @@
 use super::get_backend;
+use super::resume::endpoint::{Endpoint, Stat};
+use crate::error::{AppError, ErrorCode};
 use crate::sftp::SftpManager;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::future::Future;
 use tauri::ipc::Response;
 use tauri::State;
@@ -10,6 +12,62 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 pub struct EditorFile {
     pub content: String,
     pub size: u64,
+    pub stamp: Option<Stamp>,
+}
+
+/// What a file looked like when the editor read or wrote it; only compared, never shown.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    pub size: u64,
+    pub mtime: Option<u64>,
+}
+
+impl Stamp {
+    fn of(stat: &Stat) -> Self {
+        Stamp {
+            size: stat.size,
+            mtime: stat.mtime,
+        }
+    }
+
+    fn same_file(self, now: Stamp) -> bool {
+        self.size == now.size && (self.mtime.is_none() || self.mtime == now.mtime)
+    }
+}
+
+pub(crate) async fn stamp_of(
+    endpoint: &dyn Endpoint,
+    path: &str,
+) -> Result<Option<Stamp>, AppError> {
+    Ok(endpoint
+        .stat(path)
+        .await?
+        .filter(|s| !s.is_dir)
+        .map(|s| Stamp::of(&s)))
+}
+
+/// Writes unless the file no longer matches `expected`, then returns its new stamp.
+pub async fn write_checked<S, SF, W, WF>(
+    expected: Option<Stamp>,
+    stamp: S,
+    write: W,
+) -> Result<Option<Stamp>, AppError>
+where
+    S: Fn() -> SF,
+    SF: Future<Output = Result<Option<Stamp>, AppError>>,
+    W: FnOnce() -> WF,
+    WF: Future<Output = Result<(), String>>,
+{
+    if let Some(want) = expected {
+        if !stamp().await?.is_some_and(|now| want.same_file(now)) {
+            return Err(AppError::coded(
+                ErrorCode::FileChangedSinceRead,
+                "The file changed since it was opened",
+            ));
+        }
+    }
+    write().await?;
+    Ok(stamp().await.ok().flatten())
 }
 
 #[derive(Serialize)]
@@ -140,6 +198,7 @@ where
     Ok(EditorFile {
         size: len,
         content: String::from_utf8_lossy(&bytes).into_owned(),
+        stamp: None,
     })
 }
 
@@ -183,8 +242,16 @@ pub async fn sftp_read_file(
     max_bytes: u64,
 ) -> Result<EditorFile, ReadError> {
     let backend = get_backend(&sftp_state, &sftp_id).await?;
-    let size = backend.file_size(&path).await;
-    read_for_editor(size, max_bytes, |limit| backend.read_file(&path, limit)).await
+    // Stamped before reading: a change in between makes the next save ask, never overwrite.
+    let stamp = stamp_of(&*backend.endpoint(), &path).await.ok().flatten();
+    let size = match stamp {
+        Some(s) => s.size,
+        None => backend.file_size(&path).await,
+    };
+    let mut file =
+        read_for_editor(size, max_bytes, |limit| backend.read_file(&path, limit)).await?;
+    file.stamp = stamp;
+    Ok(file)
 }
 
 #[tauri::command]
@@ -205,23 +272,30 @@ pub async fn sftp_write_file(
     sftp_id: String,
     path: String,
     content: String,
-) -> Result<(), String> {
+    expected: Option<Stamp>,
+) -> Result<Option<Stamp>, AppError> {
     let lock = sftp_state.path_lock(&sftp_id, &path).await;
     let _guard = lock.lock().await;
-    get_backend(&sftp_state, &sftp_id)
-        .await?
-        .write_file(&path, &content)
-        .await
+    let backend = get_backend(&sftp_state, &sftp_id).await?;
+    let endpoint = backend.endpoint();
+    write_checked(
+        expected,
+        || stamp_of(&*endpoint, &path),
+        || backend.write_file(&path, &content),
+    )
+    .await
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        frame_image, is_binary, read_capped, read_for_editor, read_image, sniff_image, ReadError,
-        SNIFF_BYTES,
+        frame_image, is_binary, read_capped, read_for_editor, read_image, sniff_image,
+        write_checked, ReadError, Stamp, SNIFF_BYTES,
     };
+    use crate::error::{AppError, ErrorCode};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::Mutex;
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0";
 
@@ -401,5 +475,81 @@ mod tests {
         let mut v = vec![0x01u8; 100]; // mostly control bytes
         v.extend_from_slice(b"abc");
         assert!(is_binary(&v));
+    }
+
+    fn stamp(size: u64, mtime: Option<u64>) -> Stamp {
+        Stamp { size, mtime }
+    }
+
+    /// A file whose stamp is `on_disk` until a write replaces it with `after_write`.
+    async fn save(
+        expected: Option<Stamp>,
+        on_disk: Option<Stamp>,
+        after_write: Stamp,
+    ) -> (Result<Option<Stamp>, AppError>, bool) {
+        let disk = Mutex::new(on_disk);
+        let wrote = AtomicUsize::new(0);
+        let result = write_checked(
+            expected,
+            || std::future::ready(Ok(*disk.lock().unwrap())),
+            || {
+                wrote.fetch_add(1, Ordering::Relaxed);
+                *disk.lock().unwrap() = Some(after_write);
+                std::future::ready(Ok(()))
+            },
+        )
+        .await;
+        (result, wrote.load(Ordering::Relaxed) == 1)
+    }
+
+    fn changed(result: &Result<Option<Stamp>, AppError>) -> bool {
+        matches!(result, Err(e) if e.code() == Some(ErrorCode::FileChangedSinceRead))
+    }
+
+    #[tokio::test]
+    async fn an_unchanged_file_is_written_and_restamped() {
+        let (result, wrote) = save(
+            Some(stamp(5, Some(100))),
+            Some(stamp(5, Some(100))),
+            stamp(9, Some(160)),
+        )
+        .await;
+        assert!(wrote);
+        assert_eq!(result.unwrap(), Some(stamp(9, Some(160))));
+    }
+
+    #[tokio::test]
+    async fn a_file_changed_since_reading_is_not_written() {
+        for on_disk in [Some(stamp(5, Some(101))), Some(stamp(6, Some(100))), None] {
+            let (result, wrote) =
+                save(Some(stamp(5, Some(100))), on_disk, stamp(9, Some(160))).await;
+            assert!(!wrote, "{on_disk:?}");
+            assert!(changed(&result), "{on_disk:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn without_a_server_time_only_the_size_is_compared() {
+        let (result, wrote) = save(
+            Some(stamp(5, None)),
+            Some(stamp(5, Some(300))),
+            stamp(9, None),
+        )
+        .await;
+        assert!(wrote && result.is_ok());
+        let (result, wrote) = save(
+            Some(stamp(5, None)),
+            Some(stamp(4, Some(300))),
+            stamp(9, None),
+        )
+        .await;
+        assert!(!wrote && changed(&result));
+    }
+
+    #[tokio::test]
+    async fn an_overwrite_skips_the_check() {
+        let (result, wrote) = save(None, Some(stamp(77, Some(1))), stamp(9, Some(160))).await;
+        assert!(wrote);
+        assert_eq!(result.unwrap(), Some(stamp(9, Some(160))));
     }
 }
