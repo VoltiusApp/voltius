@@ -59,6 +59,11 @@ pub enum Command {
         indices: Vec<u32>,
         dest: PathBuf,
     },
+    OfferFiles {
+        transfer_id: String,
+        paths: Vec<PathBuf>,
+        paste_at: Option<(u16, u16)>,
+    },
     CancelTransfer {
         transfer_id: String,
     },

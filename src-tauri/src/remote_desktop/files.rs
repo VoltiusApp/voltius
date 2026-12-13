@@ -226,22 +226,50 @@ pub async fn desktop_files_fetch(
     let picked = selected(&list, &indices)?;
     let needed = picked.iter().filter_map(|file| file.size).sum();
     needed_space_check(&dest, needed)?;
-    let ended = sessions.fetches.wait(&session_id, &transfer_id);
-    let token = sftp.register_transfer(&transfer_id).await;
     let fetch = Command::FetchFiles {
         transfer_id: transfer_id.clone(),
         list_id,
         indices,
         dest,
     };
-    let sent = sessions.send(&session_id, fetch).await;
-    let result = match sent {
-        Ok(()) => settle(&sessions, &session_id, &transfer_id, ended, token).await,
+    let paths = run_transfer(&sessions, &sftp, &session_id, &transfer_id, fetch).await?;
+    Ok(paths.into_iter().map(FetchedPath::from).collect())
+}
+
+#[tauri::command]
+pub async fn desktop_files_offer(
+    sessions: State<'_, DesktopSessions>,
+    sftp: State<'_, SftpManager>,
+    session_id: String,
+    transfer_id: String,
+    paths: Vec<String>,
+    paste_at: Option<[u16; 2]>,
+) -> Result<(), AppError> {
+    let offer = Command::OfferFiles {
+        transfer_id: transfer_id.clone(),
+        paths: paths.into_iter().map(PathBuf::from).collect(),
+        paste_at: paste_at.map(|[x, y]| (x, y)),
+    };
+    run_transfer(&sessions, &sftp, &session_id, &transfer_id, offer).await?;
+    Ok(())
+}
+
+async fn run_transfer(
+    sessions: &DesktopSessions,
+    sftp: &SftpManager,
+    session_id: &str,
+    transfer_id: &str,
+    command: Command,
+) -> Result<Vec<(u32, PathBuf)>, AppError> {
+    let ended = sessions.fetches.wait(session_id, transfer_id);
+    let token = sftp.register_transfer(transfer_id).await;
+    let result = match sessions.send(session_id, command).await {
+        Ok(()) => settle(sessions, session_id, transfer_id, ended, token).await,
         Err(e) => Err(e),
     };
-    sftp.finish_transfer(&transfer_id).await;
-    sessions.fetches.forget(&transfer_id);
-    result.map(|paths| paths.into_iter().map(FetchedPath::from).collect())
+    sftp.finish_transfer(transfer_id).await;
+    sessions.fetches.forget(transfer_id);
+    result
 }
 
 #[cfg(desktop)]

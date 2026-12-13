@@ -7,7 +7,7 @@ mod kerberos;
 mod tests;
 
 use crate::{
-    bounded, password, AsyncStream, Command, ConnectInfo, CursorImage, DesktopError, Prompt,
+    bounded, password, AsyncStream, Command, ConnectInfo, CursorImage, DesktopError, Input, Prompt,
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
@@ -97,6 +97,7 @@ pub struct Rdp {
     stage: ActiveStage,
     activation: ConnectionActivationFactory,
     clipboard: Clipboard,
+    inputs: Inputs,
     refresh_rect: bool,
     suppress_output: bool,
 }
@@ -259,6 +260,7 @@ impl Rdp {
             stage,
             activation: connected.activation_factory,
             clipboard,
+            inputs: Inputs::default(),
             refresh_rect: connected.refresh_rect_support,
             suppress_output: connected.suppress_output_support,
         };
@@ -326,8 +328,26 @@ impl Rdp {
             }
         }
         screen.flush();
-        self.clipboard
-            .drain(&mut self.stage, |event| screen.event(event), out)
+        self.drain_clipboard(screen, out)
+    }
+
+    fn drain_clipboard(
+        &mut self,
+        screen: &Screen<Image>,
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
+        let emit = |event| screen.event(event);
+        self.clipboard.drain(&mut self.stage, emit, out)?;
+        let paste = self.clipboard.take_paste();
+        self.input(&paste, out)
+    }
+
+    fn input(&mut self, events: &[Input], out: &mut Vec<u8>) -> Result<(), DesktopError> {
+        let events = self.inputs.encode(events);
+        if events.is_empty() {
+            return Ok(());
+        }
+        self.share(ShareDataPdu::Input(InputEventPdu(events)), out)
     }
 
     async fn reactivate(&mut self, screen: &Screen<Image>) -> Result<(), DesktopError> {
@@ -429,7 +449,7 @@ impl Protocol for Rdp {
     ) -> Result<(), DesktopError> {
         let ended = self.serve(&screen, commands).await;
         let emit = |event| screen.event(event);
-        self.clipboard.end_fetches(clipboard::SESSION_ENDED, emit);
+        self.clipboard.end_transfers(clipboard::SESSION_ENDED, emit);
         ended
     }
 }
@@ -441,7 +461,6 @@ impl Rdp {
         mut commands: mpsc::Receiver<Command>,
     ) -> Result<(), DesktopError> {
         let mut visible = screen.visibility();
-        let mut inputs = Inputs::default();
         let mut resizable = false;
         let mut settled = Instant::now() + RESIZE_SETTLE;
         let mut pending = None;
@@ -451,8 +470,12 @@ impl Rdp {
             let mut out = Vec::new();
             tokio::select! {
                 _ = ticks.tick() => {
+                    self.clipboard.tick(&mut self.stage, &mut out)?;
+                    self.drain_clipboard(screen, &mut out)?;
+                }
+                work = self.clipboard.work() => {
                     let emit = |event| screen.event(event);
-                    self.clipboard.tick(&mut self.stage, emit, &mut out)?;
+                    self.clipboard.finish(&mut self.stage, work, emit, &mut out)?;
                 }
                 pdu = read_pdu(&mut self.framed) => {
                     let (action, frame) = pdu?;
@@ -470,15 +493,11 @@ impl Rdp {
                 }
                 command = commands.recv() => match command {
                     None => return Ok(()),
-                    Some(Command::Input(events)) => {
-                        let events = inputs.encode(&events);
-                        if !events.is_empty() {
-                            self.share(ShareDataPdu::Input(InputEventPdu(events)), &mut out)?;
-                        }
-                    }
+                    Some(Command::Input(events)) => self.input(&events, &mut out)?,
                     Some(Command::Clipboard(text)) => {
                         if let Some(text) = crate::outgoing_clipboard(screen, text) {
-                            self.clipboard.copy(&mut self.stage, text, &mut out)?;
+                            let emit = |event| screen.event(event);
+                            self.clipboard.copy(&mut self.stage, text, emit, &mut out)?;
                         }
                     }
                     Some(Command::Resize { width, height, scale }) if Instant::now() < settled => {
@@ -490,7 +509,10 @@ impl Rdp {
                     Some(Command::FetchFiles { transfer_id: id, list_id, indices, dest }) => {
                         let emit = |event| screen.event(event);
                         self.clipboard.fetch(id, list_id, &indices, &dest, emit);
-                        self.clipboard.drain(&mut self.stage, emit, &mut out)?;
+                        self.drain_clipboard(screen, &mut out)?;
+                    }
+                    Some(Command::OfferFiles { transfer_id: id, paths, paste_at }) => {
+                        self.clipboard.offer(id, paths, paste_at, |event| screen.event(event));
                     }
                     Some(Command::CancelTransfer { transfer_id: id }) => {
                         self.clipboard.cancel(&id, |event| screen.event(event));

@@ -1,35 +1,50 @@
-use super::files::{remote_files, Fetch, Step, GONE};
+use super::files::{remote_files, Fetch, Offer, Step, GONE};
 use super::protocol;
-use crate::{clipboard_too_large, transfer_ended, DesktopError, RemoteFile, ServerEvent};
+use crate::{clipboard_too_large, transfer_ended, DesktopError, Input, RemoteFile, ServerEvent};
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
-    FileContentsRequest, FileContentsResponse, FileDescriptor, FormatDataRequest,
-    FormatDataResponse, LockDataId, OwnedFileContentsResponse, OwnedFormatDataResponse,
+    FileContentsFlags, FileContentsRequest, FileContentsResponse, FileDescriptor,
+    FormatDataRequest, FormatDataResponse, LockDataId, OwnedFileContentsResponse,
+    OwnedFormatDataResponse,
 };
 use ironrdp_cliprdr::Client;
 use ironrdp_cliprdr::{CliprdrClient, CliprdrSvcMessages};
 use ironrdp_core::IntoOwned;
+use ironrdp_pdu::PduResult;
 use ironrdp_session::ActiveStage;
-use std::path::Path;
+use std::collections::VecDeque;
+use std::io;
+use std::mem;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 const TEXT: ClipboardFormatId = ClipboardFormatId::CF_UNICODETEXT;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 const REPLACED: &str = "The remote clipboard changed before the copy finished";
 const REFUSED: &str = "The remote desktop refused to send the files";
+const NO_FILE_COPY: &str = "This server doesn't allow file copy";
+const NOT_ACCEPTED: &str = "The remote desktop did not accept the files";
+const OFFER_REPLACED: &str = "The clipboard changed before the remote desktop took all the files";
 pub const SESSION_ENDED: &str = "The remote desktop session ended before the copy finished";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Event {
     FormatsWanted,
     RemoteCopied,
+    RemoteOwned,
     TextWanted(ClipboardFormatId),
     FilesSupported,
+    FormatListAnswered(bool),
     RemoteFileFormat(ClipboardFormatId),
     RemoteFileList(Vec<FileDescriptor>, Option<u32>),
     FileContents(OwnedFileContentsResponse),
+    ContentsWanted(FileContentsRequest),
+    Lock(u32),
+    Unlock(u32),
     Remote(ServerEvent),
 }
 
@@ -68,6 +83,10 @@ impl CliprdrBackend for Backend {
         self.send(Event::FormatsWanted);
     }
 
+    fn on_format_list_response(&mut self, ok: bool) {
+        self.send(Event::FormatListAnswered(ok));
+    }
+
     fn on_process_negotiated_capabilities(&mut self, flags: ClipboardGeneralCapabilityFlags) {
         if flags.contains(ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED) {
             self.files_supported = true;
@@ -76,6 +95,7 @@ impl CliprdrBackend for Backend {
     }
 
     fn on_remote_copy(&mut self, formats: &[ClipboardFormat]) {
+        self.send(Event::RemoteOwned);
         if formats.iter().any(|format| format.id() == TEXT) {
             self.send(Event::RemoteCopied);
         }
@@ -115,7 +135,9 @@ impl CliprdrBackend for Backend {
         self.send(Event::Remote(event));
     }
 
-    fn on_file_contents_request(&mut self, _: FileContentsRequest) {}
+    fn on_file_contents_request(&mut self, request: FileContentsRequest) {
+        self.send(Event::ContentsWanted(request));
+    }
 
     fn on_file_contents_response(&mut self, response: FileContentsResponse<'_>) {
         self.send(Event::FileContents(response.into_owned()));
@@ -125,24 +147,142 @@ impl CliprdrBackend for Backend {
         self.send(Event::RemoteFileList(files.to_vec(), lock));
     }
 
-    fn on_lock(&mut self, _: LockDataId) {}
+    fn on_lock(&mut self, id: LockDataId) {
+        self.send(Event::Lock(id.0));
+    }
 
-    fn on_unlock(&mut self, _: LockDataId) {}
+    fn on_unlock(&mut self, id: LockDataId) {
+        self.send(Event::Unlock(id.0));
+    }
+}
+
+#[derive(Default)]
+struct Throttle(Option<Instant>);
+
+impl Throttle {
+    fn progress(
+        &mut self,
+        transfer_id: &str,
+        transferred: u64,
+        total: u64,
+        mut emit: impl FnMut(ServerEvent),
+    ) {
+        if self.0.is_some_and(|at| at.elapsed() < PROGRESS_EVERY) {
+            return;
+        }
+        self.0 = Some(Instant::now());
+        emit(ServerEvent::TransferProgress {
+            transfer_id: transfer_id.to_owned(),
+            transferred,
+            total,
+        });
+    }
 }
 
 struct Active {
     fetch: Fetch,
-    last: Option<Instant>,
+    throttle: Throttle,
 }
 
-impl Active {
-    fn progress_due(&mut self) -> bool {
-        let due = self.last.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY);
-        if due {
-            self.last = Some(Instant::now());
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Serving {
+    Running,
+    Done,
+    Stopped,
+}
+
+struct Offered {
+    serial: u64,
+    transfer_id: String,
+    offer: Arc<Offer>,
+    paste_at: Option<(u16, u16)>,
+    locks: Vec<u32>,
+    state: Serving,
+    reached: Vec<u64>,
+    transferred: u64,
+    total: u64,
+    remaining: usize,
+    throttle: Throttle,
+}
+
+impl Offered {
+    fn new(serial: u64, transfer_id: String, offer: Offer, paste_at: Option<(u16, u16)>) -> Self {
+        let sizes: Vec<u64> = (0..offer.count() as u32)
+            .filter_map(|index| offer.size(index))
+            .collect();
+        Self {
+            serial,
+            transfer_id,
+            reached: vec![0; offer.count()],
+            offer: Arc::new(offer),
+            paste_at,
+            locks: Vec::new(),
+            state: Serving::Running,
+            transferred: 0,
+            total: sizes.iter().sum(),
+            remaining: sizes.iter().filter(|size| **size > 0).count(),
+            throttle: Throttle::default(),
         }
-        due
     }
+
+    fn reach(&mut self, index: u32, end: u64) -> Step {
+        let size = self.offer.size(index).unwrap_or(0);
+        let reached = &mut self.reached[index as usize];
+        let end = end.min(size);
+        if end > *reached {
+            self.transferred += end - *reached;
+            if end == size {
+                self.remaining -= 1;
+            }
+            *reached = end;
+        }
+        match self.remaining {
+            0 => Step::Done,
+            _ => Step::Progress(self.transferred, self.total),
+        }
+    }
+
+    fn settle(&mut self, error: Option<String>, mut emit: impl FnMut(ServerEvent)) {
+        if self.state != Serving::Running {
+            return;
+        }
+        self.state = match error {
+            Some(_) => Serving::Stopped,
+            None => Serving::Done,
+        };
+        emit(transfer_ended(self.transfer_id.clone(), error));
+    }
+}
+
+pub(super) struct Read {
+    serial: u64,
+    offer: Arc<Offer>,
+    stream_id: u32,
+    index: u32,
+    position: u64,
+    wanted: u64,
+}
+
+impl Read {
+    fn run(self) -> Work {
+        let len = u32::try_from(self.wanted).unwrap_or(u32::MAX);
+        let result = self.offer.read(self.index, self.position, len);
+        Work::Read(self, result)
+    }
+}
+
+enum Answer {
+    Now(OwnedFileContentsResponse),
+    Read(Read),
+}
+
+pub(super) enum Work {
+    Built {
+        transfer_id: String,
+        paste_at: Option<(u16, u16)>,
+        built: io::Result<Offer>,
+    },
+    Read(Read, io::Result<Vec<u8>>),
 }
 
 pub(super) struct Clipboard {
@@ -152,11 +292,21 @@ pub(super) struct Clipboard {
     files: Vec<RemoteFile>,
     lock: Option<u32>,
     fetches: Vec<Active>,
+    files_supported: bool,
+    building: Vec<String>,
+    offers: Vec<Offered>,
+    current: Option<u64>,
+    serial: u64,
+    answers: VecDeque<Option<u64>>,
+    paste: Vec<Input>,
+    work: UnboundedSender<Work>,
+    done: UnboundedReceiver<Work>,
 }
 
 impl Clipboard {
     pub(super) fn new() -> (Self, Backend) {
         let (sender, events) = channel();
+        let (work, done) = unbounded_channel();
         (
             Self {
                 events,
@@ -165,6 +315,15 @@ impl Clipboard {
                 files: Vec::new(),
                 lock: None,
                 fetches: Vec::new(),
+                files_supported: false,
+                building: Vec::new(),
+                offers: Vec::new(),
+                current: None,
+                serial: 0,
+                answers: VecDeque::new(),
+                paste: Vec::new(),
+                work,
+                done,
             },
             Backend {
                 events: sender,
@@ -177,6 +336,7 @@ impl Clipboard {
         &mut self,
         stage: &mut ActiveStage,
         text: String,
+        emit: impl FnMut(ServerEvent),
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         self.local = Some(text);
@@ -186,8 +346,19 @@ impl Clipboard {
         if !cliprdr.is_ready() {
             return Ok(());
         }
-        let messages = cliprdr.initiate_copy(&self.formats()).map_err(protocol)?;
+        let messages = self.announce_text(cliprdr, emit).map_err(protocol)?;
         send(stage, messages, out)
+    }
+
+    fn announce_text(
+        &mut self,
+        cliprdr: &mut CliprdrClient,
+        emit: impl FnMut(ServerEvent),
+    ) -> PduResult<CliprdrSvcMessages<Client>> {
+        self.retire(emit);
+        let messages = cliprdr.initiate_copy(&self.formats())?;
+        self.answers.push_back(None);
+        Ok(messages)
     }
 
     pub(super) fn drain(
@@ -204,14 +375,18 @@ impl Clipboard {
                 return Ok(());
             };
             let messages = match event {
-                Event::FormatsWanted => cliprdr.initiate_copy(&self.formats()),
+                Event::FormatsWanted => self.announce_text(cliprdr, &mut emit),
                 Event::RemoteCopied => cliprdr.initiate_paste(TEXT),
                 Event::TextWanted(format) => cliprdr.submit_format_data(self.answer(format)),
                 Event::RemoteFileFormat(format) => cliprdr.initiate_paste(format),
-                Event::Remote(_)
-                | Event::FilesSupported
-                | Event::RemoteFileList(..)
-                | Event::FileContents(_) => continue,
+                Event::ContentsWanted(request) => match self.contents(&request) {
+                    Answer::Now(response) => cliprdr.submit_file_contents(response),
+                    Answer::Read(read) => {
+                        self.spawn(move || read.run());
+                        continue;
+                    }
+                },
+                _ => continue,
             }
             .map_err(protocol)?;
             send(stage, messages, out)?;
@@ -222,22 +397,28 @@ impl Clipboard {
     pub(super) fn tick(
         &mut self,
         stage: &mut ActiveStage,
-        emit: impl FnMut(ServerEvent),
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         if let Some(cliprdr) = stage.get_svc_processor_mut::<CliprdrClient>() {
             let messages = cliprdr.drive_timeouts().map_err(protocol)?;
             send(stage, messages, out)?;
         }
-        self.drain(stage, emit, out)
+        Ok(())
     }
 
     fn handle(&mut self, event: Event, mut emit: impl FnMut(ServerEvent)) -> Option<Event> {
         match event {
             Event::Remote(event) => emit(event),
-            Event::FilesSupported => emit(ServerEvent::FileCopySupported),
+            Event::FilesSupported => {
+                self.files_supported = true;
+                emit(ServerEvent::FileCopySupported);
+            }
             Event::RemoteFileList(list, lock) => self.on_file_list(&list, lock, emit),
             Event::FileContents(response) => self.on_file_contents(&response, emit),
+            Event::RemoteOwned => self.retire(emit),
+            Event::FormatListAnswered(ok) => self.on_answer(ok, emit),
+            Event::Lock(id) => self.on_lock(id),
+            Event::Unlock(id) => self.on_unlock(id, emit),
             event => return Some(event),
         }
         None
@@ -272,20 +453,280 @@ impl Clipboard {
             false => Err(DesktopError::Transfer(GONE.to_owned())),
         };
         match started {
-            Ok(fetch) => self.fetches.push(Active { fetch, last: None }),
+            Ok(fetch) => self.fetches.push(Active {
+                fetch,
+                throttle: Throttle::default(),
+            }),
             Err(e) => emit(transfer_ended(transfer_id, Some(e.to_string()))),
         }
     }
 
+    pub(super) fn offer(
+        &mut self,
+        transfer_id: String,
+        paths: Vec<PathBuf>,
+        paste_at: Option<(u16, u16)>,
+        mut emit: impl FnMut(ServerEvent),
+    ) {
+        if !self.files_supported {
+            emit(transfer_ended(transfer_id, Some(NO_FILE_COPY.to_owned())));
+            return;
+        }
+        self.building.push(transfer_id.clone());
+        self.spawn(move || Work::Built {
+            transfer_id,
+            paste_at,
+            built: Offer::build(&paths),
+        });
+    }
+
+    fn spawn(&self, job: impl FnOnce() -> Work + Send + 'static) {
+        let work = self.work.clone();
+        tokio::task::spawn_blocking(move || {
+            let _ = work.send(job());
+        });
+    }
+
+    pub(super) async fn work(&mut self) -> Work {
+        match self.done.recv().await {
+            Some(work) => work,
+            None => std::future::pending().await,
+        }
+    }
+
+    pub(super) fn finish(
+        &mut self,
+        stage: &mut ActiveStage,
+        work: Work,
+        mut emit: impl FnMut(ServerEvent),
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
+        let messages = match work {
+            Work::Built {
+                transfer_id,
+                paste_at,
+                built,
+            } => {
+                let Some(at) = self.building.iter().position(|id| *id == transfer_id) else {
+                    return Ok(());
+                };
+                self.building.remove(at);
+                let offer = match built {
+                    Ok(offer) => offer,
+                    Err(e) => {
+                        let error = format!("Could not read the files to send: {e}");
+                        emit(transfer_ended(transfer_id, Some(error)));
+                        return Ok(());
+                    }
+                };
+                let descriptors = self.install(transfer_id, offer, paste_at, &mut emit);
+                let cliprdr = stage.get_svc_processor_mut::<CliprdrClient>();
+                match cliprdr.map(|cliprdr| cliprdr.initiate_file_copy(descriptors)) {
+                    Some(Ok(messages)) => messages,
+                    _ => {
+                        self.answers.pop_back();
+                        if let Some(serial) = self.current {
+                            self.drop_offer(serial, NOT_ACCEPTED, emit);
+                        }
+                        return Ok(());
+                    }
+                }
+            }
+            Work::Read(read, result) => {
+                let response = self.served(read, result, emit);
+                let cliprdr = stage.get_svc_processor_mut::<CliprdrClient>();
+                match cliprdr.map(|cliprdr| cliprdr.submit_file_contents(response)) {
+                    Some(Ok(messages)) => messages,
+                    _ => return Ok(()),
+                }
+            }
+        };
+        send(stage, messages, out)
+    }
+
+    fn install(
+        &mut self,
+        transfer_id: String,
+        offer: Offer,
+        paste_at: Option<(u16, u16)>,
+        emit: impl FnMut(ServerEvent),
+    ) -> Vec<FileDescriptor> {
+        self.retire(emit);
+        self.serial += 1;
+        let descriptors = offer.descriptors();
+        let offered = Offered::new(self.serial, transfer_id, offer, paste_at);
+        self.offers.push(offered);
+        self.current = Some(self.serial);
+        self.answers.push_back(Some(self.serial));
+        descriptors
+    }
+
+    fn offered(&mut self, serial: u64) -> Option<&mut Offered> {
+        self.offers.iter_mut().find(|o| o.serial == serial)
+    }
+
+    fn retire(&mut self, emit: impl FnMut(ServerEvent)) {
+        let Some(serial) = self.current.take() else {
+            return;
+        };
+        if self.offered(serial).is_some_and(|o| o.locks.is_empty()) {
+            self.drop_offer(serial, OFFER_REPLACED, emit);
+        }
+    }
+
+    fn drop_offer(&mut self, serial: u64, error: &str, emit: impl FnMut(ServerEvent)) {
+        if self.current == Some(serial) {
+            self.current = None;
+        }
+        let Some(at) = self.offers.iter().position(|o| o.serial == serial) else {
+            return;
+        };
+        self.offers.remove(at).settle(Some(error.to_owned()), emit);
+    }
+
+    fn on_answer(&mut self, ok: bool, emit: impl FnMut(ServerEvent)) {
+        let Some(Some(serial)) = self.answers.pop_front() else {
+            return;
+        };
+        if !ok {
+            self.drop_offer(serial, NOT_ACCEPTED, emit);
+            return;
+        }
+        if self.current != Some(serial) {
+            return;
+        }
+        let serving = self.offered(serial);
+        let Some(offered) = serving.filter(|offered| offered.state == Serving::Running) else {
+            return;
+        };
+        let paste = offered.paste_at.take();
+        if offered.remaining == 0 {
+            offered.settle(None, emit);
+        }
+        if let Some((x, y)) = paste {
+            self.paste.extend(click_and_paste(x, y));
+        }
+    }
+
+    pub(super) fn take_paste(&mut self) -> Vec<Input> {
+        mem::take(&mut self.paste)
+    }
+
+    fn on_lock(&mut self, id: u32) {
+        let Some(serial) = self.current else {
+            return;
+        };
+        if let Some(offered) = self.offered(serial) {
+            offered.locks.push(id);
+        }
+    }
+
+    fn on_unlock(&mut self, id: u32, emit: impl FnMut(ServerEvent)) {
+        let Some(offered) = self.offers.iter_mut().find(|o| o.locks.contains(&id)) else {
+            return;
+        };
+        offered.locks.retain(|lock| *lock != id);
+        let serial = offered.serial;
+        if offered.locks.is_empty() && self.current != Some(serial) {
+            self.drop_offer(serial, OFFER_REPLACED, emit);
+        }
+    }
+
+    fn contents(&self, request: &FileContentsRequest) -> Answer {
+        let stream_id = request.stream_id;
+        let refused = Answer::Now(FileContentsResponse::new_error(stream_id));
+        let serving = match request.data_id {
+            Some(id) => self.offers.iter().find(|o| o.locks.contains(&id)),
+            None => self.offers.iter().find(|o| Some(o.serial) == self.current),
+        };
+        let serving = serving.filter(|offered| offered.state != Serving::Stopped);
+        let (Some(offered), Ok(index)) = (serving, u32::try_from(request.index)) else {
+            return refused;
+        };
+        if request.flags.contains(FileContentsFlags::SIZE) {
+            let Some(size) = offered.offer.size(index) else {
+                return refused;
+            };
+            return Answer::Now(FileContentsResponse::new_size_response(stream_id, size));
+        }
+        let len = request.requested_size;
+        let Some(wanted) = offered.offer.span(index, request.position, len) else {
+            return refused;
+        };
+        Answer::Read(Read {
+            serial: offered.serial,
+            offer: Arc::clone(&offered.offer),
+            stream_id,
+            index,
+            position: request.position,
+            wanted,
+        })
+    }
+
+    fn served(
+        &mut self,
+        read: Read,
+        result: io::Result<Vec<u8>>,
+        mut emit: impl FnMut(ServerEvent),
+    ) -> OwnedFileContentsResponse {
+        let refused = FileContentsResponse::new_error(read.stream_id);
+        let serving = self.offered(read.serial);
+        let Some(offered) = serving.filter(|offered| offered.state != Serving::Stopped) else {
+            return refused;
+        };
+        let data = match result {
+            Ok(data) => data,
+            Err(e) => {
+                offered.settle(Some(format!("Could not read {e}")), emit);
+                return refused;
+            }
+        };
+        let got = data.len() as u64;
+        let end = match got < read.wanted {
+            true => u64::MAX,
+            false => read.position + got,
+        };
+        let step = offered.reach(read.index, end);
+        if offered.state == Serving::Running {
+            match step {
+                Step::Progress(transferred, total) => {
+                    let id = &offered.transfer_id;
+                    offered.throttle.progress(id, transferred, total, &mut emit);
+                }
+                Step::Done => offered.settle(None, &mut emit),
+            }
+        }
+        FileContentsResponse::new_data_response(read.stream_id, data)
+    }
+
     pub(super) fn cancel(&mut self, transfer_id: &str, mut emit: impl FnMut(ServerEvent)) {
+        let cancelled = || Some(DesktopError::Cancelled.to_string());
         if let Some(at) = self.position(|fetch| fetch.transfer_id == transfer_id) {
-            self.end(at, Some(DesktopError::Cancelled.to_string()), &mut emit);
+            self.end(at, cancelled(), &mut emit);
+        }
+        if let Some(at) = self.building.iter().position(|id| id == transfer_id) {
+            emit(transfer_ended(self.building.remove(at), cancelled()));
+        }
+        for offered in &mut self.offers {
+            if offered.transfer_id == transfer_id {
+                offered.settle(cancelled(), &mut emit);
+            }
         }
     }
 
     pub(super) fn end_fetches(&mut self, reason: &str, mut emit: impl FnMut(ServerEvent)) {
         while !self.fetches.is_empty() {
             self.end(0, Some(reason.to_owned()), &mut emit);
+        }
+    }
+
+    pub(super) fn end_transfers(&mut self, reason: &str, mut emit: impl FnMut(ServerEvent)) {
+        self.end_fetches(reason, &mut emit);
+        for transfer_id in self.building.drain(..) {
+            emit(transfer_ended(transfer_id, Some(reason.to_owned())));
+        }
+        for offered in &mut self.offers {
+            offered.settle(Some(reason.to_owned()), &mut emit);
         }
     }
 
@@ -317,13 +758,8 @@ impl Clipboard {
         let active = &mut self.fetches[at];
         match active.fetch.on_response(response) {
             Ok(Step::Progress(transferred, total)) => {
-                if active.progress_due() {
-                    emit(ServerEvent::TransferProgress {
-                        transfer_id: active.fetch.transfer_id.clone(),
-                        transferred,
-                        total,
-                    });
-                }
+                let id = &active.fetch.transfer_id;
+                active.throttle.progress(id, transferred, total, emit);
             }
             Ok(Step::Done) => {}
             Err(e) => self.end(at, Some(e.to_string()), emit),
@@ -406,6 +842,24 @@ fn from_remote(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+fn click_and_paste(x: u16, y: u16) -> [Input; 7] {
+    let pointer = |buttons| Input::Pointer { x, y, buttons };
+    let key = |code: &str, key: &str, down| Input::Key {
+        code: code.to_owned(),
+        key: key.to_owned(),
+        down,
+    };
+    [
+        pointer(0),
+        pointer(1),
+        pointer(0),
+        key("ControlLeft", "Control", true),
+        key("KeyV", "v", true),
+        key("KeyV", "v", false),
+        key("ControlLeft", "Control", false),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,6 +885,8 @@ mod tests {
         assert_eq!(
             events,
             [
+                Event::RemoteOwned,
+                Event::RemoteOwned,
                 Event::RemoteCopied,
                 Event::Remote(ServerEvent::Clipboard("é\n€".to_owned())),
                 Event::FormatsWanted,
@@ -470,13 +926,14 @@ mod tests {
         backend.on_remote_file_list(&[FileDescriptor::new("a.txt")], None);
         backend.on_remote_file_list(&[FileDescriptor::new("b.txt")], Some(4));
         let events: Vec<Event> = clipboard.events.try_iter().collect();
-        assert_eq!(events.len(), 4);
+        assert_eq!(events.len(), 5);
         assert_eq!(events[0], Event::FilesSupported);
-        assert_eq!(events[1], Event::RemoteFileFormat(id));
+        assert_eq!(events[1], Event::RemoteOwned);
+        assert_eq!(events[2], Event::RemoteFileFormat(id));
         let last = Event::RemoteFileList(vec![FileDescriptor::new("b.txt")], Some(4));
-        assert_eq!(events[3], last);
+        assert_eq!(events[4], last);
         let mut emitted = Vec::new();
-        for event in events.into_iter().skip(2) {
+        for event in events.into_iter().skip(3) {
             assert!(clipboard.handle(event, |e| emitted.push(e)).is_none());
         }
         let ids: Vec<u64> = emitted
@@ -555,7 +1012,7 @@ mod tests {
                 .with_name(ClipboardFormatName::FILE_LIST),
         ]);
         let events: Vec<Event> = clipboard.events.try_iter().collect();
-        assert_eq!(events, [Event::RemoteCopied]);
+        assert_eq!(events, [Event::RemoteOwned, Event::RemoteCopied]);
     }
 
     #[test]
@@ -589,5 +1046,211 @@ mod tests {
         assert!(clipboard.answer(ClipboardFormatId::CF_TEXT).is_error());
         let answer = clipboard.answer(TEXT);
         assert_eq!(answer.to_unicode_string().unwrap(), "hi\r\nyou");
+    }
+
+    fn supported() -> Clipboard {
+        let (mut clipboard, _backend) = Clipboard::new();
+        clipboard.files_supported = true;
+        clipboard
+    }
+
+    fn offer_of(dir: &Path, files: &[(&str, &str)]) -> Offer {
+        let paths: Vec<PathBuf> = files
+            .iter()
+            .map(|(name, data)| {
+                let path = dir.join(name);
+                fs::write(&path, data).unwrap();
+                path
+            })
+            .collect();
+        Offer::build(&paths).unwrap()
+    }
+
+    fn range(stream_id: u32, index: i32, position: u64, len: u32) -> FileContentsRequest {
+        FileContentsRequest {
+            stream_id,
+            index,
+            flags: FileContentsFlags::RANGE,
+            position,
+            requested_size: len,
+            data_id: None,
+        }
+    }
+
+    fn locked(request: FileContentsRequest, id: u32) -> FileContentsRequest {
+        FileContentsRequest {
+            data_id: Some(id),
+            ..request
+        }
+    }
+
+    fn sized(request: FileContentsRequest) -> FileContentsRequest {
+        FileContentsRequest {
+            flags: FileContentsFlags::SIZE,
+            ..request
+        }
+    }
+
+    fn refused(answer: Answer) -> bool {
+        matches!(answer, Answer::Now(response) if response.is_error())
+    }
+
+    fn read_of(answer: Answer) -> Read {
+        let Answer::Read(read) = answer else {
+            panic!("answered without reading");
+        };
+        read
+    }
+
+    fn serve(
+        clipboard: &mut Clipboard,
+        answer: Answer,
+        events: &mut Vec<ServerEvent>,
+    ) -> OwnedFileContentsResponse {
+        let Work::Read(read, result) = read_of(answer).run() else {
+            panic!("not a read");
+        };
+        clipboard.served(read, result, |e| events.push(e))
+    }
+
+    #[test]
+    fn requests_outside_the_offer_get_an_error_response() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        assert!(refused(clipboard.contents(&range(1, 0, 0, 4))));
+        let folder = dir.path().join("d");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("x.txt"), "abc").unwrap();
+        let offer = Offer::build(&[folder]).unwrap();
+        clipboard.install("t".into(), offer, None, |_| {});
+        let Answer::Now(size) = clipboard.contents(&sized(range(2, 1, 0, 8))) else {
+            panic!("a size request needs no read");
+        };
+        assert_eq!(size.data_as_size().unwrap(), 3);
+        let outside = [
+            range(3, 2, 0, 4),
+            range(4, 0, 0, 4),
+            range(5, 1, 4, 4),
+            range(6, -1, 0, 4),
+            locked(range(7, 1, 0, 4), 9),
+            sized(range(8, 0, 0, 8)),
+        ];
+        for request in outside {
+            assert!(refused(clipboard.contents(&request)), "{request:?}");
+        }
+        let read = read_of(clipboard.contents(&range(9, 1, 1, 100)));
+        assert_eq!((read.index, read.position, read.wanted), (1, 1, 2));
+    }
+
+    #[test]
+    fn a_replaced_offer_is_still_served_while_locked_and_dropped_after_unlock() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let first = offer_of(dir.path(), &[("a.txt", "aaaa")]);
+        clipboard.install("a".into(), first, None, |e| events.push(e));
+        clipboard.on_answer(true, |e| events.push(e));
+        clipboard.on_lock(7);
+        let second = offer_of(dir.path(), &[("b.txt", "bbb")]);
+        clipboard.install("b".into(), second, None, |e| events.push(e));
+        assert!(events.is_empty());
+        let answer = clipboard.contents(&locked(range(1, 0, 0, 2), 7));
+        let response = serve(&mut clipboard, answer, &mut events);
+        assert_eq!(response.data(), b"aa");
+        assert_eq!(read_of(clipboard.contents(&range(2, 0, 0, 10))).wanted, 3);
+        clipboard.on_unlock(7, |e| events.push(e));
+        let progress = ServerEvent::TransferProgress {
+            transfer_id: "a".into(),
+            transferred: 2,
+            total: 4,
+        };
+        let dropped = transfer_ended("a".into(), Some(OFFER_REPLACED.to_owned()));
+        assert_eq!(events, [progress, dropped]);
+        assert!(refused(clipboard.contents(&locked(range(3, 0, 0, 2), 7))));
+        let third = offer_of(dir.path(), &[("c.txt", "c")]);
+        clipboard.install("c".into(), third, None, |e| events.push(e));
+        let replaced = transfer_ended("b".into(), Some(OFFER_REPLACED.to_owned()));
+        assert_eq!(events.last(), Some(&replaced));
+        assert_eq!(read_of(clipboard.contents(&range(4, 0, 0, 10))).wanted, 1);
+    }
+
+    #[test]
+    fn paste_at_sends_click_then_ctrl_v_only_after_format_list_ok() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let offer = offer_of(dir.path(), &[("a.txt", "a")]);
+        clipboard.answers.push_back(None);
+        clipboard.install("t".into(), offer, Some((10, 20)), |e| events.push(e));
+        assert!(clipboard.take_paste().is_empty());
+        clipboard.on_answer(true, |e| events.push(e));
+        assert!(clipboard.take_paste().is_empty());
+        clipboard.on_answer(true, |e| events.push(e));
+        let pointer = |buttons| Input::Pointer {
+            x: 10,
+            y: 20,
+            buttons,
+        };
+        let key = |code: &str, key: &str, down| Input::Key {
+            code: code.into(),
+            key: key.into(),
+            down,
+        };
+        let expected = [
+            pointer(0),
+            pointer(1),
+            pointer(0),
+            key("ControlLeft", "Control", true),
+            key("KeyV", "v", true),
+            key("KeyV", "v", false),
+            key("ControlLeft", "Control", false),
+        ];
+        assert_eq!(clipboard.take_paste(), expected);
+        clipboard.on_answer(true, |e| events.push(e));
+        assert!(clipboard.take_paste().is_empty());
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn a_refused_format_list_sends_no_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let offer = offer_of(dir.path(), &[("a.txt", "a")]);
+        clipboard.install("t".into(), offer, Some((1, 2)), |e| events.push(e));
+        clipboard.on_answer(false, |e| events.push(e));
+        assert!(clipboard.take_paste().is_empty());
+        let refusal = transfer_ended("t".into(), Some(NOT_ACCEPTED.to_owned()));
+        assert_eq!(events, [refusal]);
+        assert!(refused(clipboard.contents(&range(1, 0, 0, 1))));
+        let (mut unsupported, _backend) = Clipboard::new();
+        let paths = vec![dir.path().to_path_buf()];
+        unsupported.offer("u".into(), paths, None, |e| events.push(e));
+        let no_files = transfer_ended("u".into(), Some(NO_FILE_COPY.to_owned()));
+        assert_eq!(events.last(), Some(&no_files));
+        assert!(unsupported.building.is_empty());
+    }
+
+    #[test]
+    fn a_vanished_file_ends_the_transfer_not_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let offer = offer_of(dir.path(), &[("a.txt", "abc"), ("b.txt", "de")]);
+        clipboard.install("t".into(), offer, None, |e| events.push(e));
+        clipboard.on_answer(true, |e| events.push(e));
+        fs::write(dir.path().join("b.txt"), "d").unwrap();
+        let shrunk = clipboard.contents(&range(1, 1, 0, 2));
+        assert_eq!(serve(&mut clipboard, shrunk, &mut events).data(), b"d");
+        fs::remove_file(dir.path().join("a.txt")).unwrap();
+        let vanished = clipboard.contents(&range(2, 0, 0, 3));
+        assert!(serve(&mut clipboard, vanished, &mut events).is_error());
+        let gone = fs::File::open(dir.path().join("a.txt")).unwrap_err();
+        let failed = transfer_ended("t".into(), Some(format!("Could not read a.txt: {gone}")));
+        assert!(matches!(events[0], ServerEvent::TransferProgress { .. }));
+        assert_eq!(events[1..], [failed]);
+        assert!(refused(clipboard.contents(&range(3, 1, 0, 1))));
+        clipboard.local = Some("still here".to_owned());
+        assert!(!clipboard.answer(TEXT).is_error());
     }
 }

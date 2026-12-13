@@ -6,12 +6,16 @@ use ironrdp_cliprdr::pdu::{
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHUNK: u32 = 256 << 10;
 const IN_FLIGHT: usize = 4;
+const MOST_SERVED: u64 = 16 << 20;
+const MAX_WIRE_NAME: usize = 259;
+const FILETIME_TO_UNIX_SECS: u64 = 11_644_473_600;
 pub const GONE: &str = "These files are no longer on the remote clipboard";
 const UNASKED: &str = "The remote desktop answered a request Voltius did not send";
 const WRONG_AMOUNT: &str = "The remote desktop sent the wrong amount of file data";
@@ -32,9 +36,13 @@ pub(crate) fn safe_relative(remote: &str) -> Option<PathBuf> {
         if clean.is_empty() || is_windows_device_name(stem) {
             return None;
         }
-        path.push(clean.replace(['<', '>', ':', '"', '|', '?', '*'], "_"));
+        path.push(windows_safe(clean));
     }
     (!path.as_os_str().is_empty()).then_some(path)
+}
+
+fn windows_safe(name: &str) -> String {
+    name.replace(['<', '>', ':', '"', '|', '?', '*', '\\'], "_")
 }
 
 pub(crate) fn remote_files(list: &[FileDescriptor]) -> Vec<RemoteFile> {
@@ -62,6 +70,109 @@ pub(crate) fn remote_files(list: &[FileDescriptor]) -> Vec<RemoteFile> {
             })
         })
         .collect()
+}
+
+pub(crate) struct Offer {
+    files: Vec<(FileDescriptor, PathBuf)>,
+}
+
+impl Offer {
+    pub(crate) fn build(paths: &[PathBuf]) -> io::Result<Offer> {
+        let mut offer = Offer { files: Vec::new() };
+        for path in paths {
+            let Some(name) = path.file_name() else {
+                return Err(invalid("a path has no file name"));
+            };
+            offer.add(path, None, &name.to_string_lossy())?;
+        }
+        if offer.files.is_empty() {
+            return Err(invalid("nothing to send"));
+        }
+        Ok(offer)
+    }
+
+    fn add(&mut self, path: &Path, parent: Option<&str>, name: &str) -> io::Result<()> {
+        let name = windows_safe(name);
+        let wire = match parent {
+            Some(parent) => format!("{parent}\\{name}"),
+            None => name.clone(),
+        };
+        // IronRDP drops longer names from the list it sends, which would shift every later index.
+        if wire.encode_utf16().count() > MAX_WIRE_NAME {
+            return Ok(());
+        }
+        let meta = fs::metadata(path)?;
+        let is_dir = meta.is_dir();
+        if !is_dir && !meta.is_file() {
+            return Ok(());
+        }
+        let mut file = FileDescriptor::new(name);
+        file.relative_path = parent.map(str::to_owned);
+        file.last_write_time = meta.modified().ok().and_then(filetime);
+        file.attributes = Some(match is_dir {
+            true => ClipboardFileAttributes::DIRECTORY,
+            false => ClipboardFileAttributes::NORMAL,
+        });
+        file.file_size = (!is_dir).then_some(meta.len());
+        self.files.push((file, path.to_path_buf()));
+        if !is_dir {
+            return Ok(());
+        }
+        let mut children = fs::read_dir(path)?.collect::<io::Result<Vec<_>>>()?;
+        children.sort_by_key(|child| child.file_name());
+        for child in children {
+            let path = child.path();
+            if child.file_type()?.is_symlink() && path.is_dir() {
+                continue;
+            }
+            self.add(&path, Some(&wire), &child.file_name().to_string_lossy())?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn descriptors(&self) -> Vec<FileDescriptor> {
+        self.files.iter().map(|(file, _)| file.clone()).collect()
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.files.len()
+    }
+
+    pub(crate) fn size(&self, index: u32) -> Option<u64> {
+        self.files.get(index as usize)?.0.file_size
+    }
+
+    pub(crate) fn span(&self, index: u32, offset: u64, len: u32) -> Option<u64> {
+        let size = self.size(index)?;
+        if offset > size {
+            return None;
+        }
+        Some((size - offset).min(u64::from(len)).min(MOST_SERVED))
+    }
+
+    pub(crate) fn read(&self, index: u32, offset: u64, len: u32) -> io::Result<Vec<u8>> {
+        let Some(len) = self.span(index, offset, len) else {
+            return Err(invalid("outside the offered files"));
+        };
+        let (file, local) = &self.files[index as usize];
+        let named = |e: io::Error| io::Error::new(e.kind(), format!("{}: {e}", file.name));
+        let mut opened = File::open(local).map_err(named)?;
+        opened.seek(SeekFrom::Start(offset)).map_err(named)?;
+        let mut data = Vec::with_capacity(len as usize);
+        opened.take(len).read_to_end(&mut data).map_err(named)?;
+        Ok(data)
+    }
+}
+
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+fn filetime(time: SystemTime) -> Option<u64> {
+    let since = time.duration_since(UNIX_EPOCH).ok()?;
+    let secs = since.as_secs().checked_add(FILETIME_TO_UNIX_SECS)?;
+    let ticks = secs.checked_mul(10_000_000)?;
+    ticks.checked_add(u64::from(since.subsec_nanos() / 100))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -856,5 +967,48 @@ mod tests {
             [false, true, false]
         );
         assert_eq!(files[0].size, Some(3));
+    }
+
+    #[test]
+    fn offer_walks_folders_with_backslash_relative_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let top = root.path().join("top");
+        fs::create_dir_all(top.join("sub").join("empty")).unwrap();
+        fs::write(top.join("a.txt"), b"abc").unwrap();
+        fs::write(top.join("sub").join("b.bin"), b"12345").unwrap();
+        let loose = root.path().join("c.txt");
+        fs::write(&loose, b"xy").unwrap();
+        let offer = Offer::build(&[top, loose]).unwrap();
+        let files = offer.descriptors();
+        let shape: Vec<_> = files
+            .iter()
+            .map(|f| {
+                let is_dir = f.attributes == Some(ClipboardFileAttributes::DIRECTORY);
+                let path = f.relative_path.as_deref();
+                (f.name.as_str(), path, is_dir, f.file_size)
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                ("top", None, true, None),
+                ("a.txt", Some("top"), false, Some(3)),
+                ("sub", Some("top"), true, None),
+                ("b.bin", Some("top\\sub"), false, Some(5)),
+                ("empty", Some("top\\sub"), true, None),
+                ("c.txt", None, false, Some(2)),
+            ]
+        );
+        assert_eq!(offer.count(), 6);
+        assert!(files.iter().all(|f| f.last_write_time.is_some()));
+        assert_eq!(offer.read(1, 1, 10).unwrap(), b"bc");
+        assert_eq!(offer.read(3, 0, 2).unwrap(), b"12");
+        assert_eq!(offer.size(3), Some(5));
+        assert_eq!(offer.size(0), None);
+        assert!(offer.read(0, 0, 1).is_err());
+        assert!(offer.read(1, 4, 1).is_err());
+        assert!(offer.read(6, 0, 1).is_err());
+        assert_eq!(windows_safe("a\\b:c"), "a_b_c");
+        assert!(Offer::build(&[]).is_err());
     }
 }
