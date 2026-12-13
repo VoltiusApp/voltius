@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry } from "./SFTPTypes";
-import { flattenTree } from "./fileTree";
+import { flattenTree } from "./fileTreeCore";
 
 const dir = (path: string): FileEntry => ({ name: path.split("/").pop()!, path, size: 0, isDir: true });
 const file = (path: string): FileEntry => ({ name: path.split("/").pop()!, path, size: 1, isDir: false });
