@@ -26,13 +26,16 @@ enum Event {
 }
 
 #[derive(Debug)]
-pub(super) struct Backend(Sender<Event>);
+pub(super) struct Backend {
+    events: Sender<Event>,
+    files_supported: bool,
+}
 
 ironrdp_core::impl_as_any!(Backend);
 
 impl Backend {
     fn send(&self, event: Event) {
-        let _ = self.0.send(event);
+        let _ = self.events.send(event);
     }
 }
 
@@ -59,6 +62,7 @@ impl CliprdrBackend for Backend {
 
     fn on_process_negotiated_capabilities(&mut self, flags: ClipboardGeneralCapabilityFlags) {
         if flags.contains(ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED) {
+            self.files_supported = true;
             self.send(Event::FilesSupported);
         }
     }
@@ -72,7 +76,7 @@ impl CliprdrBackend for Backend {
                 .name()
                 .is_some_and(|name| name.value() == ClipboardFormatName::FILE_LIST.value())
         });
-        if let Some(format) = file_list {
+        if let Some(format) = file_list.filter(|_| self.files_supported) {
             self.send(Event::RemoteFileFormat(format.id()));
         }
     }
@@ -131,7 +135,10 @@ impl Clipboard {
                 local: None,
                 list_id: 0,
             },
-            Backend(sender),
+            Backend {
+                events: sender,
+                files_supported: false,
+            },
         )
     }
 
@@ -297,9 +304,10 @@ mod tests {
         backend.on_remote_file_list(&[FileDescriptor::new("a.txt")], None);
         backend.on_remote_file_list(&[FileDescriptor::new("b.txt")], Some(4));
         let events: Vec<Event> = clipboard.events.try_iter().collect();
-        assert_eq!(events.len(), 3);
-        assert_eq!(events[0], Event::RemoteFileFormat(id));
-        let ids: Vec<u64> = events[1..]
+        assert_eq!(events.len(), 4);
+        assert_eq!(events[0], Event::FilesSupported);
+        assert_eq!(events[1], Event::RemoteFileFormat(id));
+        let ids: Vec<u64> = events[2..]
             .iter()
             .map(|event| {
                 let Event::RemoteFileList(list) = event else {
@@ -315,6 +323,18 @@ mod tests {
             })
             .collect();
         assert!(ids[1] > ids[0]);
+    }
+
+    #[test]
+    fn a_file_offer_without_the_capability_queues_no_file_paste() {
+        let (clipboard, mut backend) = Clipboard::new();
+        backend.on_remote_copy(&[
+            ClipboardFormat::new(TEXT),
+            ClipboardFormat::new(ClipboardFormatId::new(0xC123))
+                .with_name(ClipboardFormatName::FILE_LIST),
+        ]);
+        let events: Vec<Event> = clipboard.events.try_iter().collect();
+        assert_eq!(events, [Event::RemoteCopied]);
     }
 
     #[test]

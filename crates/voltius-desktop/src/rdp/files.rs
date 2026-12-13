@@ -10,11 +10,12 @@ pub(crate) fn safe_relative(remote: &str) -> Option<PathBuf> {
     let mut path = PathBuf::new();
     for (position, part) in remote.split(['\\', '/']).enumerate() {
         let drive = position == 0 && part.as_bytes().get(1) == Some(&b':');
-        if part.is_empty() || part == "." || part == ".." || drive || is_windows_device_name(part) {
+        if part.is_empty() || part == "." || part == ".." || drive {
             return None;
         }
         let clean = part.trim_end_matches(['.', ' ']);
-        if clean.is_empty() {
+        let stem = clean.split('.').next().unwrap_or("").trim_end();
+        if clean.is_empty() || is_windows_device_name(stem) {
             return None;
         }
         path.push(clean.replace(['<', '>', ':', '"', '|', '?', '*'], "_"));
@@ -64,6 +65,9 @@ mod tests {
             "",
             "CON",
             "dir\\nul.txt",
+            "CON ",
+            "nul .",
+            "NUL .txt",
             "a\0b",
         ] {
             assert_eq!(safe_relative(bad), None, "{bad:?}");
