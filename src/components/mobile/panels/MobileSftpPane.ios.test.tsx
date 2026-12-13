@@ -28,6 +28,8 @@ import { invoke } from "@tauri-apps/api/core";
 import MobileSftpPane, { type PaneDrop } from "./MobileSftpPane";
 import { useFileDrop } from "./useFileDrop";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { fakeFileDrag, fileItem, folderItem } from "@/components/shared/webviewFileDrop.testing";
 
 const CWD = "/home/u";
 const MB = 1024 * 1024;
@@ -121,37 +123,39 @@ function DropHarness({ onDrop }: { onDrop: (pane: string, files: unknown[]) => v
   return <div data-hover={hover ?? "none"}><div data-sftp-pane="b"><span data-in="b" /></div></div>;
 }
 
-function dragEvent(type: string, files: File[]) {
-  const e = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
-  Object.defineProperty(e, "dataTransfer", { value: { types: ["Files"], files } });
-  Object.defineProperty(e, "clientX", { value: 3 });
-  Object.defineProperty(e, "clientY", { value: 4 });
-  return e;
-}
-
 describe("iOS drop", () => {
   test("files dragged in from another app highlight the pane under the finger and land there", () => {
     const onDrop = vi.fn();
     const view = render(<DropHarness onDrop={onDrop} />);
     document.elementFromPoint = () => view.container.querySelector('[data-in="b"]');
-    const over = dragEvent("dragover", []);
+    const over = fakeFileDrag("dragover", { x: 3, y: 4 });
     act(() => { window.dispatchEvent(over); });
     expect(over.defaultPrevented).toBe(true);
     expect(view.container.querySelector("[data-hover]")!.getAttribute("data-hover")).toBe("b");
 
     const file = new File(["hi"], "note.txt");
-    const drop = dragEvent("drop", [file]);
+    const drop = fakeFileDrag("drop", { x: 3, y: 4, files: [file] });
     act(() => { window.dispatchEvent(drop); });
     expect(drop.defaultPrevented).toBe(true);
     expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]);
     expect(view.container.querySelector("[data-hover]")!.getAttribute("data-hover")).toBe("none");
   });
 
+  test("dropped folders are left out with a warning and the files still land", () => {
+    useNotificationStore.setState({ toasts: [] });
+    const onDrop = vi.fn();
+    const view = render(<DropHarness onDrop={onDrop} />);
+    document.elementFromPoint = () => view.container.querySelector('[data-in="b"]');
+    const file = new File(["hi"], "note.txt");
+    act(() => { window.dispatchEvent(fakeFileDrag("drop", { x: 3, y: 4, items: [folderItem(), fileItem(file)] })); });
+    expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]);
+    expect(useNotificationStore.getState().toasts.map((toast) => toast.severity)).toEqual(["warning"]);
+  });
+
   test("a drag without files is left to the page", () => {
     const onDrop = vi.fn();
     render(<DropHarness onDrop={onDrop} />);
-    const e = new Event("dragover", { cancelable: true }) as DragEvent;
-    Object.defineProperty(e, "dataTransfer", { value: { types: ["text/plain"], files: [] } });
+    const e = fakeFileDrag("dragover", { types: ["text/plain"] });
     act(() => { window.dispatchEvent(e); });
     expect(e.defaultPrevented).toBe(false);
   });

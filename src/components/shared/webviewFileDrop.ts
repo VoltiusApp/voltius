@@ -1,22 +1,20 @@
+import i18n from "@/i18n";
+import { appToast } from "@/services/appToast";
 import { fromWebviewFiles, type ContentFile } from "@/services/uploads";
 
-export interface DroppedFiles { files: ContentFile[]; folders: number }
-
 interface FileDragHandlers {
-  over: (x: number, y: number, count: number | null) => void;
+  over: (x: number, y: number) => boolean;
   leave: () => void;
   drop: (x: number, y: number, data: DataTransfer | null) => void;
 }
 
 const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
 
-const fileItems = (data: DataTransfer | null) => (data?.items ? Array.from(data.items).filter((item) => item.kind === "file") : null);
-
 export function listenFileDrag(win: Window, handlers: FileDragHandlers): () => void {
   const over = (e: DragEvent) => {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    handlers.over(e.clientX, e.clientY, fileItems(e.dataTransfer)?.length ?? null);
+    if (!handlers.over(e.clientX, e.clientY) && e.dataTransfer) e.dataTransfer.dropEffect = "none";
   };
   const leave = (e: DragEvent) => {
     if (!e.relatedTarget) handlers.leave();
@@ -33,16 +31,29 @@ export function listenFileDrag(win: Window, handlers: FileDragHandlers): () => v
   };
 }
 
+const ZIP = "application/zip";
+
+// UIKit may hand a dragged folder over as a zip named after the folder, without an extension.
+function withZipExtension(file: File): File {
+  return file.type === ZIP && !/\.[^./]+$/.test(file.name)
+    ? new File([file], `${file.name}.zip`, { type: ZIP, lastModified: file.lastModified })
+    : file;
+}
+
 // Call during the drop event: WebKit empties the DataTransfer once the handler returns.
-export function droppedFiles(data: DataTransfer | null): DroppedFiles {
-  const items = fileItems(data);
-  if (!items?.length) return { files: fromWebviewFiles(data?.files ?? []), folders: 0 };
+export function droppedFiles(data: DataTransfer | null): ContentFile[] {
+  const items = data?.items ? Array.from(data.items).filter((item) => item.kind === "file") : [];
+  if (!items.length) return fromWebviewFiles(Array.from(data?.files ?? [], withZipExtension));
   const files: File[] = [];
   let folders = 0;
   for (const item of items) {
-    const file = item.webkitGetAsEntry?.()?.isDirectory ? null : item.getAsFile();
-    if (file) files.push(file);
-    else folders += 1;
+    if (item.webkitGetAsEntry?.()?.isDirectory) {
+      folders += 1;
+      continue;
+    }
+    const file = item.getAsFile();
+    if (file) files.push(withZipExtension(file));
   }
-  return { files: fromWebviewFiles(files), folders };
+  if (folders) appToast("warning", i18n.t("fileTransfer.common.foldersLeftOut"));
+  return fromWebviewFiles(files);
 }

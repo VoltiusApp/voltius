@@ -4,7 +4,8 @@
       "localMachine": "Lokaler Rechner",
       "remoteFallback": "entfernt",
       "itemsCount_one": "{{count}} Element",
-      "itemsCount_other": "{{count}} Elemente"
+      "itemsCount_other": "{{count}} Elemente",
+      "foldersLeftOut": "Ordner können von diesem Gerät nicht gesendet werden und wurden ausgelassen"
     },
     "acceleratedBadge": {
       "title": "Tar-Beschleunigung",

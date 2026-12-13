@@ -63,9 +63,12 @@ export function useFileDrop(
       stops.push(() => void unlisten.then((fn) => fn()));
     } else {
       stops.push(listenFileDrag(window, {
-        over,
+        over: (x, y) => {
+          over(x, y);
+          return true;
+        },
         leave: () => setHover(null),
-        drop: (x, y, data) => deliver(x, y, mine() ? droppedFiles(data).files : []),
+        drop: (x, y, data) => deliver(x, y, mine() ? droppedFiles(data) : []),
       }));
     }
     return () => {

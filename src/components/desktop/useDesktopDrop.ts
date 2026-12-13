@@ -14,7 +14,7 @@ import type { DropMarker } from "./DesktopDropOverlay";
 
 export interface DropHover { count: number | null; marker: DropMarker | null }
 
-export type DropSource = "tauri" | "webview";
+export type DesktopDropSource = "tauri" | "webview";
 
 type Point = { x: number; y: number };
 type Picked = { paths: string[]; release?: () => Promise<void> };
@@ -36,7 +36,7 @@ export function sendLocalFiles(desk: DesktopSession, folder = false): Promise<vo
 }
 
 // iPad drags from other apps reach only the WebView; Android phones get no drag at all.
-export function desktopDropSource(platform: string | null, compact: boolean): DropSource | null {
+export function desktopDropSource(platform: string | null, compact: boolean): DesktopDropSource | null {
   if (platform === "ios") return "webview";
   return compact ? null : "tauri";
 }
@@ -45,7 +45,7 @@ export function useDesktopDrop(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   areaRef: RefObject<HTMLDivElement | null>,
   desk: DesktopSession,
-  source: DropSource | null,
+  source: DesktopDropSource | null,
   reason: string | undefined,
 ): DropHover | null {
   const [hover, setHover] = useState<DropHover | null>(null);
@@ -65,7 +65,7 @@ export function useDesktopDrop(
       const inside = box && point.x >= box.left && point.x < box.left + box.width && point.y >= box.top && point.y < box.top + box.height;
       return inside ? box : null;
     };
-    const hoverAt = (point: Point, count: number | null | undefined) => {
+    const hoverAt = (point: Point, count?: number) => {
       const box = insideArea(point);
       if (!box) {
         setHover(null);
@@ -78,14 +78,16 @@ export function useDesktopDrop(
 
     if (source === "webview") {
       unlisten = listenFileDrag(windowOf(doc), {
-        over: (x, y, count) => hoverAt({ x, y }, count),
+        over: (x, y) => {
+          hoverAt({ x, y });
+          return !!dropPoint({ x, y });
+        },
         leave: () => setHover(null),
         drop: (x, y, data) => {
           setHover(null);
           const at = dropPoint({ x, y });
           if (!at) return;
-          const { files, folders } = droppedFiles(data);
-          if (folders) appToast("warning", i18n.t("desktop.files.phoneFilesOnly"));
+          const files = droppedFiles(data);
           if (files.length) void offerPicked(desk, stageContentFiles(files), at).catch(() => {});
         },
       });

@@ -35,11 +35,12 @@ vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/utils/platform")>()), getPlatformSync: () => h.platform }));
 
 import type { DesktopSession } from "@/services/remoteDesktop";
-import { desktopDropSource, sendLocalFiles, useDesktopDrop, type DropSource } from "./useDesktopDrop";
+import { fakeFileDrag, fileItem, folderItem, type FakeItem } from "@/components/shared/webviewFileDrop.testing";
+import { desktopDropSource, sendLocalFiles, useDesktopDrop, type DesktopDropSource } from "./useDesktopDrop";
 
 const box = { left: 10, top: 20, width: 400, height: 300, right: 410, bottom: 320, x: 10, y: 20, toJSON: () => ({}) };
 
-function setup(source: DropSource | null = "tauri", reason?: string, areaBox: Partial<typeof box> = {}) {
+function setup(source: DesktopDropSource | null = "tauri", reason?: string, areaBox: Partial<typeof box> = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = 200;
   canvas.height = 100;
@@ -161,16 +162,8 @@ describe("useDesktopDrop", () => {
   });
 });
 
-type Item = { kind: string; getAsFile: () => File | null; webkitGetAsEntry: () => { isDirectory: boolean } };
-
-const fileItem = (file: File): Item => ({ kind: "file", getAsFile: () => file, webkitGetAsEntry: () => ({ isDirectory: false }) });
-const folderItem = (): Item => ({ kind: "file", getAsFile: () => null, webkitGetAsEntry: () => ({ isDirectory: true }) });
-
-function html5(type: string, x: number, y: number, items: Item[] = [], files: File[] = []) {
-  const e = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
-  Object.defineProperty(e, "dataTransfer", { value: { types: ["Files"], items, files } });
-  Object.defineProperty(e, "clientX", { value: x });
-  Object.defineProperty(e, "clientY", { value: y });
+function html5(type: string, x: number, y: number, items?: FakeItem[], files?: File[]) {
+  const e = fakeFileDrag(type, { x, y, items, files });
   act(() => {
     window.dispatchEvent(e);
   });
@@ -194,9 +187,10 @@ describe("useDesktopDrop on iOS", () => {
     const release = vi.fn(async () => {});
     h.stageContentFiles.mockResolvedValue({ paths: ["/cache/voltius-uploads/t1/a.pdf"], release });
     const { desk, view } = setup("webview");
-    const over = html5("dragover", 210, 170, [fileItem(pdf)]);
+    const over = html5("dragover", 210, 170);
     expect(over.defaultPrevented).toBe(true);
-    expect(view.result.current).toEqual({ count: 1, marker: { left: 210, top: 170 } });
+    expect(over.dataTransfer!.dropEffect).toBe("copy");
+    expect(view.result.current).toEqual({ count: null, marker: { left: 210, top: 170 } });
     const drop = html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     expect(drop.defaultPrevented).toBe(true);
     expect(view.result.current).toBeNull();
@@ -207,7 +201,7 @@ describe("useDesktopDrop on iOS", () => {
 
   it("does nothing with a drop outside the visible desktop area", async () => {
     const { desk, view } = setup("webview", undefined, { width: 100, height: 100, right: 100, bottom: 100 });
-    html5("dragover", 210, 170, [fileItem(pdf)]);
+    expect(html5("dragover", 210, 170).dataTransfer!.dropEffect).toBe("none");
     expect(view.result.current).toBeNull();
     html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     html5("drop", 900, 900, [fileItem(pdf)], [pdf]);
@@ -218,8 +212,8 @@ describe("useDesktopDrop on iOS", () => {
 
   it("shows the overlay but sends nothing when file copy is unavailable", async () => {
     const { desk, view } = setup("webview", "VNC has no file transfer");
-    html5("dragover", 210, 170, [fileItem(pdf)]);
-    expect(view.result.current).toEqual({ count: 1, marker: { left: 210, top: 170 } });
+    expect(html5("dragover", 210, 170).dataTransfer!.dropEffect).toBe("none");
+    expect(view.result.current).toEqual({ count: null, marker: { left: 210, top: 170 } });
     html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     await act(async () => {});
     expect(h.stageContentFiles).not.toHaveBeenCalled();
@@ -230,7 +224,7 @@ describe("useDesktopDrop on iOS", () => {
     h.stageContentFiles.mockResolvedValue({ paths: ["/cache/a.pdf"], release: async () => {} });
     const { desk } = setup("webview");
     html5("drop", 210, 170, [folderItem(), fileItem(pdf)]);
-    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "desktop.files.phoneFilesOnly");
+    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "fileTransfer.common.foldersLeftOut");
     expect(h.stageContentFiles).toHaveBeenCalledExactlyOnceWith([{ uri: "webview-file:a.pdf", name: "a.pdf", size: 5 }]);
     await waitFor(() => expect(desk.offerFiles).toHaveBeenCalledOnce());
   });
@@ -239,7 +233,7 @@ describe("useDesktopDrop on iOS", () => {
     const { desk } = setup("webview");
     html5("drop", 210, 170, [folderItem()]);
     await act(async () => {});
-    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "desktop.files.phoneFilesOnly");
+    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "fileTransfer.common.foldersLeftOut");
     expect(h.stageContentFiles).not.toHaveBeenCalled();
     expect(desk.offerFiles).not.toHaveBeenCalled();
   });
@@ -254,7 +248,7 @@ describe("useDesktopDrop on iOS", () => {
 
   it("clears the overlay when the drag leaves the window", () => {
     const { view } = setup("webview");
-    html5("dragover", 210, 170, [fileItem(pdf)]);
+    html5("dragover", 210, 170);
     expect(view.result.current).not.toBeNull();
     html5("dragleave", 0, 0);
     expect(view.result.current).toBeNull();
@@ -266,7 +260,7 @@ describe("useDesktopDrop with Tauri drops", () => {
     const { desk, view } = setup("tauri");
     await waitFor(() => expect(h.handler).not.toBeNull());
     const pdf = new File(["hello"], "a.pdf");
-    const over = html5("dragover", 210, 170, [fileItem(pdf)]);
+    const over = html5("dragover", 210, 170);
     const drop = html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     await act(async () => {});
     expect(over.defaultPrevented).toBe(false);
