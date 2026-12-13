@@ -33,7 +33,10 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
 async function bind(password: string, reason: string): Promise<UnlockOutcome> {
   const status = (await bindSecret(password, reason)) as UnlockOutcome;
   if (status !== "ok") return status;
-  return forgetSavedPlainPasswords().then(() => "ok" as const, () => "failed" as const);
+  if (await forgetSavedPlainPasswords().then(() => true, () => false)) return "ok";
+  // Undo the seal so the device never reads as bound while a switcher entry still holds the password.
+  await importSecret({ kind: "plain", value: password }).catch(() => clearSecret()).catch(() => {});
+  return "failed";
 }
 
 /** Seals the plain secret; null when there is none or the device can't seal. */
