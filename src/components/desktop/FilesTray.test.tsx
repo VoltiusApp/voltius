@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import i18next from "i18next";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+const h = vi.hoisted(() => ({ pickLocalPath: vi.fn(), t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o ? `${k}${JSON.stringify(o)}` : k) }),
+  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => h.t(key, options) }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
-const h = vi.hoisted(() => ({ pickLocalPath: vi.fn() }));
 vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
 
+import en from "@/i18n/locales/en/desktop.json";
 import { FilesTray } from "./FilesTray";
 import { AUTO_FETCH_MAX_BYTES, type RemoteFile } from "./remoteFiles";
 
@@ -20,6 +22,12 @@ const tray = (files: RemoteFile[], items = {}) => {
   render(<FilesTray listId={1} files={files} items={items} fetchFiles={fetchFiles} onClose={vi.fn()} />);
   return fetchFiles;
 };
+
+beforeAll(async () => {
+  const i18n = i18next.createInstance();
+  await i18n.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
+  h.t = (key, options) => i18n.t(key, options) as string;
+});
 
 afterEach(() => {
   cleanup();
@@ -42,9 +50,9 @@ describe("FilesTray", () => {
   test("a big list fetches nothing, offers Fetch and warns", () => {
     const fetchFiles = tray([f(0, "huge.bin", AUTO_FETCH_MAX_BYTES + 1), f(1, "b.txt")]);
     expect(fetchFiles).not.toHaveBeenCalled();
-    expect(screen.getAllByText("desktop.files.fetch")).toHaveLength(2);
-    expect(screen.getByText(/desktop\.files\.largeNote/)).toBeTruthy();
-    fireEvent.click(screen.getAllByText("desktop.files.fetch")[1]);
+    expect(screen.getAllByText("Fetch")).toHaveLength(2);
+    expect(screen.getByText(/Large copies/)).toBeTruthy();
+    fireEvent.click(screen.getAllByText("Fetch")[1]);
     expect(fetchFiles).toHaveBeenCalledWith([1], undefined);
   });
 
@@ -56,7 +64,7 @@ describe("FilesTray", () => {
   test("Save all asks for a folder and fetches every item into it", async () => {
     h.pickLocalPath.mockResolvedValue("/dest");
     const fetchFiles = tray([f(0, "a", 1), f(1, "b", 1)], { 0: { status: "ready", paths: [] }, 1: { status: "ready", paths: [] } });
-    fireEvent.click(screen.getByText("desktop.files.saveAll"));
+    fireEvent.click(screen.getByText("Save all…"));
     await waitFor(() => expect(fetchFiles).toHaveBeenCalledWith([0, 1], "/dest"));
     expect(h.pickLocalPath).toHaveBeenCalledWith({ directory: true });
   });
@@ -64,7 +72,7 @@ describe("FilesTray", () => {
   test("cancelling the folder picker fetches nothing", async () => {
     h.pickLocalPath.mockResolvedValue(null);
     const fetchFiles = tray([f(0, "a", 1)], { 0: { status: "ready", paths: [] } });
-    fireEvent.click(screen.getByTitle("desktop.files.saveTo"));
+    fireEvent.click(screen.getByTitle("Save to…"));
     await waitFor(() => expect(h.pickLocalPath).toHaveBeenCalled());
     expect(fetchFiles).not.toHaveBeenCalled();
   });
@@ -72,5 +80,19 @@ describe("FilesTray", () => {
   test("shows an item's error line", () => {
     tray([f(0, "a", AUTO_FETCH_MAX_BYTES + 1)], { 0: { status: "error", error: "Not enough space" } });
     expect(screen.getByText("Not enough space")).toBeTruthy();
+  });
+
+  test("the header counts one item in the singular and hides the count when empty", () => {
+    tray([f(0, "a.txt", 1)], { 0: { status: "ready", paths: [] } });
+    expect(screen.getByText("1 item")).toBeTruthy();
+    cleanup();
+    tray([]);
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
+    expect(screen.getByText(/Nothing copied yet/)).toBeTruthy();
+  });
+
+  test("a folder row counts its files in the singular too", () => {
+    tray([f(0, "d/a", 1)], { 0: { status: "ready", paths: [] } });
+    expect(screen.getByText("1 file · 1 B")).toBeTruthy();
   });
 });

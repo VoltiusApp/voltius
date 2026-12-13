@@ -28,7 +28,8 @@
     "viewOnlyKeys": "“Yalnızca görüntüle” açık: tuş göndermek için araç çubuğundan kapatın.",
     "files": {
       "title": "Uzakta kopyalandı",
-      "items": "{{count}} öğe",
+      "items_one": "{{count}} öğe",
+      "items_other": "{{count}} öğe",
       "vncUnsupported": "VNC dosya aktarımı sunmaz",
       "serverUnsupported": "Bu sunucu dosya kopyalamaya izin vermiyor",
       "viewOnly": "Salt görüntüleme açık: dosya kopyalamak için kapatın",
@@ -36,7 +37,8 @@
       "saveTo": "Şuraya kaydet…",
       "saveAll": "Tümünü kaydet…",
       "ready": "Hazır",
-      "folderSize": "{{count}} dosya · {{size}}",
+      "folderSize_one": "{{count}} dosya · {{size}}",
+      "folderSize_other": "{{count}} dosya · {{size}}",
       "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
       "empty": "Henüz bir şey kopyalanmadı. Burada görmek için uzak bilgisayarda dosya kopyalayın.",
       "transferLabel": "{{count}} kopyalanan dosya"

@@ -28,7 +28,8 @@
     "viewOnlyKeys": "已开启仅查看：在工具栏中关闭后才能发送按键。",
     "files": {
       "title": "远程已复制",
-      "items": "{{count}} 项",
+      "items_one": "{{count}} 个项目",
+      "items_other": "{{count}} 个项目",
       "vncUnsupported": "VNC 不支持文件传输",
       "serverUnsupported": "此服务器不允许复制文件",
       "viewOnly": "仅查看已开启：请关闭后再复制文件",
@@ -36,7 +37,8 @@
       "saveTo": "保存到…",
       "saveAll": "全部保存…",
       "ready": "就绪",
-      "folderSize": "{{count}} 个文件 · {{size}}",
+      "folderSize_one": "{{count}} 个文件 · {{size}}",
+      "folderSize_other": "{{count}} 个文件 · {{size}}",
       "largeNote": "已复制 {{size}}。大型复制不会自动下载：请按需获取。",
       "empty": "尚未复制任何内容。在远程计算机上复制文件后会显示在这里。",
       "transferLabel": "{{count}} 个已复制文件"

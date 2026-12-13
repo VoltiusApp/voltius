@@ -28,7 +28,8 @@
     "viewOnlyKeys": "„Nur ansehen“ ist an: Schalte es in der Werkzeugleiste aus, um Tasten zu senden.",
     "files": {
       "title": "Auf dem Remote kopiert",
-      "items": "{{count}} Elemente",
+      "items_one": "{{count}} Element",
+      "items_other": "{{count}} Elemente",
       "vncUnsupported": "VNC unterstützt keine Dateiübertragung",
       "serverUnsupported": "Dieser Server erlaubt kein Kopieren von Dateien",
       "viewOnly": "„Nur ansehen“ ist an: Schalte es aus, um Dateien zu kopieren",
@@ -36,7 +37,8 @@
       "saveTo": "Speichern unter…",
       "saveAll": "Alle speichern…",
       "ready": "Bereit",
-      "folderSize": "{{count}} Dateien · {{size}}",
+      "folderSize_one": "{{count}} Datei · {{size}}",
+      "folderSize_other": "{{count}} Dateien · {{size}}",
       "largeNote": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst.",
       "empty": "Noch nichts kopiert. Kopiere Dateien auf dem Remote-Computer, um sie hier zu sehen.",
       "transferLabel": "{{count}} kopierte Dateien"

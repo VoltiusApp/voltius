@@ -28,7 +28,9 @@
     "viewOnlyKeys": "O modo “Apenas visualização” está ativo: desative-o na barra de ferramentas para enviar teclas.",
     "files": {
       "title": "Copiado no remoto",
-      "items": "{{count}} itens",
+      "items_one": "{{count}} item",
+      "items_many": "{{count}} itens",
+      "items_other": "{{count}} itens",
       "vncUnsupported": "O VNC não tem transferência de ficheiros",
       "serverUnsupported": "Este servidor não permite copiar ficheiros",
       "viewOnly": "O modo só de visualização está ativo: desative-o para copiar ficheiros",
@@ -36,7 +38,9 @@
       "saveTo": "Guardar em…",
       "saveAll": "Guardar tudo…",
       "ready": "Pronto",
-      "folderSize": "{{count}} ficheiros · {{size}}",
+      "folderSize_one": "{{count}} ficheiro · {{size}}",
+      "folderSize_many": "{{count}} ficheiros · {{size}}",
+      "folderSize_other": "{{count}} ficheiros · {{size}}",
       "largeNote": "{{size}} copiados. As cópias grandes não são transferidas automaticamente: obtenha o que precisar.",
       "empty": "Ainda nada copiado. Copie ficheiros no computador remoto para os ver aqui.",
       "transferLabel": "{{count}} ficheiros copiados"

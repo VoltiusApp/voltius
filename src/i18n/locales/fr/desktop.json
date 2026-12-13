@@ -28,7 +28,9 @@
     "viewOnlyKeys": "« Lecture seule » est activé : désactivez-le dans la barre d'outils pour envoyer des touches.",
     "files": {
       "title": "Copié sur le distant",
-      "items": "{{count}} éléments",
+      "items_one": "{{count}} élément",
+      "items_many": "{{count}} éléments",
+      "items_other": "{{count}} éléments",
       "vncUnsupported": "VNC ne permet pas le transfert de fichiers",
       "serverUnsupported": "Ce serveur n'autorise pas la copie de fichiers",
       "viewOnly": "Le mode lecture seule est activé : désactivez-le pour copier des fichiers",
@@ -36,7 +38,9 @@
       "saveTo": "Enregistrer sous…",
       "saveAll": "Tout enregistrer…",
       "ready": "Prêt",
-      "folderSize": "{{count}} fichiers · {{size}}",
+      "folderSize_one": "{{count}} fichier · {{size}}",
+      "folderSize_many": "{{count}} fichiers · {{size}}",
+      "folderSize_other": "{{count}} fichiers · {{size}}",
       "largeNote": "{{size}} copiés. Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin.",
       "empty": "Rien n'a encore été copié. Copiez des fichiers sur l'ordinateur distant pour les voir ici.",
       "transferLabel": "{{count}} fichiers copiés"

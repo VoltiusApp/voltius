@@ -28,7 +28,7 @@
     "viewOnlyKeys": "目前已開啟「僅檢視」模式：請先在工具列關閉，才能傳送按鍵。",
     "files": {
       "title": "遠端已複製",
-      "items": "{{count}} 項",
+      "items_other": "{{count}} 項",
       "vncUnsupported": "VNC 不支援檔案傳輸",
       "serverUnsupported": "此伺服器不允許複製檔案",
       "viewOnly": "僅檢視已開啟：請關閉後再複製檔案",
@@ -36,7 +36,7 @@
       "saveTo": "儲存到…",
       "saveAll": "全部儲存…",
       "ready": "就緒",
-      "folderSize": "{{count}} 個檔案 · {{size}}",
+      "folderSize_other": "{{count}} 個檔案 · {{size}}",
       "largeNote": "已複製 {{size}}。大型複製不會自動下載：請依需求取得。",
       "empty": "尚未複製任何內容。在遠端電腦上複製檔案後會顯示在這裡。",
       "transferLabel": "{{count}} 個已複製檔案"

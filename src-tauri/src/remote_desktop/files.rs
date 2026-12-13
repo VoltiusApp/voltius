@@ -301,6 +301,18 @@ mod tests {
     }
 
     #[test]
+    fn sizes_read_like_the_tray_formatter() {
+        assert_eq!(size(0), "0 B");
+        assert_eq!(size(1023), "1023 B");
+        assert_eq!(size(1024), "1.0 KB");
+        assert_eq!(size(1_048_575), "1024.0 KB");
+        assert_eq!(size(1_048_576), "1.0 MB");
+        assert_eq!(size(1_073_741_823), "1024.0 MB");
+        assert_eq!(size(1_073_741_824), "1.00 GB");
+        assert_eq!(size(30_497_000_000), "28.40 GB");
+    }
+
+    #[test]
     fn a_fetched_path_serializes_with_its_index() {
         let json = serde_json::to_value(FetchedPath::from((3, at("/out/a (2).txt")))).unwrap();
         assert_eq!(

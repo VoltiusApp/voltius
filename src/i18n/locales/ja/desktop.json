@@ -28,7 +28,8 @@
     "viewOnlyKeys": "「表示のみ」がオンです。キーを送信するには、ツールバーでオフにしてください。",
     "files": {
       "title": "リモートでコピー済み",
-      "items": "{{count}} 件",
+      "items_one": "{{count}} 件",
+      "items_other": "{{count}} 件",
       "vncUnsupported": "VNC ではファイル転送を利用できません",
       "serverUnsupported": "このサーバーはファイルのコピーを許可していません",
       "viewOnly": "「表示のみ」がオンです。ファイルをコピーするにはオフにしてください",
@@ -36,7 +37,8 @@
       "saveTo": "名前を付けて保存…",
       "saveAll": "すべて保存…",
       "ready": "準備完了",
-      "folderSize": "{{count}} ファイル · {{size}}",
+      "folderSize_one": "{{count}} ファイル · {{size}}",
+      "folderSize_other": "{{count}} ファイル · {{size}}",
       "largeNote": "{{size}} をコピーしました。大きなコピーは自動ではダウンロードされません。必要なものだけ取得してください。",
       "empty": "まだ何もコピーされていません。リモートコンピューターでファイルをコピーすると、ここに表示されます。",
       "transferLabel": "コピーしたファイル {{count}} 件"

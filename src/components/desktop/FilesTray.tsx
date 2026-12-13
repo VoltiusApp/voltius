@@ -97,7 +97,7 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
     <div ref={rootRef} className="surface-float absolute left-0 top-full mt-1 z-50 flex flex-col w-[23rem]">
       <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
         <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("desktop.files.title")}</span>
-        <span className="ml-auto text-xs text-(--t-text-dim)">{t("desktop.files.items", { count: rows.length })}</span>
+        {rows.length > 0 && <span className="ml-auto text-xs text-(--t-text-dim)">{t("desktop.files.items", { count: rows.length })}</span>}
       </div>
       <div className="px-1 pb-1.5">
         {!auto && (
