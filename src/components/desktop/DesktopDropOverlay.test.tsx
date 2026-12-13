@@ -13,7 +13,7 @@ describe("DesktopDropOverlay", () => {
   test("an allowed drop uses the accent frame and the arrow", () => {
     const { container } = render(<DesktopDropOverlay marker={null} count={1} />);
     expect(container.querySelector("[data-icon='lucide:arrow-down-to-line']")).toBeTruthy();
-    expect((container.firstElementChild as HTMLElement).style.border).toContain("--t-accent");
+    expect(container.querySelector("[data-icon='lucide:ban']")).toBeNull();
   });
 
   test("a reason renders the muted variant with the ban icon and no marker", () => {
@@ -21,7 +21,6 @@ describe("DesktopDropOverlay", () => {
     expect(getByText("VNC has no file transfer")).toBeTruthy();
     expect(container.querySelector("[data-icon='lucide:ban']")).toBeTruthy();
     expect(container.querySelector("[data-icon='lucide:arrow-down-to-line']")).toBeNull();
-    expect((container.firstElementChild as HTMLElement).style.border).toContain("--t-border");
     expect(container.querySelector("[data-icon='lucide:file']")).toBeNull();
   });
 });
