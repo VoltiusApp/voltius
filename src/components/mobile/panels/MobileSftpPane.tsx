@@ -38,7 +38,7 @@ import { PullIndicator, usePullToRefresh } from "../usePullToRefresh";
 import MobileSelectionBar from "../MobileSelectionBar";
 import { allSelected, pruneSelection, toggleAll, toggleItem } from "./sftpSelectionCore";
 import { ShareConfirmSheet } from "@/components/mobile/sheets/ShareConfirmSheet";
-import { canShareFiles as canShareStagedFiles, shareFiles, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
+import { canShareFiles as canShareStagedFiles, shareStaged, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
 import { reasonTitle } from "@/components/shared/greyed";
@@ -207,10 +207,7 @@ export default function MobileSftpPane({
         staged.push({ path: tmp, name: f.name });
       });
     }
-    if (staged.length < files.length) { appToast("error", t("mobile.share.downloadFailed")); return; }
-    if (!shareFiles(staged.map((x) => x.path), staged.map((x) => x.name), files.length === 1 ? files[0].name : "")) {
-      appToast("error", t("mobile.share.failed"));
-    }
+    shareStaged(staged.map((x) => x.path), staged.map((x) => x.name), files);
   };
 
   if (!connection && !device) {

@@ -8,7 +8,7 @@ import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { baseName, parentDir } from "@/components/filetransfer/moveTargetCore";
 import { pickLocalPath } from "@/services/sftp";
 import { downloadTempPath } from "@/services/downloads";
-import { SHARE_CONFIRM_BYTES, shareFiles, shareStageId } from "@/services/share";
+import { SHARE_CONFIRM_BYTES, shareStaged, shareStageId } from "@/services/share";
 import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
@@ -159,8 +159,7 @@ export function FilesTray({ listId, files, items, fetchFiles, zipFolder, dragOut
     try {
       const found = await Promise.all(picked.map((row) => (row.isDir ? zipFolder(listId, row.index) : localPathsFor(row, files, written)[0])));
       const paths = found.filter(Boolean);
-      if (paths.length < picked.length) appToast("error", t("mobile.share.downloadFailed"));
-      else if (!shareFiles(paths, paths.map(baseName), picked.length === 1 ? picked[0].name : "")) appToast("error", t("mobile.share.failed"));
+      shareStaged(paths, paths.map(baseName), picked);
     } catch (e) {
       appToast("error", describeError(e, t));
     }

@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const h = vi.hoisted(() => ({
   pickLocalPath: vi.fn(),
   dragOut: vi.fn(async () => {}),
-  shareFiles: vi.fn((_paths: string[], _names: string[], _title: string) => true),
+  shareStaged: vi.fn((_paths: string[], _names: string[], _wanted: { name: string }[]) => {}),
   downloadTempPath: vi.fn(async (id: string, name: string) => `/cache/voltius-downloads/${id}/${name}`),
   appToast: vi.fn(),
   confirmBytes: 50 * 1024 * 1024,
@@ -22,7 +22,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string | null) => p === "android" || p === "ios" }));
 vi.mock("@/services/downloads", () => ({ downloadTempPath: h.downloadTempPath }));
-vi.mock("@/services/share", () => ({ SHARE_CONFIRM_BYTES: h.confirmBytes, shareStageId: (id: string) => `share-${id}`, shareFiles: h.shareFiles }));
+vi.mock("@/services/share", () => ({ SHARE_CONFIRM_BYTES: h.confirmBytes, shareStageId: (id: string) => `share-${id}`, shareStaged: h.shareStaged }));
 vi.mock("@/services/appToast", () => ({ appToast: h.appToast }));
 vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
 vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
@@ -57,7 +57,7 @@ afterEach(() => {
   cleanup();
   h.pickLocalPath.mockReset();
   h.dragOut.mockClear();
-  h.shareFiles.mockClear();
+  h.shareStaged.mockClear();
   h.downloadTempPath.mockClear();
   h.appToast.mockClear();
   h.platform = "windows";
@@ -231,7 +231,7 @@ describe("FilesTray on phones", () => {
     const fetchFiles = phoneTray([f(3, "d/a"), f(4, "d/b")], [{ index: 3, path: "/stage/d/a" }, { index: 4, path: "/stage/d/b" }]);
     expect(screen.getByText("2 files · 200 B · saved as a .zip")).toBeTruthy();
     fireEvent.click(screen.getByTitle("Save or share"));
-    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/d.zip"], ["d.zip"], "d"));
+    await waitFor(() => expect(h.shareStaged).toHaveBeenCalledWith(["/stage/d.zip"], ["d.zip"], [expect.objectContaining({ name: "d" })]));
     expect(h.downloadTempPath).toHaveBeenCalledWith(expect.stringMatching(/^share-/), "share");
     expect(fetchFiles).toHaveBeenCalledWith([3, 4], expect.stringMatching(/^\/cache\/voltius-downloads\/share-[^/]+$/));
     expect(fetchFiles.zipFolder).toHaveBeenCalledExactlyOnceWith(4, 3);
@@ -241,7 +241,7 @@ describe("FilesTray on phones", () => {
   test("Save all shares every row, files as fetched and folders zipped", async () => {
     const fetchFiles = phoneTray([f(0, "a.txt"), f(1, "d/x")], [{ index: 0, path: "/stage/a.txt" }, { index: 1, path: "/stage/d/x" }]);
     fireEvent.click(screen.getByText("Save all"));
-    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/a.txt", "/stage/d.zip"], ["a.txt", "d.zip"], ""));
+    await waitFor(() => expect(h.shareStaged).toHaveBeenCalledWith(["/stage/a.txt", "/stage/d.zip"], ["a.txt", "d.zip"], [expect.objectContaining({ name: "a.txt" }), expect.objectContaining({ name: "d" })]));
     expect(fetchFiles).toHaveBeenCalledWith([0, 1], expect.any(String));
     expect(fetchFiles.zipFolder).toHaveBeenCalledExactlyOnceWith(4, 1);
   });
@@ -251,7 +251,7 @@ describe("FilesTray on phones", () => {
     fireEvent.click(screen.getByTitle("Save or share"));
     expect(fetchFiles).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("mobile.share.action"));
-    await waitFor(() => expect(h.shareFiles).toHaveBeenCalledWith(["/stage/big.iso"], ["big.iso"], "big.iso"));
+    await waitFor(() => expect(h.shareStaged).toHaveBeenCalledWith(["/stage/big.iso"], ["big.iso"], [expect.objectContaining({ name: "big.iso" })]));
     expect(fetchFiles.zipFolder).not.toHaveBeenCalled();
   });
 
@@ -264,7 +264,7 @@ describe("FilesTray on phones", () => {
     await waitFor(() => expect(fetchFiles).toHaveBeenCalled());
     await settle();
     await settle();
-    expect(h.shareFiles).not.toHaveBeenCalled();
+    expect(h.shareStaged).not.toHaveBeenCalled();
     expect(h.appToast).not.toHaveBeenCalled();
   });
 
@@ -274,14 +274,14 @@ describe("FilesTray on phones", () => {
     fireEvent.click(screen.getByTitle("Save or share"));
     await waitFor(() => expect(h.appToast).toHaveBeenCalledWith("error", "Error: disk full"));
     expect(fetchFiles).not.toHaveBeenCalled();
-    expect(h.shareFiles).not.toHaveBeenCalled();
+    expect(h.shareStaged).not.toHaveBeenCalled();
   });
 
-  test("a file the fetch didn't write is reported instead of shared", async () => {
+  test("a file the fetch didn't write leaves the share short of what was asked", async () => {
     phoneTray([f(0, "a.txt"), f(1, "b.txt")], [{ index: 0, path: "/stage/a.txt" }]);
     fireEvent.click(screen.getByText("Save all"));
-    await waitFor(() => expect(h.appToast).toHaveBeenCalledWith("error", "mobile.share.downloadFailed"));
-    expect(h.shareFiles).not.toHaveBeenCalled();
+    const wanted = [expect.objectContaining({ name: "a.txt" }), expect.objectContaining({ name: "b.txt" })];
+    await waitFor(() => expect(h.shareStaged).toHaveBeenCalledWith(["/stage/a.txt"], ["a.txt"], wanted));
   });
 
   test("the large-copy note drops the drag clause, sized or not", () => {

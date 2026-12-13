@@ -1,4 +1,6 @@
+import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
+import { appToast } from "@/services/appToast";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
 import { snippetScriptText } from "@/services/snippetSteps";
 import type { Snippet } from "@/types";
@@ -162,4 +164,9 @@ export function shareFiles(paths: string[], names: string[], title = ""): boolea
     return true;
   }
   return open((b) => b.shareFiles(JSON.stringify(paths), shareMime(names), title));
+}
+
+export function shareStaged(paths: string[], names: string[], wanted: { name: string }[]): void {
+  if (paths.length < wanted.length) appToast("error", i18n.t("mobile.share.downloadFailed"));
+  else if (!shareFiles(paths, names, wanted.length === 1 ? wanted[0].name : "")) appToast("error", i18n.t("mobile.share.failed"));
 }
