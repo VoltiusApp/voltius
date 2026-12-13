@@ -164,6 +164,10 @@ fn clipboard_too_large(bytes: usize) -> Option<ServerEvent> {
     }
 }
 
+fn transfer_ended(transfer_id: String, error: Option<String>) -> ServerEvent {
+    ServerEvent::TransferEnded { transfer_id, error }
+}
+
 fn outgoing_clipboard<S: Surface>(screen: &Screen<S>, text: String) -> Option<String> {
     match clipboard_too_large(text.len()) {
         Some(event) => {

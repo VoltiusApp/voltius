@@ -1,6 +1,6 @@
 use super::files::{remote_files, Fetch, Step, GONE};
 use super::protocol;
-use crate::{clipboard_too_large, DesktopError, RemoteFile, ServerEvent};
+use crate::{clipboard_too_large, transfer_ended, DesktopError, RemoteFile, ServerEvent};
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
@@ -260,7 +260,7 @@ impl Clipboard {
         };
         match started {
             Ok(fetch) => self.fetches.push(Active { fetch, last: None }),
-            Err(e) => emit(ended(transfer_id, Some(e.to_string()))),
+            Err(e) => emit(transfer_ended(transfer_id, Some(e.to_string()))),
         }
     }
 
@@ -282,7 +282,7 @@ impl Clipboard {
 
     fn end(&mut self, at: usize, error: Option<String>, mut emit: impl FnMut(ServerEvent)) {
         let active = self.fetches.remove(at);
-        emit(ended(active.fetch.transfer_id.clone(), error));
+        emit(transfer_ended(active.fetch.transfer_id.clone(), error));
     }
 
     fn on_file_contents(
@@ -362,13 +362,6 @@ impl Clipboard {
             }
             _ => OwnedFormatDataResponse::new_error(),
         }
-    }
-}
-
-fn ended(id: String, error: Option<String>) -> ServerEvent {
-    ServerEvent::TransferEnded {
-        transfer_id: id,
-        error,
     }
 }
 
@@ -504,12 +497,15 @@ mod tests {
             total: 3 << 20,
         };
         assert_eq!(*progress, expected);
-        assert_eq!(*replaced, ended("t".into(), Some(REPLACED.to_owned())));
+        assert_eq!(
+            *replaced,
+            transfer_ended("t".into(), Some(REPLACED.to_owned()))
+        );
         assert!(matches!(
             second,
             ServerEvent::RemoteFiles { list_id: 2, .. }
         ));
-        assert_eq!(*late, ended("late".into(), Some(GONE.to_owned())));
+        assert_eq!(*late, transfer_ended("late".into(), Some(GONE.to_owned())));
         assert_eq!(fs::read_dir(dest.path()).unwrap().count(), 0);
         assert!(clipboard.fetches.is_empty());
     }
@@ -525,7 +521,7 @@ mod tests {
         clipboard.cancel("t", |e| events.push(e));
         clipboard.cancel("t", |e| events.push(e));
         clipboard.end_fetches(SESSION_ENDED, |e| events.push(e));
-        let cancelled = ended("t".into(), Some(DesktopError::Cancelled.to_string()));
+        let cancelled = transfer_ended("t".into(), Some(DesktopError::Cancelled.to_string()));
         assert_eq!(events[1..], [cancelled]);
     }
 

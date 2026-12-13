@@ -12,7 +12,7 @@ mod zrle;
 
 use crate::{
     AsyncStream, Command, ConnectInfo, DesktopError, Framebuffer, Prompt, Protocol, Rect, Screen,
-    ServerEvent, Surface, TlsUpgrade,
+    Surface, TlsUpgrade,
 };
 use std::time::Duration;
 use tokio::io::BufReader;
@@ -92,10 +92,8 @@ impl Protocol for Vnc {
                         }
                     }
                     Some(Command::FetchFiles { transfer_id, .. }) => {
-                        screen.event(ServerEvent::TransferEnded {
-                            transfer_id,
-                            error: Some(NO_FILES.to_owned()),
-                        });
+                        let error = Some(NO_FILES.to_owned());
+                        screen.event(crate::transfer_ended(transfer_id, error));
                     }
                     Some(Command::CancelTransfer { .. }) => {}
                 },
