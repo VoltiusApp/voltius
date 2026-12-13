@@ -576,6 +576,41 @@ async fn forwards_bell_and_latin1_clipboard_and_skips_colour_maps() {
 }
 
 #[tokio::test]
+async fn oversized_cut_text_is_skipped_and_the_session_reads_on() {
+    let mut s = session(2, 2).await;
+    let len = crate::MAX_CLIPBOARD_BYTES + 1;
+    let mut messages = vec![3, 0, 0, 0];
+    messages.extend_from_slice(&string(&vec![b'a'; len]));
+    messages.push(2);
+    write(&mut s.server, &messages).await;
+    assert_eq!(
+        recv(&mut s.recorded.events).await,
+        ServerEvent::ClipboardTooLarge { bytes: len }
+    );
+    assert_eq!(recv(&mut s.recorded.events).await, ServerEvent::Bell);
+    assert!(!s.task.is_finished());
+}
+
+#[tokio::test]
+async fn local_clipboard_over_the_cap_is_not_sent() {
+    let mut s = session(2, 2).await;
+    let len = crate::MAX_CLIPBOARD_BYTES + 1;
+    s.commands
+        .send(Command::Clipboard("a".repeat(len)))
+        .await
+        .unwrap();
+    s.commands
+        .send(Command::Clipboard("x".to_owned()))
+        .await
+        .unwrap();
+    expect(&mut s.server, &[6, 0, 0, 0, 0, 0, 0, 1, b'x']).await;
+    assert_eq!(
+        recv(&mut s.recorded.events).await,
+        ServerEvent::ClipboardTooLarge { bytes: len }
+    );
+}
+
+#[tokio::test]
 async fn cursor_shape_becomes_rgba_with_mask_alpha() {
     let mut s = session(4, 4).await;
     let mut body: Vec<u8> = (1..=16).collect();

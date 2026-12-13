@@ -21,6 +21,7 @@
       "unencrypted": "此连接未加密：网络上的任何人都能看到屏幕和你的按键，并可攻击密码。请通过跳板机连接主机，以经 SSH 隧道传输。"
     },
     "closed": "远程桌面关闭了连接。",
+    "clipboardTooLarge": "剪贴板文本过大，无法复制（{{size}} MB）。",
     "disconnected": "已断开连接。",
     "viewOnlyKeys": "已开启仅查看：在工具栏中关闭后才能发送按键。"
   }

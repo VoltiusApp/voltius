@@ -7,9 +7,11 @@ vi.mock("@/services/authPrompt", () => ({ withConnectPrompts: vi.fn() }));
 vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(), writeClipboard: vi.fn() }));
 vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ markError: vi.fn() }) } }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
+vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
 
 import { invoke } from "@/lib/invoke";
-import { readClipboard } from "@/utils/clipboard";
+import { readClipboard, writeClipboard } from "@/utils/clipboard";
+import { appToast } from "@/services/appToast";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import type { Connection } from "@/types";
@@ -137,6 +139,14 @@ describe("DesktopSession", () => {
     await desk.syncClipboard();
     await settle();
     expect(calls("desktop_clipboard")).toEqual([["desktop_clipboard", { sessionId: "s", text: "hi" }]]);
+    desk.dispose();
+  });
+
+  it("warns instead of copying when the clipboard text is too large", () => {
+    const desk = new DesktopSession("s");
+    desk.events.onmessage({ kind: "clipboardTooLarge", bytes: 9 << 20 });
+    expect(appToast).toHaveBeenCalledWith("warning", "desktop.clipboardTooLarge");
+    expect(writeClipboard).not.toHaveBeenCalled();
     desk.dispose();
   });
 });

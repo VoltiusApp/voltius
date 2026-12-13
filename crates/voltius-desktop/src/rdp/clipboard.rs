@@ -1,5 +1,5 @@
 use super::protocol;
-use crate::{DesktopError, ServerEvent};
+use crate::{clipboard_too_large, DesktopError, ServerEvent};
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
@@ -18,7 +18,7 @@ enum Event {
     FormatsWanted,
     RemoteCopied,
     TextWanted(ClipboardFormatId),
-    Pasted(String),
+    Remote(ServerEvent),
 }
 
 #[derive(Debug)]
@@ -62,12 +62,25 @@ impl CliprdrBackend for Backend {
     }
 
     fn on_format_data_response(&mut self, response: FormatDataResponse<'_>) {
-        if let Some(text) = (!response.is_error())
-            .then(|| response.to_unicode_string().ok())
-            .flatten()
-        {
-            self.send(Event::Pasted(from_remote(&text)));
+        if response.is_error() {
+            return;
         }
+        // Each UTF-16 unit but the terminator is at least one UTF-8 byte: rejects without decoding.
+        let units = response.data().len() / 2;
+        let event = match clipboard_too_large(units.saturating_sub(1)) {
+            Some(event) => event,
+            None => match response.to_unicode_string() {
+                Ok(text) => {
+                    let text = from_remote(&text);
+                    match clipboard_too_large(text.len()) {
+                        Some(event) => event,
+                        None => ServerEvent::Clipboard(text),
+                    }
+                }
+                Err(_) => return,
+            },
+        };
+        self.send(Event::Remote(event));
     }
 
     fn on_file_contents_request(&mut self, _: FileContentsRequest) {}
@@ -120,8 +133,8 @@ impl Clipboard {
         out: &mut Vec<u8>,
     ) -> Result<(), DesktopError> {
         while let Ok(event) = self.events.try_recv() {
-            if let Event::Pasted(text) = event {
-                emit(ServerEvent::Clipboard(text));
+            if let Event::Remote(event) = event {
+                emit(event);
                 continue;
             }
             let Some(cliprdr) = stage.get_svc_processor_mut::<CliprdrClient>() else {
@@ -131,7 +144,7 @@ impl Clipboard {
                 Event::FormatsWanted => cliprdr.initiate_copy(&self.formats()),
                 Event::RemoteCopied => cliprdr.initiate_paste(TEXT),
                 Event::TextWanted(format) => cliprdr.submit_format_data(self.answer(format)),
-                Event::Pasted(_) => continue,
+                Event::Remote(_) => continue,
             }
             .map_err(protocol)?;
             send(stage, messages, out)?;
@@ -201,10 +214,31 @@ mod tests {
             events,
             [
                 Event::RemoteCopied,
-                Event::Pasted("é\n€".to_owned()),
+                Event::Remote(ServerEvent::Clipboard("é\n€".to_owned())),
                 Event::FormatsWanted,
             ]
         );
+    }
+
+    #[test]
+    fn remote_text_over_the_cap_is_reported_instead_of_forwarded() {
+        let (clipboard, mut backend) = Clipboard::new();
+        let fits = "a".repeat(crate::MAX_CLIPBOARD_BYTES);
+        backend.on_format_data_response(OwnedFormatDataResponse::new_unicode_string(&fits));
+        let over = format!("{fits}\n");
+        backend.on_format_data_response(OwnedFormatDataResponse::new_unicode_string(&over));
+        let wide = "é".repeat(crate::MAX_CLIPBOARD_BYTES / 2 + 1);
+        backend.on_format_data_response(OwnedFormatDataResponse::new_unicode_string(&wide));
+        let events: Vec<Event> = clipboard.events.try_iter().collect();
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[0], Event::Remote(ServerEvent::Clipboard(fits)));
+        let Event::Remote(ServerEvent::ClipboardTooLarge { bytes }) = &events[1] else {
+            panic!("{:?}", events[1]);
+        };
+        assert!(*bytes > crate::MAX_CLIPBOARD_BYTES);
+        let bytes = crate::MAX_CLIPBOARD_BYTES + 2;
+        let wide_event = Event::Remote(ServerEvent::ClipboardTooLarge { bytes });
+        assert_eq!(events[2], wide_event);
     }
 
     #[test]

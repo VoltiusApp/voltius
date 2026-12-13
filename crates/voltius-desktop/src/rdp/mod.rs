@@ -454,7 +454,9 @@ impl Protocol for Rdp {
                         }
                     }
                     Some(Command::Clipboard(text)) => {
-                        self.clipboard.copy(&mut self.stage, text, &mut out)?;
+                        if let Some(text) = crate::outgoing_clipboard(&screen, text) {
+                            self.clipboard.copy(&mut self.stage, text, &mut out)?;
+                        }
                     }
                     Some(Command::Resize { width, height, scale }) if Instant::now() < settled => {
                         pending = Some((width, height, scale));
