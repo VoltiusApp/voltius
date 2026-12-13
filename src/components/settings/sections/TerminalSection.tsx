@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { Setting } from "@/components/settings/Setting";
@@ -54,8 +55,12 @@ export default function TerminalSection() {
           {t("settings.terminal.heading")}
         </h3>
         <Setting id="terminal.scrollbackLines" variant="card" />
-        {TERMINAL_ROWS.map((id) => <Setting key={id} id={id} variant="card" className="mt-4" />)}
-        {isMobile && <ExtraKeysRow />}
+        {TERMINAL_ROWS.map((id) => (
+          <Fragment key={id}>
+            {id === "toggles.keyword-highlight" && isMobile && <ExtraKeysRow />}
+            <Setting id={id} variant="card" className="mt-4" />
+          </Fragment>
+        ))}
         {keywordHighlight && <KeywordRulesEditor />}
       </div>
     </div>
