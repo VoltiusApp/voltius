@@ -32,7 +32,7 @@ use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
 use crate::ssh::target::{self, Hops, Target, TargetAt};
-pub use files::{clear_cache, desktop_files_fetch};
+pub use files::*;
 use files::{Cache, Fetches};
 
 const COMMAND_QUEUE: usize = 64;

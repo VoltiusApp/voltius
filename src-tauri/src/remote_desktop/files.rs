@@ -171,9 +171,10 @@ pub(super) fn needed_space_check(dest: &Path, bytes: u64) -> Result<(), AppError
     if bytes == 0 {
         return Ok(());
     }
-    let disks = Disks::new_with_refreshed_list();
+    let Ok(disks) = Disks::new_with_refreshed_list() else {
+        return Ok(());
+    };
     let mounts = disks
-        .list()
         .iter()
         .map(|disk| (disk.mount_point(), disk.available_space()));
     match free_on(&existing_ancestor(dest), mounts) {
