@@ -5,7 +5,6 @@ mod pinned;
 mod vencrypt;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -751,6 +750,7 @@ mod tests {
     use super::*;
     use crate::sftp::backend::test_tree::Recorder;
     use serde_json::json;
+    use std::path::PathBuf;
 
     #[test]
     fn inputs_parse_from_their_tagged_shape() {
