@@ -31,7 +31,6 @@ function FixedLine({ label }: { label: string }) {
   );
 }
 
-/** Full-screen editor for the terminal extra-keys row, above Settings and the terminal. */
 export default function ExtraKeysEditor() {
   const { t } = useTranslation();
   const name = useExtraKeyName();

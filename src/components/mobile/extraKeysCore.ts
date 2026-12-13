@@ -17,7 +17,6 @@ export interface ExtraKey {
   altLabel?: string;
 }
 
-/** One key of the saved row layout; labels and bytes come from PALETTE. */
 export interface ExtraKeyEntry {
   key: KeyId;
   alt?: KeyId;
@@ -119,7 +118,6 @@ export const PALETTE: Readonly<Record<KeyId, PaletteKey>> = Object.fromEntries([
 
 const isKeyId = (v: unknown): v is KeyId => typeof v === "string" && Object.prototype.hasOwnProperty.call(PALETTE, v);
 
-/** A stored layout made safe to render: unknown or repeated keys go, an unusable one becomes the default. */
 export function sanitizeExtraKeys(v: unknown): ExtraKeyEntry[] {
   const seen = new Set<KeyId>();
   const out: ExtraKeyEntry[] = [];
@@ -136,7 +134,6 @@ export function sanitizeExtraKeys(v: unknown): ExtraKeyEntry[] {
 export const sameExtraKeys = (a: readonly ExtraKeyEntry[], b: readonly ExtraKeyEntry[]): boolean =>
   a.length === b.length && a.every((e, i) => e.key === b[i].key && e.alt === b[i].alt);
 
-/** The row's visible text: an icon replaces the label (arrows), chords show their own label. */
 function face(id: KeyId): Pick<ExtraKey, "label" | "icon"> {
   const p = PALETTE[id];
   return p.kind === "key" && p.icon ? { icon: p.icon } : { label: p.label };
@@ -150,10 +147,7 @@ export const EXTRA_KEYS: readonly ExtraKey[] = resolveExtraKeys(DEFAULT_EXTRA_KE
 
 /** Two rows per tab. Nav surfaces the row's swipe-up alternates; Edit holds readline chords. */
 export const DRAWER_KEYS: Record<Exclude<KeysDrawerTab, "panels">, readonly DrawerKey[]> = {
-  nav: [
-    key("Home"), key("End"), key("PgUp"), key("PgDn"), key("Insert", "Ins"), key("Delete", "Del"),
-    key("ShiftTab", "⇧Tab"), key("Enter", "Enter", "lucide:corner-down-left"), key("~"), key("|"), key("\\"), key("`"),
-  ],
+  nav: (["Home", "End", "PgUp", "PgDn", "Insert", "Delete", "ShiftTab", "Enter", "~", "|", "\\", "`"] as const).map((k) => PALETTE[k]),
   edit: CHORDS,
   fn: FUNCTION_KEYS,
   system: [

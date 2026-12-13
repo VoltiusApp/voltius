@@ -9,7 +9,6 @@ import { useExtraKeyName } from "../useExtraKeys";
 
 const KEYS_BY_GROUP = Object.fromEntries(PALETTE_GROUPS.map((g) => [g, Object.values(PALETTE).filter((p) => p.group === g)]));
 
-/** Picks a key to add to the row (`taken` greyed out) or a key's swipe-up alternate (`null` = none). */
 export default function ExtraKeyPickerSheet({ mode, self, current, taken, onPick, onClose }: {
   mode: "add" | "alt";
   self?: KeyId;
