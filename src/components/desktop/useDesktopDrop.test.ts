@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 type Handler = (event: { payload: Record<string, unknown> }) => void;
 
@@ -61,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   h.handler = null;
   h.pickLocalPaths.mockReset();
   h.pickLocalPath.mockReset();
