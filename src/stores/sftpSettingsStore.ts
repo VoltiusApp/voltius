@@ -35,6 +35,9 @@ interface SftpSettingsStore {
    *  sessions, and relaunches (as mainstream SFTP clients do). */
   showHidden: boolean;
   setShowHidden: (v: boolean) => void;
+  /** The terminal side panel lists folders as a tree instead of a flat list. */
+  panelTree: boolean;
+  setPanelTree: (v: boolean) => void;
   /** Column widths and per-column visibility. Persisted and shared by every pane
    *  for the same reason as `showHidden`: a pane remount used to throw them away. */
   columnWidths: ColumnWidths;
@@ -74,6 +77,8 @@ export const useSftpSettingsStore = create<SftpSettingsStore>()(
       setEditorMaxBytes: (n) => { set({ editorMaxBytes: n }); touchSftp("editorMaxBytes"); },
       showHidden: false,
       setShowHidden: (v) => { set({ showHidden: v }); touchSftp("showHidden"); },
+      panelTree: false,
+      setPanelTree: (v) => { set({ panelTree: v }); touchSftp("panelTree"); },
       columnWidths: DEFAULT_COLUMN_WIDTHS,
       setColumnWidths: (update) => { set((s) => ({ columnWidths: applyUpdate(update, s.columnWidths) })); touchSftp("columnWidths"); },
       visibleColumns: DEFAULT_VISIBLE_COLS,

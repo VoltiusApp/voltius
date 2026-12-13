@@ -83,6 +83,7 @@
         "disconnect": "Отключиться",
         "hideHiddenFiles": "Скрыть скрытые файлы",
         "showHiddenFiles": "Показать скрытые файлы",
+        "treeView": "Дерево папок",
         "sizeColumn": "Столбец размера",
         "dateColumn": "Столбец даты",
         "permissionsColumn": "Столбец прав доступа"

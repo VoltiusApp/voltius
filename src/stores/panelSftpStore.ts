@@ -16,7 +16,7 @@ import { describeError } from "@/services/backendErrors";
 export type PanelSftpState =
   | { tag: "idle" }
   | { tag: "connecting" }
-  | { tag: "connected"; sftpId: string | null; isLocal: boolean; cwd: string; homeCwd: string; followCwd: boolean }
+  | { tag: "connected"; sftpId: string | null; isLocal: boolean; cwd: string; homeCwd: string; followCwd: boolean; expanded?: string[] }
   | { tag: "error"; message: string };
 
 interface PanelSftpStore {
@@ -24,7 +24,17 @@ interface PanelSftpStore {
   ensureConnected: (session: TerminalSession) => Promise<void>;
   setCwd: (sessionId: string, cwd: string) => void;
   setFollowCwd: (sessionId: string, follow: boolean) => void;
+  /** Opens or closes a folder in the panel's tree view. */
+  toggleExpanded: (sessionId: string, path: string) => void;
   closeSession: (sessionId: string) => void;
+}
+
+type Connected = Extract<PanelSftpState, { tag: "connected" }>;
+
+function patchConnected(s: PanelSftpStore, sessionId: string, patch: (cur: Connected) => Partial<Connected> | null): PanelSftpStore | Pick<PanelSftpStore, "sessions"> {
+  const cur = s.sessions[sessionId];
+  const change = cur?.tag === "connected" ? patch(cur) : null;
+  return change ? { sessions: { ...s.sessions, [sessionId]: { ...(cur as Connected), ...change } } } : s;
 }
 
 export const usePanelSftpStore = create<PanelSftpStore>((set, get) => ({
@@ -75,19 +85,14 @@ export const usePanelSftpStore = create<PanelSftpStore>((set, get) => ({
     }
   },
 
-  setCwd: (sessionId, cwd) =>
-    set((s) => {
-      const cur = s.sessions[sessionId];
-      if (!cur || cur.tag !== "connected" || cur.cwd === cwd) return s;
-      return { sessions: { ...s.sessions, [sessionId]: { ...cur, cwd } } };
-    }),
+  setCwd: (sessionId, cwd) => set((s) => patchConnected(s, sessionId, (cur) => (cur.cwd === cwd ? null : { cwd }))),
 
-  setFollowCwd: (sessionId, follow) =>
-    set((s) => {
-      const cur = s.sessions[sessionId];
-      if (!cur || cur.tag !== "connected" || cur.followCwd === follow) return s;
-      return { sessions: { ...s.sessions, [sessionId]: { ...cur, followCwd: follow } } };
-    }),
+  setFollowCwd: (sessionId, follow) => set((s) => patchConnected(s, sessionId, (cur) => (cur.followCwd === follow ? null : { followCwd: follow }))),
+
+  toggleExpanded: (sessionId, path) => set((s) => patchConnected(s, sessionId, (cur) => {
+    const open = cur.expanded ?? [];
+    return { expanded: open.includes(path) ? open.filter((p) => p !== path) : [...open, path] };
+  })),
 
   closeSession: (sessionId) => {
     const cur = get().sessions[sessionId];

@@ -64,3 +64,27 @@ describe("panelSftpStore.ensureConnected", () => {
     expect(st.tag === "connected" && st.homeCwd).toBe("/home/u");
   });
 });
+
+describe("panelSftpStore.toggleExpanded", () => {
+  const connected = { tag: "connected" as const, sftpId: "sftp-1", isLocal: false, cwd: "/etc", homeCwd: "/home/u", followCwd: true };
+
+  it("opens and closes a folder of a connected panel only", () => {
+    usePanelSftpStore.setState({ sessions: { sess1: connected, sess2: { tag: "connecting" } } });
+    const { toggleExpanded } = usePanelSftpStore.getState();
+    toggleExpanded("sess1", "/etc/nginx");
+    toggleExpanded("sess1", "/etc/ssh");
+    toggleExpanded("sess1", "/etc/nginx");
+    toggleExpanded("sess2", "/etc/nginx");
+    const { sessions } = usePanelSftpStore.getState();
+    expect(sessions.sess1).toMatchObject({ cwd: "/etc", expanded: ["/etc/ssh"] });
+    expect(sessions.sess2).toEqual({ tag: "connecting" });
+  });
+
+  it("leaves the state alone when cwd and follow don't change", () => {
+    usePanelSftpStore.setState({ sessions: { sess1: connected } });
+    const before = usePanelSftpStore.getState().sessions;
+    usePanelSftpStore.getState().setCwd("sess1", "/etc");
+    usePanelSftpStore.getState().setFollowCwd("sess1", true);
+    expect(usePanelSftpStore.getState().sessions).toBe(before);
+  });
+});

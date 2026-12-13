@@ -62,6 +62,7 @@
         "disconnect": "中斷連線",
         "hideHiddenFiles": "不顯示隱藏檔",
         "showHiddenFiles": "顯示隱藏檔",
+        "treeView": "樹狀檢視",
         "sizeColumn": "大小欄",
         "dateColumn": "日期欄",
         "permissionsColumn": "權限欄"

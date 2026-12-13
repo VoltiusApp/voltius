@@ -68,6 +68,7 @@
         "disconnect": "Disconnect",
         "hideHiddenFiles": "Hide hidden files",
         "showHiddenFiles": "Show hidden files",
+        "treeView": "Tree view",
         "sizeColumn": "Size column",
         "dateColumn": "Date column",
         "permissionsColumn": "Permissions column"

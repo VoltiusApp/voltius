@@ -68,6 +68,7 @@
         "disconnect": "断开连接",
         "hideHiddenFiles": "隐藏隐藏文件",
         "showHiddenFiles": "显示隐藏文件",
+        "treeView": "树状视图",
         "sizeColumn": "大小列",
         "dateColumn": "日期列",
         "permissionsColumn": "权限列"
