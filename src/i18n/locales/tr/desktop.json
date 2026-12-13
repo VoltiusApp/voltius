@@ -15,7 +15,9 @@
       "viewOnly": "Yalnızca görüntüle",
       "viewOnlyTip": "Klavye, fare veya pano göndermeden ekranı izle",
       "fullscreen": "Tam ekran",
-      "exitFullscreen": "Tam ekrandan çık"
+      "exitFullscreen": "Tam ekrandan çık",
+      "files": "Dosyalar",
+      "filesTip": "Uzak bilgisayarda kopyalanan dosyaları göster"
     },
     "warning": {
       "unencrypted": "Bu bağlantı şifrelenmemiş: ağdaki herkes ekranı ve tuş vuruşlarınızı görebilir ve parolaya saldırabilir. SSH üzerinden tünellemek için sunucuya bir atlama sunucusu üzerinden bağlanın."
@@ -23,6 +25,26 @@
     "closed": "Uzak masaüstü bağlantıyı kapattı.",
     "clipboardTooLarge": "Pano metni kopyalanamayacak kadar büyük ({{size}} MB).",
     "disconnected": "Bağlantı kesildi.",
-    "viewOnlyKeys": "“Yalnızca görüntüle” açık: tuş göndermek için araç çubuğundan kapatın."
+    "viewOnlyKeys": "“Yalnızca görüntüle” açık: tuş göndermek için araç çubuğundan kapatın.",
+    "files": {
+      "title": "Uzakta kopyalandı",
+      "items_one": "{{count}} öğe",
+      "items_other": "{{count}} öğe",
+      "vncUnsupported": "VNC dosya aktarımı sunmaz",
+      "serverUnsupported": "Bu sunucu dosya kopyalamaya izin vermiyor",
+      "viewOnly": "Salt görüntüleme açık: dosya kopyalamak için kapatın",
+      "fetch": "Getir",
+      "saveTo": "Şuraya kaydet…",
+      "saveAll": "Tümünü kaydet…",
+      "ready": "Hazır",
+      "folderSize_one": "{{count}} dosya · {{size}}",
+      "folderSize_other": "{{count}} dosya · {{size}}",
+      "folderFiles_one": "{{count}} dosya",
+      "folderFiles_other": "{{count}} dosya",
+      "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
+      "largeNoteUnsized": "Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
+      "empty": "Henüz bir şey kopyalanmadı. Burada görmek için uzak bilgisayarda dosya kopyalayın.",
+      "transferLabel": "{{count}} kopyalanan dosya"
+    }
   }
 }

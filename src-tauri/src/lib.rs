@@ -634,6 +634,7 @@ pub fn run() {
             remote_desktop::desktop_frame_done,
             remote_desktop::desktop_resize,
             remote_desktop::desktop_close,
+            remote_desktop::desktop_files_fetch,
             database::db_open,
             database::db_databases,
             database::db_execute,

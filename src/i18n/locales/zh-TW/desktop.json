@@ -15,7 +15,9 @@
       "viewOnly": "僅檢視",
       "viewOnlyTip": "僅觀看畫面，不傳送鍵盤、滑鼠或剪貼簿內容",
       "fullscreen": "全螢幕",
-      "exitFullscreen": "結束全螢幕"
+      "exitFullscreen": "結束全螢幕",
+      "files": "檔案",
+      "filesTip": "顯示在遠端電腦上複製的檔案"
     },
     "warning": {
       "unencrypted": "此連線未加密：網路上的任何人都能看到畫面與按鍵輸入，並可能攻擊密碼。請經由跳板機建立 SSH 通道來連線至此主機。"
@@ -23,6 +25,23 @@
     "closed": "遠端桌面已關閉連線。",
     "clipboardTooLarge": "剪貼簿文字過大，無法複製（{{size}} MB）。",
     "disconnected": "已中斷連線。",
-    "viewOnlyKeys": "目前已開啟「僅檢視」模式：請先在工具列關閉，才能傳送按鍵。"
+    "viewOnlyKeys": "目前已開啟「僅檢視」模式：請先在工具列關閉，才能傳送按鍵。",
+    "files": {
+      "title": "遠端已複製",
+      "items_other": "{{count}} 項",
+      "vncUnsupported": "VNC 不支援檔案傳輸",
+      "serverUnsupported": "此伺服器不允許複製檔案",
+      "viewOnly": "僅檢視已開啟：請關閉後再複製檔案",
+      "fetch": "取得",
+      "saveTo": "儲存到…",
+      "saveAll": "全部儲存…",
+      "ready": "就緒",
+      "folderSize_other": "{{count}} 個檔案 · {{size}}",
+      "folderFiles_other": "{{count}} 個檔案",
+      "largeNote": "已複製 {{size}}。大型複製不會自動下載：請依需求取得。",
+      "largeNoteUnsized": "大型複製不會自動下載：請依需求取得。",
+      "empty": "尚未複製任何內容。在遠端電腦上複製檔案後會顯示在這裡。",
+      "transferLabel": "{{count}} 個已複製檔案"
+    }
   }
 }

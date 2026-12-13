@@ -81,6 +81,7 @@ ruzstd = "0.9"
 tar = "0.4"
 flate2 = "1"
 portable-pty = "0.9"
+dunce = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network", "user"] }
 # Pure-Rust font enumeration for the theme editor's font pickers. `fontdb` scans the
 # OS font directories itself, so it needs no fontconfig/CoreText/DirectWrite linkage

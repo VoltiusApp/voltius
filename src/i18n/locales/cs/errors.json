@@ -91,6 +91,7 @@
     "db-design-changed": "Změny už neodpovídají náhledu. Zkontrolujte je znovu.",
     "db-design-blocked": "Tyto změny jsou zablokované. Projděte poznámky v náhledu.",
     "desktop-sign-in-refused": "Vzdálená plocha odmítla přihlášení: {{reason}}",
+    "desktop-not-enough-space": "Nedostatek místa: potřeba {{needed}}, volných {{free}}",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

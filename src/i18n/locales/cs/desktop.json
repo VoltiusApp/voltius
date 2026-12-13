@@ -15,7 +15,9 @@
       "viewOnly": "Pouze zobrazení",
       "viewOnlyTip": "Sledovat obrazovku bez odesílání klávesnice, myši a schránky",
       "fullscreen": "Celá obrazovka",
-      "exitFullscreen": "Ukončit celou obrazovku"
+      "exitFullscreen": "Ukončit celou obrazovku",
+      "files": "Soubory",
+      "filesTip": "Zobrazit soubory zkopírované na vzdáleném počítači"
     },
     "warning": {
       "unencrypted": "Toto spojení není šifrované: kdokoli v síti vidí obrazovku a vaše stisky kláves a může útočit na heslo. Připojte se k hostu přes jump host, aby šel provoz tunelem SSH."
@@ -23,6 +25,32 @@
     "closed": "Vzdálená plocha ukončila spojení.",
     "clipboardTooLarge": "Text ve schránce je příliš velký na zkopírování ({{size}} MB).",
     "disconnected": "Odpojeno.",
-    "viewOnlyKeys": "Režim „Pouze zobrazení“ je zapnutý: pro odesílání kláves ho vypněte na panelu nástrojů."
+    "viewOnlyKeys": "Režim „Pouze zobrazení“ je zapnutý: pro odesílání kláves ho vypněte na panelu nástrojů.",
+    "files": {
+      "title": "Zkopírováno na vzdáleném počítači",
+      "items_one": "{{count}} položka",
+      "items_few": "{{count}} položky",
+      "items_many": "{{count}} položky",
+      "items_other": "{{count}} položek",
+      "vncUnsupported": "VNC nepodporuje přenos souborů",
+      "serverUnsupported": "Tento server nepovoluje kopírování souborů",
+      "viewOnly": "Je zapnutý režim jen pro zobrazení: vypněte jej pro kopírování souborů",
+      "fetch": "Stáhnout",
+      "saveTo": "Uložit do…",
+      "saveAll": "Uložit vše…",
+      "ready": "Připraveno",
+      "folderSize_one": "{{count}} soubor · {{size}}",
+      "folderSize_few": "{{count}} soubory · {{size}}",
+      "folderSize_many": "{{count}} souboru · {{size}}",
+      "folderSize_other": "{{count}} souborů · {{size}}",
+      "folderFiles_one": "{{count}} soubor",
+      "folderFiles_few": "{{count}} soubory",
+      "folderFiles_many": "{{count}} souboru",
+      "folderFiles_other": "{{count}} souborů",
+      "largeNote": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
+      "largeNoteUnsized": "Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
+      "empty": "Zatím nic nebylo zkopírováno. Zkopírujte soubory na vzdáleném počítači a uvidíte je zde.",
+      "transferLabel": "Zkopírované soubory: {{count}}"
+    }
   }
 }

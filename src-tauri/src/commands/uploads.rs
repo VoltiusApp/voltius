@@ -258,11 +258,12 @@ pub fn sweep_stale_copies(app: &AppHandle) {
     }
 }
 
-// Staged uploads, data-comparison spools and alignment scripts only live while their run or tab does.
-const SWEPT: [&str; 3] = [
+// Staged uploads, comparison spools, scripts and copied desktop files only live while in use.
+const SWEPT: [&str; 4] = [
     AREA,
     voltius_db::SCRATCH_AREA,
     crate::database::DIFF_SCRIPTS,
+    crate::remote_desktop::CACHE_AREA,
 ];
 
 fn sweep_in(cache: &Path) {

@@ -1,3 +1,4 @@
+mod files;
 #[cfg(test)]
 mod live;
 mod pinned;
@@ -18,17 +19,21 @@ use voltius_desktop::rdp::{Image, Kerberos, Login, Rdp, Route};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
-    Protocol, Screen, Security, ServerEvent, Surface,
+    Protocol, RemoteFile, Screen, Security, ServerEvent, Surface,
 };
 
+use crate::commands::sftp::TransferProgress;
 use crate::connect_cancel::ConnectCancels;
 use crate::error::AppError;
 use crate::knock::KnockSpec;
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::proxy::ProxySpec;
+use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
 use crate::ssh::target::{self, Hops, Target, TargetAt};
+pub use files::*;
+use files::{Cache, Fetches};
 
 const COMMAND_QUEUE: usize = 64;
 const HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -143,10 +148,47 @@ pub enum DesktopEvent {
     Bell,
     ResizeSupported,
     ResizeRejected,
+    FileCopySupported,
+    #[serde(rename_all = "camelCase")]
+    RemoteFiles {
+        list_id: u64,
+        files: Vec<RemoteFileEntry>,
+    },
+    #[serde(rename_all = "camelCase")]
+    TransferProgress {
+        transfer_id: String,
+        transferred: u64,
+        total: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    TransferEnded {
+        transfer_id: String,
+        error: Option<String>,
+    },
     Closed {
         reason: Option<String>,
         dropped: bool,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteFileEntry {
+    index: u32,
+    path: String,
+    size: Option<u64>,
+    is_dir: bool,
+}
+
+impl From<RemoteFile> for RemoteFileEntry {
+    fn from(file: RemoteFile) -> Self {
+        Self {
+            index: file.index,
+            path: file.path,
+            size: file.size,
+            is_dir: file.is_dir,
+        }
+    }
 }
 
 impl DesktopEvent {
@@ -181,6 +223,23 @@ impl From<ServerEvent> for DesktopEvent {
             ServerEvent::Bell => Self::Bell,
             ServerEvent::ResizeSupported => Self::ResizeSupported,
             ServerEvent::ResizeRejected => Self::ResizeRejected,
+            ServerEvent::FileCopySupported => Self::FileCopySupported,
+            ServerEvent::RemoteFiles { list_id, files } => Self::RemoteFiles {
+                list_id,
+                files: files.into_iter().map(Into::into).collect(),
+            },
+            ServerEvent::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            } => Self::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            },
+            ServerEvent::TransferEnded {
+                transfer_id, error, ..
+            } => Self::TransferEnded { transfer_id, error },
         }
     }
 }
@@ -196,18 +255,57 @@ fn security_name(security: &Security) -> &'static str {
     }
 }
 
-struct ChannelSink {
+struct ChannelSink<E: TransferEvents = AppHandle> {
+    app: E,
+    session_id: String,
+    fetches: Arc<Fetches>,
+    cache: Option<Cache>,
     frames: Channel<InvokeResponseBody>,
     events: Channel<DesktopEvent>,
 }
 
-impl FrameSink for ChannelSink {
+impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
     fn frame(&self, bytes: Vec<u8>) {
         let _ = self.frames.send(InvokeResponseBody::Raw(bytes));
     }
 
     fn event(&self, event: ServerEvent) {
-        let _ = self.events.send(event.into());
+        if let ServerEvent::RemoteFiles { list_id, files } = &event {
+            self.fetches
+                .set_list(&self.session_id, *list_id, files.clone());
+            if let Some(cache) = self.cache.clone() {
+                let session_id = self.session_id.clone();
+                let list_id = *list_id;
+                let removing = move || cache.remove_older(&session_id, list_id);
+                tauri::async_runtime::spawn_blocking(removing);
+            }
+        }
+        if let ServerEvent::TransferEnded {
+            transfer_id,
+            error,
+            paths,
+        } = &event
+        {
+            let ended = match error {
+                Some(error) => Err(error.clone()),
+                None => Ok(paths.clone()),
+            };
+            self.fetches.ended(transfer_id, ended);
+        }
+        match DesktopEvent::from(event) {
+            DesktopEvent::TransferProgress {
+                transfer_id,
+                transferred,
+                total,
+            } => {
+                let name = format!("sftp-progress-{transfer_id}");
+                let progress = TransferProgress { transferred, total };
+                self.app.send(&name, progress);
+            }
+            event => {
+                let _ = self.events.send(event);
+            }
+        }
     }
 }
 
@@ -436,6 +534,7 @@ struct Handle {
 #[derive(Default)]
 pub struct DesktopSessions {
     entries: std::sync::Mutex<HashMap<String, Handle>>,
+    fetches: Arc<Fetches>,
     next: AtomicU64,
 }
 
@@ -466,12 +565,14 @@ impl DesktopSessions {
         }
         if let Some(handle) = entries.remove(id) {
             handle.task.abort();
+            self.fetches.end_session(id);
         }
     }
 
     pub fn close_all(&self) {
-        for (_, handle) in self.entries().drain() {
+        for (id, handle) in self.entries().drain() {
             handle.task.abort();
+            self.fetches.end_session(&id);
         }
     }
 }
@@ -536,6 +637,10 @@ pub async fn desktop_open(
         tunnelled,
     };
     let sink = Arc::new(ChannelSink {
+        app: app.clone(),
+        session_id: session_id.clone(),
+        fetches: Arc::clone(&sessions.fetches),
+        cache: Cache::of(&app).ok(),
         frames,
         events: events.clone(),
     });
@@ -561,8 +666,9 @@ pub async fn desktop_open(
         screen,
         task,
     };
-    if let Some(old) = entries.insert(session_id, handle) {
+    if let Some(old) = entries.insert(session_id.clone(), handle) {
         old.task.abort();
+        sessions.fetches.end_waiters(&session_id);
     }
     Ok(opened)
 }
@@ -625,6 +731,7 @@ pub async fn desktop_frame_done(
 
 #[tauri::command]
 pub async fn desktop_close(
+    app: AppHandle,
     sessions: State<'_, DesktopSessions>,
     cancels: State<'_, ConnectCancels>,
     session_id: String,
@@ -632,13 +739,19 @@ pub async fn desktop_close(
 ) -> Result<(), AppError> {
     cancels.close(&session_id, reconnecting.unwrap_or(false));
     sessions.remove(&session_id, None);
+    if let Ok(cache) = Cache::of(&app) {
+        let removing = move || cache.remove_session(&session_id);
+        let _ = tauri::async_runtime::spawn_blocking(removing).await;
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sftp::backend::test_tree::Recorder;
     use serde_json::json;
+    use std::path::PathBuf;
 
     #[test]
     fn inputs_parse_from_their_tagged_shape() {
@@ -718,6 +831,34 @@ mod tests {
                 json!({ "kind": "resizeRejected" }),
             ),
             (
+                DesktopEvent::FileCopySupported,
+                json!({ "kind": "fileCopySupported" }),
+            ),
+            (
+                DesktopEvent::from(ServerEvent::RemoteFiles {
+                    list_id: 2,
+                    files: vec![RemoteFile {
+                        index: 1,
+                        path: "d/b".into(),
+                        size: None,
+                        is_dir: false,
+                    }],
+                }),
+                json!({
+                    "kind": "remoteFiles",
+                    "listId": 2,
+                    "files": [{ "index": 1, "path": "d/b", "size": null, "isDir": false }],
+                }),
+            ),
+            (
+                DesktopEvent::from(ServerEvent::TransferEnded {
+                    transfer_id: "t".into(),
+                    error: Some("Cancelled".into()),
+                    paths: Vec::new(),
+                }),
+                json!({ "kind": "transferEnded", "transferId": "t", "error": "Cancelled" }),
+            ),
+            (
                 DesktopEvent::closed(Ok(())),
                 json!({ "kind": "closed", "reason": null, "dropped": false }),
             ),
@@ -741,6 +882,139 @@ mod tests {
         for (event, expected) in cases {
             assert_eq!(serde_json::to_value(event).unwrap(), expected);
         }
+    }
+
+    #[test]
+    fn transfer_progress_becomes_the_sftp_progress_event_and_the_end_stays_on_the_channel() {
+        let (sent, mut received) = tokio::sync::mpsc::unbounded_channel();
+        let events = Channel::new(move |body| {
+            if let InvokeResponseBody::Json(json) = body {
+                let _ = sent.send(serde_json::from_str::<serde_json::Value>(&json).unwrap());
+            }
+            Ok(())
+        });
+        let sink = ChannelSink {
+            app: Recorder::default(),
+            session_id: "s".into(),
+            fetches: Arc::default(),
+            cache: None,
+            frames: Channel::new(|_| Ok(())),
+            events,
+        };
+        sink.event(ServerEvent::TransferProgress {
+            transfer_id: "t".into(),
+            transferred: 3,
+            total: 9,
+        });
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "t".into(),
+            error: None,
+            paths: Vec::new(),
+        });
+        let progress = sink.app.last("sftp-progress-t");
+        assert_eq!(progress, Some(json!({ "transferred": 3, "total": 9 })));
+        let ended = json!({ "kind": "transferEnded", "transferId": "t", "error": null });
+        assert_eq!(received.try_recv().unwrap(), ended);
+        assert!(received.try_recv().is_err());
+    }
+
+    struct Idle;
+
+    impl Paced for Idle {
+        fn ack(&self) {}
+        fn set_visible(&self, _: bool) {}
+    }
+
+    fn open_session(sessions: &DesktopSessions, id: &str) -> mpsc::Receiver<Command> {
+        let (commands, received) = mpsc::channel(COMMAND_QUEUE);
+        let task = tauri::async_runtime::spawn(std::future::pending::<()>());
+        let handle = Handle {
+            id: 1,
+            commands,
+            screen: Box::new(Idle),
+            task,
+        };
+        sessions.entries().insert(id.into(), handle);
+        received
+    }
+
+    #[test]
+    fn a_waiting_fetch_fails_when_its_session_is_removed_or_closed() {
+        tauri::async_runtime::block_on(async {
+            for close_all in [false, true] {
+                let sessions = DesktopSessions::default();
+                let _commands = open_session(&sessions, "s");
+                let ended = sessions.fetches.wait("s", "t");
+                let token = tokio_util::sync::CancellationToken::new();
+                let waiting = files::settle(&sessions, "s", "t", ended, token);
+                match close_all {
+                    true => sessions.close_all(),
+                    false => sessions.remove("s", None),
+                }
+                let error = waiting.await.unwrap_err();
+                assert!(error.to_string().contains("ended"), "{error}");
+            }
+        });
+    }
+
+    #[test]
+    fn cancelling_the_transfer_tells_the_session_and_waits_for_its_end() {
+        tauri::async_runtime::block_on(async {
+            let sessions = DesktopSessions::default();
+            let mut commands = open_session(&sessions, "s");
+            let ended = sessions.fetches.wait("s", "t");
+            let token = tokio_util::sync::CancellationToken::new();
+            token.cancel();
+            let waiting = files::settle(&sessions, "s", "t", ended, token);
+            let ending = async {
+                let command = commands.recv().await.unwrap();
+                let Command::CancelTransfer { transfer_id } = command else {
+                    panic!("expected a cancel");
+                };
+                assert_eq!(transfer_id, "t");
+                sessions.fetches.ended("t", Err("Cancelled".into()));
+            };
+            let (result, ()) = tokio::join!(waiting, ending);
+            assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        });
+    }
+
+    #[test]
+    fn the_sink_hands_the_end_to_the_waiter_and_records_the_list() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = Cache::in_dir(root.path());
+        let fetches = Arc::new(Fetches::default());
+        let sink = ChannelSink {
+            app: Recorder::default(),
+            session_id: "s".into(),
+            fetches: Arc::clone(&fetches),
+            cache: Some(cache),
+            frames: Channel::new(|_| Ok(())),
+            events: Channel::new(|_| Ok(())),
+        };
+        let mut ended = fetches.wait("s", "t");
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "t".into(),
+            error: Some("boom".into()),
+            paths: Vec::new(),
+        });
+        assert_eq!(ended.try_recv().unwrap(), Err("boom".into()));
+        let mut done = fetches.wait("s", "u");
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "u".into(),
+            error: None,
+            paths: vec![(4, PathBuf::from("/out/a"))],
+        });
+        assert_eq!(
+            done.try_recv().unwrap(),
+            Ok(vec![(4, PathBuf::from("/out/a"))])
+        );
+        sink.event(ServerEvent::RemoteFiles {
+            list_id: 2,
+            files: Vec::new(),
+        });
+        assert!(fetches.list("s", 2).is_some());
+        assert!(fetches.list("s", 1).is_none());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   desktopClose, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
@@ -10,10 +10,14 @@ import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
+import { FilesTray } from "./FilesTray";
+import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
 import { useSoftKeyboard } from "./useSoftKeyboard";
+
+const NO_FILES: RemoteFile[] = [];
 
 interface ViewProps { sessionId: string; visible: boolean; active: boolean; compact?: boolean }
 
@@ -65,6 +69,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const { scale } = state;
   const native = scale !== "fit";
   const [fullscreen, setFullscreen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [warningDismissed, setWarningDismissed] = useState(desk.warningDismissed);
   const pageVisible = usePageVisible(doc);
   const hwKeyboard = useHardwareKeyboard();
@@ -112,6 +117,10 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
     desk.warningDismissed = true;
     setWarningDismissed(true);
   };
+  const closeFiles = useCallback(() => setFilesOpen(false), []);
+  const filesReason = filesDisabledReason(state.protocol, state.fileCopy, state.viewOnly, t);
+  const copied = state.remoteFiles;
+  const fileRows = useMemo(() => (copied ? topLevel(copied.files) : []), [copied]);
   const dpr = windowOf(doc).devicePixelRatio || 1;
 
   return (
@@ -131,6 +140,15 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
       <DesktopToolbar
         compact={compact}
         superKey={!compact || hwKeyboard}
+        files={{
+          count: fileRows.length,
+          reason: filesReason,
+          open: filesOpen && !filesReason,
+          onToggle: () => setFilesOpen((open) => !open),
+          tray: (
+            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} onClose={closeFiles} />
+          ),
+        }}
         scale={scale}
         canResize={state.canResize}
         viewOnly={state.viewOnly}

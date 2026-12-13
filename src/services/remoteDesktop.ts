@@ -6,7 +6,11 @@ import { appToast } from "@/services/appToast";
 import { base64ToBytes } from "@/utils/base64";
 import { useSessionStore } from "@/stores/sessionStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
-import { desktopSettings } from "@/utils/connectionType";
+import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/connectionType";
+import { describeError } from "@/services/backendErrors";
+import { onTransferProgress } from "@/services/sftp";
+import { useTransferQueueStore } from "@/stores/transferQueueStore";
+import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem, type WrittenPath } from "@/components/desktop/remoteFiles";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
@@ -41,6 +45,8 @@ export type DesktopEvent =
   | { kind: "bell" }
   | { kind: "resizeSupported" }
   | { kind: "resizeRejected" }
+  | { kind: "fileCopySupported" }
+  | { kind: "remoteFiles"; listId: number; files: RemoteFile[] }
   | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
@@ -56,6 +62,10 @@ export interface DesktopState extends DesktopSize {
   scale: DesktopScale;
   canResize: boolean;
   viewOnly: boolean;
+  protocol: DesktopProtocol;
+  fileCopy: boolean;
+  remoteFiles: { listId: number; files: RemoteFile[] } | null;
+  fileItems: Record<number, FileItem>;
 }
 
 const REMOTE_MIN: DesktopSize = { width: 320, height: 200 };
@@ -126,7 +136,7 @@ const notify = () => listeners.forEach((fn) => fn());
 interface Carried { scale: DesktopScale; scaleChosen: boolean; viewOnly: boolean; warningDismissed: boolean }
 
 export class DesktopSession {
-  state: DesktopState = { info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false };
+  state: DesktopState;
   warningDismissed = false;
   closedReason: string | null | undefined;
   readonly frames = new Channel<unknown>();
@@ -142,8 +152,13 @@ export class DesktopSession {
   private scaleChosen = false;
   private requested: DesktopSize | null = null;
   private visible = true;
+  private fetchCalls = 0;
 
-  constructor(readonly id: string) {
+  constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
+    this.state = {
+      info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false,
+      protocol, fileCopy: false, remoteFiles: null, fileItems: {},
+    };
     this.frames.onmessage = (message) => this.frame(message);
     this.events.onmessage = (event) => this.event(event);
   }
@@ -224,6 +239,56 @@ export class DesktopSession {
     this.setState({ info });
     // A hidden tab may have asked before the backend session existed.
     if (!this.visible) this.setVisible(false);
+  }
+
+  async fetchFiles(indices: number[], dest?: string): Promise<string[]> {
+    const list = this.state.remoteFiles;
+    if (!list) return [];
+    const { listId, files } = list;
+    const rows = topLevel(files).filter((row) => row.indices.some((index) => indices.includes(index)));
+    const call = ++this.fetchCalls;
+    const update = (change: (row: TrayItem) => FileItem, claim = false) => {
+      if (this.state.remoteFiles?.listId !== listId) return;
+      const fileItems = { ...this.state.fileItems };
+      for (const row of rows) {
+        const current = fileItems[row.index];
+        const takes = claim ? !dest || !current || current.status === "idle" || current.status === "error" : current?.owner === call;
+        if (takes) fileItems[row.index] = { ...change(row), owner: call };
+      }
+      this.setState({ fileItems });
+    };
+    update(() => ({ status: "fetching" }), true);
+    const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
+    const failed = (e: unknown) => update(() => (/cancel/i.test(String(e))
+      ? { status: "idle" }
+      : { status: "error", error: describeError(e, i18n.t) }));
+    let written: WrittenPath[] = [];
+    let failure: unknown = new Error("cancelled");
+    let ran = false;
+    let done = false;
+    // Retries rerun this function, so it settles the rows itself.
+    await useTransferQueueStore.getState().runTransfer(label, "←", async (tid) => {
+      ran = true;
+      update(() => ({ status: "fetching" }));
+      let off = () => {};
+      try {
+        off = await onTransferProgress(tid, ({ transferred, total }) =>
+          update(() => ({ status: "fetching", transferred, total })));
+        const paths = await invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
+        update((row) => (dest ? { status: "idle" } : { status: "ready", paths: localPathsFor(row, files, paths) }));
+        written = paths;
+        done = true;
+      } catch (e) {
+        failure = e;
+        failed(e);
+        throw e;
+      } finally {
+        off();
+      }
+    });
+    if (!ran) failed(failure);
+    if (!done) throw failure;
+    return written.map(({ path }) => path);
   }
 
   dispose() {
@@ -321,6 +386,15 @@ export class DesktopSession {
         this.requested = null;
         this.setState({ scale: "fit" });
         break;
+      case "fileCopySupported":
+        this.setState({ fileCopy: true });
+        break;
+      case "remoteFiles":
+        this.setState({
+          remoteFiles: { listId: event.listId, files: event.files },
+          ...(this.state.remoteFiles?.listId !== event.listId && { fileItems: {} }),
+        });
+        break;
       case "closed":
         this.closed(event.reason, event.dropped);
         break;
@@ -392,7 +466,7 @@ export async function openDesktop(
 ): Promise<string> {
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
   drop(sessionId);
-  const desk = new DesktopSession(sessionId);
+  const desk = new DesktopSession(sessionId, desktopProtocol(conn) ?? "vnc");
   const settings = desktopSettings(conn);
   desk.setViewOnly(!!settings?.view_only);
   const kept = carried.get(sessionId);

@@ -15,7 +15,9 @@
       "viewOnly": "Nur ansehen",
       "viewOnlyTip": "Den Bildschirm ansehen, ohne Tastatur, Maus oder Zwischenablage zu senden",
       "fullscreen": "Vollbild",
-      "exitFullscreen": "Vollbild beenden"
+      "exitFullscreen": "Vollbild beenden",
+      "files": "Dateien",
+      "filesTip": "Auf dem Remote-Computer kopierte Dateien anzeigen"
     },
     "warning": {
       "unencrypted": "Diese Verbindung ist nicht verschlüsselt: Jeder im Netzwerk kann den Bildschirm und deine Tastatureingaben sehen und das Passwort angreifen. Erreiche den Host über einen Jump-Host, um sie per SSH zu tunneln."
@@ -23,6 +25,26 @@
     "closed": "Der Remote-Desktop hat die Verbindung geschlossen.",
     "clipboardTooLarge": "Text in der Zwischenablage ist zu groß zum Kopieren ({{size}} MB).",
     "disconnected": "Getrennt.",
-    "viewOnlyKeys": "„Nur ansehen“ ist an: Schalte es in der Werkzeugleiste aus, um Tasten zu senden."
+    "viewOnlyKeys": "„Nur ansehen“ ist an: Schalte es in der Werkzeugleiste aus, um Tasten zu senden.",
+    "files": {
+      "title": "Auf dem Remote kopiert",
+      "items_one": "{{count}} Element",
+      "items_other": "{{count}} Elemente",
+      "vncUnsupported": "VNC unterstützt keine Dateiübertragung",
+      "serverUnsupported": "Dieser Server erlaubt kein Kopieren von Dateien",
+      "viewOnly": "„Nur ansehen“ ist an: Schalte es aus, um Dateien zu kopieren",
+      "fetch": "Abrufen",
+      "saveTo": "Speichern unter…",
+      "saveAll": "Alle speichern…",
+      "ready": "Bereit",
+      "folderSize_one": "{{count}} Datei · {{size}}",
+      "folderSize_other": "{{count}} Dateien · {{size}}",
+      "folderFiles_one": "{{count}} Datei",
+      "folderFiles_other": "{{count}} Dateien",
+      "largeNote": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst.",
+      "largeNoteUnsized": "Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst.",
+      "empty": "Noch nichts kopiert. Kopiere Dateien auf dem Remote-Computer, um sie hier zu sehen.",
+      "transferLabel": "{{count}} kopierte Dateien"
+    }
   }
 }

@@ -15,7 +15,9 @@
       "viewOnly": "View only",
       "viewOnlyTip": "Watch the screen without sending keyboard, mouse or clipboard",
       "fullscreen": "Full screen",
-      "exitFullscreen": "Exit full screen"
+      "exitFullscreen": "Exit full screen",
+      "files": "Files",
+      "filesTip": "Show the files copied on the remote computer"
     },
     "warning": {
       "unencrypted": "This connection is not encrypted: anyone on the network can see the screen and your keystrokes, and can attack the password. Reach the host through a jump host to tunnel it over SSH."
@@ -23,6 +25,26 @@
     "closed": "The remote desktop closed the connection.",
     "clipboardTooLarge": "Clipboard text too large to copy ({{size}} MB).",
     "disconnected": "Disconnected.",
-    "viewOnlyKeys": "View only is on: turn it off in the toolbar to send keys."
+    "viewOnlyKeys": "View only is on: turn it off in the toolbar to send keys.",
+    "files": {
+      "title": "Copied on remote",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "vncUnsupported": "VNC has no file transfer",
+      "serverUnsupported": "This server doesn't allow file copy",
+      "viewOnly": "View only is on: turn it off to copy files",
+      "fetch": "Fetch",
+      "saveTo": "Save to…",
+      "saveAll": "Save all…",
+      "ready": "Ready",
+      "folderSize_one": "{{count}} file · {{size}}",
+      "folderSize_other": "{{count}} files · {{size}}",
+      "folderFiles_one": "{{count}} file",
+      "folderFiles_other": "{{count}} files",
+      "largeNote": "{{size}} copied. Large copies aren't downloaded automatically: fetch what you need.",
+      "largeNoteUnsized": "Large copies aren't downloaded automatically: fetch what you need.",
+      "empty": "Nothing copied yet. Copy files on the remote computer to see them here.",
+      "transferLabel": "{{count}} copied files"
+    }
   }
 }

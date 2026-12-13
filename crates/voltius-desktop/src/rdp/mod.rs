@@ -1,4 +1,5 @@
 mod clipboard;
+mod files;
 mod graphics;
 mod input;
 mod kerberos;
@@ -10,6 +11,8 @@ use crate::{
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
+pub use clipboard::SESSION_ENDED;
+pub use files::{selected, GONE};
 use futures_util::future::BoxFuture;
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
@@ -55,6 +58,7 @@ use x509_cert::der::Decode as _;
 
 // xrdp 0.9 drops the connection when a resize swaps xorgxrdp's buffer while the first paints are in flight.
 const RESIZE_SETTLE: Duration = Duration::from_millis(1500);
+const TIMEOUT_TICK: Duration = Duration::from_secs(5);
 const STANDARD_SECURITY_ONLY: &str = "This RDP server only offers Standard RDP Security, whose RC4 encryption Voltius does not support. Enable TLS or Network Level Authentication (NLA) on the server.";
 const NEEDS_USERNAME: &str = "The server requires Network Level Authentication (NLA), which needs a username. Set the host's Username.";
 
@@ -421,6 +425,19 @@ impl Protocol for Rdp {
     async fn run(
         mut self,
         screen: Screen<Image>,
+        commands: mpsc::Receiver<Command>,
+    ) -> Result<(), DesktopError> {
+        let ended = self.serve(&screen, commands).await;
+        let emit = |event| screen.event(event);
+        self.clipboard.end_fetches(clipboard::SESSION_ENDED, emit);
+        ended
+    }
+}
+
+impl Rdp {
+    async fn serve(
+        &mut self,
+        screen: &Screen<Image>,
         mut commands: mpsc::Receiver<Command>,
     ) -> Result<(), DesktopError> {
         let mut visible = screen.visibility();
@@ -428,12 +445,18 @@ impl Protocol for Rdp {
         let mut resizable = false;
         let mut settled = Instant::now() + RESIZE_SETTLE;
         let mut pending = None;
+        let mut ticks = tokio::time::interval(TIMEOUT_TICK);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let mut out = Vec::new();
             tokio::select! {
+                _ = ticks.tick() => {
+                    let emit = |event| screen.event(event);
+                    self.clipboard.tick(&mut self.stage, emit, &mut out)?;
+                }
                 pdu = read_pdu(&mut self.framed) => {
                     let (action, frame) = pdu?;
-                    self.received(&screen, action, &frame, &mut out).await?;
+                    self.received(screen, action, &frame, &mut out).await?;
                     if !resizable && self.stage.display_control_ready() == Some(true) {
                         resizable = true;
                         settled = Instant::now() + RESIZE_SETTLE;
@@ -442,7 +465,7 @@ impl Protocol for Rdp {
                 }
                 () = tokio::time::sleep_until(settled), if pending.is_some() => {
                     if let Some((width, height, scale)) = pending.take() {
-                        self.resize(&screen, width, height, scale, &mut out);
+                        self.resize(screen, width, height, scale, &mut out);
                     }
                 }
                 command = commands.recv() => match command {
@@ -454,7 +477,7 @@ impl Protocol for Rdp {
                         }
                     }
                     Some(Command::Clipboard(text)) => {
-                        if let Some(text) = crate::outgoing_clipboard(&screen, text) {
+                        if let Some(text) = crate::outgoing_clipboard(screen, text) {
                             self.clipboard.copy(&mut self.stage, text, &mut out)?;
                         }
                     }
@@ -462,12 +485,20 @@ impl Protocol for Rdp {
                         pending = Some((width, height, scale));
                     }
                     Some(Command::Resize { width, height, scale }) => {
-                        self.resize(&screen, width, height, scale, &mut out);
+                        self.resize(screen, width, height, scale, &mut out);
+                    }
+                    Some(Command::FetchFiles { transfer_id: id, list_id, indices, dest }) => {
+                        let emit = |event| screen.event(event);
+                        self.clipboard.fetch(id, list_id, &indices, &dest, emit);
+                        self.clipboard.drain(&mut self.stage, emit, &mut out)?;
+                    }
+                    Some(Command::CancelTransfer { transfer_id: id }) => {
+                        self.clipboard.cancel(&id, |event| screen.event(event));
                     }
                 },
                 Ok(()) = visible.changed() => {
                     let shown = *visible.borrow_and_update();
-                    self.show(&screen, shown, &mut out)?;
+                    self.show(screen, shown, &mut out)?;
                 }
             }
             send(&mut self.framed, &out).await?;

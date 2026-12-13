@@ -147,8 +147,10 @@ error_codes! {
     DbDesignStale,
     DbDesignChanged,
     DbDesignBlocked,
-    // Remote desktops. Params: `reason`.
+    // Remote desktops. Params: `reason` for DesktopSignInRefused, `needed` and `free` for
+    // DesktopNotEnoughSpace.
     DesktopSignInRefused,
+    DesktopNotEnoughSpace,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
