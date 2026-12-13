@@ -90,6 +90,7 @@
     "db-design-stale": "Tabulka se od otevření v návrháři změnila. Načtěte ji znovu a zkuste to znovu.",
     "db-design-changed": "Změny už neodpovídají náhledu. Zkontrolujte je znovu.",
     "db-design-blocked": "Tyto změny jsou zablokované. Projděte poznámky v náhledu.",
+    "desktop-sign-in-refused": "Vzdálená plocha odmítla přihlášení: {{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

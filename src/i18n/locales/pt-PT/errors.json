@@ -90,6 +90,7 @@
     "db-design-stale": "A tabela mudou desde que o designer a abriu. Recarregue-a e tente novamente.",
     "db-design-changed": "As alterações já não correspondem à pré-visualização. Reveja-as novamente.",
     "db-design-blocked": "Estas alterações estão bloqueadas. Reveja as notas na pré-visualização.",
+    "desktop-sign-in-refused": "O ambiente de trabalho remoto recusou o início de sessão: {{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo tem sessão iniciada numa conta Voltius. Inicie sessão aqui com a mesma conta.",

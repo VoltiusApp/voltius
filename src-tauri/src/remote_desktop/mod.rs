@@ -145,7 +145,23 @@ pub enum DesktopEvent {
     ResizeRejected,
     Closed {
         reason: Option<String>,
+        dropped: bool,
     },
+}
+
+impl DesktopEvent {
+    fn closed(ended: Result<(), DesktopError>) -> Self {
+        match ended {
+            Ok(()) => Self::Closed {
+                reason: None,
+                dropped: false,
+            },
+            Err(e) => Self::Closed {
+                dropped: e.dropped(),
+                reason: Some(e.to_string()),
+            },
+        }
+    }
 }
 
 impl From<ServerEvent> for DesktopEvent {
@@ -536,8 +552,7 @@ pub async fn desktop_open(
     let (owner, closing) = (app.clone(), session_id.clone());
     let task = tauri::async_runtime::spawn(async move {
         let _hops = hops;
-        let reason = run.await.err().map(|e| e.to_string());
-        let _ = events.send(DesktopEvent::Closed { reason });
+        let _ = events.send(DesktopEvent::closed(run.await));
         owner.state::<DesktopSessions>().remove(&closing, Some(id));
     });
     let handle = Handle {
@@ -703,8 +718,24 @@ mod tests {
                 json!({ "kind": "resizeRejected" }),
             ),
             (
-                DesktopEvent::Closed { reason: None },
-                json!({ "kind": "closed", "reason": null }),
+                DesktopEvent::closed(Ok(())),
+                json!({ "kind": "closed", "reason": null, "dropped": false }),
+            ),
+            (
+                DesktopEvent::closed(Err(DesktopError::TimedOut)),
+                json!({
+                    "kind": "closed",
+                    "reason": "The remote desktop did not answer in time",
+                    "dropped": true,
+                }),
+            ),
+            (
+                DesktopEvent::closed(Err(DesktopError::Ended("logged off".into()))),
+                json!({
+                    "kind": "closed",
+                    "reason": "The remote desktop ended the session: logged off",
+                    "dropped": false,
+                }),
             ),
         ];
         for (event, expected) in cases {

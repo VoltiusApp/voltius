@@ -5,7 +5,9 @@ vi.mock("@/lib/invoke", () => ({ invoke: vi.fn(async () => undefined), Channel: 
 vi.mock("@/services/sftpTarget", () => ({ prepareSshDial: vi.fn() }));
 vi.mock("@/services/authPrompt", () => ({ withConnectPrompts: vi.fn() }));
 vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(), writeClipboard: vi.fn() }));
-vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ markError: vi.fn() }) } }));
+const h = vi.hoisted(() => ({ markError: vi.fn(), sessionClosed: vi.fn() }));
+vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ markError: h.markError }) } }));
+vi.mock("@/stores/reconnectBackoff", () => ({ sessionClosed: h.sessionClosed }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
 
@@ -302,5 +304,88 @@ describe("unencrypted", () => {
     for (const security of ["none", "vnc_password", "ard"] as const) expect(unencrypted({ security, tunnelled: false })).toBe(true);
     for (const security of ["vencrypt_x509", "rdp_tls", "rdp_nla"] as const) expect(unencrypted({ security, tunnelled: false })).toBe(false);
     expect(unencrypted({ security: "none", tunnelled: true })).toBe(false);
+  });
+});
+
+describe("a closed desktop session", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const calls = (command: string) => vi.mocked(invoke).mock.calls.filter(([c]) => c === command);
+  const info: DesktopOpened = { width: 800, height: 600, name: "desk", security: "none", tunnelled: false };
+  const conn = { id: "c", host: "h", port: 5900, connection_type: "vnc" } as unknown as Connection;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.mocked(prepareSshDial).mockResolvedValue([{ username: "", password: "" }, [], {}] as never);
+    vi.mocked(withConnectPrompts).mockImplementation(((...args: unknown[]) => (args[4] as () => unknown)()) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_open" ? info : undefined)) as never);
+  });
+
+  it("hands a lost link to the reconnect loop instead of showing an error", async () => {
+    const id = await openDesktop(conn, { sessionId: "d1" });
+    getDesktop(id)!.events.onmessage({ kind: "closed", reason: "Connection reset", dropped: true });
+    await vi.waitFor(() => expect(h.sessionClosed).toHaveBeenCalledWith("desktop", "d1", false));
+    expect(h.markError).not.toHaveBeenCalled();
+    expect(getDesktop(id)).toBeUndefined();
+    await desktopClose(id);
+  });
+
+  it("shows the reason when the server ended the session", async () => {
+    const id = await openDesktop(conn, { sessionId: "d2" });
+    getDesktop(id)!.events.onmessage({ kind: "closed", reason: "logged off", dropped: false });
+    await settle();
+    expect(h.markError).toHaveBeenCalledWith("d2", "logged off");
+    expect(h.sessionClosed).not.toHaveBeenCalled();
+    await desktopClose(id);
+  });
+
+  it("a reconnect keeps the picked scale, view only and dismissed warning", async () => {
+    const id = await openDesktop(conn, { sessionId: "d3" });
+    const first = getDesktop(id)!;
+    first.setScale("actual");
+    first.setViewOnly(true);
+    first.warningDismissed = true;
+    first.events.onmessage({ kind: "closed", reason: null, dropped: true });
+    await openDesktop(conn, { sessionId: id });
+    const second = getDesktop(id)!;
+    expect(second).not.toBe(first);
+    expect(second.state).toMatchObject({ scale: "actual", viewOnly: true });
+    expect(second.warningDismissed).toBe(true);
+    second.events.onmessage({ kind: "resizeSupported" });
+    expect(second.state.scale).toBe("actual");
+    await desktopClose(id);
+  });
+
+  it("a remote-sized session waits for the new server to offer resizing again", async () => {
+    const id = await openDesktop(conn, { sessionId: "d4" });
+    getDesktop(id)!.events.onmessage({ kind: "resizeSupported" });
+    expect(getDesktop(id)!.state.scale).toBe("remote");
+    await desktopClose(id, true);
+    await openDesktop(conn, { sessionId: id });
+    expect(getDesktop(id)!.state.scale).toBe("fit");
+    getDesktop(id)!.events.onmessage({ kind: "resizeSupported" });
+    expect(getDesktop(id)!.state.scale).toBe("remote");
+    await desktopClose(id);
+  });
+
+  it("closing the tab forgets what a reconnect would have kept", async () => {
+    const id = await openDesktop(conn, { sessionId: "d5" });
+    getDesktop(id)!.setScale("actual");
+    await desktopClose(id, true);
+    await desktopClose(id);
+    await openDesktop(conn, { sessionId: id });
+    expect(getDesktop(id)!.state.scale).toBe("fit");
+    await desktopClose(id);
+  });
+
+  it("a tab hidden before the backend session opened is hidden once it has", async () => {
+    const desk = new DesktopSession("d6");
+    desk.setVisible(false);
+    await settle();
+    vi.mocked(invoke).mockClear();
+    desk.opened(info);
+    await settle();
+    expect(calls("desktop_visible")).toEqual([["desktop_visible", { sessionId: "d6", visible: false }]]);
+    desk.dispose();
   });
 });
