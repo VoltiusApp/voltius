@@ -20,14 +20,14 @@ function reorderSpy(blockedReason: string | null = null) {
   } satisfies ReorderOptions;
 }
 
-function list(listId: string, ids: string[], opts: { blocked?: string; folders?: boolean } = {}) {
+function list(listId: string, ids: string[], opts: { blocked?: string; folders?: string[] } = {}) {
   const container = document.createElement("div");
   container.setAttribute("data-reorder-list", listId);
   if (opts.blocked) container.setAttribute("data-reorder-blocked", opts.blocked);
   for (const id of ids) {
     const card = document.createElement("div");
     card.setAttribute("data-selectable-id", id);
-    if (opts.folders) card.setAttribute("data-drop-folder", id);
+    if (opts.folders?.includes(id)) card.setAttribute("data-drop-folder", id);
     card.getBoundingClientRect = () => RECT;
     container.appendChild(card);
   }
@@ -35,6 +35,10 @@ function list(listId: string, ids: string[], opts: { blocked?: string; folders?:
 }
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-selectable-id="${id}"]`)!;
+const indicators = () =>
+  Array.from(document.body.children).filter(
+    (el) => el instanceof HTMLElement && el.style.position === "fixed" && el.childElementCount === 0,
+  );
 
 function render(reorder: ReorderOptions | undefined, selected: string[] = []) {
   return renderHook(() =>
@@ -49,19 +53,19 @@ function render(reorder: ReorderOptions | undefined, selected: string[] = []) {
   ).result.current;
 }
 
-function drag(
-  start: (e: React.PointerEvent, id: string) => void,
-  source: string,
-  over: string,
-  x: number,
-  whileOver: () => void = () => {},
-) {
+type Start = (e: React.PointerEvent, id: string) => void;
+
+function hover(start: Start, source: string, over: string, x: number) {
   document.elementFromPoint = () => byId(over);
   const down = { button: 0, clientX: 0, clientY: 0, currentTarget: byId(source), stopPropagation: () => {} };
   act(() => {
     start(down as unknown as React.PointerEvent, source);
     window.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: 20 }));
   });
+}
+
+function drag(start: Start, source: string, over: string, x: number, whileOver: () => void = () => {}) {
+  hover(start, source, over, x);
   whileOver();
   act(() => {
     window.dispatchEvent(new MouseEvent("pointerup", { clientX: x, clientY: 20 }));
@@ -84,12 +88,39 @@ describe("useDragToFolder reorder mode", () => {
     expect(onDropToFolder).not.toHaveBeenCalled();
   });
 
-  test("without reorder options a drop on a card does nothing", () => {
+  test("without reorder options a drop on a folder card in the list is a folder drop", () => {
+    list("hosts", ["a", "b", "c"], { folders: ["c"] });
+    drag(render(undefined).handleDragStart, "b", "c", 90, () => {
+      expect(indicators()).toHaveLength(0);
+    });
+    expect(onDropToFolder).toHaveBeenCalledWith(["b"], "c");
+    expect(indicators()).toHaveLength(0);
+  });
+
+  test("an item dropped on a folder card in its own list is a folder drop", () => {
+    list("hosts", ["a", "b", "c"], { folders: ["c"] });
+    const reorder = reorderSpy();
+    drag(render(reorder).handleDragStart, "b", "c", 90);
+    expect(onDropToFolder).toHaveBeenCalledWith(["b"], "c");
+    expect(reorder.onReorder).not.toHaveBeenCalled();
+  });
+
+  test("one indicator shows while over a reorder target and none remains after the drop", () => {
     list("hosts", ["a", "b", "c"]);
     const reorder = reorderSpy();
-    drag(render(undefined).handleDragStart, "b", "c", 90);
-    expect(reorder.onReorder).not.toHaveBeenCalled();
-    expect(onDropToFolder).not.toHaveBeenCalled();
+    drag(render(reorder).handleDragStart, "b", "c", 90, () => {
+      expect(indicators()).toHaveLength(1);
+    });
+    expect(indicators()).toHaveLength(0);
+  });
+
+  test("unmounting mid-drag removes the indicator and the cursor", () => {
+    list("hosts", ["a", "b", "c"]);
+    hover(render(reorderSpy()).handleDragStart, "b", "c", 90);
+    expect(indicators()).toHaveLength(1);
+    cleanup();
+    expect(indicators()).toHaveLength(0);
+    expect(document.body.style.cursor).toBe("");
   });
 
   test("a list marked blocked reports its reason instead of reordering", () => {
@@ -122,7 +153,7 @@ describe("useDragToFolder reorder mode", () => {
   });
 
   test("a folder dropped on the centre of another folder nests into it", () => {
-    list("folders", ["f1", "f2"], { folders: true });
+    list("folders", ["f1", "f2"], { folders: ["f1", "f2"] });
     const reorder = reorderSpy();
     drag(render(reorder).handleFolderDragStart, "f1", "f2", 50);
     expect(onMoveFolders).toHaveBeenCalledWith(["f1"], "f2");
@@ -130,7 +161,7 @@ describe("useDragToFolder reorder mode", () => {
   });
 
   test("a folder dropped on the edge of another folder reorders", () => {
-    list("folders", ["f1", "f2"], { folders: true });
+    list("folders", ["f1", "f2"], { folders: ["f1", "f2"] });
     const reorder = reorderSpy();
     drag(render(reorder).handleFolderDragStart, "f1", "f2", 10);
     expect(reorder.onReorder).toHaveBeenCalledWith("folders", ["f1"], "f2", "before");

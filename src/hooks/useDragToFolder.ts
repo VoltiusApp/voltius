@@ -74,6 +74,7 @@ interface DropTargets {
 }
 
 interface ReorderHit {
+  reorder: ReorderOptions;
   card: HTMLElement;
   listId: string;
   ids: string[];
@@ -332,22 +333,22 @@ export function useDragToFolder({
       if (!reorder || !card || !list || card.closest(`[${REORDER_LIST}]`) !== list) return null;
       const targetId = card.getAttribute("data-selectable-id")!;
       const draggingFolders = draggingFolderIdsRef.current.length > 0;
+      const targetIsFolder = folder?.getAttribute("data-drop-folder") === targetId;
+      if (targetIsFolder && !draggingFolders) return null;
       const ids = draggingFolders ? draggingFolderIdsRef.current : draggingItemIdsRef.current;
       if (ids.includes(targetId)) return null;
       const listed = idsInList(list);
       if (!ids.every((id) => listed.has(id))) return null;
-      const nestable = draggingFolders && folder?.getAttribute("data-drop-folder") === targetId;
-      const side = dropZone(card.getBoundingClientRect(), x, y, reorder.axis, nestable);
+      const side = dropZone(card.getBoundingClientRect(), x, y, reorder.axis, draggingFolders && targetIsFolder);
       if (side === "into") return null;
       const listId = list.getAttribute(REORDER_LIST)!;
       const blocked = list.getAttribute("data-reorder-blocked") || reorder.blockedReason(listId, ids);
-      return { card, listId, ids: [...ids], targetId, side, blocked };
+      return { reorder, card, listId, ids: [...ids], targetId, side, blocked };
     }
 
     function showReorderIndicator(hit: ReorderHit | null) {
       document.body.style.cursor = hit?.blocked ? "not-allowed" : "grabbing";
-      const { reorder } = optsRef.current;
-      if (!hit || !reorder) {
+      if (!hit) {
         if (indicatorRef.current) indicatorRef.current.style.display = "none";
         return;
       }
@@ -357,7 +358,7 @@ export function useDragToFolder({
       }
       const r = hit.card.getBoundingClientRect();
       const line = hit.blocked ? "2px dashed var(--t-text-dim)" : "2px solid var(--t-accent)";
-      const horizontal = reorder.axis === "x";
+      const horizontal = hit.reorder.axis === "x";
       const lead = horizontal ? r.left : r.top;
       const edge = (hit.side === "after" ? lead + (horizontal ? r.width : r.height) : lead) - 1;
       const box = horizontal
@@ -420,16 +421,15 @@ export function useDragToFolder({
       const targets = hitTest(e.clientX, e.clientY);
       const hit = resolveReorder(targets, e.clientX, e.clientY);
       const { folder, eject } = targets;
-      const { reorder } = optsRef.current;
 
       const folderDragIds = [...draggingFolderIdsRef.current];
       const itemIds = [...draggingItemIdsRef.current];
       cleanup();
 
       const dropped = (hit !== null || folder !== null || eject !== null) && !refuseWhilePreviewing();
-      if (dropped && hit && reorder) {
-        if (hit.blocked) reorder.onBlocked(hit.blocked);
-        else reorder.onReorder(hit.listId, hit.ids, hit.targetId, hit.side);
+      if (dropped && hit) {
+        if (hit.blocked) hit.reorder.onBlocked(hit.blocked);
+        else hit.reorder.onReorder(hit.listId, hit.ids, hit.targetId, hit.side);
       } else if (dropped && folder) {
         const folderId = folder.getAttribute("data-drop-folder")!;
         if (folderDragIds.length > 0 && !folderDragIds.includes(folderId)) {
@@ -467,6 +467,7 @@ export function useDragToFolder({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
+      onPointerCancel();
     };
   }, []);
 
