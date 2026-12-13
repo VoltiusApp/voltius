@@ -11,7 +11,7 @@ import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
 import { FilesTray } from "./FilesTray";
-import { filesDisabledReason, topLevel, type RemoteFile } from "./filesTray";
+import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";

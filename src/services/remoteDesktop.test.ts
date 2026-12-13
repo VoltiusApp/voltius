@@ -441,7 +441,7 @@ describe("DesktopSession file copy", () => {
     desk.events.onmessage(list(1));
     await desk.fetchFiles([0], "/dest");
     expect(desk.state.fileItems[0]).toEqual({ status: "idle" });
-    expect(calls("desktop_files_fetch").at(-1)![1]).toMatchObject({ dest: "/dest" });
+    expect(calls("desktop_files_fetch")[calls("desktop_files_fetch").length - 1][1]).toMatchObject({ dest: "/dest" });
     desk.dispose();
   });
 

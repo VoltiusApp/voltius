@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { Pills, type PillOption } from "@/components/shared/Pills";
 import type { DesktopScale } from "@/services/remoteDesktop";
-import { FILES_ANCHOR } from "./filesTray";
+import { FILES_ANCHOR } from "./remoteFiles";
 
 export function DesktopToolbar({
   compact, superKey, files, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,

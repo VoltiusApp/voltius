@@ -5,7 +5,7 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { pickLocalPath } from "@/services/sftp";
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
-import { FILES_ANCHOR, autoFetch, totalBytes, topLevel, type FileItem, type RemoteFile, type TrayItem } from "./filesTray";
+import { FILES_ANCHOR, autoFetch, totalBytes, topLevel, type FileItem, type RemoteFile, type TrayItem } from "./remoteFiles";
 
 interface TrayProps {
   listId: number;

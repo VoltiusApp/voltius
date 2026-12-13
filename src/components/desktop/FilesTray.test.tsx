@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({ pickLocalPath: vi.fn() }));
 vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
 
 import { FilesTray } from "./FilesTray";
-import { AUTO_FETCH_MAX_BYTES, type RemoteFile } from "./filesTray";
+import { AUTO_FETCH_MAX_BYTES, type RemoteFile } from "./remoteFiles";
 
 const f = (index: number, path: string, size: number | null = 100): RemoteFile => ({ index, path, size, isDir: false });
 
@@ -30,7 +30,7 @@ describe("FilesTray", () => {
   test("a small list is fetched once with every top-level index", async () => {
     const fetchFiles = tray([f(0, "a.txt"), f(1, "d/x"), f(2, "d/y")]);
     await waitFor(() => expect(fetchFiles).toHaveBeenCalledTimes(1));
-    expect(fetchFiles).toHaveBeenCalledWith([0, 1]);
+    expect(fetchFiles).toHaveBeenCalledWith([0, 1], undefined);
   });
 
   test("a big list fetches nothing, offers Fetch and warns", () => {
@@ -39,7 +39,7 @@ describe("FilesTray", () => {
     expect(screen.getAllByText("desktop.files.fetch")).toHaveLength(2);
     expect(screen.getByText(/desktop\.files\.largeNote/)).toBeTruthy();
     fireEvent.click(screen.getAllByText("desktop.files.fetch")[1]);
-    expect(fetchFiles).toHaveBeenCalledWith([1]);
+    expect(fetchFiles).toHaveBeenCalledWith([1], undefined);
   });
 
   test("items already fetching or ready are not fetched again", () => {

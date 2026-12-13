@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import { AUTO_FETCH_MAX_BYTES, AUTO_FETCH_MAX_FILES, autoFetch, filesDisabledReason, localPathsFor, topLevel, type RemoteFile } from "./filesTray";
+import { AUTO_FETCH_MAX_BYTES, AUTO_FETCH_MAX_FILES, autoFetch, filesDisabledReason, localPathsFor, topLevel, type RemoteFile } from "./remoteFiles";
 
 const file = (index: number, path: string, size: number | null = 1, isDir = false): RemoteFile => ({ index, path, size, isDir });
 const t = ((k: string) => k) as unknown as TFunction;

@@ -10,7 +10,7 @@ import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/
 import { describeError } from "@/services/backendErrors";
 import { onTransferProgress } from "@/services/sftp";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
-import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem } from "@/components/desktop/filesTray";
+import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem } from "@/components/desktop/remoteFiles";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
