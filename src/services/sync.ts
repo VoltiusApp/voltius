@@ -661,6 +661,8 @@ export function mergeBlobPayload(
   return { payload: { files, secrets, secret_clocks: clocks }, changed };
 }
 
+export const readLocalState = (): Promise<BlobPayload> => invoke<BlobPayload>("state_export_raw");
+
 export async function importMergedPayload(merged: BlobPayload): Promise<void> {
   assertNotHalted();
   await invoke("state_import", { files: merged.files, secrets: merged.secrets, secretClocks: merged.secret_clocks ?? {} });
@@ -789,7 +791,7 @@ async function mergePayloadsInto(
 /** CRDT-merge decrypted remote payloads into local state. Returns true if local state changed. */
 export function mergeRemotePayloads(pulled: Array<[string, BlobPayload]>): Promise<boolean> {
   if (pulled.length === 0) return Promise.resolve(false);
-  return mergePayloadsInto(() => invoke<BlobPayload>("state_export_raw"), pulled);
+  return mergePayloadsInto(readLocalState, pulled);
 }
 
 export const mergeRemotePayload = (remoteDeviceId: string, remotePayload: BlobPayload): Promise<boolean> =>
@@ -901,7 +903,7 @@ const noSecrets = (): SecretMaps => ({ secrets: {}, secret_clocks: {} });
 async function readDeviceSecrets(): Promise<SecretMaps> {
   const ids = new Set(deviceScopedSecretIds());
   if (ids.size === 0) return noSecrets();
-  const local = await invoke<BlobPayload>("state_export_raw");
+  const local = await readLocalState();
   return filterSecrets(local, (id) => id != null && ids.has(id));
 }
 

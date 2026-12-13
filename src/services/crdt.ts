@@ -14,6 +14,10 @@ export function canonical(v: unknown): string {
   ) ?? "";
 }
 
+export function unionKeys(...maps: object[]): Set<string> {
+  return new Set(maps.flatMap((m) => Object.keys(m)));
+}
+
 export interface MergeOptions {
   /**
    * On equal clocks a value beats a missing one. For merging remote blobs with each
@@ -57,10 +61,7 @@ function bWins(
  * Tiebreak on equal clocks: see `bWins`.
  */
 function mergeTwo<T extends TimestampedEntity>(a: T, b: T, { fillGaps = false }: MergeOptions): T {
-  const allFields = new Set([
-    ...Object.keys(a.clocks),
-    ...Object.keys(b.clocks),
-  ]);
+  const allFields = unionKeys(a.clocks, b.clocks);
   allFields.delete("__deleted__");
 
   const merged: Record<string, unknown> = { ...(a as Record<string, unknown>) };
@@ -122,7 +123,7 @@ export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T
 }
 
 function entityDiffers<T extends TimestampedEntity>(a: T, b: T): boolean {
-  const fields = new Set([...Object.keys(a.clocks), ...Object.keys(b.clocks)]);
+  const fields = unionKeys(a.clocks, b.clocks);
   for (const field of fields) {
     if (a.clocks[field] !== b.clocks[field]) return true;
     const key = field === "__deleted__" ? "deleted_at" : field;
@@ -184,12 +185,7 @@ export function mergeSecrets(
 ): SecretMergeResult {
   const secrets: Record<string, string> = {};
   const clocks: Record<string, string> = {};
-  const keys = new Set([
-    ...Object.keys(localSecrets),
-    ...Object.keys(localClocks),
-    ...Object.keys(remoteSecrets),
-    ...Object.keys(remoteClocks),
-  ]);
+  const keys = unionKeys(localSecrets, localClocks, remoteSecrets, remoteClocks);
 
   for (const key of keys) {
     const lts = localClocks[key] ?? "";

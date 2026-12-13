@@ -1,4 +1,4 @@
-import { canonical, isAlive, type TimestampedEntity } from "@/services/crdt";
+import { canonical, isAlive, unionKeys, type TimestampedEntity } from "@/services/crdt";
 import { ENTITY_FILES, parseEntities, type BlobPayload } from "@/services/sync";
 import { LAN_GROUP_FILE } from "@/services/lanGroupFiles";
 import { secretObjectId } from "@/services/syncExclusion";
@@ -60,13 +60,24 @@ export function secretKeysFor(id: string, secrets: Record<string, string>): stri
   return indexSecrets(secrets).get(id) ?? [];
 }
 
-function content(e: TimestampedEntity): Record<string, unknown> {
+export interface DiffOptions {
+  capturedAt: string;
+  excludedIds: ReadonlySet<string>;
+  isPersonalVault?: (vaultId: string | undefined) => boolean;
+}
+
+export function entityContent(e: TimestampedEntity): Record<string, unknown> {
   return Object.fromEntries(Object.entries(e).filter(([k]) => !META_FIELDS.has(k)));
 }
 
-function earliestClock(e: TimestampedEntity): string {
+function earliestClock(e: TimestampedEntity): number {
   const clocks = Object.values(e.clocks ?? {});
-  return clocks.length ? clocks.reduce((a, b) => (a < b ? a : b)) : e.updated_at;
+  return Math.min(...(clocks.length ? clocks : [e.updated_at]).map(Date.parse));
+}
+
+function vaultIdOf(e: TimestampedEntity): string | undefined {
+  const v = (e as unknown as { vault_id?: unknown }).vault_id;
+  return typeof v === "string" ? v : undefined;
 }
 
 function displayName(e: Record<string, unknown>, id: string): string {
@@ -78,7 +89,7 @@ function displayName(e: Record<string, unknown>, id: string): string {
 }
 
 function changedFieldsOf(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  return [...unionKeys(a, b)]
     .filter((k) => canonical(a[k]) !== canonical(b[k]))
     .sort();
 }
@@ -97,9 +108,11 @@ function changedSecretsOf(
 export function diffVaultStates(
   version: BlobPayload,
   current: BlobPayload,
-  opts: { capturedAt: string; excludedIds: ReadonlySet<string> },
+  opts: DiffOptions,
 ): VaultChange[] {
   const out: VaultChange[] = [];
+  const capturedAt = Date.parse(opts.capturedAt);
+  const personal = opts.isPersonalVault;
   const pastSecrets = indexSecrets(version.secrets);
   const nowSecrets = indexSecrets(current.secrets);
   for (const file of ENTITY_FILES) {
@@ -111,27 +124,28 @@ export function diffVaultStates(
       if (opts.excludedIds.has(id)) continue;
       const before = past.get(id);
       const after = now.get(id);
+      if (personal && [before, after].some((e) => e && !personal(vaultIdOf(e)))) continue;
       const beforeAlive = !!before && isAlive(before);
       const afterAlive = !!after && isAlive(after);
       const base = { id, type, file } as const;
       const vaultOf = (e: TimestampedEntity) => {
-        const v = (e as unknown as { vault_id?: unknown }).vault_id;
-        return typeof v === "string" ? { vaultId: v } : {};
+        const vaultId = vaultIdOf(e);
+        return vaultId === undefined ? {} : { vaultId };
       };
       if (beforeAlive && after && !afterAlive) {
-        const c = content(before);
+        const c = entityContent(before);
         out.push({ ...base, kind: "removed", name: displayName(c, id), ...vaultOf(before), changedFields: [],
           changedSecrets: pastSecrets.get(id) ?? [], before: c });
       } else if (beforeAlive && afterAlive) {
-        const b = content(before);
-        const n = content(after);
+        const b = entityContent(before);
+        const n = entityContent(after);
         const changedFields = changedFieldsOf(b, n);
         const changedSecrets = changedSecretsOf(id, pastSecrets, version.secrets, nowSecrets, current.secrets);
         if (!changedFields.length && !changedSecrets.length) continue;
         out.push({ ...base, kind: "modified", name: displayName(n, id), ...vaultOf(after), changedFields,
           changedSecrets, before: b, now: n });
-      } else if (!before && afterAlive && earliestClock(after) > opts.capturedAt) {
-        const n = content(after);
+      } else if (!before && afterAlive && earliestClock(after) > capturedAt) {
+        const n = entityContent(after);
         out.push({ ...base, kind: "added", name: displayName(n, id), ...vaultOf(after), changedFields: [],
           changedSecrets: nowSecrets.get(id) ?? [], now: n });
       }

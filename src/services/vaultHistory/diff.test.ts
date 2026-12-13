@@ -69,6 +69,20 @@ describe("diffVaultStates", () => {
     expect(r).toEqual([]);
   });
 
+  it("team_vault_rows_are_ignored", () => {
+    const isPersonalVault = (id: string | undefined) => id !== "team1";
+    const v = payload({ [C]: [ent("moved", { vault_id: "v1" }), ent("t", { vault_id: "team1" }), ent("p")] });
+    const c = payload({
+      [C]: [ent("moved", { vault_id: "team1" }, NEW), ent("t", { vault_id: "team1", port: 9 }, NEW), ent("p", { port: 9 }, NEW)],
+    });
+    expect(diffVaultStates(v, c, { ...opts, isPersonalVault }).map((x) => x.id)).toEqual(["p"]);
+  });
+
+  it("added_since_compares_instants_not_strings", () => {
+    const older = ent("a", {}, "2026-12-10T13:30:00+02:00");
+    expect(diffVaultStates(payload({}), payload({ [C]: [older] }), opts)).toEqual([]);
+  });
+
   it("tombstoned_on_both_sides_is_ignored", () => {
     const t = { ...ent("a"), deleted_at: NEW, updated_at: NEW };
     expect(diffVaultStates(payload({ [C]: [t] }), payload({ [C]: [t] }), opts)).toEqual([]);
