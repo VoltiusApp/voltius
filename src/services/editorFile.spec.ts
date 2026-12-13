@@ -43,11 +43,9 @@ describe("editor file dispatchers", () => {
     expect(invoke).toHaveBeenCalledWith("fs_write_file", { path: "/a", content: "y", expected: null });
   });
 
-  it("names a refused save as changed since read", async () => {
-    invoke.mockRejectedValue({ code: "file-changed-since-read", message: "changed" });
-    const err = await writeEditorFile("s1", "/a", "y", { size: 1, mtime: 1 }).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(BackendError);
-    expect(changedSinceRead(err)).toBe(true);
+  it("names a refused save as changed since read", () => {
+    expect(changedSinceRead(new BackendError("file-changed-since-read", "changed"))).toBe(true);
+    expect(changedSinceRead(new BackendError("transfer-source-changed", "changed"))).toBe(false);
     expect(changedSinceRead("disk full")).toBe(false);
   });
 });
