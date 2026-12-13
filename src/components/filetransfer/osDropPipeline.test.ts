@@ -27,7 +27,8 @@ vi.mock("@/stores/transferQueueStore", () => ({
   },
 }));
 
-import { downloadToLocal, triggerUpload } from "./osDropPipeline";
+import { invoke } from "@tauri-apps/api/core";
+import { downloadToLocal, statOsPaths, triggerUpload } from "./osDropPipeline";
 
 const entry = (path: string, isDir = false): FileEntry =>
   ({ path, name: path.split(/[\\/]/).pop()!, isDir, size: 0 }) as FileEntry;
@@ -36,6 +37,20 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   vi.clearAllMocks();
   m.tar = false;
+});
+
+describe("statOsPaths", () => {
+  it("names each path by its base name and skips missing or unreadable ones", async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error("denied"));
+    expect(await statOsPaths(["C:\\a\\x.txt", "/r/dir", "/r/gone", "/r/locked"])).toEqual([
+      { name: "x.txt", path: "C:\\a\\x.txt", size: 0, isDir: false },
+      { name: "dir", path: "/r/dir", size: 0, isDir: true },
+    ]);
+  });
 });
 
 // "C:" alone is the drive's current directory, not its root: trimming the

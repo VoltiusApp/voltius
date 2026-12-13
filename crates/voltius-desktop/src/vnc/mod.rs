@@ -91,7 +91,10 @@ impl Protocol for Vnc {
                             wire::set_desktop_size(&mut out, width, height, layout);
                         }
                     }
-                    Some(Command::FetchFiles { transfer_id, .. }) => {
+                    Some(
+                        Command::FetchFiles { transfer_id, .. }
+                        | Command::OfferFiles { transfer_id, .. },
+                    ) => {
                         let error = Some(NO_FILES.to_owned());
                         screen.event(crate::transfer_ended(transfer_id, error));
                     }

@@ -24,7 +24,8 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
   const expanded = !collapsible || hovered;
 
   // ── Aggregates for the compact header ──────────────────────────────────────
-  const active = transfers.filter((tr) => tr.status === "running" && !tr.queued);
+  const waitingOnPeer = (tr: Transfer) => !!tr.rerun?.detached && tr.transferred === 0;
+  const active = transfers.filter((tr) => tr.status === "running" && !tr.queued && !waitingOnPeer(tr));
   const totalSpeed = active.reduce((acc, tr) => acc + (tr.speed ?? 0), 0);
   const aggTransferred = active.reduce((acc, tr) => acc + tr.transferred, 0);
   const aggTotal = active.reduce((acc, tr) => acc + tr.total, 0);

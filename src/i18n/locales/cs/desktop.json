@@ -51,7 +51,17 @@
       "largeNote": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky: stáhněte si, co potřebujete, nebo přetáhněte řádek a stáhne se.",
       "largeNoteUnsized": "Velké kopie se nestahují automaticky: stáhněte si, co potřebujete, nebo přetáhněte řádek a stáhne se.",
       "empty": "Zatím nic nebylo zkopírováno. Zkopírujte soubory na vzdáleném počítači a uvidíte je zde.",
-      "transferLabel": "Zkopírované soubory: {{count}}"
+      "transferLabel": "Zkopírované soubory: {{count}}",
+      "dropToPaste": "Pusťte soubory pro vložení na vzdálený počítač na místo uvolnění",
+      "sendFiles": "Odeslat soubory…",
+      "pasted_one": "Na vzdálený počítač vložena {{count}} položka",
+      "pasted_few": "Na vzdálený počítač vloženy {{count}} položky",
+      "pasted_many": "Na vzdálený počítač vloženo {{count}} položky",
+      "pasted_other": "Na vzdálený počítač vloženo {{count}} položek",
+      "pastedLeftOut_one": "Vloženo na vzdálený počítač, {{count}} položka vynechána (příliš dlouhý název nebo nečitelná)",
+      "pastedLeftOut_few": "Vloženo na vzdálený počítač, {{count}} položky vynechány (příliš dlouhý název nebo nečitelné)",
+      "pastedLeftOut_many": "Vloženo na vzdálený počítač, {{count}} položky vynecháno (příliš dlouhý název nebo nečitelné)",
+      "pastedLeftOut_other": "Vloženo na vzdálený počítač, {{count}} položek vynecháno (příliš dlouhý název nebo nečitelné)"
     }
   }
 }

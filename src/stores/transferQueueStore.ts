@@ -40,7 +40,8 @@ interface TransferQueueStore {
     onDone?: () => void,
     accel?: Accel,
     owner?: McpOwner,
-    opts?: { resume?: boolean },
+    /** `detached` skips the slot limit and the label lock, for rows that wait on a remote peer. */
+    opts?: { resume?: boolean; detached?: boolean },
   ) => Promise<void>;
   /** False when the id is unknown or the row is not currently running. */
   cancelTransfer: (id: string) => boolean;
@@ -115,16 +116,18 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
     const tid = genId();
     const entry: Transfer = {
       id: tid, label, direction, transferred: 0, total: 0, status: "running",
-      queued: true, accel, owner, rerun: { fn, onDone },
+      queued: !opts?.detached, accel, owner, rerun: { fn, onDone, detached: opts?.detached },
     };
     const update = (f: (t: Transfer) => Transfer) =>
       set((s) => ({ transfers: s.transfers.map((t) => (t.id === tid ? f(t) : t)) }));
     const name = label.normalize().toLowerCase();
-    const admitted = await new Promise<boolean>((admit) => {
-      queued.set(tid, { name, admit });
-      set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) }));
-      startQueued();
-    });
+    const admitted = opts?.detached
+      ? (set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) })), true)
+      : await new Promise<boolean>((admit) => {
+        queued.set(tid, { name, admit });
+        set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) }));
+        startQueued();
+      });
     if (!admitted) return;
     update((t) => ({ ...t, queued: false }));
     // Speed counts from the first progress after the start, a resume, or a wait.
@@ -169,7 +172,7 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
           : { ...t, status: "error", waiting: false, error: describeError(e, i18n.t) };
       });
     } finally {
-      activeNames.delete(name);
+      if (!opts?.detached) activeNames.delete(name);
       set((s) => ({ transfers: trimHistory(s.transfers.map((t) => t.id === tid ? { ...t, settled: true } : t)) }));
       startQueued();
       for (const off of unlisten) off();
@@ -212,6 +215,6 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
       const rest = s.transfers.filter((t) => t.id !== id);
       return { transfers: [rest[0], tr, ...rest.slice(1)] };
     });
-    void get().runTransfer(tr.label, tr.direction, tr.rerun!.fn, tr.rerun!.onDone, tr.accel, tr.owner, { resume: true });
+    void get().runTransfer(tr.label, tr.direction, tr.rerun!.fn, tr.rerun!.onDone, tr.accel, tr.owner, { resume: true, detached: tr.rerun!.detached });
   },
 }));

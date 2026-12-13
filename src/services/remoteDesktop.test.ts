@@ -13,6 +13,8 @@ vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
 const files = vi.hoisted(() => ({
   progress: null as null | ((p: { transferred: number; total: number }) => void),
   rerun: null as null | ((tid: string) => Promise<void>),
+  cancel: vi.fn(() => true),
+  opts: null as unknown,
 }));
 vi.mock("@/services/sftp", () => ({
   onTransferProgress: vi.fn(async (_tid: string, cb: (p: { transferred: number; total: number }) => void) => {
@@ -23,9 +25,11 @@ vi.mock("@/services/sftp", () => ({
 vi.mock("@/stores/transferQueueStore", () => ({
   useTransferQueueStore: {
     getState: () => ({
-      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>) => {
+      cancelTransfer: files.cancel,
+      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>, done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
+        files.opts = opts;
         files.rerun = fn;
-        await fn("tid-1").catch(() => {});
+        await fn("tid-1").then(() => done?.(), () => {});
       },
     }),
   },
@@ -602,5 +606,66 @@ describe("DesktopSession file copy", () => {
     await openDesktop(conn, { sessionId: id });
     expect(getDesktop(id)!.state).toMatchObject({ protocol: "rdp", fileCopy: false, remoteFiles: null, fileItems: {} });
     await desktopClose(id);
+  });
+});
+
+describe("DesktopSession offerFiles", () => {
+  const calls = (command: string) => vi.mocked(invoke).mock.calls.filter(([c]) => c === command);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(invoke).mockResolvedValue(undefined as never);
+  });
+
+  it("runs detached from the queue slots and sends the paste point", async () => {
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"], { x: 4, y: 5 });
+    expect(files.opts).toEqual({ detached: true });
+    expect(calls("desktop_files_offer")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", paths: ["/a/report.pdf"], pasteAt: [4, 5] });
+  });
+
+  it("a focus sync with text copied before the offer keeps the files on the remote clipboard", async () => {
+    vi.mocked(readClipboard).mockResolvedValue("copied before");
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"]);
+    await desk.syncClipboard();
+    expect(calls("desktop_clipboard")).toHaveLength(0);
+    vi.mocked(readClipboard).mockResolvedValue("copied after");
+    await desk.syncClipboard();
+    await vi.waitFor(() => expect(calls("desktop_clipboard")).toHaveLength(1));
+  });
+
+  it("warns how many entries the offer left out", async () => {
+    const desk = new DesktopSession("s");
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_offer") desk.events.onmessage({ kind: "offerSkipped", transferId: "tid-1", skipped: 2 });
+    }) as never);
+    await desk.offerFiles(["/a/project"]);
+    expect(appToast).toHaveBeenCalledWith("warning", "desktop.files.pastedLeftOut");
+    expect(appToast).not.toHaveBeenCalledWith("success", expect.anything());
+  });
+
+  it("confirms a complete offer with a success toast", async () => {
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"]);
+    expect(appToast).toHaveBeenCalledWith("success", "desktop.files.pasted");
+  });
+
+  it("a retry offers again without clicking at the old drop point", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("refused"));
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"], { x: 4, y: 5 });
+    await files.rerun!("tid-2");
+    expect(calls("desktop_files_offer").map(([, args]) => (args as { pasteAt: unknown }).pasteAt)).toEqual([[4, 5], null]);
+  });
+
+  it("a second offer starts at once and leaves replacing the first to the session", async () => {
+    vi.mocked(invoke).mockImplementation((async () => new Promise(() => {})) as never);
+    const desk = new DesktopSession("s");
+    void desk.offerFiles(["C:\\r\\report.pdf"]);
+    await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(1));
+    void desk.offerFiles(["C:\\r\\report.pdf"]);
+    await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(2));
+    expect(files.cancel).not.toHaveBeenCalled();
   });
 });

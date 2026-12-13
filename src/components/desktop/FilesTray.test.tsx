@@ -18,9 +18,9 @@ import { AUTO_FETCH_MAX_BYTES, type RemoteFile } from "./remoteFiles";
 
 const f = (index: number, path: string, size: number | null = 100): RemoteFile => ({ index, path, size, isDir: false });
 
-const tray = (files: RemoteFile[], items = {}) => {
+const tray = (files: RemoteFile[], items = {}, onSend = vi.fn()) => {
   const fetchFiles = vi.fn(async () => []);
-  render(<FilesTray listId={1} files={files} items={items} fetchFiles={fetchFiles} dragOut={h.dragOut} onClose={vi.fn()} />);
+  render(<FilesTray listId={1} files={files} items={items} fetchFiles={fetchFiles} dragOut={h.dragOut} onSend={onSend} onClose={vi.fn()} />);
   return fetchFiles;
 };
 
@@ -135,7 +135,7 @@ describe("FilesTray", () => {
 
   test("the phone layout has no grip and never drags", () => {
     h.platform = "android";
-    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onClose={vi.fn()} />);
+    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onSend={vi.fn()} onClose={vi.fn()} />);
     expect(container.querySelector(".cursor-grab")).toBeNull();
     dragRow("a.txt");
     expect(h.dragOut).not.toHaveBeenCalled();
@@ -176,5 +176,18 @@ describe("FilesTray", () => {
     dragRow("a.txt");
     expect(fetchFiles).not.toHaveBeenCalled();
     expect(h.dragOut).not.toHaveBeenCalled();
+  });
+
+  test("without onSend there is no Send files… button", () => {
+    render(<FilesTray listId={1} files={[]} items={{}} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onClose={vi.fn()} />);
+    expect(screen.queryByText("Send files…")).toBeNull();
+    expect(screen.getByText("Save all…")).toBeTruthy();
+  });
+
+  test("Send files… calls onSend even with nothing copied", () => {
+    const onSend = vi.fn();
+    tray([], {}, onSend);
+    fireEvent.click(screen.getByText("Send files…"));
+    expect(onSend).toHaveBeenCalledTimes(1);
   });
 });

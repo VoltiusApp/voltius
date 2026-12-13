@@ -32,7 +32,7 @@ export function parentDir(path: string): string {
 }
 
 export function baseName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
 
 export function joinPath(dir: string, name: string): string {

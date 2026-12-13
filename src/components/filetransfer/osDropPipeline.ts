@@ -7,7 +7,7 @@ import {
 import { transferItem } from "@/services/sftpTransferCore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { accelFor, tarMode } from "./tarSupport";
-import { joinPath } from "./moveTargetCore";
+import { baseName, joinPath } from "./moveTargetCore";
 import { type FileEntry } from "./SFTPTypes";
 
 export type UploadTarget = {
@@ -19,13 +19,13 @@ export type UploadTarget = {
 };
 
 /** Stat raw OS paths to determine file vs directory; skips unreadable items. */
-async function statOsPaths(paths: string[]): Promise<FileEntry[]> {
+export async function statOsPaths(paths: string[]): Promise<FileEntry[]> {
   const items: FileEntry[] = [];
   for (const p of paths) {
     try {
       const isDir = await invoke<boolean | null>("fs_stat", { path: p });
       if (isDir === null) continue;
-      const name = p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+      const name = baseName(p);
       items.push({ name, path: p, size: 0, isDir });
     } catch { /* skip unreadable */ }
   }

@@ -221,12 +221,25 @@ export class InputBatcher {
 
 export interface Box { left: number; top: number; width: number; height: number }
 
+function fitted(box: Box, width: number, height: number) {
+  const scale = Math.min(box.width / width, box.height / height);
+  if (!(scale > 0) || !Number.isFinite(scale)) return null;
+  return { scale, left: box.left + (box.width - width * scale) / 2, top: box.top + (box.height - height * scale) / 2 };
+}
+
 /** A client point to remote pixels, for a canvas drawn with `object-fit: contain` inside `box`. */
 export function toRemotePoint(clientX: number, clientY: number, box: Box, width: number, height: number): { x: number; y: number } {
-  const scale = Math.min(box.width / width, box.height / height);
-  if (!(scale > 0) || !Number.isFinite(scale)) return { x: 0, y: 0 };
-  const left = box.left + (box.width - width * scale) / 2;
-  const top = box.top + (box.height - height * scale) / 2;
+  const image = fitted(box, width, height);
+  if (!image) return { x: 0, y: 0 };
+  const { scale, left, top } = image;
   const clamp = (v: number, max: number) => Math.min(Math.max(Math.floor(v), 0), max - 1);
   return { x: clamp((clientX - left) / scale, width), y: clamp((clientY - top) / scale, height) };
+}
+
+/** Like `toRemotePoint`, but null for a point in the letterbox or outside the canvas. */
+export function pointOnRemote(clientX: number, clientY: number, box: Box, width: number, height: number): { x: number; y: number } | null {
+  const image = fitted(box, width, height);
+  if (!image) return null;
+  const inside = (v: number, from: number, size: number) => v >= from && v < from + size * image.scale;
+  return inside(clientX, image.left, width) && inside(clientY, image.top, height) ? toRemotePoint(clientX, clientY, box, width, height) : null;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DesktopInput } from "@/services/remoteDesktop";
 import {
   CTRL_ALT_DEL, InputBatcher, KeyTracker, LockSync, NO_MODS, SUPER_TAP, WheelAccumulator, eventCode, rfbButtons, softKeyInputs,
-  specialKeyInputs, textDiff, toRemotePoint, typedBySoftKeyboard,
+  specialKeyInputs, textDiff, toRemotePoint, pointOnRemote, typedBySoftKeyboard,
 } from "./input";
 
 const key = (code: string, k: string, down: boolean): DesktopInput => ({ t: "key", code, key: k, down });
@@ -221,6 +221,20 @@ describe("toRemotePoint", () => {
   it("returns the origin for an empty box or screen", () => {
     expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 0, height: 0 }, 800, 600)).toEqual({ x: 0, y: 0 });
     expect(toRemotePoint(5, 5, { left: 0, top: 0, width: 100, height: 100 }, 0, 0)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("pointOnRemote", () => {
+  const box = { left: 10, top: 20, width: 400, height: 300 };
+
+  it("maps points on the image like toRemotePoint", () => {
+    expect(pointOnRemote(10 + 200, 20 + 50 + 100, box, 200, 100)).toEqual({ x: 100, y: 50 });
+  });
+
+  it("is null in the letterbox and outside the box", () => {
+    expect(pointOnRemote(10 + 200, 20 + 10, box, 200, 100)).toBeNull();
+    expect(pointOnRemote(500, 100, box, 200, 100)).toBeNull();
+    expect(pointOnRemote(5, 5, { left: 0, top: 0, width: 0, height: 0 }, 800, 600)).toBeNull();
   });
 });
 

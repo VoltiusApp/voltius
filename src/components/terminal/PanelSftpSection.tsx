@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { translateSingleOrCount } from "@/i18n/translate";
 import { Icon } from "@iconify/react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { invoke } from "@/lib/invoke";
 import { useSessionStore } from "@/stores/sessionStore";
 import { usePanelSftpStore } from "@/stores/panelSftpStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
@@ -19,7 +18,7 @@ import {
 import { FilePane } from "@/components/filetransfer/FilePane";
 import { TransferQueue } from "@/components/filetransfer/TransferQueue";
 import { runIntraPaneMove } from "@/components/filetransfer/moveService";
-import { triggerOsDrop, triggerUpload, downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline";
+import { triggerOsDrop, triggerUpload, downloadToPickedFolder, statOsPaths } from "@/components/filetransfer/osDropPipeline";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "@/components/filetransfer/internalDrag";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "@/components/filetransfer/pasteService";
@@ -148,17 +147,7 @@ export default function PanelSftpSection() {
     if (panelState?.tag !== "connected") return;
     const paths = await pickLocalPaths({ title: t("terminal.sftp.uploadDialogTitle") });
     if (paths.length === 0) return;
-    // Use osDropPipeline so directory uploads + conflict resolution work the
-    // same way as drag-drop. Stat each path for is_dir before piping.
-    const items: FileEntry[] = [];
-    for (const path of paths) {
-      try {
-        const isDir = await invoke<boolean | null>("fs_stat", { path });
-        if (isDir === null) continue;
-        const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-        items.push({ name, path, size: 0, isDir });
-      } catch { /* skip */ }
-    }
+    const items = await statOsPaths(paths);
     await triggerUpload(items, {
       isLocal: panelState.isLocal,
       sftpId: panelState.sftpId,

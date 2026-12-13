@@ -165,6 +165,11 @@ pub enum DesktopEvent {
         transfer_id: String,
         error: Option<String>,
     },
+    #[serde(rename_all = "camelCase")]
+    OfferSkipped {
+        transfer_id: String,
+        skipped: usize,
+    },
     Closed {
         reason: Option<String>,
         dropped: bool,
@@ -240,6 +245,13 @@ impl From<ServerEvent> for DesktopEvent {
             ServerEvent::TransferEnded {
                 transfer_id, error, ..
             } => Self::TransferEnded { transfer_id, error },
+            ServerEvent::OfferSkipped {
+                transfer_id,
+                skipped,
+            } => Self::OfferSkipped {
+                transfer_id,
+                skipped,
+            },
         }
     }
 }
@@ -857,6 +869,13 @@ mod tests {
                     paths: Vec::new(),
                 }),
                 json!({ "kind": "transferEnded", "transferId": "t", "error": "Cancelled" }),
+            ),
+            (
+                DesktopEvent::from(ServerEvent::OfferSkipped {
+                    transfer_id: "t".into(),
+                    skipped: 2,
+                }),
+                json!({ "kind": "offerSkipped", "transferId": "t", "skipped": 2 }),
             ),
             (
                 DesktopEvent::closed(Ok(())),

@@ -10,9 +10,11 @@ import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
+import { DesktopDropOverlay } from "./DesktopDropOverlay";
 import { FilesTray } from "./FilesTray";
 import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
+import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
 import { useSoftKeyboard } from "./useSoftKeyboard";
@@ -122,6 +124,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const copied = state.remoteFiles;
   const fileRows = useMemo(() => (copied ? topLevel(copied.files) : []), [copied]);
   const dpr = windowOf(doc).devicePixelRatio || 1;
+  const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible && !compact, filesReason);
 
   return (
     <div ref={rootRef} className="absolute inset-0 flex flex-col bg-(--t-bg-terminal)">
@@ -146,7 +149,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           open: filesOpen && !filesReason,
           onToggle: () => setFilesOpen((open) => !open),
           tray: (
-            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} dragOut={(index, paths) => desk.dragOut(index, paths)} onClose={closeFiles} />
+            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={compact ? undefined : () => void sendLocalFiles(desk)} onClose={closeFiles} />
           ),
         }}
         scale={scale}
@@ -168,17 +171,20 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           <ToolbarButton compact icon="lucide:x" iconSize={16} label={t("common.action.dismiss")} onClick={dismissWarning} />
         </div>
       )}
-      <div ref={areaRef} className={`relative flex-1 min-h-0 ${native ? "overflow-auto flex" : "overflow-hidden"}`}>
-        <canvas
-          ref={canvasRef}
-          tabIndex={0}
-          aria-label={info.name}
-          className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
-          style={{
-            cursor: state.cursor,
-            ...(native && { width: state.width / dpr, height: state.height / dpr }),
-          }}
-        />
+      <div className="relative flex-1 min-h-0">
+        <div ref={areaRef} className={`absolute inset-0 ${native ? "overflow-auto flex" : "overflow-hidden"}`}>
+          <canvas
+            ref={canvasRef}
+            tabIndex={0}
+            aria-label={info.name}
+            className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
+            style={{
+              cursor: state.cursor,
+              ...(native && { width: state.width / dpr, height: state.height / dpr }),
+            }}
+          />
+        </div>
+        {dropHover && <DesktopDropOverlay reason={filesReason} marker={dropHover.marker} count={dropHover.count} />}
       </div>
     </div>
   );
