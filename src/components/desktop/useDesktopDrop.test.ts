@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+
+type Handler = (event: { payload: Record<string, unknown> }) => void;
+
+const h = vi.hoisted(() => ({ handler: null as null | ((event: { payload: Record<string, unknown> }) => void), pickLocalPaths: vi.fn() }));
+vi.mock("@/lib/windowWebview", () => ({
+  webviewOf: async () => ({
+    onDragDropEvent: async (fn: Handler) => {
+      h.handler = fn;
+      return () => {
+        h.handler = null;
+      };
+    },
+  }),
+}));
+vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths }));
+
+import type { DesktopSession } from "@/services/remoteDesktop";
+import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
+
+const box = { left: 10, top: 20, width: 400, height: 300, right: 410, bottom: 320, x: 10, y: 20, toJSON: () => ({}) };
+
+function setup(enabled = true, reason?: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 200;
+  canvas.height = 100;
+  canvas.getBoundingClientRect = () => box;
+  const area = document.createElement("div");
+  area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0 });
+  const desk = { offerFiles: vi.fn(async () => {}) };
+  const view = renderHook(() => useDesktopDrop({ current: canvas }, { current: area }, desk as unknown as DesktopSession, enabled, reason));
+  return { desk, view };
+}
+
+const emit = (payload: Record<string, unknown>) => act(() => h.handler?.({ payload }));
+
+beforeEach(() => {
+  Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
+});
+
+afterEach(() => {
+  h.handler = null;
+  h.pickLocalPaths.mockReset();
+});
+
+describe("useDesktopDrop", () => {
+  it("pastes at the remote pixel under the drop in fit mode", async () => {
+    const { desk } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 170 } });
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
+  });
+
+  it("converts physical pixels with the device pixel ratio", async () => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    const { desk } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 420, y: 340 } });
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
+  });
+
+  it("ignores a drop outside the remote image", async () => {
+    const { desk } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 30 } });
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 900, y: 900 } });
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when sending is disabled", async () => {
+    const { desk } = setup(true, "View only");
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 170 } });
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+  });
+
+  it("listens only while enabled", () => {
+    setup(false);
+    expect(h.handler).toBeNull();
+  });
+
+  it("shows the marker over the image and clears it on leave", async () => {
+    const { view } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "enter", paths: ["/a", "/b"], position: { x: 210, y: 170 } });
+    expect(view.result.current).toEqual({ count: 2, marker: { left: 210, top: 170 } });
+    await emit({ type: "over", position: { x: 210, y: 30 } });
+    expect(view.result.current).toEqual({ count: 2, marker: null });
+    await emit({ type: "leave" });
+    expect(view.result.current).toBeNull();
+  });
+});
+
+describe("sendLocalFiles", () => {
+  it("offers the picked files without a paste point", async () => {
+    h.pickLocalPaths.mockResolvedValue(["/a", "/b"]);
+    const desk = { offerFiles: vi.fn(async () => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession);
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"]);
+  });
+});

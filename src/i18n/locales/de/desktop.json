@@ -45,7 +45,11 @@
       "largeNote": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst, oder ziehe eine Zeile, um sie abzurufen.",
       "largeNoteUnsized": "Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst, oder ziehe eine Zeile, um sie abzurufen.",
       "empty": "Noch nichts kopiert. Kopiere Dateien auf dem Remote-Computer, um sie hier zu sehen.",
-      "transferLabel": "{{count}} kopierte Dateien"
+      "transferLabel": "{{count}} kopierte Dateien",
+      "dropToPaste": "Zum Einfügen auf dem Remote-Rechner dort ablegen, wo du loslässt",
+      "sendFiles": "Dateien senden…",
+      "pasted_one": "{{count}} Datei auf dem Remote-Rechner eingefügt",
+      "pasted_other": "{{count}} Dateien auf dem Remote-Rechner eingefügt"
     }
   }
 }

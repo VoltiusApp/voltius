@@ -10,9 +10,11 @@ import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
+import { DesktopDropOverlay } from "./DesktopDropOverlay";
 import { FilesTray } from "./FilesTray";
 import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
+import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
 import { useSoftKeyboard } from "./useSoftKeyboard";
@@ -122,6 +124,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const copied = state.remoteFiles;
   const fileRows = useMemo(() => (copied ? topLevel(copied.files) : []), [copied]);
   const dpr = windowOf(doc).devicePixelRatio || 1;
+  const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible, filesReason);
 
   return (
     <div ref={rootRef} className="absolute inset-0 flex flex-col bg-(--t-bg-terminal)">
@@ -146,7 +149,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           open: filesOpen && !filesReason,
           onToggle: () => setFilesOpen((open) => !open),
           tray: (
-            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} dragOut={(index, paths) => desk.dragOut(index, paths)} onClose={closeFiles} />
+            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={() => void sendLocalFiles(desk)} onClose={closeFiles} />
           ),
         }}
         scale={scale}
@@ -179,6 +182,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
             ...(native && { width: state.width / dpr, height: state.height / dpr }),
           }}
         />
+        {dropHover && <DesktopDropOverlay reason={filesReason} marker={dropHover.marker} count={dropHover.count} />}
       </div>
     </div>
   );

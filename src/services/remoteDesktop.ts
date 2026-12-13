@@ -291,6 +291,19 @@ export class DesktopSession {
     return written.map(({ path }) => path);
   }
 
+  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {
+    if (paths.length === 0) return;
+    const label = paths.length === 1 ? (paths[0].split(/[\\/]/).filter(Boolean).pop() ?? paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
+    await useTransferQueueStore.getState().runTransfer(
+      label,
+      "→",
+      async (tid) => {
+        await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
+      },
+      () => appToast("success", i18n.t("desktop.files.pasted", { count: paths.length })),
+    );
+  }
+
   async dragOut(index: number, paths: string[]) {
     try {
       await desktopDragOut(paths);

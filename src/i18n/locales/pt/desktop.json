@@ -48,7 +48,12 @@
       "largeNote": "{{size}} copiados. Cópias grandes não são baixadas automaticamente: busque o que precisar ou arraste uma linha para buscá-la.",
       "largeNoteUnsized": "Cópias grandes não são baixadas automaticamente: busque o que precisar ou arraste uma linha para buscá-la.",
       "empty": "Nada copiado ainda. Copie arquivos no computador remoto para vê-los aqui.",
-      "transferLabel": "{{count}} arquivos copiados"
+      "transferLabel": "{{count}} arquivos copiados",
+      "dropToPaste": "Solte para colar no computador remoto, onde você soltar",
+      "sendFiles": "Enviar arquivos…",
+      "pasted_one": "{{count}} arquivo colado no computador remoto",
+      "pasted_many": "{{count}} arquivos colados no computador remoto",
+      "pasted_other": "{{count}} arquivos colados no computador remoto"
     }
   }
 }

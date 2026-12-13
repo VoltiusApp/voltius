@@ -48,7 +48,12 @@
       "largeNote": "{{size}} copiés. Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin, ou faites glisser une ligne pour la récupérer.",
       "largeNoteUnsized": "Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin, ou faites glisser une ligne pour la récupérer.",
       "empty": "Rien n'a encore été copié. Copiez des fichiers sur l'ordinateur distant pour les voir ici.",
-      "transferLabel": "{{count}} fichiers copiés"
+      "transferLabel": "{{count}} fichiers copiés",
+      "dropToPaste": "Déposez pour coller sur le poste distant, à l'endroit où vous relâchez",
+      "sendFiles": "Envoyer des fichiers…",
+      "pasted_one": "{{count}} fichier collé sur le poste distant",
+      "pasted_many": "{{count}} fichiers collés sur le poste distant",
+      "pasted_other": "{{count}} fichiers collés sur le poste distant"
     }
   }
 }

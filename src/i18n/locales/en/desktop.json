@@ -45,7 +45,11 @@
       "largeNote": "{{size}} copied. Large copies aren't downloaded automatically: fetch what you need, or drag a row to fetch it.",
       "largeNoteUnsized": "Large copies aren't downloaded automatically: fetch what you need, or drag a row to fetch it.",
       "empty": "Nothing copied yet. Copy files on the remote computer to see them here.",
-      "transferLabel": "{{count}} copied files"
+      "transferLabel": "{{count}} copied files",
+      "dropToPaste": "Drop to paste on the remote, where you release",
+      "sendFiles": "Send files…",
+      "pasted_one": "{{count}} file pasted on the remote",
+      "pasted_other": "{{count}} files pasted on the remote"
     }
   }
 }

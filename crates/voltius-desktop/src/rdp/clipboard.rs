@@ -417,7 +417,7 @@ impl Clipboard {
             Event::FileContents(response) => self.on_file_contents(&response, emit),
             Event::RemoteOwned => self.retire(emit),
             Event::FormatListAnswered(ok) => self.on_answer(ok, emit),
-            Event::Lock(id) => self.on_lock(id),
+            Event::Lock(id) => self.on_lock(id, emit),
             Event::Unlock(id) => self.on_unlock(id, emit),
             event => return Some(event),
         }
@@ -612,7 +612,19 @@ impl Clipboard {
         mem::take(&mut self.paste)
     }
 
-    fn on_lock(&mut self, id: u32) {
+    fn on_lock(&mut self, id: u32, mut emit: impl FnMut(ServerEvent)) {
+        for offered in &mut self.offers {
+            offered.locks.retain(|lock| *lock != id);
+        }
+        let idle: Vec<u64> = self
+            .offers
+            .iter()
+            .filter(|o| o.locks.is_empty() && self.current != Some(o.serial))
+            .map(|o| o.serial)
+            .collect();
+        for serial in idle {
+            self.drop_offer(serial, OFFER_REPLACED, &mut emit);
+        }
         let Some(serial) = self.current else {
             return;
         };
@@ -1150,7 +1162,7 @@ mod tests {
         let first = offer_of(dir.path(), &[("a.txt", "aaaa")]);
         clipboard.install("a".into(), first, None, |e| events.push(e));
         clipboard.on_answer(true, |e| events.push(e));
-        clipboard.on_lock(7);
+        clipboard.on_lock(7, |e| events.push(e));
         let second = offer_of(dir.path(), &[("b.txt", "bbb")]);
         clipboard.install("b".into(), second, None, |e| events.push(e));
         assert!(events.is_empty());
@@ -1172,6 +1184,24 @@ mod tests {
         let replaced = transfer_ended("b".into(), Some(OFFER_REPLACED.to_owned()));
         assert_eq!(events.last(), Some(&replaced));
         assert_eq!(read_of(clipboard.contents(&range(4, 0, 0, 10))).wanted, 1);
+    }
+
+    #[test]
+    fn a_reused_lock_id_moves_to_the_current_offer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let first = offer_of(dir.path(), &[("a.txt", "aaaa")]);
+        clipboard.install("a".into(), first, None, |e| events.push(e));
+        clipboard.on_answer(true, |e| events.push(e));
+        clipboard.on_lock(7, |e| events.push(e));
+        let second = offer_of(dir.path(), &[("b.txt", "bbb")]);
+        clipboard.install("b".into(), second, None, |e| events.push(e));
+        clipboard.on_answer(true, |e| events.push(e));
+        clipboard.on_lock(7, |e| events.push(e));
+        let dropped = transfer_ended("a".into(), Some(OFFER_REPLACED.to_owned()));
+        assert_eq!(events.last(), Some(&dropped));
+        assert_eq!(read_of(clipboard.contents(&locked(range(1, 0, 0, 9), 7))).wanted, 3);
     }
 
     #[test]

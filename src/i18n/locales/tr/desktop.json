@@ -45,7 +45,11 @@
       "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin veya getirmek için bir satırı sürükleyin.",
       "largeNoteUnsized": "Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin veya getirmek için bir satırı sürükleyin.",
       "empty": "Henüz bir şey kopyalanmadı. Burada görmek için uzak bilgisayarda dosya kopyalayın.",
-      "transferLabel": "{{count}} kopyalanan dosya"
+      "transferLabel": "{{count}} kopyalanan dosya",
+      "dropToPaste": "Uzak bilgisayara yapıştırmak için bırakın, bıraktığınız yere",
+      "sendFiles": "Dosya gönder…",
+      "pasted_one": "{{count}} dosya uzak bilgisayara yapıştırıldı",
+      "pasted_other": "{{count}} dosya uzak bilgisayara yapıştırıldı"
     }
   }
 }

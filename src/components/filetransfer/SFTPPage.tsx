@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
-import { getCurrentWebview, Webview } from "@tauri-apps/api/webview";
+import { webviewOf } from "@/lib/windowWebview";
 import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -414,7 +414,7 @@ export default function SFTPPage() {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
-      const webview = scope ? await Webview.getByLabel(`terminal-${scope.id}`) : getCurrentWebview();
+      const webview = await webviewOf(scope);
       if (!webview || cancelled) return;
       const unlisten = await webview.onDragDropEvent((event) => {
         const p = event.payload;

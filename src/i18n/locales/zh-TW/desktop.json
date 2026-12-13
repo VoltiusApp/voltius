@@ -42,7 +42,10 @@
       "largeNote": "已複製 {{size}}。大型複製不會自動下載：請依需求取得，或拖曳某一列來取得。",
       "largeNoteUnsized": "大型複製不會自動下載：請依需求取得，或拖曳某一列來取得。",
       "empty": "尚未複製任何內容。在遠端電腦上複製檔案後會顯示在這裡。",
-      "transferLabel": "{{count}} 個已複製檔案"
+      "transferLabel": "{{count}} 個已複製檔案",
+      "dropToPaste": "放開即可貼上到遠端電腦的放開位置",
+      "sendFiles": "傳送檔案…",
+      "pasted_other": "已將 {{count}} 個檔案貼上到遠端電腦"
     }
   }
 }

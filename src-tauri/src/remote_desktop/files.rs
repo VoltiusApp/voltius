@@ -247,7 +247,7 @@ pub async fn desktop_files_offer(
 ) -> Result<(), AppError> {
     let offer = Command::OfferFiles {
         transfer_id: transfer_id.clone(),
-        paths: paths.into_iter().map(PathBuf::from).collect(),
+        paths: existing_paths(paths, "These files are no longer available to send")?,
         paste_at: paste_at.map(|[x, y]| (x, y)),
     };
     run_transfer(&sessions, &sftp, &session_id, &transfer_id, offer).await?;
@@ -273,18 +273,20 @@ async fn run_transfer(
 }
 
 #[cfg(desktop)]
-fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
+fn existing_paths(paths: Vec<String>, unavailable: &str) -> Result<Vec<PathBuf>, AppError> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     if paths.is_empty()
         || paths
             .iter()
             .any(|path| !path.is_absolute() || !path.exists())
     {
-        return Err(AppError::from(
-            "These files are no longer available to drag",
-        ));
+        return Err(AppError::from(unavailable));
     }
     Ok(paths)
+}
+
+fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
+    existing_paths(paths, "These files are no longer available to drag")
 }
 
 #[cfg(desktop)]

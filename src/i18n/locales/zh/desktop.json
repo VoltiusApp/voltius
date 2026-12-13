@@ -45,7 +45,11 @@
       "largeNote": "已复制 {{size}}。大型复制不会自动下载：请按需获取，或拖动某一行来获取。",
       "largeNoteUnsized": "大型复制不会自动下载：请按需获取，或拖动某一行来获取。",
       "empty": "尚未复制任何内容。在远程计算机上复制文件后会显示在这里。",
-      "transferLabel": "{{count}} 个已复制文件"
+      "transferLabel": "{{count}} 个已复制文件",
+      "dropToPaste": "松开即可粘贴到远程电脑的释放位置",
+      "sendFiles": "发送文件…",
+      "pasted_one": "已将 {{count}} 个文件粘贴到远程电脑",
+      "pasted_other": "已将 {{count}} 个文件粘贴到远程电脑"
     }
   }
 }
