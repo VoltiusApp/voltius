@@ -117,16 +117,8 @@ function recordSaved(
 }
 
 export async function findTeamItem(teamId: string, type: TeamObjectType, id: string): Promise<PersistableTeamObject | undefined> {
-  const lists: Record<TeamObjectType, () => Promise<PersistableTeamObject[] | undefined>> = {
-    connection: async () => (await import("@/stores/connectionStore")).useConnectionStore.getState().teamConnections[teamId],
-    identity: async () => (await import("@/stores/identityStore")).useIdentityStore.getState().teamIdentities[teamId],
-    key: async () => (await import("@/stores/keyStore")).useKeyStore.getState().teamKeys[teamId],
-    folder: async () => (await import("@/stores/folderStore")).useFolderStore.getState().teamFolders[teamId],
-    snippet: async () => (await import("@/stores/snippetStore")).useSnippetStore.getState().teamSnippets[teamId],
-    snippet_folder: async () => (await import("@/stores/snippetFolderStore")).useSnippetFolderStore.getState().teamSnippetFolders[teamId],
-    port_forwarding_rule: async () => (await import("@/stores/portForwardingStore")).usePortForwardingStore.getState().teamRules[teamId],
-  };
-  return (await lists[type]())?.find((x) => x.id === id);
+  const { teamObjectStores } = await import("@/stores/teamObjectStores");
+  return teamObjectStores[type].team()[teamId]?.find((x) => x.id === id);
 }
 
 export async function saveTeamVaultObject<T extends PersistableTeamObject>(

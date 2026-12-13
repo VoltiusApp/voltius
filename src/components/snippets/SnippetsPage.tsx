@@ -37,6 +37,7 @@ import {
 import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
 import { snippetToForm } from "@/utils/snippetForm";
+import { clearSortKeys } from "@/services/sortKeys";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
 import { VaultCascadeModal } from "@/components/shared/VaultCascadeModal";
@@ -481,6 +482,7 @@ export function SnippetsPage() {
           const s = snippets.find((x) => x.id === id);
           if (s) await updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
         }
+        await clearSortKeys("snippet", ids);
       },
       moveFolders: async (folderDragIds, targetParentId) => {
         for (const id of folderDragIds) await moveFolder(id, targetParentId);

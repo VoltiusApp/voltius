@@ -9,6 +9,7 @@ import { useTeamStore } from "@/stores/teamStore";
 import { useVaultStore } from "@/stores/vaultStore";
 import { createVaultsAPI, type VaultPorts } from "@/plugins/domains/vaults";
 import type { VaultObjectPorts } from "@/services/vaultObjectWrites";
+import { setSortKeys } from "@/services/sortKeys";
 
 /**
  * A vault is team-backed when a team carries its id — the same test
@@ -140,4 +141,5 @@ export const storeObjectPorts: VaultObjectPorts = {
   updateSnippetFolder: (id, data) => useSnippetFolderStore.getState().updateFolder(id, data),
   deleteSnippetFolder: (id) => useSnippetFolderStore.getState().deleteFolder(id),
   moveSnippetFolder: (id, parentFolderId) => useSnippetFolderStore.getState().moveFolder(id, parentFolderId),
+  setSortKeys,
 };

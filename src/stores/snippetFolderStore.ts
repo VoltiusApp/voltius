@@ -10,6 +10,7 @@ import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upser
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { folderSubtreeIds, overStoredFolder } from "@/utils/folderTree";
+import { clearSortKeys } from "@/services/sortKeys";
 
 interface SnippetFolderStore {
   folders: Folder[];
@@ -183,6 +184,7 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
         parent_folder_id: parentFolderId ?? undefined,
       });
       set((s) => ({ teamSnippetFolders: upsertInTeamMap(s.teamSnippetFolders, teamId, updated) }));
+      await clearSortKeys("snippet_folder", [id]);
       return;
     }
 
@@ -196,6 +198,7 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
     const folders = await api.listSnippetFolders();
     set({ folders });
     syncAfterEdit();
+    await clearSortKeys("snippet_folder", [id]);
   },
 
   pinSnippetFolder: async (id, pinned) => {

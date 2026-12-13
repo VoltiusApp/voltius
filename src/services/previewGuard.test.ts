@@ -443,6 +443,7 @@ const storeWrites: [string, () => unknown][] = [
   ["pf.deleteRule", () => usePortForwardingStore.getState().deleteRule("r1")],
   ["pf.duplicateRule", () => usePortForwardingStore.getState().duplicateRule("r1")],
   ["pf.moveRuleFolder", () => usePortForwardingStore.getState().moveRuleFolder("r1", null)],
+  ["ports.setSortKeys", () => storeObjectPorts.setSortKeys("connection", [{ id: "c1", sort_key: "V" }])],
   ["knownHost.removeKnownHost", () => useKnownHostStore.getState().removeKnownHost("kh1")],
   ["knownHost.moveKnownHostVault", () => useKnownHostStore.getState().moveKnownHostVault("kh1", "v2")],
   ["knownHost.copyKnownHostVault", () => useKnownHostStore.getState().copyKnownHostVault("kh1", "v2")],

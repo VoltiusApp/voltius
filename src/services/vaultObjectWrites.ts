@@ -24,6 +24,8 @@ import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { snippetToForm } from "@/utils/snippetForm";
 import { ruleToForm } from "@/utils/portForwardingForm";
 import type { VaultObject, VaultObjectCatalogue } from "@/services/vaultObjectRefs";
+import type { TeamObjectType } from "@/services/teamObjects";
+import type { SortKeyEntry } from "@/utils/orderKeys";
 
 /** The stores behind the four vault-object tabs. Reads span team vaults. */
 export interface VaultObjectPorts {
@@ -73,6 +75,7 @@ export interface VaultObjectPorts {
   updateSnippetFolder(id: string, data: FolderFormData): Promise<unknown>;
   deleteSnippetFolder(id: string): Promise<unknown>;
   moveSnippetFolder(id: string, parentFolderId: string | null): Promise<unknown>;
+  setSortKeys(objectType: TeamObjectType, entries: SortKeyEntry[]): Promise<unknown>;
 }
 
 export const catalogueOf = (ports: VaultObjectPorts): VaultObjectCatalogue => ({

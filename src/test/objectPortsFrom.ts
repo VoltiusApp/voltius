@@ -49,5 +49,6 @@ export function objectPortsFrom(h: Bag): VaultObjectPorts {
     updateSnippetFolder: call("updateSnippetFolder", "updateFolder"),
     deleteSnippetFolder: call("deleteSnippetFolder", "deleteFolder"),
     moveSnippetFolder: call("moveSnippetFolder", "moveFolder"),
+    setSortKeys: call("setSortKeys"),
   };
 }

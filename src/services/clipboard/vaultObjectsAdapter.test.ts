@@ -88,6 +88,7 @@ function memoryPorts(seed: Partial<World>) {
     updateSnippetFolder: update(() => w.snippetFolders, (v) => { w.snippetFolders = v; }),
     deleteSnippetFolder: vi.fn(async () => {}),
     moveSnippetFolder: vi.fn(async () => {}),
+    setSortKeys: vi.fn(async () => {}),
   } satisfies VaultObjectPorts;
   return { w, ports };
 }

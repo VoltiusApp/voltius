@@ -22,6 +22,7 @@ export interface Folder {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -48,6 +49,7 @@ export interface SshKey {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -73,6 +75,7 @@ export interface Identity {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -243,6 +246,7 @@ export interface Connection {
   serial_auto_reconnect?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -454,6 +458,7 @@ export interface Snippet {
   updated_at: string;
   deleted_at?: string;
   vault_id: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -488,6 +493,7 @@ export interface PortForwardingRule {
   created_at: string;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 

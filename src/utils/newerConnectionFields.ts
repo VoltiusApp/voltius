@@ -11,7 +11,7 @@ const KNOWN_FIELDS = new Set<string>(Object.keys({
   web_secure: true, database: true, vnc: true, rdp: true, port_knock: true, netbird: true, wake_on_lan: true, notes: true,
   serial_port: true, serial_baud: true, serial_data_bits: true, serial_parity: true,
   serial_stop_bits: true, serial_flow_control: true, serial_auto_reconnect: true, updated_at: true,
-  deleted_at: true, clocks: true,
+  deleted_at: true, sort_key: true, clocks: true,
 } satisfies Record<keyof Connection, true>));
 
 /** Fields a newer version saved on the host, to write back unchanged. */

@@ -94,6 +94,7 @@ function fakePorts(over: Partial<ObjectPorts> = {}): ObjectPorts {
     updateSnippetFolder: vi.fn(async () => {}),
     deleteSnippetFolder: vi.fn(async () => {}),
     moveSnippetFolder: vi.fn(async () => {}),
+    setSortKeys: vi.fn(async () => {}),
     ...over,
   };
 }
