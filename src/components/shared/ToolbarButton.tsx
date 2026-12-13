@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "@iconify/react";
-import { GREYED_CLASS } from "@/components/shared/greyed";
+import { GREYED_CLASS, TITLE_IS_NAME } from "@/components/shared/greyed";
 
 export type ToolbarVariant = "neutral" | "accent" | "warning";
 type Round = "all" | "left" | "right";
@@ -50,6 +50,7 @@ export function ToolbarButton({
       type="button"
       aria-pressed={pressed}
       title={title ?? (compact ? label : undefined)}
+      {...(compact && title === undefined ? TITLE_IS_NAME : {})}
       {...rest}
       className={`${toolbarButtonClass(variant, pressed, round)} ${className}`}
     >

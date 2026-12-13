@@ -1,7 +1,7 @@
-import { appToast } from "@/services/appToast";
+import { explainGreyed } from "@/services/greyedReason";
 
 export const tapOrExplain = <A extends unknown[]>(reason: string | null | undefined, onTap: (...args: A) => void) => (...args: A) => {
-  if (reason) appToast("info", reason);
+  if (reason) explainGreyed(reason);
   else onTap(...args);
 };
 

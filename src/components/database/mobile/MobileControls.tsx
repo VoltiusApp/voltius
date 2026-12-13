@@ -4,9 +4,6 @@ import { selectableChipStyle } from "@/components/shared/selectableChip";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 
-export const explainOr = (reason: string | null | undefined, onLocked: (reason: string) => void, run: () => void) => () =>
-  (reason ? onLocked(reason) : run());
-
 /** `shrinks` lets the chip give way to its neighbours; `narrowLabel` replaces `label` on phones under 400px wide. */
 export function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, title, className, shrinks, disabled, onClick }: {
   icon?: string; iconClassName?: string; label?: string; narrowLabel?: string; ariaLabel: string; title?: string; className: string; shrinks?: boolean;

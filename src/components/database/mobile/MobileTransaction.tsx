@@ -2,13 +2,14 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { activityOf, type DbSessionState } from "@/stores/databaseStore";
 import { activityLabel, useTransactionControls } from "../shared/useTransactionControls";
-import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+import { tapOrExplain } from "@/components/mobile/tapOrExplain";
+import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet } from "./MobileControls";
 
 type StatusPart = { label: string; title?: string };
 
-type Props = { sessionId: string; session: DbSessionState; connected: boolean; onLocked: (reason: string) => void };
+type Props = { sessionId: string; session: DbSessionState; connected: boolean };
 
-export function TransactionModeChip({ sessionId, session, readOnly, connected, onLocked }: Props & { readOnly: boolean }) {
+export function TransactionModeChip({ sessionId, session, readOnly, connected }: Props & { readOnly: boolean }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
   const { modes, mode, modeLock } = useTransactionControls(sessionId, session, { readOnly, connected });
@@ -20,7 +21,7 @@ export function TransactionModeChip({ sessionId, session, readOnly, connected, o
         title={modeLock ?? mode.hint}
         className="h-10 px-3 rounded-full"
         disabled={!!modeLock}
-        onClick={explainOr(modeLock, onLocked, () => setPicking(true))}
+        onClick={tapOrExplain(modeLock, () => setPicking(true))}
       />
       {picking && (
         <ChoiceSheet
@@ -36,7 +37,7 @@ export function TransactionModeChip({ sessionId, session, readOnly, connected, o
   );
 }
 
-export function TransactionBar({ sessionId, session, connected, onLocked }: Props) {
+export function TransactionBar({ sessionId, session, connected }: Props) {
   const { t } = useTranslation();
   const { endings, open, others } = useTransactionControls(sessionId, session, { connected });
   if (!open && !others) return null;
@@ -62,7 +63,7 @@ export function TransactionBar({ sessionId, session, connected, onLocked }: Prop
           aria-disabled={!!end.lock || undefined}
           className={end.commit ? BAR_BUTTON.primary : BAR_BUTTON.secondary}
           style={end.commit ? undefined : { color: end.color }}
-          onClick={explainOr(end.lock, onLocked, end.run)}
+          onClick={tapOrExplain(end.lock, end.run)}
         >
           {end.label}
         </button>

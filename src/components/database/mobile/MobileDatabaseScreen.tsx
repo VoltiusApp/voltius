@@ -27,7 +27,7 @@ import { Pills } from "@/components/shared/Pills";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { tint as tintOf } from "@/components/shared/ListGrid";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedTapProps, tapOrExplain } from "@/components/mobile/tapOrExplain";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import { useLeaveWhenSessionGone } from "@/components/mobile/useLeaveWhenSessionGone";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
@@ -61,7 +61,7 @@ import { useResultsView } from "../shared/useResultsView";
 import { TableExportStrip, busyReason, resultsExportHeader, useResultsExportChoices, useTableExportChoices, type ActionChoice } from "../shared/ExportControls";
 import { useToolChoices, type TableTarget } from "../tools/useToolChoices";
 import { ActionSheet } from "./ActionSheet";
-import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet, explainOr } from "./MobileControls";
+import { BAR_BUTTON, BottomBar, ChipButton, ChoiceSheet } from "./MobileControls";
 import { MobileToolScreen, useToolScreen } from "./MobileToolScreen";
 import { TransactionBar, TransactionModeChip } from "./MobileTransaction";
 import { MobileFilterChips } from "./MobileFilterChips";
@@ -466,9 +466,8 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
   const tabClose = useTabClose(sessionId);
   const [sheet, setSheet] = useState<QuerySheet | null>(null);
   const [form, setForm] = useState<QueryFormTarget>({});
-  const [hint, showHint] = useTransientHint();
   const picker = useTabDatabase(sessionId, session);
-  const openPicker = explainOr(picker.locked, showHint, () => setSheet("database"));
+  const openPicker = tapOrExplain(picker.locked, () => setSheet("database"));
   const openForm = (target: QueryFormTarget) => { setForm(target); setSheet("form"); };
   const tab = activeTab(session);
   const close = () => setSheet(null);
@@ -493,7 +492,6 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
           session={session}
           readOnly={connection.database?.read_only ?? false}
           connected={connected}
-          onLocked={showHint}
         />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:history" label={t("database.history.toggle")} data-mobile-db-history="" onClick={() => setSheet("history")} />
         <IconOnlyButton {...HEADER_BUTTON} icon="lucide:bookmark" label={t("database.saved.toggle")} data-mobile-db-saved="" onClick={() => setSheet("saved")} />
@@ -505,7 +503,7 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
           <SqlEditor sessionId={sessionId} viewRef={viewRef} fontSize="16px" wrap />
         </div>
       )}
-      <TransactionBar sessionId={sessionId} session={session} connected={connected} onLocked={showHint} />
+      <TransactionBar sessionId={sessionId} session={session} connected={connected} />
       {!tab.table && (
         <BottomBar gap="gap-3">
           {picker.options && (
@@ -602,7 +600,6 @@ export function QueryView({ sessionId, session, connection, viewRef, connected, 
         </BottomSheet>
       )}
       {tabClose.confirm}
-      <HintPill hint={hint} className="bottom-20" />
     </>
   );
 }
@@ -725,7 +722,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
     setOpened(key);
     void wholeRow(key).then((why) => why && showHint(why));
   };
-  const addRow = explainOr(editing.blocked, showHint, () => setOpened(editing.addRow()));
+  const addRow = tapOrExplain(editing.blocked, () => setOpened(editing.addRow()));
   const details = tab.table && tab.view !== "data";
   const search = columns && (
     <MobileFilterBar
@@ -741,7 +738,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
     <div className="relative flex flex-col flex-1 min-h-0">
       {tab.table && (
         <>
-          <TableViewBar sessionId={sessionId} session={session} readOnly={!!connection.database?.read_only} onLocked={showHint} />
+          <TableViewBar sessionId={sessionId} session={session} readOnly={!!connection.database?.read_only} />
           <TabDatabaseError sessionId={sessionId} session={session} className={MOBILE_BANNER} />
         </>
       )}
@@ -849,7 +846,7 @@ function ResultsView({ sessionId, session, connection, connected }: {
           onClose={() => setExporting(false)}
         />
       )}
-      <TransactionBar sessionId={sessionId} session={session} connected={connected} onLocked={showHint} />
+      <TransactionBar sessionId={sessionId} session={session} connected={connected} />
       {(editing.count > 0 || editing.canUndo) && <StagedBar sessionId={sessionId} session={session} editing={editing} />}
       <HintPill hint={hint} className="top-16" />
       {openRow && columns && (
@@ -860,8 +857,8 @@ function ResultsView({ sessionId, session, connection, connected }: {
   );
 }
 
-function TableViewBar({ sessionId, session, readOnly, onLocked }: {
-  sessionId: string; session: DbSessionState; readOnly: boolean; onLocked: (reason: string) => void;
+function TableViewBar({ sessionId, session, readOnly }: {
+  sessionId: string; session: DbSessionState; readOnly: boolean;
 }) {
   const setTableView = useDatabaseStore((s) => s.setTableView);
   const tab = activeTab(session);
@@ -873,7 +870,6 @@ function TableViewBar({ sessionId, session, readOnly, onLocked }: {
       <Pills
         value={tab.view}
         onChange={(view) => void setTableView(sessionId, view)}
-        onLocked={(option) => { if (option.title) onLocked(option.title); }}
         options={views.map(({ value, label, disabled, title }) => ({ value, label, disabled, title }))}
       />
       <span className="ml-auto" />
@@ -888,7 +884,7 @@ function TableViewBar({ sessionId, session, readOnly, onLocked }: {
           label={a.label}
           disabled={a.disabled}
           aria-disabled={!!a.reason || undefined}
-          onClick={explainOr(a.reason, onLocked, a.onClick)}
+          onClick={tapOrExplain(a.reason, a.onClick)}
         />
       ))}
     </div>
