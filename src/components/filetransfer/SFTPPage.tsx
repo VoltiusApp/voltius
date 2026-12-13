@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { listen } from "@tauri-apps/api/event";
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { webviewOf } from "@/lib/windowWebview";
-import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { translateSingleOrCount } from "@/i18n/translate";
@@ -16,9 +15,9 @@ import {
 import { transferItem } from "@/services/sftpTransferCore";
 import { runIntraPaneMove } from "./moveService";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "./internalDrag";
-import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts } from "./osDropPipeline";
+import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts, statOsPaths } from "./osDropPipeline";
 import { accelFor, tarModeForPair, type TarMode } from "./tarSupport";
-import { baseName, joinPath } from "./moveTargetCore";
+import { joinPath } from "./moveTargetCore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "./pasteService";
@@ -452,15 +451,7 @@ export default function SFTPPage() {
     if (phase.tag !== "connected") return;
     const paths = await pickLocalPaths({ title: t("fileTransfer.page.selectFilesToUpload") });
     if (paths.length === 0) return;
-    const items: FileEntry[] = [];
-    for (const path of paths) {
-      try {
-        const isDir = await invoke<boolean | null>("fs_stat", { path });
-        if (isDir === null) continue;
-        const name = baseName(path);
-        items.push({ name, path, size: 0, isDir });
-      } catch { /* skip */ }
-    }
+    const items = await statOsPaths(paths);
     const refresh = side === "left" ? () => setLeftRefresh((n) => n + 1) : () => setRightRefresh((n) => n + 1);
     await triggerUpload(items, { isLocal: host?.kind === "local", sftpId: phase.sftpId, cwd: phase.cwd, onRefresh: refresh });
   }, [leftPhase, rightPhase, leftHost, rightHost]);

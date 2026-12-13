@@ -19,7 +19,7 @@ export type UploadTarget = {
 };
 
 /** Stat raw OS paths to determine file vs directory; skips unreadable items. */
-async function statOsPaths(paths: string[]): Promise<FileEntry[]> {
+export async function statOsPaths(paths: string[]): Promise<FileEntry[]> {
   const items: FileEntry[] = [];
   for (const p of paths) {
     try {
