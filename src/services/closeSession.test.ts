@@ -12,6 +12,8 @@ import type { MobileScreen } from "@/stores/mobileNavCore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
+import { useUnsavedCloseStore } from "@/stores/unsavedCloseStore";
+import { useEditorStore } from "@/stores/editorStore";
 import { twoPaneSplit } from "@/test/splitTab";
 import type { TerminalSession } from "@/types";
 import { closeSessionTabs, closeSplitTabSessions, holdQuitForTransactions, holdsTransactions } from "./closeSession";
@@ -147,5 +149,47 @@ describe("quitting with an open transaction", () => {
     setup([session("plain")], {});
     expect(holdQuitForTransactions()).toBe(false);
     expect(pending()).toBeNull();
+  });
+});
+
+describe("closing with unsaved edits in an editor pane", () => {
+  const terminal: TerminalSession = { id: "term", connectionId: "web1", connectionName: "web1", status: "connected", type: "ssh" };
+  const editor: TerminalSession = { id: "ed", connectionId: "web1", connectionName: "web1", status: "connected", type: "editor", editorFor: "term" };
+
+  beforeEach(() => {
+    useUnsavedCloseStore.setState({ pending: null });
+    useEditorStore.setState({ tabs: [], activeTabId: null, paneActive: {} });
+    setup([terminal, editor], {});
+    const doc = useEditorStore.getState().openDoc({ sftpId: "s", path: "/etc/nginx/nginx.conf", hostLabel: "web1", autoSave: false, pane: "ed" });
+    useEditorStore.getState().setDirty(doc, true);
+  });
+
+  test("keeps the pane, or the terminal it belongs to, and asks", () => {
+    expect(closeSessionTabs(["term"])).toMatchObject({ closed: [], kept: ["term", "ed"], asked: ["term", "ed"] });
+    expect(closeSessionTabs(["ed"])).toMatchObject({ closed: [], kept: ["ed"], asked: ["ed"] });
+    expect(ids()).toEqual(["term", "ed"]);
+    expect(useUnsavedCloseStore.getState().pending).toEqual(["term", "ed"]);
+  });
+
+  test("a forced close takes the terminal, its editor pane and the pane's tabs", () => {
+    closeSessionTabs(["term"], { force: true });
+    expect(ids()).toEqual([]);
+    expect(useEditorStore.getState().tabs).toEqual([]);
+  });
+
+  test("a terminal that goes away on its own leaves a pane with unsaved edits open", async () => {
+    useSessionStore.getState().removeSession("term");
+    await Promise.resolve();
+    expect(ids()).toEqual(["ed"]);
+    useEditorStore.getState().setDirty(useEditorStore.getState().tabs[0].id, false);
+    useSessionStore.setState({ sessions: [...useSessionStore.getState().sessions] });
+    await Promise.resolve();
+    expect(ids()).toEqual([]);
+  });
+
+  test("closes at once when nothing is unsaved", () => {
+    useEditorStore.getState().setDirty(useEditorStore.getState().tabs[0].id, false);
+    expect(closeSessionTabs(["ed"])).toMatchObject({ closed: ["ed"], asked: [] });
+    expect(ids()).toEqual(["term"]);
   });
 });

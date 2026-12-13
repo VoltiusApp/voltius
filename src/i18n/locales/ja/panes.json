@@ -7,7 +7,12 @@
       "local": "ローカル",
       "web": "Web",
       "database": "DB",
-      "desktop": "デスクトップ"
+      "desktop": "デスクトップ",
+      "editor": "エディタ"
+    },
+    "editor": {
+      "empty": "SFTP パネルでファイルを選ぶと、ここで編集できます。",
+      "unsaved": "このエディタのファイルに未保存の変更があります。閉じると破棄されます。"
     },
     "header": {
       "copied": "コピーしました！",

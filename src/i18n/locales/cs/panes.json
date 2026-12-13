@@ -7,7 +7,12 @@
       "local": "LOKÁLNÍ",
       "web": "WEB",
       "database": "DB",
-      "desktop": "PLOCHA"
+      "desktop": "PLOCHA",
+      "editor": "EDITOR"
+    },
+    "editor": {
+      "empty": "Vyberte soubor v panelu SFTP a upravte ho zde.",
+      "unsaved": "Soubory v tomto editoru mají neuložené změny. Zavřením se zahodí."
     },
     "header": {
       "copied": "Zkopírováno!",

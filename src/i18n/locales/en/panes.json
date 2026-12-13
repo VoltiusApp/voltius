@@ -7,7 +7,12 @@
       "local": "LOCAL",
       "web": "WEB",
       "database": "DB",
-      "desktop": "DESKTOP"
+      "desktop": "DESKTOP",
+      "editor": "EDITOR"
+    },
+    "editor": {
+      "empty": "Pick a file in the SFTP panel to edit it here.",
+      "unsaved": "Files in this editor have unsaved changes. Closing it discards them."
     },
     "header": {
       "copied": "Copied!",

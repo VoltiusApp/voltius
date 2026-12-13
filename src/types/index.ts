@@ -365,7 +365,9 @@ export interface TerminalSession {
    * session came from restore/join). Reconnects then attach-only — they must
    * never recreate a dead session; only a fresh initial connect creates. */
   everConnected?: boolean;
-  type: "ssh" | "local" | "multiplayer" | "serial" | "web" | "database" | "desktop";
+  type: "ssh" | "local" | "multiplayer" | "serial" | "web" | "database" | "desktop" | "editor";
+  /** Editor only: the terminal whose files it edits; it closes with that terminal. */
+  editorFor?: string;
   errorMessage?: string;
   /** Set when the failure was the vault itself, so the overlay can offer to unlock
    * rather than ask for credentials. The message is translated and cannot be matched. */

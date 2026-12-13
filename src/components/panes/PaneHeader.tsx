@@ -31,6 +31,7 @@ import { SessionTypeBadge } from "@/components/panes/SessionTypeBadge";
 import { latencyColor, sessionStatusTone } from "@/utils/statusTone";
 import type { TerminalSession } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { EDITOR_ICON } from "@/lib/conceptIcons";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
 
@@ -130,7 +131,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
   const displayConnectionIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const localOsName = localSystemInfo?.os_name ?? "linux";
   const showDistroPopover = !!connection?.distro || session.type === "local";
-  const icon = displayConnectionIcon ?? (session.type === "local" ? localSystemIcon(localOsName) : session.type === "serial" ? "lucide:ethernet-port" : "lucide:radio-tower");
+  const icon = displayConnectionIcon ?? (session.type === "local" ? localSystemIcon(localOsName) : session.type === "serial" ? "lucide:ethernet-port" : session.type === "editor" ? EDITOR_ICON : "lucide:radio-tower");
   const iconBg = connectionIcon ? getConnectionIconColor(connectionIcon) : session.type === "local" ? localSystemColor(localOsName) : undefined;
   const subtitle = session.type === "serial" && session.serialConfig
     ? `${session.serialConfig.port} · ${session.serialConfig.baud}`

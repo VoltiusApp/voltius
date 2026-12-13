@@ -9,6 +9,8 @@ import { usePanelSftpStore } from "@/stores/panelSftpStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
+import { openInEditorPane, usePanelSessionId } from "@/services/editorPane";
+import { isMobileShell } from "@/utils/platform";
 import { useUIStore } from "@/stores/uiStore";
 import {
   pickLocalPaths,
@@ -28,8 +30,8 @@ const PANEL_VISIBLE_COLS: VisibleCols = { size: false, modified: false, permissi
 
 export default function PanelSftpSection() {
   const { t } = useTranslation();
-  const activeSessionId = useSessionStore((s) => s.activeSessionId);
-  const session = useSessionStore((s) => s.sessions.find((sess) => sess.id === s.activeSessionId));
+  const activeSessionId = usePanelSessionId();
+  const session = useSessionStore((s) => s.sessions.find((sess) => sess.id === activeSessionId));
   const panelState = usePanelSftpStore((s) => (activeSessionId ? s.sessions[activeSessionId] : undefined));
   const ensureConnected = usePanelSftpStore((s) => s.ensureConnected);
   const setPanelCwd = usePanelSftpStore((s) => s.setCwd);
@@ -204,10 +206,12 @@ export default function PanelSftpSection() {
     : session.connectionName || t("terminal.sftp.hostLabel.remote");
 
   const handleEdit = useCallback((path: string) => {
-    if (panelState?.tag !== "connected") return;
-    openEditorFile({ sftpId: panelState.isLocal ? null : panelState.sftpId, path, hostLabel: panelHostLabel });
+    if (panelState?.tag !== "connected" || !activeSessionId) return;
+    const file = { sftpId: panelState.isLocal ? null : panelState.sftpId, path, hostLabel: panelHostLabel };
+    if (!isMobileShell()) return openInEditorPane(activeSessionId, file);
+    openEditorFile(file);
     useUIStore.getState().setSftpPanelOpen(true);
-  }, [panelState, panelHostLabel]);
+  }, [panelState, panelHostLabel, activeSessionId]);
 
   // ── Layout ──────────────────────────────────────────────────────────────────
 

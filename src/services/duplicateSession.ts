@@ -17,7 +17,7 @@ export function canDuplicateSession(session: TerminalSession | undefined): boole
 /** Where a split duplicate attaches. Defaults to the duplicated session's own pane. */
 export type DuplicateAnchor = { paneId: string } | { sessionId: string };
 
-function placeSplit(anchor: DuplicateAnchor, newSessionId: string, position: SplitPosition): void {
+export function placeSplit(anchor: DuplicateAnchor, newSessionId: string, position: SplitPosition): void {
   const layout = useLayoutStore.getState();
   if ("paneId" in anchor) {
     layout.splitPane(anchor.paneId, newSessionId, position);

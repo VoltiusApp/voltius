@@ -24,7 +24,7 @@ export function terminalTabSessions(key: string) {
   const tab = splitTabs.find((t) => t.id === tabId);
   const ids = tab ? getPaneSessionIds(tab.root) : [id];
   const active = (tab && findLeaf(tab.root, tab.activePaneId)?.sessionId) || ids[0];
-  const supported = ids.every((sid) => sessions.some((s) => s.id === sid && s.type !== "web"));
+  const supported = ids.every((sid) => sessions.some((s) => s.id === sid && s.type !== "web" && s.type !== "editor"));
   return { ids, active, supported };
 }
 
