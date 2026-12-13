@@ -24,10 +24,6 @@
       "filterPlaceholder": "篩選指令片段……",
       "gridLabel": "格狀",
       "listLabel": "清單",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "最新優先",
-      "sortOldest": "最舊優先",
       "newSnippet": "新增指令片段",
       "newSnippetOptions": "新增指令片段選項",
       "newFolder": "新增資料夾"

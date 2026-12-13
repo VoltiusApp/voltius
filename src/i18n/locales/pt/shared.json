@@ -190,7 +190,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Mais recentes primeiro",
-      "oldest": "Mais antigos primeiro"
+      "oldest": "Mais antigos primeiro",
+      "custom": "Personalizada"
     },
     "tagFilter": {
       "filterByTag": "Filtrar por tag",
@@ -291,6 +292,11 @@
       "ownsTeamWithMembers": "Você é o único proprietário de uma equipe que ainda tem outros membros ({{teams}}). Torne outro membro proprietário, remova os membros ou exclua a equipe e tente novamente.",
       "subscriptionCancelFailed": "Não foi possível cancelar sua assinatura, então sua conta não foi excluída. Tente novamente em alguns minutos ou entre em contato com o suporte."
     },
-    "availableWith": "Disponível com {{plan}}"
+    "availableWith": "Disponível com {{plan}}",
+    "reorder": {
+      "clearSearch": "Limpe a pesquisa para reordenar",
+      "readOnly": "Só membros que podem editar estes itens podem alterar a ordem deles",
+      "unpin": "Desfixe para alterar a ordem"
+    }
   }
 }

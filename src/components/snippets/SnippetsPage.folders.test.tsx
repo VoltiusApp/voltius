@@ -35,6 +35,7 @@ const h = vi.hoisted(() => ({
   updateFolder: vi.fn(async (_id: string, _data?: unknown) => {}),
   saveFolder: vi.fn(),
   updateSnippet: vi.fn(async (_id: string, _data?: unknown) => {}),
+  moveSnippetsToFolder: vi.fn(async (_ids: string[], _folderId: string | null) => {}),
   createSnippet: vi.fn(async (_id: string, _data?: unknown) => {}),
   can: vi.fn((_permission: string, _vaultId: string) => true),
   confirmModals: [] as Record<string, unknown>[],
@@ -127,6 +128,7 @@ vi.mock("@/hooks/useDragToFolder", () => ({
     handleFolderDragStart: vi.fn(),
     folderDropProps: () => ({}),
     ejectDropProps: () => ({}),
+    reorderListProps: () => ({}),
   }),
 }));
 vi.mock("@/hooks/useSyncedFormKey", () => ({ useSyncedFormKey: () => 0 }));
@@ -162,6 +164,7 @@ vi.mock("@/stores/snippetStore", () => ({
     loadSnippets: vi.fn(async () => {}),
     createSnippet: h.createSnippet,
     updateSnippet: h.updateSnippet,
+    moveSnippetsToFolder: h.moveSnippetsToFolder,
     deleteSnippet: vi.fn(async () => {}),
     pinSnippet: vi.fn(async () => {}),
     setGlobalPendingInject: vi.fn(),
@@ -199,6 +202,8 @@ vi.mock("@/stores/uiStore", () => ({
     setOmniOpen: vi.fn(),
     snippetsLayoutMode: "list",
     setSnippetsLayoutMode: vi.fn(),
+    snippetsSortMode: "name-asc",
+    setSnippetsSortMode: vi.fn(),
     snippetsPendingAction: null,
     setSnippetsPendingAction: vi.fn(),
     openImportExport: vi.fn(),
@@ -349,7 +354,7 @@ test("moving or copying a folder to a vault while previewing a member opens why 
   ]);
 
   await settle();
-  for (const write of [h.saveFolder, h.updateFolder, h.createSnippet, h.updateSnippet]) {
+  for (const write of [h.saveFolder, h.updateFolder, h.createSnippet, h.updateSnippet, h.moveSnippetsToFolder]) {
     expect(write).not.toHaveBeenCalled();
   }
 });

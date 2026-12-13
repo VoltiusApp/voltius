@@ -79,6 +79,9 @@ function memoryPorts(seed: Partial<World>) {
     updateRule: update(() => w.rules, (v) => { w.rules = v; }),
     deleteRule: vi.fn(async () => {}),
     moveRuleFolder: vi.fn(async () => {}),
+    moveSnippetsToFolder: vi.fn(async (ids: string[], folderId: string | null) => {
+      w.snippets = w.snippets.map((s) => (ids.includes(s.id) ? { ...s, folder_id: folderId ?? undefined } : s));
+    }),
     moveObjectsToFolder: vi.fn(async () => {}),
     saveFolder: save(() => w.folders, (v) => { w.folders = v; }),
     updateFolder: update(() => w.folders, (v) => { w.folders = v; }),
@@ -88,6 +91,7 @@ function memoryPorts(seed: Partial<World>) {
     updateSnippetFolder: update(() => w.snippetFolders, (v) => { w.snippetFolders = v; }),
     deleteSnippetFolder: vi.fn(async () => {}),
     moveSnippetFolder: vi.fn(async () => {}),
+    setSortKeys: vi.fn(async () => {}),
   } satisfies VaultObjectPorts;
   return { w, ports };
 }

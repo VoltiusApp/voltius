@@ -15,6 +15,7 @@ import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjec
 import { rulesSourceOf } from "@/services/ruleSetIntent";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaultMigration";
+import { recordRefile } from "@/services/sortKeys";
 
 export type GlobalPendingInject = SnippetPendingInject;
 
@@ -45,6 +46,7 @@ interface SnippetStore {
   clearTeamSnippets: (teamId?: string) => void;
   createSnippet: (data: SnippetFormData) => Promise<Snippet>;
   updateSnippet: (id: string, data: SnippetFormData) => Promise<void>;
+  moveSnippetsToFolder: (ids: string[], folderId: string | null) => Promise<void>;
   deleteSnippet: (id: string) => Promise<void>;
   pinSnippet: (id: string, pinned: boolean | null) => Promise<void>;
   pinSnippetForTeam: (id: string, pinned: boolean) => Promise<void>;
@@ -206,6 +208,20 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
         redo: async () => { await useSnippetStore.getState().updateSnippet(id, data); },
       });
     }
+  },
+
+  moveSnippetsToFolder: async (ids, folderId) => {
+    assertNotPreviewing();
+    const from = new Map<string, string | null>();
+    await useHistoryStore.getState().withoutHistory(async () => {
+      for (const id of ids) {
+        const s = get().snippets.find((x) => x.id === id) ?? findTeamEntry(get().teamSnippets, id)?.item;
+        if (!s) continue;
+        from.set(id, s.folder_id ?? null);
+        await get().updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
+      }
+    });
+    await recordRefile("snippet", from, folderId, (moved, to) => useSnippetStore.getState().moveSnippetsToFolder(moved, to));
   },
 
   deleteSnippet: async (id) => {

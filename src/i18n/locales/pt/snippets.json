@@ -26,10 +26,6 @@
       "filterPlaceholder": "Filtrar snippets...",
       "gridLabel": "Grade",
       "listLabel": "Lista",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Mais recentes primeiro",
-      "sortOldest": "Mais antigos primeiro",
       "newSnippet": "Novo snippet",
       "newSnippetOptions": "Opções de novo snippet",
       "newFolder": "Nova pasta"

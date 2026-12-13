@@ -24,6 +24,8 @@ import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { snippetToForm } from "@/utils/snippetForm";
 import { ruleToForm } from "@/utils/portForwardingForm";
 import type { VaultObject, VaultObjectCatalogue } from "@/services/vaultObjectRefs";
+import type { TeamObjectType } from "@/services/teamObjects";
+import type { SortKeyEntry } from "@/utils/orderKeys";
 
 /** The stores behind the four vault-object tabs. Reads span team vaults. */
 export interface VaultObjectPorts {
@@ -59,6 +61,7 @@ export interface VaultObjectPorts {
   updateRule(id: string, form: PortForwardingRuleFormData): Promise<unknown>;
   deleteRule(id: string): Promise<unknown>;
   moveRuleFolder(id: string, folderId: string | null): Promise<unknown>;
+  moveSnippetsToFolder(ids: string[], folderId: string | null): Promise<unknown>;
 
   moveObjectsToFolder(
     ids: string[],
@@ -73,6 +76,7 @@ export interface VaultObjectPorts {
   updateSnippetFolder(id: string, data: FolderFormData): Promise<unknown>;
   deleteSnippetFolder(id: string): Promise<unknown>;
   moveSnippetFolder(id: string, parentFolderId: string | null): Promise<unknown>;
+  setSortKeys(objectType: TeamObjectType, entries: SortKeyEntry[]): Promise<unknown>;
 }
 
 export const catalogueOf = (ports: VaultObjectPorts): VaultObjectCatalogue => ({
@@ -203,15 +207,15 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
     },
     moveWithinVault: async (kind, objects, folderId) => {
       if (objects.length === 0) return;
+      const ids = objects.map((o) => o.id);
       const objectType = FOLDER_OBJECT_TYPE[kind];
       if (objectType) {
-        await ports.moveObjectsToFolder(objects.map((o) => o.id), objectType, folderId);
+        await ports.moveObjectsToFolder(ids, objectType, folderId);
         await reload[kind]?.();
-        return;
-      }
-      for (const o of objects) {
-        if (kind === "port_forward") await ports.moveRuleFolder(o.id, folderId);
-        else await update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", folderId, links: {} }));
+      } else if (kind === "snippet") {
+        await ports.moveSnippetsToFolder(ids, folderId);
+      } else {
+        for (const id of ids) await ports.moveRuleFolder(id, folderId);
       }
     },
     relink: (kind, o, links) => update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", links })).then(() => {}),

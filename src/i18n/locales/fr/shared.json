@@ -206,7 +206,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Plus récent",
-      "oldest": "Plus ancien"
+      "oldest": "Plus ancien",
+      "custom": "Personnalisé"
     },
     "tagFilter": {
       "filterByTag": "Filtrer par tag",
@@ -291,6 +292,11 @@
       "objectLine": "Les permissions par objet nécessitent le forfait Business.",
       "removeOverrides": "Supprimer les dérogations"
     },
-    "availableWith": "Disponible avec {{plan}}"
+    "availableWith": "Disponible avec {{plan}}",
+    "reorder": {
+      "clearSearch": "Effacez la recherche pour réordonner",
+      "readOnly": "Seuls les membres qui peuvent modifier ces éléments peuvent changer leur ordre",
+      "unpin": "Désépinglez pour changer l'ordre"
+    }
   }
 }

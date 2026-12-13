@@ -209,7 +209,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Nejnovější první",
-      "oldest": "Nejstarší první"
+      "oldest": "Nejstarší první",
+      "custom": "Vlastní"
     },
     "tagFilter": {
       "filterByTag": "Filtrovat podle štítku",
@@ -297,6 +298,11 @@
       "objectLine": "Oprávnění pro jednotlivé objekty vyžadují Business.",
       "removeOverrides": "Odebrat přepsání"
     },
-    "availableWith": "K dispozici s {{plan}}"
+    "availableWith": "K dispozici s {{plan}}",
+    "reorder": {
+      "clearSearch": "Pro změnu pořadí zrušte vyhledávání",
+      "readOnly": "Pořadí mohou měnit jen členové, kteří mohou tyto položky upravovat",
+      "unpin": "Pro změnu pořadí položku odepněte"
+    }
   }
 }

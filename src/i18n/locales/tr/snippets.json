@@ -25,10 +25,6 @@
       "filterPlaceholder": "Kod parçacıklarını filtrele...",
       "gridLabel": "Izgara",
       "listLabel": "Liste",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Önce en yeni",
-      "sortOldest": "Önce en eski",
       "newSnippet": "Yeni kod parçacığı",
       "newSnippetOptions": "Yeni kod parçacığı seçenekleri",
       "newFolder": "Yeni klasör"

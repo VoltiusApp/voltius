@@ -97,6 +97,7 @@ export function connectionFromForm(
     created_at: prev?.created_at ?? now,
     last_used_at: prev?.last_used_at ?? null,
     deleted_at: prev?.deleted_at,
+    sort_key: prev?.sort_key,
     updated_at: now,
     clocks: prev ? { ...prev.clocks, updated_at: now } : { created_at: now, updated_at: now },
   };

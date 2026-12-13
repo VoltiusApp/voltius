@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { FilterInput, SORT_MODE_ICONS, type SortMode, type LayoutMode } from "@/components/shared/ToolbarViewControls";
+import { FilterInput, SORT_MODE_ICONS, sortOptions, type SortMode, type LayoutMode } from "@/components/shared/ToolbarViewControls";
 import { ToolbarDropdown } from "@/components/shared/ToolbarDropdown";
 import { Pills } from "@/components/shared/Pills";
 import { DropdownMenuItem } from "@/components/shared/DropdownMenuItem";
@@ -74,12 +74,7 @@ export function SnippetsToolbar({
             icon={SORT_MODE_ICONS[sortMode]}
             value={sortMode}
             menuWidth={200}
-            options={[
-              { value: "name-asc",  label: t("snippets.toolbar.sortNameAsc"),  icon: "lucide:arrow-up-a-z" },
-              { value: "name-desc", label: t("snippets.toolbar.sortNameDesc"), icon: "lucide:arrow-down-a-z" },
-              { value: "newest",    label: t("snippets.toolbar.sortNewest"),   icon: "lucide:arrow-down-0-1" },
-              { value: "oldest",    label: t("snippets.toolbar.sortOldest"),   icon: "lucide:arrow-up-0-1" },
-            ]}
+            options={sortOptions(t, { custom: true })}
             onChange={onSortModeChange}
           />
           )}

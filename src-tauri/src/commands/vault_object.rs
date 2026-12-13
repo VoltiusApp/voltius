@@ -26,6 +26,7 @@ pub trait VaultObject {
     fn deleted_at(&self) -> &Option<String>;
     fn updated_at(&self) -> &str;
     fn clocks_mut(&mut self) -> &mut HashMap<String, String>;
+    fn sort_key_mut(&mut self) -> &mut Option<String>;
     fn set_deleted_at(&mut self, at: Option<String>);
     fn set_updated_at(&mut self, at: String);
 }
@@ -55,6 +56,9 @@ macro_rules! impl_vault_object {
             }
             fn clocks_mut(&mut self) -> &mut std::collections::HashMap<String, String> {
                 &mut self.clocks
+            }
+            fn sort_key_mut(&mut self) -> &mut Option<String> {
+                &mut self.sort_key
             }
             fn set_deleted_at(&mut self, at: Option<String>) {
                 self.deleted_at = at;
@@ -247,9 +251,73 @@ pub fn cascade_tombstone<T: VaultObject>(
     touched
 }
 
-/// Refiles the named objects into `folder_id`, after checking every vault they
-/// sit in. Stamps `folder_id` and refreshes `updated_at` but deliberately does
-/// not revive a tombstoned row, which is why this is not an update.
+/// Checks the named rows' vaults, then sets and stamps `field`; tombstones stay dead.
+pub fn stamp_named<T: VaultObject>(
+    items: &mut [T],
+    ids: &[String],
+    field: &str,
+    now: &str,
+    apply: impl Fn(&mut T),
+) -> Result<(), crate::error::AppError> {
+    let named = |item: &T| ids.iter().any(|id| id == item.id());
+    let vaults: Vec<String> = vaults_of(items, named).into_iter().collect();
+    if vaults.is_empty() {
+        return Ok(());
+    }
+    crate::vault_auth::check_vault_write(&vaults)?;
+    for item in items.iter_mut() {
+        if !ids.iter().any(|id| id == item.id()) {
+            continue;
+        }
+        apply(item);
+        item.clocks_mut().insert(field.to_string(), now.to_string());
+        let stamp = max_clock(item.clocks_mut(), now);
+        item.set_updated_at(stamp);
+    }
+    Ok(())
+}
+
+/// Loads the named type's collection into `$items`, runs the block, then saves it.
+macro_rules! with_collection {
+    ($object_type:expr, $items:ident, [$($name:ident),+ $(,)?], $body:block) => {
+        match $object_type {
+            $(
+                stringify!($name) => with_collection!(@arm $name, $items, $body),
+            )+
+            other => Err(format!("Unknown object type: {}", other).into()),
+        }
+    };
+    (@arm connection, $items:ident, $body:block) => {
+        with_collection!(@run load_connections, save_connections, $items, $body)
+    };
+    (@arm identity, $items:ident, $body:block) => {
+        with_collection!(@run load_identities, save_identities, $items, $body)
+    };
+    (@arm key, $items:ident, $body:block) => {
+        with_collection!(@run load_keys, save_keys, $items, $body)
+    };
+    (@arm folder, $items:ident, $body:block) => {
+        with_collection!(@run load_folders, save_folders, $items, $body)
+    };
+    (@arm snippet, $items:ident, $body:block) => {
+        with_collection!(@run load_snippets, save_snippets, $items, $body)
+    };
+    (@arm snippet_folder, $items:ident, $body:block) => {
+        with_collection!(@run load_snippet_folders, save_snippet_folders, $items, $body)
+    };
+    (@arm port_forwarding_rule, $items:ident, $body:block) => {
+        with_collection!(
+            @run load_port_forwarding_rules, save_port_forwarding_rules, $items, $body
+        )
+    };
+    (@run $load:ident, $save:ident, $items:ident, $body:block) => {{
+        let mut $items = $crate::storage::config::$load()?;
+        $body?;
+        Ok($crate::storage::config::$save(&$items)?)
+    }};
+}
+pub(crate) use with_collection;
+
 pub fn refile_into_folder<T: VaultObject>(
     items: &mut [T],
     ids: &[String],
@@ -257,20 +325,9 @@ pub fn refile_into_folder<T: VaultObject>(
     now: &str,
     folder_of: impl Fn(&mut T) -> &mut Option<String>,
 ) -> Result<(), crate::error::AppError> {
-    let named = |item: &T| ids.iter().any(|id| id == item.id());
-    let vaults: Vec<String> = vaults_of(items, named).into_iter().collect();
-    crate::vault_auth::check_vault_write(&vaults)?;
-    for item in items.iter_mut() {
-        if !ids.iter().any(|id| id == item.id()) {
-            continue;
-        }
+    stamp_named(items, ids, "folder_id", now, |item| {
         *folder_of(item) = folder_id.clone();
-        item.clocks_mut()
-            .insert("folder_id".to_string(), now.to_string());
-        let stamp = max_clock(item.clocks_mut(), now);
-        item.set_updated_at(stamp);
-    }
-    Ok(())
+    })
 }
 
 // ── The four command bodies every module spells identically ──────────────────
@@ -451,6 +508,7 @@ mod tests {
         updated_at: String,
         deleted_at: Option<String>,
         clocks: HashMap<String, String>,
+        sort_key: Option<String>,
     }
     impl_vault_object!(Thing, "Thing");
 
@@ -462,6 +520,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,
             clocks: HashMap::new(),
+            sort_key: None,
         }
     }
 
@@ -581,6 +640,29 @@ mod tests {
         let mut item = thing("a");
         finish_update(&mut item, "2026-03-01T00:00:00Z");
         assert_eq!(item.updated_at, "2026-03-01T00:00:00Z");
+    }
+
+    #[test]
+    fn stamp_named_sets_stamps_and_bumps_updated_at() {
+        let mut items = vec![thing("a"), thing("b"), thing("c")];
+        let ids = vec!["a".to_string(), "c".to_string()];
+        stamp_named(
+            &mut items,
+            &ids,
+            "sort_key",
+            "2026-03-01T00:00:00Z",
+            |item| *item.sort_key_mut() = Some("k".into()),
+        )
+        .unwrap();
+        for i in [0, 2] {
+            assert_eq!(items[i].sort_key.as_deref(), Some("k"));
+            assert_eq!(
+                items[i].clocks.get("sort_key").unwrap(),
+                "2026-03-01T00:00:00Z"
+            );
+            assert_eq!(items[i].updated_at, "2026-03-01T00:00:00Z");
+        }
+        assert_eq!(items[1], thing("b"));
     }
 
     #[test]

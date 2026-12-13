@@ -7,6 +7,8 @@ import { connectionTarget, refuseWhilePreviewing, targetOf } from "@/services/pr
 import type { TeamObjectType } from "@/services/teamObjects";
 import type { NavItem, PageNavItem } from "./navItems";
 
+import type { SortMode } from "@/utils/sortMode";
+
 export type { NavItem, PageNavItem };
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
@@ -31,7 +33,7 @@ export function isSettingsSection(value: string): value is SettingsSection {
 }
 
 export type LayoutMode = "grid" | "list";
-export type SortMode   = "name-asc" | "name-desc" | "newest" | "oldest" | "role-asc";
+export type { SortMode };
 export type KeysDrawerTab = "nav" | "edit" | "fn" | "panels" | "system";
 
 export const MIN_UI_SCALE = 0.75;
@@ -171,6 +173,7 @@ interface UIStore {
   membersLayoutMode: LayoutMode;
   membersSortMode: SortMode;
   snippetsLayoutMode: LayoutMode;
+  snippetsSortMode: SortMode;
   knownHostsLayoutMode: LayoutMode;
   prefsUpdatedAt: string;
   portForwardingPendingAction: PortForwardingPendingAction;
@@ -233,6 +236,7 @@ interface UIStore {
   setMembersLayoutMode: (v: LayoutMode) => void;
   setMembersSortMode: (v: SortMode) => void;
   setSnippetsLayoutMode: (v: LayoutMode) => void;
+  setSnippetsSortMode: (v: SortMode) => void;
   setKnownHostsLayoutMode: (v: LayoutMode) => void;
   snippetsPendingAction: SnippetsPendingAction;
   setSnippetsPendingAction: (action: SnippetsPendingAction) => void;
@@ -313,6 +317,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         membersLayoutMode: "list" as LayoutMode,
         membersSortMode: "role-asc" as SortMode,
         snippetsLayoutMode: "list" as LayoutMode,
+        snippetsSortMode: "name-asc" as SortMode,
         knownHostsLayoutMode: "grid" as LayoutMode,
         snippetsPendingAction: null as SnippetsPendingAction,
         membersPanelPending: null,
@@ -395,6 +400,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setMembersLayoutMode: (v) => setPref({ membersLayoutMode: v }),
         setMembersSortMode: (v) => setPref({ membersSortMode: v }),
         setSnippetsLayoutMode: (v) => setPref({ snippetsLayoutMode: v }),
+        setSnippetsSortMode: (v) => setPref({ snippetsSortMode: v }),
         setKnownHostsLayoutMode: (v) => setPref({ knownHostsLayoutMode: v }),
         setSnippetsPendingAction: (action) => refusePending(action, "snippet") || set({ snippetsPendingAction: action }),
         openMembersPanel: (panel) => set({ ...navTo("members"), homeView: false, membersPanelPending: panel }),
@@ -431,6 +437,7 @@ function sharedPreferences(state: UIStore) {
     membersLayoutMode: state.membersLayoutMode,
     membersSortMode: state.membersSortMode,
     snippetsLayoutMode: state.snippetsLayoutMode,
+    snippetsSortMode: state.snippetsSortMode,
     knownHostsLayoutMode: state.knownHostsLayoutMode,
     databaseLayout: state.databaseLayout,
     prefsUpdatedAt: state.prefsUpdatedAt,

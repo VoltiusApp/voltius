@@ -93,6 +93,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         updated_at: existing.updated_at.clone(), // caller sets this after clock bumps
         deleted_at: None,
         clocks: existing.clocks.clone(),
+        sort_key: existing.sort_key.clone(),
         extra: existing.extra.clone(),
     }
 }
@@ -149,7 +150,7 @@ connection_clocks! {
         shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database, vnc, rdp,
-        notes,
+        notes, sort_key,
     ],
     by_id: [jump_hosts, env_vars],
 }
@@ -237,6 +238,7 @@ fn build_connection(
         rdp: data.rdp,
         notes: data.notes,
         clocks,
+        sort_key: None,
         extra: Default::default(),
     }
 }
@@ -411,6 +413,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
             clocks: HashMap::new(),
+            sort_key: None,
             extra: Default::default(),
         }
     }
@@ -774,7 +777,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (46 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (47 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -785,6 +788,7 @@ mod tests {
         let old = sample_connection();
         let merged = merge_form_into_connection(&old, every_field_form());
         let mut new = merged;
+        new.sort_key = Some("m".into());
         bump_changed_clocks(&old, &mut new, "2026-02-02T00:00:00Z");
 
         let mut keys: Vec<String> = new.clocks.keys().cloned().collect();
@@ -828,6 +832,7 @@ mod tests {
             "serial_stop_bits",
             "share_connection",
             "shell_integration",
+            "sort_key",
             "tags",
             "terminal_encoding",
             "username",
@@ -839,7 +844,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 46);
+        assert_eq!(keys.len(), 47);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -855,10 +860,11 @@ mod tests {
 
         let old = sample_connection();
         let mut new = merge_form_into_connection(&old, every_field_form());
+        new.sort_key = Some("m".into());
         bump_changed_clocks(&old, &mut new, now);
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 46);
+        assert_eq!(seeded.len(), 47);
     }
 }

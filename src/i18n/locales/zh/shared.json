@@ -203,7 +203,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "最新优先",
-      "oldest": "最早优先"
+      "oldest": "最早优先",
+      "custom": "自定义"
     },
     "tagFilter": {
       "filterByTag": "按标签筛选",
@@ -285,6 +286,11 @@
       "objectLine": "按对象的权限需要 Business 套餐。",
       "removeOverrides": "移除覆盖设置"
     },
-    "availableWith": "{{plan}} 可用"
+    "availableWith": "{{plan}} 可用",
+    "reorder": {
+      "clearSearch": "清除搜索后才能调整顺序",
+      "readOnly": "只有可以编辑这些项目的成员才能更改其顺序",
+      "unpin": "取消置顶后才能调整顺序"
+    }
   }
 }

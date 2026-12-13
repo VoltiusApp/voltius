@@ -67,7 +67,7 @@ vi.mock("@/services/snippets", () => ({
 vi.mock("@/services/folders", () => ({
   listFolders: h.folders.list, saveFolder: h.folders.create, updateFolder: h.folders.update,
   adoptFolder: h.folders.adopt, deleteFolder: h.folders.remove,
-  moveObjectsToFolder: vi.fn(async () => {}),
+  moveObjectsToFolder: vi.fn(async () => {}), setSortKeyApi: vi.fn(async () => {}),
 }));
 vi.mock("@/services/portForwardingRules", () => ({
   listPfRules: h.rules.list, createPfRule: h.rules.create, updatePfRule: h.rules.update,

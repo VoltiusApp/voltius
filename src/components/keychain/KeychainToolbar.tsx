@@ -57,6 +57,7 @@ export function KeychainToolbar({
             onLayoutModeChange={onLayoutModeChange}
             sortMode={sortMode}
             onSortModeChange={onSortModeChange}
+            customOrder
             availableTags={availableTags}
             tagFilter={tagFilter}
             onTagFilterChange={onTagFilterChange}

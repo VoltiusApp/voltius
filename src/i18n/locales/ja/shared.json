@@ -203,7 +203,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "新しい順",
-      "oldest": "古い順"
+      "oldest": "古い順",
+      "custom": "カスタム"
     },
     "tagFilter": {
       "filterByTag": "タグで絞り込み",
@@ -285,6 +286,11 @@
       "objectLine": "オブジェクトごとの権限には Business が必要です。",
       "removeOverrides": "上書きを削除"
     },
-    "availableWith": "{{plan}} で利用可能"
+    "availableWith": "{{plan}} で利用可能",
+    "reorder": {
+      "clearSearch": "並べ替えるには検索をクリアしてください",
+      "readOnly": "これらの項目を編集できるメンバーだけが順序を変更できます",
+      "unpin": "順序を変更するにはピン留めを解除してください"
+    }
   }
 }

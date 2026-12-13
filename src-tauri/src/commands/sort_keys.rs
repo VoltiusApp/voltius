@@ -1,0 +1,142 @@
+use crate::commands::vault_object::{stamp_named, with_collection, VaultObject};
+use crate::error::AppError;
+use chrono::Utc;
+use serde::Deserialize;
+use std::collections::HashMap;
+
+const MAX_KEY_LEN: usize = 256;
+
+#[derive(Deserialize)]
+pub struct SortKeyEntry {
+    pub id: String,
+    pub sort_key: Option<String>,
+}
+
+// Nothing sorts between k and k+"0", so a trailing '0' would leave no key to insert there.
+fn validate_key(key: &str) -> Result<(), AppError> {
+    let well_formed = !key.is_empty()
+        && key.len() <= MAX_KEY_LEN
+        && key.chars().all(|c| c.is_ascii_alphanumeric())
+        && !key.ends_with('0');
+    if well_formed {
+        Ok(())
+    } else {
+        Err(format!("Invalid sort key: {key:?}").into())
+    }
+}
+
+fn set_sort_keys<T: VaultObject>(
+    items: &mut [T],
+    entries: &[SortKeyEntry],
+    now: &str,
+) -> Result<(), AppError> {
+    for key in entries.iter().filter_map(|e| e.sort_key.as_deref()) {
+        validate_key(key)?;
+    }
+    let keys: HashMap<&str, &Option<String>> = entries
+        .iter()
+        .map(|e| (e.id.as_str(), &e.sort_key))
+        .collect();
+    let ids: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
+    stamp_named(items, &ids, "sort_key", now, |item| {
+        if let Some(key) = keys.get(item.id()) {
+            *item.sort_key_mut() = (*key).clone();
+        }
+    })
+}
+
+#[tauri::command]
+pub fn vault_set_sort_keys(
+    object_type: String,
+    entries: Vec<SortKeyEntry>,
+) -> Result<(), AppError> {
+    let now = Utc::now().to_rfc3339();
+    with_collection!(
+        object_type.as_str(),
+        items,
+        [
+            connection,
+            identity,
+            key,
+            folder,
+            snippet,
+            snippet_folder,
+            port_forwarding_rule
+        ],
+        { set_sort_keys(&mut items, &entries, &now) }
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::folders::tests::folder;
+
+    const NOW: &str = "2026-03-01T00:00:00Z";
+
+    fn entry(id: &str, key: Option<&str>) -> SortKeyEntry {
+        SortKeyEntry {
+            id: id.to_string(),
+            sort_key: key.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn set_sort_keys_writes_and_clears() {
+        let mut items = vec![folder("a", None), folder("b", None)];
+        set_sort_keys(&mut items, &[entry("a", Some("V"))], NOW).unwrap();
+        assert_eq!(items[0].sort_key.as_deref(), Some("V"));
+        assert_eq!(items[0].clocks.get("sort_key").unwrap(), NOW);
+        assert_eq!(items[0].updated_at, NOW);
+        assert_eq!(items[1].sort_key, None);
+        assert!(items[1].clocks.is_empty());
+        assert_eq!(items[1].updated_at, "2026-01-01T00:00:00Z");
+
+        set_sort_keys(&mut items, &[entry("a", None)], "2026-04-01T00:00:00Z").unwrap();
+        assert_eq!(items[0].sort_key, None);
+        assert_eq!(
+            items[0].clocks.get("sort_key").unwrap(),
+            "2026-04-01T00:00:00Z"
+        );
+    }
+
+    #[test]
+    fn set_sort_keys_ignores_unknown_ids() {
+        let mut items = vec![folder("a", None)];
+        set_sort_keys(&mut items, &[entry("zz", Some("V"))], NOW).unwrap();
+        assert_eq!(items[0].sort_key, None);
+        assert!(items[0].clocks.is_empty());
+    }
+
+    #[test]
+    fn set_sort_keys_refuses_an_invalid_key_and_keeps_the_stored_one() {
+        let mut items = vec![folder("a", None)];
+        set_sort_keys(&mut items, &[entry("a", Some("V"))], NOW).unwrap();
+        let invalid = [entry("a", Some("W")), entry("a", Some("10"))];
+        assert!(set_sort_keys(&mut items, &invalid, "2026-04-01T00:00:00Z").is_err());
+        assert_eq!(items[0].sort_key.as_deref(), Some("V"));
+        assert_eq!(items[0].clocks.get("sort_key").unwrap(), NOW);
+    }
+
+    #[test]
+    fn a_key_over_256_chars_is_refused() {
+        assert!(validate_key(&"V".repeat(256)).is_ok());
+        assert!(validate_key(&"V".repeat(257)).is_err());
+    }
+
+    #[test]
+    fn an_empty_key_is_refused() {
+        assert!(validate_key("").is_err());
+    }
+
+    #[test]
+    fn a_key_outside_the_alphabet_is_refused() {
+        assert!(validate_key("a-b").is_err());
+    }
+
+    #[test]
+    fn a_key_ending_in_zero_is_refused() {
+        assert!(validate_key("10").is_err());
+        assert!(validate_key("01").is_ok());
+    }
+}

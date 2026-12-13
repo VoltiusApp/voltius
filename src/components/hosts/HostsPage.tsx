@@ -22,6 +22,7 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -346,9 +347,17 @@ export default function HostsPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!searchQuery || tagFilter.length > 0,
+      layout: layoutMode,
+      lists: { folders: { type: "folder", items: visibleFolders }, hosts: { type: "connection", items: mainHosts } },
+      onError: setError,
+    }),
     ...folderDragHandlers({
       moveItems: async (ids, folderId) => {
         await moveObjectsToFolder(ids, "connection", folderId);
@@ -713,6 +722,7 @@ export default function HostsPage() {
                   <div
                     data-drag-surface="true"
                     {...cardGridProps(layoutMode, "card")}
+                    {...reorderListProps("folders")}
                   >
                     {visibleFolders.map((folder) => {
                       const canEditFolder = can("EDIT_FOLDERS", folder.vault_id ?? "personal", folder.id);
@@ -764,6 +774,7 @@ export default function HostsPage() {
                   <SectionHeader label={t("hosts.page.pinned")} count={pinnedHosts.length} />
                   <div
                     {...cardGridProps(layoutMode, "wide")}
+                    {...reorderListProps("pinned", t("shared.reorder.unpin"))}
                   >
                     {pinnedHosts.map(renderHost)}
                   </div>
@@ -781,6 +792,7 @@ export default function HostsPage() {
                   <div
                     data-drag-surface="true"
                     {...cardGridProps(layoutMode, "wide")}
+                    {...reorderListProps("hosts")}
                   >
                     {(showForm || showSerialForm) && !editing && <DraftHostCard layout={layoutMode} serial={showSerialForm} iconKey={draftIcon} />}
                     {mainHosts.map(renderHost)}

@@ -19,6 +19,8 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
+import { notifyError } from "@/utils/notifyError";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -58,7 +60,6 @@ import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
-import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
@@ -240,7 +241,7 @@ function SkeletonList() {
 
 export function SnippetsPage() {
   const { t } = useTranslation();
-  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet } = useSnippetStore();
+  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet, moveSnippetsToFolder } = useSnippetStore();
   const recentEntries = useSnippetRecentStore((s) => s.entries);
   const addRecentEntry = useSnippetRecentStore((s) => s.add);
   const removeRecentEntry = useSnippetRecentStore((s) => s.remove);
@@ -276,7 +277,8 @@ export function SnippetsPage() {
   const [search, setSearch] = useState("");
   const [communitySearch, setCommunitySearch] = useState("");
   const [sharing, setSharing] = useState<{ snippets: Snippet[]; packName?: string } | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("name-asc");
+  const sortMode = useUIStore((s) => s.snippetsSortMode);
+  const setSortMode = useUIStore((s) => s.setSnippetsSortMode);
   const [showAllRecent, setShowAllRecent] = useState(false);
 
   // Editing state
@@ -472,16 +474,23 @@ export function SnippetsPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
-    ...folderDragHandlers({
-      moveItems: async (ids, folderId) => {
-        for (const id of ids) {
-          const s = snippets.find((x) => x.id === id);
-          if (s) await updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
-        }
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: hasSearch,
+      layout: layoutMode,
+      lists: {
+        folders: { type: "snippet_folder", items: visibleFolders },
+        favorites: { type: "snippet", items: favorites },
+        snippets: { type: "snippet", items: mainSnippets },
       },
+      onError: notifyError,
+    }),
+    ...folderDragHandlers({
+      moveItems: (ids, folderId) => moveSnippetsToFolder(ids, folderId),
       moveFolders: async (folderDragIds, targetParentId) => {
         for (const id of folderDragIds) await moveFolder(id, targetParentId);
       },
@@ -878,7 +887,7 @@ export function SnippetsPage() {
               {favorites.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.pinned")} count={favorites.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>{favorites.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("favorites")}>{favorites.map(renderCard)}</div>
                 </div>
               )}
 
@@ -886,7 +895,7 @@ export function SnippetsPage() {
               {visibleFolders.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.folders")} count={visibleFolders.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("folders")}>
                     {visibleFolders.map((folder) => (
                       <FolderCard
                         key={folder.id}
@@ -938,7 +947,7 @@ export function SnippetsPage() {
                       count={mainSnippets.length}
                     />
                   )}
-                  <div {...cardGridProps(layoutMode, "card")}>{mainSnippets.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("snippets")}>{mainSnippets.map(renderCard)}</div>
                 </div>
               ) : !hasSearch && activeFolderId ? (
                 <FolderEmptyState actions={canCreate ? [{ label: t("snippets.page.addSnippet"), onClick: () => openSnippet("new") }] : []} />

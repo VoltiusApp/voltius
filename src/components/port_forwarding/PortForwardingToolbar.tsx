@@ -45,6 +45,7 @@ export function PortForwardingToolbar({
             onLayoutModeChange={onLayoutModeChange}
             sortMode={sortMode}
             onSortModeChange={onSortModeChange}
+            customOrder
           />
         </div>
 

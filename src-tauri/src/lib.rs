@@ -429,6 +429,7 @@ pub fn run() {
             commands::folders::folder_adopt,
             commands::folders::folder_delete,
             commands::folders::folder_move_objects,
+            commands::sort_keys::vault_set_sort_keys,
             commands::identities::identity_list,
             commands::identities::identity_save,
             commands::identities::identity_update,

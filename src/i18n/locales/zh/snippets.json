@@ -83,10 +83,6 @@
       "filterPlaceholder": "筛选代码片段...",
       "gridLabel": "网格",
       "listLabel": "列表",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "最新优先",
-      "sortOldest": "最早优先",
       "newSnippet": "新建代码片段",
       "newSnippetOptions": "新建代码片段选项",
       "newFolder": "新建文件夹"

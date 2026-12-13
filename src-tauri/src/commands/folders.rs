@@ -1,7 +1,7 @@
 use crate::commands::vault_object::{
     bump, cascade_tombstone, effective_vault, find_mut, finish_update, impl_vault_object,
     initial_clocks, merge_fields, refile_into_folder, requested_vault, subtree_ids, tombstone,
-    vault_object_commands, vaults_of,
+    vault_object_commands, vaults_of, with_collection,
 };
 use crate::error::AppError;
 use crate::storage::config::{
@@ -23,6 +23,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "vault_id",
     "color",
     "icon",
+    "sort_key",
 ];
 
 // `folder_save` authorized the vault before loading; the macro loads first. Both
@@ -54,6 +55,7 @@ fn build_folder(id: String, data: FolderFormData, now: &str, created_at: Option<
         updated_at: now.to_string(),
         deleted_at: None,
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -155,37 +157,18 @@ pub fn folder_move_objects(
     folder_id: Option<String>,
 ) -> Result<(), AppError> {
     let now = Utc::now().to_rfc3339();
-    match object_type.as_str() {
-        "connection" => {
-            let mut items = load_connections()?;
-            refile_into_folder(&mut items, &object_ids, &folder_id, &now, |c| {
-                &mut c.folder_id
-            })?;
-            Ok(save_connections(&items)?)
-        }
-        "identity" => {
-            let mut items = load_identities()?;
-            refile_into_folder(&mut items, &object_ids, &folder_id, &now, |i| {
-                &mut i.folder_id
-            })?;
-            Ok(save_identities(&items)?)
-        }
-        "key" => {
-            let mut items = load_keys()?;
-            refile_into_folder(&mut items, &object_ids, &folder_id, &now, |k| {
-                &mut k.folder_id
-            })?;
-            Ok(save_keys(&items)?)
-        }
-        _ => Err(format!("Unknown object type: {}", object_type).into()),
-    }
+    with_collection!(object_type.as_str(), items, [connection, identity, key], {
+        refile_into_folder(&mut items, &object_ids, &folder_id, &now, |o| {
+            &mut o.folder_id
+        })
+    })
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn folder(id: &str, parent: Option<&str>) -> Folder {
+    pub(crate) fn folder(id: &str, parent: Option<&str>) -> Folder {
         Folder {
             id: id.to_string(),
             name: id.to_string(),
@@ -199,6 +182,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,
             clocks: std::collections::HashMap::new(),
+            sort_key: None,
         }
     }
 
@@ -227,6 +211,7 @@ mod tests {
                 "name",
                 "object_type",
                 "parent_folder_id",
+                "sort_key",
                 "vault_id"
             ]
         );

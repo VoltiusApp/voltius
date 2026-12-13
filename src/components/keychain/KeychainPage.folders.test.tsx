@@ -140,6 +140,7 @@ vi.mock("@/hooks/useDragToFolder", () => ({
     handleFolderDragStart: vi.fn(),
     folderDropProps: () => ({}),
     ejectDropProps: () => ({}),
+    reorderListProps: () => ({}),
   }),
 }));
 vi.mock("@/hooks/useSyncedFormKey", () => ({ useSyncedFormKey: () => 0 }));

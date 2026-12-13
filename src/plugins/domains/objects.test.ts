@@ -84,6 +84,7 @@ function fakePorts(over: Partial<ObjectPorts> = {}): ObjectPorts {
     updateRule: vi.fn(async () => {}),
     deleteRule: vi.fn(async () => {}),
     moveRuleFolder: vi.fn(async () => {}),
+    moveSnippetsToFolder: vi.fn(async () => {}),
 
     moveObjectsToFolder: vi.fn(async () => {}),
     saveFolder: vi.fn(async () => folder({ id: "f-new" })),
@@ -94,6 +95,7 @@ function fakePorts(over: Partial<ObjectPorts> = {}): ObjectPorts {
     updateSnippetFolder: vi.fn(async () => {}),
     deleteSnippetFolder: vi.fn(async () => {}),
     moveSnippetFolder: vi.fn(async () => {}),
+    setSortKeys: vi.fn(async () => {}),
     ...over,
   };
 }
@@ -264,7 +266,8 @@ describe("createObjectsAPI", () => {
     const ports = fakePorts();
     const out = await objects(ports).move({ ids: ["s1"], folderId: "sf1", vaultId: null });
     expect(out.moved).toBe(1);
-    expect(ports.updateSnippet).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: "sf1" }));
+    expect(ports.moveSnippetsToFolder).toHaveBeenCalledWith(["s1"], "sf1");
+    expect(ports.updateSnippet).not.toHaveBeenCalled();
   });
 });
 

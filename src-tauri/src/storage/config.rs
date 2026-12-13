@@ -258,6 +258,8 @@ pub struct Folder {
     /// Per-field LWW clocks: field_name → RFC3339 timestamp of last write.
     /// "__deleted__" key tracks when the entity was soft-deleted.
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -388,6 +390,8 @@ pub struct Connection {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
     /// Fields from a newer version, written back unchanged.
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -513,6 +517,8 @@ pub struct Identity {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -554,6 +560,8 @@ pub struct SshKey {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -997,6 +1005,8 @@ pub struct Snippet {
     #[serde(default = "default_personal")]
     pub vault_id: String,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1066,6 +1076,8 @@ pub struct PortForwardingRule {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1199,6 +1211,8 @@ pub struct SnippetFolder {
     #[serde(default = "default_personal")]
     pub vault_id: String,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1438,6 +1452,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
             extra: Default::default(),
         }
     }
@@ -1506,6 +1521,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
         }
     }
 
@@ -1523,6 +1539,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
         }
     }
 

@@ -9,7 +9,7 @@ import { ToolbarDropdown } from "./ToolbarDropdown";
 import { useWslDistros } from "@/hooks/useWslDistros";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { AvatarTile } from "@/components/shared/AvatarTile";
-import { SORT_MODE_ICONS, useFilterShortcut } from "./ToolbarViewControls";
+import { SORT_MODE_ICONS, sortOptions, useFilterShortcut } from "./ToolbarViewControls";
 import type { SortMode } from "./ToolbarViewControls";
 import { useIsMobile } from "@/utils/platform";
 import type { Connection } from "@/types";
@@ -107,12 +107,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
           icon={SORT_MODE_ICONS[sortMode]}
           value={sortMode}
           menuWidth={200}
-          options={[
-            { value: "name-asc",  label: t("shared.sort.nameAsc"), icon: "lucide:arrow-up-a-z" },
-            { value: "name-desc", label: t("shared.sort.nameDesc"), icon: "lucide:arrow-down-a-z" },
-            { value: "newest",    label: t("shared.sort.newest"), icon: "lucide:arrow-down-0-1" },
-            { value: "oldest",    label: t("shared.sort.oldest"), icon: "lucide:arrow-up-0-1" },
-          ]}
+          options={sortOptions(t)}
           onChange={setSortMode}
         />
       </div>

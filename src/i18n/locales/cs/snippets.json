@@ -27,10 +27,6 @@
       "filterPlaceholder": "Filtrovat úryvky…",
       "gridLabel": "Mřížka",
       "listLabel": "Seznam",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Nejnovější první",
-      "sortOldest": "Nejstarší první",
       "newSnippet": "Nový úryvek",
       "newSnippetOptions": "Možnosti nového úryvku",
       "newFolder": "Nová složka"

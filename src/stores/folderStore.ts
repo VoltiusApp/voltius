@@ -5,7 +5,6 @@ import * as api from "@/services/folders";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { useHistoryStore } from "@/stores/historyStore";
-import i18n from "@/i18n";
 import { pushCreateHistory } from "@/stores/recreateHistory";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useKeyStore } from "@/stores/keyStore";
@@ -18,6 +17,8 @@ import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaul
 import { withPin } from "@/stores/withPin";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
+import { partitionObjects, saveTeamObjects } from "@/stores/teamObjectStores";
+import { recordFolderMove, recordRefile } from "@/services/sortKeys";
 
 interface FolderStore {
   folders: Folder[];
@@ -256,149 +257,39 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
 
   moveObjectsToFolder: async (objectIds, objectType, folderId) => {
     assertNotPreviewing();
-    const prevFolderIds = new Map<string, string | null>();
-    // Partition objects into personal (local DB) vs team-vault (server-backed)
-    const personalIds: string[] = [];
-    const teamIdsByTeam = new Map<string, string[]>();
-
-    const partition = <T extends { id: string; folder_id?: string | null }>(
-      personal: T[],
-      teamMap: Record<string, T[]>,
-    ) => {
-      for (const oid of objectIds) {
-        const local = personal.find((x) => x.id === oid);
-        if (local) {
-          personalIds.push(oid);
-          prevFolderIds.set(oid, local.folder_id ?? null);
-          continue;
-        }
-        let found = false;
-        for (const [tid, items] of Object.entries(teamMap)) {
-          const item = items.find((x) => x.id === oid);
-          if (item) {
-            prevFolderIds.set(oid, item.folder_id ?? null);
-            const arr = teamIdsByTeam.get(tid) ?? [];
-            arr.push(oid);
-            teamIdsByTeam.set(tid, arr);
-            found = true;
-            break;
-          }
-        }
-        if (!found) prevFolderIds.set(oid, null);
-      }
-    };
-
-    if (objectType === "connection") {
-      const cs = useConnectionStore.getState();
-      partition(cs.connections, cs.teamConnections);
-    } else if (objectType === "key") {
-      const ks = useKeyStore.getState();
-      partition(ks.keys, ks.teamKeys);
-    } else if (objectType === "identity") {
-      const is = useIdentityStore.getState();
-      partition(is.identities, is.teamIdentities);
-    }
+    const { personalIds, byTeam, found } = partitionObjects(objectType, objectIds);
+    const prevFolderIds = new Map<string, string | null>(objectIds.map((oid) => [oid, found.get(oid)?.folder_id ?? null]));
 
     if (personalIds.length > 0) {
       await api.moveObjectsToFolder(personalIds, objectType, folderId);
       syncAfterEdit("folder");
     }
-
-    for (const [teamId, ids] of teamIdsByTeam) {
-      const now = new Date().toISOString();
-      if (objectType === "connection") {
-        const items = useConnectionStore.getState().teamConnections[teamId] ?? [];
-        const updated = items.map((c) =>
-          ids.includes(c.id)
-            ? { ...c, folder_id: folderId ?? undefined, updated_at: now, clocks: { ...c.clocks, updated_at: now } }
-            : c,
-        );
-        for (const c of updated) {
-          if (ids.includes(c.id)) await saveTeamVaultObject(teamId, "connection", c);
-        }
-        useConnectionStore.setState((s) => ({
-          teamConnections: { ...s.teamConnections, [teamId]: updated },
-        }));
-      } else if (objectType === "key") {
-        const items = useKeyStore.getState().teamKeys[teamId] ?? [];
-        const updated = items.map((k) =>
-          ids.includes(k.id)
-            ? { ...k, folder_id: folderId ?? undefined, updated_at: now, clocks: { ...k.clocks, updated_at: now } }
-            : k,
-        );
-        for (const k of updated) {
-          if (ids.includes(k.id)) await saveTeamVaultObject(teamId, "key", k);
-        }
-        useKeyStore.setState((s) => ({
-          teamKeys: { ...s.teamKeys, [teamId]: updated },
-        }));
-      } else if (objectType === "identity") {
-        const items = useIdentityStore.getState().teamIdentities[teamId] ?? [];
-        const updated = items.map((i) =>
-          ids.includes(i.id)
-            ? { ...i, folder_id: folderId ?? undefined, updated_at: now, clocks: { ...i.clocks, updated_at: now } }
-            : i,
-        );
-        for (const i of updated) {
-          if (ids.includes(i.id)) await saveTeamVaultObject(teamId, "identity", i);
-        }
-        useIdentityStore.setState((s) => ({
-          teamIdentities: { ...s.teamIdentities, [teamId]: updated },
-        }));
-      }
-    }
-
-    useHistoryStore.getState().push({
-      label: i18n.t("common.history.movedToFolder", { count: objectIds.length }),
-      undo: async () => {
-        const groups = new Map<string | null, string[]>();
-        prevFolderIds.forEach((prevId, oid) => {
-          if (!groups.has(prevId)) groups.set(prevId, []);
-          groups.get(prevId)!.push(oid);
-        });
-        for (const [prevFolderId, ids] of groups) {
-          await useFolderStore.getState().moveObjectsToFolder(ids, objectType, prevFolderId);
-        }
-      },
-      redo: async () => { await useFolderStore.getState().moveObjectsToFolder(objectIds, objectType, folderId); },
-    });
+    await saveTeamObjects(objectType, byTeam, () => ({ folder_id: folderId ?? undefined }));
+    await recordRefile(objectType, prevFolderIds, folderId, (ids, to) => useFolderStore.getState().moveObjectsToFolder(ids, objectType, to));
   },
 
   moveFolder: async (id, parentFolderId) => {
     assertNotPreviewing();
     const teamEntry = findTeamEntry(get().teamFolders, id);
+    const folder = teamEntry?.item ?? get().folders.find((f) => f.id === id);
+    if (!folder) return;
     if (teamEntry) {
-      const { teamId, item: folder } = teamEntry;
-      const prevParentId = folder.parent_folder_id ?? null;
-      const updated = await saveStampedTeamObject(teamId, "folder", folder, {
+      const updated = await saveStampedTeamObject(teamEntry.teamId, "folder", folder, {
         parent_folder_id: parentFolderId ?? undefined,
       });
-      set((s) => ({ teamFolders: upsertInTeamMap(s.teamFolders, teamId, updated) }));
-      useHistoryStore.getState().push({
-        label: `Moved folder "${folder.name}"`,
-        undo: async () => { await useFolderStore.getState().moveFolder(id, prevParentId); },
-        redo: async () => { await useFolderStore.getState().moveFolder(id, parentFolderId); },
-      });
-      return;
+      set((s) => ({ teamFolders: upsertInTeamMap(s.teamFolders, teamEntry.teamId, updated) }));
+    } else {
+      await api.updateFolder(id, withPin<FolderFormData>({
+        name: folder.name,
+        object_type: folder.object_type,
+        parent_folder_id: parentFolderId ?? undefined,
+        vault_id: folder.vault_id,
+      }, folder));
+      const folders = await api.listFolders();
+      set({ folders });
+      syncAfterEdit("folder", id);
     }
-
-    const folder = get().folders.find((f) => f.id === id);
-    if (!folder) return;
-    const prevParentId = folder.parent_folder_id ?? null;
-    await api.updateFolder(id, withPin<FolderFormData>({
-      name: folder.name,
-      object_type: folder.object_type,
-      parent_folder_id: parentFolderId ?? undefined,
-      vault_id: folder.vault_id,
-    }, folder));
-    const folders = await api.listFolders();
-    set({ folders });
-    syncAfterEdit("folder", id);
-    useHistoryStore.getState().push({
-      label: `Moved folder "${folder.name}"`,
-      undo: async () => { await useFolderStore.getState().moveFolder(id, prevParentId); },
-      redo: async () => { await useFolderStore.getState().moveFolder(id, parentFolderId); },
-    });
+    await recordFolderMove("folder", folder, parentFolderId, (fid, to) => useFolderStore.getState().moveFolder(fid, to));
   },
 
   pinFolder: async (id, pinned) => {

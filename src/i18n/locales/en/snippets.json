@@ -25,10 +25,6 @@
       "filterPlaceholder": "Filter snippets...",
       "gridLabel": "Grid",
       "listLabel": "List",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Newest first",
-      "sortOldest": "Oldest first",
       "newSnippet": "New Snippet",
       "newSnippetOptions": "New snippet options",
       "newFolder": "New Folder"
