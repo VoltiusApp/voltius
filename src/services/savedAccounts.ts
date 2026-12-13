@@ -241,8 +241,6 @@ export async function saveCurrentAccount(pendingSecret?: string): Promise<boolea
   if (!isSwitchable(entry)) return false;
 
   await upsertSavedAccount(entry);
-  // Retried on every launch: a sealed device keeps no plain password in any switcher entry.
-  if (secret?.kind === "sealed") await forgetSavedPlainPasswords();
   return true;
 }
 
