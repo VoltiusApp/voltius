@@ -20,20 +20,8 @@ import { KnownHostsToolbar } from "./KnownHostsToolbar";
 import { HostAuthoritiesSection } from "./HostAuthoritiesSection";
 import type { KnownHost, VaultOption } from "@/types";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
-import { compareStrings } from "@/utils/localeFormat";
+import { sortByMode } from "@/utils/sortMode";
 import { useSearchMatcher } from "@/utils/search";
-
-function sortHosts(hosts: KnownHost[], mode: SortMode): KnownHost[] {
-  return [...hosts].sort((a, b) => {
-    switch (mode) {
-      case "name-asc":  return compareStrings(a.host + a.port, b.host + b.port);
-      case "name-desc": return compareStrings(b.host + b.port, a.host + a.port);
-      case "newest":    return b.created_at.localeCompare(a.created_at);
-      case "oldest":    return a.created_at.localeCompare(b.created_at);
-      default:          return 0;
-    }
-  });
-}
 
 export default function KnownHostsPage() {
   const { t } = useTranslation();
@@ -64,7 +52,7 @@ export default function KnownHostsPage() {
       if (accessibleVaultIds.length > 0 && !accessibleVaultIds.includes(hvid)) return false;
       return match(h.host, h.name);
     });
-    return sortHosts(visible, sortMode);
+    return sortByMode(visible, sortMode, (h) => h.host + h.port);
   }, [knownHosts, match, sortMode, accessibleVaultIds]);
 
   const orderedIds = useMemo(() => filtered.map((h) => h.id), [filtered]);

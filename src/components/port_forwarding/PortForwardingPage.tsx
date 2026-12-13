@@ -50,24 +50,12 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
-import { compareStrings } from "@/utils/localeFormat";
+import { sortByMode } from "@/utils/sortMode";
 import { useSearchMatcher } from "@/utils/search";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 import { folderTarget, refuseWhilePreviewing, ruleTarget, whenWritable } from "@/services/previewGuard";
 import { usePreviewActive } from "@/hooks/previewScope";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
-
-function sortRules(rules: PortForwardingRule[], mode: SortMode): PortForwardingRule[] {
-  return [...rules].sort((a, b) => {
-    switch (mode) {
-      case "name-asc": return compareStrings(a.name, b.name);
-      case "name-desc": return compareStrings(b.name, a.name);
-      case "oldest": return a.created_at.localeCompare(b.created_at);
-      case "newest":
-      default: return b.created_at.localeCompare(a.created_at);
-    }
-  });
-}
 
 export function PortForwardingPage() {
   const { t } = useTranslation();
@@ -145,7 +133,7 @@ export function PortForwardingPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "port_forwarding");
+  } = useFolderNavigation(scopedFolders, "port_forwarding", sortMode as SortMode);
   const { folderBlocked, addFolder } = useNewFolder("port_forwarding", folderPath, saveFolder);
 
   const q = search.trim();
@@ -159,7 +147,7 @@ export function PortForwardingPage() {
       if (activeFolderId) return r.folder_id === activeFolderId;
       return scopedFolders.length === 0 || !r.folder_id || !scopedFolderIds.has(r.folder_id);
     });
-    return sortRules(accessible, sortMode as SortMode);
+    return sortByMode(accessible, sortMode as SortMode);
   }, [rules, accessibleVaultIds, match, sortMode, activeFolderId, scopedFolders, scopedFolderIds]);
 
   const filteredIds = useMemo(

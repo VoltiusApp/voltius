@@ -214,7 +214,7 @@ export default function HostsPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "connection");
+  } = useFolderNavigation(scopedFolders, "connection", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("connection", folderPath, saveFolder);
 
   // When inside a folder, show only that folder's items; otherwise show unfoldered items

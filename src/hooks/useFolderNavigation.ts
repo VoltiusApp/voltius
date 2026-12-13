@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { rootedParentId } from "@/utils/folderTree";
+import { sortByMode } from "@/utils/sortMode";
 
 export interface FolderNavigable {
   id: string;
   parent_folder_id?: string | null;
+  name?: string;
+  created_at?: string;
 }
 
 const rememberedFolders = new Map<string, string | null>();
@@ -27,9 +31,11 @@ export function folderLevel<T extends FolderNavigable>(allFolders: T[], byId: Ma
 
 /**
  * Generic folder navigation hook — tracks breadcrumb path and derives
- * visible folders at the current level. With `rememberAs`, the open folder survives the page unmounting.
+ * visible folders at the current level. With `rememberAs`, the open folder survives the page unmounting;
+ * with `sortMode`, folders come out in the order the page's sort menu shows.
  */
-export function useFolderNavigation<T extends FolderNavigable>(allFolders: T[], rememberAs?: string) {
+export function useFolderNavigation<T extends FolderNavigable>(unsorted: T[], rememberAs?: string, sortMode?: SortMode) {
+  const allFolders = useMemo(() => (sortMode ? sortByMode(unsorted, sortMode) : unsorted), [unsorted, sortMode]);
   const [openId, setOpenId] = useState<string | null>(() => (rememberAs && rememberedFolders.get(rememberAs)) || null);
   const byId = useMemo(() => new Map(allFolders.map((f) => [f.id, f])), [allFolders]);
   // A folder that left the list (vault switched, folder deleted elsewhere) falls back to the root.
