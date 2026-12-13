@@ -231,7 +231,7 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
         style={{
           color: "var(--t-text-dim)",
         }}
-        {...greyedProps(touch, isHost ? null : leaveBlockedReason, () => void handleStopOrLeave())}
+        {...greyedProps(!!touch, isHost ? null : leaveBlockedReason, () => void handleStopOrLeave())}
         onMouseEnter={(e) => {
           (e.currentTarget as HTMLButtonElement).style.color = "var(--t-status-error)";
           (e.currentTarget as HTMLButtonElement).style.background = "color-mix(in srgb, var(--t-status-error) 10%, transparent)";
