@@ -71,10 +71,11 @@ describe("ExtraKeysEditor", () => {
   test("the swipe-up sheet can clear or change an alternate", () => {
     render(<ExtraKeysEditor />);
     fireEvent.click(q('[data-extra-keys-alt="Esc"]')!);
-    expect(q('[data-extra-key-pick="Esc"]')!.disabled).toBe(true);
+    expect(q('[data-extra-key-pick="~"]')).toBeTruthy();
     fireEvent.click(q('[data-extra-key-pick=""]')!);
     expect(layout()[0]).toEqual({ key: "Esc" });
     fireEvent.click(q('[data-extra-keys-alt="Esc"]')!);
+    expect(q('[data-extra-key-pick="Esc"]')!.disabled).toBe(true);
     fireEvent.click(q('[data-extra-key-pick="Delete"]')!);
     expect(layout()[0]).toEqual({ key: "Esc", alt: "Delete" });
   });

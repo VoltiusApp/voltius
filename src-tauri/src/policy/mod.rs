@@ -764,10 +764,14 @@ fn is_range_entry(v: &Value) -> bool {
 
 pub fn lock_problem(layer: Layer, key: &str) -> Option<String> {
     match (layer, key_def(key)?.lock) {
-        (Layer::Policy, LockKind::Never) => Some(
-            "appSettings.plugins.overrides cannot be locked; use plugins.enabled / plugins.disabled"
-                .to_string(),
-        ),
+        (Layer::Policy, LockKind::Never) => {
+            let hint = if key == "appSettings.plugins.overrides" {
+                "; use plugins.enabled / plugins.disabled"
+            } else {
+                ""
+            };
+            Some(format!("{key} cannot be locked{hint}"))
+        }
         (Layer::Defaults, LockKind::Only) => Some(format!("{key} belongs under policy")),
         _ => None,
     }
@@ -2165,6 +2169,14 @@ mod tests {
     fn enrollment_token_in_defaults_is_refused() {
         assert!(lock_problem(Layer::Defaults, "enrollment.token").is_some());
         assert!(lock_problem(Layer::Policy, "enrollment.token").is_none());
+    }
+
+    #[test]
+    fn a_never_lock_key_names_itself() {
+        assert_eq!(
+            lock_problem(Layer::Policy, "appSettings.terminal.extraKeys").as_deref(),
+            Some("appSettings.terminal.extraKeys cannot be locked")
+        );
     }
 
     #[test]
