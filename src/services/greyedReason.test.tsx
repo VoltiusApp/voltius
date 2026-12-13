@@ -14,7 +14,10 @@ import { touchTap } from "@/test/touchTap";
 import { installGreyedTapReasons } from "./greyedReason";
 
 vi.mock("@iconify/react", () => ({ Icon: () => <svg data-icon="" /> }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 vi.mock("@/components/mobile/sheets/BottomSheet", () => ({ default: () => null }));
 
 const REASON = "Ask an owner for the Edit permission";
