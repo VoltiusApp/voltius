@@ -30,7 +30,9 @@ function setup(enabled = true, reason?: string) {
   const area = document.createElement("div");
   area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0 });
   const desk = { offerFiles: vi.fn(async () => {}) };
-  const view = renderHook(() => useDesktopDrop({ current: canvas }, { current: area }, desk as unknown as DesktopSession, enabled, reason));
+  const canvasRef = { current: canvas };
+  const areaRef = { current: area };
+  const view = renderHook(() => useDesktopDrop(canvasRef, areaRef, desk as unknown as DesktopSession, enabled, reason));
   return { desk, view };
 }
 

@@ -135,7 +135,7 @@ describe("FilesTray", () => {
 
   test("the phone layout has no grip and never drags", () => {
     h.platform = "android";
-    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onSend={onSend} onClose={vi.fn()} />);
+    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onSend={vi.fn()} onClose={vi.fn()} />);
     expect(container.querySelector(".cursor-grab")).toBeNull();
     dragRow("a.txt");
     expect(h.dragOut).not.toHaveBeenCalled();
