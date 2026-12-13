@@ -19,6 +19,7 @@ const HAND_WRITTEN: SettingKeyDef[] = [
   },
   { id: "appSettings.terminal.cursorStyle", labelKey: "settings.terminal.cursorStyle.title" },
   { id: "appSettings.terminal.keywordRules", labelKey: "settings.terminal.keywordHighlight.title" },
+  { id: "appSettings.terminal.extraKeys", labelKey: "settings.terminal.extraKeys.title" },
   { id: "appSettings.sftp.autoRefreshIntervalMs", labelKey: "settings.sftp.filePanel.refreshInterval.title" },
   { id: "appSettings.plugins.overrides", labelKey: "settings.sync.settingKey.pluginOverrides" },
   { id: "appSettings.keepalivePreset", labelKey: "settings.hosts.keepalive.title" },

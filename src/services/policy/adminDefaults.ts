@@ -16,6 +16,7 @@ const BUILT_IN: Record<string, () => unknown> = {
   "appSettings.terminal.preferredShell": () => useTerminalSettingsStore.getInitialState().preferredShell,
   "appSettings.terminal.cursorStyle": () => useTerminalSettingsStore.getInitialState().cursorStyle,
   "appSettings.terminal.keywordRules": () => useTerminalSettingsStore.getInitialState().keywordRules,
+  "appSettings.terminal.extraKeys": () => useTerminalSettingsStore.getInitialState().extraKeys,
   "appSettings.sftp.autoRefreshIntervalMs": () => useSftpSettingsStore.getInitialState().autoRefreshIntervalMs,
   "appSettings.plugins.overrides": () => usePluginRegistryStore.getInitialState().overrides,
   "appSettings.keepalivePreset": () => useConnectivitySettingsStore.getInitialState().keepalivePreset,
