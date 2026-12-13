@@ -146,7 +146,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           open: filesOpen && !filesReason,
           onToggle: () => setFilesOpen((open) => !open),
           tray: (
-            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} onClose={closeFiles} />
+            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} dragOut={(index, paths) => desk.dragOut(index, paths)} onClose={closeFiles} />
           ),
         }}
         scale={scale}

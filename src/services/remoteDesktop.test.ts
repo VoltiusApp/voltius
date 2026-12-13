@@ -445,6 +445,20 @@ describe("DesktopSession file copy", () => {
     desk.dispose();
   });
 
+  it("a failed native drag turns the ready row into an error row so Fetch returns", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") return [{ index: 0, path: "/cache/a.txt" }];
+      if (command === "desktop_drag_out") throw new Error("These files are no longer available to drag");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await desk.fetchFiles([0]);
+    await desk.dragOut(0, ["/cache/a.txt"]);
+    expect(calls("desktop_drag_out")[0][1]).toEqual({ paths: ["/cache/a.txt"] });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "error", error: expect.stringContaining("no longer available") });
+    desk.dispose();
+  });
+
   it("saving to a folder leaves the item's state as it was", async () => {
     vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? [{ index: 0, path: "/dest/a.txt" }] : undefined)) as never);
     const desk = new DesktopSession("s");

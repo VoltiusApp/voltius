@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use sysinfo::Disks;
+#[cfg(desktop)]
+use tauri::WebviewWindow;
 use tauri::{AppHandle, State};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -240,6 +242,48 @@ pub async fn desktop_files_fetch(
     sftp.finish_transfer(&transfer_id).await;
     sessions.fetches.forget(&transfer_id);
     result.map(|paths| paths.into_iter().map(FetchedPath::from).collect())
+}
+
+#[cfg(desktop)]
+fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
+    let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    if paths.is_empty()
+        || paths
+            .iter()
+            .any(|path| !path.is_absolute() || !path.exists())
+    {
+        return Err(AppError::from(
+            "These files are no longer available to drag",
+        ));
+    }
+    Ok(paths)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn desktop_drag_out(window: WebviewWindow, paths: Vec<String>) -> Result<(), AppError> {
+    let paths = drag_paths(paths)?;
+    let failed = |e: String| AppError::from(format!("Could not start the drag: {e}"));
+    let (tx, rx) = std::sync::mpsc::channel();
+    let target = window.clone();
+    window
+        .run_on_main_thread(move || {
+            #[cfg(target_os = "linux")]
+            let host = target.gtk_window().map_err(|e| e.to_string());
+            #[cfg(not(target_os = "linux"))]
+            let host = Ok::<_, String>(target);
+            let started = host.and_then(|host| {
+                let item = drag::DragItem::Files(paths);
+                let image = drag::Image::Raw(include_bytes!("../../icons/drag-file.png").to_vec());
+                drag::start_drag(&host, item, image, |_, _| {}, drag::Options::default())
+                    .map_err(|e| e.to_string())
+            });
+            let _ = tx.send(started);
+        })
+        .map_err(|e| failed(e.to_string()))?;
+    rx.recv()
+        .map_err(|e| failed(e.to_string()))?
+        .map_err(failed)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

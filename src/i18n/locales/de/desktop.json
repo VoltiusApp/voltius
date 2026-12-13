@@ -37,12 +37,13 @@
       "saveTo": "Speichern unter…",
       "saveAll": "Alle speichern…",
       "ready": "Bereit",
+      "readyToDrag": "Zum Ziehen bereit",
       "folderSize_one": "{{count}} Datei · {{size}}",
       "folderSize_other": "{{count}} Dateien · {{size}}",
       "folderFiles_one": "{{count}} Datei",
       "folderFiles_other": "{{count}} Dateien",
-      "largeNote": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst.",
-      "largeNoteUnsized": "Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst.",
+      "largeNote": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst, oder ziehe eine Zeile, um sie abzurufen.",
+      "largeNoteUnsized": "Große Kopien werden nicht automatisch heruntergeladen: Rufe ab, was du brauchst, oder ziehe eine Zeile, um sie abzurufen.",
       "empty": "Noch nichts kopiert. Kopiere Dateien auf dem Remote-Computer, um sie hier zu sehen.",
       "transferLabel": "{{count}} kopierte Dateien"
     }

@@ -291,6 +291,16 @@ export class DesktopSession {
     return written.map(({ path }) => path);
   }
 
+  async dragOut(index: number, paths: string[]) {
+    try {
+      await desktopDragOut(paths);
+    } catch (e) {
+      if (this.state.fileItems[index]?.status !== "ready") return;
+      const error = describeError(e, i18n.t);
+      this.setState({ fileItems: { ...this.state.fileItems, [index]: { status: "error", error, owner: ++this.fetchCalls } } });
+    }
+  }
+
   dispose() {
     this.frames.onmessage = () => {};
     this.events.onmessage = () => {};
@@ -434,6 +444,10 @@ export const getDesktop = (sessionId: string): DesktopSession | undefined => ses
 
 export function desktopInput(sessionId: string, events: DesktopInput[]): Promise<void> {
   return invoke("desktop_input", { sessionId, events });
+}
+
+export function desktopDragOut(paths: string[]): Promise<void> {
+  return invoke("desktop_drag_out", { paths });
 }
 
 export function desktopClipboard(sessionId: string, text: string): Promise<void> {
