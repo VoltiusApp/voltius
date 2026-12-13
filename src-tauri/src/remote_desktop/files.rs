@@ -6,7 +6,7 @@ use sysinfo::Disks;
 use tauri::{AppHandle, State};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
-use voltius_desktop::rdp::selected;
+use voltius_desktop::rdp::{selected, GONE, SESSION_ENDED};
 use voltius_desktop::{Command, RemoteFile};
 
 use super::DesktopSessions;
@@ -14,8 +14,7 @@ use crate::error::{AppError, ErrorCode};
 use crate::scratch::{app_scratch_dir, safe_file_name};
 use crate::sftp::SftpManager;
 
-const CACHE_AREA: &str = "desktop-files";
-const SESSION_GONE: &str = "The remote desktop session ended before the copy finished";
+pub const CACHE_AREA: &str = "desktop-files";
 
 #[derive(Clone)]
 pub(super) struct Cache {
@@ -45,24 +44,17 @@ impl Cache {
         let _ = std::fs::remove_dir_all(self.session(session_id));
     }
 
-    pub(super) fn keep_only(&self, session_id: &str, list_id: u64) {
-        let keep = list_id.to_string();
+    pub(super) fn remove_older(&self, session_id: &str, list_id: u64) {
         let Ok(lists) = std::fs::read_dir(self.session(session_id)) else {
             return;
         };
-        for list in lists.flatten().filter(|list| list.file_name() != *keep) {
+        let older = |name: &std::ffi::OsStr| {
+            let id = name.to_str().and_then(|name| name.parse::<u64>().ok());
+            id.is_some_and(|id| id < list_id)
+        };
+        for list in lists.flatten().filter(|list| older(&list.file_name())) {
             let _ = std::fs::remove_dir_all(list.path());
         }
-    }
-
-    fn clear(&self) {
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-pub fn clear_cache(app: &AppHandle) {
-    if let Ok(cache) = Cache::of(app) {
-        cache.clear();
     }
 }
 
@@ -122,7 +114,7 @@ impl Fetches {
             .collect();
         for id in ids {
             if let Some((_, sender)) = held.waiters.remove(&id) {
-                let _ = sender.send(Err(SESSION_GONE.to_owned()));
+                let _ = sender.send(Err(SESSION_ENDED.to_owned()));
             }
         }
     }
@@ -198,7 +190,7 @@ pub(super) async fn settle(
                 return match result {
                     Ok(Ok(paths)) => Ok(paths),
                     Ok(Err(error)) => Err(AppError::from(error)),
-                    Err(_) => Err(AppError::from(SESSION_GONE)),
+                    Err(_) => Err(AppError::from(SESSION_ENDED)),
                 };
             }
             () = token.cancelled(), if !cancelled => {
@@ -228,7 +220,7 @@ pub async fn desktop_files_fetch(
     let list = sessions
         .fetches
         .list(&session_id, list_id)
-        .ok_or_else(|| AppError::from("These files are no longer on the remote clipboard"))?;
+        .ok_or_else(|| AppError::from(GONE))?;
     let picked = selected(&list, &indices)?;
     let needed = picked.iter().filter_map(|file| file.size).sum();
     needed_space_check(&dest, needed)?;
@@ -368,22 +360,36 @@ mod tests {
         cache.remove_session("s1");
         assert!(!cache.session("s1").exists());
         assert!(other.exists());
-        cache.clear();
-        assert!(!other.exists());
     }
 
     #[test]
     fn a_new_list_removes_the_older_lists_of_that_session_only() {
         let root = tempfile::tempdir().unwrap();
         let cache = Cache::in_dir(root.path());
-        for (session, list) in [("s1", 1), ("s1", 2), ("s2", 1)] {
+        for (session, list) in [("s1", 1), ("s1", 2), ("s1", 3), ("s2", 1)] {
             std::fs::create_dir_all(cache.list(session, list)).unwrap();
         }
-        cache.keep_only("s1", 2);
+        let other = cache.session("s1").join("notes");
+        std::fs::create_dir_all(&other).unwrap();
+        cache.remove_older("s1", 2);
         assert!(!cache.list("s1", 1).exists());
         assert!(cache.list("s1", 2).exists());
+        assert!(cache.list("s1", 3).exists());
+        assert!(other.exists());
         assert!(cache.list("s2", 1).exists());
-        cache.keep_only("absent", 1);
+        cache.remove_older("absent", 1);
+    }
+
+    #[test]
+    fn a_late_cleanup_for_an_older_list_keeps_the_newer_list() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = Cache::in_dir(root.path());
+        std::fs::create_dir_all(cache.list("s", 1)).unwrap();
+        std::fs::create_dir_all(cache.list("s", 2)).unwrap();
+        cache.remove_older("s", 2);
+        cache.remove_older("s", 1);
+        assert!(!cache.list("s", 1).exists());
+        assert!(cache.list("s", 2).exists());
     }
 
     #[test]
@@ -399,7 +405,7 @@ mod tests {
         fetches.end_session("s");
         assert!(other.try_recv().is_err());
         fetches.end_session("other");
-        assert_eq!(other.try_recv().unwrap(), Err(SESSION_GONE.into()));
+        assert_eq!(other.try_recv().unwrap(), Err(SESSION_ENDED.into()));
     }
 
     #[test]

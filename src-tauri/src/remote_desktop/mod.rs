@@ -276,7 +276,8 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
             if let Some(cache) = self.cache.clone() {
                 let session_id = self.session_id.clone();
                 let list_id = *list_id;
-                tauri::async_runtime::spawn_blocking(move || cache.keep_only(&session_id, list_id));
+                let removing = move || cache.remove_older(&session_id, list_id);
+                tauri::async_runtime::spawn_blocking(removing);
             }
         }
         if let ServerEvent::TransferEnded {
