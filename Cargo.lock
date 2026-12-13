@@ -8845,6 +8845,7 @@ dependencies = [
  "dbus-secret-service-keyring-store",
  "des",
  "dirs",
+ "dunce",
  "ed25519-dalek",
  "flate2",
  "fontdb",

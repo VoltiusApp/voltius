@@ -295,7 +295,15 @@ impl Clipboard {
 
     fn end(&mut self, at: usize, error: Option<String>, mut emit: impl FnMut(ServerEvent)) {
         let active = self.fetches.remove(at);
-        emit(transfer_ended(active.fetch.transfer_id.clone(), error));
+        let paths = match error {
+            None => active.fetch.roots(),
+            Some(_) => Vec::new(),
+        };
+        emit(ServerEvent::TransferEnded {
+            transfer_id: active.fetch.transfer_id.clone(),
+            error,
+            paths,
+        });
     }
 
     fn on_file_contents(

@@ -121,6 +121,8 @@ pub(crate) struct Fetch {
     total: u64,
     made_dirs: Vec<PathBuf>,
     made_files: Vec<PathBuf>,
+    picked: Vec<u32>,
+    locals: HashMap<u32, PathBuf>,
     built: bool,
 }
 
@@ -141,6 +143,8 @@ impl Fetch {
             total: 0,
             made_dirs: Vec::new(),
             made_files: Vec::new(),
+            picked: indices.to_vec(),
+            locals: HashMap::new(),
             built: false,
         };
         let mut dirs: HashMap<&str, PathBuf> = HashMap::new();
@@ -160,10 +164,12 @@ impl Fetch {
                 let (path, ()) =
                     claim(&base, name, &mut claimed, false, create_dir).map_err(saving)?;
                 fetch.made_dirs.push(path.clone());
+                fetch.locals.insert(file.index, path.clone());
                 dirs.insert(remote, path);
             } else if file.size == Some(0) {
                 let (path, _) =
                     claim(&base, name, &mut claimed, false, create_new).map_err(saving)?;
+                fetch.locals.insert(file.index, path.clone());
                 fetch.made_files.push(path);
             } else {
                 let (path, handle) =
@@ -194,6 +200,18 @@ impl Fetch {
             .collect();
         self.made_dirs.extend(missing.into_iter().rev());
         fs::create_dir_all(base).map_err(saving)
+    }
+
+    pub(crate) fn roots(&self) -> Vec<PathBuf> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+        for index in &self.picked {
+            let part = self.parts.iter().find(|part| part.index == *index);
+            let local = self.locals.get(index).or(part.map(|part| &part.path));
+            if let Some(path) = local.filter(|path| !roots.contains(path)) {
+                roots.push(path.clone());
+            }
+        }
+        roots
     }
 
     pub(crate) fn owns(&self, stream_id: u32) -> bool {
@@ -615,6 +633,8 @@ mod tests {
         );
         assert_eq!(read(dest.path(), "x.txt"), b"1");
         assert_eq!(read(dest.path(), "x (2).txt"), b"2");
+        assert_eq!(first.roots(), [dest.path().join("x.txt")]);
+        assert_eq!(second.roots(), [dest.path().join("x (2).txt")]);
     }
 
     #[test]
@@ -627,6 +647,30 @@ mod tests {
         assert_eq!(read(dest.path(), "x.txt"), b"mine");
         assert_eq!(read(dest.path(), "x (2).txt"), b"1");
         assert_eq!(names(dest.path()), ["x (2).txt", "x.txt"]);
+    }
+
+    #[test]
+    fn roots_are_the_paths_as_claimed_and_renumbered() {
+        let dest = tempfile::tempdir().unwrap();
+        fs::write(dest.path().join("report.pdf"), b"old").unwrap();
+        let list = [
+            folder(0, "d"),
+            entry(1, "d/a.txt", Some(1)),
+            entry(2, "report.pdf", Some(1)),
+            entry(3, "e/n.txt", Some(1)),
+        ];
+        let contents: HashMap<i32, Vec<u8>> = (0..4).map(|i| (i, vec![b'x'])).collect();
+        let mut fetch = Fetch::new("t".into(), &list, &[0, 2, 3], dest.path()).unwrap();
+        run(&mut fetch, &contents, usize::MAX);
+        let roots = fetch.roots();
+        let want = [
+            dest.path().join("d"),
+            dest.path().join("report (2).pdf"),
+            dest.path().join("e").join("n.txt"),
+        ];
+        assert_eq!(roots, want);
+        assert!(roots.iter().all(|path| path.exists()));
+        assert_eq!(read(dest.path(), "report.pdf"), b"old");
     }
 
     #[test]

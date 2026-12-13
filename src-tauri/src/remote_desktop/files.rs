@@ -66,7 +66,7 @@ pub fn clear_cache(app: &AppHandle) {
     }
 }
 
-type Ended = Option<String>;
+type Ended = Result<Vec<PathBuf>, String>;
 
 #[derive(Default)]
 struct Held {
@@ -102,9 +102,9 @@ impl Fetches {
         receiver
     }
 
-    pub(super) fn ended(&self, transfer_id: &str, error: Ended) {
+    pub(super) fn ended(&self, transfer_id: &str, outcome: Ended) {
         if let Some((_, sender)) = self.held().waiters.remove(transfer_id) {
-            let _ = sender.send(error);
+            let _ = sender.send(outcome);
         }
     }
 
@@ -122,7 +122,7 @@ impl Fetches {
             .collect();
         for id in ids {
             if let Some((_, sender)) = held.waiters.remove(&id) {
-                let _ = sender.send(Some(SESSION_GONE.to_owned()));
+                let _ = sender.send(Err(SESSION_GONE.to_owned()));
             }
         }
     }
@@ -154,16 +154,17 @@ fn enough(needed: u64, free: u64) -> Result<(), AppError> {
 }
 
 fn free_on<'a>(dest: &Path, disks: impl IntoIterator<Item = (&'a Path, u64)>) -> Option<u64> {
+    let dest = dunce::simplified(dest);
     disks
         .into_iter()
-        .filter(|(mount, _)| dest.starts_with(mount))
+        .filter(|(mount, _)| dest.starts_with(dunce::simplified(mount)))
         .max_by_key(|(mount, _)| mount.components().count())
         .map(|(_, free)| free)
 }
 
 fn existing_ancestor(dest: &Path) -> PathBuf {
     let near = dest.ancestors().find(|dir| dir.exists());
-    near.and_then(|dir| dir.canonicalize().ok())
+    near.and_then(|dir| dunce::canonicalize(dir).ok())
         .unwrap_or_else(|| dest.to_path_buf())
 }
 
@@ -183,32 +184,20 @@ pub(super) fn needed_space_check(dest: &Path, bytes: u64) -> Result<(), AppError
     }
 }
 
-fn top_level(dest: &Path, files: &[&RemoteFile], indices: &[u32]) -> Vec<String> {
-    let mut paths: Vec<String> = Vec::new();
-    for file in files.iter().filter(|file| indices.contains(&file.index)) {
-        let first = file.path.split('/').next().unwrap_or(&file.path);
-        let path = dest.join(first).to_string_lossy().into_owned();
-        if !paths.contains(&path) {
-            paths.push(path);
-        }
-    }
-    paths
-}
-
 pub(super) async fn settle(
     sessions: &DesktopSessions,
     session_id: &str,
     transfer_id: &str,
     mut ended: oneshot::Receiver<Ended>,
     token: CancellationToken,
-) -> Result<(), AppError> {
+) -> Result<Vec<PathBuf>, AppError> {
     let mut cancelled = false;
     loop {
         tokio::select! {
             result = &mut ended => {
                 return match result {
-                    Ok(None) => Ok(()),
-                    Ok(Some(error)) => Err(AppError::from(error)),
+                    Ok(Ok(paths)) => Ok(paths),
+                    Ok(Err(error)) => Err(AppError::from(error)),
                     Err(_) => Err(AppError::from(SESSION_GONE)),
                 };
             }
@@ -243,7 +232,6 @@ pub async fn desktop_files_fetch(
     let picked = selected(&list, &indices)?;
     let needed = picked.iter().filter_map(|file| file.size).sum();
     needed_space_check(&dest, needed)?;
-    let paths = top_level(&dest, &picked, &indices);
     let ended = sessions.fetches.wait(&session_id, &transfer_id);
     let token = sftp.register_transfer(&transfer_id).await;
     let fetch = Command::FetchFiles {
@@ -259,7 +247,10 @@ pub async fn desktop_files_fetch(
     };
     sftp.finish_transfer(&transfer_id).await;
     sessions.fetches.forget(&transfer_id);
-    result.map(|()| paths)
+    result.map(|paths| {
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        paths.into_iter().map(text).collect()
+    })
 }
 
 #[cfg(test)]
@@ -316,6 +307,20 @@ mod tests {
         assert_eq!(free("relative"), None);
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_verbatim_destination_matches_a_plain_mount_point() {
+        let mounts = [(at(r"C:\"), 5), (at(r"D:\"), 9)];
+        let free = |dest| {
+            free_on(
+                Path::new(dest),
+                mounts.iter().map(|(m, f)| (m.as_path(), *f)),
+            )
+        };
+        assert_eq!(free(r"\\?\C:\Users\a\out"), Some(5));
+        assert_eq!(free(r"\\?\D:\x"), Some(9));
+    }
+
     #[test]
     fn closing_a_session_removes_its_cache_dir() {
         let root = tempfile::tempdir().unwrap();
@@ -353,14 +358,14 @@ mod tests {
         let mut done = fetches.wait("s", "a");
         let mut failed = fetches.wait("s", "b");
         let mut other = fetches.wait("other", "c");
-        fetches.ended("a", None);
-        fetches.ended("b", Some("boom".into()));
-        assert_eq!(done.try_recv().unwrap(), None);
-        assert_eq!(failed.try_recv().unwrap(), Some("boom".into()));
+        fetches.ended("a", Ok(vec![at("/o/a")]));
+        fetches.ended("b", Err("boom".into()));
+        assert_eq!(done.try_recv().unwrap(), Ok(vec![at("/o/a")]));
+        assert_eq!(failed.try_recv().unwrap(), Err("boom".into()));
         fetches.end_session("s");
         assert!(other.try_recv().is_err());
         fetches.end_session("other");
-        assert_eq!(other.try_recv().unwrap(), Some(SESSION_GONE.into()));
+        assert_eq!(other.try_recv().unwrap(), Err(SESSION_GONE.into()));
     }
 
     #[test]
@@ -377,20 +382,5 @@ mod tests {
         assert!(fetches.list("s", 1).is_none());
         fetches.end_session("s");
         assert!(fetches.list("s", 2).is_none());
-    }
-
-    #[test]
-    fn top_level_paths_name_each_picked_root_once() {
-        let file = |index, path: &str| RemoteFile {
-            index,
-            path: path.into(),
-            size: None,
-            is_dir: false,
-        };
-        let list = [file(0, "d"), file(1, "d/a.txt"), file(2, "b.txt")];
-        let all: Vec<&RemoteFile> = list.iter().collect();
-        let paths = top_level(Path::new("/out"), &all, &[0, 2]);
-        let want = [at("/out/d"), at("/out/b.txt")];
-        assert_eq!(paths, want.map(|p| p.to_string_lossy().into_owned()));
     }
 }

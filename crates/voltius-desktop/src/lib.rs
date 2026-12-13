@@ -92,6 +92,7 @@ pub enum ServerEvent {
     TransferEnded {
         transfer_id: String,
         error: Option<String>,
+        paths: Vec<PathBuf>,
     },
 }
 
@@ -165,7 +166,11 @@ fn clipboard_too_large(bytes: usize) -> Option<ServerEvent> {
 }
 
 fn transfer_ended(transfer_id: String, error: Option<String>) -> ServerEvent {
-    ServerEvent::TransferEnded { transfer_id, error }
+    ServerEvent::TransferEnded {
+        transfer_id,
+        error,
+        paths: Vec::new(),
+    }
 }
 
 fn outgoing_clipboard<S: Surface>(screen: &Screen<S>, text: String) -> Option<String> {

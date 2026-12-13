@@ -5,6 +5,7 @@ mod pinned;
 mod vencrypt;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -237,9 +238,9 @@ impl From<ServerEvent> for DesktopEvent {
                 transferred,
                 total,
             },
-            ServerEvent::TransferEnded { transfer_id, error } => {
-                Self::TransferEnded { transfer_id, error }
-            }
+            ServerEvent::TransferEnded {
+                transfer_id, error, ..
+            } => Self::TransferEnded { transfer_id, error },
         }
     }
 }
@@ -279,6 +280,18 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
                 tauri::async_runtime::spawn_blocking(move || cache.keep_only(&session_id, list_id));
             }
         }
+        if let ServerEvent::TransferEnded {
+            transfer_id,
+            error,
+            paths,
+        } = &event
+        {
+            let ended = match error {
+                Some(error) => Err(error.clone()),
+                None => Ok(paths.clone()),
+            };
+            self.fetches.ended(transfer_id, ended);
+        }
         match DesktopEvent::from(event) {
             DesktopEvent::TransferProgress {
                 transfer_id,
@@ -290,9 +303,6 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
                 self.app.send(&name, progress);
             }
             event => {
-                if let DesktopEvent::TransferEnded { transfer_id, error } = &event {
-                    self.fetches.ended(transfer_id, error.clone());
-                }
                 let _ = self.events.send(event);
             }
         }
@@ -843,6 +853,7 @@ mod tests {
                 DesktopEvent::from(ServerEvent::TransferEnded {
                     transfer_id: "t".into(),
                     error: Some("Cancelled".into()),
+                    paths: Vec::new(),
                 }),
                 json!({ "kind": "transferEnded", "transferId": "t", "error": "Cancelled" }),
             ),
@@ -897,6 +908,7 @@ mod tests {
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "t".into(),
             error: None,
+            paths: Vec::new(),
         });
         let progress = sink.app.last("sftp-progress-t");
         assert_eq!(progress, Some(json!({ "transferred": 3, "total": 9 })));
@@ -959,7 +971,7 @@ mod tests {
                     panic!("expected a cancel");
                 };
                 assert_eq!(transfer_id, "t");
-                sessions.fetches.ended("t", Some("Cancelled".into()));
+                sessions.fetches.ended("t", Err("Cancelled".into()));
             };
             let (result, ()) = tokio::join!(waiting, ending);
             assert_eq!(result.unwrap_err().to_string(), "Cancelled");
@@ -983,8 +995,16 @@ mod tests {
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "t".into(),
             error: Some("boom".into()),
+            paths: Vec::new(),
         });
-        assert_eq!(ended.try_recv().unwrap(), Some("boom".into()));
+        assert_eq!(ended.try_recv().unwrap(), Err("boom".into()));
+        let mut done = fetches.wait("s", "u");
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "u".into(),
+            error: None,
+            paths: vec![PathBuf::from("/out/a")],
+        });
+        assert_eq!(done.try_recv().unwrap(), Ok(vec![PathBuf::from("/out/a")]));
         sink.event(ServerEvent::RemoteFiles {
             list_id: 2,
             files: Vec::new(),
