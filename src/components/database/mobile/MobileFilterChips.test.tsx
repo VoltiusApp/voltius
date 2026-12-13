@@ -113,7 +113,7 @@ test("while disconnected everything stays in view, greyed out, and a tap tells w
     fireEvent.click(b);
   }
   expect(appToast).toHaveBeenCalledTimes(greyed.length);
-  expect(appToast).toHaveBeenLastCalledWith("info", "database.table.needsConnection");
+  expect(appToast).toHaveBeenLastCalledWith("info", "database.table.needsConnection", { archive: false });
   expect(setTableBrowse).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
 });

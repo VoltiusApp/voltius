@@ -25,6 +25,7 @@ import { useIsMobile } from "@/utils/platform";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import { DYNAMIC_THEME_ID } from "@/themes/dynamic";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function exportTheme(theme: AppTheme) {
   void saveTextFile(
@@ -260,7 +261,7 @@ export default function AppearanceSection() {
                       onClick={(e) => { e.stopPropagation(); removal.remove(); }}
                       disabled={removal.disabledReason !== null}
                       className="p-1 rounded-sm opacity-0 group-hover:opacity-50 hover:opacity-100! disabled:opacity-0 disabled:group-hover:opacity-30! disabled:cursor-not-allowed transition-opacity text-(--t-status-error)"
-                      title={removal.disabledReason ?? removalLabel(removal)}
+                      {...reasonTitle(removal.disabledReason, removalLabel(removal))}
                     >
                       <Icon icon="lucide:trash-2" width={11} />
                     </button>
@@ -300,7 +301,7 @@ export default function AppearanceSection() {
                   key={item.entry.id}
                   data-theme-available={item.entry.id}
                   aria-disabled={disabled || busy}
-                  title={item.disabledReason ?? undefined}
+                  {...reasonTitle(item.disabledReason)}
                   onClick={() => { if (!disabled) marketplace.get(item); }}
                   className="flex flex-col gap-2.5 p-3 rounded-xl text-left transition-all bg-(--t-bg-card) border-[1.5px] border-(--t-border) hover-edge aria-disabled:cursor-not-allowed"
                 >

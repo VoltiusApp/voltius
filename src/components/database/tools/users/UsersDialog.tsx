@@ -10,6 +10,7 @@ import type { DbPrincipalChange } from "@/services/database";
 import type { DataAttributes } from "../shared/ToolFrame";
 import { ChangeConfirm, type ChangeRunner } from "./ChangeConfirm";
 import { U } from "./usersParts";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface DialogBase {
   mobile: boolean;
@@ -75,7 +76,7 @@ export function UsersDialog({ mobile, title, icon, submitLabel, problem, onSubmi
             type="button"
             data-users-submit=""
             aria-disabled={!!problem || undefined}
-            title={problem ?? undefined}
+            {...reasonTitle(problem)}
             onClick={submit}
             className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium aria-disabled:opacity-50"
           >

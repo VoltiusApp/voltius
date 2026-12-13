@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function InstallButton({ label, busy, onClick, disabledReason = null, compact = false }: {
   label: string;
@@ -11,7 +12,7 @@ export function InstallButton({ label, busy, onClick, disabledReason = null, com
     <button
       type="button"
       aria-label={label}
-      title={disabledReason ?? undefined}
+      {...reasonTitle(disabledReason)}
       disabled={busy || disabledReason !== null}
       onClick={onClick}
       className={compact

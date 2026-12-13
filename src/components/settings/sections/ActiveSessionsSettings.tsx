@@ -9,6 +9,7 @@ import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 import { formatDate, formatRelative, SHORT_DATE } from "@/utils/localeFormat";
 import { platformName } from "@/utils/platform";
 import { SettingRow, SettingsGroup } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 
 type Listing =
   | { kind: "loading" }
@@ -129,7 +130,7 @@ export function ActiveSessionsSettings() {
         }
         desc={details.join(" · ")}
       >
-        <button type="button" className={BUTTON} disabled={!!blocked} title={blocked ?? undefined}
+        <button type="button" className={BUTTON} disabled={!!blocked} {...reasonTitle(blocked)}
           aria-label={t("settings.account.sessions.signOutNamed", { name })}
           onClick={() => setPending({ kind: "one", session: s })}>
           {t("settings.account.sessions.signOut")}
@@ -169,12 +170,12 @@ export function ActiveSessionsSettings() {
       {body}
       <div className="px-4 py-3 space-y-3">
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={BUTTON} disabled={!!blocked} title={blocked ?? undefined}
+          <button type="button" className={BUTTON} disabled={!!blocked} {...reasonTitle(blocked)}
             onClick={() => setPending({ kind: "others" })}>
             {t("settings.account.sessions.signOutOthers")}
           </button>
           <button type="button" className={DANGER_BUTTON} disabled={!!blocked}
-            title={blocked ?? undefined} onClick={() => setPending({ kind: "all" })}>
+            {...reasonTitle(blocked)} onClick={() => setPending({ kind: "all" })}>
             {t("settings.account.sessions.signOutEverywhere")}
           </button>
         </div>

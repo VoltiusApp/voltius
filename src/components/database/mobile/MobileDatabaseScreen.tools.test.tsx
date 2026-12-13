@@ -47,8 +47,6 @@ import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { installGreyedTapReasons } from "@/services/greyedReason";
-import { touchTap } from "@/test/touchTap";
 import { MobileDatabaseScreen } from "./MobileDatabaseScreen";
 
 const ID = "s1";
@@ -169,10 +167,7 @@ test("tapping the greyed Relations pill of a database view shows why", () => {
   const pill = bar.getByRole("button", { name: "database.table.views.relations" });
   expect(pill.getAttribute("aria-disabled")).toBe("true");
   expect(pill.getAttribute("title")).toBe("database.table.relations.viewHasNone");
-  const uninstall = installGreyedTapReasons(document);
-  touchTap(pill);
   fireEvent.click(pill);
-  uninstall();
   expect(toastMessages()).toEqual(["database.table.relations.viewHasNone"]);
   expect(activeTab(store()).view).toBe("data");
 });

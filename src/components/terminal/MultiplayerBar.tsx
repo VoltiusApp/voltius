@@ -9,7 +9,7 @@ import { StatusDot } from "@/components/shared/StatusDot";
 import { avatarLabel, usePeerResolver } from "@/services/peerName";
 import { closeSessionTabs } from "@/services/closeSession";
 import { useDismissBlockedReason } from "@/hooks/useSessionLocked";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedProps } from "@/components/mobile/tapOrExplain";
 import ParticipantsSheet from "@/components/mobile/sheets/ParticipantsSheet";
 import { OverflowParticipantMenu, ParticipantMenu } from "./ParticipantMenu";
 
@@ -231,9 +231,7 @@ export function MultiplayerBar({ localSessionId, touch }: MultiplayerBarProps) {
         style={{
           color: "var(--t-text-dim)",
         }}
-        {...(touch
-          ? greyedTapProps(isHost ? null : leaveBlockedReason, () => void handleStopOrLeave())
-          : { onClick: () => void handleStopOrLeave(), disabled: !isHost && !!leaveBlockedReason })}
+        {...greyedProps(touch, isHost ? null : leaveBlockedReason, () => void handleStopOrLeave())}
         onMouseEnter={(e) => {
           (e.currentTarget as HTMLButtonElement).style.color = "var(--t-status-error)";
           (e.currentTarget as HTMLButtonElement).style.background = "color-mix(in srgb, var(--t-status-error) 10%, transparent)";

@@ -13,6 +13,7 @@ import type { StatusTone } from "@/utils/statusTone";
 import { formatDateTime } from "@/utils/localeFormat";
 import { CODE_BLOCK, WarnLine } from "../shared/ToolFrame";
 import { Dim, IdTile, M, MobileRows, MonitorTable, SessionLinks, StatusBadge, textOrDim, type MonitorColumn } from "./monitorParts";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const stateLabel = (t: TFunction): StateLabel => (state) => t(`${M}.state.${state}`);
 
@@ -158,7 +159,7 @@ function RowActions({ row, ctx, onEnd }: { row: DbServerSession; ctx: MonitorCon
           iconSize={14}
           label={c.label}
           aria-label={c.label}
-          title={c.reason ?? c.label}
+          {...reasonTitle(c.reason, c.label)}
           aria-disabled={!!c.reason || undefined}
           className="h-7! w-7! px-0! justify-center"
           onClick={(e) => {

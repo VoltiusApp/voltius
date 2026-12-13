@@ -57,6 +57,7 @@ import { lazyNamed } from "@/utils/lazyNamed";
 import { EditorDropOverlay } from "./editor/EditorDropOverlay";
 import { isFileOnlyProtocol } from "@/utils/connectionType";
 import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const EditorTab = lazyNamed(() => import("./editor/EditorTab"), "EditorTab");
 const DiffTab = lazyNamed(() => import("./editor/DiffTab"), "DiffTab");
@@ -574,7 +575,7 @@ export default function SFTPPage() {
             <TransferBtn icon="lucide:arrow-right" title={transferLRTitle} disabled={!canTransferLR} onClick={() => transfer("LR")} />
             <TransferBtn icon="lucide:arrow-left"  title={transferRLTitle} disabled={!canTransferRL} onClick={() => transfer("RL")} />
             <TransferBtn icon="lucide:diff"        title={canCompare ? t("fileTransfer.page.compareTitle", { leftName: leftSingleFile!.name, rightName: rightSingleFile!.name }) : t("fileTransfer.page.compareHint")} disabled={!canCompare} onClick={handleCompare} />
-            <TransferBtn icon="lucide:bookmark-plus" title={t(`fileTransfer.pairs.${pairBlock ?? "save"}`)} disabled={pairBlock !== null} onClick={savePair} />
+            <TransferBtn icon="lucide:bookmark-plus" title={t("fileTransfer.pairs.save")} reason={pairBlock && t(`fileTransfer.pairs.${pairBlock}`)} onClick={savePair} />
           </div>
         </div>
 
@@ -609,12 +610,12 @@ export default function SFTPPage() {
   );
 }
 
-function TransferBtn({ icon, title, disabled, onClick }: { icon: string; title: string; disabled: boolean; onClick: () => void }) {
+function TransferBtn({ icon, title, reason, disabled = !!reason, onClick }: { icon: string; title: string; reason?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-6 h-6 rounded-md transition-all"
       style={{
         background: disabled ? "transparent" : "var(--t-bg-elevated)",

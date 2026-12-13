@@ -1,6 +1,7 @@
 import { Icon } from "@iconify/react";
 import type { ReactNode } from "react";
 import { useRipple } from "@/hooks/useRipple";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface Props {
   icon?: string;
@@ -23,9 +24,10 @@ interface Props {
    */
   dataAttrs?: Record<string, string>;
   disabled?: boolean;
+  reason?: string | null;
 }
 
-export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20, sublabel, title, trailing, dataAttrs, disabled }: Props) {
+export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20, sublabel, title, trailing, dataAttrs, reason, disabled = !!reason }: Props) {
   const { createRipple, rippleEls } = useRipple();
   const item = (
     <button
@@ -33,7 +35,7 @@ export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20,
       onClick={onClick}
       disabled={disabled}
       onPointerDown={createRipple}
-      title={title}
+      {...reasonTitle(reason, title)}
       {...dataAttrs}
       className="w-full shrink-0 flex items-center gap-2.5 p-3 rounded-lg text-md font-medium-bold transition-colors whitespace-nowrap text-(--t-text-secondary) bg-transparent relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
       onMouseEnter={(e) => {

@@ -41,6 +41,7 @@ import { describeError } from "@/services/backendErrors";
 import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { getShortcutHint, matchShortcut } from "@/stores/shortcutStore";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ── SelectionActionsCtx ───────────────────────────────────────────────────────
 
@@ -68,11 +69,11 @@ type SelectionActionsCtx = {
 
 // ── IconBtn ───────────────────────────────────────────────────────────────────
 
-export function IconBtn({ icon, title, onClick, disabled }: { icon: string; title: string; onClick: () => void; disabled?: boolean }) {
+export function IconBtn({ icon, title, onClick, reason, disabled = !!reason }: { icon: string; title: string; onClick: () => void; reason?: string | null; disabled?: boolean }) {
   return (
     <button
       onClick={onClick}
-      title={title}
+      {...reasonTitle(reason, title)}
       disabled={disabled}
       className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35"
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
@@ -471,8 +472,8 @@ export function FilePane({
           <PathBreadcrumb cwd={cwd} isLocal={isLocal} onNavigate={onNavigate} dropFolderPath={dropFolderPath} />
           {isLocal && <IconBtn icon="lucide:folder-open" title={t("fileTransfer.pane.toolbar.browse")} onClick={handlePickLocal} />}
         </div>
-        <IconBtn icon="lucide:folder-plus" title={readOnlyTip ?? t("fileTransfer.pane.toolbar.newFolder")} onClick={handleMkdir} disabled={!!readOnlyTip} />
-        <IconBtn icon="lucide:file-plus" title={readOnlyTip ?? t("fileTransfer.pane.toolbar.newFile")} onClick={handleNewFile} disabled={!!readOnlyTip} />
+        <IconBtn icon="lucide:folder-plus" title={t("fileTransfer.pane.toolbar.newFolder")} onClick={handleMkdir} reason={readOnlyTip} />
+        <IconBtn icon="lucide:file-plus" title={t("fileTransfer.pane.toolbar.newFile")} onClick={handleNewFile} reason={readOnlyTip} />
         <IconBtn icon="lucide:refresh-cw" title={t("fileTransfer.pane.toolbar.refresh")} onClick={onRefresh} />
       </div>
 

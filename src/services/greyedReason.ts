@@ -1,26 +1,29 @@
 import { appToast } from "@/services/appToast";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
-import { TITLE_IS_NAME_ATTR } from "@/components/shared/greyed";
+import type { WindowScope } from "@/stores/workspaceWindowScope";
+import { GREYED_REASON_ATTR } from "@/components/shared/greyed";
 
 const TAP_SLOP_PX = 10;
 const GREYED = ':disabled, [aria-disabled="true"]';
-const TEXT_FIELD = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"]), textarea, select';
+const INTERACTIVE = 'button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="tab"], [role="option"]';
 
-export function explainGreyed(reason: string) {
+export function explainGreyed(reason: string, windowId?: string | null) {
   const shown = useNotificationStore.getState().toasts.some((t) => t.source.kind === APP_SOURCE.kind && t.message === reason);
-  if (!shown) appToast("info", reason);
+  if (!shown) appToast("info", reason, { archive: false, ...(windowId !== undefined && { windowId }) });
 }
 
-/** Icon buttons often mirror a greyed reason into aria-label, so only a title that repeats visible text or is marked as the name is no reason. */
 export function greyedReason(target: EventTarget | null): string | null {
-  const control = (target as Element | null)?.closest?.(GREYED);
-  if (!control || control.matches(TEXT_FIELD) || control.hasAttribute(TITLE_IS_NAME_ATTR)) return null;
-  const title = control.getAttribute("title")?.trim();
-  return title && title !== control.textContent?.trim() ? title : null;
+  const el = target as Element | null;
+  const marked = el?.closest?.(`[${GREYED_REASON_ATTR}]`);
+  if (!el || !marked) return null;
+  const control = el.closest(INTERACTIVE);
+  const inner = control && control !== marked && marked.contains(control) ? control : null;
+  if (inner ? !inner.matches(GREYED) : !marked.matches(GREYED)) return null;
+  return marked.getAttribute("title")?.trim() || null;
 }
 
-/** Touch shows no tooltip, so a tap on a greyed control toasts its reason; mouse and keyboard are left alone. */
-export function installGreyedTapReasons(doc: Document): () => void {
+// Native disabled controls get no click, but both engines still deliver touch events to them.
+export function installGreyedTapReasons(doc: Document, scope?: WindowScope): () => void {
   let pending: { x: number; y: number; reason: string } | null = null;
   const onStart = (e: TouchEvent) => {
     const point = e.changedTouches?.[0];
@@ -32,7 +35,7 @@ export function installGreyedTapReasons(doc: Document): () => void {
     pending = null;
     const point = e.changedTouches?.[0];
     if (!tap || (point && Math.hypot(point.clientX - tap.x, point.clientY - tap.y) > TAP_SLOP_PX)) return;
-    explainGreyed(tap.reason);
+    explainGreyed(tap.reason, scope?.id ?? null);
   };
   const onCancel = () => { pending = null; };
   const options = { capture: true, passive: true };

@@ -31,6 +31,7 @@ import { searchMatcher } from "@/utils/search";
 import { isThemeEntry, isThemeOnly, THEME_TAG } from "@/themes/marketplaceThemes";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { SettingMark } from "@/components/settings/Setting";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Auto-generated settings form ─────────────────────────────────────────
 
@@ -245,7 +246,7 @@ function PluginSyncButton({ id, seeded }: { id: string; seeded: Seeded }) {
       className="p-1.5 rounded-lg transition-colors shrink-0 text-(--t-text-dim)"
       style={blocked ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
       {...iconButtonHover(blocked)}
-      title={reason ? t(reason) : item.label}
+      {...reasonTitle(reason && t(reason), item.label)}
       aria-label={item.label}
     >
       <Icon icon={item.icon} width={15} />

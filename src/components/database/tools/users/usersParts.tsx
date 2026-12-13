@@ -10,6 +10,7 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { greyedTapProps } from "@/components/mobile/tapOrExplain";
 import type { ActionChoice } from "../../shared/ExportControls";
 import { SMALL_BUTTON, type DataAttributes } from "../shared/ToolFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const U = "database.tools.users";
 
@@ -107,11 +108,10 @@ export function changeKey(change: DbPrincipalChange): string {
 
 export const changeName = (change: DbPrincipalChange) => principalKey(changedPick(change));
 
-/** Touch shows no tooltip, so on mobile a greyed control says its reason when tapped. */
 export const greyed = (mobile: boolean, blocked: string | null | undefined, run: () => void) =>
   (mobile ? greyedTapProps(blocked, run) : {
     "aria-disabled": !!blocked || undefined,
-    title: blocked ?? undefined,
+    ...reasonTitle(blocked),
     onClick: () => { if (!blocked) run(); },
   });
 

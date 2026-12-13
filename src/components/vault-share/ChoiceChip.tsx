@@ -1,4 +1,5 @@
 import { choiceHover, selectableChipStyle } from "@/components/shared/selectableChip";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function ChoiceChip({
   label,
@@ -20,7 +21,7 @@ export function ChoiceChip({
       onClick={onClick}
       aria-pressed={selected}
       disabled={!!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
       className={`${className} disabled:opacity-50 disabled:cursor-not-allowed${choiceHover(selected)}`}
       style={selectableChipStyle(selected, restBackground)}
     >

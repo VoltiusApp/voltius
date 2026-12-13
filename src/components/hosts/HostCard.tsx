@@ -107,8 +107,8 @@ function HostCardBody({
   const editButton = (reveal: boolean) => (
     <CardActionButton
       icon="lucide:pencil"
-      title={canEditForm ? t("common.action.edit") : newerVersionReason ?? cannotEditReason}
-      disabled={!canEditForm}
+      title={t("common.action.edit")}
+      reason={canEditForm ? null : newerVersionReason ?? cannotEditReason}
       reveal={reveal}
       onClick={() => onEdit(connection)}
     />

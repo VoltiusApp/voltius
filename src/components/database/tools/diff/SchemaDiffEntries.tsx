@@ -9,6 +9,7 @@ import { formatNumber } from "@/utils/localeFormat";
 import { tableIcon } from "@/lib/database/schemaObjects";
 import { CODE_BLOCK, WarnLine } from "../shared/ToolFrame";
 import { changeText, noteText } from "./diffText";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface EntriesProps {
   diff: DbSchemaDiff;
@@ -32,7 +33,7 @@ function Tick({ checked, reason, label, onToggle, ...data }: {
       aria-checked={checked}
       aria-label={label}
       aria-disabled={!!reason || undefined}
-      title={reason}
+      {...reasonTitle(reason)}
       onClick={() => { if (!reason) onToggle(); }}
       className="shrink-0 p-1 -m-1 aria-disabled:opacity-50"
     >

@@ -69,6 +69,7 @@ import { QueryHistoryList, SavedQueryList, useTabClose, type QueryFormTarget } f
 import { SavedQueryForm, savedQueryFormTitle } from "../shared/SavedQueryForm";
 import { queryTabIcon, queryTabIconClass } from "../shared/queryTabIcon";
 import { ChangesPreview, HeldRunPrompt, HintPill, deleteToggle, useResultEditing, useTransientHint, type ResultEditing } from "../shared/useResultEditing";
+import { explainGreyed } from "@/services/greyedReason";
 
 type View = "tables" | "query" | "results";
 
@@ -870,6 +871,7 @@ function TableViewBar({ sessionId, session, readOnly }: {
       <Pills
         value={tab.view}
         onChange={(view) => void setTableView(sessionId, view)}
+        onLocked={(option) => { if (option.title) explainGreyed(option.title); }}
         options={views.map(({ value, label, disabled, title }) => ({ value, label, disabled, title }))}
       />
       <span className="ml-auto" />

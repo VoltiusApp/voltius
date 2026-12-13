@@ -54,9 +54,9 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
       <StatusStripButton
         icon={mode.icon}
         label={mode.label}
-        title={modeLock ?? mode.hint}
+        title={mode.hint}
+        reason={modeLock}
         color="var(--t-text-secondary)"
-        disabled={!!modeLock}
         menuOpen={!!menu.pos}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -74,8 +74,7 @@ function TransactionSlot({ sessionId, session, readOnly, connected }: {
               icon={end.icon}
               label={end.label}
               color={end.color}
-              title={end.lock}
-              disabled={!!end.lock}
+              reason={end.lock}
               onClick={end.run}
             />
           ))}

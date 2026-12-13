@@ -1,5 +1,6 @@
 import type { DecisionPanelAction, DecisionPanelProps } from "./types";
 import { useDismissBlocked } from "./dismissBlocked";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const toneClasses = {
   warning: {
@@ -54,7 +55,7 @@ export function DecisionPanel({
           <button
             key={action.label}
             disabled={action.disabled || (action.dismisses && !!dismissBlocked)}
-            title={action.dismisses ? dismissBlocked : undefined}
+            {...reasonTitle(action.dismisses && dismissBlocked)}
             onClick={action.onClick}
             className={actionClassName(action)}
           >

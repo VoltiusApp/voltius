@@ -9,6 +9,7 @@ import type { TeamMember, TeamRole } from "@/services/teamService";
 // have to mock.
 import { PERM_BITS, PERM_META, type MemberReadOnlyReason, type Permission, type RuleSubject } from "@/services/permissions";
 import { memberLabel } from "@/services/memberLabel";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const ROLE_META: Record<string, { color: string }> = {
   owner:          { color: "#a78bfa" },
@@ -168,7 +169,7 @@ export function RoleToggleChip({
     <button
       onClick={onClick}
       disabled={disabled || !!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
       className={`${VARIANT_CLASS[variant]} disabled:opacity-50 disabled:cursor-not-allowed${choiceHover(active)}`}
       aria-pressed={active}
       style={roleToggleStyle(name, active, override, fallbackColor)}

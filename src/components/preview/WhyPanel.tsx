@@ -21,6 +21,7 @@ import { useTeamObjectAccessStore } from "@/stores/teamObjectAccessStore";
 import { useTeamStore } from "@/stores/teamStore";
 import type { Connection } from "@/types";
 import { translateWith } from "@/i18n/translate";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface Sentence { key: string; params?: Record<string, string | number> }
 interface SentenceContext { name: string; folder: string; roles: (ids?: string[]) => string }
@@ -174,7 +175,7 @@ export function WhyPanel() {
         <button
           type="button"
           disabled={!mayEdit}
-          title={lockedReason ?? undefined}
+          {...reasonTitle(lockedReason)}
           onClick={() => setEditing(true)}
           className={ACTION_BUTTON}
         >

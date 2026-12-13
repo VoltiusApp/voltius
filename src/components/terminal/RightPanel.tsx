@@ -20,6 +20,7 @@ import { useActiveHostConnection } from "@/hooks/useActiveHostConnection";
 import { SidePanelColumn, sidePanelWidthStyles } from "@/components/layout/SidePanelColumn";
 import { TerminalFontSizeRow } from "@/components/terminal/TerminalFontSizeRow";
 import { pluginSectionIdOf, useTerminalPanels } from "./terminalPanels";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const PANEL_GUTTER = 16;
 
@@ -86,7 +87,7 @@ function ThemesSection() {
                 {removal && (
                   <button
                     aria-label={removalLabel}
-                    title={removal.disabledReason ?? removalLabel}
+                    {...reasonTitle(removal.disabledReason, removalLabel)}
                     disabled={removal.disabledReason !== null}
                     onClick={(e) => { e.stopPropagation(); removal.remove(); }}
                     className="p-1.5 rounded-sm transition-colors text-(--t-text-muted) enabled:hover:text-(--t-status-error) disabled:opacity-40 disabled:cursor-not-allowed"

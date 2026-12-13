@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface Props {
   icon: string;
@@ -12,11 +13,12 @@ interface Props {
   width?: number;
   iconClassName?: string;
   disabled?: boolean;
+  reason?: string | null;
 }
 
 const REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
-export function CardActionButton({ icon, title, onClick, danger, reveal = true, width = 18, iconClassName, disabled }: Props) {
+export function CardActionButton({ icon, title, onClick, danger, reveal = true, width = 18, iconClassName, reason, disabled = !!reason }: Props) {
   return (
     <button
       type="button"
@@ -35,8 +37,8 @@ export function CardActionButton({ icon, title, onClick, danger, reveal = true, 
         e.currentTarget.style.color = "var(--t-text-secondary)";
         e.currentTarget.style.background = "transparent";
       }}
-      title={title}
-      aria-label={title}
+      {...reasonTitle(reason, title)}
+      aria-label={reason || title}
     >
       <Icon icon={icon} width={width} className={iconClassName} />
     </button>

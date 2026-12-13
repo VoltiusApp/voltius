@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function SectionHeader({ label, count, aside, compact, collapsed, onToggle, className }: {
   label: ReactNode;
@@ -37,7 +38,7 @@ export function SectionAddButton({ label, onClick, disabledReason }: { label: st
       className="flex items-center gap-1 text-xs transition-colors px-2 py-1 rounded-lg text-(--t-text-dim) enabled:hover:text-(--t-text-primary) enabled:hover:bg-(--t-bg-elevated) disabled:opacity-40 disabled:cursor-not-allowed"
       onClick={onClick}
       disabled={!!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
     >
       <Icon icon="lucide:plus" width={12} />
       {label}

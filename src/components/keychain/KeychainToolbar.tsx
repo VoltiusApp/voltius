@@ -84,7 +84,7 @@ export function KeychainToolbar({
               <>
                 {onGenerateKey && <DropdownMenuItem icon="lucide:key-round" label={t("keychain.toolbar.generateKeyPair")} onClick={() => { close(); onGenerateKey(); }} />}
                 {onNewIdentity && <DropdownMenuItem icon="lucide:user-plus" label={t("keychain.toolbar.newIdentity")} onClick={() => { close(); onNewIdentity(); }} />}
-                <DropdownMenuItem icon="lucide:folder-plus" label={t("keychain.toolbar.newFolder")} disabled={!!newFolderBlocked} title={newFolderBlocked} onClick={() => { close(); onNewFolder(); }} />
+                <DropdownMenuItem icon="lucide:folder-plus" label={t("keychain.toolbar.newFolder")} reason={newFolderBlocked} onClick={() => { close(); onNewFolder(); }} />
               </>
             )}
           </SplitMenuChevron>
