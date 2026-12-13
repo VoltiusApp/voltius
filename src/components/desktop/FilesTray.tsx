@@ -14,7 +14,7 @@ interface TrayProps {
   items: Record<number, FileItem>;
   fetchFiles: (indices: number[], dest?: string) => Promise<unknown>;
   dragOut: (index: number, paths: string[]) => Promise<void>;
-  onSend: () => void;
+  onSend?: () => void;
   onClose: () => void;
 }
 
@@ -152,8 +152,8 @@ export function FilesTray({ listId, files, items, fetchFiles, dragOut: startDrag
         </div>
       </div>
       <div className="flex items-center gap-2 px-3 py-2.5 border-t border-t-(--t-border)">
-        <ToolbarButton icon="lucide:upload" iconSize={16} label={t("desktop.files.sendFiles")} onClick={() => { onSend(); onClose(); }} className="ml-auto" />
-        <ToolbarButton icon="lucide:download" iconSize={16} label={t("desktop.files.saveAll")} disabled={rows.length === 0} onClick={() => void saveTo(rows.flatMap((row) => row.indices))} />
+        {onSend && <ToolbarButton icon="lucide:upload" iconSize={16} label={t("desktop.files.sendFiles")} onClick={() => { onSend(); onClose(); }} className="ml-auto" />}
+        <ToolbarButton icon="lucide:download" iconSize={16} label={t("desktop.files.saveAll")} className={onSend ? "" : "ml-auto"} disabled={rows.length === 0} onClick={() => void saveTo(rows.flatMap((row) => row.indices))} />
       </div>
     </div>
   );

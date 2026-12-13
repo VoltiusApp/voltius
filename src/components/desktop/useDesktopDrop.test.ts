@@ -78,9 +78,37 @@ describe("useDesktopDrop", () => {
     expect(desk.offerFiles).not.toHaveBeenCalled();
   });
 
-  it("listens only while enabled", () => {
-    setup(false);
+  it("listens only while enabled", async () => {
+    const { view } = setup(false);
+    await act(async () => {});
     expect(h.handler).toBeNull();
+    view.rerender();
+    await act(async () => {});
+    expect(h.handler).toBeNull();
+  });
+
+  it("hides the overlay when the drag leaves the desktop area", async () => {
+    const { view } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "enter", paths: ["/a"], position: { x: 210, y: 170 } });
+    expect(view.result.current).not.toBeNull();
+    await emit({ type: "over", position: { x: 210, y: 900 } });
+    expect(view.result.current).toBeNull();
+  });
+
+  it("has no count when the drag was already in flight", async () => {
+    const { view } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "over", position: { x: 210, y: 170 } });
+    expect(view.result.current).toEqual({ count: null, marker: { left: 210, top: 170 } });
+  });
+
+  it("reads the device pixel ratio for each event", async () => {
+    const { desk } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 420, y: 340 } });
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
   });
 
   it("shows the marker over the image and clears it on leave", async () => {

@@ -7,10 +7,9 @@ import { useDeviceFilesStore, type FileAnswer } from "@/stores/deviceFilesStore"
 import { answerFileRequest } from "@/services/deviceFiles";
 import { routeLabel } from "@/services/myDevices";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
+import { baseName } from "@/components/filetransfer/moveTargetCore";
 import { logFailure } from "@/lib/logger";
 import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
-
-const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 function useSessionToasts() {
   const { t } = useTranslation();
@@ -52,7 +51,7 @@ export function FileAccessRequestModal() {
 
   if (!prompt) return null;
   const { requestId } = prompt;
-  const folders = config?.folders.map(folderName).join(", ");
+  const folders = config?.folders.map(baseName).join(", ");
   return (
     <WorkspaceOverlay key={requestId}>
       <Modal onClose={() => answer(requestId, "deny")}>

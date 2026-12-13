@@ -274,6 +274,22 @@ describe("parallel transfers", () => {
     expect(store().transfers.every((row) => row.status === "done")).toBe(true);
   });
 
+  it("lets a detached transfer stay open without taking a slot or its label", async () => {
+    useSftpSettingsStore.setState({ parallelTransfers: 1 });
+    let release!: () => void;
+    const open = store().runTransfer("report.pdf", "→", () => new Promise<void>((resolve) => { release = resolve; }), undefined, undefined, undefined, { detached: true });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(store().transfers[0].queued).toBe(false);
+    const sftp = vi.fn();
+    await store().runTransfer("other.txt", "→", sftp);
+    expect(sftp).toHaveBeenCalledTimes(1);
+    const same = vi.fn();
+    await store().runTransfer("report.pdf", "→", same);
+    expect(same).toHaveBeenCalledTimes(1);
+    release();
+    await open;
+  });
+
   it("keeps a large waiting selection cancellable without starting its I/O", async () => {
     useSftpSettingsStore.setState({ parallelTransfers: 1 });
     let release!: () => void;

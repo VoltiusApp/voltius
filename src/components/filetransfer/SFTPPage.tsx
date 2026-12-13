@@ -18,7 +18,7 @@ import { runIntraPaneMove } from "./moveService";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "./internalDrag";
 import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts } from "./osDropPipeline";
 import { accelFor, tarModeForPair, type TarMode } from "./tarSupport";
-import { joinPath } from "./moveTargetCore";
+import { baseName, joinPath } from "./moveTargetCore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "./pasteService";
@@ -457,7 +457,7 @@ export default function SFTPPage() {
       try {
         const isDir = await invoke<boolean | null>("fs_stat", { path });
         if (isDir === null) continue;
-        const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+        const name = baseName(path);
         items.push({ name, path, size: 0, isDir });
       } catch { /* skip */ }
     }

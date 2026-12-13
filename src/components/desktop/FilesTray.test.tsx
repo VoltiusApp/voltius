@@ -178,6 +178,12 @@ describe("FilesTray", () => {
     expect(h.dragOut).not.toHaveBeenCalled();
   });
 
+  test("without onSend there is no Send files… button", () => {
+    render(<FilesTray listId={1} files={[]} items={{}} fetchFiles={vi.fn(async () => [])} dragOut={h.dragOut} onClose={vi.fn()} />);
+    expect(screen.queryByText("Send files…")).toBeNull();
+    expect(screen.getByText("Save all…")).toBeTruthy();
+  });
+
   test("Send files… calls onSend even with nothing copied", () => {
     const onSend = vi.fn();
     tray([], {}, onSend);

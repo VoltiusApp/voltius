@@ -6,7 +6,7 @@ import { useWindowDocument, useWorkspaceWindow, windowOf } from "@/stores/worksp
 import { pointOnRemote } from "./input";
 import type { DropMarker } from "./DesktopDropOverlay";
 
-export interface DropHover { count: number; marker: DropMarker | null }
+export interface DropHover { count: number | null; marker: DropMarker | null }
 
 export function sendLocalFiles(desk: DesktopSession): Promise<void> {
   return pickLocalPaths().then((paths) => desk.offerFiles(paths)).catch(() => {});
@@ -27,32 +27,34 @@ export function useDesktopDrop(
     if (!enabled) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
-    const dpr = windowOf(doc).devicePixelRatio || 1;
-    const locate = (position: { x: number; y: number }) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return null;
-      const client = { x: position.x / dpr, y: position.y / dpr };
-      const remote = pointOnRemote(client.x, client.y, canvas.getBoundingClientRect(), canvas.width, canvas.height);
-      return remote && { remote, client };
+    const cssPoint = (position: { x: number; y: number }) => {
+      const dpr = windowOf(doc).devicePixelRatio || 1;
+      return { x: position.x / dpr, y: position.y / dpr };
     };
-    const markerAt = (client: { x: number; y: number }): DropMarker | null => {
+    const locate = (point: { x: number; y: number }) => {
+      const canvas = canvasRef.current;
+      return canvas ? pointOnRemote(point.x, point.y, canvas.getBoundingClientRect(), canvas.width, canvas.height) : null;
+    };
+    const hoverAt = (point: { x: number; y: number }, count: number | undefined) => {
       const area = areaRef.current;
-      if (!area) return null;
-      const box = area.getBoundingClientRect();
-      return { left: client.x - box.left + area.scrollLeft, top: client.y - box.top + area.scrollTop };
+      const box = area?.getBoundingClientRect();
+      if (!area || !box || point.x < box.left || point.x >= box.left + box.width || point.y < box.top || point.y >= box.top + box.height) {
+        setHover(null);
+        return;
+      }
+      const marker = locate(point) && { left: point.x - box.left + area.scrollLeft, top: point.y - box.top + area.scrollTop };
+      setHover((prev) => ({ count: count ?? prev?.count ?? null, marker }));
     };
     void (async () => {
       const webview = await webviewOf(scope);
       if (!webview || cancelled) return;
       const off = await webview.onDragDropEvent(({ payload }) => {
         if (payload.type === "enter" || payload.type === "over") {
-          const count = payload.type === "enter" ? payload.paths.length : 0;
-          const at = locate(payload.position);
-          setHover((prev) => ({ count: count || prev?.count || 0, marker: at ? markerAt(at.client) : null }));
+          hoverAt(cssPoint(payload.position), "paths" in payload ? payload.paths.length : undefined);
         } else if (payload.type === "drop") {
           setHover(null);
-          const at = reason || payload.paths.length === 0 ? null : locate(payload.position);
-          if (at) void desk.offerFiles(payload.paths, at.remote).catch(() => {});
+          const at = reason || payload.paths.length === 0 ? null : locate(cssPoint(payload.position));
+          if (at) void desk.offerFiles(payload.paths, at).catch(() => {});
         } else {
           setHover(null);
         }

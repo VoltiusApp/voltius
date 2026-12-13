@@ -18,6 +18,7 @@ import { FilePane } from "@/components/filetransfer/FilePane";
 import { TransferQueue } from "@/components/filetransfer/TransferQueue";
 import { runIntraPaneMove } from "@/components/filetransfer/moveService";
 import { triggerOsDrop, triggerUpload, downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline";
+import { baseName } from "@/components/filetransfer/moveTargetCore";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "@/components/filetransfer/internalDrag";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "@/components/filetransfer/pasteService";
@@ -153,7 +154,7 @@ export default function PanelSftpSection() {
       try {
         const isDir = await invoke<boolean | null>("fs_stat", { path });
         if (isDir === null) continue;
-        const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+        const name = baseName(path);
         items.push({ name, path, size: 0, isDir });
       } catch { /* skip */ }
     }

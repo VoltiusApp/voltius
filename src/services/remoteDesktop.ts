@@ -12,6 +12,7 @@ import { onTransferProgress } from "@/services/sftp";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem, type WrittenPath } from "@/components/desktop/remoteFiles";
 import i18n from "@/i18n";
+import { baseName } from "@/components/filetransfer/moveTargetCore";
 import type { Connection } from "@/types";
 
 export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard" | "rdp_tls" | "rdp_nla";
@@ -153,6 +154,7 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
   private fetchCalls = 0;
+  private offerId: string | null = null;
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
     this.state = {
@@ -293,14 +295,24 @@ export class DesktopSession {
 
   async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {
     if (paths.length === 0) return;
-    const label = paths.length === 1 ? (paths[0].split(/[\\/]/).filter(Boolean).pop() ?? paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
-    await useTransferQueueStore.getState().runTransfer(
+    const queue = useTransferQueueStore.getState();
+    if (this.offerId) queue.cancelTransfer(this.offerId);
+    const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
+    await queue.runTransfer(
       label,
       "→",
       async (tid) => {
-        await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
+        this.offerId = tid;
+        try {
+          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
+        } finally {
+          if (this.offerId === tid) this.offerId = null;
+        }
       },
       () => appToast("success", i18n.t("desktop.files.pasted", { count: paths.length })),
+      undefined,
+      undefined,
+      { detached: true },
     );
   }
 
