@@ -552,9 +552,15 @@ impl Clipboard {
         transfer_id: String,
         offer: Offer,
         paste_at: Option<(u16, u16)>,
-        emit: impl FnMut(ServerEvent),
+        mut emit: impl FnMut(ServerEvent),
     ) -> Vec<FileDescriptor> {
-        self.retire(emit);
+        self.retire(&mut emit);
+        if offer.skipped() > 0 {
+            emit(ServerEvent::OfferSkipped {
+                transfer_id: transfer_id.clone(),
+                skipped: offer.skipped(),
+            });
+        }
         self.serial += 1;
         let descriptors = offer.descriptors();
         let offered = Offered::new(self.serial, transfer_id, offer, paste_at);
@@ -880,6 +886,7 @@ fn click_and_paste(x: u16, y: u16) -> [Input; 7] {
 
 #[cfg(test)]
 mod tests {
+    use super::super::files::tree_with_a_name_too_long;
     use super::*;
     use std::fs;
 
@@ -1190,6 +1197,20 @@ mod tests {
         let replaced = transfer_ended("b".into(), cancelled());
         assert_eq!(events.last(), Some(&replaced));
         assert_eq!(read_of(clipboard.contents(&range(4, 0, 0, 10))).wanted, 1);
+    }
+
+    #[test]
+    fn an_offer_reports_the_entries_it_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let offer = Offer::build(&[tree_with_a_name_too_long(dir.path())]).unwrap();
+        clipboard.install("t".into(), offer, None, |e| events.push(e));
+        let expected = ServerEvent::OfferSkipped {
+            transfer_id: "t".into(),
+            skipped: 1,
+        };
+        assert_eq!(events, [expected]);
     }
 
     #[test]

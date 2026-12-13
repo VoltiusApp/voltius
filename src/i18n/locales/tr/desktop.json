@@ -49,7 +49,9 @@
       "dropToPaste": "Uzak bilgisayara yapıştırmak için bırakın, bıraktığınız yere",
       "sendFiles": "Dosya gönder…",
       "pasted_one": "{{count}} dosya uzak bilgisayara yapıştırıldı",
-      "pasted_other": "{{count}} dosya uzak bilgisayara yapıştırıldı"
+      "pasted_other": "{{count}} dosya uzak bilgisayara yapıştırıldı",
+      "pastedLeftOut_one": "Uzak bilgisayara yapıştırıldı, {{count}} öğe atlandı (ad çok uzun veya okunamıyor)",
+      "pastedLeftOut_other": "Uzak bilgisayara yapıştırıldı, {{count}} öğe atlandı (ad çok uzun veya okunamıyor)"
     }
   }
 }

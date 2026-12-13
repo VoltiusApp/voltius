@@ -99,6 +99,10 @@ pub enum ServerEvent {
         error: Option<String>,
         paths: Vec<(u32, PathBuf)>,
     },
+    OfferSkipped {
+        transfer_id: String,
+        skipped: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

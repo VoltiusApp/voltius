@@ -49,7 +49,9 @@
       "dropToPaste": "Drop to paste on the remote, where you release",
       "sendFiles": "Send files…",
       "pasted_one": "{{count}} file pasted on the remote",
-      "pasted_other": "{{count}} files pasted on the remote"
+      "pasted_other": "{{count}} files pasted on the remote",
+      "pastedLeftOut_one": "Pasted on the remote, {{count}} item left out (name too long or unreadable)",
+      "pastedLeftOut_other": "Pasted on the remote, {{count}} items left out (name too long or unreadable)"
     }
   }
 }

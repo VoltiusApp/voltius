@@ -26,10 +26,10 @@ vi.mock("@/stores/transferQueueStore", () => ({
   useTransferQueueStore: {
     getState: () => ({
       cancelTransfer: files.cancel,
-      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>, _done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
+      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>, done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
         files.opts = opts;
         files.rerun = fn;
-        await fn("tid-1").catch(() => {});
+        await fn("tid-1").then(() => done?.(), () => {});
       },
     }),
   },
@@ -633,6 +633,22 @@ describe("DesktopSession offerFiles", () => {
     vi.mocked(readClipboard).mockResolvedValue("copied after");
     await desk.syncClipboard();
     await vi.waitFor(() => expect(calls("desktop_clipboard")).toHaveLength(1));
+  });
+
+  it("warns how many entries the offer left out", async () => {
+    const desk = new DesktopSession("s");
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_offer") desk.events.onmessage({ kind: "offerSkipped", transferId: "tid-1", skipped: 2 });
+    }) as never);
+    await desk.offerFiles(["/a/project"]);
+    expect(appToast).toHaveBeenCalledWith("warning", "desktop.files.pastedLeftOut");
+    expect(appToast).not.toHaveBeenCalledWith("success", expect.anything());
+  });
+
+  it("confirms a complete offer with a success toast", async () => {
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"]);
+    expect(appToast).toHaveBeenCalledWith("success", "desktop.files.pasted");
   });
 
   it("a second offer starts at once and leaves replacing the first to the session", async () => {

@@ -74,11 +74,15 @@ pub(crate) fn remote_files(list: &[FileDescriptor]) -> Vec<RemoteFile> {
 
 pub(crate) struct Offer {
     files: Vec<(FileDescriptor, PathBuf)>,
+    skipped: usize,
 }
 
 impl Offer {
     pub(crate) fn build(paths: &[PathBuf]) -> io::Result<Offer> {
-        let mut offer = Offer { files: Vec::new() };
+        let mut offer = Offer {
+            files: Vec::new(),
+            skipped: 0,
+        };
         for path in paths {
             let Some(name) = path.file_name() else {
                 return Err(invalid("a path has no file name"));
@@ -99,6 +103,7 @@ impl Offer {
         };
         // IronRDP drops longer names from the list it sends, which would shift every later index.
         if wire.encode_utf16().count() > MAX_WIRE_NAME {
+            self.skipped += 1;
             return Ok(());
         }
         let meta = fs::metadata(path)?;
@@ -124,8 +129,10 @@ impl Offer {
             if child.file_type().is_ok_and(|kind| kind.is_symlink()) {
                 continue;
             }
-            // Unreadable entries inside a dropped folder are left out, like FIFOs.
-            let _ = self.add(&child.path(), Some(&wire), &child.file_name().to_string_lossy());
+            let name = child.file_name().to_string_lossy().into_owned();
+            if self.add(&child.path(), Some(&wire), &name).is_err() {
+                self.skipped += 1;
+            }
         }
         Ok(())
     }
@@ -136,6 +143,10 @@ impl Offer {
 
     pub(crate) fn count(&self) -> usize {
         self.files.len()
+    }
+
+    pub(crate) fn skipped(&self) -> usize {
+        self.skipped
     }
 
     pub(crate) fn size(&self, index: u32) -> Option<u64> {
@@ -594,6 +605,16 @@ fn saving(e: io::Error) -> DesktopError {
 }
 
 #[cfg(test)]
+pub(crate) fn tree_with_a_name_too_long(root: &Path) -> PathBuf {
+    let top = root.join("top");
+    let deep = top.join("d".repeat(200));
+    fs::create_dir_all(&deep).unwrap();
+    fs::write(deep.join("e".repeat(100)), b"x").unwrap();
+    fs::write(deep.join("ok.txt"), b"y").unwrap();
+    top
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ironrdp_cliprdr::pdu::OwnedFileContentsResponse;
@@ -1024,8 +1045,17 @@ mod tests {
         std::os::unix::fs::symlink(&secret, top.join("linked")).unwrap();
         std::os::unix::fs::symlink(root.path().join("gone"), top.join("dangling")).unwrap();
         let offer = Offer::build(&[top]).unwrap();
-        assert_eq!(offer.count(), 2);
+        assert_eq!((offer.count(), offer.skipped()), (2, 0));
         let missing = root.path().join("gone");
         assert!(Offer::build(&[missing]).is_err());
+    }
+
+    #[test]
+    fn offer_counts_entries_left_out_for_a_name_too_long() {
+        let root = tempfile::tempdir().unwrap();
+        let top = tree_with_a_name_too_long(root.path());
+        fs::write(top.join("a.txt"), b"abc").unwrap();
+        let offer = Offer::build(&[top]).unwrap();
+        assert_eq!((offer.count(), offer.skipped()), (4, 1));
     }
 }

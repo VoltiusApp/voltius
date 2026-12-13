@@ -57,7 +57,11 @@
       "pasted_one": "Na vzdálený počítač vložen {{count}} soubor",
       "pasted_few": "Na vzdálený počítač vloženy {{count}} soubory",
       "pasted_many": "Na vzdálený počítač vloženo {{count}} souboru",
-      "pasted_other": "Na vzdálený počítač vloženo {{count}} souborů"
+      "pasted_other": "Na vzdálený počítač vloženo {{count}} souborů",
+      "pastedLeftOut_one": "Vloženo na vzdálený počítač, {{count}} položka vynechána (příliš dlouhý název nebo nečitelná)",
+      "pastedLeftOut_few": "Vloženo na vzdálený počítač, {{count}} položky vynechány (příliš dlouhý název nebo nečitelné)",
+      "pastedLeftOut_many": "Vloženo na vzdálený počítač, {{count}} položky vynecháno (příliš dlouhý název nebo nečitelné)",
+      "pastedLeftOut_other": "Vloženo na vzdálený počítač, {{count}} položek vynecháno (příliš dlouhý název nebo nečitelné)"
     }
   }
 }
