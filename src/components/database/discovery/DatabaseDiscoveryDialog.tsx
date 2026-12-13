@@ -24,7 +24,7 @@ import { usePermissions } from "@/hooks/usePermission";
 import { closeDatabaseDiscovery, useDatabaseDiscoveryStore } from "@/stores/databaseDiscoveryStore";
 import { cancelDiscovery, discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
 import { appToast } from "@/services/appToast";
-import { GREYED_CLASS } from "@/components/shared/greyed";
+import { GREYED_CLASS, reasonTitle } from "@/components/shared/greyed";
 import { useCopyText } from "@/hooks/useCopyText";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
@@ -178,7 +178,7 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
           type="button"
           onClick={() => void runImport()}
           disabled={importing || chosen === 0 || !canCreate}
-          title={canCreate ? undefined : t("database.discover.noPermission")}
+          {...reasonTitle(!canCreate && t("database.discover.noPermission"))}
           data-discovery-import
           className={`btn btn-primary ${FOOTER_BUTTON}`}
         >
@@ -221,7 +221,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
           aria-checked={importable(row) || inVault}
           aria-label={choice.name}
           disabled={blocked}
-          title={blockedReason}
+          {...reasonTitle(blockedReason)}
           onClick={() => onChange({ selected: !choice.selected })}
           className={`mt-2 ${GREYED_CLASS}`}
         >

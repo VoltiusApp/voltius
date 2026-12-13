@@ -22,6 +22,7 @@ import { DetailSections, ReloadButton, detailsScroll, triggersSection, type Layo
 import { RelationsView, relationsSummary } from "./RelationsView";
 import { tabShowsView } from "./tableViews";
 import { TableDesigner } from "../designer/TableDesigner";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
 
@@ -179,7 +180,7 @@ function DetailsHeader({ sessionId, session, summary, readOnly }: { sessionId: s
               iconSize={14}
               className="h-7! px-2.5! text-xs!"
               {...a}
-              title={reason ?? title}
+              {...reasonTitle(reason, title)}
               aria-disabled={!!reason || undefined}
               onClick={reason ? undefined : onClick}
             />

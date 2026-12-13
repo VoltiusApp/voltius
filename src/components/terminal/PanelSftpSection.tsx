@@ -24,6 +24,7 @@ import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboard
 import { buildPasteDeps, executePaste } from "@/components/filetransfer/pasteService";
 import type { FileEntry, VisibleCols } from "@/components/filetransfer/SFTPTypes";
 import { SFTP_ICON } from "@/lib/conceptIcons";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const PANEL_VISIBLE_COLS: VisibleCols = { size: false, modified: false, permissions: false };
 
@@ -240,10 +241,8 @@ export default function PanelSftpSection() {
         />
         <HeaderBtn
           icon="lucide:download"
-          title={canDownload
-            ? translateSingleOrCount(t, "terminal.sftp.downloadTitle", selected.length, selected[0]?.name)
-            : t("terminal.sftp.selectFilesToDownload")}
-          disabled={!canDownload}
+          title={translateSingleOrCount(t, "terminal.sftp.downloadTitle", selected.length, selected[0]?.name)}
+          reason={canDownload ? null : t("terminal.sftp.selectFilesToDownload")}
           onClick={handleDownload}
         />
         <button
@@ -322,14 +321,14 @@ export default function PanelSftpSection() {
   );
 }
 
-function HeaderBtn({ icon, title, disabled, active, onClick }: {
-  icon: string; title: string; disabled?: boolean; active?: boolean; onClick: () => void;
+function HeaderBtn({ icon, title, reason, disabled = !!reason, active, onClick }: {
+  icon: string; title: string; reason?: string | null; disabled?: boolean; active?: boolean; onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-7 h-7 rounded-md shrink-0 transition-colors"
       style={{
         color: disabled ? "var(--t-text-dim)" : active ? "var(--t-accent)" : "var(--t-text-dim)",

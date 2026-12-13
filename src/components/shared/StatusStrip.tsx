@@ -1,5 +1,6 @@
 import type { HTMLAttributes, MouseEvent, ReactNode } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function StatusStrip({ borderTopColor = "var(--t-border)", className = "", style, ...rest }: HTMLAttributes<HTMLDivElement> & { borderTopColor?: string }) {
   return (
@@ -19,11 +20,12 @@ export function StatusStripBadge({ children }: { children: ReactNode }) {
 
 /** `menuOpen` set marks a menu trigger: a chevron, `aria-haspopup` and `aria-expanded`. */
 export function StatusStripButton({
-  icon, label, title, color = "var(--t-text-dim)", dimmed, disabled, mono, menuOpen, onClick,
+  icon, label, title, reason, color = "var(--t-text-dim)", dimmed, disabled = !!reason, mono, menuOpen, onClick,
 }: {
   icon?: string;
   label?: string;
   title?: string;
+  reason?: string | null;
   color?: string;
   dimmed?: boolean;
   disabled?: boolean;
@@ -35,7 +37,7 @@ export function StatusStripButton({
     <button
       type="button"
       onClick={disabled ? undefined : onClick}
-      title={title}
+      {...reasonTitle(reason, title)}
       aria-disabled={disabled || undefined}
       aria-haspopup={menuOpen === undefined ? undefined : "menu"}
       aria-expanded={menuOpen}

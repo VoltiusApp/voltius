@@ -157,11 +157,8 @@ function SerialLineControls({
             key={line}
             label={label}
             mono
-            title={
-              flowControlled
-                ? t("terminal.statusBar.serialRtsFlowControlled")
-                : t(on ? "terminal.statusBar.serialLineOn" : "terminal.statusBar.serialLineOff", { line: label })
-            }
+            title={t(on ? "terminal.statusBar.serialLineOn" : "terminal.statusBar.serialLineOff", { line: label })}
+            reason={flowControlled ? t("terminal.statusBar.serialRtsFlowControlled") : null}
             color={on ? "var(--t-accent)" : "var(--t-text-dim)"}
             disabled={disabled || flowControlled}
             onClick={() => void setSerialLine(sessionId, line, !on).catch(() => {})}

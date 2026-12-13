@@ -8,7 +8,7 @@ import { tableColumnsOf } from "@/lib/database/editing";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { GREYED_CLASS } from "@/components/shared/greyed";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedProps } from "@/components/mobile/tapOrExplain";
 import { Kbd } from "@/components/shared/Kbd";
 import { FilterSteps, type FilterStepsLayout } from "./FilterSteps";
 import { rowsTotal } from "./tableScroll";
@@ -45,7 +45,7 @@ export function useFilterActions(sessionId: string, tab: DbQueryTab) {
 }
 
 const greyed = (layout: FilterStepsLayout, blocked: string | null, run: (e: MouseEvent<HTMLButtonElement>) => void, tip?: string) =>
-  layout === "sheet" ? greyedTapProps(blocked, run) : { disabled: !!blocked, title: blocked ?? tip, onClick: run };
+  greyedProps(layout === "sheet", blocked, run, tip);
 
 const CHIP: Record<FilterStepsLayout, { chip: string; label: string; remove: string; icon: number }> = {
   popover: { chip: "rounded-lg text-[11px]", label: "max-w-80 pl-2 pr-1 py-1", remove: "pr-1.5 py-1", icon: 12 },

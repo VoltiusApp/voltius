@@ -56,6 +56,7 @@ import { EditorTabBodies } from "./editor/EditorTabBodies";
 import { EditorDropOverlay } from "./editor/EditorDropOverlay";
 import { isFileOnlyProtocol } from "@/utils/connectionType";
 import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
 
 type Side = "left" | "right";
@@ -550,10 +551,10 @@ export default function SFTPPage() {
 
         <div className="flex flex-col items-center justify-center shrink-0 w-10">
           <div className="flex flex-col gap-1.5 p-1.5 rounded-xl border border-(--t-border) bg-(--t-bg-elevated)">
-            <TransferBtn icon="lucide:arrow-right" title={transferLRTitle} disabled={!canTransferLR} onClick={() => transfer("LR")} />
-            <TransferBtn icon="lucide:arrow-left"  title={transferRLTitle} disabled={!canTransferRL} onClick={() => transfer("RL")} />
-            <TransferBtn icon="lucide:diff"        title={canCompare ? t("fileTransfer.page.compareTitle", { leftName: leftSingleFile!.name, rightName: rightSingleFile!.name }) : t("fileTransfer.page.compareHint")} disabled={!canCompare} onClick={handleCompare} />
-            <TransferBtn icon="lucide:bookmark-plus" title={t(`fileTransfer.pairs.${pairBlock ?? "save"}`)} disabled={pairBlock !== null} onClick={savePair} />
+            <TransferBtn icon="lucide:arrow-right" title={transferLRTitle} reason={canTransferLR ? null : transferLRTitle} disabled={!canTransferLR} onClick={() => transfer("LR")} />
+            <TransferBtn icon="lucide:arrow-left"  title={transferRLTitle} reason={canTransferRL ? null : transferRLTitle} disabled={!canTransferRL} onClick={() => transfer("RL")} />
+            <TransferBtn icon="lucide:diff"        title={canCompare ? t("fileTransfer.page.compareTitle", { leftName: leftSingleFile!.name, rightName: rightSingleFile!.name }) : t("fileTransfer.page.compareHint")} reason={canCompare ? null : t("fileTransfer.page.compareHint")} disabled={!canCompare} onClick={handleCompare} />
+            <TransferBtn icon="lucide:bookmark-plus" title={t("fileTransfer.pairs.save")} reason={pairBlock && t(`fileTransfer.pairs.${pairBlock}`)} onClick={savePair} />
           </div>
         </div>
 
@@ -588,12 +589,12 @@ export default function SFTPPage() {
   );
 }
 
-function TransferBtn({ icon, title, disabled, onClick }: { icon: string; title: string; disabled: boolean; onClick: () => void }) {
+function TransferBtn({ icon, title, reason, disabled = !!reason, onClick }: { icon: string; title: string; reason?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-6 h-6 rounded-md transition-all"
       style={{
         background: disabled ? "transparent" : "var(--t-bg-elevated)",

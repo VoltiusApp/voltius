@@ -19,6 +19,7 @@ import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { formatRelative } from "@/utils/localeFormat";
 import { searchMatcher } from "@/utils/search";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface HistoryItem {
   id: string;
@@ -45,8 +46,9 @@ function snippetNameFor(command: string): string {
 function RowButton({
   icon,
   title,
+  reason,
   onClick,
-  disabled,
+  disabled = !!reason,
   color,
   filled,
   hoverClass = "enabled:hover:text-(--t-text-primary)",
@@ -54,6 +56,7 @@ function RowButton({
 }: {
   icon: string;
   title: string;
+  reason?: string | null;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** A fixed colour for a state (copied, favorite); it also turns the hover colour off. */
@@ -66,8 +69,8 @@ function RowButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
-      aria-label={title}
+      {...reasonTitle(reason, title)}
+      aria-label={reason || title}
       className={`w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30 ${color ? "" : hoverClass} ${className}`}
       style={{ color: color ?? "var(--t-text-muted)" }}
     >
@@ -163,15 +166,15 @@ const HistoryRow = memo(function HistoryRow({
           />
           <RowButton
             icon="lucide:arrow-down-to-line"
-            title={canInject ? t("terminal.shared.insert") : noSession}
+            title={t("terminal.shared.insert")}
+            reason={canInject ? null : noSession}
             onClick={() => actions.inject(item, false)}
-            disabled={!canInject}
           />
           <RowButton
             icon="lucide:play"
-            title={canInject ? t("terminal.shared.insertAndExecute") : noSession}
+            title={t("terminal.shared.insertAndExecute")}
+            reason={canInject ? null : noSession}
             onClick={() => actions.inject(item, true)}
-            disabled={!canInject}
             hoverClass="enabled:hover:text-(--t-accent)"
           />
           <RowButton

@@ -40,6 +40,7 @@ import { allSelected, pruneSelection, toggleAll, toggleItem } from "./sftpSelect
 import { canShareFiles as canShareStagedFiles, shareFiles, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // Coded errors arrive translated, so only an uncoded one is matched by its English text.
 function isPermissionDenied(msg: string, code: BackendErrorCode | null): boolean {
@@ -256,7 +257,7 @@ export default function MobileSftpPane({
         <button data-sftp-hidden onClick={() => setShowHidden((v) => !v)} className="h-12 px-3 text-xs rounded-full"
           style={{ color: showHidden ? "var(--t-accent)" : "var(--t-text-dim)" }}>{showHidden ? t("mobile.sftp.hidden") : t("mobile.sftp.visible")}</button>
         <button data-sftp-create onClick={() => setCreating(true)} disabled={readOnly} className="w-12 h-12 flex items-center justify-center rounded-full text-(--t-text-dim) disabled:opacity-35"
-          aria-label={readOnlyTip ?? t("common.action.create")} title={readOnlyTip}>
+          aria-label={readOnlyTip ?? t("common.action.create")} {...reasonTitle(readOnlyTip)}>
           <Icon icon="lucide:plus" width={20} />
         </button>
       </div>
@@ -485,7 +486,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 export function SheetItem({ icon, label, onTap, danger, attr, disabledReason }: { icon: string; label: string; onTap: () => void; danger?: boolean; attr?: string; disabledReason?: string }) {
   return (
-    <button data-sftp-action={attr ?? label.toLowerCase().replace(/\s+/g, "-")} disabled={!!disabledReason} title={disabledReason}
+    <button data-sftp-action={attr ?? label.toLowerCase().replace(/\s+/g, "-")} disabled={!!disabledReason} {...reasonTitle(disabledReason)}
       className="w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left active:bg-(--t-bg-card) disabled:opacity-35"
       style={{ color: danger ? "var(--t-status-error)" : "var(--t-text-primary)" }} onClick={onTap}>
       <Icon icon={icon} width={18} /><span className="text-sm font-medium">{label}</span>

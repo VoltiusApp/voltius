@@ -8,6 +8,7 @@ import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface DropdownOption<T extends string> {
   value: T;
@@ -187,7 +188,7 @@ export function ToolbarDropdown<T extends string>({
           aria-disabled={menuLocked ? true : undefined}
           aria-label={menuLocked}
           className={toolbarChevronClass(fill)}
-          title={menuLocked ?? t("common.action.moreOptions")}
+          {...reasonTitle(menuLocked, t("common.action.moreOptions"))}
         >
           <span className="[&_path]:stroke-3">
             <Icon icon="lucide:chevron-down" width={20} style={chevronRotateStyle(open)} />

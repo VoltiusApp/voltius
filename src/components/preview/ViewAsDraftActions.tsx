@@ -6,6 +6,7 @@ import { useSubjectLabel } from "@/components/preview/PreviewScope";
 import { memberLabel } from "@/services/memberLabel";
 import { unsavedChangeCount } from "@/services/viewAsSave";
 import { subjectRecord } from "@/services/previewSnapshot";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function ViewAsSaveConfirm() {
   const { t } = useTranslation();
@@ -66,7 +67,7 @@ export function ViewAsDraftActions({ size = "sm" }: { size?: "sm" | "touch" }) {
       data-testid="view-as-save"
       className={`btn ${keyGate ? "btn-warning" : "btn-primary"}${button}`}
       disabled={saving || !ready}
-      title={ready ? undefined : t("members.viewAs.loading")}
+      {...reasonTitle(!ready && t("members.viewAs.loading"))}
       onClick={() => void requestSave()}
     >
       {keyGate ? t("members.viewAs.saveConfirm") : t("members.viewAs.save")}

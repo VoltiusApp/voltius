@@ -4,6 +4,7 @@ import { describeError } from "@/services/backendErrors";
 import { readingFile, type FileToolState } from "@/stores/databaseToolRun";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { SMALL_BUTTON } from "./ToolFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function ToolFileRow({ state, details, busy, onChoose }: {
   state: FileToolState; details: string | null; busy: string | undefined; onChoose: () => void;
@@ -28,7 +29,7 @@ export function ToolFileRow({ state, details, busy, onChoose }: {
         className={SMALL_BUTTON}
         label={t(file ? "database.tools.file.chooseAnother" : "database.tools.file.choose")}
         aria-disabled={!!busy || undefined}
-        title={busy}
+        {...reasonTitle(busy)}
         onClick={() => { if (!busy) onChoose(); }}
       />
     </div>

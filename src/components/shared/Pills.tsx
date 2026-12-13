@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface PillOption<T extends string> {
   value: T;
@@ -19,7 +20,6 @@ export function Pills<T extends string>({
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
-  /** A tap on a disabled option lands here instead of changing the value. */
   onLocked?: (option: PillOption<T>) => void;
   labelled?: boolean;
 }) {
@@ -77,7 +77,7 @@ export function Pills<T extends string>({
           key={opt.value}
           type="button"
           aria-disabled={opt.disabled || undefined}
-          title={opt.title}
+          {...(opt.disabled ? reasonTitle(opt.title) : { title: opt.title })}
           onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{

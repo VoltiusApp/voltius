@@ -18,6 +18,7 @@ import RowActionsButton from "../RowActionsButton";
 import { useLongPress } from "../useLongPress";
 import { tapOrExplain } from "../tapOrExplain";
 import type { SftpPaneTarget } from "./sftpSelectionCore";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export type PairTargets = Record<PairSide, SftpPaneTarget>;
 
@@ -41,7 +42,7 @@ function PairChip({ pair, active, reason, onOpen, onActions }: {
   const press = useLongPress(onActions, tapOrExplain(reason, onOpen));
   return (
     <span className="relative shrink-0 flex">
-      <button data-mobile-pair={pair.id} aria-pressed={active} aria-disabled={!!reason || undefined} title={reason}
+      <button data-mobile-pair={pair.id} aria-pressed={active} aria-disabled={!!reason || undefined} {...reasonTitle(reason)}
         className="flex items-center gap-1.5 px-3 h-9 max-w-56 rounded-full text-sm aria-disabled:opacity-50"
         style={selectableChipStyle(active)} {...press}>
         <Icon icon="lucide:arrow-left-right" width={14} className="shrink-0" />

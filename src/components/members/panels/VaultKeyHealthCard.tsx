@@ -18,6 +18,7 @@ import {
 } from "@/services/vaultKeyHealth";
 import { formatRelative } from "@/utils/localeFormat";
 import type { StatusTone } from "@/utils/statusTone";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const BTN = "btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium";
 const P = "members.keyHealth";
@@ -206,7 +207,7 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
           type="button"
           className={BTN}
           disabled={busy || !status || state === "upToDate" || retryDenied}
-          title={retryDenied ? t(`${P}.retryDenied`) : undefined}
+          {...reasonTitle(retryDenied && t(`${P}.retryDenied`))}
           onClick={() => void retry()}
         >
           <Icon icon={busy ? "lucide:loader-circle" : "lucide:rotate-cw"} width={13} className={busy ? "animate-spin" : ""} />

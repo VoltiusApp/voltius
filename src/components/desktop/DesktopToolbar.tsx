@@ -4,6 +4,7 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { Pills, type PillOption } from "@/components/shared/Pills";
 import type { DesktopScale } from "@/services/remoteDesktop";
 import { FILES_ANCHOR } from "./remoteFiles";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function DesktopToolbar({
   compact, superKey, files, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,
@@ -74,7 +75,7 @@ export function DesktopToolbar({
             icon="lucide:files"
             iconSize={18}
             label={t("desktop.toolbar.files")}
-            title={files.reason ?? t("desktop.toolbar.filesTip")}
+            {...reasonTitle(files.reason, t("desktop.toolbar.filesTip"))}
             disabled={!!files.reason}
             onClick={files.onToggle}
           >

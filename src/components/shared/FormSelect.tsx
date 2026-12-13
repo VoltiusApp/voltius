@@ -6,6 +6,7 @@ import { formInputStyle } from "./Panel";
 import { PickerSurface } from "./PickerSurface";
 import { chevronRotateStyle } from "@/utils/icons";
 import { useInListRow, useListRowLabel } from "./listRowContext";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface FormSelectOption {
   value: string;
@@ -61,7 +62,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
-          title={tooltip}
+          {...reasonTitle(tooltip)}
           data-row-control
           onClick={toggle}
           className="flex items-center gap-1 min-h-10 pl-3 pr-2 -mr-2 rounded-full text-sm text-right text-(--t-accent) disabled:opacity-50"
@@ -77,7 +78,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
-        title={tooltip}
+        {...reasonTitle(tooltip)}
         onClick={toggle}
         data-form-select
         className={`form-input w-full flex items-center justify-between ${compact ? "h-7 px-2.5 gap-1.5" : "px-3 py-2"} rounded-lg ${compact ? "text-xs" : "text-sm"} disabled:opacity-50`}
@@ -116,7 +117,7 @@ export function FormSelect({ value, options, onChange, className = "", ariaLabel
             iconSize={15}
             checked={value === opt.value}
             disabled={opt.disabled}
-            title={opt.disabled ? opt.disabledTitle : undefined}
+            reason={opt.disabled ? opt.disabledTitle : undefined}
             onClick={() => { onChange(opt.value); setOpen(false); }}
           />
         ))}

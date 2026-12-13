@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { SLOW_RETRY_MS, type ReconnectWait } from "@/stores/reconnectBackoffCore";
 import { useDismissBlocked } from "./dismissBlocked";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function PanelActions({
   retryLabel,
@@ -31,7 +32,7 @@ function PanelActions({
       <button
         onClick={onDismiss}
         disabled={!!dismissBlocked}
-        title={dismissBlocked}
+        {...reasonTitle(dismissBlocked)}
         className="text-xs text-text-muted hover:text-text-primary transition-colors underline disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {t("terminal.overlay.connectionError.dismiss")}
@@ -135,7 +136,7 @@ export function ReconnectBanner({
             {t("terminal.overlay.reconnectWait.retryNow")}
           </button>
         )}
-        <button onClick={onDismiss} disabled={!!dismissBlocked} title={dismissBlocked}
+        <button onClick={onDismiss} disabled={!!dismissBlocked} {...reasonTitle(dismissBlocked)}
           className="vt-hit shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium text-(--t-text-primary) disabled:opacity-40"
           style={{ background: "var(--t-bg-card)", border: "1px solid var(--t-border)" }}>
           {t("terminal.overlay.reconnectBanner.closeTab")}

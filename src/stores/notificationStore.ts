@@ -45,6 +45,7 @@ export interface ToastEntry {
    * is the one that reads like Join and Decline were lost.
    */
   inboxId?: string;
+  archive?: boolean;
   // Meta
   createdAt: number;
 }
@@ -177,7 +178,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
     set((s) => {
       const toast = s.toasts.find((t) => t.id === id);
       if (!toast) return s;
-      if (toast.inboxId) return { toasts: removeById(s.toasts, id) };
+      if (toast.inboxId || toast.archive === false) return { toasts: removeById(s.toasts, id) };
       const historyEntry: HistoryEntry = {
         id: toast.id,
         source: toast.source,

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const isInMenuPortal = (target: EventTarget | null): boolean =>
   !!(target as Element | null)?.closest?.("[data-menu-portal]");
@@ -72,7 +73,7 @@ export function MenuItemList({
             )}
             <button
               disabled={!!item.disabledReason}
-              title={item.disabledReason}
+              {...reasonTitle(item.disabledReason)}
               onClick={(e) => {
                 if (item.children) return openSub(i, e.currentTarget);
                 item.onClick?.();

@@ -20,7 +20,7 @@ vi.mock("@/components/shared/BaseCard", () => ({
 }));
 vi.mock("@/components/shared/ConnectionAvatar", () => ({ ConnectionAvatar: () => null }));
 vi.mock("@/components/shared/CardActionButton", () => ({
-  CardActionButton: ({ title, disabled }: { title: string; disabled?: boolean }) => <button title={title} disabled={disabled} />,
+  CardActionButton: ({ title, reason }: { title: string; reason?: string | null }) => <button title={reason || title} disabled={!!reason} />,
   CardMenuButton: () => null,
   CardPinButton: () => null,
 }));

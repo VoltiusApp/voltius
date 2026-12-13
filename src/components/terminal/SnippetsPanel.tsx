@@ -28,6 +28,7 @@ import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -186,14 +187,14 @@ function SnippetRow({
             <Icon icon="lucide:pin" width={12} />
           </button>
 
-          <button onClick={onInsert} disabled={!canInject} title={canInject ? t("terminal.shared.insert") : t("terminal.shared.noActiveSession")}
+          <button onClick={onInsert} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insert"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
             onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)"; }}
             onMouseLeave={(e) => (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"}>
             <Icon icon="lucide:arrow-down-to-line" width={13} />
           </button>
-          <button onClick={onExecute} disabled={!canInject} title={canInject ? t("terminal.shared.insertAndExecute") : t("terminal.shared.noActiveSession")}
+          <button onClick={onExecute} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insertAndExecute"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
             onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-accent)"; }}

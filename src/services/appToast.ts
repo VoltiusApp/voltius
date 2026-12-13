@@ -8,7 +8,7 @@ import { APP_SOURCE, useNotificationStore, type ToastEntry } from "@/stores/noti
 export function appToast(
   severity: ToastSeverity,
   message: string,
-  opts: { duration?: number; action?: ToastEntry["action"]; windowId?: string | null } = {},
+  opts: { duration?: number; action?: ToastEntry["action"]; windowId?: string | null; archive?: boolean } = {},
 ): string {
   return useNotificationStore.getState().addToast({
     source: APP_SOURCE,
@@ -18,5 +18,6 @@ export function appToast(
     duration: opts.duration ?? (severity === "error" ? 8000 : 4000),
     ...(opts.windowId !== undefined && { windowId: opts.windowId }),
     ...(opts.action && { action: opts.action }),
+    ...(opts.archive === false && { archive: false }),
   });
 }

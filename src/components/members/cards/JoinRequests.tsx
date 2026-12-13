@@ -12,6 +12,7 @@ import { runEnrollmentAction } from "@/services/enrollment/enrollmentAction";
 import { whenWritable } from "@/services/previewGuard";
 import { useTeamStore } from "@/stores/teamStore";
 import { isMobileShell } from "@/utils/platform";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const SMALL_BTN = "btn px-2.5 py-1 rounded-lg text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed shrink-0";
 const NO_REQUESTS: JoinRequest[] = [];
@@ -31,7 +32,7 @@ function Actions({ r, busy, locked, onApprove, onDeny }: RowProps) {
     <>
       {canApprove && (
         <button
-          title={locked ? t("members.enrollment.lapsed") : undefined}
+          {...reasonTitle(locked && t("members.enrollment.lapsed"))}
           disabled={busy || locked}
           onClick={onApprove}
           className={`${SMALL_BTN} btn-primary`}

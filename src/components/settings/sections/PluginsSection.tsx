@@ -31,6 +31,7 @@ import { searchMatcher } from "@/utils/search";
 import { isThemeEntry, isThemeOnly, THEME_TAG } from "@/themes/marketplaceThemes";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { SettingMark } from "@/components/settings/Setting";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Auto-generated settings form ─────────────────────────────────────────
 
@@ -245,7 +246,7 @@ function PluginSyncButton({ id, seeded }: { id: string; seeded: Seeded }) {
       className="p-1.5 rounded-lg transition-colors shrink-0 text-(--t-text-dim)"
       style={blocked ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
       {...iconButtonHover(blocked)}
-      title={reason ? t(reason) : item.label}
+      {...reasonTitle(reason && t(reason), item.label)}
       aria-label={item.label}
     >
       <Icon icon={item.icon} width={15} />
@@ -592,9 +593,10 @@ export function InstalledTab() {
                     disabled={isUpdating || updateVersionUnsatisfied}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
                     style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isUpdating || updateVersionUnsatisfied ? 0.6 : 1 }}
-                    title={updateVersionUnsatisfied
-                      ? t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion })
-                      : t("settings.plugins.installed.updateTitle", { version: update.version })}
+                    {...reasonTitle(
+                      updateVersionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion }),
+                      t("settings.plugins.installed.updateTitle", { version: update.version }),
+                    )}
                   >
                     <Icon icon={isUpdating ? "lucide:loader" : "lucide:arrow-up-circle"} width={12} className={isUpdating ? "animate-spin" : ""} />
                     {isUpdating ? t("settings.plugins.installed.updating") : t("settings.plugins.installed.update")}
@@ -936,7 +938,7 @@ function BrowseTab() {
                       <button
                         onClick={() => startInstall(plugin)}
                         disabled={isBusy || versionUnsatisfied}
-                        title={versionUnsatisfied ? t("settings.plugins.browse.requiresVersion", { version: plugin.minAppVersion }) : undefined}
+                        {...reasonTitle(versionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: plugin.minAppVersion }))}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
                         style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || versionUnsatisfied ? 0.6 : undefined }}
                       >
@@ -950,7 +952,7 @@ function BrowseTab() {
                     <button
                       onClick={() => startUpdate(update, getLoadedPlugins().find((m) => m.id === plugin.id)?.permissions ?? [])}
                       disabled={isBusy || updateVersionUnsatisfied}
-                      title={updateVersionUnsatisfied ? t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion }) : t("settings.plugins.installed.updateTitle", { version: update.version })}
+                      {...reasonTitle(updateVersionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion }), t("settings.plugins.installed.updateTitle", { version: update.version }))}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
                       style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || updateVersionUnsatisfied ? 0.6 : 1 }}
                     >

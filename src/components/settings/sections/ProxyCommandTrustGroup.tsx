@@ -4,6 +4,7 @@ import { useIsMobile } from "@/utils/platform";
 import { describeError } from "@/services/backendErrors";
 import { revokeProxyCommand, trustedProxyCommands } from "@/services/proxyCommandTrust";
 import { SETTINGS_ROW_BUTTON, SettingRow, SettingsGroup } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 
 /** The proxy commands this device allowed, each revocable. */
 export function ProxyCommandTrustGroup() {
@@ -39,7 +40,7 @@ export function ProxyCommandTrustGroup() {
     <SettingsGroup title={t("settings.hosts.proxyCommands.title")} divided>
       {isMobile ? (
         <SettingRow title={t("settings.hosts.proxyCommands.revokeOne")} desc={t("settings.hosts.proxyCommands.desktopOnly")}>
-          <button type="button" className={SETTINGS_ROW_BUTTON} disabled title={t("settings.hosts.proxyCommands.desktopOnly")}>
+          <button type="button" className={SETTINGS_ROW_BUTTON} disabled {...reasonTitle(t("settings.hosts.proxyCommands.desktopOnly"))}>
             {t("settings.hosts.proxyCommands.revoke")}
           </button>
         </SettingRow>

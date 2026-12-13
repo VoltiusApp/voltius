@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "react-i18next";
 import { useCopyText } from "@/hooks/useCopyText";
 import { useDismissBlocked } from "./dismissBlocked";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export function BrowserCheckPanel({ kind, url, banner, code, autoOpen, onCancel }: {
   kind: "tailscaleCheck" | "netbird";
@@ -69,7 +70,7 @@ export function BrowserCheckPanel({ kind, url, banner, code, autoOpen, onCancel 
           </button>
         </>}
         {onCancel && (
-          <button className="btn btn-ghost rounded-lg px-3 py-2 text-xs @sm:not-only:ml-auto" disabled={!!dismissBlocked} title={dismissBlocked} onClick={onCancel}>
+          <button className="btn btn-ghost rounded-lg px-3 py-2 text-xs @sm:not-only:ml-auto" disabled={!!dismissBlocked} {...reasonTitle(dismissBlocked)} onClick={onCancel}>
             {t("common.action.cancel")}
           </button>
         )}

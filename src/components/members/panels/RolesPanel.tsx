@@ -13,9 +13,10 @@ import { CheckboxBox } from "@/components/shared/Checkbox";
 import { BusinessLockCard } from "@/components/shared/BusinessLockBanner";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useViewAsEntry } from "@/components/preview/useViewAsEntry";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedProps } from "@/components/mobile/tapOrExplain";
 import { isMobileShell } from "@/utils/platform";
 import { DialogActions, DialogButton, SectionedDialog } from "@/components/shared/AdaptiveDialog";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Permission metadata ──────────────────────────────────────────────────────
 
@@ -211,7 +212,7 @@ function PreviewAsRoleButton({ teamId, roleId, compact = false }: { teamId: stri
   const entry = useViewAsEntry(teamId, { type: "role", role_id: roleId });
   const label = t("members.viewAs.previewAsRole");
   const mobile = isMobileShell();
-  const action = mobile ? greyedTapProps(entry.reasonText, entry.enter) : entry.button;
+  const action = greyedProps(mobile, entry.reasonText, entry.enter);
   return (
     <button
       type="button"
@@ -348,7 +349,7 @@ function RoleCard({
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-status-error)"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = confirmDelete ? "var(--t-status-error)" : "var(--t-text-dim)"; }}
             onBlur={() => setConfirmDelete(false)}
-            title={greyedUnless(canDelete).title ?? (confirmDelete ? t("settings.vaults.rolesPanel.clickToConfirm") : t("settings.vaults.rolesPanel.deleteRoleTitle"))}
+            {...reasonTitle(greyedUnless(canDelete).title, confirmDelete ? t("settings.vaults.rolesPanel.clickToConfirm") : t("settings.vaults.rolesPanel.deleteRoleTitle"))}
           >
             {deleting
               ? <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />

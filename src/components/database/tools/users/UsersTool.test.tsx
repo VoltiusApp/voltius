@@ -480,7 +480,7 @@ describe("mobile", () => {
     for (const selector of ["[data-users-grant-open]", "[data-users-add-role]", '[data-users-grant="SELECT"] [data-users-chip-remove]', "[data-users-revoke-object]"]) {
       appToast.mockClear();
       fireEvent.click(await found(selector));
-      expect(appToast).toHaveBeenCalledWith("info", reason);
+      expect(appToast).toHaveBeenCalledWith("info", reason, { archive: false });
     }
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(db.dbUserStatements).not.toHaveBeenCalled();

@@ -63,7 +63,7 @@ test("a pair with a local side is greyed, and a tap says why", () => {
 
   expect(onOpen).not.toHaveBeenCalled();
   expect(chip(container, id).getAttribute("aria-disabled")).toBe("true");
-  expect(h.toast).toHaveBeenCalledWith("info", "fileTransfer.pairs.noLocalPane");
+  expect(h.toast).toHaveBeenCalledWith("info", "fileTransfer.pairs.noLocalPane", { archive: false });
 });
 
 test("a pair whose host this device lacks is greyed too", () => {

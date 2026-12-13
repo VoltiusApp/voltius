@@ -16,6 +16,7 @@ import {
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { hostPresentation } from "./hostPresentation";
 import { pairActions } from "./pairActions";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const whereTo = (pair: SavedPair, hosts: PairHosts, t: TFunction): string =>
   PAIR_SIDES.map((side) => `${hostPresentation(hosts[side], t).name}: ${pair[side].path}`).join("\n");
@@ -86,7 +87,7 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
             type="button"
             aria-pressed={active}
             aria-disabled={unavailable}
-            title={unavailable ? t(`fileTransfer.pairs.${hosts}`) : whereTo(pair, hosts, t)}
+            {...(typeof hosts === "string" ? reasonTitle(t(`fileTransfer.pairs.${hosts}`)) : { title: whereTo(pair, hosts, t) })}
             className={`${CHIP} max-w-56 ${unavailable ? "cursor-not-allowed opacity-50" : "cursor-pointer hover-edge"}`}
             style={selectableChipStyle(active)}
             onClick={() => { if (!unavailable) onOpen(pair, hosts); }}

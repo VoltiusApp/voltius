@@ -46,6 +46,7 @@ import type { Connection } from "@/types";
 import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 import { MobileDatabaseScreen } from "./MobileDatabaseScreen";
 
 const ID = "s1";
@@ -55,12 +56,14 @@ const show = (readOnly = false) => render(<MobileDatabaseScreen sessionId={ID} c
 const toolScreen = () => document.querySelector<HTMLElement>('[data-mobile-db-tool="import"]');
 const toolHeader = () => within(toolScreen()!.querySelector("header")!);
 const store = () => useDatabaseStore.getState().sessions[ID];
+const toastMessages = () => useNotificationStore.getState().toasts.map((x) => x.message);
 
 afterEach(cleanup);
 beforeEach(() => {
   useSessionStore.setState({ sessions: [{ id: ID, connectionId: "c1", connectionName: "crm", status: "connected", type: "database" }], activeSessionId: ID });
   useDatabaseStore.setState({ sessions: {} });
   useDatabaseStore.getState().ensure(ID, "postgres");
+  useNotificationStore.setState({ toasts: [] });
 });
 
 test("Tools opens Import CSV full screen, and back returns to Tables keeping the tool's tab", () => {
@@ -163,9 +166,9 @@ test("tapping the greyed Relations pill of a database view shows why", () => {
   const bar = within(document.querySelector<HTMLElement>("[data-mobile-db-table-views]")!);
   const pill = bar.getByRole("button", { name: "database.table.views.relations" });
   expect(pill.getAttribute("aria-disabled")).toBe("true");
-  expect(screen.queryByText("database.table.relations.viewHasNone")).toBeNull();
+  expect(pill.getAttribute("title")).toBe("database.table.relations.viewHasNone");
   fireEvent.click(pill);
-  expect(screen.getByText("database.table.relations.viewHasNone")).toBeTruthy();
+  expect(toastMessages()).toEqual(["database.table.relations.viewHasNone"]);
   expect(activeTab(store()).view).toBe("data");
 });
 
@@ -192,6 +195,6 @@ test("tapping Show in ER diagram on a table's Relations says it is for desktop a
   const er = bar.getByRole("button", { name: "database.tools.er.show" });
   expect(er.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(er);
-  expect(screen.getByText("database.tools.reason.desktopOnly")).toBeTruthy();
+  expect(toastMessages()).toEqual(["database.tools.reason.desktopOnly"]);
   expect(activeTab(store()).tool).toBeNull();
 });

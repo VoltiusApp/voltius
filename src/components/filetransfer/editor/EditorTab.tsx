@@ -50,8 +50,8 @@ export function EditorTab({ doc }: { doc: EditorDoc }) {
         {/* Save button — styled like FilePane toolbar buttons */}
         <IconBtn
           icon={ed.saving ? "lucide:loader-circle" : "lucide:save"}
-          title={readOnlyTip ?? (ed.saving ? t("common.state.saving") : t("fileTransfer.editor.common.saveCtrlS"))}
-          disabled={!!readOnlyTip}
+          title={ed.saving ? t("common.state.saving") : t("fileTransfer.editor.common.saveCtrlS")}
+          reason={readOnlyTip}
           onClick={() => { if (!ed.saving) void ed.save(); }}
         />
       </div>

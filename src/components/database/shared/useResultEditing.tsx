@@ -15,6 +15,7 @@ import { sqlScript } from "@/lib/database/sql";
 import { SqlPreview } from "./SqlEditor";
 import { hostLabels, useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface ResultEditing {
   plan: EditPlan | null;
@@ -220,7 +221,7 @@ export function GuardedButton({ block = null, onClick, title, ...rest }: Guarded
   return (
     <ToolbarButton
       aria-disabled={!!block || undefined}
-      title={block ?? title}
+      {...reasonTitle(block, title)}
       onClick={(e) => { if (!block) onClick(e); }}
       {...rest}
     />

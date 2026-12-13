@@ -13,6 +13,7 @@ import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 import { compareStrings, formatRelative } from "@/utils/localeFormat";
 import { STATUS_TONE_COLOR, type StatusTone } from "@/utils/statusTone";
 import { SETTINGS_ROW_BUTTON, SettingsGroup } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const P = "settings.sync.devices";
 
@@ -78,7 +79,7 @@ function DeviceSyncRow({ row, busy, onRetry, onRemove }: { row: DeviceRow; busy:
           data-device-retry
           className={SETTINGS_ROW_BUTTON}
           disabled={busy || !failing}
-          title={failing ? undefined : t(`${P}.retryNone`)}
+          {...reasonTitle(!failing && t(`${P}.retryNone`))}
           onClick={onRetry}
         >
           {t(`${P}.retry`)}

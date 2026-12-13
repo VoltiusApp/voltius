@@ -18,6 +18,7 @@ import { MemberNameField } from "@/components/members/MemberNameInput";
 import { inviterLabel, memberLabel, secondaryHandle } from "@/services/memberLabel";
 import { groupOverrideRows, useMemberDetailModel, type MemberDetailModel } from "./useMemberDetailModel";
 import { MemberDetailDialogs } from "./MemberDetailDialogs";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface MemberDetailPanelProps {
   member: TeamMember;
@@ -120,7 +121,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
             <button
               onClick={roles.create}
               disabled={model.readOnly.roleBlock !== null}
-              title={roles.readOnlyReason ?? undefined}
+              {...reasonTitle(roles.readOnlyReason)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
               style={{ color: "var(--t-accent)", border: "1px dashed var(--t-accent)", background: "transparent", opacity: 0.7 }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
@@ -204,7 +205,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
           <button
             onClick={remove.open}
             disabled={remove.disabled}
-            title={remove.title}
+            {...reasonTitle(remove.title)}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: "var(--t-bg-elevated)",

@@ -21,6 +21,7 @@ import { hostDirTarget, sftpDirKey } from "@/services/sftpLastDir";
 import { useReadOnlyTip } from "@/services/deviceReadOnly";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const SPARKLINE_MAX = 20;
 
@@ -223,7 +224,8 @@ export function SidePane({
             {onUpload && (
               <NavBtn
                 icon="lucide:upload"
-                title={readOnlyTip ?? t("fileTransfer.side.uploadHere")}
+                title={t("fileTransfer.side.uploadHere")}
+                reason={readOnlyTip}
                 disabled={!!phase.readOnly}
                 onClick={onUpload}
               />
@@ -390,12 +392,12 @@ function LatencyReadout({ ms, label, ...rest }: { ms: number; label: string } & 
   );
 }
 
-function NavBtn({ icon, title, disabled, onClick }: { icon: string; title: string; disabled: boolean; onClick: () => void }) {
+function NavBtn({ icon, title, reason, disabled = !!reason, onClick }: { icon: string; title: string; reason?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors"
       style={{ color: disabled ? "var(--t-text-dim)" : "var(--t-text-secondary)", opacity: disabled ? 0.35 : 1, cursor: disabled ? "default" : "pointer" }}
       onMouseEnter={(e) => { if (!disabled) { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; } }}

@@ -102,8 +102,7 @@ export function SnippetsToolbar({
               <DropdownMenuItem
                 icon="lucide:folder-plus"
                 label={t("snippets.toolbar.newFolder")}
-                disabled={!!newFolderBlocked}
-                title={newFolderBlocked}
+                reason={newFolderBlocked}
                 onClick={() => { close(); onNewFolder(); }}
               />
             )}

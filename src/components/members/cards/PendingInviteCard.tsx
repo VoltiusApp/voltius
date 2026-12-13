@@ -11,6 +11,7 @@ import { GREYED_CLASS } from "@/hooks/useGreyedUnless";
 import { inviteLabel, inviterLabel } from "@/services/memberLabel";
 import { formatDate, MONTH_DAY } from "@/utils/localeFormat";
 import { usePendingInviteActions } from "./usePendingInviteActions";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const DAY_MS = 86_400_000;
 
@@ -39,7 +40,7 @@ function InviteActionButton({ title, icon, hoverColor, busy, disabledReason, onC
   const disabled = busy || !!disabledReason;
   return (
     <button
-      title={disabledReason ?? title}
+      {...reasonTitle(disabledReason, title)}
       disabled={disabled}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className={`p-1.5 flex rounded-lg transition-colors ${GREYED_CLASS}`}

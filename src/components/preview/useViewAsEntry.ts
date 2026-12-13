@@ -8,6 +8,7 @@ import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { usePreviewStore } from "@/stores/previewStore";
 import { useVaultStore } from "@/stores/vaultStore";
 import { isMobileShell } from "@/utils/platform";
+import { disabledProps } from "@/components/mobile/tapOrExplain";
 
 export type ViewAsReason = "needsBusiness" | "needsManage" | "self" | "serverTooOld" | "previewing";
 
@@ -16,7 +17,7 @@ export interface ViewAsEntry {
   reason: ViewAsReason | null;
   reasonText: string | null;
   enter: () => void;
-  button: { disabled: boolean; title: string | undefined; onClick: () => void };
+  button: ReturnType<typeof disabledProps<[]>>;
 }
 
 export function useViewAsGate(teamId: string): (subject: PreviewSubject) => ViewAsEntry {
@@ -58,7 +59,7 @@ export function useViewAsGate(teamId: string): (subject: PreviewSubject) => View
       reason,
       reasonText,
       enter,
-      button: { disabled: reason !== null, title: reasonText ?? undefined, onClick: enter },
+      button: disabledProps(reasonText, enter),
     };
   };
 }

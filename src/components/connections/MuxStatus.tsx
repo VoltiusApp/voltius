@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useTmuxPinVersion } from "@/services/tmuxInstall";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
 import { useTmuxHostActions } from "./useTmuxHostActions";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const BTN_BASE =
   "shrink-0 text-[11px] px-2 py-1 rounded-md font-medium bg-(--t-bg-input) transition-opacity hover:opacity-75 disabled:opacity-50 disabled:cursor-not-allowed";
@@ -34,7 +35,7 @@ export default function MuxStatus({ connectionId, persistOn }: Props) {
     </div>
   );
   const install = (label: string, disabled = !live, title = gate) => (
-    <button type="button" className={`${BTN_BASE} text-(--t-text-primary)`} disabled={disabled} title={title} onClick={runInstall}>
+    <button type="button" className={`${BTN_BASE} text-(--t-text-primary)`} disabled={disabled} {...reasonTitle(title)} onClick={runInstall}>
       {label}
     </button>
   );
@@ -64,7 +65,7 @@ export default function MuxStatus({ connectionId, persistOn }: Props) {
       t("connections.form.mux.voltius", { version: host.voltius.active }),
       <>
         {host.voltius.outdated && install(t("settings.hosts.voltiusTmux.updateNow"))}
-        <button type="button" className={`${BTN_BASE} text-(--t-text-muted)`} disabled={!live} title={gate} onClick={askRemove}>
+        <button type="button" className={`${BTN_BASE} text-(--t-text-muted)`} disabled={!live} {...reasonTitle(gate)} onClick={askRemove}>
           {t("connections.form.mux.remove")}
         </button>
       </>,

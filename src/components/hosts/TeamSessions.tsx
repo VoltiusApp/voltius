@@ -24,13 +24,14 @@ import { usePreviewActive } from "@/hooks/previewScope";
 import { useGreyedUnless } from "@/hooks/useGreyedUnless";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
 import { previewAreaLock } from "@/components/preview/previewAreaLocks";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function JoinByCodeButton({ onClick, disabledReason }: { onClick: () => void; disabledReason?: string }) {
   const { t } = useTranslation();
   return (
     <button
       disabled={!!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
       className="disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium transition-colors border border-(--t-border) text-(--t-text-dim) hover:text-(--t-text-primary)"
       onClick={onClick}
     >
