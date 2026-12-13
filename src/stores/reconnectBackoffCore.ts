@@ -49,6 +49,7 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "proxy-command-start-failed",
   "proxy-command-quit-early",
   "proxy-command-with-jump-hosts",
+  "desktop-sign-in-refused",
 ]);
 
 /**
@@ -116,7 +117,12 @@ export interface StrandableSession {
   identityPick?: IdentityPickIssue;
 }
 
-/** An ssh tab showing a failure the network returning can fix. */
+/** Session types that dial over the network, so going offline pauses their retries. */
+export const NETWORK_SESSION_TYPES: ReadonlySet<string> = new Set(["ssh", "desktop"]);
+
+const RECONNECTING_SESSION_TYPES: ReadonlySet<string> = new Set([...NETWORK_SESSION_TYPES, "serial"]);
+
+/** An ssh tab showing a failure the network returning can fix. Desktop tabs show ended sessions as errors too. */
 export function strandedByNetwork(s: StrandableSession): boolean {
   return (
     s.type === "ssh" &&
@@ -234,7 +240,7 @@ export async function runBackoff(
 
 /** Route a session whose channel just closed.
  *
- * ssh/serial: start the reconnect backoff, but ONLY when the session was still
+ * ssh/serial/desktop: start the reconnect backoff, but ONLY when the session was still
  * 'connected'. A close arriving while we're already reconnecting — a duplicate
  * event, or the intentional disconnect performed inside an attempt — is ignored
  * so the steady overlay never flickers and no second loop spawns. The loop owns
@@ -261,7 +267,7 @@ export function handleSessionClosed(
   },
   remoteExit = false,
 ): void {
-  if (sessionType !== "ssh" && sessionType !== "serial") {
+  if (!RECONNECTING_SESSION_TYPES.has(sessionType)) {
     if (sessionType === "local" && remoteExit) deps.endSession(sessionId);
     else deps.markDisconnected(sessionId);
     return;

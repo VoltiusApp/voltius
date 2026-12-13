@@ -6,6 +6,7 @@ import {
   CATCH_UP_DELAYS_MS,
   type BackoffStore,
   handleSessionClosed,
+  NETWORK_SESSION_TYPES,
   runBackoff,
   sleepingBackoffs,
   strandedByNetwork,
@@ -20,7 +21,7 @@ const liveStore = (restore: boolean): BackoffStore => ({
   markError: (id, msg, code, identityPick) => useSessionStore.getState().markError(id, msg, code, identityPick),
   setWait: (id, wait) => useSessionStore.getState().setReconnectWait(id, wait),
   online: (id) =>
-    navigator.onLine !== false || useSessionStore.getState().sessions.find((s) => s.id === id)?.type !== "ssh",
+    navigator.onLine !== false || !NETWORK_SESSION_TYPES.has(useSessionStore.getState().sessions.find((s) => s.id === id)?.type ?? ""),
   // Nobody is at the tab: a server's question is filled from a stored TOTP secret or refused, never asked.
   attempt: (id) => inBackground(id, () => useSessionStore.getState().reconnectAttempt(id, { restore })),
   sessionEnded: (id) => {

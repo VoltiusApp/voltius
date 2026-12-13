@@ -90,6 +90,7 @@
     "db-design-stale": "La table a changé depuis son ouverture dans le concepteur. Rechargez-la et réessayez.",
     "db-design-changed": "Les modifications ne correspondent plus à l'aperçu. Vérifiez-les à nouveau.",
     "db-design-blocked": "Ces modifications sont bloquées. Consultez les remarques de l'aperçu.",
+    "desktop-sign-in-refused": "Le bureau à distance a refusé la connexion : {{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",

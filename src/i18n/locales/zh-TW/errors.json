@@ -90,6 +90,7 @@
     "db-design-stale": "自設計工具開啟以來，該資料表已發生變更。請重新載入後再試一次。",
     "db-design-changed": "變更內容已與預覽不相符，請重新檢視。",
     "db-design-blocked": "這些變更已遭封鎖，請檢視預覽中的注意事項。",
+    "desktop-sign-in-refused": "遠端桌面拒絕了登入：{{reason}}",
     "pair": {
       "ended": {
         "accountDevice": "另一臺裝置已登入 Voltius 帳號，請改在此處使用相同帳號登入。",

@@ -17,3 +17,28 @@ pub enum DesktopError {
     #[error("Cancelled")]
     Cancelled,
 }
+
+impl DesktopError {
+    /// The link went away, as opposed to the server ending the session or refusing it.
+    pub fn dropped(&self) -> bool {
+        matches!(self, Self::Io(_) | Self::TimedOut)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DesktopError;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn only_a_lost_link_counts_as_dropped() {
+        assert!(DesktopError::Io(Error::from(ErrorKind::ConnectionReset)).dropped());
+        assert!(DesktopError::Io(Error::from(ErrorKind::UnexpectedEof)).dropped());
+        assert!(DesktopError::TimedOut.dropped());
+        assert!(!DesktopError::Ended("logged off".into()).dropped());
+        assert!(!DesktopError::AuthFailed("wrong password".into()).dropped());
+        assert!(!DesktopError::Protocol("bad message".into()).dropped());
+        assert!(!DesktopError::Unsupported("no".into()).dropped());
+        assert!(!DesktopError::Cancelled.dropped());
+    }
+}

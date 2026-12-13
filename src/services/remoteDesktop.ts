@@ -39,7 +39,7 @@ export type DesktopEvent =
   | { kind: "bell" }
   | { kind: "resizeSupported" }
   | { kind: "resizeRejected" }
-  | { kind: "closed"; reason: string | null };
+  | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
 export interface DesktopRect { x: number; y: number; w: number; h: number }
@@ -117,8 +117,11 @@ function cursorCss({ width, height, hotX, hotY, rgba }: DesktopCursor): string {
 
 
 const sessions = new Map<string, DesktopSession>();
+const carried = new Map<string, Carried>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
+
+interface Carried { scale: DesktopScale; scaleChosen: boolean; viewOnly: boolean; warningDismissed: boolean }
 
 export class DesktopSession {
   state: DesktopState = { info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false };
@@ -136,6 +139,7 @@ export class DesktopSession {
   private queue = Promise.resolve();
   private scaleChosen = false;
   private requested: DesktopSize | null = null;
+  private visible = true;
 
   constructor(readonly id: string) {
     this.frames.onmessage = (message) => this.frame(message);
@@ -183,7 +187,21 @@ export class DesktopSession {
   }
 
   setVisible(visible: boolean) {
+    this.visible = visible;
     this.inOrder(() => desktopVisible(this.id, visible));
+  }
+
+  carry(): Carried {
+    const { scale, viewOnly } = this.state;
+    // "remote" waits for the new server to announce resizing again.
+    const remote = scale === "remote";
+    return { scale: remote ? "fit" : scale, scaleChosen: this.scaleChosen && !remote, viewOnly, warningDismissed: this.warningDismissed };
+  }
+
+  restore({ scale, scaleChosen, viewOnly, warningDismissed }: Carried) {
+    this.scaleChosen = scaleChosen;
+    this.warningDismissed = warningDismissed;
+    this.setState({ scale, viewOnly });
   }
 
   async syncClipboard() {
@@ -202,6 +220,8 @@ export class DesktopSession {
   opened(info: DesktopOpened) {
     if (!this.state.width) this.resize(info.width, info.height);
     this.setState({ info });
+    // A hidden tab may have asked before the backend session existed.
+    if (!this.visible) this.setVisible(false);
   }
 
   dispose() {
@@ -297,17 +317,25 @@ export class DesktopSession {
         this.setState({ scale: "fit" });
         break;
       case "closed":
-        this.closed(event.reason);
+        this.closed(event.reason, event.dropped);
         break;
     }
   }
 
-  private closed(reason: string | null) {
+  private closed(reason: string | null, dropped: boolean) {
     if (sessions.get(this.id) !== this) return;
+    const opened = !!this.state.info;
+    if (dropped) keepForReconnect(this);
     drop(this.id);
     this.closedReason = reason;
-    if (this.state.info) useSessionStore.getState().markError(this.id, reason ?? i18n.t("desktop.closed"));
+    if (!opened) return;
+    if (dropped) void import("@/stores/reconnectBackoff").then(({ sessionClosed }) => sessionClosed("desktop", this.id, false));
+    else useSessionStore.getState().markError(this.id, reason ?? i18n.t("desktop.closed"));
   }
+}
+
+function keepForReconnect(desk: DesktopSession | undefined) {
+  if (desk?.state.info) carried.set(desk.id, desk.carry());
 }
 
 function drop(sessionId: string) {
@@ -346,6 +374,8 @@ export function desktopFrameDone(sessionId: string): Promise<void> {
 }
 
 export function desktopClose(sessionId: string, reconnecting = false): Promise<void> {
+  if (reconnecting) keepForReconnect(sessions.get(sessionId));
+  else carried.delete(sessionId);
   drop(sessionId);
   return invoke("desktop_close", { sessionId, reconnecting });
 }
@@ -360,6 +390,9 @@ export async function openDesktop(
   const desk = new DesktopSession(sessionId);
   const settings = desktopSettings(conn);
   desk.setViewOnly(!!settings?.view_only);
+  const kept = carried.get(sessionId);
+  carried.delete(sessionId);
+  if (kept) desk.restore(kept);
   sessions.set(sessionId, desk);
   try {
     const info = await withConnectPrompts("ssh-auth-prompt", sessionId, conn, interactive, () => invoke<DesktopOpened>("desktop_open", {
@@ -384,6 +417,7 @@ export async function openDesktop(
     desk.opened(info);
   } catch (e) {
     if (sessions.get(sessionId) === desk) drop(sessionId);
+    if (kept && !carried.has(sessionId)) carried.set(sessionId, kept);
     throw e;
   }
   return sessionId;

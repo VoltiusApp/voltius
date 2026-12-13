@@ -5,6 +5,7 @@ import {
   cancelBackoff,
   handleSessionClosed,
   retryDelay,
+  stopsRetrying,
   runBackoff,
   strandedByNetwork,
   wakeBackoff,
@@ -367,6 +368,21 @@ await (async () => {
   calls.length = 0;
   handleSessionClosed("ssh", "s1", deps("connected"), false);
   assertEqual(calls, ["backoff"], "a drop with no exit-status still reconnects");
+
+  calls.length = 0;
+  handleSessionClosed("desktop", "s1", deps("connected"));
+  assertEqual(calls, ["backoff"], "a dropped remote desktop reconnects");
+
+  calls.length = 0;
+  handleSessionClosed("desktop", "s1", deps("connecting"));
+  assertEqual(calls, [], "a desktop close inside a reconnect attempt is ignored");
+
+  calls.length = 0;
+  handleSessionClosed("database", "s1", deps("connected"));
+  assertEqual(calls, ["disconnect"], "other pane sessions do not start the loop");
+
+  assertEqual(stopsRetrying("Authentication failed: x", "desktop-sign-in-refused"), true, "a refused desktop sign-in is never retried");
+  assertEqual(stopsRetrying("The remote desktop did not answer in time"), false, "a desktop timeout is retried");
 })();
 
 });

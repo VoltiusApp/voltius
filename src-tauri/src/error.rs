@@ -147,6 +147,8 @@ error_codes! {
     DbDesignStale,
     DbDesignChanged,
     DbDesignBlocked,
+    // Remote desktops. Params: `reason`.
+    DesktopSignInRefused,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -435,7 +437,13 @@ impl From<voltius_db::DbError> for AppError {
 
 impl From<voltius_desktop::DesktopError> for AppError {
     fn from(e: voltius_desktop::DesktopError) -> Self {
-        AppError::Msg(e.to_string())
+        match e {
+            voltius_desktop::DesktopError::AuthFailed(ref reason) => {
+                AppError::coded(ErrorCode::DesktopSignInRefused, e.to_string())
+                    .with_param("reason", reason)
+            }
+            _ => AppError::Msg(e.to_string()),
+        }
     }
 }
 
@@ -645,6 +653,17 @@ mod tests {
             assert_eq!(status(code).error_code(), want, "{code:?}");
         }
         assert_eq!(Sftp::Timeout.error_code(), Some(ErrorCode::TimedOut));
+    }
+
+    #[test]
+    fn a_refused_desktop_sign_in_is_coded_with_its_reason() {
+        let e = AppError::from(voltius_desktop::DesktopError::AuthFailed(
+            "bad password".into(),
+        ));
+        assert_eq!(e.code(), Some(ErrorCode::DesktopSignInRefused));
+        assert_eq!(e.to_string(), "Authentication failed: bad password");
+        let ended = AppError::from(voltius_desktop::DesktopError::Ended("bye".into()));
+        assert_eq!(ended.code(), None);
     }
 
     /// Every code the backend can send has an English translation; the locale
