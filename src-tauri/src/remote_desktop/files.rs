@@ -261,30 +261,29 @@ fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
 
 #[cfg(desktop)]
 #[tauri::command]
-pub fn desktop_drag_out(window: WebviewWindow, paths: Vec<String>) -> Result<(), AppError> {
+pub async fn desktop_drag_out(window: WebviewWindow, paths: Vec<String>) -> Result<(), AppError> {
     let paths = drag_paths(paths)?;
+    let failed = |e: String| AppError::from(format!("Could not start the drag: {e}"));
+    let (tx, rx) = std::sync::mpsc::channel();
     let target = window.clone();
     window
         .run_on_main_thread(move || {
-            let item = drag::DragItem::Files(paths);
-            let image = drag::Image::Raw(include_bytes!("../../icons/drag-file.png").to_vec());
-            let options = drag::Options::default();
             #[cfg(target_os = "linux")]
-            let started = target
-                .gtk_window()
-                .map_err(|e| e.to_string())
-                .and_then(|gtk| {
-                    drag::start_drag(&gtk, item, image, |_, _| {}, options)
-                        .map_err(|e| e.to_string())
-                });
+            let host = target.gtk_window().map_err(|e| e.to_string());
             #[cfg(not(target_os = "linux"))]
-            let started = drag::start_drag(&target, item, image, |_, _| {}, options)
-                .map_err(|e| e.to_string());
-            if let Err(e) = started {
-                log::warn!("drag out failed: {e}");
-            }
+            let host = Ok::<_, String>(target);
+            let started = host.and_then(|host| {
+                let item = drag::DragItem::Files(paths);
+                let image = drag::Image::Raw(include_bytes!("../../icons/drag-file.png").to_vec());
+                drag::start_drag(&host, item, image, |_, _| {}, drag::Options::default())
+                    .map_err(|e| e.to_string())
+            });
+            let _ = tx.send(started);
         })
-        .map_err(|e| AppError::from(format!("Could not start the drag: {e}")))
+        .map_err(|e| failed(e.to_string()))?;
+    rx.recv()
+        .map_err(|e| failed(e.to_string()))?
+        .map_err(failed)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

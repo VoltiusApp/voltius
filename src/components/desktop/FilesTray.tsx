@@ -4,7 +4,6 @@ import { Icon } from "@iconify/react";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { pickLocalPath } from "@/services/sftp";
-import { desktopDragOut } from "@/services/remoteDesktop";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { FILES_ANCHOR, autoFetch, totalBytes, topLevel, type FileItem, type RemoteFile, type TrayItem } from "./remoteFiles";
@@ -14,6 +13,7 @@ interface TrayProps {
   files: RemoteFile[];
   items: Record<number, FileItem>;
   fetchFiles: (indices: number[], dest?: string) => Promise<unknown>;
+  dragOut: (index: number, paths: string[]) => Promise<void>;
   onClose: () => void;
 }
 
@@ -35,11 +35,17 @@ function FileRow({ item, state, onFetch, onSave, onDrag }: { item: TrayItem; sta
   const origin = useRef<{ x: number; y: number } | null>(null);
   const press = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target as Element).closest("button")) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     origin.current = { x: e.clientX, y: e.clientY };
   };
   const move = (e: PointerEvent) => {
     const start = origin.current;
-    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_THRESHOLD_PX) return;
+    if (!start) return;
+    if ((e.buttons & 1) === 0) {
+      origin.current = null;
+      return;
+    }
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_THRESHOLD_PX) return;
     origin.current = null;
     onDrag();
   };
@@ -83,7 +89,7 @@ function FileRow({ item, state, onFetch, onSave, onDrag }: { item: TrayItem; sta
   );
 }
 
-export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayProps) {
+export function FilesTray({ listId, files, items, fetchFiles, dragOut: startDrag, onClose }: TrayProps) {
   const { t } = useTranslation();
   const doc = useWindowDocument();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -119,7 +125,7 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
   const dragOut = (row: TrayItem) => {
     const state = stateOf(row.index);
     if (state.status === "ready") {
-      if (state.paths?.length) void desktopDragOut(state.paths).catch(() => {});
+      if (state.paths?.length) void startDrag(row.index, state.paths);
     } else if (state.status !== "fetching") run(row.indices);
   };
   const bytes = totalBytes(rows);

@@ -291,6 +291,16 @@ export class DesktopSession {
     return written.map(({ path }) => path);
   }
 
+  async dragOut(index: number, paths: string[]) {
+    try {
+      await desktopDragOut(paths);
+    } catch (e) {
+      if (this.state.fileItems[index]?.status !== "ready") return;
+      const error = describeError(e, i18n.t);
+      this.setState({ fileItems: { ...this.state.fileItems, [index]: { status: "error", error, owner: ++this.fetchCalls } } });
+    }
+  }
+
   dispose() {
     this.frames.onmessage = () => {};
     this.events.onmessage = () => {};
