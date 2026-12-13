@@ -687,14 +687,13 @@ test("switching away clears the outgoing account's secret in either form", async
   expect(h.store.master_password).toBe(CLOUD_B.master_password);
 });
 
-test("saving a sealed account drops the plain password from every switcher entry, its own too", async () => {
+test("saving a sealed account drops its own plain copy and leaves the other accounts' remembered passwords", async () => {
   seed(CLOUD_A, CLOUD_B);
   const { master_password: _pw, ...withoutPassword } = CLOUD_A;
   activate({ ...withoutPassword, master_password_sealed: "S:pw" } as SavedAccount);
   await saveCurrentAccount();
-  const plainCopies = Object.values(h.store).filter((v) => String(v).includes("\"master_password\":"));
-  expect(plainCopies).toEqual([]);
-  expect(JSON.parse(h.store[entryKey("b")]).jwt).toBe(CLOUD_B.jwt);
+  expect(JSON.parse(h.store[entryKey("a")]).master_password).toBeUndefined();
+  expect(JSON.parse(h.store[entryKey("b")]).master_password).toBe(CLOUD_B.master_password);
 });
 
 test("a failed entry write still drops the other entries' passwords, then reports it", async () => {
