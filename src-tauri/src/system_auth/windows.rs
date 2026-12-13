@@ -1,8 +1,9 @@
-use super::seal::{self, PlatformSealer, SealOutcome, Sealer};
+use super::seal::{self, KeyProtection, PlatformSealer, SealOutcome, Sealer};
 use super::VerifyOutcome;
 use hkdf::Hkdf;
 use sha2::Sha256;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::Duration;
 use tauri::Manager;
 use windows::core::{factory, Array, HSTRING};
@@ -10,8 +11,8 @@ use windows::Security::Credentials::UI::{
     UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
 };
 use windows::Security::Credentials::{
-    KeyCredential, KeyCredentialCreationOption, KeyCredentialManager, KeyCredentialRetrievalResult,
-    KeyCredentialStatus,
+    KeyCredential, KeyCredentialAttestationStatus, KeyCredentialCreationOption,
+    KeyCredentialManager, KeyCredentialRetrievalResult, KeyCredentialStatus,
 };
 use windows::Security::Cryptography::CryptographicBuffer;
 use windows::Win32::Foundation::HWND;
@@ -173,6 +174,17 @@ fn unwrap_secret(signature: &[u8], sealed: &[u8]) -> SealOutcome {
         .map_or(SealOutcome::Invalidated, SealOutcome::Ok)
 }
 
+fn map_attestation(s: KeyCredentialAttestationStatus) -> KeyProtection {
+    match s {
+        KeyCredentialAttestationStatus::Success => KeyProtection::Hardware,
+        KeyCredentialAttestationStatus::NotSupported => KeyProtection::Software,
+        _ => KeyProtection::Unknown,
+    }
+}
+
+// Only a definite answer is kept: a temporary failure is asked again next time.
+static PROTECTION: OnceLock<KeyProtection> = OnceLock::new();
+
 async fn off_runtime(
     job: impl FnOnce() -> Result<SealOutcome, SealOutcome> + Send + 'static,
 ) -> SealOutcome {
@@ -213,6 +225,22 @@ impl Sealer for PlatformSealer {
         })
         .await
     }
+
+    fn key_protection(&self) -> Option<KeyProtection> {
+        let key = hello_key(false).ok()?;
+        if let Some(&known) = PROTECTION.get() {
+            return Some(known);
+        }
+        let protection = key
+            .GetAttestationAsync()
+            .and_then(|op| op.join())
+            .and_then(|r| r.Status())
+            .map_or(KeyProtection::Unknown, map_attestation);
+        if protection != KeyProtection::Unknown {
+            let _ = PROTECTION.set(protection);
+        }
+        Some(protection)
+    }
 }
 
 #[cfg(test)]
@@ -251,6 +279,15 @@ mod tests {
             map_status(KeyCredentialStatus::SecurityDeviceLocked),
             SealOutcome::Failed
         );
+    }
+
+    #[test]
+    fn attestation_statuses_map_to_protection() {
+        use KeyCredentialAttestationStatus as A;
+        assert_eq!(map_attestation(A::Success), KeyProtection::Hardware);
+        assert_eq!(map_attestation(A::NotSupported), KeyProtection::Software);
+        assert_eq!(map_attestation(A::TemporaryFailure), KeyProtection::Unknown);
+        assert_eq!(map_attestation(A::UnknownError), KeyProtection::Unknown);
     }
 
     fn sealed_body(blob: &SealOutcome) -> &[u8] {

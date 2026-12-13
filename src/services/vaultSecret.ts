@@ -3,6 +3,7 @@ import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
 
 export type SecretState = "none" | "plain" | "sealed";
 export type SecretStatus = "ok" | "none" | "cancelled" | "failed" | "invalidated" | "unavailable";
+export type KeyProtection = "hardware" | "software" | "unknown";
 export interface SecretRead { outcome: SecretStatus; value: string | null }
 export interface ExportedSecret { kind: "plain" | "sealed"; value: string }
 
@@ -11,6 +12,9 @@ const prompting = <T>(cmd: string, args: Record<string, unknown>, fallback: T) =
 
 export const secretState = () => invoke<SecretState>("vault_secret_state");
 export const sealAvailable = () => invoke<boolean>("vault_secret_seal_available").catch(() => false);
+/** Windows only: whether the TPM holds the Hello key. Null elsewhere or when no key exists. */
+export const keyProtection = () =>
+  invoke<KeyProtection | null>("vault_secret_key_protection").catch(() => null);
 
 /** The device's "Remember master password" choice; the backend refuses plain master-password writes while it is off. */
 export const keepsPlainPassword = () => invoke<boolean>("vault_secret_remembers").catch(() => false);

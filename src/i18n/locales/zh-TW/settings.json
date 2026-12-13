@@ -367,6 +367,11 @@
             "os-login": "受您的裝置登入保護。",
             "no-password": "受您的裝置登入保護。設定主密碼即可將金鑰繫結至此裝置的硬體。"
           },
+          "keyProtection": {
+            "hardware": "已繫結至此裝置的 TPM。",
+            "software": "已繫結至 Windows Hello。此裝置沒有可用的 TPM，因此 Windows 以軟體方式保存金鑰。",
+            "unknown": "已繫結至 Windows Hello。Voltius 無法確認金鑰是否由 TPM 保存。"
+          },
           "bindNow": "立即繫結",
           "confirm": "確認",
           "enableTitle": "將保險庫金鑰繫結至此裝置",

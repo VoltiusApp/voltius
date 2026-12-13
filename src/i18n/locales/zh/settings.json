@@ -237,6 +237,11 @@
             "os-login": "受设备登录保护。",
             "no-password": "受设备登录保护。设置主密码后即可将密钥绑定到此设备的硬件。"
           },
+          "keyProtection": {
+            "hardware": "已绑定到此设备的 TPM。",
+            "software": "已绑定到 Windows Hello。此设备没有可用的 TPM，因此 Windows 以软件方式保存密钥。",
+            "unknown": "已绑定到 Windows Hello。Voltius 无法确认密钥是否由 TPM 保存。"
+          },
           "bindNow": "立即绑定",
           "confirm": "确认",
           "enableTitle": "将保险库密钥绑定到此设备",
