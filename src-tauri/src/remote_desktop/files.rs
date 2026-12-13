@@ -380,9 +380,9 @@ mod tests {
         let mut done = fetches.wait("s", "a");
         let mut failed = fetches.wait("s", "b");
         let mut other = fetches.wait("other", "c");
-        fetches.ended("a", Ok(vec![at("/o/a")]));
+        fetches.ended("a", Ok(vec![(2, at("/o/a"))]));
         fetches.ended("b", Err("boom".into()));
-        assert_eq!(done.try_recv().unwrap(), Ok(vec![at("/o/a")]));
+        assert_eq!(done.try_recv().unwrap(), Ok(vec![(2, at("/o/a"))]));
         assert_eq!(failed.try_recv().unwrap(), Err("boom".into()));
         fetches.end_session("s");
         assert!(other.try_recv().is_err());
