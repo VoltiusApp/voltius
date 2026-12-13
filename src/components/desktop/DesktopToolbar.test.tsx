@@ -91,6 +91,19 @@ describe("DesktopToolbar", () => {
     expect(button.textContent).not.toMatch(/\d/);
   });
 
+  test("the phone toolbar scrolls sideways instead of clipping Disconnect", () => {
+    toolbar();
+    const bar = () => screen.getByTitle("desktop.toolbar.ctrlAltDelTip").parentElement!;
+    expect(bar().className).not.toContain("overflow-x-auto");
+    expect(bar().className).toContain("gap-2");
+    cleanup();
+    toolbar({ compact: true, canResize: true });
+    expect(bar().className).toContain("overflow-x-auto");
+    expect(bar().className).toContain("scrollbar-none");
+    expect(bar().className).toContain("gap-1.5");
+    expect(bar().contains(screen.getByTitle("common.action.disconnect"))).toBe(true);
+  });
+
   test("phones get an icon-only Files button with its badge, greyed with the reason when unavailable", () => {
     toolbar({ compact: true, files: { count: 2, reason: "This server doesn't allow file copy", open: false, onToggle: vi.fn(), tray: null } });
     expect(screen.getByTitle("This server doesn't allow file copy")).toHaveProperty("disabled", true);

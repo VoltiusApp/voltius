@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   pickLocalPaths: vi.fn(),
   pickLocalPath: vi.fn(),
   stagePickedFiles: vi.fn(),
+  appToast: vi.fn(),
   platform: null as string | null,
 }));
 vi.mock("@/lib/windowWebview", () => ({
@@ -23,6 +24,9 @@ vi.mock("@/lib/windowWebview", () => ({
 }));
 vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths, pickLocalPath: h.pickLocalPath }));
 vi.mock("@/services/uploads", () => ({ stagePickedFiles: h.stagePickedFiles }));
+vi.mock("@/services/appToast", () => ({ appToast: h.appToast }));
+vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
+vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/utils/platform")>()), getPlatformSync: () => h.platform }));
 
 import type { DesktopSession } from "@/services/remoteDesktop";
@@ -55,6 +59,7 @@ afterEach(() => {
   h.pickLocalPaths.mockReset();
   h.pickLocalPath.mockReset();
   h.stagePickedFiles.mockReset();
+  h.appToast.mockReset();
   h.platform = null;
 });
 
@@ -161,10 +166,20 @@ describe("sendLocalFiles", () => {
   it("on a phone offers the picked files staged to local paths", async () => {
     h.platform = "android";
     h.stagePickedFiles.mockResolvedValue(["/cache/voltius-uploads/t1/a.pdf"]);
-    const desk = { offerFiles: vi.fn(async () => {}) };
+    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
     expect(h.pickLocalPaths).not.toHaveBeenCalled();
+    expect(h.stagePickedFiles).toHaveBeenCalledExactlyOnceWith("s1");
     expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"]);
+  });
+
+  it("on a phone a staging failure is shown and nothing is offered", async () => {
+    h.platform = "ios";
+    h.stagePickedFiles.mockRejectedValue(new Error("No space left on device"));
+    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
+    await sendLocalFiles(desk as unknown as DesktopSession);
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("error", "Error: No space left on device");
   });
 
   it("sends a picked folder, and nothing when the folder picker is cancelled", async () => {

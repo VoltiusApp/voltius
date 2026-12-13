@@ -3,6 +3,9 @@ import { webviewOf } from "@/lib/windowWebview";
 import { pickLocalPath, pickLocalPaths } from "@/services/sftp";
 import { stagePickedFiles } from "@/services/uploads";
 import { getPlatformSync, isMobilePlatform } from "@/utils/platform";
+import { appToast } from "@/services/appToast";
+import { describeError } from "@/services/backendErrors";
+import i18n from "@/i18n";
 import type { DesktopSession } from "@/services/remoteDesktop";
 import { useWindowDocument, useWorkspaceWindow, windowOf } from "@/stores/workspaceWindowScope";
 import { pointOnRemote } from "./input";
@@ -11,10 +14,15 @@ import type { DropMarker } from "./DesktopDropOverlay";
 export interface DropHover { count: number | null; marker: DropMarker | null }
 
 const pickFolder = () => pickLocalPath({ directory: true }).then((dir) => (dir ? [dir] : []));
-const pickFiles = () => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles() : pickLocalPaths());
+const pickFiles = (owner: string) => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles(owner) : pickLocalPaths());
 
 export function sendLocalFiles(desk: DesktopSession, folder = false): Promise<void> {
-  return (folder ? pickFolder() : pickFiles()).then((paths) => desk.offerFiles(paths)).catch(() => {});
+  return (folder ? pickFolder() : pickFiles(desk.id)).then(
+    (paths) => desk.offerFiles(paths),
+    (e) => {
+      appToast("error", describeError(e, i18n.t));
+    },
+  );
 }
 
 export function useDesktopDrop(

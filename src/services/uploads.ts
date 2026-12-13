@@ -84,14 +84,21 @@ export function clearStaged(tid: string): Promise<void> {
   return invoke<void>("upload_stage_clear", { transferId: tid }).catch(() => {});
 }
 
-let sent: string[] = [];
+const sent = new Map<string, string[]>();
 
-export async function stagePickedFiles(): Promise<string[]> {
+export async function stagePickedFiles(owner: string): Promise<string[]> {
   const files = await uploadPick();
   if (files.length === 0) return [];
-  await Promise.all(sent.map(clearStaged));
-  sent = files.map(() => crypto.randomUUID());
-  return Promise.all(files.map((file, i) => stageContentFile(file, sent[i])));
+  await Promise.all((sent.get(owner) ?? []).map(clearStaged));
+  const tids = files.map(() => crypto.randomUUID());
+  sent.set(owner, tids);
+  try {
+    return await Promise.all(files.map((file, i) => stageContentFile(file, tids[i])));
+  } catch (e) {
+    sent.delete(owner);
+    await Promise.all(tids.map(clearStaged));
+    throw e;
+  }
 }
 
 async function uploadOne(f: FileEntry, sftpId: string, cwd: string, tid: string, held?: File): Promise<void> {

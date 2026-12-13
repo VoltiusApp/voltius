@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   dragOut: vi.fn(async () => {}),
   shareFiles: vi.fn((_paths: string[], _names: string[], _title: string) => true),
   downloadTempPath: vi.fn(async (id: string, name: string) => `/cache/voltius-downloads/${id}/${name}`),
+  appToast: vi.fn(),
   confirmBytes: 50 * 1024 * 1024,
   platform: "windows" as string | null,
   t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string,
@@ -22,7 +23,7 @@ vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string | null) => p === "android" || p === "ios" }));
 vi.mock("@/services/downloads", () => ({ downloadTempPath: h.downloadTempPath }));
 vi.mock("@/services/share", () => ({ SHARE_CONFIRM_BYTES: h.confirmBytes, shareStageId: (id: string) => `share-${id}`, shareFiles: h.shareFiles }));
-vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
+vi.mock("@/services/appToast", () => ({ appToast: h.appToast }));
 vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
 vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
   default: ({ title, children, footer }: { title?: string; children: ReactNode; footer?: ReactNode }) => <div role="dialog" aria-label={title}>{children}{footer}</div>,
@@ -58,6 +59,7 @@ afterEach(() => {
   h.dragOut.mockClear();
   h.shareFiles.mockClear();
   h.downloadTempPath.mockClear();
+  h.appToast.mockClear();
   h.platform = "windows";
 });
 
@@ -253,11 +255,32 @@ describe("FilesTray on phones", () => {
     expect(fetchFiles.zipFolder).not.toHaveBeenCalled();
   });
 
-  test("a failed fetch shares nothing", async () => {
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  test("a failed fetch shares nothing and leaves the error to the row", async () => {
     const fetchFiles = phoneTray([f(0, "a.txt")]);
     fetchFiles.mockRejectedValueOnce(new Error("Not enough space"));
     fireEvent.click(screen.getByTitle("Save or share"));
     await waitFor(() => expect(fetchFiles).toHaveBeenCalled());
+    await settle();
+    await settle();
+    expect(h.shareFiles).not.toHaveBeenCalled();
+    expect(h.appToast).not.toHaveBeenCalled();
+  });
+
+  test("a share staging folder that can't be made is reported and fetches nothing", async () => {
+    const fetchFiles = phoneTray([f(0, "a.txt")]);
+    h.downloadTempPath.mockRejectedValueOnce(new Error("disk full"));
+    fireEvent.click(screen.getByTitle("Save or share"));
+    await waitFor(() => expect(h.appToast).toHaveBeenCalledWith("error", "Error: disk full"));
+    expect(fetchFiles).not.toHaveBeenCalled();
+    expect(h.shareFiles).not.toHaveBeenCalled();
+  });
+
+  test("a file the fetch didn't write is reported instead of shared", async () => {
+    phoneTray([f(0, "a.txt"), f(1, "b.txt")], [{ index: 0, path: "/stage/a.txt" }]);
+    fireEvent.click(screen.getByText("Save all"));
+    await waitFor(() => expect(h.appToast).toHaveBeenCalledWith("error", "mobile.share.downloadFailed"));
     expect(h.shareFiles).not.toHaveBeenCalled();
   });
 

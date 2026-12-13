@@ -143,16 +143,24 @@ export function FilesTray({ listId, files, items, fetchFiles, zipFolder, dragOut
       setConfirm(picked);
       return;
     }
+    let stage: string;
     let written: WrittenPath[];
     try {
-      const stage = parentDir(await downloadTempPath(shareStageId(crypto.randomUUID()), "share"));
+      stage = parentDir(await downloadTempPath(shareStageId(crypto.randomUUID()), "share"));
+    } catch (e) {
+      appToast("error", describeError(e, t));
+      return;
+    }
+    try {
       written = await fetchFiles(picked.flatMap((row) => row.indices), stage);
     } catch {
       return;
     }
     try {
-      const paths = await Promise.all(picked.map((row) => (row.isDir ? zipFolder(listId, row.index) : localPathsFor(row, files, written)[0])));
-      if (!shareFiles(paths, paths.map(baseName), picked.length === 1 ? picked[0].name : "")) appToast("error", t("mobile.share.failed"));
+      const found = await Promise.all(picked.map((row) => (row.isDir ? zipFolder(listId, row.index) : localPathsFor(row, files, written)[0])));
+      const paths = found.filter(Boolean);
+      if (paths.length < picked.length) appToast("error", t("mobile.share.downloadFailed"));
+      else if (!shareFiles(paths, paths.map(baseName), picked.length === 1 ? picked[0].name : "")) appToast("error", t("mobile.share.failed"));
     } catch (e) {
       appToast("error", describeError(e, t));
     }
@@ -169,14 +177,16 @@ export function FilesTray({ listId, files, items, fetchFiles, zipFolder, dragOut
     } else if (state.status !== "fetching") run(row.indices);
   };
   const bytes = totalBytes(rows);
-  const note = `desktop.files.${bytes === null ? "largeNoteUnsized" : "largeNote"}${phone ? "Phone" : ""}`;
+  const size = bytes === null ? "" : formatSize(bytes);
+  const sized = phone ? t("desktop.files.largeNotePhone", { size }) : t("desktop.files.largeNote", { size });
+  const unsized = phone ? t("desktop.files.largeNoteUnsizedPhone") : t("desktop.files.largeNoteUnsized");
 
   const body = (
     <>
       {!small && (
         <div className="mx-2 mt-1 mb-1.5 flex items-start gap-2 px-2.5 py-2 rounded-lg text-xs bg-[color-mix(in_srgb,var(--t-status-warning)_12%,transparent)] text-(--t-status-warning)">
           <Icon icon="lucide:hard-drive-download" width={14} className="shrink-0 mt-px" />
-          <span>{bytes === null ? t(note) : t(note, { size: formatSize(bytes) })}</span>
+          <span>{bytes === null ? unsized : sized}</span>
         </div>
       )}
       {rows.length === 0 && <p className="px-3 py-3 text-xs text-(--t-text-dim)">{t("desktop.files.empty")}</p>}
