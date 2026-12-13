@@ -51,9 +51,9 @@
       "transferLabel": "{{count}} fichiers copiés",
       "dropToPaste": "Déposez pour coller sur le poste distant, à l'endroit où vous relâchez",
       "sendFiles": "Envoyer des fichiers…",
-      "pasted_one": "{{count}} fichier collé sur le poste distant",
-      "pasted_many": "{{count}} fichiers collés sur le poste distant",
-      "pasted_other": "{{count}} fichiers collés sur le poste distant",
+      "pasted_one": "{{count}} élément collé sur le poste distant",
+      "pasted_many": "{{count}} éléments collés sur le poste distant",
+      "pasted_other": "{{count}} éléments collés sur le poste distant",
       "pastedLeftOut_one": "Collé sur le poste distant, {{count}} élément ignoré (nom trop long ou illisible)",
       "pastedLeftOut_many": "Collé sur le poste distant, {{count}} éléments ignorés (nom trop long ou illisible)",
       "pastedLeftOut_other": "Collé sur le poste distant, {{count}} éléments ignorés (nom trop long ou illisible)"

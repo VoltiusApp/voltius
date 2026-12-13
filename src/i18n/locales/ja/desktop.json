@@ -48,8 +48,8 @@
       "transferLabel": "コピーしたファイル {{count}} 件",
       "dropToPaste": "ドロップした位置でリモートに貼り付けます",
       "sendFiles": "ファイルを送信…",
-      "pasted_one": "{{count}} ファイルをリモートに貼り付けました",
-      "pasted_other": "{{count}} ファイルをリモートに貼り付けました",
+      "pasted_one": "{{count}} 件をリモートに貼り付けました",
+      "pasted_other": "{{count}} 件をリモートに貼り付けました",
       "pastedLeftOut_one": "リモートに貼り付けました。{{count}} 件を除外しました（名前が長すぎるか読み取れません）",
       "pastedLeftOut_other": "リモートに貼り付けました。{{count}} 件を除外しました（名前が長すぎるか読み取れません）"
     }

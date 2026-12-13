@@ -16,6 +16,11 @@ describe("DesktopDropOverlay", () => {
     expect(container.querySelector("[data-icon='lucide:ban']")).toBeNull();
   });
 
+  test("the marker counts the dropped paths as items, not files", () => {
+    const { getByText } = render(<DesktopDropOverlay marker={{ left: 1, top: 2 }} count={2} />);
+    expect(getByText("desktop.files.items")).toBeTruthy();
+  });
+
   test("a reason renders the muted variant with the ban icon and no marker", () => {
     const { container, getByText } = render(<DesktopDropOverlay reason="VNC has no file transfer" marker={{ left: 1, top: 2 }} count={1} />);
     expect(getByText("VNC has no file transfer")).toBeTruthy();

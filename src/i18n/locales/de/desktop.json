@@ -48,8 +48,8 @@
       "transferLabel": "{{count}} kopierte Dateien",
       "dropToPaste": "Zum Einfügen auf dem Remote-Rechner dort ablegen, wo du loslässt",
       "sendFiles": "Dateien senden…",
-      "pasted_one": "{{count}} Datei auf dem Remote-Rechner eingefügt",
-      "pasted_other": "{{count}} Dateien auf dem Remote-Rechner eingefügt",
+      "pasted_one": "{{count}} Element auf dem Remote-Rechner eingefügt",
+      "pasted_other": "{{count}} Elemente auf dem Remote-Rechner eingefügt",
       "pastedLeftOut_one": "Auf dem Remote-Rechner eingefügt, {{count}} Element ausgelassen (Name zu lang oder nicht lesbar)",
       "pastedLeftOut_other": "Auf dem Remote-Rechner eingefügt, {{count}} Elemente ausgelassen (Name zu lang oder nicht lesbar)"
     }

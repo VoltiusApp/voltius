@@ -51,9 +51,9 @@
       "transferLabel": "{{count}} ficheiros copiados",
       "dropToPaste": "Largue para colar no computador remoto, onde largar",
       "sendFiles": "Enviar ficheiros…",
-      "pasted_one": "{{count}} ficheiro colado no computador remoto",
-      "pasted_many": "{{count}} ficheiros colados no computador remoto",
-      "pasted_other": "{{count}} ficheiros colados no computador remoto",
+      "pasted_one": "{{count}} item colado no computador remoto",
+      "pasted_many": "{{count}} itens colados no computador remoto",
+      "pasted_other": "{{count}} itens colados no computador remoto",
       "pastedLeftOut_one": "Colado no computador remoto, {{count}} item deixado de fora (nome demasiado longo ou ilegível)",
       "pastedLeftOut_many": "Colado no computador remoto, {{count}} itens deixados de fora (nome demasiado longo ou ilegível)",
       "pastedLeftOut_other": "Colado no computador remoto, {{count}} itens deixados de fora (nome demasiado longo ou ilegível)"
