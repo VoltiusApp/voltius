@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   sealAvailable: true,
   bindResult: "ok",
   openResult: "ok",
+  readResult: "ok",
   verify: vi.fn(async () => "ok"),
   systemAuthAvailable: true,
   systemAuthUnlock: true,
@@ -27,6 +28,8 @@ vi.mock("@/stores/securityStore", () => ({
   useSecurityStore: { getState: () => ({ systemAuthUnlock: h.systemAuthUnlock }) },
 }));
 
+import { openWithStoredSecret } from "@/services/account";
+
 import {
   bindNow, bindingStatus, canReadPasswordWithSystemAuth, disableBinding, disableWithPassword, enableBinding,
   readPasswordWithSystemAuth, rebindAfterPassword, unlockWithSystemAuth, verifyForLockScreen,
@@ -37,6 +40,8 @@ beforeEach(() => {
   h.sealAvailable = true;
   h.bindResult = "ok";
   h.openResult = "ok";
+  h.readResult = "ok";
+  vi.mocked(openWithStoredSecret).mockClear();
   h.systemAuthUnlock = true;
   h.systemAuthAvailable = true;
   h.verify.mockReset();
@@ -46,6 +51,9 @@ beforeEach(() => {
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
     if (cmd === "vault_secret_bind" && h.bindResult !== "ok") return h.bindResult;
+    if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult !== "ok") {
+      return { outcome: h.readResult, value: null };
+    }
     return routeVaultSecret(h.store, cmd, args).value;
   });
 });
@@ -86,6 +94,17 @@ test("a sealed secret unlocks after the prompt", async () => {
   expect(h.store.master_password_sealed).toBe("S:pw");
 });
 
+test.each(["cancelled", "failed", "unavailable"])("a sealed unlock returning %s never opens the vault or stores a plain copy", async (outcome) => {
+  h.store[FORGET] = "1";
+  h.store.master_password_sealed = "S:pw";
+  h.readResult = outcome;
+  expect(await unlockWithSystemAuth("r")).toBe(outcome);
+  expect(openWithStoredSecret).not.toHaveBeenCalled();
+  expect(h.verify).not.toHaveBeenCalled();
+  expect(h.store.master_password_sealed).toBe("S:pw");
+  expect(h.store.master_password).toBeUndefined();
+});
+
 test("stale blob is dropped and reported as invalidated", async () => {
   h.store.master_password_sealed = "S:old";
   h.openResult = "wrong-key";
@@ -118,6 +137,25 @@ test("rebind after a password unlock seals when the toggle is on", async () => {
   h.store.master_password = "pw";
   await rebindAfterPassword("pw", "r");
   expect(h.store.master_password_sealed).toBe("S:pw");
+});
+
+test("a password unlock can rebind a device with remembering off and no stored secret", async () => {
+  h.store[FORGET] = "1";
+  await rebindAfterPassword("pw", "r");
+  expect(await bindingStatus("local")).toBe("bound");
+  expect(h.store.master_password_sealed).toBe("S:pw");
+  expect(h.store.master_password).toBeUndefined();
+  expect(await unlockWithSystemAuth("r")).toBe("ok");
+  expect(h.store.master_password).toBeUndefined();
+});
+
+test("a cancelled rebind with remembering off leaves no stored secret", async () => {
+  h.store[FORGET] = "1";
+  h.bindResult = "cancelled";
+  await rebindAfterPassword("pw", "r");
+  expect(await bindingStatus("local")).toBe("unbound");
+  expect(h.store.master_password_sealed).toBeUndefined();
+  expect(h.store.master_password).toBeUndefined();
 });
 
 test("rebind after a password unlock does nothing with the toggle off", async () => {
