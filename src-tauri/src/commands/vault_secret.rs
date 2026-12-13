@@ -301,13 +301,13 @@ pub async fn vault_secret_set_remembers(on: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
 
     #[derive(Default)]
     struct MemStore {
         map: RefCell<HashMap<String, String>>,
         failing_get: RefCell<Option<&'static str>>,
-        failing_delete: RefCell<Vec<&'static str>>,
+        failing_delete: RefCell<HashSet<&'static str>>,
     }
 
     impl MemStore {
@@ -315,7 +315,7 @@ mod tests {
             *self.failing_get.borrow_mut() = Some(k);
         }
         fn fail_delete(&self, k: &'static str) {
-            self.failing_delete.borrow_mut().push(k);
+            self.failing_delete.borrow_mut().insert(k);
         }
         fn raw(&self, k: &str) -> Option<String> {
             self.map.borrow().get(k).cloned()
@@ -334,7 +334,7 @@ mod tests {
             Ok(())
         }
         fn delete(&self, k: &str) -> Result<(), String> {
-            if self.failing_delete.borrow().iter().any(|f| *f == k) {
+            if self.failing_delete.borrow().contains(k) {
                 return Err("keychain busy".into());
             }
             self.map.borrow_mut().remove(k);
