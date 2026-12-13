@@ -88,7 +88,7 @@ describe("drawer keys", () => {
   });
 
   test("Nav shows every swipe-up alternate of the row as a visible key", () => {
-    const nav = new Set(DRAWER_KEYS.nav.flatMap((k) => (k.kind === "key" ? [k.key] : [])));
+    const nav = new Set<KeyId>(DRAWER_KEYS.nav.flatMap((k) => (k.kind === "key" ? [k.key] : [])));
     for (const k of EXTRA_KEYS) expect(nav.has(k.alt!)).toBe(true);
   });
 

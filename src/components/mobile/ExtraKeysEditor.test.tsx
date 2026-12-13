@@ -65,7 +65,7 @@ describe("ExtraKeysEditor", () => {
     fireEvent.click(q("[data-extra-keys-add]")!);
     expect(q('[data-extra-key-pick="Esc"]')!.disabled).toBe(true);
     fireEvent.click(q('[data-extra-key-pick="Backspace"]')!);
-    expect(layout().at(-1)).toEqual({ key: "Backspace" });
+    expect(layout()[layout().length - 1]).toEqual({ key: "Backspace" });
   });
 
   test("the swipe-up sheet can clear or change an alternate", () => {

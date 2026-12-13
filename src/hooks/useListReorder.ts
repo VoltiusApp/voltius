@@ -46,7 +46,7 @@ export function useListReorder<T extends { id: string }>(
       },
       style: { touchAction: "none" } as React.CSSProperties,
     }),
-    rowProps: (id: string) => ({ "data-reorder-id": id }),
+    rowProps: (id: string): React.HTMLAttributes<HTMLElement> & { "data-reorder-id": string } => ({ "data-reorder-id": id }),
     rowStyle: (id: string): React.CSSProperties => {
       const isOver = over?.id === id && draggingId !== id;
       return {
