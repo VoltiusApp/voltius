@@ -651,6 +651,14 @@ describe("DesktopSession offerFiles", () => {
     expect(appToast).toHaveBeenCalledWith("success", "desktop.files.pasted");
   });
 
+  it("a retry offers again without clicking at the old drop point", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("refused"));
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"], { x: 4, y: 5 });
+    await files.rerun!("tid-2");
+    expect(calls("desktop_files_offer").map(([, args]) => (args as { pasteAt: unknown }).pasteAt)).toEqual([[4, 5], null]);
+  });
+
   it("a second offer starts at once and leaves replacing the first to the session", async () => {
     vi.mocked(invoke).mockImplementation((async () => new Promise(() => {})) as never);
     const desk = new DesktopSession("s");

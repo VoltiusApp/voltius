@@ -298,14 +298,17 @@ export class DesktopSession {
     if (paths.length === 0) return;
     const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
     let skipped = 0;
+    let unpasted = pasteAt;
     await useTransferQueueStore.getState().runTransfer(
       label,
       "→",
       async (tid) => {
+        const at = unpasted;
+        unpasted = undefined;
         const text = await readClipboard().catch(() => null);
         if (text != null) this.clipboard = text;
         try {
-          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
+          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
         } finally {
           skipped = this.skipped.get(tid) ?? 0;
           this.skipped.delete(tid);
