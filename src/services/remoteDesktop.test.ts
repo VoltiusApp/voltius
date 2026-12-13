@@ -635,14 +635,13 @@ describe("DesktopSession offerFiles", () => {
     await vi.waitFor(() => expect(calls("desktop_clipboard")).toHaveLength(1));
   });
 
-  it("a second offer cancels the first and starts at once", async () => {
+  it("a second offer starts at once and leaves replacing the first to the session", async () => {
     vi.mocked(invoke).mockImplementation((async () => new Promise(() => {})) as never);
     const desk = new DesktopSession("s");
     void desk.offerFiles(["C:\\r\\report.pdf"]);
     await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(1));
-    expect(files.cancel).not.toHaveBeenCalled();
     void desk.offerFiles(["C:\\r\\report.pdf"]);
-    expect(files.cancel).toHaveBeenCalledWith("tid-1");
     await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(2));
+    expect(files.cancel).not.toHaveBeenCalled();
   });
 });

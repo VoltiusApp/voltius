@@ -154,7 +154,6 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
   private fetchCalls = 0;
-  private offerId: string | null = null;
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
     this.state = {
@@ -295,21 +294,14 @@ export class DesktopSession {
 
   async offerFiles(paths: string[], pasteAt?: { x: number; y: number }): Promise<void> {
     if (paths.length === 0) return;
-    const queue = useTransferQueueStore.getState();
-    if (this.offerId) queue.cancelTransfer(this.offerId);
     const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
-    await queue.runTransfer(
+    await useTransferQueueStore.getState().runTransfer(
       label,
       "→",
       async (tid) => {
-        this.offerId = tid;
-        try {
-          const text = await readClipboard().catch(() => null);
-          if (text != null) this.clipboard = text;
-          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
-        } finally {
-          if (this.offerId === tid) this.offerId = null;
-        }
+        const text = await readClipboard().catch(() => null);
+        if (text != null) this.clipboard = text;
+        await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
       },
       () => appToast("success", i18n.t("desktop.files.pasted", { count: paths.length })),
       undefined,

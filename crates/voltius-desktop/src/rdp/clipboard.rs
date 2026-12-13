@@ -472,6 +472,9 @@ impl Clipboard {
             emit(transfer_ended(transfer_id, Some(NO_FILE_COPY.to_owned())));
             return;
         }
+        for earlier in self.building.drain(..) {
+            emit(transfer_ended(earlier, cancelled()));
+        }
         self.building.push(transfer_id.clone());
         self.spawn(move || Work::Built {
             transfer_id,
@@ -570,7 +573,7 @@ impl Clipboard {
             return;
         };
         if self.offered(serial).is_some_and(|o| o.locks.is_empty()) {
-            self.drop_offer(serial, OFFER_REPLACED, emit);
+            self.drop_offer(serial, &DesktopError::Cancelled.to_string(), emit);
         }
     }
 
@@ -712,7 +715,6 @@ impl Clipboard {
     }
 
     pub(super) fn cancel(&mut self, transfer_id: &str, mut emit: impl FnMut(ServerEvent)) {
-        let cancelled = || Some(DesktopError::Cancelled.to_string());
         if let Some(at) = self.position(|fetch| fetch.transfer_id == transfer_id) {
             self.end(at, cancelled(), &mut emit);
         }
@@ -832,6 +834,10 @@ impl Clipboard {
             _ => OwnedFormatDataResponse::new_error(),
         }
     }
+}
+
+fn cancelled() -> Option<String> {
+    Some(DesktopError::Cancelled.to_string())
 }
 
 fn send(
@@ -1181,9 +1187,38 @@ mod tests {
         assert!(refused(clipboard.contents(&locked(range(3, 0, 0, 2), 7))));
         let third = offer_of(dir.path(), &[("c.txt", "c")]);
         clipboard.install("c".into(), third, None, |e| events.push(e));
-        let replaced = transfer_ended("b".into(), Some(OFFER_REPLACED.to_owned()));
+        let replaced = transfer_ended("b".into(), cancelled());
         assert_eq!(events.last(), Some(&replaced));
         assert_eq!(read_of(clipboard.contents(&range(4, 0, 0, 10))).wanted, 1);
+    }
+
+    #[test]
+    fn a_cancelled_offer_ends_once_and_is_no_longer_served() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let offer = offer_of(dir.path(), &[("a.txt", "abc")]);
+        clipboard.install("t".into(), offer, None, |e| events.push(e));
+        clipboard.on_answer(true, |e| events.push(e));
+        clipboard.on_lock(3, |e| events.push(e));
+        clipboard.cancel("t", |e| events.push(e));
+        clipboard.cancel("t", |e| events.push(e));
+        assert_eq!(events, [transfer_ended("t".into(), cancelled())]);
+        assert!(refused(clipboard.contents(&range(1, 0, 0, 3))));
+        assert!(refused(clipboard.contents(&locked(range(2, 0, 0, 3), 3))));
+    }
+
+    #[tokio::test]
+    async fn a_newer_offer_cancels_an_earlier_one_still_being_built() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut clipboard = supported();
+        let mut events = Vec::new();
+        let path = dir.path().join("a.txt");
+        fs::write(&path, "a").unwrap();
+        clipboard.offer("a".into(), vec![path.clone()], None, |e| events.push(e));
+        clipboard.offer("b".into(), vec![path], None, |e| events.push(e));
+        assert_eq!(events, [transfer_ended("a".into(), cancelled())]);
+        assert_eq!(clipboard.building, ["b"]);
     }
 
     #[test]
