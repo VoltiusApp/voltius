@@ -5,6 +5,7 @@ import { changedSinceRead, readEditorFile, writeEditorFile, type EditorReadError
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { shouldHandleSaveKey } from "./editorSaveKey";
+import { isShownTab } from "./shownTab";
 import { looksLikeImage } from "./tabIcon";
 
 export function createDebouncedSaver(
@@ -165,8 +166,7 @@ export function useEditorDoc(doc: EditorDoc) {
     // Without loaded text the buffer is empty, and saving it would wipe the file.
     if (asImage || loading || error || doc.readOnly) return;
     const onKey = (e: KeyboardEvent) => {
-      // Every mounted editor shares the window; only the active one saves.
-      const isActive = useEditorStore.getState().activeTabId === doc.id;
+      const isActive = isShownTab(doc);
       if (shouldHandleSaveKey(e, isActive)) {
         e.preventDefault();
         void save();

@@ -48,6 +48,7 @@ import { appToast } from "@/services/appToast";
 import { revealSession } from "@/services/tabActivation";
 import { isMobileShell } from "@/utils/platform";
 import { closeWebPane } from "@/services/webHost";
+import { closePaneTabs } from "./editorStore";
 import { useMobileNavStore } from "./mobileNavStore";
 import { droppedScreenSessions, isSessionScreen } from "./mobileNavCore";
 import { connectionTarget, refuseOrThrow, refuseWhilePreviewing } from "@/services/previewGuard";
@@ -67,6 +68,8 @@ interface SessionStore {
   connectLocal: () => Promise<void>;
   connectLocalAt: (cwd: string) => Promise<void>;
   beginLocalSession: (shell?: string, cwd?: string) => string;
+  /** The editor pane of a terminal, added when it has none. Null when the terminal is gone. */
+  beginEditorPane: (forSessionId: string) => string | null;
   connectAt: (connectionId: string, cwd: string) => Promise<void>;
   connectSerial: (connectionId: string) => Promise<void>;
   connectSerialEphemeral: (initialPort?: string) => Promise<void>;
@@ -913,6 +916,17 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     return sessionId;
   },
 
+  beginEditorPane: (forSessionId) => {
+    const { sessions } = get();
+    const host = sessions.find((s) => s.id === forSessionId);
+    if (!host) return null;
+    const existing = sessions.find((s) => s.type === "editor" && s.editorFor === forSessionId);
+    if (existing) return existing.id;
+    const id = crypto.randomUUID();
+    addSession(set as SessionSetter, { id, connectionId: host.connectionId, connectionName: host.connectionName, status: "connected", type: "editor", editorFor: forSessionId });
+    return id;
+  },
+
   connectAt: async (connectionId, cwd) => {
     if (refuseWhilePreviewing(connectionTarget(connectionId))) return;
     const ui = useUIStore.getState();
@@ -1410,8 +1424,11 @@ useSessionStore.subscribe((state, prev) => {
   for (const s of prev.sessions) {
     if (state.sessions.some((x) => x.id === s.id)) continue;
     if (s.type === "web") void closeWebPane(s.id).catch(() => {});
+    if (s.type === "editor") closePaneTabs(s.id);
     if (isPaneSessionType(s.type)) void PANE_SESSIONS[s.type].release(s.id);
   }
+  const orphan = state.sessions.find((s) => s.type === "editor" && !state.sessions.some((x) => x.id === s.editorFor));
+  if (orphan) mainSessionStore.getState().removeSession(orphan.id);
 });
 
 useMobileNavStore.subscribe((state, prev) => {

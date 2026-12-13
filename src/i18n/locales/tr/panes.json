@@ -7,7 +7,12 @@
       "local": "YEREL",
       "web": "WEB",
       "database": "DB",
-      "desktop": "MASAÜSTÜ"
+      "desktop": "MASAÜSTÜ",
+      "editor": "EDİTÖR"
+    },
+    "editor": {
+      "empty": "Burada düzenlemek için SFTP panelinden bir dosya seçin.",
+      "unsaved": "Bu düzenleyicideki dosyalarda kaydedilmemiş değişiklikler var. Kapatmak bunları siler."
     },
     "header": {
       "copied": "Kopyalandı!",

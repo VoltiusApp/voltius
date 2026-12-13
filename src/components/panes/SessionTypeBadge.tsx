@@ -9,6 +9,7 @@ const BADGE_KEY = {
   web: "panes.badge.web",
   database: "panes.badge.database",
   desktop: "panes.badge.desktop",
+  editor: "panes.badge.editor",
 } as const;
 
 export function SessionTypeBadge({ type }: { type: TerminalSession["type"] }) {

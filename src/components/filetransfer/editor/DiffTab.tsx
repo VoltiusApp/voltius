@@ -10,6 +10,7 @@ import { useThemeStore } from "@/stores/themeStore";
 import { useEditorStore, type DiffDoc, type DiffSide } from "@/stores/editorStore";
 import { languageForPath } from "./languageForPath";
 import { shouldHandleSaveKey } from "./editorSaveKey";
+import { isShownTab } from "./shownTab";
 import { sideMeta, type DiffPane } from "./diffSave";
 import { cmTheme } from "./cmTheme";
 import { IconBtn } from "@/components/filetransfer/FilePane";
@@ -106,7 +107,7 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const isActive = useEditorStore.getState().activeTabId === doc.id;
+      const isActive = isShownTab(doc);
       if (!shouldHandleSaveKey(e, isActive)) return;
       e.preventDefault();
       const mv = mergeRef.current;

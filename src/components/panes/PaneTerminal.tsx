@@ -5,12 +5,14 @@ import { HostAwareTerminalView, SessionConnectionOverlay } from "@/components/te
 import { WebPane } from "@/components/panes/WebPane";
 import { DatabasePane } from "@/components/panes/DatabasePane";
 import { RemoteDesktopPane } from "@/components/panes/RemoteDesktopPane";
+import { EditorPane } from "@/components/panes/EditorPane";
 import { sessionClosed } from "@/stores/reconnectBackoff";
 import type { TerminalSession } from "@/types";
 
 // Kept apart from MainPanel's SessionTab: its panes take tab-only visibility and status-bar props.
 export function PaneTerminal({ session, active, visible }: { session: TerminalSession; active: boolean; visible: boolean }) {
   if (session.type === "web") return <WebPane session={session} visible={visible} />;
+  if (session.type === "editor") return <EditorPane sessionId={session.id} />;
 
   if (session.type === "multiplayer") {
     return <MultiplayerSessionView localSessionId={session.id} active={active} visible={visible} />;

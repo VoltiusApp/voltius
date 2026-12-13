@@ -6,6 +6,8 @@ import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useTransactionCloseStore } from "@/stores/transactionCloseStore";
+import { useUnsavedCloseStore } from "@/stores/unsavedCloseStore";
+import { paneHasUnsavedEdits } from "@/stores/editorStore";
 import { useUIStore } from "@/stores/uiStore";
 import { addQuitHold } from "@/services/appQuit";
 import { isSessionLocked } from "@/services/tabLock";
@@ -30,13 +32,22 @@ export function closeSession(sessionId: string): Promise<void> {
   return disconnected;
 }
 
-export const holdTransactions = (sessionIds: string[], quit = false): string[] => {
-  const open = sessionIds.filter(hasOpenTransaction);
-  if (open.length > 0) useTransactionCloseStore.getState().ask(open, quit);
-  return open;
+const holdWhere = (sessionIds: string[], held: (id: string) => boolean, ask: (ids: string[]) => void): string[] => {
+  const holding = sessionIds.filter(held);
+  if (holding.length > 0) ask(holding);
+  return holding;
 };
 
+export const holdTransactions = (sessionIds: string[], quit = false): string[] =>
+  holdWhere(sessionIds, hasOpenTransaction, (open) => useTransactionCloseStore.getState().ask(open, quit));
+
 export const holdsTransactions = (sessionIds: string[]): boolean => holdTransactions(sessionIds).length > 0;
+
+const hasUnsavedEdits = (sessionId: string): boolean =>
+  useSessionStore.getState().sessions.some((s) => s.type === "editor" && (s.id === sessionId || s.editorFor === sessionId) && paneHasUnsavedEdits(s.id));
+
+const holdUnsavedEdits = (sessionIds: string[]): string[] =>
+  holdWhere(sessionIds, hasUnsavedEdits, (dirty) => useUnsavedCloseStore.getState().ask(dirty));
 
 export const holdQuitForTransactions = (): boolean => holdTransactions(Object.keys(useDatabaseStore.getState().sessions), true).length > 0;
 
@@ -63,10 +74,12 @@ export function holdQuitWhileTransactionsOpen(): () => void {
   };
 }
 
-/** Locked tabs stay and nudge; without `force`, tabs with an open transaction stay until the user confirms. */
+/** Locked tabs stay and nudge; without `force`, tabs with an open transaction or unsaved edits stay until the user confirms. */
 export function closeSessionTabs(sessionIds: string[], opts: { reportKept?: boolean; force?: boolean } = {}): CloseResult {
   const locked = sessionIds.filter(isSessionLocked);
-  const asked = opts.force ? [] : holdTransactions(sessionIds.filter((id) => !locked.includes(id)));
+  const unlocked = sessionIds.filter((id) => !locked.includes(id));
+  const inTransaction = opts.force ? [] : holdTransactions(unlocked);
+  const asked = opts.force ? [] : [...inTransaction, ...holdUnsavedEdits(unlocked.filter((id) => !inTransaction.includes(id)))];
   const kept = sessionIds.filter((id) => locked.includes(id) || asked.includes(id));
   const closed = sessionIds.filter((id) => !kept.includes(id));
   const teardowns = closed.map((id) => {

@@ -20,6 +20,7 @@ export function windowOf(node?: Node | null): typeof window {
 }
 const scopes = new Map<string, WindowScope>();
 export const windowScope = (id: string) => scopes.get(id);
+export const openWindowScopes = () => Array.from(scopes.values());
 let interaction: { scope: WindowScope; event: Event } | undefined;
 let pinned: { scope?: WindowScope } | undefined;
 

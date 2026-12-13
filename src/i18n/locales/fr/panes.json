@@ -7,7 +7,12 @@
       "local": "LOCAL",
       "web": "WEB",
       "database": "DB",
-      "desktop": "BUREAU"
+      "desktop": "BUREAU",
+      "editor": "ÉDITEUR"
+    },
+    "editor": {
+      "empty": "Choisissez un fichier dans le panneau SFTP pour le modifier ici.",
+      "unsaved": "Des fichiers de cet éditeur ont des modifications non enregistrées. Les fermer les supprime."
     },
     "header": {
       "copied": "Copié !",

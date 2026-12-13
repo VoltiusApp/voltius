@@ -51,15 +51,13 @@ import { triggerOsDrop as triggerOsDropPipeline } from "./osDropPipeline";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { useEditorStore } from "@/stores/editorStore";
+import { useEditorStore, usePaneActiveTab, usePaneTabs } from "@/stores/editorStore";
 import { EditorTabStrip } from "./editor/EditorTabStrip";
-import { lazyNamed } from "@/utils/lazyNamed";
+import { EditorTabBodies } from "./editor/EditorTabBodies";
 import { EditorDropOverlay } from "./editor/EditorDropOverlay";
 import { isFileOnlyProtocol } from "@/utils/connectionType";
 import { PANE_FRAME } from "@/components/shared/paneFrame";
 
-const EditorTab = lazyNamed(() => import("./editor/EditorTab"), "EditorTab");
-const DiffTab = lazyNamed(() => import("./editor/DiffTab"), "DiffTab");
 
 type Side = "left" | "right";
 
@@ -524,25 +522,15 @@ export default function SFTPPage() {
     );
   };
 
-  const editorTabs = useEditorStore((s) => s.tabs);
-  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const editorTabs = usePaneTabs();
+  const activeTabId = usePaneActiveTab();
   const activeTab = editorTabs.find((t) => t.id === activeTabId) ?? null;
 
   return (
     <div className="flex flex-col h-full bg-(--t-bg-base)">
       <EditorTabStrip />
-      {/* Keep every open tab mounted; hide inactive ones so CodeMirror state
-          (unsaved edits, scroll, dirty) survives switching tabs. */}
       <div className="relative flex flex-1 min-h-0 flex-col" style={{ display: activeTab !== null ? undefined : "none" }}>
-        {editorTabs.map((tab) => (
-          <div
-            key={tab.id}
-            className="flex-1 min-h-0 overflow-hidden"
-            style={{ display: tab.id === activeTabId ? undefined : "none" }}
-          >
-            {tab.kind === "file" ? <EditorTab doc={tab} /> : <DiffTab doc={tab} />}
-          </div>
-        ))}
+        <EditorTabBodies />
         <EditorDropOverlay />
       </div>
       {activeTab === null && <SavedPairsBar shown={shownPair} renaming={renamingPair} onRenaming={setRenamingPair} onOpen={openPair} />}

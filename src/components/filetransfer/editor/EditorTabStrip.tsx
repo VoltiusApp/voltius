@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { useEditorStore, type EditorTab } from "@/stores/editorStore";
+import { useEditorStore, usePaneActiveTab, usePaneTabs, type EditorTab } from "@/stores/editorStore";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { tabIcon } from "./tabIcon";
 import { startTabDragGesture, useTabDragSemantic } from "./tabDrag";
@@ -14,16 +14,20 @@ function tabLabel(t: EditorTab): string {
     : `${baseName(t.left.path)} ↔ ${baseName(t.right.path)}`;
 }
 
-export function EditorTabStrip() {
+/** Without `pane`, the SFTP page's strip: a pinned Files button, and tabs that drag to reorder or diff. */
+export function EditorTabStrip({ pane }: { pane?: string } = {}) {
   const { t } = useTranslation();
-  const tabs = useEditorStore((s) => s.tabs);
-  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const tabs = usePaneTabs(pane);
+  const allTabs = useEditorStore((s) => s.tabs);
+  const activeTabId = usePaneActiveTab(pane);
   const setActiveTab = useEditorStore((s) => s.setActiveTab);
+  const setPaneTab = useEditorStore((s) => s.setPaneTab);
+  const select = (id: string) => (pane === undefined ? setActiveTab(id) : setPaneTab(pane, id));
   const closeTab = useEditorStore((s) => s.closeTab);
   const [pendingClose, setPendingClose] = useState<string | null>(null);
 
   const drag = useTabDragSemantic();
-  const reorderIndex = drag?.target?.kind === "reorder" ? drag.target.index : null;
+  const reorderIndex = pane === undefined && drag?.target?.kind === "reorder" ? drag.target.index : null;
 
   // Close immediately unless the tab has unsaved edits, in which case confirm.
   const requestClose = (id: string) => {
@@ -44,7 +48,7 @@ export function EditorTabStrip() {
     <>
       <PaneTabStrip
         activeKey={`${activeTabId}|${tabs.length}`}
-        leading={(
+        leading={pane === undefined && (
           // "Files" stays pinned as a folder icon; only the tab list scrolls.
           <button
             className="shrink-0 flex items-center justify-center px-3 transition-colors"
@@ -56,11 +60,11 @@ export function EditorTabStrip() {
           </button>
         )}
       >
-        {tabs.map((tab, i) => {
+        {tabs.map((tab) => {
           const name = tabLabel(tab);
           return (
             <Fragment key={tab.id}>
-              {reorderIndex === i && <ReorderMark />}
+              {reorderIndex === allTabs.indexOf(tab) && <ReorderMark />}
               <PaneTab
                 id={tab.id}
                 active={activeTabId === tab.id}
@@ -69,17 +73,17 @@ export function EditorTabStrip() {
                 title={tab.kind === "diff" ? t("fileTransfer.editor.tabStrip.diffTitle", { name }) : name}
                 dot={tab.dirty ? "var(--t-status-warning)" : undefined}
                 outlined={drag?.target?.kind === "diff" && drag.target.targetId === tab.id}
-                onSelect={() => setActiveTab(tab.id)}
+                onSelect={() => select(tab.id)}
                 onClose={() => requestClose(tab.id)}
-                onPointerDown={(e) => {
+                onPointerDown={pane === undefined ? (e) => {
                   if (e.button !== 0) return;
                   startTabDragGesture({ id: tab.id, label: name, canDiff: tab.kind === "file", startX: e.clientX, startY: e.clientY });
-                }}
+                } : undefined}
               />
             </Fragment>
           );
         })}
-        {reorderIndex === tabs.length && <ReorderMark />}
+        {reorderIndex !== null && reorderIndex === allTabs.indexOf(tabs[tabs.length - 1]) + 1 && <ReorderMark />}
       </PaneTabStrip>
       {pendingClose && (
         <ConfirmModal

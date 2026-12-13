@@ -1,7 +1,9 @@
 import type { TerminalSession } from "@/types";
 
+const NOT_TERMINALS: ReadonlySet<TerminalSession["type"]> = new Set(["web", "database", "desktop", "editor"]);
+
 export function isTerminalSession(session: Pick<TerminalSession, "type">): boolean {
-  return session.type !== "web" && session.type !== "database" && session.type !== "desktop";
+  return !NOT_TERMINALS.has(session.type);
 }
 
 export function acceptsTerminalInput(session: Pick<TerminalSession, "type">): boolean {

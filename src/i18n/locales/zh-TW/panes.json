@@ -7,7 +7,12 @@
       "local": "本機",
       "web": "WEB",
       "database": "資料庫",
-      "desktop": "遠端桌面"
+      "desktop": "遠端桌面",
+      "editor": "編輯器"
+    },
+    "editor": {
+      "empty": "在 SFTP 面板中選取檔案即可在此編輯。",
+      "unsaved": "此編輯器中有檔案尚未儲存。關閉後變更將會遺失。"
     },
     "header": {
       "copied": "已複製！",
