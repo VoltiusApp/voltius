@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { pickLocalPath } from "@/services/sftp";
+import { desktopDragOut } from "@/services/remoteDesktop";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { FILES_ANCHOR, autoFetch, totalBytes, topLevel, type FileItem, type RemoteFile, type TrayItem } from "./remoteFiles";
 
@@ -23,23 +25,44 @@ function IconBtn({ icon, title, onClick }: { icon: string; title: string; onClic
   );
 }
 
-function FileRow({ item, state, onFetch, onSave }: { item: TrayItem; state: FileItem; onFetch: () => void; onSave: () => void }) {
+const DRAG_THRESHOLD_PX = 4;
+
+function FileRow({ item, state, onFetch, onSave, onDrag }: { item: TrayItem; state: FileItem; onFetch: () => void; onSave: () => void; onDrag: () => void }) {
   const { t } = useTranslation();
   const { status } = state;
+  const platform = usePlatform();
+  const draggable = platform !== null && !isMobilePlatform(platform);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const press = (e: PointerEvent) => {
+    if (e.button !== 0 || (e.target as Element).closest("button")) return;
+    origin.current = { x: e.clientX, y: e.clientY };
+  };
+  const move = (e: PointerEvent) => {
+    const start = origin.current;
+    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_THRESHOLD_PX) return;
+    origin.current = null;
+    onDrag();
+  };
+  const release = () => {
+    origin.current = null;
+  };
   const pct = state.total ? Math.min(100, Math.round(((state.transferred ?? 0) / state.total) * 100)) : 0;
   const size = item.bytes === null ? null : formatSize(item.bytes);
   const count = item.fileCount;
   const folderLine = size === null ? t("desktop.files.folderFiles", { count }) : t("desktop.files.folderSize", { count, size });
   const sizeLine = item.isDir ? folderLine : size;
   return (
-    <div className="group flex items-center gap-2.5 px-2 py-1.5 rounded-lg">
-      <Icon icon="lucide:grip-vertical" width={14} className="text-(--t-text-dim) opacity-30" />
+    <div
+      className={`group flex items-center gap-2.5 px-2 py-1.5 rounded-lg ${draggable && status !== "fetching" ? "cursor-grab" : ""}`}
+      {...(draggable ? { onPointerDown: press, onPointerMove: move, onPointerUp: release, onPointerCancel: release } : {})}
+    >
+      {draggable && <Icon icon="lucide:grip-vertical" width={14} className={`text-(--t-text-dim) opacity-30 ${status === "ready" ? "group-hover:opacity-80" : ""}`} />}
       <Icon icon={item.isDir ? "lucide:folder" : "lucide:file"} width={18} className={item.isDir ? "text-(--t-accent)" : "text-(--t-text-dim)"} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs truncate text-(--t-text-primary)">{item.name}</span>
           <span className="text-xs shrink-0 tabular-nums text-(--t-text-dim)">
-            {status === "fetching" ? `${pct}%` : status === "ready" ? t("desktop.files.ready") : ""}
+            {status === "fetching" ? `${pct}%` : status === "ready" ? t(draggable ? "desktop.files.readyToDrag" : "desktop.files.ready") : ""}
           </span>
         </div>
         {status === "fetching" && (
@@ -93,6 +116,12 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
     const dir = await pickLocalPath({ directory: true });
     if (dir) run(indices, dir);
   };
+  const dragOut = (row: TrayItem) => {
+    const state = stateOf(row.index);
+    if (state.status === "ready") {
+      if (state.paths?.length) void desktopDragOut(state.paths).catch(() => {});
+    } else if (state.status !== "fetching") run(row.indices);
+  };
   const bytes = totalBytes(rows);
 
   return (
@@ -111,7 +140,7 @@ export function FilesTray({ listId, files, items, fetchFiles, onClose }: TrayPro
         {rows.length === 0 && <p className="px-3 py-3 text-xs text-(--t-text-dim)">{t("desktop.files.empty")}</p>}
         <div className="flex flex-col">
           {rows.map((row) => (
-            <FileRow key={row.index} item={row} state={stateOf(row.index)} onFetch={() => run(row.indices)} onSave={() => void saveTo(row.indices)} />
+            <FileRow key={row.index} item={row} state={stateOf(row.index)} onFetch={() => run(row.indices)} onSave={() => void saveTo(row.indices)} onDrag={() => dragOut(row)} />
           ))}
         </div>
       </div>

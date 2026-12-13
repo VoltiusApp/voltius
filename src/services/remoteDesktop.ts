@@ -436,6 +436,10 @@ export function desktopInput(sessionId: string, events: DesktopInput[]): Promise
   return invoke("desktop_input", { sessionId, events });
 }
 
+export function desktopDragOut(paths: string[]): Promise<void> {
+  return invoke("desktop_drag_out", { paths });
+}
+
 export function desktopClipboard(sessionId: string, text: string): Promise<void> {
   return invoke("desktop_clipboard", { sessionId, text });
 }

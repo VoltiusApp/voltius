@@ -37,12 +37,13 @@
       "saveTo": "名前を付けて保存…",
       "saveAll": "すべて保存…",
       "ready": "準備完了",
+      "readyToDrag": "ドラッグ可能",
       "folderSize_one": "{{count}} ファイル · {{size}}",
       "folderSize_other": "{{count}} ファイル · {{size}}",
       "folderFiles_one": "{{count}} ファイル",
       "folderFiles_other": "{{count}} ファイル",
-      "largeNote": "{{size}} をコピーしました。大きなコピーは自動ではダウンロードされません。必要なものだけ取得してください。",
-      "largeNoteUnsized": "大きなコピーは自動ではダウンロードされません。必要なものだけ取得してください。",
+      "largeNote": "{{size}} をコピーしました。大きなコピーは自動ではダウンロードされません。必要なものを取得するか、行をドラッグして取得してください。",
+      "largeNoteUnsized": "大きなコピーは自動ではダウンロードされません。必要なものを取得するか、行をドラッグして取得してください。",
       "empty": "まだ何もコピーされていません。リモートコンピューターでファイルをコピーすると、ここに表示されます。",
       "transferLabel": "コピーしたファイル {{count}} 件"
     }

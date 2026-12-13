@@ -3,13 +3,15 @@ import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import i18next from "i18next";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ pickLocalPath: vi.fn(), t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string }));
+const h = vi.hoisted(() => ({ pickLocalPath: vi.fn(), dragOut: vi.fn(async () => {}), platform: "windows" as string | null, t: ((key: string) => key) as (key: string, options?: Record<string, unknown>) => string }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => h.t(key, options) }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/sftp", () => ({ pickLocalPath: h.pickLocalPath }));
+vi.mock("@/services/remoteDesktop", () => ({ desktopDragOut: h.dragOut }));
+vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string | null) => p === "android" || p === "ios" }));
 
 import en from "@/i18n/locales/en/desktop.json";
 import { FilesTray } from "./FilesTray";
@@ -32,6 +34,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   h.pickLocalPath.mockReset();
+  h.dragOut.mockClear();
+  h.platform = "windows";
 });
 
 describe("FilesTray", () => {
@@ -99,7 +103,42 @@ describe("FilesTray", () => {
   test("an unknown size leaves no dangling separator on the folder row or the note", () => {
     tray([f(0, "d/a", null), f(1, "d/b", 5)]);
     expect(screen.getByText("2 files")).toBeTruthy();
-    expect(screen.getByText("Large copies aren't downloaded automatically: fetch what you need.")).toBeTruthy();
+    expect(screen.getByText("Large copies aren't downloaded automatically: fetch what you need, or drag a row to fetch it.")).toBeTruthy();
     expect(screen.queryByText(/·\s*$/)).toBeNull();
+  });
+
+  const dragRow = (text: string, dx = 6) => {
+    const row = screen.getByText(text).closest(".group") as HTMLElement;
+    const at = (type: string, x: number) => row.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 5 }));
+    at("pointerdown", 10);
+    at("pointermove", 10 + dx);
+  };
+
+  test("dragging a ready row hands its exact paths to the native drag", () => {
+    tray([f(0, "a.txt")], { 0: { status: "ready", paths: ["/c/a (2).txt"] } });
+    dragRow("a.txt");
+    expect(h.dragOut).toHaveBeenCalledWith(["/c/a (2).txt"]);
+    expect(screen.getByText("Ready to drag")).toBeTruthy();
+  });
+
+  test("a move under 4 px does not start a drag", () => {
+    tray([f(0, "a.txt")], { 0: { status: "ready", paths: ["/c/a.txt"] } });
+    dragRow("a.txt", 3);
+    expect(h.dragOut).not.toHaveBeenCalled();
+  });
+
+  test("dragging an idle row starts its fetch and does not drag", () => {
+    const fetchFiles = tray([f(0, "huge.bin", AUTO_FETCH_MAX_BYTES + 1), f(1, "d/x"), f(2, "d/y")]);
+    dragRow("d");
+    expect(fetchFiles).toHaveBeenCalledWith([1, 2], undefined);
+    expect(h.dragOut).not.toHaveBeenCalled();
+  });
+
+  test("the phone layout has no grip and never drags", () => {
+    h.platform = "android";
+    const { container } = render(<FilesTray listId={1} files={[f(0, "a.txt")]} items={{ 0: { status: "ready", paths: ["/c/a.txt"] } }} fetchFiles={vi.fn(async () => [])} onClose={vi.fn()} />);
+    expect(container.querySelector(".cursor-grab")).toBeNull();
+    dragRow("a.txt");
+    expect(h.dragOut).not.toHaveBeenCalled();
   });
 });

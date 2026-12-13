@@ -38,14 +38,15 @@
       "saveTo": "Guardar em…",
       "saveAll": "Guardar tudo…",
       "ready": "Pronto",
+      "readyToDrag": "Pronto para arrastar",
       "folderSize_one": "{{count}} ficheiro · {{size}}",
       "folderSize_many": "{{count}} ficheiros · {{size}}",
       "folderSize_other": "{{count}} ficheiros · {{size}}",
       "folderFiles_one": "{{count}} ficheiro",
       "folderFiles_many": "{{count}} ficheiros",
       "folderFiles_other": "{{count}} ficheiros",
-      "largeNote": "{{size}} copiados. As cópias grandes não são transferidas automaticamente: obtenha o que precisar.",
-      "largeNoteUnsized": "As cópias grandes não são transferidas automaticamente: obtenha o que precisar.",
+      "largeNote": "{{size}} copiados. As cópias grandes não são transferidas automaticamente: obtenha o que precisar ou arraste uma linha para a obter.",
+      "largeNoteUnsized": "As cópias grandes não são transferidas automaticamente: obtenha o que precisar ou arraste uma linha para a obter.",
       "empty": "Ainda nada copiado. Copie ficheiros no computador remoto para os ver aqui.",
       "transferLabel": "{{count}} ficheiros copiados"
     }

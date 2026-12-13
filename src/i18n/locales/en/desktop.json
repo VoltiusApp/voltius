@@ -37,12 +37,13 @@
       "saveTo": "Save to…",
       "saveAll": "Save all…",
       "ready": "Ready",
+      "readyToDrag": "Ready to drag",
       "folderSize_one": "{{count}} file · {{size}}",
       "folderSize_other": "{{count}} files · {{size}}",
       "folderFiles_one": "{{count}} file",
       "folderFiles_other": "{{count}} files",
-      "largeNote": "{{size}} copied. Large copies aren't downloaded automatically: fetch what you need.",
-      "largeNoteUnsized": "Large copies aren't downloaded automatically: fetch what you need.",
+      "largeNote": "{{size}} copied. Large copies aren't downloaded automatically: fetch what you need, or drag a row to fetch it.",
+      "largeNoteUnsized": "Large copies aren't downloaded automatically: fetch what you need, or drag a row to fetch it.",
       "empty": "Nothing copied yet. Copy files on the remote computer to see them here.",
       "transferLabel": "{{count}} copied files"
     }

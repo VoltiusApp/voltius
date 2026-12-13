@@ -37,12 +37,13 @@
       "saveTo": "Şuraya kaydet…",
       "saveAll": "Tümünü kaydet…",
       "ready": "Hazır",
+      "readyToDrag": "Sürüklemeye hazır",
       "folderSize_one": "{{count}} dosya · {{size}}",
       "folderSize_other": "{{count}} dosya · {{size}}",
       "folderFiles_one": "{{count}} dosya",
       "folderFiles_other": "{{count}} dosya",
-      "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
-      "largeNoteUnsized": "Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin.",
+      "largeNote": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin veya getirmek için bir satırı sürükleyin.",
+      "largeNoteUnsized": "Büyük kopyalar otomatik indirilmez: ihtiyacınız olanı getirin veya getirmek için bir satırı sürükleyin.",
       "empty": "Henüz bir şey kopyalanmadı. Burada görmek için uzak bilgisayarda dosya kopyalayın.",
       "transferLabel": "{{count}} kopyalanan dosya"
     }

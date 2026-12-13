@@ -39,6 +39,7 @@
       "saveTo": "Uložit do…",
       "saveAll": "Uložit vše…",
       "ready": "Připraveno",
+      "readyToDrag": "Připraveno k přetažení",
       "folderSize_one": "{{count}} soubor · {{size}}",
       "folderSize_few": "{{count}} soubory · {{size}}",
       "folderSize_many": "{{count}} souboru · {{size}}",
@@ -47,8 +48,8 @@
       "folderFiles_few": "{{count}} soubory",
       "folderFiles_many": "{{count}} souboru",
       "folderFiles_other": "{{count}} souborů",
-      "largeNote": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
-      "largeNoteUnsized": "Velké kopie se nestahují automaticky: stáhněte si, co potřebujete.",
+      "largeNote": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky: stáhněte si, co potřebujete, nebo přetáhněte řádek a stáhne se.",
+      "largeNoteUnsized": "Velké kopie se nestahují automaticky: stáhněte si, co potřebujete, nebo přetáhněte řádek a stáhne se.",
       "empty": "Zatím nic nebylo zkopírováno. Zkopírujte soubory na vzdáleném počítači a uvidíte je zde.",
       "transferLabel": "Zkopírované soubory: {{count}}"
     }
