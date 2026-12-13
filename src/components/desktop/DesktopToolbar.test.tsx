@@ -12,7 +12,7 @@ import { DesktopToolbar } from "./DesktopToolbar";
 
 const toolbar = (over: Partial<Parameters<typeof DesktopToolbar>[0]> = {}) => {
   const props = {
-    compact: false, superKey: true, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false, keyboardOpen: false,
+    compact: false, superKey: true, files: { count: 0, reason: undefined as string | undefined, open: false, onToggle: vi.fn(), tray: <div>tray</div> }, scale: "fit" as const, canResize: false, viewOnly: false, fullscreen: false, keyboardOpen: false,
     onKeyboard: vi.fn(), onScale: vi.fn(), onViewOnly: vi.fn(), onCtrlAltDel: vi.fn(), onSuper: vi.fn(), onFullscreen: vi.fn(), onDisconnect: vi.fn(),
     ...over,
   };
@@ -69,5 +69,28 @@ describe("DesktopToolbar", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button);
     expect(props.onKeyboard).toHaveBeenCalled();
+  });
+
+  test("the Files button shows the copied count and toggles the tray", () => {
+    const onToggle = vi.fn();
+    toolbar({ files: { count: 3, reason: undefined, open: false, onToggle, tray: <div>tray</div> } });
+    const button = screen.getByTitle("desktop.toolbar.filesTip");
+    expect(button.textContent).toContain("3");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalled();
+    expect(screen.queryByText("tray")).toBeNull();
+    cleanup();
+    toolbar({ files: { count: 3, reason: undefined, open: true, onToggle, tray: <div>tray</div> } });
+    expect(screen.getByText("tray")).toBeTruthy();
+  });
+
+  test("the Files button is greyed with the reason as its title, and absent when compact", () => {
+    toolbar({ files: { count: 0, reason: "VNC has no file transfer", open: false, onToggle: vi.fn(), tray: null } });
+    const button = screen.getByTitle("VNC has no file transfer");
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.textContent).not.toMatch(/\d/);
+    cleanup();
+    toolbar({ compact: true });
+    expect(screen.queryByTitle("desktop.toolbar.filesTip")).toBeNull();
   });
 });

@@ -15,7 +15,9 @@
       "viewOnly": "仅查看",
       "viewOnlyTip": "查看屏幕，不发送键盘、鼠标或剪贴板",
       "fullscreen": "全屏",
-      "exitFullscreen": "退出全屏"
+      "exitFullscreen": "退出全屏",
+      "files": "文件",
+      "filesTip": "显示在远程计算机上复制的文件"
     },
     "warning": {
       "unencrypted": "此连接未加密：网络上的任何人都能看到屏幕和你的按键，并可攻击密码。请通过跳板机连接主机，以经 SSH 隧道传输。"
@@ -23,6 +25,21 @@
     "closed": "远程桌面关闭了连接。",
     "clipboardTooLarge": "剪贴板文本过大，无法复制（{{size}} MB）。",
     "disconnected": "已断开连接。",
-    "viewOnlyKeys": "已开启仅查看：在工具栏中关闭后才能发送按键。"
+    "viewOnlyKeys": "已开启仅查看：在工具栏中关闭后才能发送按键。",
+    "files": {
+      "title": "远程已复制",
+      "items": "{{count}} 项",
+      "vncUnsupported": "VNC 不支持文件传输",
+      "serverUnsupported": "此服务器不允许复制文件",
+      "viewOnly": "仅查看已开启：请关闭后再复制文件",
+      "fetch": "获取",
+      "saveTo": "保存到…",
+      "saveAll": "全部保存…",
+      "ready": "就绪",
+      "folderSize": "{{count}} 个文件 · {{size}}",
+      "largeNote": "已复制 {{size}}。大型复制不会自动下载：请按需获取。",
+      "empty": "尚未复制任何内容。在远程计算机上复制文件后会显示在这里。",
+      "transferLabel": "{{count}} 个已复制文件"
+    }
   }
 }

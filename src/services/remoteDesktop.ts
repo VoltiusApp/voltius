@@ -6,7 +6,11 @@ import { appToast } from "@/services/appToast";
 import { base64ToBytes } from "@/utils/base64";
 import { useSessionStore } from "@/stores/sessionStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
-import { desktopSettings } from "@/utils/connectionType";
+import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/connectionType";
+import { describeError } from "@/services/backendErrors";
+import { onTransferProgress } from "@/services/sftp";
+import { useTransferQueueStore } from "@/stores/transferQueueStore";
+import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem } from "@/components/desktop/filesTray";
 import i18n from "@/i18n";
 import type { Connection } from "@/types";
 
@@ -41,6 +45,8 @@ export type DesktopEvent =
   | { kind: "bell" }
   | { kind: "resizeSupported" }
   | { kind: "resizeRejected" }
+  | { kind: "fileCopySupported" }
+  | { kind: "remoteFiles"; listId: number; files: RemoteFile[] }
   | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
@@ -56,6 +62,10 @@ export interface DesktopState extends DesktopSize {
   scale: DesktopScale;
   canResize: boolean;
   viewOnly: boolean;
+  protocol: DesktopProtocol;
+  fileCopy: boolean;
+  remoteFiles: { listId: number; files: RemoteFile[] } | null;
+  fileItems: Record<number, FileItem>;
 }
 
 const REMOTE_MIN: DesktopSize = { width: 320, height: 200 };
@@ -126,7 +136,7 @@ const notify = () => listeners.forEach((fn) => fn());
 interface Carried { scale: DesktopScale; scaleChosen: boolean; viewOnly: boolean; warningDismissed: boolean }
 
 export class DesktopSession {
-  state: DesktopState = { info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false };
+  state: DesktopState;
   warningDismissed = false;
   closedReason: string | null | undefined;
   readonly frames = new Channel<unknown>();
@@ -143,7 +153,11 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
 
-  constructor(readonly id: string) {
+  constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
+    this.state = {
+      info: null, width: 0, height: 0, cursor: "default", scale: "fit", canResize: false, viewOnly: false,
+      protocol, fileCopy: false, remoteFiles: null, fileItems: {},
+    };
     this.frames.onmessage = (message) => this.frame(message);
     this.events.onmessage = (event) => this.event(event);
   }
@@ -224,6 +238,48 @@ export class DesktopSession {
     this.setState({ info });
     // A hidden tab may have asked before the backend session existed.
     if (!this.visible) this.setVisible(false);
+  }
+
+  async fetchFiles(indices: number[], dest?: string): Promise<string[]> {
+    const list = this.state.remoteFiles;
+    if (!list) return [];
+    const { listId } = list;
+    const rows = topLevel(list.files).filter((row) => indices.includes(row.index));
+    const before = this.state.fileItems;
+    const patch = (change: (row: TrayItem) => FileItem) => {
+      if (this.state.remoteFiles?.listId !== listId) return;
+      const fileItems = { ...this.state.fileItems };
+      for (const row of rows) fileItems[row.index] = change(row);
+      this.setState({ fileItems });
+    };
+    const restore = () => patch(({ index }) => before[index] ?? { status: "idle" });
+    patch(() => ({ status: "fetching" }));
+    const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
+    let written: string[] = [];
+    let failure: unknown;
+    let done = false;
+    await useTransferQueueStore.getState().runTransfer(label, "←", async (tid) => {
+      const off = await onTransferProgress(tid, ({ transferred, total }) =>
+        patch(() => ({ status: "fetching", transferred, total })));
+      try {
+        written = await invoke<string[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
+        done = true;
+      } catch (e) {
+        failure = e;
+        throw e;
+      } finally {
+        off();
+      }
+    });
+    if (!done) {
+      failure ??= new Error("cancelled");
+      if (/cancel/i.test(String(failure))) restore();
+      else patch(() => ({ status: "error", error: describeError(failure, i18n.t) }));
+      throw failure;
+    }
+    if (dest) restore();
+    else patch((row) => ({ status: "ready", paths: localPathsFor(row, written, rows.length === 1) }));
+    return written;
   }
 
   dispose() {
@@ -321,6 +377,15 @@ export class DesktopSession {
         this.requested = null;
         this.setState({ scale: "fit" });
         break;
+      case "fileCopySupported":
+        this.setState({ fileCopy: true });
+        break;
+      case "remoteFiles":
+        this.setState({
+          remoteFiles: { listId: event.listId, files: event.files },
+          ...(this.state.remoteFiles?.listId !== event.listId && { fileItems: {} }),
+        });
+        break;
       case "closed":
         this.closed(event.reason, event.dropped);
         break;
@@ -392,7 +457,7 @@ export async function openDesktop(
 ): Promise<string> {
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
   drop(sessionId);
-  const desk = new DesktopSession(sessionId);
+  const desk = new DesktopSession(sessionId, desktopProtocol(conn) ?? "vnc");
   const settings = desktopSettings(conn);
   desk.setViewOnly(!!settings?.view_only);
   const kept = carried.get(sessionId);

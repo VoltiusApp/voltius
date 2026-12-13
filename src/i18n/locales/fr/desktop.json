@@ -15,7 +15,9 @@
       "viewOnly": "Lecture seule",
       "viewOnlyTip": "Regarder l'écran sans envoyer clavier, souris ni presse-papiers",
       "fullscreen": "Plein écran",
-      "exitFullscreen": "Quitter le plein écran"
+      "exitFullscreen": "Quitter le plein écran",
+      "files": "Fichiers",
+      "filesTip": "Afficher les fichiers copiés sur l'ordinateur distant"
     },
     "warning": {
       "unencrypted": "Cette connexion n'est pas chiffrée : n'importe qui sur le réseau peut voir l'écran et vos frappes, et attaquer le mot de passe. Passez par un hôte de rebond pour la faire transiter par SSH."
@@ -23,6 +25,21 @@
     "closed": "Le bureau à distance a fermé la connexion.",
     "clipboardTooLarge": "Texte du presse-papiers trop volumineux pour être copié ({{size}} Mo).",
     "disconnected": "Déconnecté.",
-    "viewOnlyKeys": "« Lecture seule » est activé : désactivez-le dans la barre d'outils pour envoyer des touches."
+    "viewOnlyKeys": "« Lecture seule » est activé : désactivez-le dans la barre d'outils pour envoyer des touches.",
+    "files": {
+      "title": "Copié sur le distant",
+      "items": "{{count}} éléments",
+      "vncUnsupported": "VNC ne permet pas le transfert de fichiers",
+      "serverUnsupported": "Ce serveur n'autorise pas la copie de fichiers",
+      "viewOnly": "Le mode lecture seule est activé : désactivez-le pour copier des fichiers",
+      "fetch": "Récupérer",
+      "saveTo": "Enregistrer sous…",
+      "saveAll": "Tout enregistrer…",
+      "ready": "Prêt",
+      "folderSize": "{{count}} fichiers · {{size}}",
+      "largeNote": "{{size}} copiés. Les grosses copies ne sont pas téléchargées automatiquement : récupérez ce dont vous avez besoin.",
+      "empty": "Rien n'a encore été copié. Copiez des fichiers sur l'ordinateur distant pour les voir ici.",
+      "transferLabel": "{{count}} fichiers copiés"
+    }
   }
 }

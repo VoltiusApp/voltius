@@ -1,13 +1,16 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { Pills, type PillOption } from "@/components/shared/Pills";
 import type { DesktopScale } from "@/services/remoteDesktop";
+import { FILES_ANCHOR } from "./filesTray";
 
 export function DesktopToolbar({
-  compact, superKey, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,
+  compact, superKey, files, scale, canResize, viewOnly, fullscreen, keyboardOpen, onKeyboard, onScale, onViewOnly, onCtrlAltDel, onSuper, onFullscreen, onDisconnect,
 }: {
   compact: boolean;
   superKey: boolean;
+  files: { count: number; reason: string | undefined; open: boolean; onToggle: () => void; tray: ReactNode };
   scale: DesktopScale;
   canResize: boolean;
   viewOnly: boolean;
@@ -63,6 +66,26 @@ export function DesktopToolbar({
           disabled={viewOnly}
           onClick={onSuper}
         />
+      )}
+      {!compact && (
+        <div className="relative" {...{ [FILES_ANCHOR]: "" }}>
+          <ToolbarButton
+            pressed={files.open}
+            icon="lucide:files"
+            iconSize={18}
+            label={t("desktop.toolbar.files")}
+            title={files.reason ?? t("desktop.toolbar.filesTip")}
+            disabled={!!files.reason}
+            onClick={files.onToggle}
+          >
+            {files.count > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none bg-(--t-accent) text-(--t-on-accent)">
+                {files.count}
+              </span>
+            )}
+          </ToolbarButton>
+          {files.open && files.tray}
+        </div>
       )}
       <div className="ml-auto flex items-center gap-2">
         <Pills value={scale} onChange={onScale} options={scales} labelled={!compact} />

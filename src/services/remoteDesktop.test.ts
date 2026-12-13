@@ -10,6 +10,16 @@ vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ 
 vi.mock("@/stores/reconnectBackoff", () => ({ sessionClosed: h.sessionClosed }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
+const files = vi.hoisted(() => ({ progress: null as null | ((p: { transferred: number; total: number }) => void) }));
+vi.mock("@/services/sftp", () => ({
+  onTransferProgress: vi.fn(async (_tid: string, cb: (p: { transferred: number; total: number }) => void) => {
+    files.progress = cb;
+    return () => {};
+  }),
+}));
+vi.mock("@/stores/transferQueueStore", () => ({
+  useTransferQueueStore: { getState: () => ({ runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>) => fn("tid-1").catch(() => {}) }) },
+}));
 
 import { invoke } from "@/lib/invoke";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
@@ -387,5 +397,108 @@ describe("a closed desktop session", () => {
     await settle();
     expect(calls("desktop_visible")).toEqual([["desktop_visible", { sessionId: "d6", visible: false }]]);
     desk.dispose();
+  });
+});
+
+describe("DesktopSession file copy", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const calls = (command: string) => vi.mocked(invoke).mock.calls.filter(([c]) => c === command);
+  const info: DesktopOpened = { width: 800, height: 600, name: "desk", security: "none", tunnelled: false };
+  beforeEach(() => vi.mocked(invoke).mockClear());
+  const list = (listId: number) => ({
+    kind: "remoteFiles" as const,
+    listId,
+    files: [
+      { index: 0, path: "a.txt", size: 5, isDir: false },
+      { index: 1, path: "d/x", size: 6, isDir: false },
+    ],
+  });
+
+  it("starts without file copy and learns it from the server", () => {
+    const desk = new DesktopSession("s");
+    expect(desk.state).toMatchObject({ fileCopy: false, remoteFiles: null });
+    desk.events.onmessage({ kind: "fileCopySupported" });
+    desk.events.onmessage(list(1));
+    expect(desk.state.fileCopy).toBe(true);
+    expect(desk.state.remoteFiles?.listId).toBe(1);
+    desk.dispose();
+  });
+
+  it("fetching into the cache marks items ready with the written paths", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/cache/a.txt", "/cache/d"] : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const written = await desk.fetchFiles([0, 1]);
+    expect(written).toEqual(["/cache/a.txt", "/cache/d"]);
+    expect(calls("desktop_files_fetch")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", listId: 1, indices: [0, 1], dest: null });
+    expect(desk.state.fileItems).toEqual({ 0: { status: "ready", paths: ["/cache/a.txt"] }, 1: { status: "ready", paths: ["/cache/d"] } });
+    desk.dispose();
+  });
+
+  it("saving to a folder leaves the item's state as it was", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/dest/a.txt"] : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await desk.fetchFiles([0], "/dest");
+    expect(desk.state.fileItems[0]).toEqual({ status: "idle" });
+    expect(calls("desktop_files_fetch").at(-1)![1]).toMatchObject({ dest: "/dest" });
+    desk.dispose();
+  });
+
+  it("a failed fetch keeps the described error on the item and rejects", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") throw new Error("disk full");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.fetchFiles([0])).rejects.toThrow("disk full");
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "error" });
+    expect(desk.state.fileItems[0].error).toContain("disk full");
+    desk.dispose();
+  });
+
+  it("progress shows on the fetching item", async () => {
+    let finish!: () => void;
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") await new Promise<void>((r) => (finish = r));
+      return [];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const pending = desk.fetchFiles([0]);
+    await settle();
+    expect(desk.state.fileItems[0]).toEqual({ status: "fetching" });
+    files.progress!({ transferred: 2, total: 5 });
+    expect(desk.state.fileItems[0]).toEqual({ status: "fetching", transferred: 2, total: 5 });
+    finish();
+    await pending;
+    desk.dispose();
+  });
+
+  it("a new list id clears item state, the same list id keeps it", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? ["/cache/a.txt"] : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await desk.fetchFiles([0]);
+    desk.events.onmessage(list(1));
+    expect(desk.state.fileItems[0]?.status).toBe("ready");
+    desk.events.onmessage(list(2));
+    expect(desk.state.fileItems).toEqual({});
+    desk.dispose();
+  });
+
+  it("a reconnect starts with no copied files, even though the session id is kept", async () => {
+    vi.mocked(prepareSshDial).mockResolvedValue([{ username: "", password: "" }, [], {}] as never);
+    vi.mocked(withConnectPrompts).mockImplementation(((...args: unknown[]) => (args[4] as () => unknown)()) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_open" ? info : undefined)) as never);
+    const conn = { id: "c", host: "win", port: 3389, connection_type: "rdp" } as unknown as Connection;
+    const id = await openDesktop(conn, { sessionId: "fc" });
+    const first = getDesktop(id)!;
+    first.events.onmessage({ kind: "fileCopySupported" });
+    first.events.onmessage(list(1));
+    first.events.onmessage({ kind: "closed", reason: null, dropped: true });
+    await openDesktop(conn, { sessionId: id });
+    expect(getDesktop(id)!.state).toMatchObject({ protocol: "rdp", fileCopy: false, remoteFiles: null, fileItems: {} });
+    await desktopClose(id);
   });
 });
