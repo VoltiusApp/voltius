@@ -251,15 +251,13 @@ pub fn cascade_tombstone<T: VaultObject>(
     touched
 }
 
-/// Applies `apply` to the named objects after checking every vault they sit in,
-/// stamping `field` and refreshing `updated_at`. Deliberately does not revive a
-/// tombstoned row, which is why this is not an update.
+/// Stamps `field` on the named rows without reviving tombstones, unlike an update.
 pub fn stamp_named<T: VaultObject>(
     items: &mut [T],
     ids: &[String],
     field: &str,
     now: &str,
-    apply: impl Fn(&mut T, &str),
+    apply: impl Fn(&mut T),
 ) -> Result<(), crate::error::AppError> {
     let named = |item: &T| ids.iter().any(|id| id == item.id());
     let vaults: Vec<String> = vaults_of(items, named).into_iter().collect();
@@ -268,13 +266,56 @@ pub fn stamp_named<T: VaultObject>(
         if !ids.iter().any(|id| id == item.id()) {
             continue;
         }
-        apply(item, field);
+        apply(item);
         item.clocks_mut().insert(field.to_string(), now.to_string());
         let stamp = max_clock(item.clocks_mut(), now);
         item.set_updated_at(stamp);
     }
     Ok(())
 }
+
+/// For each listed type (`connection identity key folder snippet snippet_folder
+/// port_forwarding_rule`): loads its collection into `$items`, runs the block
+/// (a `Result<(), AppError>`), then saves. Any other type is an error.
+macro_rules! with_collection {
+    ($object_type:expr, $items:ident, [$($name:ident),+ $(,)?], $body:block) => {
+        match $object_type {
+            $(
+                t if t == stringify!($name) => with_collection!(@arm $name, $items, $body),
+            )+
+            other => Err(format!("Unknown object type: {}", other).into()),
+        }
+    };
+    (@arm connection, $items:ident, $body:block) => {
+        with_collection!(@run load_connections, save_connections, $items, $body)
+    };
+    (@arm identity, $items:ident, $body:block) => {
+        with_collection!(@run load_identities, save_identities, $items, $body)
+    };
+    (@arm key, $items:ident, $body:block) => {
+        with_collection!(@run load_keys, save_keys, $items, $body)
+    };
+    (@arm folder, $items:ident, $body:block) => {
+        with_collection!(@run load_folders, save_folders, $items, $body)
+    };
+    (@arm snippet, $items:ident, $body:block) => {
+        with_collection!(@run load_snippets, save_snippets, $items, $body)
+    };
+    (@arm snippet_folder, $items:ident, $body:block) => {
+        with_collection!(@run load_snippet_folders, save_snippet_folders, $items, $body)
+    };
+    (@arm port_forwarding_rule, $items:ident, $body:block) => {
+        with_collection!(
+            @run load_port_forwarding_rules, save_port_forwarding_rules, $items, $body
+        )
+    };
+    (@run $load:ident, $save:ident, $items:ident, $body:block) => {{
+        let mut $items = $crate::storage::config::$load()?;
+        $body?;
+        Ok($crate::storage::config::$save(&$items)?)
+    }};
+}
+pub(crate) use with_collection;
 
 /// Refiles the named objects into `folder_id`.
 pub fn refile_into_folder<T: VaultObject>(
@@ -284,7 +325,7 @@ pub fn refile_into_folder<T: VaultObject>(
     now: &str,
     folder_of: impl Fn(&mut T) -> &mut Option<String>,
 ) -> Result<(), crate::error::AppError> {
-    stamp_named(items, ids, "folder_id", now, |item, _| {
+    stamp_named(items, ids, "folder_id", now, |item| {
         *folder_of(item) = folder_id.clone();
     })
 }
@@ -610,7 +651,7 @@ mod tests {
             &ids,
             "sort_key",
             "2026-03-01T00:00:00Z",
-            |item, _| *item.sort_key_mut() = Some("k".into()),
+            |item| *item.sort_key_mut() = Some("k".into()),
         )
         .unwrap();
         for i in [0, 2] {

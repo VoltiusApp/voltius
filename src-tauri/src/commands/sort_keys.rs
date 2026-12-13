@@ -1,10 +1,5 @@
-use crate::commands::vault_object::{stamp_named, VaultObject};
+use crate::commands::vault_object::{stamp_named, with_collection, VaultObject};
 use crate::error::AppError;
-use crate::storage::config::{
-    load_connections, load_folders, load_identities, load_keys, load_port_forwarding_rules,
-    load_snippet_folders, load_snippets, save_connections, save_folders, save_identities,
-    save_keys, save_port_forwarding_rules, save_snippet_folders, save_snippets,
-};
 use chrono::Utc;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -17,7 +12,7 @@ pub struct SortKeyEntry {
     pub sort_key: Option<String>,
 }
 
-// A trailing '0' is the zero digit of the key alphabet, so no key can sort below it.
+// Nothing sorts between k and k+"0", so a trailing '0' would leave no key to insert there.
 fn validate_key(key: &str) -> Result<(), AppError> {
     let well_formed = !key.is_empty()
         && key.len() <= MAX_KEY_LEN
@@ -40,7 +35,7 @@ fn set_sort_keys<T: VaultObject>(
         .map(|e| (e.id.as_str(), &e.sort_key))
         .collect();
     let ids: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
-    stamp_named(items, &ids, "sort_key", now, |item, _| {
+    stamp_named(items, &ids, "sort_key", now, |item| {
         if let Some(key) = keys.get(item.id()) {
             *item.sort_key_mut() = (*key).clone();
         }
@@ -56,23 +51,20 @@ pub fn vault_set_sort_keys(
         validate_key(key)?;
     }
     let now = Utc::now().to_rfc3339();
-    macro_rules! apply {
-        ($load:ident, $save:ident) => {{
-            let mut items = $load()?;
-            set_sort_keys(&mut items, &entries, &now)?;
-            Ok($save(&items)?)
-        }};
-    }
-    match object_type.as_str() {
-        "connection" => apply!(load_connections, save_connections),
-        "identity" => apply!(load_identities, save_identities),
-        "key" => apply!(load_keys, save_keys),
-        "folder" => apply!(load_folders, save_folders),
-        "snippet" => apply!(load_snippets, save_snippets),
-        "snippet_folder" => apply!(load_snippet_folders, save_snippet_folders),
-        "port_forwarding_rule" => apply!(load_port_forwarding_rules, save_port_forwarding_rules),
-        _ => Err(format!("Unknown object type: {}", object_type).into()),
-    }
+    with_collection!(
+        object_type.as_str(),
+        items,
+        [
+            connection,
+            identity,
+            key,
+            folder,
+            snippet,
+            snippet_folder,
+            port_forwarding_rule
+        ],
+        { set_sort_keys(&mut items, &entries, &now) }
+    )
 }
 
 #[cfg(test)]
