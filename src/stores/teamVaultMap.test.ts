@@ -123,7 +123,7 @@ describe("applyVaultTransition", () => {
 });
 
 describe("saveStampedTeamObject", () => {
-  const prev = { id: "a", name: "Key", pinned: false, updated_at: "t0", clocks: { updated_at: "t0", name: "t0" } };
+  const prev = { id: "a", name: "Key", pinned: false, updated_at: "t0", clocks: { updated_at: "t0", name: "t0" } as Record<string, string> };
 
   test("applies the patch, stamps the patched fields' clocks and updated_at, and persists", async () => {
     const updated = await saveStampedTeamObject("team-a", "key", prev, { pinned: true });
