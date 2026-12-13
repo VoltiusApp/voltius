@@ -11,8 +11,8 @@ afterEach(cleanup);
 
 const onOrder = vi.fn();
 
-function Harness() {
-  const [items, setItems] = useState([{ id: "x" }, { id: "y" }]);
+function Harness({ ids = ["x", "y"] }: { ids?: string[] }) {
+  const [items, setItems] = useState(ids.map((id) => ({ id })));
   const dnd = useListReorder(items, (next) => { setItems(next); onOrder(next.map((i) => i.id)); });
   return (
     <div {...dnd.containerProps}>
@@ -33,6 +33,8 @@ function Harness() {
   );
 }
 
+const ThreeRows = () => <Harness ids={["a", "b", "c"]} />;
+
 test("badges number the rows", () => {
   render(<Harness />);
   expect(screen.getByText("1")).toBeTruthy();
@@ -42,18 +44,43 @@ test("badges number the rows", () => {
 test("dragging x after y swaps them", () => {
   onOrder.mockClear();
   render(<Harness />);
-  fireEvent.mouseDown(screen.getByLabelText("drag-x"));
-  fireEvent.mouseMove(screen.getByText("row-y").parentElement!, { clientY: 10 });
-  fireEvent.mouseUp(screen.getByLabelText("drag-x"));
+  fireEvent.pointerDown(screen.getByLabelText("drag-x"), { pointerId: 1 });
+  fireEvent.pointerMove(screen.getByText("row-y").parentElement!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerUp(screen.getByLabelText("drag-x"), { pointerId: 1 });
   expect(onOrder).toHaveBeenCalledWith(["y", "x"]);
 });
 
-test("mouse-down on remove does not start a drag", () => {
+test("a touch drag from the grip finds the row under the finger", () => {
+  onOrder.mockClear();
+  render(<ThreeRows />);
+  const first = screen.getByText("row-a").parentElement!;
+  vi.spyOn(first, "getBoundingClientRect").mockReturnValue({ top: 0, height: 40 } as DOMRect);
+  const original = document.elementFromPoint;
+  document.elementFromPoint = () => first;
+  const grip = screen.getByLabelText("drag-c");
+  fireEvent.pointerDown(grip, { pointerId: 2, pointerType: "touch" });
+  fireEvent.pointerMove(grip, { pointerId: 2, pointerType: "touch", clientY: 5 });
+  fireEvent.pointerUp(grip, { pointerId: 2, pointerType: "touch" });
+  expect(onOrder).toHaveBeenCalledWith(["c", "a", "b"]);
+  document.elementFromPoint = original;
+});
+
+test("a cancelled pointer drops nothing", () => {
   onOrder.mockClear();
   render(<Harness />);
-  fireEvent.mouseDown(screen.getByLabelText("remove-x"));
-  fireEvent.mouseMove(screen.getByText("row-y").parentElement!, { clientY: 10 });
-  fireEvent.mouseUp(screen.getByLabelText("remove-x"));
+  fireEvent.pointerDown(screen.getByLabelText("drag-x"), { pointerId: 1 });
+  fireEvent.pointerMove(screen.getByText("row-y").parentElement!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerCancel(screen.getByLabelText("drag-x"), { pointerId: 1 });
+  fireEvent.pointerUp(screen.getByLabelText("drag-x"), { pointerId: 1 });
+  expect(onOrder).not.toHaveBeenCalled();
+});
+
+test("pressing remove does not start a drag", () => {
+  onOrder.mockClear();
+  render(<Harness />);
+  fireEvent.pointerDown(screen.getByLabelText("remove-x"), { pointerId: 1 });
+  fireEvent.pointerMove(screen.getByText("row-y").parentElement!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerUp(screen.getByLabelText("remove-x"), { pointerId: 1 });
   expect(onOrder).not.toHaveBeenCalled();
 });
 
