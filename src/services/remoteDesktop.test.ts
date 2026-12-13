@@ -624,6 +624,17 @@ describe("DesktopSession offerFiles", () => {
     expect(calls("desktop_files_offer")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", paths: ["/a/report.pdf"], pasteAt: [4, 5] });
   });
 
+  it("a focus sync with text copied before the offer keeps the files on the remote clipboard", async () => {
+    vi.mocked(readClipboard).mockResolvedValue("copied before");
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"]);
+    await desk.syncClipboard();
+    expect(calls("desktop_clipboard")).toHaveLength(0);
+    vi.mocked(readClipboard).mockResolvedValue("copied after");
+    await desk.syncClipboard();
+    await vi.waitFor(() => expect(calls("desktop_clipboard")).toHaveLength(1));
+  });
+
   it("a second offer cancels the first and starts at once", async () => {
     vi.mocked(invoke).mockImplementation((async () => new Promise(() => {})) as never);
     const desk = new DesktopSession("s");

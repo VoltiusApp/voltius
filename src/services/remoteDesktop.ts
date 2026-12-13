@@ -304,6 +304,8 @@ export class DesktopSession {
       async (tid) => {
         this.offerId = tid;
         try {
+          const text = await readClipboard().catch(() => null);
+          if (text != null) this.clipboard = text;
           await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: pasteAt ? [pasteAt.x, pasteAt.y] : null });
         } finally {
           if (this.offerId === tid) this.offerId = null;
