@@ -382,8 +382,8 @@ fn create_zip(dir: &Path, stem: &str) -> io::Result<(PathBuf, File)> {
 
 fn write_zip(file: File, entries: &[Entry]) -> zip::result::ZipResult<()> {
     let mut zip = zip::ZipWriter::new(io::BufWriter::new(file));
-    let stored = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     for entry in entries {
         match entry.size {
             None => zip.add_directory(entry.name.as_str(), stored)?,
