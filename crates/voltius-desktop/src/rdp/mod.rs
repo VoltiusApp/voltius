@@ -11,6 +11,7 @@ use crate::{
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
+pub use files::selected;
 use futures_util::future::BoxFuture;
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
@@ -56,6 +57,7 @@ use x509_cert::der::Decode as _;
 
 // xrdp 0.9 drops the connection when a resize swaps xorgxrdp's buffer while the first paints are in flight.
 const RESIZE_SETTLE: Duration = Duration::from_millis(1500);
+const TIMEOUT_TICK: Duration = Duration::from_secs(5);
 const STANDARD_SECURITY_ONLY: &str = "This RDP server only offers Standard RDP Security, whose RC4 encryption Voltius does not support. Enable TLS or Network Level Authentication (NLA) on the server.";
 const NEEDS_USERNAME: &str = "The server requires Network Level Authentication (NLA), which needs a username. Set the host's Username.";
 
@@ -442,9 +444,15 @@ impl Rdp {
         let mut resizable = false;
         let mut settled = Instant::now() + RESIZE_SETTLE;
         let mut pending = None;
+        let mut ticks = tokio::time::interval(TIMEOUT_TICK);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             let mut out = Vec::new();
             tokio::select! {
+                _ = ticks.tick() => {
+                    let emit = |event| screen.event(event);
+                    self.clipboard.tick(&mut self.stage, emit, &mut out)?;
+                }
                 pdu = read_pdu(&mut self.framed) => {
                     let (action, frame) = pdu?;
                     self.received(screen, action, &frame, &mut out).await?;

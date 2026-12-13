@@ -97,6 +97,7 @@ export const BACKEND_ERROR_CODES = [
   "db-design-changed",
   "db-design-blocked",
   "desktop-sign-in-refused",
+  "desktop-not-enough-space",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

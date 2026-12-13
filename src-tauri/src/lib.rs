@@ -340,6 +340,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_ctx::set_app(app.handle());
             commands::uploads::sweep_stale_copies(app.handle());
+            remote_desktop::clear_cache(app.handle());
             app.manage(KnownHostsStore::load());
             app.manage(std::sync::Arc::new(
                 crate::ssh::auth_prompt::PendingPrompts::new(),
@@ -632,6 +633,7 @@ pub fn run() {
             remote_desktop::desktop_frame_done,
             remote_desktop::desktop_resize,
             remote_desktop::desktop_close,
+            remote_desktop::desktop_files_fetch,
             database::db_open,
             database::db_databases,
             database::db_execute,

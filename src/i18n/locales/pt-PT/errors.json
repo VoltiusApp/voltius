@@ -91,6 +91,7 @@
     "db-design-changed": "As alterações já não correspondem à pré-visualização. Reveja-as novamente.",
     "db-design-blocked": "Estas alterações estão bloqueadas. Reveja as notas na pré-visualização.",
     "desktop-sign-in-refused": "O ambiente de trabalho remoto recusou o início de sessão: {{reason}}",
+    "desktop-not-enough-space": "Espaço insuficiente: são necessários {{needed}}, há {{free}} livres",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo tem sessão iniciada numa conta Voltius. Inicie sessão aqui com a mesma conta.",

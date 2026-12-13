@@ -91,6 +91,7 @@
     "db-design-changed": "The changes no longer match the preview. Review them again.",
     "db-design-blocked": "These changes are blocked. Review the notes in the preview.",
     "desktop-sign-in-refused": "The remote desktop refused the sign-in: {{reason}}",
+    "desktop-not-enough-space": "Not enough space: needs {{needed}}, {{free}} free",
     "pair": {
       "ended": {
         "accountDevice": "The other device is signed in to a Voltius account. Sign in here with the same account instead.",

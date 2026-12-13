@@ -1,3 +1,4 @@
+mod files;
 #[cfg(test)]
 mod live;
 mod pinned;
@@ -31,6 +32,8 @@ use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
 use crate::ssh::target::{self, Hops, Target, TargetAt};
+pub use files::{clear_cache, desktop_files_fetch};
+use files::{Cache, Fetches};
 
 const COMMAND_QUEUE: usize = 64;
 const HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -254,6 +257,9 @@ fn security_name(security: &Security) -> &'static str {
 
 struct ChannelSink<E: TransferEvents = AppHandle> {
     app: E,
+    session_id: String,
+    fetches: Arc<Fetches>,
+    cache: Option<Cache>,
     frames: Channel<InvokeResponseBody>,
     events: Channel<DesktopEvent>,
 }
@@ -264,6 +270,15 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
     }
 
     fn event(&self, event: ServerEvent) {
+        if let ServerEvent::RemoteFiles { list_id, files } = &event {
+            self.fetches
+                .set_list(&self.session_id, *list_id, files.clone());
+            if let Some(cache) = self.cache.clone() {
+                let session_id = self.session_id.clone();
+                let list_id = *list_id;
+                tauri::async_runtime::spawn_blocking(move || cache.keep_only(&session_id, list_id));
+            }
+        }
         match DesktopEvent::from(event) {
             DesktopEvent::TransferProgress {
                 transfer_id,
@@ -275,6 +290,9 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
                 self.app.send(&name, progress);
             }
             event => {
+                if let DesktopEvent::TransferEnded { transfer_id, error } = &event {
+                    self.fetches.ended(transfer_id, error.clone());
+                }
                 let _ = self.events.send(event);
             }
         }
@@ -506,6 +524,7 @@ struct Handle {
 #[derive(Default)]
 pub struct DesktopSessions {
     entries: std::sync::Mutex<HashMap<String, Handle>>,
+    fetches: Arc<Fetches>,
     next: AtomicU64,
 }
 
@@ -536,12 +555,14 @@ impl DesktopSessions {
         }
         if let Some(handle) = entries.remove(id) {
             handle.task.abort();
+            self.fetches.end_session(id);
         }
     }
 
     pub fn close_all(&self) {
-        for (_, handle) in self.entries().drain() {
+        for (id, handle) in self.entries().drain() {
             handle.task.abort();
+            self.fetches.end_session(&id);
         }
     }
 }
@@ -607,6 +628,9 @@ pub async fn desktop_open(
     };
     let sink = Arc::new(ChannelSink {
         app: app.clone(),
+        session_id: session_id.clone(),
+        fetches: Arc::clone(&sessions.fetches),
+        cache: Cache::of(&app).ok(),
         frames,
         events: events.clone(),
     });
@@ -632,8 +656,9 @@ pub async fn desktop_open(
         screen,
         task,
     };
-    if let Some(old) = entries.insert(session_id, handle) {
+    if let Some(old) = entries.insert(session_id.clone(), handle) {
         old.task.abort();
+        sessions.fetches.end_waiters(&session_id);
     }
     Ok(opened)
 }
@@ -696,6 +721,7 @@ pub async fn desktop_frame_done(
 
 #[tauri::command]
 pub async fn desktop_close(
+    app: AppHandle,
     sessions: State<'_, DesktopSessions>,
     cancels: State<'_, ConnectCancels>,
     session_id: String,
@@ -703,6 +729,10 @@ pub async fn desktop_close(
 ) -> Result<(), AppError> {
     cancels.close(&session_id, reconnecting.unwrap_or(false));
     sessions.remove(&session_id, None);
+    if let Ok(cache) = Cache::of(&app) {
+        let removing = move || cache.remove_session(&session_id);
+        let _ = tauri::async_runtime::spawn_blocking(removing).await;
+    }
     Ok(())
 }
 
@@ -853,6 +883,9 @@ mod tests {
         });
         let sink = ChannelSink {
             app: Recorder::default(),
+            session_id: "s".into(),
+            fetches: Arc::default(),
+            cache: None,
             frames: Channel::new(|_| Ok(())),
             events,
         };
@@ -870,6 +903,94 @@ mod tests {
         let ended = json!({ "kind": "transferEnded", "transferId": "t", "error": null });
         assert_eq!(received.try_recv().unwrap(), ended);
         assert!(received.try_recv().is_err());
+    }
+
+    struct Idle;
+
+    impl Paced for Idle {
+        fn ack(&self) {}
+        fn set_visible(&self, _: bool) {}
+    }
+
+    fn open_session(sessions: &DesktopSessions, id: &str) -> mpsc::Receiver<Command> {
+        let (commands, received) = mpsc::channel(COMMAND_QUEUE);
+        let task = tauri::async_runtime::spawn(std::future::pending::<()>());
+        let handle = Handle {
+            id: 1,
+            commands,
+            screen: Box::new(Idle),
+            task,
+        };
+        sessions.entries().insert(id.into(), handle);
+        received
+    }
+
+    #[test]
+    fn a_waiting_fetch_fails_when_its_session_is_removed_or_closed() {
+        tauri::async_runtime::block_on(async {
+            for close_all in [false, true] {
+                let sessions = DesktopSessions::default();
+                let _commands = open_session(&sessions, "s");
+                let ended = sessions.fetches.wait("s", "t");
+                let token = tokio_util::sync::CancellationToken::new();
+                let waiting = files::settle(&sessions, "s", "t", ended, token);
+                match close_all {
+                    true => sessions.close_all(),
+                    false => sessions.remove("s", None),
+                }
+                let error = waiting.await.unwrap_err();
+                assert!(error.to_string().contains("ended"), "{error}");
+            }
+        });
+    }
+
+    #[test]
+    fn cancelling_the_transfer_tells_the_session_and_waits_for_its_end() {
+        tauri::async_runtime::block_on(async {
+            let sessions = DesktopSessions::default();
+            let mut commands = open_session(&sessions, "s");
+            let ended = sessions.fetches.wait("s", "t");
+            let token = tokio_util::sync::CancellationToken::new();
+            token.cancel();
+            let waiting = files::settle(&sessions, "s", "t", ended, token);
+            let ending = async {
+                let command = commands.recv().await.unwrap();
+                let Command::CancelTransfer { transfer_id } = command else {
+                    panic!("expected a cancel");
+                };
+                assert_eq!(transfer_id, "t");
+                sessions.fetches.ended("t", Some("Cancelled".into()));
+            };
+            let (result, ()) = tokio::join!(waiting, ending);
+            assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        });
+    }
+
+    #[test]
+    fn the_sink_hands_the_end_to_the_waiter_and_records_the_list() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = Cache::in_dir(root.path());
+        let fetches = Arc::new(Fetches::default());
+        let sink = ChannelSink {
+            app: Recorder::default(),
+            session_id: "s".into(),
+            fetches: Arc::clone(&fetches),
+            cache: Some(cache),
+            frames: Channel::new(|_| Ok(())),
+            events: Channel::new(|_| Ok(())),
+        };
+        let mut ended = fetches.wait("s", "t");
+        sink.event(ServerEvent::TransferEnded {
+            transfer_id: "t".into(),
+            error: Some("boom".into()),
+        });
+        assert_eq!(ended.try_recv().unwrap(), Some("boom".into()));
+        sink.event(ServerEvent::RemoteFiles {
+            list_id: 2,
+            files: Vec::new(),
+        });
+        assert!(fetches.list("s", 2).is_some());
+        assert!(fetches.list("s", 1).is_none());
     }
 
     #[test]

@@ -91,6 +91,7 @@
     "db-design-changed": "这些更改与预览不再一致。请重新检查。",
     "db-design-blocked": "这些更改已被阻止。请查看预览中的说明。",
     "desktop-sign-in-refused": "远程桌面拒绝了登录：{{reason}}",
+    "desktop-not-enough-space": "空间不足：需要 {{needed}}，可用 {{free}}",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

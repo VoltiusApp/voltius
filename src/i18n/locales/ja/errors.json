@@ -91,6 +91,7 @@
     "db-design-changed": "変更内容がプレビューと一致しなくなりました。もう一度確認してください。",
     "db-design-blocked": "これらの変更はブロックされています。プレビューの注記を確認してください。",
     "desktop-sign-in-refused": "リモートデスクトップがサインインを拒否しました: {{reason}}",
+    "desktop-not-enough-space": "空き容量が不足しています：{{needed}} 必要、空き {{free}}",
     "pair": {
       "ended": {
         "accountDevice": "もう一方のデバイスは Voltius アカウントにサインインしています。こちらでも同じアカウントでサインインしてください。",

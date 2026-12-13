@@ -5,7 +5,7 @@ use ironrdp_cliprdr::pdu::{
     FileDescriptor,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -90,11 +90,10 @@ struct Part {
 
 impl Part {
     fn write(&mut self, position: u64, data: &[u8]) -> io::Result<()> {
-        let file = match self.file.take() {
-            Some(file) => file,
-            None => File::create(&self.temp)?,
-        };
-        let file = self.file.insert(file);
+        let file = self
+            .file
+            .as_mut()
+            .ok_or_else(|| io::Error::other("the file was already finished"))?;
         file.seek(SeekFrom::Start(position))?;
         file.write_all(data)?;
         self.written += data.len() as u64;
@@ -102,13 +101,11 @@ impl Part {
     }
 
     fn finish(&mut self) -> io::Result<()> {
-        match self.file.take() {
-            Some(file) => {
-                drop(file);
-                fs::rename(&self.temp, &self.path)?;
-            }
-            None => drop(File::create(&self.path)?),
+        drop(self.file.take());
+        if fs::symlink_metadata(&self.path).is_ok() {
+            self.path = renumbered(&self.path);
         }
+        fs::rename(&self.temp, &self.path)?;
         self.done = true;
         Ok(())
     }
@@ -122,6 +119,9 @@ pub(crate) struct Fetch {
     asked: HashMap<u32, (usize, Ask)>,
     transferred: u64,
     total: u64,
+    made_dirs: Vec<PathBuf>,
+    made_files: Vec<PathBuf>,
+    built: bool,
 }
 
 impl Fetch {
@@ -131,7 +131,18 @@ impl Fetch {
         indices: &[u32],
         dest: &Path,
     ) -> Result<Self, DesktopError> {
-        let mut parts = Vec::new();
+        let mut fetch = Self {
+            transfer_id,
+            parts: Vec::new(),
+            cursor: 0,
+            retry: VecDeque::new(),
+            asked: HashMap::new(),
+            transferred: 0,
+            total: 0,
+            made_dirs: Vec::new(),
+            made_files: Vec::new(),
+            built: false,
+        };
         let mut dirs: HashMap<&str, PathBuf> = HashMap::new();
         let mut claimed = HashSet::new();
         for file in selected(list, indices)? {
@@ -144,15 +155,20 @@ impl Fetch {
                     .filter(|part| !part.is_empty())
                     .fold(dest.to_path_buf(), |path, part| path.join(part)),
             };
-            fs::create_dir_all(&base).map_err(saving)?;
-            let path = unclaimed(&base, name, &mut claimed);
+            fetch.make_dirs(&base)?;
             if file.is_dir {
-                fs::create_dir(&path).map_err(saving)?;
+                let (path, ()) =
+                    claim(&base, name, &mut claimed, false, create_dir).map_err(saving)?;
+                fetch.made_dirs.push(path.clone());
                 dirs.insert(remote, path);
             } else if file.size == Some(0) {
-                File::create(&path).map_err(saving)?;
+                let (path, _) =
+                    claim(&base, name, &mut claimed, false, create_new).map_err(saving)?;
+                fetch.made_files.push(path);
             } else {
-                parts.push(Part {
+                let (path, handle) =
+                    claim(&base, name, &mut claimed, true, create_new).map_err(saving)?;
+                fetch.parts.push(Part {
                     index: file.index,
                     temp: temp_of(&path),
                     path,
@@ -160,21 +176,24 @@ impl Fetch {
                     sizing: false,
                     requested: 0,
                     written: 0,
-                    file: None,
+                    file: Some(handle),
                     done: false,
                 });
             }
         }
-        let total = parts.iter().filter_map(|part| part.size).sum();
-        Ok(Self {
-            transfer_id,
-            parts,
-            cursor: 0,
-            retry: VecDeque::new(),
-            asked: HashMap::new(),
-            transferred: 0,
-            total,
-        })
+        fetch.total = fetch.parts.iter().filter_map(|part| part.size).sum();
+        fetch.built = true;
+        Ok(fetch)
+    }
+
+    fn make_dirs(&mut self, base: &Path) -> Result<(), DesktopError> {
+        let missing: Vec<PathBuf> = base
+            .ancestors()
+            .take_while(|dir| !dir.exists())
+            .map(Path::to_path_buf)
+            .collect();
+        self.made_dirs.extend(missing.into_iter().rev());
+        fs::create_dir_all(base).map_err(saving)
     }
 
     pub(crate) fn owns(&self, stream_id: u32) -> bool {
@@ -289,14 +308,25 @@ impl Fetch {
 
 impl Drop for Fetch {
     fn drop(&mut self) {
+        if self.built && self.finished() {
+            return;
+        }
         for part in self.parts.iter_mut().filter(|part| !part.done) {
             drop(part.file.take());
             let _ = fs::remove_file(&part.temp);
         }
+        for file in &self.made_files {
+            if fs::metadata(file).is_ok_and(|meta| meta.len() == 0) {
+                let _ = fs::remove_file(file);
+            }
+        }
+        for dir in self.made_dirs.iter().rev() {
+            let _ = fs::remove_dir(dir);
+        }
     }
 }
 
-fn selected<'a>(
+pub fn selected<'a>(
     list: &'a [RemoteFile],
     indices: &[u32],
 ) -> Result<Vec<&'a RemoteFile>, DesktopError> {
@@ -314,29 +344,65 @@ fn covers(pick: &RemoteFile, file: &RemoteFile) -> bool {
     pick.index == file.index || (pick.is_dir && rest.is_some_and(|rest| rest.starts_with('/')))
 }
 
-fn unclaimed(dir: &Path, name: &str, claimed: &mut HashSet<String>) -> PathBuf {
+fn create_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir(path)
+}
+
+fn create_new(path: &Path) -> io::Result<File> {
+    OpenOptions::new().write(true).create_new(true).open(path)
+}
+
+// `create` is the atomic claim: AlreadyExists means another fetch got the name first.
+fn claim<T>(
+    dir: &Path,
+    name: &str,
+    claimed: &mut HashSet<String>,
+    as_temp: bool,
+    create: impl Fn(&Path) -> io::Result<T>,
+) -> io::Result<(PathBuf, T)> {
+    let mut n = 1;
+    loop {
+        let candidate = numbered(dir, name, n);
+        n += 1;
+        let temp = temp_of(&candidate);
+        let taken = claimed.contains(&key(&candidate)) || claimed.contains(&key(&temp));
+        if taken || !vacant(&candidate) {
+            continue;
+        }
+        match create(if as_temp { &temp } else { &candidate }) {
+            Ok(made) => {
+                claimed.insert(key(&temp));
+                claimed.insert(key(&candidate));
+                return Ok((candidate, made));
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn numbered(dir: &Path, name: &str, n: u32) -> PathBuf {
     let (stem, ext) = match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
         _ => (name, String::new()),
     };
-    let mut n = 1u32;
-    loop {
-        let candidate = match n {
-            1 => dir.join(name),
-            _ => dir.join(format!("{stem} ({n}){ext}")),
-        };
-        let temp = temp_of(&candidate);
-        if free(&candidate, claimed) && free(&temp, claimed) {
-            claimed.insert(key(&temp));
-            claimed.insert(key(&candidate));
-            return candidate;
-        }
-        n += 1;
+    match n {
+        1 => dir.join(name),
+        _ => dir.join(format!("{stem} ({n}){ext}")),
     }
 }
 
-fn free(path: &Path, claimed: &HashSet<String>) -> bool {
-    !claimed.contains(&key(path)) && fs::symlink_metadata(path).is_err()
+fn renumbered(path: &Path) -> PathBuf {
+    let dir = path.parent().unwrap_or(Path::new(""));
+    let name = file_name(path);
+    (2..)
+        .map(|n| numbered(dir, &name, n))
+        .find(|candidate| vacant(candidate))
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+fn vacant(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err() && fs::symlink_metadata(temp_of(path)).is_err()
 }
 
 // Case-folded so names differing only in case never share a file on Windows or macOS.
@@ -533,6 +599,69 @@ mod tests {
         assert_eq!(read(root, "keep (2).txt"), b"3");
         assert_eq!(read(root, "a"), b"4");
         assert_eq!(read(&root.join("a (2)"), "in.txt"), b"6");
+    }
+
+    #[test]
+    fn two_fetches_into_the_same_folder_never_share_a_file() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [entry(0, "x.txt", Some(1))];
+        let mut first = Fetch::new("a".into(), &list, &[0], dest.path()).unwrap();
+        let mut second = Fetch::new("b".into(), &list, &[0], dest.path()).unwrap();
+        run(&mut first, &HashMap::from([(0, b"1".to_vec())]), usize::MAX);
+        run(
+            &mut second,
+            &HashMap::from([(0, b"2".to_vec())]),
+            usize::MAX,
+        );
+        assert_eq!(read(dest.path(), "x.txt"), b"1");
+        assert_eq!(read(dest.path(), "x (2).txt"), b"2");
+    }
+
+    #[test]
+    fn a_file_that_appears_before_the_rename_is_not_overwritten() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [entry(0, "x.txt", Some(1))];
+        let mut fetch = Fetch::new("a".into(), &list, &[0], dest.path()).unwrap();
+        fs::write(dest.path().join("x.txt"), b"mine").unwrap();
+        run(&mut fetch, &HashMap::from([(0, b"1".to_vec())]), usize::MAX);
+        assert_eq!(read(dest.path(), "x.txt"), b"mine");
+        assert_eq!(read(dest.path(), "x (2).txt"), b"1");
+        assert_eq!(names(dest.path()), ["x (2).txt", "x.txt"]);
+    }
+
+    #[test]
+    fn an_abandoned_fetch_removes_the_folders_and_empty_files_it_created() {
+        let dest = tempfile::tempdir().unwrap();
+        fs::create_dir(dest.path().join("old")).unwrap();
+        let list = [
+            folder(0, "d"),
+            folder(1, "d/s"),
+            entry(2, "d/s/a.txt", Some(5)),
+            entry(3, "d/empty.txt", Some(0)),
+            entry(4, "d/s/b.txt", Some(5)),
+        ];
+        let fetch = Fetch::new("t".into(), &list, &[0], dest.path()).unwrap();
+        assert_eq!(names(&dest.path().join("d")), ["empty.txt", "s"]);
+        drop(fetch);
+        assert_eq!(names(dest.path()), ["old"]);
+    }
+
+    #[test]
+    fn an_abandoned_fetch_keeps_a_folder_that_holds_a_finished_file() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [
+            folder(0, "d"),
+            entry(1, "d/a.txt", Some(1)),
+            entry(2, "d/b.txt", Some(5)),
+        ];
+        let mut fetch = Fetch::new("t".into(), &list, &[0], dest.path()).unwrap();
+        let window = fetch.next_requests();
+        let contents = HashMap::from([(1, b"a".to_vec()), (2, b"bbbbb".to_vec())]);
+        let first = window.iter().find(|r| r.index == 1).unwrap();
+        let response = serve(first, &contents, usize::MAX);
+        fetch.on_response(&response).unwrap();
+        drop(fetch);
+        assert_eq!(names(&dest.path().join("d")), ["a.txt"]);
     }
 
     #[test]

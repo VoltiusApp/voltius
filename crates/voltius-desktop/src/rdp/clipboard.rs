@@ -219,6 +219,19 @@ impl Clipboard {
         self.pump(stage, &mut emit, out)
     }
 
+    pub(super) fn tick(
+        &mut self,
+        stage: &mut ActiveStage,
+        emit: impl FnMut(ServerEvent),
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
+        if let Some(cliprdr) = stage.get_svc_processor_mut::<CliprdrClient>() {
+            let messages = cliprdr.drive_timeouts().map_err(protocol)?;
+            send(stage, messages, out)?;
+        }
+        self.drain(stage, emit, out)
+    }
+
     fn handle(&mut self, event: Event, mut emit: impl FnMut(ServerEvent)) -> Option<Event> {
         match event {
             Event::Remote(event) => emit(event),
