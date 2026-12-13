@@ -254,7 +254,7 @@ fn directive(line: &str) -> Option<(String, String)> {
 fn args(value: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = value.trim();
-    while !rest.is_empty() {
+    while !rest.is_empty() && !rest.starts_with('#') {
         if let Some(stripped) = rest.strip_prefix('"') {
             let end = stripped.find('"').unwrap_or(stripped.len());
             out.push(stripped[..end].to_string());
@@ -457,6 +457,33 @@ mod tests {
             }
         );
         assert_eq!(files.keys["~/.ssh/id_b"], KeyFiles::default());
+    }
+
+    #[test]
+    fn include_ignores_comments_and_preserves_literal_hashes() {
+        let home = tempfile::tempdir().unwrap();
+        write(
+            home.path(),
+            ".ssh/config",
+            "Include conf.d/* \"#local config\" conf#work # ignored\n",
+        );
+        write(home.path(), ".ssh/conf.d/a", "Host a\n");
+        write(home.path(), ".ssh/#local config", "Host b\n");
+        write(home.path(), ".ssh/conf#work", "Host c\n");
+        write(home.path(), ".ssh/ignored", "Host unwanted\n");
+        let files = read_openssh(home.path(), None, PrivateKeys::Read);
+        assert_eq!(
+            files.includes.keys().cloned().collect::<Vec<_>>(),
+            paths(&["#local config", "conf#work", "conf.d/*"])
+        );
+        for (pattern, text) in [
+            ("conf.d/*", "Host a\n"),
+            ("#local config", "Host b\n"),
+            ("conf#work", "Host c\n"),
+        ] {
+            assert_eq!(files.includes[pattern].len(), 1);
+            assert_eq!(files.includes[pattern][0].text.as_deref(), Some(text));
+        }
     }
 
     #[test]

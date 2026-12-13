@@ -44,7 +44,14 @@ const WILDCARD = /[*?!]/;
 const isSet = (v: string | undefined): v is string => !!v && v.toLowerCase() !== "none";
 
 // Tokenises like `args` in src-tauri/src/commands/openssh.rs, which resolves the same Include patterns.
-const splitArgs = (v: string) => [...v.matchAll(/"([^"]*)"?|(\S+)/g)].map((m) => m[1] ?? m[2]);
+function splitArgs(v: string): string[] {
+  const args: string[] = [];
+  for (const m of v.matchAll(/"([^"]*)"?|(\S+)/g)) {
+    if (m[2]?.startsWith("#")) break;
+    args.push(m[1] ?? m[2]);
+  }
+  return args;
+}
 
 function parseLine(raw: string): { key: string; value: string } | null {
   const line = raw.trim();
@@ -106,7 +113,7 @@ export function parseSshConfig(text: string, include?: IncludeResolver): ParsedS
         const fresh = [...new Set(names)].filter((n) => !declared.has(n));
         fresh.forEach((n) => declared.add(n));
         if (fresh.length > 0) groups.push(fresh);
-        if (names.length === 0 && line.value !== "*") skip({ kind: "pattern", text: `Host ${line.value}` });
+        if (names.length === 0 && !(patterns.length === 1 && patterns[0] === "*")) skip({ kind: "pattern", text: `Host ${line.value}` });
       } else if (line.key === "match") {
         block = { patterns: [], match: true };
         skip({ kind: "match", text: `Match ${line.value}` });
