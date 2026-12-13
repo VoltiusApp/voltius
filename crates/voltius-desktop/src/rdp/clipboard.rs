@@ -1201,7 +1201,10 @@ mod tests {
         clipboard.on_lock(7, |e| events.push(e));
         let dropped = transfer_ended("a".into(), Some(OFFER_REPLACED.to_owned()));
         assert_eq!(events.last(), Some(&dropped));
-        assert_eq!(read_of(clipboard.contents(&locked(range(1, 0, 0, 9), 7))).wanted, 3);
+        assert_eq!(
+            read_of(clipboard.contents(&locked(range(1, 0, 0, 9), 7))).wanted,
+            3
+        );
     }
 
     #[test]
