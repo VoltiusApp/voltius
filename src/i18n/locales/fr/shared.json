@@ -379,6 +379,41 @@
       "syncPaused": "La synchronisation est en pause. Reprends-la pour restaurer tout le coffre.",
       "expired": "Cette version a expiré.",
       "undo": "Annuler"
+    },
+    "recentlyDeleted": {
+      "title": "Supprimés récemment",
+      "subtitle": "Conservés sur cet appareil · 30 derniers jours",
+      "count_one": "{{count}} élément",
+      "count_many": "{{count}} éléments",
+      "count_other": "{{count}} éléments",
+      "filter": "Filtrer…",
+      "filterLabel": "Filtrer les éléments supprimés",
+      "empty": "Rien n'a été supprimé ces 30 derniers jours",
+      "emptySub": "Les hôtes, clés, identités, snippets et tunnels que vous supprimez apparaissent ici.",
+      "noMatch": "Aucun résultat pour « {{query}} »",
+      "footer": "Supprimé sur un autre appareil, ou besoin d'annuler une modification ? L'historique du coffre conserve 30 jours de versions.",
+      "openHistory": "Ouvrir l'historique du coffre",
+      "recoverWith": "Récupérer avec {{what}}",
+      "recoverWithCount_one": "Récupérer avec {{count}} élément",
+      "recoverWithCount_many": "Récupérer avec {{count}} éléments",
+      "recoverWithCount_other": "Récupérer avec {{count}} éléments",
+      "what": {
+        "connection": "l'hôte de rebond",
+        "identity": "l'identité",
+        "key": "la clé",
+        "folder": "le dossier",
+        "snippetFolder": "le dossier"
+      },
+      "alsoBringsBack": "Récupère aussi {{items}}",
+      "missingSecret": "La clé privée n'est plus sur cet appareil",
+      "erase": "Supprimer définitivement",
+      "eraseTitle": "Supprimer « {{name}} » définitivement ?",
+      "eraseBody": "Ses mots de passe et clés enregistrés sont effacés de cet appareil puis, à la prochaine synchronisation, de vos autres appareils. Action irréversible.",
+      "erased": "{{name}} supprimé définitivement",
+      "eraseFailed": "Impossible de supprimer {{name}} : {{error}}",
+      "loadFailed": "Impossible de lire les éléments supprimés : {{error}}",
+      "settingsSub": "Récupère hôtes, clés et snippets supprimés ces 30 derniers jours",
+      "restoreHeading": "Restauration"
     }
   }
 }

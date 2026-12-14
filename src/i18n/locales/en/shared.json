@@ -367,6 +367,39 @@
       "syncPaused": "Sync is paused. Resume sync to restore the whole vault.",
       "expired": "This version has expired.",
       "undo": "Undo"
+    },
+    "recentlyDeleted": {
+      "title": "Recently deleted",
+      "subtitle": "Kept on this device · last 30 days",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items",
+      "filter": "Filter…",
+      "filterLabel": "Filter deleted items",
+      "empty": "Nothing deleted in the last 30 days",
+      "emptySub": "Hosts, keys, identities, snippets and tunnels you delete show up here.",
+      "noMatch": "Nothing matches “{{query}}”",
+      "footer": "Deleted on another device, or need an edit back? Vault history keeps 30 days of versions.",
+      "openHistory": "Open vault history",
+      "recoverWith": "Recover with {{what}}",
+      "recoverWithCount_one": "Recover with {{count}} item",
+      "recoverWithCount_other": "Recover with {{count}} items",
+      "what": {
+        "connection": "jump host",
+        "identity": "identity",
+        "key": "key",
+        "folder": "folder",
+        "snippetFolder": "folder"
+      },
+      "alsoBringsBack": "Also brings back {{items}}",
+      "missingSecret": "The private key is no longer on this device",
+      "erase": "Delete permanently",
+      "eraseTitle": "Delete “{{name}}” permanently?",
+      "eraseBody": "Its saved passwords and keys are erased on this device and, at the next sync, on your other devices. This can't be undone.",
+      "erased": "{{name}} deleted permanently",
+      "eraseFailed": "Couldn't delete {{name}}: {{error}}",
+      "loadFailed": "Couldn't read deleted items: {{error}}",
+      "settingsSub": "Bring back hosts, keys and snippets deleted in the last 30 days",
+      "restoreHeading": "Restore"
     }
   }
 }

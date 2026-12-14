@@ -144,7 +144,8 @@
       "terminalOutputCopied": "Terminalausgabe kopiert",
       "databaseTool": "Datenbank: {{tool}}",
       "vaultHistory": "Tresorverlauf",
-      "vaultHistoryNeedsCloud": "Der Tresorverlauf erfordert ein Voltius-Cloud-Konto"
+      "vaultHistoryNeedsCloud": "Der Tresorverlauf erfordert ein Voltius-Cloud-Konto",
+      "recentlyDeleted": "Zuletzt gelöscht"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",

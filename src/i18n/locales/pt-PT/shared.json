@@ -379,6 +379,41 @@
       "syncPaused": "A sincronização está em pausa. Retome a sincronização para restaurar todo o cofre.",
       "expired": "Esta versão expirou.",
       "undo": "Desfazer"
+    },
+    "recentlyDeleted": {
+      "title": "Eliminados recentemente",
+      "subtitle": "Guardados neste dispositivo · últimos 30 dias",
+      "count_one": "{{count}} item",
+      "count_many": "{{count}} itens",
+      "count_other": "{{count}} itens",
+      "filter": "Filtrar…",
+      "filterLabel": "Filtrar itens eliminados",
+      "empty": "Nada foi eliminado nos últimos 30 dias",
+      "emptySub": "Os anfitriões, chaves, identidades, snippets e túneis que eliminar aparecem aqui.",
+      "noMatch": "Nada corresponde a “{{query}}”",
+      "footer": "Eliminado noutro dispositivo ou precisa de desfazer uma edição? O histórico do cofre guarda 30 dias de versões.",
+      "openHistory": "Abrir histórico do cofre",
+      "recoverWith": "Recuperar com {{what}}",
+      "recoverWithCount_one": "Recuperar com {{count}} item",
+      "recoverWithCount_many": "Recuperar com {{count}} itens",
+      "recoverWithCount_other": "Recuperar com {{count}} itens",
+      "what": {
+        "connection": "o anfitrião de salto",
+        "identity": "a identidade",
+        "key": "a chave",
+        "folder": "a pasta",
+        "snippetFolder": "a pasta"
+      },
+      "alsoBringsBack": "Também recupera {{items}}",
+      "missingSecret": "A chave privada já não está neste dispositivo",
+      "erase": "Eliminar permanentemente",
+      "eraseTitle": "Eliminar “{{name}}” permanentemente?",
+      "eraseBody": "As palavras-passe e chaves guardadas são apagadas deste dispositivo e, na próxima sincronização, dos seus outros dispositivos. Não é possível anular.",
+      "erased": "{{name}} eliminado permanentemente",
+      "eraseFailed": "Não foi possível eliminar {{name}}: {{error}}",
+      "loadFailed": "Não foi possível ler os itens eliminados: {{error}}",
+      "settingsSub": "Recupere anfitriões, chaves e snippets eliminados nos últimos 30 dias",
+      "restoreHeading": "Restaurar"
     }
   }
 }

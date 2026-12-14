@@ -355,6 +355,37 @@
       "syncPaused": "同步已暫停。請恢復同步以復原整個保險庫。",
       "expired": "此版本已過期。",
       "undo": "復原"
+    },
+    "recentlyDeleted": {
+      "title": "最近刪除",
+      "subtitle": "保存在此裝置上 · 最近 30 天",
+      "count_other": "{{count}} 項",
+      "filter": "篩選…",
+      "filterLabel": "篩選已刪除的項目",
+      "empty": "最近 30 天內沒有刪除任何內容",
+      "emptySub": "你刪除的主機、金鑰、身分、程式碼片段和通道會顯示在這裡。",
+      "noMatch": "沒有與「{{query}}」相符的項目",
+      "footer": "在其他裝置上刪除的，或想撤回某次編輯？保險庫歷史保留 30 天的版本。",
+      "openHistory": "開啟保險庫歷史",
+      "recoverWith": "連同{{what}}一起復原",
+      "recoverWithCount_other": "連同 {{count}} 項一起復原",
+      "what": {
+        "connection": "跳板主機",
+        "identity": "身分",
+        "key": "金鑰",
+        "folder": "資料夾",
+        "snippetFolder": "資料夾"
+      },
+      "alsoBringsBack": "同時復原 {{items}}",
+      "missingSecret": "此裝置上已沒有該私密金鑰",
+      "erase": "永久刪除",
+      "eraseTitle": "永久刪除「{{name}}」？",
+      "eraseBody": "已儲存的密碼和金鑰會從此裝置上清除，並在下次同步時從你的其他裝置上清除。此動作無法復原。",
+      "erased": "已永久刪除 {{name}}",
+      "eraseFailed": "無法刪除 {{name}}：{{error}}",
+      "loadFailed": "無法讀取已刪除的項目：{{error}}",
+      "settingsSub": "找回最近 30 天內刪除的主機、金鑰和程式碼片段",
+      "restoreHeading": "復原"
     }
   }
 }

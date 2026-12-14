@@ -144,7 +144,8 @@
       "terminalOutputCopied": "Terminal çıktısı kopyalandı",
       "databaseTool": "Veritabanı: {{tool}}",
       "vaultHistory": "Kasa Geçmişi",
-      "vaultHistoryNeedsCloud": "Kasa geçmişi için bir Voltius Cloud hesabı gerekir"
+      "vaultHistoryNeedsCloud": "Kasa geçmişi için bir Voltius Cloud hesabı gerekir",
+      "recentlyDeleted": "Son silinenler"
     },
     "dialogLabel": "Komut paleti",
     "resultCount_one": "{{count}} sonuç",

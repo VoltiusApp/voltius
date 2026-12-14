@@ -367,6 +367,39 @@
       "syncPaused": "Eşitleme duraklatıldı. Tüm kasayı geri yüklemek için eşitlemeyi sürdürün.",
       "expired": "Bu sürümün süresi doldu.",
       "undo": "Geri al"
+    },
+    "recentlyDeleted": {
+      "title": "Son silinenler",
+      "subtitle": "Bu cihazda saklanır · son 30 gün",
+      "count_one": "{{count}} öğe",
+      "count_other": "{{count}} öğe",
+      "filter": "Filtrele…",
+      "filterLabel": "Silinen öğeleri filtrele",
+      "empty": "Son 30 günde hiçbir şey silinmedi",
+      "emptySub": "Sildiğiniz sunucular, anahtarlar, kimlikler, snippet'ler ve tüneller burada görünür.",
+      "noMatch": "“{{query}}” ile eşleşen yok",
+      "footer": "Başka bir cihazda mı silindi, yoksa bir düzenlemeyi mi geri almak istiyorsunuz? Kasa geçmişi 30 günlük sürüm tutar.",
+      "openHistory": "Kasa geçmişini aç",
+      "recoverWith": "{{what}} ile geri getir",
+      "recoverWithCount_one": "{{count}} öğeyle geri getir",
+      "recoverWithCount_other": "{{count}} öğeyle geri getir",
+      "what": {
+        "connection": "Atlama sunucusu",
+        "identity": "Kimlik",
+        "key": "Anahtar",
+        "folder": "Klasör",
+        "snippetFolder": "Klasör"
+      },
+      "alsoBringsBack": "Şunları da geri getirir: {{items}}",
+      "missingSecret": "Özel anahtar artık bu cihazda değil",
+      "erase": "Kalıcı olarak sil",
+      "eraseTitle": "“{{name}}” kalıcı olarak silinsin mi?",
+      "eraseBody": "Kayıtlı parolaları ve anahtarları bu cihazdan, bir sonraki eşitlemede de diğer cihazlarınızdan silinir. Bu işlem geri alınamaz.",
+      "erased": "{{name}} kalıcı olarak silindi",
+      "eraseFailed": "{{name}} silinemedi: {{error}}",
+      "loadFailed": "Silinen öğeler okunamadı: {{error}}",
+      "settingsSub": "Son 30 günde silinen sunucuları, anahtarları ve snippet'leri geri getirin",
+      "restoreHeading": "Geri yükleme"
     }
   }
 }

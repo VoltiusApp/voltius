@@ -361,6 +361,37 @@
       "syncPaused": "同期が一時停止しています。ボールト全体を復元するには同期を再開してください。",
       "expired": "このバージョンは有効期限が切れています。",
       "undo": "元に戻す"
+    },
+    "recentlyDeleted": {
+      "title": "最近削除した項目",
+      "subtitle": "このデバイスに保存 · 過去 30 日間",
+      "count_other": "{{count}} 件",
+      "filter": "絞り込み…",
+      "filterLabel": "削除した項目を絞り込む",
+      "empty": "過去 30 日間に削除した項目はありません",
+      "emptySub": "削除したホスト、鍵、ID、スニペット、トンネルがここに表示されます。",
+      "noMatch": "「{{query}}」に一致する項目はありません",
+      "footer": "別のデバイスで削除した項目や、編集を元に戻したい場合は、ボールト履歴で 30 日分のバージョンを確認できます。",
+      "openHistory": "ボールト履歴を開く",
+      "recoverWith": "{{what}}ごと復元",
+      "recoverWithCount_other": "{{count}} 件ごと復元",
+      "what": {
+        "connection": "踏み台ホスト",
+        "identity": "ID",
+        "key": "鍵",
+        "folder": "フォルダー",
+        "snippetFolder": "フォルダー"
+      },
+      "alsoBringsBack": "{{items}} も復元します",
+      "missingSecret": "秘密鍵がこのデバイスにありません",
+      "erase": "完全に削除",
+      "eraseTitle": "「{{name}}」を完全に削除しますか？",
+      "eraseBody": "保存したパスワードと鍵はこのデバイスから消去され、次回の同期でほかのデバイスからも消去されます。元に戻せません。",
+      "erased": "{{name}} を完全に削除しました",
+      "eraseFailed": "{{name}} を削除できませんでした: {{error}}",
+      "loadFailed": "削除した項目を読み込めませんでした: {{error}}",
+      "settingsSub": "過去 30 日間に削除したホスト、鍵、スニペットを元に戻します",
+      "restoreHeading": "復元"
     }
   }
 }
