@@ -4,7 +4,8 @@
       "localMachine": "本地计算机",
       "remoteFallback": "远程",
       "itemsCount_one": "{{count}} 个项目",
-      "itemsCount_other": "{{count}} 个项目"
+      "itemsCount_other": "{{count}} 个项目",
+      "foldersLeftOut": "此设备无法发送文件夹，已跳过"
     },
     "acceleratedBadge": {
       "title": "Tar 加速",

@@ -4,7 +4,8 @@
       "localMachine": "ローカルマシン",
       "remoteFallback": "リモート",
       "itemsCount_one": "{{count}} 件",
-      "itemsCount_other": "{{count}} 件"
+      "itemsCount_other": "{{count}} 件",
+      "foldersLeftOut": "このデバイスからはフォルダーを送信できないため、除外しました"
     },
     "acceleratedBadge": {
       "title": "Tar アクセラレーション",

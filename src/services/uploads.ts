@@ -87,7 +87,10 @@ export function clearStaged(tid: string): Promise<void> {
 export interface StagedPick { paths: string[]; release: () => Promise<void> }
 
 export async function stagePickedFiles(): Promise<StagedPick> {
-  const files = await uploadPick();
+  return stageContentFiles(await uploadPick());
+}
+
+export async function stageContentFiles(files: ContentFile[]): Promise<StagedPick> {
   const tids = files.map(() => crypto.randomUUID());
   const release = async () => {
     await Promise.all(tids.map(clearStaged));

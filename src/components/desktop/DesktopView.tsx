@@ -5,7 +5,7 @@ import {
   type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
-import { useHardwareKeyboard } from "@/utils/platform";
+import { useHardwareKeyboard, usePlatform } from "@/utils/platform";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
@@ -14,7 +14,7 @@ import { DesktopDropOverlay } from "./DesktopDropOverlay";
 import { FilesTray } from "./FilesTray";
 import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
-import { sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
+import { desktopDropSource, sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
 import { useSoftKeyboard } from "./useSoftKeyboard";
@@ -75,6 +75,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const [warningDismissed, setWarningDismissed] = useState(desk.warningDismissed);
   const pageVisible = usePageVisible(doc);
   const hwKeyboard = useHardwareKeyboard();
+  const platform = usePlatform();
   const shown = visible && pageVisible;
   const batcher = useDesktopInput(canvasRef, keyboardRef, desk);
   useDesktopTouch(canvasRef, areaRef, keyboardRef, desk, batcher, scale === "fit", state.width, state.height);
@@ -124,7 +125,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const copied = state.remoteFiles;
   const fileRows = useMemo(() => (copied ? topLevel(copied.files) : []), [copied]);
   const dpr = windowOf(doc).devicePixelRatio || 1;
-  const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible && !compact, filesReason);
+  const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible ? desktopDropSource(platform, compact) : null, filesReason);
 
   return (
     <div ref={rootRef} className="absolute inset-0 flex flex-col bg-(--t-bg-terminal)">

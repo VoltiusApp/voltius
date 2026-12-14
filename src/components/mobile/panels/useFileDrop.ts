@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@/lib/invoke";
 import { logFailure } from "@/lib/logger";
-import { fromWebviewFiles, type ContentFile } from "@/services/uploads";
+import type { ContentFile } from "@/services/uploads";
+import { droppedFiles, listenFileDrag } from "@/components/shared/webviewFileDrop";
 import type { SftpPaneId } from "./sftpSelectionCore";
 
 export const FILE_DRAG_EVENT = "voltius:file-drag";
@@ -24,8 +25,6 @@ function paneAt(x: number, y: number): SftpPaneId | null {
   const id = document.elementFromPoint(x, y)?.closest("[data-sftp-pane]")?.getAttribute("data-sftp-pane");
   return id === "a" || id === "b" ? id : null;
 }
-
-const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
 
 export function useFileDrop(
   source: DropSource | null,
@@ -52,10 +51,6 @@ export function useFileDrop(
     };
 
     const stops: Array<() => void> = [];
-    const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => {
-      window.addEventListener(type, fn);
-      stops.push(() => window.removeEventListener(type, fn));
-    };
     if (native) {
       const onDrag = (e: Event) => {
         const d = (e as CustomEvent<FileDragDetail>).detail;
@@ -67,19 +62,14 @@ export function useFileDrop(
       const unlisten = listen<FilesDropped>(FILES_DROPPED_EVENT, ({ payload }) => deliver(payload.x, payload.y, payload.files));
       stops.push(() => void unlisten.then((fn) => fn()));
     } else {
-      on("dragover", (e) => {
-        if (!carriesFiles(e)) return;
-        e.preventDefault();
-        over(e.clientX, e.clientY);
-      });
-      on("dragleave", (e) => {
-        if (!e.relatedTarget) setHover(null);
-      });
-      on("drop", (e) => {
-        if (!carriesFiles(e)) return;
-        e.preventDefault();
-        deliver(e.clientX, e.clientY, mine() ? fromWebviewFiles(e.dataTransfer?.files ?? []) : []);
-      });
+      stops.push(listenFileDrag(window, {
+        over: (x, y) => {
+          over(x, y);
+          return true;
+        },
+        leave: () => setHover(null),
+        drop: (x, y, data) => deliver(x, y, mine() ? droppedFiles(data) : []),
+      }));
     }
     return () => {
       targets.splice(targets.indexOf(me), 1);

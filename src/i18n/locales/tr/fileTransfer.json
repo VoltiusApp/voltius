@@ -4,7 +4,8 @@
       "localMachine": "Yerel bilgisayar",
       "remoteFallback": "uzak",
       "itemsCount_one": "{{count}} öğe",
-      "itemsCount_other": "{{count}} öğe"
+      "itemsCount_other": "{{count}} öğe",
+      "foldersLeftOut": "Bu cihazdan klasör gönderilemez, bu yüzden atlandı"
     },
     "acceleratedBadge": {
       "title": "Tar hızlandırma",

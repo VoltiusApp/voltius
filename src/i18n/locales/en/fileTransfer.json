@@ -4,7 +4,8 @@
       "localMachine": "Local Machine",
       "remoteFallback": "remote",
       "itemsCount_one": "{{count}} item",
-      "itemsCount_other": "{{count}} items"
+      "itemsCount_other": "{{count}} items",
+      "foldersLeftOut": "Folders can't be sent from this device, so they were left out"
     },
     "acceleratedBadge": {
       "title": "Tar acceleration",
