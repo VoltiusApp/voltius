@@ -142,7 +142,9 @@
       "copyTerminalOutput": "ターミナルの出力をコピー",
       "saveTerminalOutput": "ターミナルの出力を保存…",
       "terminalOutputCopied": "ターミナルの出力をコピーしました",
-      "databaseTool": "データベース: {{tool}}"
+      "databaseTool": "データベース: {{tool}}",
+      "vaultHistory": "ボールト履歴",
+      "vaultHistoryNeedsCloud": "ボールト履歴には Voltius Cloud アカウントが必要です"
     },
     "dialogLabel": "コマンドパレット",
     "resultCount_one": "{{count}} 件の結果",

@@ -4,10 +4,18 @@ import { lazyT } from "@/i18n";
 
 /** Checked before a palette run: `proceed: false` only reports, `proceed: true` asks for a second Enter. */
 export interface CommandGuard { message: string; proceed: boolean }
-export type CoreCommand = OmniCommand & { guard?: () => CommandGuard | undefined };
+export type CoreCommand = OmniCommand & {
+  guard?: () => CommandGuard | undefined;
+  /** Short tag shown at the end of the palette row, e.g. the plan a command needs. */
+  badge?: () => string | undefined;
+};
 
 export function commandGuard(cmd: OmniCommand): (() => CommandGuard | undefined) | undefined {
   return (cmd as CoreCommand).guard;
+}
+
+export function commandBadge(cmd: OmniCommand): (() => string | undefined) | undefined {
+  return (cmd as CoreCommand).badge;
 }
 
 type CommandDef = Omit<CoreCommand, "section"> & { section?: OmniCommand["section"] };

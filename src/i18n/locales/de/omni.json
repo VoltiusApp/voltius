@@ -142,7 +142,9 @@
       "copyTerminalOutput": "Terminalausgabe kopieren",
       "saveTerminalOutput": "Terminalausgabe speichern…",
       "terminalOutputCopied": "Terminalausgabe kopiert",
-      "databaseTool": "Datenbank: {{tool}}"
+      "databaseTool": "Datenbank: {{tool}}",
+      "vaultHistory": "Tresorverlauf",
+      "vaultHistoryNeedsCloud": "Der Tresorverlauf erfordert ein Voltius-Cloud-Konto"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",

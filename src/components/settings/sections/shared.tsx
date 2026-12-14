@@ -139,10 +139,12 @@ export function RowControl({ managed, note, children }: { managed: RowManaged; n
   return managed.locked ? <Managed policyKey={managed.key!} note={note}>{children}</Managed> : <>{children}</>;
 }
 
-export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
+export function ActionItem({ icon, label, sub, badge, danger, disabled, onClick }: {
   icon: string;
   label: string;
   sub: string;
+  /** Shown after the label, e.g. a plan badge. */
+  badge?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -161,7 +163,7 @@ export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
       >
         <Icon icon={icon} width={22} className="shrink-0" style={{ color: danger ? "var(--t-status-error)" : "var(--t-accent)" }} />
         <span className="flex-1 min-w-0">
-          <span className="block text-base" style={{ color: danger && !disabled ? "var(--t-status-error)" : color }}>{label}</span>
+          <span className="flex items-center gap-2 text-base" style={{ color: danger && !disabled ? "var(--t-status-error)" : color }}>{label}{badge}</span>
           <span className="block text-sm mt-0.5 text-(--t-text-dim)">{sub}</span>
         </span>
       </button>
@@ -194,7 +196,7 @@ export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
         style={{ color: danger ? "var(--t-status-error)" : "var(--t-accent)", marginTop: 2 }}
       />
       <div>
-        <p className="text-sm font-medium" style={{ color }}>{label}</p>
+        <p className="flex items-center gap-2 text-sm font-medium" style={{ color }}>{label}{badge}</p>
         <p className="text-xs mt-0.5 text-(--t-text-dim)">{sub}</p>
       </div>
     </button>

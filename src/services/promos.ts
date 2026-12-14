@@ -16,7 +16,8 @@ export type PromoSource =
   | "teams_gate"
   | "account"
   | "titlebar"
-  | "mobile_account";
+  | "mobile_account"
+  | "vault_history";
 export type PaywallContext = "vaults" | "sync" | "team";
 
 /** All timestamps are epoch seconds, as the server sends them. */
