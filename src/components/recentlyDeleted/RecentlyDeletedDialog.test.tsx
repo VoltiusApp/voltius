@@ -159,7 +159,8 @@ test("Delete permanently asks first, then erases and drops the row", async () =>
 test("mobile: rows show Recover and back closes the page", async () => {
   h.mobile = true;
   await renderOpen();
-  expect(screen.getByRole("button", { name: "Recover with key" })).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Recover" })).toHaveLength(3);
+  expect(screen.getByText("Also brings back key “local-server”")).toBeTruthy();
   expect(screen.getByText("Recently deleted")).toBeTruthy();
   const stack = useBackStackStore.getState().stack;
   act(() => stack[stack.length - 1].close());

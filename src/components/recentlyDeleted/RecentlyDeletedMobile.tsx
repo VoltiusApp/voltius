@@ -9,7 +9,7 @@ import { TypeTile } from "@/components/vaultHistory/VaultChangeRow";
 import { versionTime } from "@/components/vaultHistory/presentation";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { closeRecentlyDeleted } from "@/stores/recentlyDeletedDialogStore";
-import { alsoBringsBack, recoverBlockedReason, recoverLabel } from "./DeletedItemRow";
+import { alsoBringsBack, recoverBlockedReason } from "./DeletedItemRow";
 import { DeletedStatus, useRecentlyDeleted, VaultHistoryLink, type DeletedRow } from "./useRecentlyDeleted";
 
 const T = "shared.recentlyDeleted";
@@ -42,9 +42,13 @@ export function RecentlyDeletedMobile({ open, overlayRef }: { open: boolean; ove
         <DeletedStatus s={s} large />
       </div>
       <div className="shrink-0 mx-4 mb-4 mt-2 px-3.5 py-3 rounded-xl bg-(--t-bg-card) flex items-center gap-2.5">
-        <Icon icon="lucide:history" width={16} className="text-(--t-text-dim) shrink-0" />
-        <p className="flex-1 text-[13px] text-(--t-text-dim)">{t(`${T}.footer`)}</p>
-        <VaultHistoryLink className="min-h-11 px-1 text-[13px] font-medium text-(--t-accent) disabled:opacity-50" />
+        <Icon icon="lucide:history" width={16} className="text-(--t-text-dim) shrink-0 self-start mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] text-(--t-text-dim)">{t(`${T}.footer`)}</p>
+          <div className="flex items-center gap-2">
+            <VaultHistoryLink className="min-h-11 text-[13px] font-medium text-(--t-accent) disabled:opacity-50" />
+          </div>
+        </div>
       </div>
       {s.eraseConfirm}
     </div>
@@ -80,7 +84,7 @@ function MobileDeletedRow({ row, busy, onRecover, onErase }: { row: DeletedRow; 
         onClick={onRecover}
         className="min-h-11 px-2 text-[15px] font-medium text-(--t-accent) disabled:opacity-50"
       >
-        {recoverLabel(t, item)}
+        {t("shared.vaultHistory.recover")}
       </button>
     </div>
   );
