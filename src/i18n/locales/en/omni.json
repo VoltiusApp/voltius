@@ -143,7 +143,8 @@
       "saveTerminalOutput": "Save Terminal Output…",
       "terminalOutputCopied": "Terminal output copied",
       "databaseTool": "Database: {{tool}}",
-      "vaultHistory": "Vault History"
+      "vaultHistory": "Vault History",
+      "vaultHistoryNeedsCloud": "Vault history needs a Voltius Cloud account"
     },
     "dialogLabel": "Command palette",
     "resultCount_one": "{{count}} result",

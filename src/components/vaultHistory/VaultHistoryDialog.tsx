@@ -97,24 +97,27 @@ function DesktopVaultHistory() {
       <>
         <p className="text-xs text-(--t-text-dim) mb-2">{t("shared.vaultHistory.changesSince", { count: h.changes.length, ...when })}</p>
         <div className="space-y-1.5">
-          {h.changes.map((c) => (
-            <VaultChangeRow
-              key={`${c.file}:${c.id}`}
-              change={c}
-              detail={changeDetail(t, c, vaultName(c.vaultId))}
-              expanded={expanded === c.id}
-              busy={h.busy}
-              onToggleCompare={() => setExpanded(expanded === c.id ? null : c.id)}
-              onRestore={() => void h.recover(c)}
-            >
-              <VaultCompareTable
+          {h.changes.map((c) => {
+            const key = `${c.file}:${c.id}`;
+            return (
+              <VaultChangeRow
+                key={key}
                 change={c}
-                thenLabel={t("shared.vaultHistory.compareThen", when)}
-                thenSecrets={thenSecrets}
-                nowSecrets={nowSecrets}
-              />
-            </VaultChangeRow>
-          ))}
+                detail={changeDetail(t, c, vaultName(c.vaultId))}
+                expanded={expanded === key}
+                busy={h.busy}
+                onToggleCompare={() => setExpanded(expanded === key ? null : key)}
+                onRestore={() => void h.recover(c)}
+              >
+                <VaultCompareTable
+                  change={c}
+                  thenLabel={t("shared.vaultHistory.compareThen", when)}
+                  thenSecrets={thenSecrets}
+                  nowSecrets={nowSecrets}
+                />
+              </VaultChangeRow>
+            );
+          })}
         </div>
       </>
     );
@@ -165,6 +168,7 @@ function DesktopVaultHistory() {
             <div className="flex justify-end gap-2 pt-1">
               <DialogButton tone="secondary" compact onClick={() => setConfirm(null)}>{t("shared.vaultHistory.cancel")}</DialogButton>
               <DialogButton tone="primary" compact disabled={h.busy} onClick={() => void confirmRestoreAll()}>
+                {h.busy && <Icon icon="lucide:loader-circle" width={12} className="inline mr-1 -mt-0.5 animate-spin" />}
                 {t("shared.vaultHistory.restore")}
               </DialogButton>
             </div>

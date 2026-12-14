@@ -148,7 +148,8 @@
       "saveTerminalOutput": "Guardar Saída do Terminal…",
       "terminalOutputCopied": "Saída do terminal copiada",
       "databaseTool": "Base de dados: {{tool}}",
-      "vaultHistory": "Histórico do cofre"
+      "vaultHistory": "Histórico do cofre",
+      "vaultHistoryNeedsCloud": "O histórico do cofre requer uma conta Voltius Cloud"
     },
     "dialogLabel": "Paleta de comandos",
     "resultCount_one": "{{count}} resultado",

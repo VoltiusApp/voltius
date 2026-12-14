@@ -153,7 +153,8 @@
       "saveTerminalOutput": "Сохранить вывод терминала…",
       "terminalOutputCopied": "Вывод терминала скопирован",
       "databaseTool": "База данных: {{tool}}",
-      "vaultHistory": "История хранилища"
+      "vaultHistory": "История хранилища",
+      "vaultHistoryNeedsCloud": "Для истории хранилища нужна учётная запись Voltius Cloud"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",

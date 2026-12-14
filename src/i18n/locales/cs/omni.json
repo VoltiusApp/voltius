@@ -153,7 +153,8 @@
       "saveTerminalOutput": "Uložit výstup terminálu…",
       "terminalOutputCopied": "Výstup terminálu zkopírován",
       "databaseTool": "Databáze: {{tool}}",
-      "vaultHistory": "Historie trezoru"
+      "vaultHistory": "Historie trezoru",
+      "vaultHistoryNeedsCloud": "Historie trezoru vyžaduje účet Voltius Cloud"
     },
     "dialogLabel": "Paleta příkazů",
     "resultCount_one": "{{count}} výsledek",

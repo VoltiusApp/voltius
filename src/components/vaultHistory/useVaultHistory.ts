@@ -46,8 +46,10 @@ export function useVaultHistory() {
     else setError(i18n.t(`${T}.loadFailed`, { error: message(e) }));
   }, []);
 
-  const recompute = useCallback(async (v: ReadableVersion) => {
+  /** Null, with nothing set, when another version was selected since `mine` was taken. */
+  const recompute = useCallback(async (v: ReadableVersion, mine: number) => {
     const now = await readLocalState();
+    if (mine !== request.current) return null;
     const next = diffVaultStates(v.payload, now, diffOptions(v.capturedAt));
     setCurrent(now);
     setChanges(next);
@@ -66,7 +68,7 @@ export function useVaultHistory() {
       const loaded = await loadVersion(id);
       if (mine !== request.current) return;
       setVersion(loaded);
-      if (readable(loaded)) await recompute(loaded);
+      if (readable(loaded)) await recompute(loaded, mine);
     } catch (e) {
       if (mine === request.current) fail(e);
     } finally {
@@ -89,12 +91,13 @@ export function useVaultHistory() {
 
   const recover = useCallback(async (change: VaultChange) => {
     if (!readable(version)) return;
+    const mine = request.current;
     setBusy(true);
     try {
       const next = restoreItems(version.payload, await readLocalState(), [change], new Date().toISOString());
       await applyRestore(next, { whole: false, label: i18n.t(`${T}.undoLabel`, { name: change.name }) });
       appToast("success", i18n.t(`${T}.recovered`, { name: change.name }));
-      await recompute(version);
+      await recompute(version, mine);
     } catch (e) {
       appToast("error", i18n.t(`${T}.recoverFailed`, { name: change.name, error: message(e) }));
     } finally {
@@ -106,7 +109,8 @@ export function useVaultHistory() {
   const prepareRestoreAll = useCallback(async (): Promise<ChangeCounts | null> => {
     if (!readable(version)) return null;
     try {
-      return countChanges(await recompute(version));
+      const changes = await recompute(version, request.current);
+      return changes && countChanges(changes);
     } catch (e) {
       appToast("error", i18n.t(`${T}.restoreFailed`, { error: message(e) }));
       return null;

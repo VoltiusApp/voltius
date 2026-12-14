@@ -158,6 +158,24 @@ test("recover_calls_applyRestore_with_restoreItems_result", async () => {
   expect(h.applyRestore).toHaveBeenCalledWith({ marker: "items" }, { whole: false, label: expect.stringContaining("prod-db-01") });
 });
 
+test("a_recover_finishing_after_another_version_is_picked_keeps_that_versions_changes", async () => {
+  await renderOpen();
+  const B_ONLY = { ...REMOVED, id: "b1", name: "b-only" };
+  h.diff.mockImplementation((_v: unknown, _c: unknown, opts: { capturedAt: string }) =>
+    opts.capturedAt === MORNING.capturedAt ? [B_ONLY] : [REMOVED, MODIFIED, ADDED]);
+  let finish!: () => void;
+  h.applyRestore.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  fireEvent.click(screen.getByText("Recover"));
+  await waitFor(() => expect(h.applyRestore).toHaveBeenCalled());
+  fireEvent.click(document.querySelector('[data-version-id="v-morning"]')!);
+  expect(await screen.findByText("b-only")).toBeTruthy();
+  finish();
+  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("success", expect.any(String)));
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.getByText("b-only")).toBeTruthy();
+  expect(screen.queryByText("prod-db-01")).toBeNull();
+});
+
 test("restore_all_asks_confirmation_with_counts", async () => {
   await renderOpen();
   h.diff.mockReturnValue([REMOVED, { ...REMOVED, id: "c9", name: "other" }, MODIFIED, ADDED]);

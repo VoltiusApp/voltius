@@ -53,6 +53,8 @@ const outputFileName = (sessionId: string) => {
   return `${name.replace(/[^\w.-]+/g, "_")}.txt`;
 };
 
+const cloudAccount = () => useSubscriptionStore.getState().accountMode === "server";
+
 const openSessions = () =>
   useSessionStore.getState().sessions.filter((s) => s.status === "connected" || s.status === "connecting");
 
@@ -96,7 +98,8 @@ export const commands: OmniCommand[] = [
     label: lazyT("omni.commands.vaultHistory"),
     icon: "lucide:history",
     keywords: ["history", "version", "restore", "recover", "undo", "backup", "deleted", "vault"],
-    badge: () => (useSubscriptionStore.getState().isPro ? undefined : i18n.t("settings.account.plan.name.pro")),
+    guard: () => (cloudAccount() ? undefined : { message: i18n.t("omni.commands.vaultHistoryNeedsCloud"), proceed: false }),
+    badge: () => (cloudAccount() && !useSubscriptionStore.getState().isPro ? i18n.t("settings.account.plan.name.pro") : undefined),
     execute: openVaultHistory,
   }),
   defineCommand({

@@ -143,7 +143,8 @@
       "saveTerminalOutput": "将终端输出保存到文件…",
       "terminalOutputCopied": "已复制终端输出",
       "databaseTool": "数据库：{{tool}}",
-      "vaultHistory": "保险库历史"
+      "vaultHistory": "保险库历史",
+      "vaultHistoryNeedsCloud": "保险库历史需要 Voltius Cloud 账户"
     },
     "dialogLabel": "命令面板",
     "resultCount_one": "{{count}} 个结果",
