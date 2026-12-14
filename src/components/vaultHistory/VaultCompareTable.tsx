@@ -21,17 +21,17 @@ export function VaultCompareTable({ change, thenLabel, thenSecrets, nowSecrets }
 
   return (
     <div className="mt-2 rounded-lg border border-(--t-border) overflow-hidden">
-      <div className="grid grid-cols-[110px_1fr_1fr] text-[11px] text-(--t-text-dim) bg-(--t-bg-elevated) px-3 py-1.5">
+      <div className="grid grid-cols-[110px_1fr_1fr] gap-x-4 text-[11px] text-(--t-text-dim) bg-(--t-bg-elevated) px-3 py-1.5">
         <span />
         <span>{thenLabel}</span>
         <span>{t("shared.vaultHistory.today")}</span>
       </div>
       {rows.map((r) => (
-        <div key={r.key} className="grid grid-cols-[110px_1fr_1fr] items-center text-xs px-3 py-1.5 border-t border-(--t-border)">
+        <div key={r.key} className="grid grid-cols-[110px_1fr_1fr] gap-x-4 items-center text-xs px-3 py-1.5 border-t border-(--t-border)">
           <span className="text-(--t-text-dim) truncate">{r.label}</span>
           <span className="min-w-0 flex items-center">
             <span
-              className={`font-mono break-all ${r.differs ? "text-(--t-text-bright)" : "text-(--t-text-muted)"}`}
+              className={`font-mono break-all whitespace-pre-wrap ${r.differs ? "text-(--t-text-bright)" : "text-(--t-text-muted)"}`}
               style={r.differs ? { background: tint("var(--t-status-warning)", 12), borderRadius: 4, padding: "0 4px" } : undefined}
             >
               {cell(r.secret, r.then)}
@@ -46,7 +46,7 @@ export function VaultCompareTable({ change, thenLabel, thenSecrets, nowSecrets }
               </button>
             )}
           </span>
-          <span className={`font-mono break-all ${r.differs ? "text-(--t-text-secondary)" : "text-(--t-text-muted)"}`}>
+          <span className={`font-mono break-all whitespace-pre-wrap ${r.differs ? "text-(--t-text-secondary)" : "text-(--t-text-muted)"}`}>
             {cell(r.secret, r.now)}
           </span>
         </div>

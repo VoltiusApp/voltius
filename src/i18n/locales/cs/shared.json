@@ -350,6 +350,9 @@
         "modified": "Změněno",
         "added": "Přidáno"
       },
+      "fieldCommand": "Příkaz",
+      "fieldUser": "Uživatel",
+      "keyWithType": "Klíč SSH {{type}}",
       "types": {
         "connection": "Hostitel",
         "identity": "Identita",

@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { VaultVersion } from "@/services/vaultHistory/api";
 import type { VaultChange, VaultObjectType } from "@/services/vaultHistory/diff";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
-import { formatDate, formatList, formatTime, HOUR_MINUTE, MONTH_DAY } from "@/utils/localeFormat";
+import { appLocale, formatDate, formatTime, HOUR_MINUTE, MONTH_DAY } from "@/utils/localeFormat";
 
 export const TYPE_ICON: Record<VaultObjectType, string> = {
   connection: "lucide:server",
@@ -28,7 +28,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   label: "keychain.common.label",
   host: `${PM_FIELDS}.host`,
   port: `${PM_FIELDS}.port`,
-  username: `${PM_FIELDS}.username`,
+  username: "shared.vaultHistory.fieldUser",
   tags: "common.entity.tags",
   folder_id: "common.entity.folder",
   key_id: "common.entity.key",
@@ -36,6 +36,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   notes: "connections.form.sectionNotes",
   description: "portForwarding.ruleForm.description",
   content: "mobile.snippetEdit.contentLabel",
+  steps: "shared.vaultHistory.fieldCommand",
 };
 const SECRET_LABEL_KEYS: Record<string, string> = {
   password: `${PM_FIELDS}.password`,
@@ -64,8 +65,27 @@ export function secretLabel(t: TFunction, secretKey: string): string {
   return key ? t(key) : humanize(name);
 }
 
+const FIELD_ORDER = ["host", "port", "username"];
+
+function orderFields(fields: string[]): string[] {
+  const rank = (f: string) => {
+    const i = FIELD_ORDER.indexOf(f);
+    return i < 0 ? FIELD_ORDER.length : i;
+  };
+  return fields.map((f, i) => ({ f, i })).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i).map((x) => x.f);
+}
+
+/** Secrets first, then fields in a stable order. */
 function changedLabels(t: TFunction, c: VaultChange): string[] {
-  return [...new Set([...c.changedFields.map((f) => fieldLabel(t, f)), ...c.changedSecrets.map((k) => secretLabel(t, k))])];
+  return [...new Set([...c.changedSecrets.map((k) => secretLabel(t, k)), ...orderFields(c.changedFields).map((f) => fieldLabel(t, f))])];
+}
+
+/** "Mot de passe, port": first label as written, the rest lowercased (not in German, where nouns stay capitalised). */
+export function joinLabels(labels: string[]): string {
+  const lower = !appLocale().startsWith("de");
+  return labels
+    .map((l, i) => (i === 0 || !lower || /^\p{Lu}{2}/u.test(l) ? l : l.charAt(0).toLocaleLowerCase(appLocale()) + l.slice(1)))
+    .join(", ");
 }
 
 function address(e: Record<string, unknown> | undefined): string | null {
@@ -74,11 +94,16 @@ function address(e: Record<string, unknown> | undefined): string | null {
   return typeof e?.username === "string" && e.username ? `${e.username}@${host}` : host;
 }
 
+function objectSummary(t: TFunction, c: VaultChange): string {
+  const e = c.before ?? c.now;
+  const keyType = c.type === "key" && typeof e?.key_type === "string" ? e.key_type : "";
+  if (keyType) return t("shared.vaultHistory.keyWithType", { type: keyType });
+  return address(e) ?? t(`shared.vaultHistory.types.${c.type}`);
+}
+
 /** The row's second line: what changed, or what the object is; then its vault when there are several. */
 export function changeDetail(t: TFunction, c: VaultChange, vaultName?: string | null): string {
-  const what = c.kind === "modified"
-    ? formatList(changedLabels(t, c))
-    : address(c.before ?? c.now) ?? t(`shared.vaultHistory.types.${c.type}`);
+  const what = c.kind === "modified" ? joinLabels(changedLabels(t, c)) : objectSummary(t, c);
   return vaultName ? `${what} · ${vaultName}` : what;
 }
 
@@ -91,12 +116,35 @@ export interface CompareRow {
   differs: boolean;
 }
 
-const CONTEXT_FIELDS = ["host", "port", "username"];
 const EMPTY = "—";
 
-function show(v: unknown): string {
+const SUMMARY_MAX = 80;
+
+const clip = (s: string) => (s.length > SUMMARY_MAX ? `${s.slice(0, SUMMARY_MAX - 1)}…` : s);
+
+function stepText(step: unknown): string {
+  if (typeof step !== "object" || step === null) return String(step);
+  const s = step as Record<string, unknown>;
+  if (typeof s.content === "string") return s.content;
+  if (s.kind === "transfer") return `${s.from_path ?? ""} → ${s.to_path ?? ""}`;
+  if (typeof s.snippet_id === "string") return `↳ ${s.snippet_id}`;
+  return summarize(s);
+}
+
+function summarize(o: Record<string, unknown>): string {
+  const parts = Object.entries(o)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "" && typeof v !== "object")
+    .map(([k, v]) => `${humanize(k).toLowerCase()}: ${String(v)}`);
+  return clip(parts.join(", ")) || EMPTY;
+}
+
+export function show(field: string, v: unknown): string {
   if (v === undefined || v === null || v === "") return EMPTY;
-  return typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (Array.isArray(v)) {
+    if (!v.length) return EMPTY;
+    return field === "steps" ? v.map(stepText).join("\n") : v.map((x) => (typeof x === "object" && x !== null ? summarize(x as Record<string, unknown>) : String(x))).join(", ");
+  }
+  return typeof v === "object" ? summarize(v as Record<string, unknown>) : String(v);
 }
 
 /** Field-by-field view of a modified item: a few identifying fields for context, then what changed. */
@@ -107,16 +155,14 @@ export function compareRows(
   nowSecrets: Record<string, string>,
 ): CompareRow[] {
   const changed = new Set(c.changedFields);
-  const fields = [
-    ...CONTEXT_FIELDS.filter((f) => !changed.has(f) && (c.before?.[f] !== undefined || c.now?.[f] !== undefined)),
-    ...c.changedFields,
-  ];
+  const context = FIELD_ORDER.filter((f) => changed.has(f) || c.before?.[f] !== undefined || c.now?.[f] !== undefined);
+  const fields = [...context, ...c.changedFields.filter((f) => !FIELD_ORDER.includes(f))];
   return [
     ...fields.map((f) => ({
-      key: f, label: fieldLabel(t, f), then: show(c.before?.[f]), now: show(c.now?.[f]), secret: false, differs: changed.has(f),
+      key: f, label: fieldLabel(t, f), then: show(f, c.before?.[f]), now: show(f, c.now?.[f]), secret: false, differs: changed.has(f),
     })),
     ...c.changedSecrets.map((k) => ({
-      key: k, label: secretLabel(t, k), then: show(thenSecrets[k]), now: show(nowSecrets[k]), secret: true, differs: true,
+      key: k, label: secretLabel(t, k), then: show(k, thenSecrets[k]), now: show(k, nowSecrets[k]), secret: true, differs: true,
     })),
   ];
 }

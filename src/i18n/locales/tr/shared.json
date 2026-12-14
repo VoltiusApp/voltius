@@ -338,6 +338,9 @@
         "modified": "Değiştirildi",
         "added": "Eklendi"
       },
+      "fieldCommand": "Komut",
+      "fieldUser": "Kullanıcı",
+      "keyWithType": "SSH anahtarı {{type}}",
       "types": {
         "connection": "Sunucu",
         "identity": "Kimlik",

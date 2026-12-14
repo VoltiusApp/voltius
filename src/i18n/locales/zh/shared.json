@@ -338,6 +338,9 @@
         "modified": "已修改",
         "added": "已添加"
       },
+      "fieldCommand": "命令",
+      "fieldUser": "用户",
+      "keyWithType": "SSH 密钥 {{type}}",
       "types": {
         "connection": "主机",
         "identity": "身份",

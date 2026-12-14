@@ -338,6 +338,9 @@
         "modified": "変更",
         "added": "追加"
       },
+      "fieldCommand": "コマンド",
+      "fieldUser": "ユーザー",
+      "keyWithType": "SSH キー {{type}}",
       "types": {
         "connection": "ホスト",
         "identity": "ID",

@@ -350,6 +350,9 @@
         "modified": "Изменено",
         "added": "Добавлено"
       },
+      "fieldCommand": "Команда",
+      "fieldUser": "Пользователь",
+      "keyWithType": "SSH-ключ {{type}}",
       "types": {
         "connection": "Хост",
         "identity": "Учётная запись",

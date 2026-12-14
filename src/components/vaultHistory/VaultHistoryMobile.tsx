@@ -248,10 +248,10 @@ function ItemSheet({ change, capturedAt, then, now, busy, onRestore, onClose }: 
             </div>
             {r.differs ? (
               <div className="mt-0.5 space-y-0.5">
-                <div className="font-mono text-sm text-(--t-text-bright) break-all">
+                <div className="font-mono text-sm text-(--t-text-bright) break-all whitespace-pre-wrap">
                   <span>{show(r.secret, r.then)}</span> <span className="text-[11px] text-(--t-text-dim) font-sans">{when.then}</span>
                 </div>
-                <div className="font-mono text-sm text-(--t-text-dim) line-through break-all">
+                <div className="font-mono text-sm text-(--t-text-dim) line-through break-all whitespace-pre-wrap">
                   <span>{show(r.secret, r.now)}</span> <span className="text-[11px] font-sans">{when.now}</span>
                 </div>
               </div>

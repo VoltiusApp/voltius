@@ -344,6 +344,9 @@
         "modified": "Alterado",
         "added": "Adicionado"
       },
+      "fieldCommand": "Comando",
+      "fieldUser": "Utilizador",
+      "keyWithType": "Chave SSH {{type}}",
       "types": {
         "connection": "Anfitrião",
         "identity": "Identidade",

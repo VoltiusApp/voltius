@@ -338,6 +338,9 @@
         "modified": "Geändert",
         "added": "Hinzugefügt"
       },
+      "fieldCommand": "Befehl",
+      "fieldUser": "Benutzer",
+      "keyWithType": "SSH-Schlüssel {{type}}",
       "types": {
         "connection": "Host",
         "identity": "Identität",

@@ -332,6 +332,9 @@
         "modified": "已修改",
         "added": "已新增"
       },
+      "fieldCommand": "指令",
+      "fieldUser": "使用者",
+      "keyWithType": "SSH 金鑰 {{type}}",
       "types": {
         "connection": "主機",
         "identity": "身分",
