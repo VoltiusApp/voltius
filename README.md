@@ -44,7 +44,7 @@ No account required. Everything below is free, forever.
 **Sync & data**
 - **Local network sync** — Device to device, end-to-end encrypted, over LAN or Tailscale/VPN. No server.
 - **Gist, Cloudflare & S3 sync** — End-to-end encrypted, through storage you own.
-- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files, OpenSSH config (with inline comments in Host and Include directives) or CSV; export as open JSON.
+- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files, OpenSSH config or CSV; export as open JSON.
 
 **Security & automation**
 - **Encrypted vault, 2FA & app lock** — Authenticator app and passkeys; biometric lock on desktop and Android.

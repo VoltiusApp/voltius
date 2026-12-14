@@ -27,7 +27,40 @@ describe("parseSshConfig", () => {
   it("does not treat a word in a wildcard block's comment as a host", () => {
     const parsed = parseSshConfig("Host db.corp\nHost *.corp # internal\n  User admin\n");
     expect(parsed.hosts).toEqual([{ alias: "db.corp", hostname: "db.corp", port: 22, user: "admin" }]);
-    expect(parsed.skipped).toEqual([{ kind: "pattern", text: "Host *.corp # internal" }]);
+    expect(parsed.skipped).toEqual([{ kind: "pattern", text: "Host *.corp" }]);
+  });
+
+  it("ignores comment-only option values so later defaults can apply", () => {
+    const [host] = hostsOf(
+      "Host web\n  HostName # todo\n  Port # todo\n  User # todo\n  IdentityFile # todo\n"
+      + "Host *\n  HostName %h.example.com\n  Port 2222\n  User deploy\n  IdentityFile id_work\n",
+    );
+    expect(host).toEqual({
+      alias: "web", hostname: "web.example.com", port: 2222, user: "deploy", identityFile: "~/.ssh/id_work",
+    });
+    expect(hostsOf("Host web\n  HostName # todo\n")[0].hostname).toBe("web");
+  });
+
+  it("does not declare hosts or leak options from a comment-only Host block", () => {
+    const parsed = parseSshConfig("Host web\nHost # only a comment\n  User ignored\nHost *\n  User deploy\n");
+    expect(parsed.hosts).toEqual([{ alias: "web", hostname: "web", port: 22, user: "deploy" }]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("ignores comments after equals-form Host and Include directives", () => {
+    const requested: string[] = [];
+    const parsed = parseSshConfig("Host=web # x\nInclude=conf.d/* # x\n", (p) => {
+      requested.push(p);
+      return [];
+    });
+    expect(parsed.hosts).toEqual([{ alias: "web", hostname: "web", port: 22 }]);
+    expect(requested).toEqual(["conf.d/*"]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("preserves a ProxyCommand including its shell comment", () => {
+    expect(hostsOf("Host web\n  ProxyCommand nc %h %p # shell comment\n")[0].proxyCommand)
+      .toBe("nc %h %p # shell comment");
   });
 
   it("preserves literal hashes in quoted and unquoted arguments", () => {

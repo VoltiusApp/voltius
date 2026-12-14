@@ -251,6 +251,8 @@ fn directive(line: &str) -> Option<(String, String)> {
     Some((line[..split].to_ascii_lowercase(), value.to_string()))
 }
 
+// Like the TypeScript parser, a hash immediately after a closing quote (e.g. `"a"#b`)
+// starts a comment, unlike OpenSSH.
 fn args(value: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = value.trim();
@@ -484,6 +486,21 @@ mod tests {
             assert_eq!(files.includes[pattern].len(), 1);
             assert_eq!(files.includes[pattern][0].text.as_deref(), Some(text));
         }
+    }
+
+    #[test]
+    fn include_equals_form_ignores_comments() {
+        let home = tempfile::tempdir().unwrap();
+        write(home.path(), ".ssh/config", "Include=conf.d/* # ignored\n");
+        write(home.path(), ".ssh/conf.d/a", "Host a\n");
+        write(home.path(), ".ssh/ignored", "Host unwanted\n");
+        let files = read_openssh(home.path(), None, PrivateKeys::Read);
+        assert_eq!(
+            files.includes.keys().cloned().collect::<Vec<_>>(),
+            paths(&["conf.d/*"])
+        );
+        assert_eq!(files.includes["conf.d/*"].len(), 1);
+        assert_eq!(files.includes["conf.d/*"][0].text.as_deref(), Some("Host a\n"));
     }
 
     #[test]
