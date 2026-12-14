@@ -24,7 +24,7 @@ vi.mock("@/services/account", () => ({
   authenticateServerAccount: h.authenticate,
   login: h.login,
 }));
-vi.mock("@/services/savedAccounts", () => ({ addAccount: h.addAccount }));
+vi.mock("@/services/savedAccounts", () => ({ addAccount: h.addAccount, getSavedAccounts: async () => [] }));
 vi.mock("@/stores/notificationStore", () => ({ APP_SOURCE: { kind: "app" },
   useNotificationStore: (sel: (s: unknown) => unknown) => sel({ addToast: vi.fn() }),
 }));

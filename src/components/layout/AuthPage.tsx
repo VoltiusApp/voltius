@@ -346,7 +346,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
           loading={loading}
           onClick={() => wrap(createLocalAccountNoPassword)}
         />
-        <ErrorMsg msg={error} />
+        {savedAccounts.length === 0 && <ErrorMsg msg={error} />}
 
         <OrDivider />
 
