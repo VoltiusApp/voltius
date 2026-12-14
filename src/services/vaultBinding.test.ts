@@ -1,5 +1,6 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import { FORGET, routeVaultSecret } from "@/test/vaultSecretRoute";
+import type { SecretRead } from "./vaultSecret";
 
 const h = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -7,6 +8,7 @@ const h = vi.hoisted(() => ({
   sealAvailable: true,
   bindResult: "ok",
   openResult: "ok",
+  readResult: null as SecretRead | null,
   verify: vi.fn(async () => "ok"),
   systemAuthAvailable: true,
   systemAuthUnlock: true,
@@ -27,6 +29,8 @@ vi.mock("@/stores/securityStore", () => ({
   useSecurityStore: { getState: () => ({ systemAuthUnlock: h.systemAuthUnlock }) },
 }));
 
+import { openWithStoredSecret } from "@/services/account";
+
 import {
   bindNow, bindingStatus, canReadPasswordWithSystemAuth, disableBinding, disableWithPassword, enableBinding,
   readPasswordWithSystemAuth, rebindAfterPassword, unlockWithSystemAuth, verifyForLockScreen,
@@ -37,6 +41,8 @@ beforeEach(() => {
   h.sealAvailable = true;
   h.bindResult = "ok";
   h.openResult = "ok";
+  h.readResult = null;
+  vi.mocked(openWithStoredSecret).mockClear();
   h.systemAuthUnlock = true;
   h.systemAuthAvailable = true;
   h.verify.mockReset();
@@ -46,6 +52,9 @@ beforeEach(() => {
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
     if (cmd === "vault_secret_bind" && h.bindResult !== "ok") return h.bindResult;
+    if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult) {
+      return h.readResult;
+    }
     return routeVaultSecret(h.store, cmd, args).value;
   });
 });
@@ -86,6 +95,35 @@ test("a sealed secret unlocks after the prompt", async () => {
   expect(h.store.master_password_sealed).toBe("S:pw");
 });
 
+// The emulator refuses plain writes with Remember off, so also check the attempted IPC calls.
+// These password-vault cases must not write secrets at all. For local-nopassword cases,
+// also assert that vault_secret_store_device_key is not called before reusing this helper.
+function expectNoSecretWrites() {
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_import", expect.objectContaining({ kind: "plain" }));
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_set", expect.anything());
+}
+
+test.each([
+  ["cancelled", "cancelled"],
+  ["failed", "failed"],
+  ["unavailable", "unavailable"],
+  ["none", "declined"],
+  ["ok", "declined"],
+] as const)(
+  "a sealed read returning %s with no value reports %s without opening or storing a plain copy",
+  async (outcome, expected) => {
+    h.store[FORGET] = "1";
+    h.store.master_password_sealed = "S:pw";
+    h.readResult = { outcome, value: null };
+    expect(await unlockWithSystemAuth("r")).toBe(expected);
+    expect(openWithStoredSecret).not.toHaveBeenCalled();
+    expect(h.verify).not.toHaveBeenCalled();
+    expect(h.store.master_password_sealed).toBe("S:pw");
+    expect(h.store.master_password).toBeUndefined();
+    expectNoSecretWrites();
+  },
+);
+
 test("stale blob is dropped and reported as invalidated", async () => {
   h.store.master_password_sealed = "S:old";
   h.openResult = "wrong-key";
@@ -118,6 +156,27 @@ test("rebind after a password unlock seals when the toggle is on", async () => {
   h.store.master_password = "pw";
   await rebindAfterPassword("pw", "r");
   expect(h.store.master_password_sealed).toBe("S:pw");
+});
+
+test("a password unlock can rebind a device with remembering off and no stored secret", async () => {
+  h.store[FORGET] = "1";
+  await rebindAfterPassword("pw", "r");
+  expect(await bindingStatus("local")).toBe("bound");
+  expect(h.store.master_password_sealed).toBe("S:pw");
+  expect(h.store.master_password).toBeUndefined();
+  expect(await unlockWithSystemAuth("r")).toBe("ok");
+  expect(h.store.master_password).toBeUndefined();
+  expectNoSecretWrites();
+});
+
+test("a cancelled rebind with remembering off leaves no stored secret", async () => {
+  h.store[FORGET] = "1";
+  h.bindResult = "cancelled";
+  await rebindAfterPassword("pw", "r");
+  expect(await bindingStatus("local")).toBe("unbound");
+  expect(h.store.master_password_sealed).toBeUndefined();
+  expect(h.store.master_password).toBeUndefined();
+  expectNoSecretWrites();
 });
 
 test("rebind after a password unlock does nothing with the toggle off", async () => {
