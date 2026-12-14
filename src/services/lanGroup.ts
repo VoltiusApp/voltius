@@ -3,7 +3,7 @@ import { logFailure } from "@/lib/logger";
 import { createSerialQueue } from "@/lib/serialQueue";
 import i18n from "@/i18n";
 import { adoptVaultKey, getAccountMode, randomVaultKey } from "@/services/account";
-import { isAlive } from "@/services/crdt";
+import { isAlive, justAfter } from "@/services/crdt";
 import {
   ENTITY_FILES,
   getDeviceId,
@@ -170,11 +170,6 @@ const tombstoned = (m: GroupMember, at: string) => edit(m, { deleted_at: at }, a
 const retiredAtOwnClock = (m: GroupMember) => tombstoned(m, m.updated_at);
 
 // A secret tombstone on its value's own clock loses the tie, so it takes the next millisecond.
-function justAfter(clock: string | undefined): string | undefined {
-  const t = Date.parse(clock ?? "");
-  return Number.isNaN(t) ? undefined : new Date(t + 1).toISOString();
-}
-
 /** Drops of group secrets held in `before`, each dated just after its own clock. */
 function droppedSecrets(before: BlobPayload, keep: Record<string, string>, at: string) {
   const names = Object.keys(before.secrets).filter((name) => name.startsWith(SECRET_PREFIX) && !(name in keep));

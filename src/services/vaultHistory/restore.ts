@@ -21,7 +21,8 @@ import { useHistoryStore } from "@/stores/historyStore";
 import { logFailure } from "@/lib/logger";
 import { diffVaultStates, entityContent, type DiffOptions, type VaultChange } from "./diff";
 
-type Item = Pick<VaultChange, "file" | "id">;
+export type RestoreItem = Pick<VaultChange, "file" | "id">;
+type Item = RestoreItem;
 
 function fieldsOf(e: TimestampedEntity | undefined): string[] {
   return e ? Object.keys(entityContent(e)).filter((k) => k !== "id") : [];
@@ -69,7 +70,7 @@ function writeBack(source: BlobPayload, target: BlobPayload, items: Item[], at: 
   return { files, secrets, secret_clocks };
 }
 
-export function restoreItems(version: BlobPayload, current: BlobPayload, changes: VaultChange[], at: string): BlobPayload {
+export function restoreItems(version: BlobPayload, current: BlobPayload, changes: RestoreItem[], at: string): BlobPayload {
   return writeBack(version, current, changes, at);
 }
 
@@ -77,7 +78,7 @@ export function restoreAll(version: BlobPayload, current: BlobPayload, opts: Dif
   return restoreItems(version, current, diffVaultStates(version, current, opts), at);
 }
 
-async function mergeIntoLocal(next: BlobPayload): Promise<{ before: BlobPayload; after: BlobPayload }> {
+export async function mergeIntoLocal(next: BlobPayload): Promise<{ before: BlobPayload; after: BlobPayload }> {
   const result = await serialMerge(async () => {
     const before = await readLocalState();
     const after = mergeBlobPayload(before, next).payload;

@@ -22,7 +22,10 @@ import { adoptServerMove, saveCurrentAccount } from "@/services/savedAccounts";
 import { syncOnLaunch, syncOnLoginReplace } from "@/services/sync";
 import { startLanSyncInBackground, startSessionSync, stopLanSync } from "@/services/lanSync";
 import { startAuditOutbox } from "@/services/auditOutbox";
-import { setLoginSyncPending, resolveLoginSync } from "@/services/loginSyncGate";
+import { logFailure } from "@/lib/logger";
+import { setLoginSyncPending, resolveLoginSync, whenLoginSyncSettled } from "@/services/loginSyncGate";
+import { purgeExpiredDeletions } from "@/services/vaultHistory/recentlyDeleted";
+import { isPersonalVaultId } from "@/components/vaultHistory/useVaultHistory";
 import { loadSeededPlugins } from "@/plugins/seeded";
 import { loadInstalledPlugins, loadPluginMeta, supersedeStaleFirstPartyShadows } from "@/stores/marketplaceStore";
 import { usePluginRegistryStore } from "@/stores/pluginRegistryStore";
@@ -215,7 +218,10 @@ export default function SplashScreen({ onReady }: Props) {
         .finally(() => resolveLoginSync());
       startSessionSync();
       startAuditOutbox();
-    });
+    })
+      .then(whenLoginSyncSettled)
+      .then(() => purgeExpiredDeletions(isPersonalVaultId))
+      .catch(logFailure("purge expired deletions"));
     useThemeStore.getState().loadFromDisk().catch(() => {});
     // Plugin loading must never freeze startup: a single rejected invoke here
     // (e.g. a storage command failing on a locked-down platform) would leave the

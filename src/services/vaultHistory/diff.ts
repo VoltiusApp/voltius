@@ -27,7 +27,7 @@ export interface VaultChange {
   now?: Record<string, unknown>;
 }
 
-const FILE_TYPES: Record<string, VaultObjectType> = {
+export const FILE_TYPES: Record<string, VaultObjectType> = {
   "connections.json": "connection",
   "identities.json": "identity",
   "ssh_keys.json": "key",
@@ -42,9 +42,9 @@ const FILE_TYPES: Record<string, VaultObjectType> = {
 const META_FIELDS = new Set(["clocks", "updated_at", "deleted_at"]);
 const KIND_ORDER = { removed: 0, modified: 1, added: 2 } as const;
 
-type SecretIndex = Map<string, string[]>;
+export type SecretIndex = Map<string, string[]>;
 
-function indexSecrets(secrets: Record<string, string>): SecretIndex {
+export function indexSecrets(secrets: Record<string, string>): SecretIndex {
   const index: SecretIndex = new Map();
   for (const k of Object.keys(secrets)) {
     const id = secretObjectId(k);
@@ -75,12 +75,12 @@ function earliestClock(e: TimestampedEntity): number {
   return Math.min(...(clocks.length ? clocks : [e.updated_at]).map(Date.parse));
 }
 
-function vaultIdOf(e: TimestampedEntity): string | undefined {
+export function vaultIdOf(e: TimestampedEntity): string | undefined {
   const v = (e as unknown as { vault_id?: unknown }).vault_id;
   return typeof v === "string" ? v : undefined;
 }
 
-function displayName(e: Record<string, unknown>, id: string): string {
+export function displayName(e: Record<string, unknown>, id: string): string {
   for (const k of ["name", "label", "title"]) {
     const v = e[k];
     if (typeof v === "string" && v) return v;

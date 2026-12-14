@@ -247,6 +247,11 @@ export function stamped<T extends object>(
   return { ...fields, clocks, updated_at: at };
 }
 
+export function justAfter(clock: string | undefined): string | undefined {
+  const t = Date.parse(clock ?? "");
+  return Number.isNaN(t) ? undefined : new Date(t + 1).toISOString();
+}
+
 export function tombstoned<T extends TimestampedEntity>(e: T, at: string): T {
   return { ...e, updated_at: at, deleted_at: at, clocks: { ...e.clocks, __deleted__: at } };
 }
