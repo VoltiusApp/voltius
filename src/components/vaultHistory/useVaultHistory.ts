@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import i18n from "@/i18n";
 import { listVersions, loadVersion, VaultHistoryPaymentRequired, type VaultVersion } from "@/services/vaultHistory/api";
 import { diffVaultStates, type DiffOptions, type VaultChange } from "@/services/vaultHistory/diff";
@@ -39,9 +39,15 @@ export function useVaultHistory() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paymentRequired, setPaymentRequired] = useState(false);
-  /** Bumped by each applied recover: the vault every version is compared with has changed. */
-  const [revision, setRevision] = useState(0);
   const request = useRef(0);
+  const selected = useRef<string | null>(null);
+  /** Versions never change: each is downloaded and decrypted once per session (in-flight loads shared). */
+  const loaded = useRef(new Map<string, Promise<LoadedVersion>>());
+  /** The vault as last read, which every count compares against. */
+  const now = useRef<BlobPayload | null>(null);
+  const counts = useVersionCounts(loaded, now);
+
+  const fetchVersion = useCallback((id: string) => fetchCached(loaded.current, id), []);
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof VaultHistoryPaymentRequired) setPaymentRequired(true);
@@ -50,16 +56,19 @@ export function useVaultHistory() {
 
   /** Null, with nothing set, when another version was selected since `mine` was taken. */
   const recompute = useCallback(async (v: ReadableVersion, mine: number) => {
-    const now = await readLocalState();
+    const state = await readLocalState();
     if (mine !== request.current) return null;
-    const next = diffVaultStates(v.payload, now, diffOptions(v.capturedAt));
-    setCurrent(now);
+    const next = diffVaultStates(v.payload, state, diffOptions(v.capturedAt));
+    now.current = state;
+    counts.seed(selected.current!, next.length);
+    setCurrent(state);
     setChanges(next);
     return next;
-  }, []);
+  }, [counts]);
 
   const select = useCallback(async (id: string | null) => {
     const mine = ++request.current;
+    selected.current = id;
     setSelectedId(id);
     setVersion(null);
     setChanges(null);
@@ -67,16 +76,16 @@ export function useVaultHistory() {
     setLoading(!!id);
     if (!id) return;
     try {
-      const loaded = await loadVersion(id);
+      const v = await fetchVersion(id);
       if (mine !== request.current) return;
-      setVersion(loaded);
-      if (readable(loaded)) await recompute(loaded, mine);
+      setVersion(v);
+      if (readable(v)) await recompute(v, mine);
     } catch (e) {
       if (mine === request.current) fail(e);
     } finally {
       if (mine === request.current) setLoading(false);
     }
-  }, [fail, recompute]);
+  }, [fail, recompute, fetchVersion]);
 
   useEffect(() => {
     listVersions()
@@ -100,7 +109,8 @@ export function useVaultHistory() {
       const next = restoreItems(version.payload, await readLocalState(), [change], new Date().toISOString());
       await applyRestore(next, { whole: false, label: i18n.t(`${T}.undoLabel`, { name: change.name }) });
       appToast("success", i18n.t(`${T}.recovered`, { name: change.name }));
-      setRevision((r) => r + 1);
+      // Every count compared against the vault before this recover.
+      counts.invalidate();
       await recompute(version, mine);
       return true;
     } catch (e) {
@@ -109,7 +119,7 @@ export function useVaultHistory() {
     } finally {
       setBusy(false);
     }
-  }, [version, recompute]);
+  }, [version, recompute, counts]);
 
   /** Counts against the vault as it is now: another device may have changed it since the list was shown. */
   const prepareRestoreAll = useCallback(async (): Promise<ChangeCounts | null> => {
@@ -156,7 +166,10 @@ export function useVaultHistory() {
     busy,
     error,
     paymentRequired,
-    revision,
+    /** Changes since a version: a number, null when it can't be counted, undefined until counted. */
+    countOf: counts.countOf,
+    requestCount: counts.request,
+    cancelCount: counts.cancel,
     select,
     recover,
     prepareRestoreAll,
@@ -166,33 +179,86 @@ export function useVaultHistory() {
 
 export type VaultHistoryState = ReturnType<typeof useVaultHistory>;
 
+function fetchCached(cache: Map<string, Promise<LoadedVersion>>, id: string): Promise<LoadedVersion> {
+  let p = cache.get(id);
+  if (!p) {
+    p = loadVersion(id);
+    cache.set(id, p);
+    // A failed download is retried next time, not remembered.
+    p.catch(() => cache.delete(id));
+  }
+  return p;
+}
+
 /**
- * How many changes separate each version from the vault now, newest first, one download at a
- * time. Recounted after a recover; a version that can't be read or fetched gets no count.
+ * "N changes since" per version, counted on request (rows on screen), one at a time, from the
+ * session's version cache. `seed` records a diff already made; `invalidate` drops every count.
  */
-export function useChangeCounts(versions: VaultVersion[] | null, revision: number): Record<string, number> {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+function useVersionCounts(
+  loaded: RefObject<Map<string, Promise<LoadedVersion>>>,
+  now: RefObject<BlobPayload | null>,
+) {
+  const [, rerender] = useState(0);
+  const cache = useRef(new Map<string, number | null>());
+  const queue = useRef<string[]>([]);
+  const pumping = useRef(false);
+  const generation = useRef(0);
+  const alive = useRef(true);
   useEffect(() => {
-    if (!versions?.length) return;
-    let live = true;
-    void (async () => {
-      try {
-        const now = await readLocalState();
-        for (const v of versions) {
-          if (!live) return;
-          const loaded = await loadVersion(v.id);
-          if (!live) return;
-          if (!readable(loaded)) continue;
-          const count = diffVaultStates(loaded.payload, now, diffOptions(loaded.capturedAt)).length;
-          setCounts((c) => ({ ...c, [v.id]: count }));
-        }
-      } catch {
-        // The list works without its counts.
-      }
-    })();
+    alive.current = true;
     return () => {
-      live = false;
+      alive.current = false;
     };
-  }, [versions, revision]);
-  return counts;
+  }, []);
+
+  const set = (id: string, count: number | null) => {
+    cache.current.set(id, count);
+    rerender((n) => n + 1);
+  };
+
+  const pump = async () => {
+    if (pumping.current) return;
+    pumping.current = true;
+    try {
+      while (alive.current && queue.current.length) {
+        const id = queue.current[0];
+        const gen = generation.current;
+        let count: number | null = null;
+        try {
+          const v = await fetchCached(loaded.current, id);
+          if (readable(v)) {
+            now.current ??= await readLocalState();
+            count = diffVaultStates(v.payload, now.current, diffOptions(v.capturedAt)).length;
+          }
+        } catch {
+          // This version shows no count; the others carry on.
+        }
+        if (gen !== generation.current) continue; // counted against a vault that has changed since: again
+        queue.current = queue.current.filter((q) => q !== id);
+        if (!cache.current.has(id)) set(id, count);
+      }
+    } finally {
+      pumping.current = false;
+    }
+  };
+
+  const api = useRef({
+    countOf: (id: string) => cache.current.get(id),
+    request: (id: string) => {
+      if (cache.current.has(id) || queue.current.includes(id)) return;
+      queue.current.push(id);
+      void pump();
+    },
+    cancel: (id: string) => {
+      queue.current = queue.current.filter((q) => q !== id);
+    },
+    seed: (id: string, count: number) => set(id, count),
+    invalidate: () => {
+      generation.current++;
+      now.current = null;
+      cache.current.clear();
+      rerender((n) => n + 1);
+    },
+  });
+  return api.current;
 }

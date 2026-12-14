@@ -6,6 +6,7 @@ import { DialogButton } from "@/components/shared/AdaptiveDialog";
 import { ProBadge } from "@/components/shared/ProBadge";
 import { closeVaultHistory, useVaultHistoryDialogStore } from "@/stores/vaultHistoryDialogStore";
 import { useIsMobile } from "@/utils/platform";
+import { useOverlayTransition } from "@/hooks/pageTransition";
 import { changeDetail } from "./presentation";
 import { HistoryIcon, HistoryStatus, listedChanges, useVaultHistoryScreen, useVaultName, VaultRestoreConfirm } from "./VaultHistoryShared";
 import { VaultHistoryMobile } from "./VaultHistoryMobile";
@@ -17,8 +18,9 @@ import { VaultCompareTable } from "./VaultCompareTable";
 export function VaultHistoryDialog() {
   const open = useVaultHistoryDialogStore((s) => s.open);
   const isMobile = useIsMobile();
-  if (!open) return null;
-  return isMobile ? <VaultHistoryMobile /> : <DesktopVaultHistory />;
+  const overlay = useOverlayTransition(isMobile && open);
+  if (isMobile) return overlay.mounted ? <VaultHistoryMobile open={open} overlayRef={overlay.ref} /> : null;
+  return open ? <DesktopVaultHistory /> : null;
 }
 
 function DesktopVaultHistory() {

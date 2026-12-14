@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -13,8 +13,8 @@ import { DialogButton } from "@/components/shared/AdaptiveDialog";
 import { TintBadge } from "@/components/shared/ProBadge";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { closeVaultHistory } from "@/stores/vaultHistoryDialogStore";
-import { changeDetail, compareRows, versionDay, versionDayLabel, versionGroup, versionTime, type VersionGroup } from "./presentation";
-import { useChangeCounts } from "./useVaultHistory";
+import { changeDetail, compareRows, localDayKey, versionDay, versionDayLabel, versionGroup, versionTime, type VersionGroup } from "./presentation";
+import type { VaultHistoryState } from "./useVaultHistory";
 import { HistoryStatus, listedChanges, useVaultHistoryScreen, useVaultName, VaultRestoreConfirm } from "./VaultHistoryShared";
 import { KindBadge, TypeTile } from "./VaultChangeRow";
 import { SECRET_MASK } from "./VaultCompareTable";
@@ -22,18 +22,21 @@ import { SECRET_MASK } from "./VaultCompareTable";
 const T = "shared.vaultHistory";
 const GROUPS: VersionGroup[] = ["today", "yesterday", "older"];
 
-/** Full-screen history: versions by day → changes since one → an item's bottom sheet. Back pops one level. */
-export function VaultHistoryMobile() {
+/**
+ * Full-screen history: versions by day → changes since one → an item's bottom sheet. Back pops one level.
+ * Kept mounted while `open` goes false so the overlay can slide out (`useOverlayTransition`).
+ */
+export function VaultHistoryMobile({ open, overlayRef }: { open: boolean; overlayRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   const s = useVaultHistoryScreen();
   const { h, when } = s;
-  const counts = useChangeCounts(h.versions, h.revision);
   const vaultName = useVaultName();
   const [page, setPage] = useState<"versions" | "changes">("versions");
   const [item, setItem] = useState<VaultChange | null>(null);
 
   const back = () => (page === "changes" ? setPage("versions") : closeVaultHistory());
-  useBackInterceptor(true, back);
+  useBackInterceptor(open, back, () =>
+    page === "versions" && overlayRef.current ? { el: overlayRef.current, kind: "page", handoff: true } : null);
 
   const openVersion = (id: string) => {
     void h.select(id);
@@ -50,7 +53,7 @@ export function VaultHistoryMobile() {
       subtitle: listed ? t(`${T}.changesSinceShort`, { count: listed.changes.length }) : null,
     };
   const body = () => {
-    if (onVersions) return h.versions?.length ? <VersionList versions={h.versions} counts={counts} onOpen={openVersion} /> : <HistoryStatus h={h} />;
+    if (onVersions) return h.versions?.length ? <VersionList h={h} onOpen={openVersion} /> : <HistoryStatus h={h} />;
     if (!listed) return <HistoryStatus h={h} />;
     return listed.changes.map((c) => (
       <ChangeRow key={`${c.file}:${c.id}`} change={c} detail={changeDetail(t, c, vaultName(c.vaultId))} onOpen={() => setItem(c)} />
@@ -58,7 +61,7 @@ export function VaultHistoryMobile() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-(--t-bg-base)" style={SAFE_AREA_PADDING}>
+    <div ref={overlayRef} className="fixed inset-0 z-50 flex flex-col bg-(--t-bg-base)" style={SAFE_AREA_PADDING}>
       <MobileScreenHeader title={header.title} subtitle={header.subtitle} onBack={back} />
       <div className="flex-1 overflow-auto">{body()}</div>
       {listed && (
@@ -88,13 +91,20 @@ export function VaultHistoryMobile() {
   );
 }
 
-function VersionList({ versions, counts, onOpen }: {
-  versions: VaultVersion[];
-  counts: Record<string, number>;
-  onOpen: (id: string) => void;
-}) {
+function VersionList({ h, onOpen }: { h: VaultHistoryState; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
+  const versions = h.versions ?? [];
   const now = new Date();
+  const perDay = new Map<string, number>();
+  for (const v of versions) {
+    const day = localDayKey(new Date(v.capturedAt));
+    perDay.set(day, (perDay.get(day) ?? 0) + 1);
+  }
+  const title = (v: VaultVersion, g: VersionGroup) => {
+    if (g !== "older") return versionTime(v.capturedAt);
+    const day = versionDayLabel(t, v.capturedAt);
+    return perDay.get(localDayKey(new Date(v.capturedAt)))! > 1 ? t(`${T}.whenTitle`, { day, time: versionTime(v.capturedAt) }) : day;
+  };
   const groups = GROUPS
     .map((g) => ({ g, list: versions.filter((v) => versionGroup(v.capturedAt, now) === g) }))
     .filter(({ list }) => list.length > 0);
@@ -102,29 +112,60 @@ function VersionList({ versions, counts, onOpen }: {
     <div key={g} data-version-group={g}>
       <MobileSectionHeading label={t(`${T}.${g}`)} />
       {list.map((v) => (
-        <button
-          key={v.id}
-          data-version-id={v.id}
-          onClick={() => onOpen(v.id)}
-          className="w-full flex items-center gap-4 min-h-[60px] px-4 py-2 text-left"
-        >
-          <span className="w-10 h-10 rounded-full flex items-center justify-center bg-(--t-bg-elevated) shrink-0">
-            <Icon icon="lucide:history" width={20} className="text-(--t-text-secondary)" />
-          </span>
-          <span className="flex-1 flex flex-col min-w-0">
-            <span className="flex items-center gap-2 text-base font-medium text-(--t-text-primary)">
-              <span className="truncate">{g === "older" ? versionDayLabel(t, v.capturedAt) : versionTime(v.capturedAt)}</span>
-              {v.reason === "pre_restore" && <TintBadge color="var(--t-text-dim)">{t(`${T}.beforeRestore`)}</TintBadge>}
-            </span>
-            {counts[v.id] !== undefined && (
-              <span className="text-sm text-(--t-text-dim)">{t(`${T}.changesSinceShort`, { count: counts[v.id] })}</span>
-            )}
-          </span>
-          <Icon icon="lucide:chevron-right" width={20} className="text-(--t-text-dim)" />
-        </button>
+        <VersionRow key={v.id} version={v} title={title(v, g)} h={h} onOpen={() => onOpen(v.id)} />
       ))}
     </div>
   ));
+}
+
+/** True while the element is on screen; always true where IntersectionObserver is missing. */
+function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
+  const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => setVisible(entries.some((e) => e.isIntersecting)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return visible;
+}
+
+function VersionRow({ version, title, h, onOpen }: { version: VaultVersion; title: string; h: VaultHistoryState; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLButtonElement>(null);
+  const visible = useOnScreen(ref);
+  const count = h.countOf(version.id);
+  const { requestCount, cancelCount } = h;
+  // Only rows on screen are counted: each count downloads and decrypts a version.
+  useEffect(() => {
+    if (!visible || count !== undefined) return;
+    requestCount(version.id);
+    return () => cancelCount(version.id);
+  }, [visible, count, version.id, requestCount, cancelCount]);
+
+  return (
+    <button
+      ref={ref}
+      data-version-id={version.id}
+      onClick={onOpen}
+      className="w-full flex items-center gap-4 min-h-[60px] px-4 py-2 text-left"
+    >
+      <span className="w-10 h-10 rounded-full flex items-center justify-center bg-(--t-bg-elevated) shrink-0">
+        <Icon icon="lucide:history" width={20} className="text-(--t-text-secondary)" />
+      </span>
+      <span className="flex-1 flex flex-col min-w-0">
+        <span className="flex items-center gap-2 text-base font-medium text-(--t-text-primary)">
+          <span className="truncate">{title}</span>
+          {version.reason === "pre_restore" && <TintBadge color="var(--t-text-dim)">{t(`${T}.beforeRestore`)}</TintBadge>}
+        </span>
+        {typeof count === "number" && (
+          <span className="text-sm text-(--t-text-dim)">{t(`${T}.changesSinceShort`, { count })}</span>
+        )}
+      </span>
+      <Icon icon="lucide:chevron-right" width={20} className="text-(--t-text-dim)" />
+    </button>
+  );
 }
 
 function ChangeRow({ change, detail, onOpen }: { change: VaultChange; detail: string; onOpen: () => void }) {
