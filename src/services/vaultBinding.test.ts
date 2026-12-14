@@ -1,5 +1,6 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import { FORGET, routeVaultSecret } from "@/test/vaultSecretRoute";
+import type { SecretRead } from "./vaultSecret";
 
 const h = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -7,7 +8,7 @@ const h = vi.hoisted(() => ({
   sealAvailable: true,
   bindResult: "ok",
   openResult: "ok",
-  readResult: "ok",
+  readResult: null as SecretRead | null,
   verify: vi.fn(async () => "ok"),
   systemAuthAvailable: true,
   systemAuthUnlock: true,
@@ -40,7 +41,7 @@ beforeEach(() => {
   h.sealAvailable = true;
   h.bindResult = "ok";
   h.openResult = "ok";
-  h.readResult = "ok";
+  h.readResult = null;
   vi.mocked(openWithStoredSecret).mockClear();
   h.systemAuthUnlock = true;
   h.systemAuthAvailable = true;
@@ -51,8 +52,8 @@ beforeEach(() => {
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
     if (cmd === "vault_secret_bind" && h.bindResult !== "ok") return h.bindResult;
-    if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult !== "ok") {
-      return { outcome: h.readResult, value: null };
+    if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult) {
+      return h.readResult;
     }
     return routeVaultSecret(h.store, cmd, args).value;
   });
@@ -94,16 +95,32 @@ test("a sealed secret unlocks after the prompt", async () => {
   expect(h.store.master_password_sealed).toBe("S:pw");
 });
 
-test.each(["cancelled", "failed", "unavailable"])("a sealed unlock returning %s never opens the vault or stores a plain copy", async (outcome) => {
-  h.store[FORGET] = "1";
-  h.store.master_password_sealed = "S:pw";
-  h.readResult = outcome;
-  expect(await unlockWithSystemAuth("r")).toBe(outcome);
-  expect(openWithStoredSecret).not.toHaveBeenCalled();
-  expect(h.verify).not.toHaveBeenCalled();
-  expect(h.store.master_password_sealed).toBe("S:pw");
-  expect(h.store.master_password).toBeUndefined();
-});
+// The emulator refuses plain writes with Remember off, so also check the attempted IPC calls.
+function expectNoPlainWrites() {
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_import", expect.objectContaining({ kind: "plain" }));
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_set", expect.anything());
+}
+
+test.each([
+  ["cancelled", "cancelled"],
+  ["failed", "failed"],
+  ["unavailable", "unavailable"],
+  ["none", "declined"],
+  ["ok", "declined"],
+] as const)(
+  "a sealed read returning %s with no value reports %s without opening or storing a plain copy",
+  async (outcome, expected) => {
+    h.store[FORGET] = "1";
+    h.store.master_password_sealed = "S:pw";
+    h.readResult = { outcome, value: null };
+    expect(await unlockWithSystemAuth("r")).toBe(expected);
+    expect(openWithStoredSecret).not.toHaveBeenCalled();
+    expect(h.verify).not.toHaveBeenCalled();
+    expect(h.store.master_password_sealed).toBe("S:pw");
+    expect(h.store.master_password).toBeUndefined();
+    expectNoPlainWrites();
+  },
+);
 
 test("stale blob is dropped and reported as invalidated", async () => {
   h.store.master_password_sealed = "S:old";
@@ -147,6 +164,7 @@ test("a password unlock can rebind a device with remembering off and no stored s
   expect(h.store.master_password).toBeUndefined();
   expect(await unlockWithSystemAuth("r")).toBe("ok");
   expect(h.store.master_password).toBeUndefined();
+  expectNoPlainWrites();
 });
 
 test("a cancelled rebind with remembering off leaves no stored secret", async () => {
@@ -156,6 +174,7 @@ test("a cancelled rebind with remembering off leaves no stored secret", async ()
   expect(await bindingStatus("local")).toBe("unbound");
   expect(h.store.master_password_sealed).toBeUndefined();
   expect(h.store.master_password).toBeUndefined();
+  expectNoPlainWrites();
 });
 
 test("rebind after a password unlock does nothing with the toggle off", async () => {
