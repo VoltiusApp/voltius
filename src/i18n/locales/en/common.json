@@ -26,7 +26,9 @@
       "moreOptions": "More options",
       "closePanel": "Close panel",
       "showPassword": "Show password",
-      "hidePassword": "Hide password"
+      "hidePassword": "Hide password",
+      "undo": "Undo",
+      "redo": "Redo"
     },
     "entity": {
       "host": "Host",
@@ -75,7 +77,9 @@
       "fileSaved": "Saved to {{path}}",
       "fileSaveFailed": "Couldn't save the file: {{error}}",
       "sessionRevoked": "This device was signed out of your Voltius account. Sign in again to keep syncing.",
-      "signInAgain": "Sign in"
+      "signInAgain": "Sign in",
+      "undone": "Undone: {{action}}",
+      "redone": "Redone: {{action}}"
     },
     "objectSync": {
       "notSynced": "Not synced · stays on this device",
@@ -331,7 +335,24 @@
       "pastedItems_one": "Pasted {{count}} item",
       "pastedItems_other": "Pasted {{count}} items",
       "movedToFolder_one": "Moved {{count}} item to folder",
-      "movedToFolder_other": "Moved {{count}} items to folder"
+      "movedToFolder_other": "Moved {{count}} items to folder",
+      "connectionCreated": "Added host \"{{name}}\"",
+      "connectionUpdated": "Edited host \"{{name}}\"",
+      "connectionDeleted": "Deleted host \"{{name}}\"",
+      "identityCreated": "Added identity \"{{name}}\"",
+      "identityUpdated": "Edited identity \"{{name}}\"",
+      "identityDeleted": "Deleted identity \"{{name}}\"",
+      "keyCreated": "Added key \"{{name}}\"",
+      "keyUpdated": "Edited key \"{{name}}\"",
+      "keyDeleted": "Deleted key \"{{name}}\"",
+      "snippetCreated": "Added snippet \"{{name}}\"",
+      "snippetUpdated": "Edited snippet \"{{name}}\"",
+      "snippetDeleted": "Deleted snippet \"{{name}}\"",
+      "folderCreated": "Added folder \"{{name}}\"",
+      "folderUpdated": "Edited folder \"{{name}}\"",
+      "tagDeleted": "Deleted tag \"{{name}}\"",
+      "tagRenamed": "Renamed tag \"{{from}}\" to \"{{to}}\"",
+      "distroChanged": "Changed the distro of \"{{name}}\""
     }
   }
 }

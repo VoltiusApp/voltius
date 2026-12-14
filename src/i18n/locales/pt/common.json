@@ -26,7 +26,9 @@
       "moreOptions": "Mais opções",
       "closePanel": "Fechar painel",
       "showPassword": "Mostrar senha",
-      "hidePassword": "Ocultar senha"
+      "hidePassword": "Ocultar senha",
+      "undo": "Desfazer",
+      "redo": "Refazer"
     },
     "entity": {
       "host": "Host",
@@ -75,7 +77,9 @@
       "fileSaved": "Salvo em {{path}}",
       "fileSaveFailed": "Não foi possível salvar o arquivo: {{error}}",
       "sessionRevoked": "Este dispositivo foi desconectado da sua conta Voltius. Entre novamente para continuar sincronizando.",
-      "signInAgain": "Entrar"
+      "signInAgain": "Entrar",
+      "undone": "Desfeito: {{action}}",
+      "redone": "Refeito: {{action}}"
     },
     "objectSync": {
       "notSynced": "Não sincronizado · fica neste dispositivo",
@@ -349,7 +353,24 @@
       "pastedItems_many": "Colados {{count}} itens",
       "movedToFolder_one": "Movido {{count}} item para a pasta",
       "movedToFolder_other": "Movidos {{count}} itens para a pasta",
-      "movedToFolder_many": "Movidos {{count}} itens para a pasta"
+      "movedToFolder_many": "Movidos {{count}} itens para a pasta",
+      "connectionCreated": "Host \"{{name}}\" adicionado",
+      "connectionUpdated": "Host \"{{name}}\" editado",
+      "connectionDeleted": "Host \"{{name}}\" excluído",
+      "identityCreated": "Identidade \"{{name}}\" adicionada",
+      "identityUpdated": "Identidade \"{{name}}\" editada",
+      "identityDeleted": "Identidade \"{{name}}\" excluída",
+      "keyCreated": "Chave \"{{name}}\" adicionada",
+      "keyUpdated": "Chave \"{{name}}\" editada",
+      "keyDeleted": "Chave \"{{name}}\" excluída",
+      "snippetCreated": "Snippet \"{{name}}\" adicionado",
+      "snippetUpdated": "Snippet \"{{name}}\" editado",
+      "snippetDeleted": "Snippet \"{{name}}\" excluído",
+      "folderCreated": "Pasta \"{{name}}\" adicionada",
+      "folderUpdated": "Pasta \"{{name}}\" editada",
+      "tagDeleted": "Tag \"{{name}}\" excluída",
+      "tagRenamed": "Tag \"{{from}}\" renomeada para \"{{to}}\"",
+      "distroChanged": "Distribuição de \"{{name}}\" alterada"
     }
   }
 }

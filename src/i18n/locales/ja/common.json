@@ -26,7 +26,9 @@
       "moreOptions": "その他のオプション",
       "closePanel": "パネルを閉じる",
       "showPassword": "パスワードを表示",
-      "hidePassword": "パスワードを非表示"
+      "hidePassword": "パスワードを非表示",
+      "undo": "元に戻す",
+      "redo": "やり直す"
     },
     "entity": {
       "host": "ホスト",
@@ -75,7 +77,9 @@
       "fileSaved": "{{path}} に保存しました",
       "fileSaveFailed": "ファイルを保存できませんでした: {{error}}",
       "sessionRevoked": "このデバイスは Voltius アカウントからサインアウトされました。同期を続けるには再度サインインしてください。",
-      "signInAgain": "サインイン"
+      "signInAgain": "サインイン",
+      "undone": "元に戻しました：{{action}}",
+      "redone": "やり直しました：{{action}}"
     },
     "objectSync": {
       "notSynced": "未同期 · このデバイスにのみ保存されます",
@@ -331,7 +335,24 @@
       "pastedItems_one": "{{count}} 件を貼り付けました",
       "pastedItems_other": "{{count}} 件を貼り付けました",
       "movedToFolder_one": "{{count}} 件をフォルダーに移動しました",
-      "movedToFolder_other": "{{count}} 件をフォルダーに移動しました"
+      "movedToFolder_other": "{{count}} 件をフォルダーに移動しました",
+      "connectionCreated": "ホスト「{{name}}」を追加",
+      "connectionUpdated": "ホスト「{{name}}」を編集",
+      "connectionDeleted": "ホスト「{{name}}」を削除",
+      "identityCreated": "ID「{{name}}」を追加",
+      "identityUpdated": "ID「{{name}}」を編集",
+      "identityDeleted": "ID「{{name}}」を削除",
+      "keyCreated": "鍵「{{name}}」を追加",
+      "keyUpdated": "鍵「{{name}}」を編集",
+      "keyDeleted": "鍵「{{name}}」を削除",
+      "snippetCreated": "スニペット「{{name}}」を追加",
+      "snippetUpdated": "スニペット「{{name}}」を編集",
+      "snippetDeleted": "スニペット「{{name}}」を削除",
+      "folderCreated": "フォルダー「{{name}}」を追加",
+      "folderUpdated": "フォルダー「{{name}}」を編集",
+      "tagDeleted": "タグ「{{name}}」を削除",
+      "tagRenamed": "タグ「{{from}}」の名前を「{{to}}」に変更",
+      "distroChanged": "「{{name}}」のディストリビューションを変更"
     }
   }
 }

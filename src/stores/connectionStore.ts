@@ -5,7 +5,8 @@ import { migrateLegacyNetbird } from "@/services/netbirdSettings";
 import * as api from "@/services/connections";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { useHistoryStore } from "@/stores/historyStore";
-import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory } from "@/stores/recreateHistory";
+import i18n from "@/i18n";
+import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory, historyLabel } from "@/stores/recreateHistory";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
@@ -156,7 +157,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
       set((s) => ({ teamConnections: upsertInTeamMap(s.teamConnections, vaultId, conn) }));
       reportAuditMutation("connection", "created", { id: conn.id, name: conn.name ?? conn.host, vault_id: conn.vault_id });
       pushCreateHistory({
-        label: `Created connection "${data.name ?? data.host}"`,
+        label: historyLabel("connection", "Created", data.name ?? data.host),
         id: conn.id,
         data,
         create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -171,7 +172,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     syncAfterEdit("connection");
     reportAuditMutation("connection", "created", { id: conn.id, name: conn.name ?? conn.host, vault_id: conn.vault_id });
     pushCreateHistory({
-      label: `Created connection "${data.name ?? data.host}"`,
+      label: historyLabel("connection", "Created", data.name ?? data.host),
       id: conn.id,
       data,
       create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -252,7 +253,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
       set((s) => ({ teamConnections: removeFromTeamMap(s.teamConnections, teamId, id) }));
       reportAuditMutation("connection", "deleted", { id: prev.id, name: prev.name ?? prev.host, vault_id: prev.vault_id });
       pushTeamDeleteHistory({
-        label: `Deleted connection "${prev.name ?? prev.host}"`,
+        label: historyLabel("connection", "Deleted", prev.name ?? prev.host),
         teamId,
         type: "connection",
         item: prev,
@@ -274,7 +275,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     if (prev) {
       const prevData: ConnectionFormData = connectionToFormData(prev);
       pushDeleteHistory({
-        label: `Deleted connection "${prev.name ?? prev.host}"`,
+        label: historyLabel("connection", "Deleted", prev.name ?? prev.host),
         id,
         data: prevData,
         create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -302,7 +303,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     if (prev) {
       const prevDistro = prev.distro ?? "";
       useHistoryStore.getState().push({
-        label: `Changed distro for "${prev.name ?? prev.host}"`,
+        label: i18n.t("common.history.distroChanged", { name: prev.name ?? prev.host }),
         undo: async () => { await useConnectionStore.getState().setDistro(id, prevDistro); },
         redo: async () => { await useConnectionStore.getState().setDistro(id, distro); },
       });
@@ -334,7 +335,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     await retagConnections(oldName, (tags) => tags.map((t) => (t === oldName ? newName : t)));
 
     useHistoryStore.getState().push({
-      label: `Renamed tag "${oldName}" to "${newName}"`,
+      label: i18n.t("common.history.tagRenamed", { from: oldName, to: newName }),
       undo: async () => { await useConnectionStore.getState().renameTag(newName, oldName); },
       redo: async () => { await useConnectionStore.getState().renameTag(oldName, newName); },
     });
@@ -346,7 +347,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     const prevTagsById = new Map(retagged.map((c) => [c.id, c.tags]));
 
     useHistoryStore.getState().push({
-      label: `Deleted tag "${name}"`,
+      label: i18n.t("common.history.tagDeleted", { name }),
       undo: async () => {
         const store = useConnectionStore.getState();
         await Promise.all(
@@ -430,7 +431,7 @@ async function retagTeamConnection(
 
 function recordConnectionUpdate(prev: Connection, data: ConnectionFormData): void {
   pushUpdateHistory({
-    label: `Updated connection "${prev.name ?? prev.host}"`,
+    label: historyLabel("connection", "Updated", prev.name ?? prev.host),
     kind: "connection",
     id: prev.id,
     before: connectionToFormData(prev),

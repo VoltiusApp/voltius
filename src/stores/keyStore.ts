@@ -3,7 +3,7 @@ import { assertNotPreviewing } from "@/services/previewGuard";
 import type { SshKey, SshKeyFormData } from "@/types";
 import * as api from "@/services/keys";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
-import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory } from "@/stores/recreateHistory";
+import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory, historyLabel } from "@/stores/recreateHistory";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
@@ -64,7 +64,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
       set((s) => ({ teamKeys: upsertInTeamMap(s.teamKeys, vaultId, key) }));
       reportAuditMutation("key", "created", { id: key.id, name: key.name ?? "unnamed", vault_id: key.vault_id }, { key_type: key.key_type });
       pushCreateHistory({
-        label: `Saved key "${key.name ?? "unnamed"}"`,
+        label: historyLabel("key", "Created", key.name ?? "unnamed"),
         id: key.id,
         data,
         create: (d) => useKeyStore.getState().saveKey(d),
@@ -79,7 +79,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
     syncAfterEdit("key");
     reportAuditMutation("key", "created", { id: key.id, name: key.name ?? "unnamed", vault_id: key.vault_id }, { key_type: key.key_type });
     pushCreateHistory({
-      label: `Saved key "${key.name ?? "unnamed"}"`,
+      label: historyLabel("key", "Created", key.name ?? "unnamed"),
       id: key.id,
       data,
       create: (d) => useKeyStore.getState().saveKey(d),
@@ -194,7 +194,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
       set((s) => ({ teamKeys: removeFromTeamMap(s.teamKeys, teamId, id) }));
       reportAuditMutation("key", "deleted", { id: prev.id, name: prev.name ?? "unnamed", vault_id: prev.vault_id }, { key_type: prev.key_type });
       pushTeamDeleteHistory({
-        label: `Deleted key "${prev.name ?? "unnamed"}"`,
+        label: historyLabel("key", "Deleted", prev.name ?? "unnamed"),
         teamId,
         type: "key",
         item: prev,
@@ -216,7 +216,7 @@ export const useKeyStore = create<KeyStore>((set, get) => ({
     if (prev) {
       const prevData = keyToFormData(prev);
       pushDeleteHistory({
-        label: `Deleted key "${prev.name ?? "unnamed"}"`,
+        label: historyLabel("key", "Deleted", prev.name ?? "unnamed"),
         id,
         data: prevData,
         create: (d) => useKeyStore.getState().saveKey(d),
@@ -237,7 +237,7 @@ export function findAnyKey(id: string): SshKey | undefined {
 
 function recordKeyUpdate(prev: SshKey, data: SshKeyFormData): void {
   pushUpdateHistory({
-    label: `Updated key "${prev.name ?? "unnamed"}"`,
+    label: historyLabel("key", "Updated", prev.name ?? "unnamed"),
     kind: "key",
     id: prev.id,
     before: keyToFormData(prev),

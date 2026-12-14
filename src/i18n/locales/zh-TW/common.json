@@ -26,7 +26,9 @@
       "moreOptions": "更多選項",
       "closePanel": "關閉面板",
       "showPassword": "顯示密碼",
-      "hidePassword": "隱藏密碼"
+      "hidePassword": "隱藏密碼",
+      "undo": "復原",
+      "redo": "重做"
     },
     "entity": {
       "host": "主機",
@@ -75,7 +77,9 @@
       "fileSaved": "已儲存至 {{path}}",
       "fileSaveFailed": "無法儲存檔案：{{error}}",
       "sessionRevoked": "此裝置已從您的 Voltius 帳號登出。請重新登入以繼續同步。",
-      "signInAgain": "登入"
+      "signInAgain": "登入",
+      "undone": "已復原：{{action}}",
+      "redone": "已重做：{{action}}"
     },
     "objectSync": {
       "notSynced": "未同步 · 僅保留於此裝置",
@@ -313,7 +317,24 @@
     "history": {
       "movedItems_other": "已移動 {{count}} 個項目",
       "pastedItems_other": "已貼上 {{count}} 個項目",
-      "movedToFolder_other": "已將 {{count}} 個項目移至資料夾"
+      "movedToFolder_other": "已將 {{count}} 個項目移至資料夾",
+      "connectionCreated": "已新增主機「{{name}}」",
+      "connectionUpdated": "已編輯主機「{{name}}」",
+      "connectionDeleted": "已刪除主機「{{name}}」",
+      "identityCreated": "已新增身分「{{name}}」",
+      "identityUpdated": "已編輯身分「{{name}}」",
+      "identityDeleted": "已刪除身分「{{name}}」",
+      "keyCreated": "已新增金鑰「{{name}}」",
+      "keyUpdated": "已編輯金鑰「{{name}}」",
+      "keyDeleted": "已刪除金鑰「{{name}}」",
+      "snippetCreated": "已新增指令片段「{{name}}」",
+      "snippetUpdated": "已編輯指令片段「{{name}}」",
+      "snippetDeleted": "已刪除指令片段「{{name}}」",
+      "folderCreated": "已新增資料夾「{{name}}」",
+      "folderUpdated": "已編輯資料夾「{{name}}」",
+      "tagDeleted": "已刪除標籤「{{name}}」",
+      "tagRenamed": "已將標籤「{{from}}」重新命名為「{{to}}」",
+      "distroChanged": "已變更「{{name}}」的發行版"
     }
   }
 }
