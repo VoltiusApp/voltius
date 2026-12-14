@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   authenticate: vi.fn(),
   addAccount: vi.fn(),
   createServerAccount: vi.fn(),
+  createLocal: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -18,7 +19,7 @@ vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("./LogoBadge", () => ({ default: () => null }));
 vi.mock("@/services/account", () => ({
-  createLocalAccountNoPassword: vi.fn(),
+  createLocalAccountNoPassword: h.createLocal,
   createServerAccount: h.createServerAccount,
   authenticateServerAccount: h.authenticate,
   login: h.login,
@@ -107,4 +108,13 @@ test("adding the account already signed in shows why nothing happened", async ()
   h.addAccount.mockRejectedValue(new AccountAlreadyActiveError());
   await unlockBlockedThenSignIn();
   await waitFor(() => expect(screen.getByText("common.error.accountAlreadyActive")).toBeTruthy());
+});
+
+test("a failed local account setup on first launch shows the error", async () => {
+  h.createLocal.mockRejectedValue(new Error("Couldn't access platform storage: Secret Service: no result found"));
+  const onReady = vi.fn();
+  render(<AuthPage isLocked={false} onReady={onReady} />);
+  fireEvent.click(screen.getByText("layout.auth.getStarted"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Secret Service: no result found"));
+  expect(onReady).not.toHaveBeenCalled();
 });

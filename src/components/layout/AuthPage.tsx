@@ -298,6 +298,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
           loading={loading}
           onClick={() => wrap(createLocalAccountNoPassword)}
         />
+        <ErrorMsg msg={error} />
 
         <div className="flex items-center gap-2 my-4">
           <div className="flex-1 h-px bg-(--t-border)" />
