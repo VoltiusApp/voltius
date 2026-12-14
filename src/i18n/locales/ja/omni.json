@@ -142,7 +142,8 @@
       "copyTerminalOutput": "ターミナルの出力をコピー",
       "saveTerminalOutput": "ターミナルの出力を保存…",
       "terminalOutputCopied": "ターミナルの出力をコピーしました",
-      "databaseTool": "データベース: {{tool}}"
+      "databaseTool": "データベース: {{tool}}",
+      "vaultHistory": "ボールト履歴"
     },
     "dialogLabel": "コマンドパレット",
     "resultCount_one": "{{count}} 件の結果",

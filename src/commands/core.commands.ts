@@ -12,6 +12,8 @@ import { clearTerminal, getTerminalApi, readTerminalSnapshot, selectAllTerminal 
 import { writeClipboard } from "@/utils/clipboard";
 import { appToast } from "@/services/appToast";
 import { saveTextFile } from "@/services/saveFile";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { openVaultHistory } from "@/stores/vaultHistoryDialogStore";
 
 const noActiveTab = () =>
   activeTabTarget() ? undefined : { message: i18n.t("omni.commands.noActiveTab"), proceed: false };
@@ -88,6 +90,14 @@ export const commands: OmniCommand[] = [
     icon: "lucide:settings",
     keywords: ["preferences", "config", "options", "appearance", "theme"],
     execute: () => useUIStore.getState().openSettings(),
+  }),
+  defineCommand({
+    id: "core:vault-history",
+    label: lazyT("omni.commands.vaultHistory"),
+    icon: "lucide:history",
+    keywords: ["history", "version", "restore", "recover", "undo", "backup", "deleted", "vault"],
+    badge: () => (useSubscriptionStore.getState().isPro ? undefined : i18n.t("settings.account.plan.name.pro")),
+    execute: openVaultHistory,
   }),
   defineCommand({
     id: "core:check-for-update",

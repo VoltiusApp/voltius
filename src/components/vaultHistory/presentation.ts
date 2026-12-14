@@ -1,0 +1,159 @@
+import type { TFunction } from "i18next";
+import type { VaultVersion } from "@/services/vaultHistory/api";
+import type { VaultChange, VaultObjectType } from "@/services/vaultHistory/diff";
+import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { formatDate, formatList, formatTime, HOUR_MINUTE, MONTH_DAY } from "@/utils/localeFormat";
+
+export const TYPE_ICON: Record<VaultObjectType, string> = {
+  connection: "lucide:server",
+  identity: "lucide:id-card",
+  key: "lucide:key-round",
+  folder: "lucide:folder",
+  snippet: "lucide:square-code",
+  snippetFolder: "lucide:folder-code",
+  portForward: PORT_FORWARDING_ICON,
+  favoriteCommand: "lucide:star",
+  plugin: "lucide:puzzle",
+};
+
+export const KIND_STYLE: Record<VaultChange["kind"], { color: string; icon: string }> = {
+  removed: { color: "var(--t-status-error)", icon: "lucide:minus" },
+  modified: { color: "var(--t-status-warning)", icon: "lucide:pencil" },
+  added: { color: "var(--t-status-connected)", icon: "lucide:plus" },
+};
+
+const PM_FIELDS = "settings.integrations.passwordManagers.changes.fields";
+const FIELD_LABEL_KEYS: Record<string, string> = {
+  name: "folders.editPanel.nameLabel",
+  label: "keychain.common.label",
+  host: `${PM_FIELDS}.host`,
+  port: `${PM_FIELDS}.port`,
+  username: `${PM_FIELDS}.username`,
+  tags: "common.entity.tags",
+  folder_id: "common.entity.folder",
+  key_id: "common.entity.key",
+  identity_id: "connections.identitySelector.title",
+  notes: "connections.form.sectionNotes",
+  description: "portForwarding.ruleForm.description",
+  content: "mobile.snippetEdit.contentLabel",
+};
+const SECRET_LABEL_KEYS: Record<string, string> = {
+  password: `${PM_FIELDS}.password`,
+  passphrase: "connections.form.passphrase",
+  private: `${PM_FIELDS}.privateKey`,
+  public: `${PM_FIELDS}.publicKey`,
+  totp: `${PM_FIELDS}.totp`,
+  key: `${PM_FIELDS}.privateKey`,
+};
+
+const humanize = (raw: string) => {
+  const s = raw.replace(/_id$/, "").replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+export function fieldLabel(t: TFunction, field: string): string {
+  const key = FIELD_LABEL_KEYS[field];
+  return key ? t(key) : humanize(field);
+}
+
+/** Secret keys are `<type>:<id>` or `<type>:<id>:<field>`. */
+export function secretLabel(t: TFunction, secretKey: string): string {
+  const [type, , field] = secretKey.split(":");
+  const name = field ?? type;
+  const key = SECRET_LABEL_KEYS[name];
+  return key ? t(key) : humanize(name);
+}
+
+function changedLabels(t: TFunction, c: VaultChange): string[] {
+  return [...new Set([...c.changedFields.map((f) => fieldLabel(t, f)), ...c.changedSecrets.map((k) => secretLabel(t, k))])];
+}
+
+function address(e: Record<string, unknown> | undefined): string | null {
+  const host = e?.host;
+  if (typeof host !== "string" || !host) return null;
+  return typeof e?.username === "string" && e.username ? `${e.username}@${host}` : host;
+}
+
+/** The row's second line: what changed, or what the object is; then its vault when there are several. */
+export function changeDetail(t: TFunction, c: VaultChange, vaultName?: string | null): string {
+  const what = c.kind === "modified"
+    ? formatList(changedLabels(t, c))
+    : address(c.before ?? c.now) ?? t(`shared.vaultHistory.types.${c.type}`);
+  return vaultName ? `${what} · ${vaultName}` : what;
+}
+
+export interface CompareRow {
+  key: string;
+  label: string;
+  then: string;
+  now: string;
+  secret: boolean;
+  differs: boolean;
+}
+
+const CONTEXT_FIELDS = ["host", "port", "username"];
+const EMPTY = "—";
+
+function show(v: unknown): string {
+  if (v === undefined || v === null || v === "") return EMPTY;
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+}
+
+/** Field-by-field view of a modified item: a few identifying fields for context, then what changed. */
+export function compareRows(
+  t: TFunction,
+  c: VaultChange,
+  thenSecrets: Record<string, string>,
+  nowSecrets: Record<string, string>,
+): CompareRow[] {
+  const changed = new Set(c.changedFields);
+  const fields = [
+    ...CONTEXT_FIELDS.filter((f) => !changed.has(f) && (c.before?.[f] !== undefined || c.now?.[f] !== undefined)),
+    ...c.changedFields,
+  ];
+  return [
+    ...fields.map((f) => ({
+      key: f, label: fieldLabel(t, f), then: show(c.before?.[f]), now: show(c.now?.[f]), secret: false, differs: changed.has(f),
+    })),
+    ...c.changedSecrets.map((k) => ({
+      key: k, label: secretLabel(t, k), then: show(thenSecrets[k]), now: show(nowSecrets[k]), secret: true, differs: true,
+    })),
+  ];
+}
+
+export const versionDay = (capturedAt: string | Date) => formatDate(capturedAt, MONTH_DAY);
+export const versionTime = (capturedAt: string | Date) => formatTime(capturedAt, HOUR_MINUTE);
+export const versionWhen = (capturedAt: string) => ({ day: versionDay(capturedAt), time: versionTime(capturedAt) });
+
+export interface TimelineDay {
+  key: string;
+  date: Date;
+  /** Oldest first. */
+  versions: VaultVersion[];
+}
+
+export const localDayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function timelineDays(versions: VaultVersion[], now = new Date(), count = 30): TimelineDay[] {
+  const days = Array.from({ length: count }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (count - 1 - i));
+    return { key: localDayKey(date), date, versions: [] as VaultVersion[] };
+  });
+  const byKey = new Map(days.map((d) => [d.key, d]));
+  for (const v of versions) byKey.get(localDayKey(new Date(v.capturedAt)))?.versions.push(v);
+  for (const d of days) d.versions.sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
+  return days;
+}
+
+export interface ChangeCounts {
+  removed: number;
+  modified: number;
+  added: number;
+}
+
+export function countChanges(changes: VaultChange[]): ChangeCounts {
+  const counts = { removed: 0, modified: 0, added: 0 };
+  for (const c of changes) counts[c.kind]++;
+  return counts;
+}

@@ -137,7 +137,8 @@
       "copyTerminalOutput": "複製終端機輸出",
       "saveTerminalOutput": "儲存終端機輸出……",
       "terminalOutputCopied": "已複製終端機輸出",
-      "databaseTool": "資料庫：{{tool}}"
+      "databaseTool": "資料庫：{{tool}}",
+      "vaultHistory": "保險庫歷史"
     },
     "dialogLabel": "指令面板",
     "resultCount_other": "{{count}} 筆結果",

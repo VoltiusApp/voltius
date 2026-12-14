@@ -142,7 +142,8 @@
       "copyTerminalOutput": "Terminal Çıktısını Kopyala",
       "saveTerminalOutput": "Terminal Çıktısını Kaydet…",
       "terminalOutputCopied": "Terminal çıktısı kopyalandı",
-      "databaseTool": "Veritabanı: {{tool}}"
+      "databaseTool": "Veritabanı: {{tool}}",
+      "vaultHistory": "Kasa Geçmişi"
     },
     "dialogLabel": "Komut paleti",
     "resultCount_one": "{{count}} sonuç",

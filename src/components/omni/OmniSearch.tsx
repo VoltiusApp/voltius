@@ -43,7 +43,8 @@ import { launchHost, launchQuickConnect, launchLocalShell } from "@/services/lau
 import { sessionDisplayName } from "@/services/teamSharing";
 import { isJoinInput, joinInputStrength } from "@/services/resolveJoinInput";
 import { appToast } from "@/services/appToast";
-import { commandGuard } from "@/commands/defineCommand";
+import { commandBadge, commandGuard } from "@/commands/defineCommand";
+import { PlanBadge } from "@/components/shared/ProBadge";
 import { recentlyUsed } from "@/utils/recentHosts";
 import {
   selectLocalShellItems,
@@ -85,7 +86,7 @@ type OmniItem =
   | { kind: "session"; session: TerminalSession; connection: Connection | undefined }
   | { kind: "key"; key: SshKey }
   | { kind: "identity"; identity: Identity }
-  | { kind: "action"; id: string; label: string; icon: string; description?: string; keybinding?: string }
+  | { kind: "action"; id: string; label: string; icon: string; description?: string; keybinding?: string; badge?: string }
   | { kind: "snippet"; snippet: Snippet }
   | { kind: "team-session"; session: ActiveSession; alreadyIn: boolean }
   | { kind: "toggle"; id: string; label: string; icon: string; description?: string; keywords?: string[]; value: boolean; locked?: boolean; onToggle: (v: boolean) => void }
@@ -373,6 +374,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
             icon: cmd.icon,
             description: section === actionsSection ? undefined : section,
             keybinding: cmd.keybinding ?? (sc && formatShortcut(sc)),
+            badge: commandBadge(cmd)?.(),
           };
         }),
     );
@@ -707,11 +709,14 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
             leading={<OmniTile icon={item.icon} />}
             label={item.label}
             detail={item.description}
-            trailing={item.keybinding && (
-              <kbd className="text-xs px-1.5 py-0.5 rounded-sm shrink-0 font-mono bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">
-                {item.keybinding}
-              </kbd>
-            )}
+            trailing={<>
+              {item.badge && <PlanBadge>{item.badge}</PlanBadge>}
+              {item.keybinding && (
+                <kbd className="text-xs px-1.5 py-0.5 rounded-sm shrink-0 font-mono bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">
+                  {item.keybinding}
+                </kbd>
+              )}
+            </>}
           />
         );
       case "snippet":

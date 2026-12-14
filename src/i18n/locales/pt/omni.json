@@ -147,7 +147,8 @@
       "copyTerminalOutput": "Copiar Saída do Terminal",
       "saveTerminalOutput": "Salvar Saída do Terminal…",
       "terminalOutputCopied": "Saída do terminal copiada",
-      "databaseTool": "Base de dados: {{tool}}"
+      "databaseTool": "Base de dados: {{tool}}",
+      "vaultHistory": "Histórico do cofre"
     },
     "dialogLabel": "Paleta de comandos",
     "resultCount_one": "{{count}} resultado",

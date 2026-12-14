@@ -142,7 +142,8 @@
       "copyTerminalOutput": "Terminalausgabe kopieren",
       "saveTerminalOutput": "Terminalausgabe speichern…",
       "terminalOutputCopied": "Terminalausgabe kopiert",
-      "databaseTool": "Datenbank: {{tool}}"
+      "databaseTool": "Datenbank: {{tool}}",
+      "vaultHistory": "Tresorverlauf"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",

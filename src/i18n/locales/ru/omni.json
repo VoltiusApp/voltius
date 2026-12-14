@@ -152,7 +152,8 @@
       "copyTerminalOutput": "Копировать вывод терминала",
       "saveTerminalOutput": "Сохранить вывод терминала…",
       "terminalOutputCopied": "Вывод терминала скопирован",
-      "databaseTool": "База данных: {{tool}}"
+      "databaseTool": "База данных: {{tool}}",
+      "vaultHistory": "История хранилища"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",

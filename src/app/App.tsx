@@ -44,6 +44,7 @@ import { DatabaseDiscoveryDialog } from "@/components/database/discovery/Databas
 import { TransactionCloseConfirm } from "@/components/database/TransactionCloseConfirm";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
+import { VaultHistoryDialog } from "@/components/vaultHistory/VaultHistoryDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
 import { GlobalTransferQueue } from "@/components/filetransfer/GlobalTransferQueue";
 import { RuleSetPromptHost } from "@/components/permissions/RuleSetPromptHost";
@@ -118,6 +119,7 @@ function App() {
       <SyncedPluginConsentHost />
       <LanSyncIntroModal />
       <PairDeviceDialog />
+      <VaultHistoryDialog />
       <DatabaseDiscoveryDialog />
       <TransactionCloseConfirm />
       <RuleSetPromptHost />
