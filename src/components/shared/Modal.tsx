@@ -10,12 +10,14 @@ interface Props {
   blur?: boolean;
 }
 
-const open: object[] = [];
+const open: { doc: Document }[] = [];
+
+export const hasOpenModal = (doc: Document) => open.some((m) => m.doc === doc);
 
 export function Modal({ onClose, onEnter, children, blur = true }: Props) {
   const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const self = useRef({});
+  const self = useRef({ doc });
 
   useEffect(() => {
     const me = self.current;

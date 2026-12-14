@@ -26,7 +26,9 @@
       "moreOptions": "Plus d'options",
       "closePanel": "Fermer le panneau",
       "showPassword": "Afficher le mot de passe",
-      "hidePassword": "Masquer le mot de passe"
+      "hidePassword": "Masquer le mot de passe",
+      "undo": "Annuler",
+      "redo": "Rétablir"
     },
     "entity": {
       "host": "Hôte",
@@ -75,7 +77,9 @@
       "fileSaved": "Enregistré dans {{path}}",
       "fileSaveFailed": "Impossible d'enregistrer le fichier : {{error}}",
       "sessionRevoked": "Cet appareil a été déconnecté de votre compte Voltius. Reconnectez-vous pour continuer la synchronisation.",
-      "signInAgain": "Se connecter"
+      "signInAgain": "Se connecter",
+      "undone": "Annulé : {{action}}",
+      "redone": "Rétabli : {{action}}"
     },
     "objectSync": {
       "notSynced": "Non synchronisé · reste sur cet appareil",
@@ -349,7 +353,24 @@
       "pastedItems_other": "{{count}} éléments collés",
       "movedToFolder_one": "{{count}} élément déplacé dans le dossier",
       "movedToFolder_many": "{{count}} éléments déplacés dans le dossier",
-      "movedToFolder_other": "{{count}} éléments déplacés dans le dossier"
+      "movedToFolder_other": "{{count}} éléments déplacés dans le dossier",
+      "connectionCreated": "Hôte « {{name}} » ajouté",
+      "connectionUpdated": "Hôte « {{name}} » modifié",
+      "connectionDeleted": "Hôte « {{name}} » supprimé",
+      "identityCreated": "Identité « {{name}} » ajoutée",
+      "identityUpdated": "Identité « {{name}} » modifiée",
+      "identityDeleted": "Identité « {{name}} » supprimée",
+      "keyCreated": "Clé « {{name}} » ajoutée",
+      "keyUpdated": "Clé « {{name}} » modifiée",
+      "keyDeleted": "Clé « {{name}} » supprimée",
+      "snippetCreated": "Snippet « {{name}} » ajouté",
+      "snippetUpdated": "Snippet « {{name}} » modifié",
+      "snippetDeleted": "Snippet « {{name}} » supprimé",
+      "folderCreated": "Dossier « {{name}} » ajouté",
+      "folderUpdated": "Dossier « {{name}} » modifié",
+      "tagDeleted": "Tag « {{name}} » supprimé",
+      "tagRenamed": "Tag « {{from}} » renommé en « {{to}} »",
+      "distroChanged": "Distribution de « {{name}} » modifiée"
     }
   }
 }

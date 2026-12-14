@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { test, expect, beforeEach } from "vitest";
+import { test, expect, beforeEach, vi } from "vitest";
 import { useHistoryStore } from "./historyStore";
+import { useNotificationStore } from "./notificationStore";
 
 const noop = async () => {};
 const entry = (label: string) => ({ label, undo: noop, redo: noop });
@@ -64,4 +65,39 @@ test("a failing window still closes", async () => {
   expect(useHistoryStore.getState().suppressing).toBe(false);
   useHistoryStore.getState().push(entry("after"));
   expect(useHistoryStore.getState().past).toHaveLength(1);
+});
+
+const lastToast = () => {
+  const { toasts } = useNotificationStore.getState();
+  return toasts[toasts.length - 1];
+};
+
+test("an undo names what it reversed and offers redo", async () => {
+  useNotificationStore.setState({ toasts: [] });
+  const calls: string[] = [];
+  useHistoryStore.getState().push({
+    label: "Added host \"web\"",
+    undo: async () => { calls.push("undo"); },
+    redo: async () => { calls.push("redo"); },
+  });
+
+  await useHistoryStore.getState().undo();
+  const toast = lastToast();
+  expect(toast.message).toContain("Added host \"web\"");
+  expect(toast.action?.label).toBe("Redo");
+
+  toast.action!.onClick();
+  await vi.waitFor(() => expect(calls).toEqual(["undo", "redo"]));
+  expect(useHistoryStore.getState().canUndo).toBe(true);
+  expect(lastToast().action?.label).toBe("Undo");
+});
+
+test("a failed undo puts the entry back and says so", async () => {
+  useNotificationStore.setState({ toasts: [] });
+  useHistoryStore.getState().push({ label: "x", undo: async () => { throw new Error("boom"); }, redo: noop });
+
+  await useHistoryStore.getState().undo();
+  expect(useHistoryStore.getState().past).toHaveLength(1);
+  expect(useHistoryStore.getState().future).toHaveLength(0);
+  expect(lastToast().severity).toBe("error");
 });

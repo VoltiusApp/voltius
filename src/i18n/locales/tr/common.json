@@ -26,7 +26,9 @@
       "moreOptions": "Diğer seçenekler",
       "closePanel": "Paneli kapat",
       "showPassword": "Parolayı göster",
-      "hidePassword": "Parolayı gizle"
+      "hidePassword": "Parolayı gizle",
+      "undo": "Geri al",
+      "redo": "Yinele"
     },
     "entity": {
       "host": "Sunucu",
@@ -75,7 +77,9 @@
       "fileSaved": "{{path}} konumuna kaydedildi",
       "fileSaveFailed": "Dosya kaydedilemedi: {{error}}",
       "sessionRevoked": "Bu cihazda Voltius hesabınızın oturumu kapatıldı. Eşitlemeye devam etmek için yeniden oturum açın.",
-      "signInAgain": "Oturum aç"
+      "signInAgain": "Oturum aç",
+      "undone": "Geri alındı: {{action}}",
+      "redone": "Yinelendi: {{action}}"
     },
     "objectSync": {
       "notSynced": "Eşitlenmiyor · bu cihazda kalır",
@@ -331,7 +335,24 @@
       "pastedItems_one": "{{count}} öğe yapıştırıldı",
       "pastedItems_other": "{{count}} öğe yapıştırıldı",
       "movedToFolder_one": "{{count}} öğe klasöre taşındı",
-      "movedToFolder_other": "{{count}} öğe klasöre taşındı"
+      "movedToFolder_other": "{{count}} öğe klasöre taşındı",
+      "connectionCreated": "\"{{name}}\" sunucusu eklendi",
+      "connectionUpdated": "\"{{name}}\" sunucusu düzenlendi",
+      "connectionDeleted": "\"{{name}}\" sunucusu silindi",
+      "identityCreated": "\"{{name}}\" kimliği eklendi",
+      "identityUpdated": "\"{{name}}\" kimliği düzenlendi",
+      "identityDeleted": "\"{{name}}\" kimliği silindi",
+      "keyCreated": "\"{{name}}\" anahtarı eklendi",
+      "keyUpdated": "\"{{name}}\" anahtarı düzenlendi",
+      "keyDeleted": "\"{{name}}\" anahtarı silindi",
+      "snippetCreated": "\"{{name}}\" kod parçacığı eklendi",
+      "snippetUpdated": "\"{{name}}\" kod parçacığı düzenlendi",
+      "snippetDeleted": "\"{{name}}\" kod parçacığı silindi",
+      "folderCreated": "\"{{name}}\" klasörü eklendi",
+      "folderUpdated": "\"{{name}}\" klasörü düzenlendi",
+      "tagDeleted": "\"{{name}}\" etiketi silindi",
+      "tagRenamed": "\"{{from}}\" etiketi \"{{to}}\" olarak yeniden adlandırıldı",
+      "distroChanged": "\"{{name}}\" için dağıtım değiştirildi"
     }
   }
 }

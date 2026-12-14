@@ -5,7 +5,7 @@ import * as api from "@/services/folders";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { useHistoryStore } from "@/stores/historyStore";
-import { pushCreateHistory } from "@/stores/recreateHistory";
+import { pushCreateHistory, historyLabel } from "@/stores/recreateHistory";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { useIdentityStore } from "@/stores/identityStore";
@@ -78,7 +78,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       set((s) => ({ teamFolders: upsertInTeamMap(s.teamFolders, vaultId, folder) }));
       reportAuditMutation("folder", "created", { id: folder.id, name: folder.name, vault_id: folder.vault_id }, { object_type: folder.object_type });
       pushCreateHistory({
-        label: `Created folder "${folder.name}"`,
+        label: historyLabel("folder", "Created", folder.name),
         id: folder.id,
         data,
         create: (d) => useFolderStore.getState().saveFolder(d),
@@ -94,7 +94,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     syncAfterEdit("folder");
     reportAuditMutation("folder", "created", { id: folder.id, name: folder.name, vault_id: folder.vault_id }, { object_type: folder.object_type });
     pushCreateHistory({
-      label: `Created folder "${folder.name}"`,
+      label: historyLabel("folder", "Created", folder.name),
       id: folder.id,
       data,
       create: (d) => useFolderStore.getState().saveFolder(d),
@@ -142,7 +142,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       reportAuditMutation("folder", "updated", { id: migrated.id, name: migrated.name, vault_id: migrated.vault_id }, { object_type: migrated.object_type });
       const prevData = folderToFormData(prev);
       useHistoryStore.getState().push({
-        label: `Updated folder "${prev.name}"`,
+        label: historyLabel("folder", "Updated", prev.name),
         undo: async () => { await useFolderStore.getState().updateFolder(id, prevData); },
         redo: async () => { await useFolderStore.getState().updateFolder(id, data); },
       });
@@ -179,7 +179,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     if (prev) {
       const prevData = folderToFormData(prev);
       useHistoryStore.getState().push({
-        label: `Updated folder "${prev.name}"`,
+        label: historyLabel("folder", "Updated", prev.name),
         undo: async () => { await useFolderStore.getState().updateFolder(id, prevData); },
         redo: async () => { await useFolderStore.getState().updateFolder(id, data); },
       });

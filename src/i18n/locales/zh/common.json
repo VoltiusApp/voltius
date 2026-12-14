@@ -26,7 +26,9 @@
       "moreOptions": "更多选项",
       "closePanel": "关闭面板",
       "showPassword": "显示密码",
-      "hidePassword": "隐藏密码"
+      "hidePassword": "隐藏密码",
+      "undo": "撤销",
+      "redo": "重做"
     },
     "entity": {
       "host": "主机",
@@ -75,7 +77,9 @@
       "fileSaved": "已保存到 {{path}}",
       "fileSaveFailed": "无法保存文件：{{error}}",
       "sessionRevoked": "此设备已退出您的 Voltius 账户。请重新登录以继续同步。",
-      "signInAgain": "登录"
+      "signInAgain": "登录",
+      "undone": "已撤销：{{action}}",
+      "redone": "已重做：{{action}}"
     },
     "objectSync": {
       "notSynced": "未同步 · 仅保留在本设备",
@@ -322,7 +326,24 @@
     "history": {
       "movedItems_other": "已移动 {{count}} 个项目",
       "pastedItems_other": "已粘贴 {{count}} 个项目",
-      "movedToFolder_other": "已将 {{count}} 个项目移至文件夹"
+      "movedToFolder_other": "已将 {{count}} 个项目移至文件夹",
+      "connectionCreated": "已添加主机“{{name}}”",
+      "connectionUpdated": "已编辑主机“{{name}}”",
+      "connectionDeleted": "已删除主机“{{name}}”",
+      "identityCreated": "已添加身份“{{name}}”",
+      "identityUpdated": "已编辑身份“{{name}}”",
+      "identityDeleted": "已删除身份“{{name}}”",
+      "keyCreated": "已添加密钥“{{name}}”",
+      "keyUpdated": "已编辑密钥“{{name}}”",
+      "keyDeleted": "已删除密钥“{{name}}”",
+      "snippetCreated": "已添加代码片段“{{name}}”",
+      "snippetUpdated": "已编辑代码片段“{{name}}”",
+      "snippetDeleted": "已删除代码片段“{{name}}”",
+      "folderCreated": "已添加文件夹“{{name}}”",
+      "folderUpdated": "已编辑文件夹“{{name}}”",
+      "tagDeleted": "已删除标签“{{name}}”",
+      "tagRenamed": "已将标签“{{from}}”重命名为“{{to}}”",
+      "distroChanged": "已更改“{{name}}”的发行版"
     }
   }
 }

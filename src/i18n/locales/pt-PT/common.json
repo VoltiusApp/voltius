@@ -26,7 +26,9 @@
       "moreOptions": "Mais opções",
       "closePanel": "Fechar painel",
       "showPassword": "Mostrar palavra-passe",
-      "hidePassword": "Ocultar palavra-passe"
+      "hidePassword": "Ocultar palavra-passe",
+      "undo": "Anular",
+      "redo": "Refazer"
     },
     "entity": {
       "host": "Host",
@@ -75,7 +77,9 @@
       "fileSaved": "Guardado em {{path}}",
       "fileSaveFailed": "Não foi possível guardar o ficheiro: {{error}}",
       "sessionRevoked": "Este dispositivo foi desconectado da sua conta Voltius. Entre novamente para continuar a sincronizar.",
-      "signInAgain": "Entrar"
+      "signInAgain": "Entrar",
+      "undone": "Anulado: {{action}}",
+      "redone": "Refeito: {{action}}"
     },
     "objectSync": {
       "notSynced": "Não sincronizado · fica neste dispositivo",
@@ -349,7 +353,24 @@
       "pastedItems_many": "Colados {{count}} itens",
       "movedToFolder_one": "Movido {{count}} item para a pasta",
       "movedToFolder_other": "Movidos {{count}} itens para a pasta",
-      "movedToFolder_many": "Movidos {{count}} itens para a pasta"
+      "movedToFolder_many": "Movidos {{count}} itens para a pasta",
+      "connectionCreated": "Host \"{{name}}\" adicionado",
+      "connectionUpdated": "Host \"{{name}}\" editado",
+      "connectionDeleted": "Host \"{{name}}\" eliminado",
+      "identityCreated": "Identidade \"{{name}}\" adicionada",
+      "identityUpdated": "Identidade \"{{name}}\" editada",
+      "identityDeleted": "Identidade \"{{name}}\" eliminada",
+      "keyCreated": "Chave \"{{name}}\" adicionada",
+      "keyUpdated": "Chave \"{{name}}\" editada",
+      "keyDeleted": "Chave \"{{name}}\" eliminada",
+      "snippetCreated": "Snippet \"{{name}}\" adicionado",
+      "snippetUpdated": "Snippet \"{{name}}\" editado",
+      "snippetDeleted": "Snippet \"{{name}}\" eliminado",
+      "folderCreated": "Pasta \"{{name}}\" adicionada",
+      "folderUpdated": "Pasta \"{{name}}\" editada",
+      "tagDeleted": "Etiqueta \"{{name}}\" eliminada",
+      "tagRenamed": "Etiqueta \"{{from}}\" renomeada para \"{{to}}\"",
+      "distroChanged": "Distribuição de \"{{name}}\" alterada"
     }
   }
 }

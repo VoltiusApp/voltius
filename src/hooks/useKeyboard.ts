@@ -1,6 +1,7 @@
 import { ownerOfSession } from "@/stores/terminalWindowStore";
 import { useAppLockStore } from "@/stores/appLockStore";
-import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowDocument, useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { hasOpenModal } from "@/components/shared/Modal";
 import { useEffect } from "react";
 import { useUIStore } from "@/stores/uiStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -19,6 +20,7 @@ const CLIPBOARD_TABS = new Set(["hosts", "keychain", "port-forwarding", "snippet
 export function useKeyboard() {
   const scope = useWorkspaceWindow();
   const view = useWindowView();
+  const doc = useWindowDocument();
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (useAppLockStore.getState().kind) return;
@@ -98,55 +100,7 @@ export function useKeyboard() {
         return;
       }
 
-      // Vault tabs only. In the terminal Ctrl+C must stay SIGINT.
-      if (CLIPBOARD_TABS.has(useUIStore.getState().activeNav)) {
-        // A live text selection owns Ctrl+C: copying a hostname out of a card
-        // must reach the OS clipboard, not put the card on the vault clipboard.
-        const hasTextSelection = !(view.getSelection()?.isCollapsed ?? true);
-        for (const [id, event] of [
-          ["copy", "voltius:clipboard-copy"],
-          ["cut", "voltius:clipboard-cut"],
-          ["paste", "voltius:clipboard-paste"],
-        ] as const) {
-          if (matchShortcut(id, e)) {
-            if (id === "copy" && hasTextSelection) return;
-            e.preventDefault();
-            view.dispatchEvent(new CustomEvent(event));
-            return;
-          }
-        }
-      }
-
-      if (primaryOnly(e) && !e.shiftKey && !e.altKey && e.key === "a") {
-        e.preventDefault();
-        view.dispatchEvent(new CustomEvent("voltius:select-all"));
-        return;
-      }
-
-      if (matchShortcut("undo", e)) {
-        e.preventDefault();
-        const { canUndo, undo } = useHistoryStore.getState();
-        if (canUndo) undo();
-        return;
-      }
-
-      if (matchShortcut("redo", e)) {
-        e.preventDefault();
-        const { canRedo, redo } = useHistoryStore.getState();
-        if (canRedo) redo();
-        return;
-      }
-
-      for (const [id, event] of [
-        ["delete", "voltius:delete"],
-        ["rename", "voltius:rename"],
-      ] as const) {
-        if (matchShortcut(id, e)) {
-          e.preventDefault();
-          view.dispatchEvent(new CustomEvent(event));
-          return;
-        }
-      }
+      if (!vaultShortcutsBlocked(doc) && handleVaultShortcut(e, view)) return;
 
       const panelSection = matchPanelShortcut(e);
       if (panelSection) {
@@ -201,5 +155,57 @@ export function useKeyboard() {
 
     view.addEventListener("keydown", handleKeyDown);
     return () => view.removeEventListener("keydown", handleKeyDown);
-  }, [view, scope]);
+  }, [view, doc, scope]);
+}
+
+// Settings, dialogs and the theme creator cover the vault page and own these keys.
+function vaultShortcutsBlocked(doc: Document): boolean {
+  return hasOpenModal(doc) || useUIStore.getState().themeCreatorOpen;
+}
+
+function handleVaultShortcut(e: KeyboardEvent, view: Window): boolean {
+  // Vault tabs only. In the terminal Ctrl+C must stay SIGINT.
+  if (CLIPBOARD_TABS.has(useUIStore.getState().activeNav)) {
+    // A live text selection owns Ctrl+C: copying a hostname out of a card
+    // must reach the OS clipboard, not put the card on the vault clipboard.
+    const hasTextSelection = !(view.getSelection()?.isCollapsed ?? true);
+    for (const [id, event] of [
+      ["copy", "voltius:clipboard-copy"],
+      ["cut", "voltius:clipboard-cut"],
+      ["paste", "voltius:clipboard-paste"],
+    ] as const) {
+      if (matchShortcut(id, e)) {
+        if (id === "copy" && hasTextSelection) return true;
+        e.preventDefault();
+        view.dispatchEvent(new CustomEvent(event));
+        return true;
+      }
+    }
+  }
+
+  if (primaryOnly(e) && !e.shiftKey && !e.altKey && e.key === "a") {
+    e.preventDefault();
+    view.dispatchEvent(new CustomEvent("voltius:select-all"));
+    return true;
+  }
+
+  for (const dir of ["undo", "redo"] as const) {
+    if (matchShortcut(dir, e)) {
+      e.preventDefault();
+      void useHistoryStore.getState()[dir]();
+      return true;
+    }
+  }
+
+  for (const [id, event] of [
+    ["delete", "voltius:delete"],
+    ["rename", "voltius:rename"],
+  ] as const) {
+    if (matchShortcut(id, e)) {
+      e.preventDefault();
+      view.dispatchEvent(new CustomEvent(event));
+      return true;
+    }
+  }
+  return false;
 }

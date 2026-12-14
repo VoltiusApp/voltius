@@ -26,7 +26,9 @@
       "moreOptions": "Další možnosti",
       "closePanel": "Zavřít panel",
       "showPassword": "Zobrazit heslo",
-      "hidePassword": "Skrýt heslo"
+      "hidePassword": "Skrýt heslo",
+      "undo": "Zpět",
+      "redo": "Znovu"
     },
     "entity": {
       "host": "Host",
@@ -75,7 +77,9 @@
       "fileSaved": "Uloženo do {{path}}",
       "fileSaveFailed": "Soubor se nepodařilo uložit: {{error}}",
       "sessionRevoked": "Toto zařízení bylo odhlášeno z vašeho účtu Voltius. Přihlaste se znovu, aby synchronizace pokračovala.",
-      "signInAgain": "Přihlásit se"
+      "signInAgain": "Přihlásit se",
+      "undone": "Vráceno zpět: {{action}}",
+      "redone": "Provedeno znovu: {{action}}"
     },
     "objectSync": {
       "notSynced": "Nesynchronizováno · zůstává na tomto zařízení",
@@ -367,7 +371,24 @@
       "movedToFolder_one": "Přesunuta {{count}} položka do složky",
       "movedToFolder_few": "Přesunuty {{count}} položky do složky",
       "movedToFolder_many": "Přesunuto {{count}} položky do složky",
-      "movedToFolder_other": "Přesunuto {{count}} položek do složky"
+      "movedToFolder_other": "Přesunuto {{count}} položek do složky",
+      "connectionCreated": "Přidán host „{{name}}“",
+      "connectionUpdated": "Upraven host „{{name}}“",
+      "connectionDeleted": "Smazán host „{{name}}“",
+      "identityCreated": "Přidána identita „{{name}}“",
+      "identityUpdated": "Upravena identita „{{name}}“",
+      "identityDeleted": "Smazána identita „{{name}}“",
+      "keyCreated": "Přidán klíč „{{name}}“",
+      "keyUpdated": "Upraven klíč „{{name}}“",
+      "keyDeleted": "Smazán klíč „{{name}}“",
+      "snippetCreated": "Přidán úryvek „{{name}}“",
+      "snippetUpdated": "Upraven úryvek „{{name}}“",
+      "snippetDeleted": "Smazán úryvek „{{name}}“",
+      "folderCreated": "Přidána složka „{{name}}“",
+      "folderUpdated": "Upravena složka „{{name}}“",
+      "tagDeleted": "Smazán štítek „{{name}}“",
+      "tagRenamed": "Štítek „{{from}}“ přejmenován na „{{to}}“",
+      "distroChanged": "Změněna distribuce „{{name}}“"
     }
   }
 }
