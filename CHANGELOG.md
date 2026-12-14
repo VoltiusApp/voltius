@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- SSH Config Sync and OpenSSH config import now ignore inline comments in `Host` and `Include` directives. With two-way sync, entries accidentally created from comment words are removed once no syncing device retains them, or detached if linked to an existing host. Review any such entries you edited before updating (#1148).
+
 ## [0.94.2] - 2026-12-11
 
 ### Added
