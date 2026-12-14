@@ -59,6 +59,7 @@ vi.mock("@/services/teamService", () => ({
 
 const { default: AccountSection } = await import("./AccountSection");
 const { useSecurityStore } = await import("@/stores/securityStore");
+const { useRecentlyDeletedDialogStore } = await import("@/stores/recentlyDeletedDialogStore");
 
 const AUTO = "settings.account.sessionSecurity.autoLockLabel";
 const ACTION = "settings.account.sessionSecurity.lockAction.label";
@@ -135,4 +136,13 @@ test("the manual Lock action goes through lockApp", async () => {
   await renderSection();
   fireEvent.click(screen.getByText("settings.account.lockVault.label"));
   expect(h.lockApp).toHaveBeenCalled();
+});
+
+test("the Restore group offers Recently deleted without a cloud account", async () => {
+  await renderSection();
+  expect(screen.getByText("shared.recentlyDeleted.restoreHeading")).toBeTruthy();
+  fireEvent.click(screen.getByText("shared.recentlyDeleted.title"));
+  expect(useRecentlyDeletedDialogStore.getState().open).toBe(true);
+  expect(screen.queryByText("shared.vaultHistory.title")).toBeNull();
+  useRecentlyDeletedDialogStore.setState({ open: false });
 });

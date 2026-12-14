@@ -31,6 +31,7 @@ import { usePlatform } from "@/utils/platform";
 import { adjacentPlan, planFeatureLabel, planFeaturesFor, type PlanFeature } from "@/services/planFeatures";
 import { FreeFeaturesLine } from "@/components/shared/FreeFeaturesLine";
 import { VaultHistorySettingsRow } from "@/components/vaultHistory/VaultHistorySettingsRow";
+import { RecentlyDeletedSettingsRow } from "@/components/recentlyDeleted/RecentlyDeletedSettingsRow";
 
 type AccountStep = "idle" | "set-password" | "loading" | "confirm-wipe";
 
@@ -267,7 +268,13 @@ export default function AccountSection() {
 
       {step === "idle" && mode === "server" && <ActiveSessionsSettings />}
 
-      {step === "idle" && mode === "server" && <VaultHistorySettingsRow />}
+      {step === "idle" && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-(--t-text-secondary)">{t("shared.recentlyDeleted.restoreHeading")}</p>
+          <RecentlyDeletedSettingsRow />
+          {mode === "server" && <VaultHistorySettingsRow />}
+        </div>
+      )}
 
       {step === "idle" && (
         <div className="space-y-2">
