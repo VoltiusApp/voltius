@@ -8,8 +8,8 @@ import { useRipple } from "@/hooks/useRipple";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
 import { getAccountMode, getMyHandle } from "@/services/account";
 import { lockApp } from "@/services/appLock";
-import { serverAllowed } from "@/services/policy/serverPolicy";
-import { getSwitchTargets, saveCurrentAccount, switchToAccount, removeSavedAccount, type ActiveAccount, type SavedAccount } from "@/services/savedAccounts";
+import { getSwitchTargets, saveCurrentAccount, switchToAccount, type ActiveAccount, type SavedAccount } from "@/services/savedAccounts";
+import { SavedAccountItem, accountIcon, useSavedAccountRemoval } from "./SavedAccountItem";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { useSignOutConfirm } from "@/hooks/useSignOutConfirm";
 import { DropdownMenuItem } from "@/components/shared/DropdownMenuItem";
@@ -21,12 +21,6 @@ import { canLockApp } from "@/utils/accountMode";
 import { instanceLabel } from "@/utils/serverInstance";
 import { IMMEDIATELY, sessionTimeoutLabel, sessionTimeoutValue } from "@/utils/sessionTimeout";
 import { accountErrorText } from "@/services/accountErrors";
-
-/**
- * An account on the official cloud keeps the plain user icon; a self-hosted one
- * is drawn as what it is, so two accounts sharing an email still read apart.
- */
-const accountIcon = (instance: string | null) => (instance ? "lucide:server" : "lucide:circle-user");
 
 export function SidebarAccountButton() {
   const { t } = useTranslation();
@@ -43,7 +37,6 @@ export function SidebarAccountButton() {
   const [accountHandle, setAccountHandle] = useState<string | null>(null);
   const [accountServerUrl, setAccountServerUrl] = useState<string | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<SavedAccount | null>(null);
-  const [pendingRemove, setPendingRemove] = useState<SavedAccount | null>(null);
   const { requestSignOut, signOutConfirm } = useSignOutConfirm();
   const { copied: handleCopied, copy: copyHandle } = useCopyHandle(accountHandle);
   const { sessionTimeoutMinutes } = useEffectiveLockSettings();
@@ -134,16 +127,12 @@ export function SidebarAccountButton() {
 
   const currentInstance = accountMode === "server" ? instanceLabel(accountServerUrl) : null;
 
+  const { requestRemove: confirmRemove, removeModal } = useSavedAccountRemoval((account_id) =>
+    setSwitchTargets((prev) => prev.filter((a) => a.account_id !== account_id)));
   const requestRemove = (e: React.MouseEvent, account: SavedAccount) => {
     e.stopPropagation();
     setOpen(false);
-    setPendingRemove(account);
-  };
-
-  const handleRemoveSavedAccount = async (account_id: string) => {
-    setPendingRemove(null);
-    await removeSavedAccount(account_id);
-    setSwitchTargets((prev) => prev.filter((a) => a.account_id !== account_id));
+    confirmRemove(account);
   };
 
   return (
@@ -285,32 +274,14 @@ export function SidebarAccountButton() {
                     {t("layout.sidebarAccount.switchAccount")}
                   </span>
                 </div>
-                {switchTargets.map((account) => {
-                  const instance = instanceLabel(account.server_url);
-                  const blocked = !serverAllowed(account.server_url);
-                  return (
-                    <DropdownMenuItem
-                      key={account.account_id}
-                      icon={accountIcon(instance)}
-                      iconSize={16}
-                      label={account.email ?? t("layout.sidebarAccount.localAccountFallback")}
-                      sublabel={blocked ? t("common.policy.managed") : instance ?? (account.mode === "server" ? t("layout.sidebarAccount.savedAccountCloud") : t("layout.sidebarAccount.savedAccountLocal"))}
-                      title={instance ? account.server_url ?? undefined : undefined}
-                      disabled={blocked}
-                      onClick={() => requestSwitch(account)}
-                      trailing={
-                        <button
-                          type="button"
-                          title={t("layout.sidebarAccount.removeSavedAccount")}
-                          className="opacity-0 group-hover:opacity-100 p-0.5 rounded-sm transition-opacity text-(--t-text-dim) hover:text-(--t-status-error)"
-                          onClick={(e) => requestRemove(e, account)}
-                        >
-                          <Icon icon="lucide:x" width={12} />
-                        </button>
-                      }
-                    />
-                  );
-                })}
+                {switchTargets.map((account) => (
+                  <SavedAccountItem
+                    key={account.account_id}
+                    account={account}
+                    onSelect={() => requestSwitch(account)}
+                    onRemove={(e) => requestRemove(e, account)}
+                  />
+                ))}
               </>
             )}
           </div>
@@ -330,17 +301,7 @@ export function SidebarAccountButton() {
         />
       )}
 
-      {pendingRemove && (
-        <ConfirmModal
-          title={t("layout.sidebarAccount.removeTitle")}
-          message={t("layout.sidebarAccount.removeMessage", {
-            account: pendingRemove.email ?? t("layout.sidebarAccount.localAccountFallback"),
-          })}
-          confirmLabel={t("layout.sidebarAccount.removeConfirm")}
-          onConfirm={() => void handleRemoveSavedAccount(pendingRemove.account_id)}
-          onCancel={() => setPendingRemove(null)}
-        />
-      )}
+      {removeModal}
 
       {signOutConfirm}
     </>

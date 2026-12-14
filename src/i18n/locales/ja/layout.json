@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "保管庫を {{file}} として退避しました",
       "vaultUnreadableRetry": "別のパスワードを試す",
       "chooseHowToUse": "Voltius の使い方を選択してください",
+      "savedAccounts": "保存済みアカウント",
       "getStarted": "はじめる",
       "getStartedSub": "アカウント不要 — ネットワーク上のデバイスをペアリングします",
       "getStartedSub_ios": "OS のキーチェーンで保護 — パスワード不要",

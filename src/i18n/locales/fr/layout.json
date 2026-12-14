@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Coffre mis de côté sous {{file}}",
       "vaultUnreadableRetry": "Essayer un autre mot de passe",
       "chooseHowToUse": "Choisissez comment utiliser Voltius",
+      "savedAccounts": "Comptes enregistrés",
       "getStarted": "Commencer",
       "getStartedSub": "Sans compte — associez les appareils de votre réseau",
       "getStartedSub_ios": "Sécurisé par le trousseau du système — aucun mot de passe requis",

@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Cofre deixado de lado como {{file}}",
       "vaultUnreadableRetry": "Tente outra palavra-passe",
       "chooseHowToUse": "Escolha como você quer usar o Voltius",
+      "savedAccounts": "Contas guardadas",
       "getStarted": "Começar",
       "getStartedSub": "Sem conta — emparelhe dispositivos da sua rede",
       "getStartedSub_ios": "Protegido pelo keychain do SO — sem palavra-passe necessária",

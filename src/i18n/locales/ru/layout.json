@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Хранилище отложено как {{file}}",
       "vaultUnreadableRetry": "Попробовать другой пароль",
       "chooseHowToUse": "Выберите, как вы хотите использовать Voltius",
+      "savedAccounts": "Сохранённые учётные записи",
       "getStarted": "Начать",
       "getStartedSub": "Без учётной записи — связывайте устройства в своей сети",
       "getStartedSub_ios": "Защищено связкой ключей ОС — пароль не требуется",

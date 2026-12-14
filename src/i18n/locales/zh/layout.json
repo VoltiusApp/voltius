@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "保险库已搁置为 {{file}}",
       "vaultUnreadableRetry": "尝试其他密码",
       "chooseHowToUse": "选择您想如何使用 Voltius",
+      "savedAccounts": "已保存的账户",
       "getStarted": "开始使用",
       "getStartedSub": "无需账户——可与同一网络中的设备配对",
       "getStartedSub_ios": "由操作系统密钥链保护——无需密码",
