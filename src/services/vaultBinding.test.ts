@@ -96,7 +96,9 @@ test("a sealed secret unlocks after the prompt", async () => {
 });
 
 // The emulator refuses plain writes with Remember off, so also check the attempted IPC calls.
-function expectNoPlainWrites() {
+// These password-vault cases must not write secrets at all. For local-nopassword cases,
+// also assert that vault_secret_store_device_key is not called before reusing this helper.
+function expectNoSecretWrites() {
   expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_import", expect.objectContaining({ kind: "plain" }));
   expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_set", expect.anything());
 }
@@ -118,7 +120,7 @@ test.each([
     expect(h.verify).not.toHaveBeenCalled();
     expect(h.store.master_password_sealed).toBe("S:pw");
     expect(h.store.master_password).toBeUndefined();
-    expectNoPlainWrites();
+    expectNoSecretWrites();
   },
 );
 
@@ -164,7 +166,7 @@ test("a password unlock can rebind a device with remembering off and no stored s
   expect(h.store.master_password).toBeUndefined();
   expect(await unlockWithSystemAuth("r")).toBe("ok");
   expect(h.store.master_password).toBeUndefined();
-  expectNoPlainWrites();
+  expectNoSecretWrites();
 });
 
 test("a cancelled rebind with remembering off leaves no stored secret", async () => {
@@ -174,7 +176,7 @@ test("a cancelled rebind with remembering off leaves no stored secret", async ()
   expect(await bindingStatus("local")).toBe("unbound");
   expect(h.store.master_password_sealed).toBeUndefined();
   expect(h.store.master_password).toBeUndefined();
-  expectNoPlainWrites();
+  expectNoSecretWrites();
 });
 
 test("rebind after a password unlock does nothing with the toggle off", async () => {
