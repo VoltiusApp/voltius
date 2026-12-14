@@ -331,7 +331,7 @@
       "recoverFailed": "{{name}} geri yüklenemedi: {{error}}",
       "restored": "Kasa {{day}} {{time}} tarihine geri yüklendi",
       "openHistory": "Geçmişi aç",
-      "restoredNotPushed": "Kasa bu cihazda geri yüklendi. Diğer cihazlarınız, tekrar çevrimiçi olduğunuzda alacak.",
+      "restoredNotPushed": "Bu cihazda geri yüklendi. Diğer cihazlarınıza bir sonraki başarılı eşitlemede ulaşacak.",
       "restoreFailed": "Kasa geri yüklenemedi, hiçbir şey değişmedi: {{error}}",
       "kind": {
         "removed": "Silindi",
@@ -360,7 +360,10 @@
       "confirmModified_one": "{{count}} öğe önceki sürümüne döner",
       "confirmModified_other": "{{count}} öğe önceki sürümüne döner",
       "confirmAdded_one": "Sonradan oluşturulan {{count}} öğe kaldırılır",
-      "confirmAdded_other": "Sonradan oluşturulan {{count}} öğe kaldırılır"
+      "confirmAdded_other": "Sonradan oluşturulan {{count}} öğe kaldırılır",
+      "syncPaused": "Eşitleme duraklatıldı. Tüm kasayı geri yüklemek için eşitlemeyi sürdürün.",
+      "expired": "Bu sürümün süresi doldu.",
+      "undo": "Geri al"
     }
   }
 }

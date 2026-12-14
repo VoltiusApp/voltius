@@ -4,14 +4,20 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const h = vi.hoisted(() => {
   class PaymentRequired extends Error {}
   class NotPushed extends Error {}
+  class Expired extends Error {}
+  class Paused extends Error {}
   return {
     PaymentRequired,
     NotPushed,
+    Expired,
+    Paused,
+    restoreWholeVault: vi.fn(async () => {}),
+    paused: vi.fn(() => false),
+    undo: vi.fn(async () => {}),
     listVersions: vi.fn(),
     loadVersion: vi.fn(),
     diff: vi.fn(),
     restoreItems: vi.fn(() => ({ marker: "items" })),
-    restoreAll: vi.fn(() => ({ marker: "all" })),
     applyRestore: vi.fn(async () => {}),
     readLocalState: vi.fn(),
     startTrialOrCheckout: vi.fn(async () => true),
@@ -19,20 +25,22 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.mock("@iconify/react", () => ({ Icon: ({ icon }: { icon: string }) => <i data-icon={icon} /> }));
 vi.mock("@/services/vaultHistory/api", () => ({
   listVersions: h.listVersions,
   loadVersion: h.loadVersion,
   VaultHistoryPaymentRequired: h.PaymentRequired,
+  VaultVersionExpired: h.Expired,
 }));
 vi.mock("@/services/vaultHistory/diff", () => ({ diffVaultStates: h.diff }));
 vi.mock("@/services/vaultHistory/restore", () => ({
   restoreItems: h.restoreItems,
-  restoreAll: h.restoreAll,
+  restoreWholeVault: h.restoreWholeVault,
   applyRestore: h.applyRestore,
   RestoreNotPushedError: h.NotPushed,
+  SyncPausedError: h.Paused,
 }));
-vi.mock("@/services/sync", () => ({ readLocalState: h.readLocalState, getExcludedObjectIds: () => ["excluded-1"] }));
+vi.mock("@/services/sync", () => ({ readLocalState: h.readLocalState, getExcludedObjectIds: () => ["excluded-1"], isSyncPaused: h.paused }));
 vi.mock("@/services/promos", () => ({ startTrialOrCheckout: h.startTrialOrCheckout }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
 
@@ -43,6 +51,7 @@ const { useVaultHistoryDialogStore, openVaultHistory } = await import("@/stores/
 const { useSubscriptionStore } = await import("@/stores/subscriptionStore");
 const { useTeamStore } = await import("@/stores/teamStore");
 const { useVaultStore } = await import("@/stores/vaultStore");
+const { useHistoryStore } = await import("@/stores/historyStore");
 
 const at = (iso: string) => new Date(iso).toISOString();
 const NEWEST = { id: "v-newest", capturedAt: at("2026-12-13T14:00:00"), deviceId: "d", reason: "auto", sizeBytes: 1 };
@@ -89,6 +98,7 @@ afterEach(() => {
   useSubscriptionStore.setState(initialSub, true);
   useVaultHistoryDialogStore.setState({ open: false });
   useTeamStore.setState({ teams: [] });
+  useVaultStore.setState({ vaults: [{ id: "personal", name: "Personal" }], deletedVaults: {} });
 });
 
 async function renderOpen() {
@@ -155,7 +165,7 @@ test("recover_calls_applyRestore_with_restoreItems_result", async () => {
   fireEvent.click(screen.getByText("Recover"));
   await waitFor(() => expect(h.applyRestore).toHaveBeenCalled());
   expect(h.restoreItems).toHaveBeenCalledWith(PAYLOAD, CURRENT, [REMOVED], expect.any(String));
-  expect(h.applyRestore).toHaveBeenCalledWith({ marker: "items" }, { whole: false, label: expect.stringContaining("prod-db-01") });
+  expect(h.applyRestore).toHaveBeenCalledWith({ marker: "items" }, expect.stringContaining("prod-db-01"));
 });
 
 test("a_recover_finishing_after_another_version_is_picked_keeps_that_versions_changes", async () => {
@@ -170,7 +180,7 @@ test("a_recover_finishing_after_another_version_is_picked_keeps_that_versions_ch
   fireEvent.click(document.querySelector('[data-version-id="v-morning"]')!);
   expect(await screen.findByText("b-only")).toBeTruthy();
   finish();
-  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("success", expect.any(String)));
+  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("success", expect.any(String), expect.anything()));
   await new Promise((r) => setTimeout(r, 0));
   expect(screen.getByText("b-only")).toBeTruthy();
   expect(screen.queryByText("prod-db-01")).toBeNull();
@@ -185,24 +195,26 @@ test("restore_all_asks_confirmation_with_counts", async () => {
   expect(h.readLocalState.mock.calls.length).toBeGreaterThan(reads);
   expect(screen.getByText("1 item returns to its earlier version")).toBeTruthy();
   expect(screen.getByText("1 item created since is removed")).toBeTruthy();
-  expect(h.applyRestore).not.toHaveBeenCalled();
+  expect(h.restoreWholeVault).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Restore"));
-  await waitFor(() => expect(h.applyRestore).toHaveBeenCalledWith({ marker: "all" }, expect.objectContaining({ whole: true })));
-  expect(h.restoreAll).toHaveBeenCalledWith(PAYLOAD, CURRENT, expect.objectContaining({ capturedAt: NEWEST.capturedAt }), expect.any(String));
+  await waitFor(() => expect(h.restoreWholeVault).toHaveBeenCalledWith(PAYLOAD, expect.objectContaining({ capturedAt: NEWEST.capturedAt })));
   await waitFor(() => expect(useVaultHistoryDialogStore.getState().open).toBe(false));
 });
 
 test("restore_all_not_pushed_warns_it_will_be_sent_later", async () => {
   await renderOpen();
-  h.applyRestore.mockRejectedValueOnce(new h.NotPushed("offline"));
+  h.restoreWholeVault.mockRejectedValueOnce(new h.NotPushed("offline"));
   fireEvent.click(screen.getByText("Restore the whole vault to this date"));
   fireEvent.click(await screen.findByText("Restore"));
-  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("warning", expect.stringContaining("other devices")));
+  await waitFor(() => expect(h.toast).toHaveBeenCalledWith(
+    "warning",
+    "Restored on this device. It will reach your other devices at the next successful sync.",
+  ));
 });
 
 test("restore_all_failure_reports_nothing_changed", async () => {
   await renderOpen();
-  h.applyRestore.mockRejectedValueOnce(new Error("boom"));
+  h.restoreWholeVault.mockRejectedValueOnce(new Error("boom"));
   fireEvent.click(screen.getByText("Restore the whole vault to this date"));
   fireEvent.click(await screen.findByText("Restore"));
   await waitFor(() => expect(h.toast).toHaveBeenCalledWith("error", expect.stringContaining("boom")));
@@ -251,4 +263,102 @@ test("open_vault_history_gates_on_pro", () => {
   useSubscriptionStore.setState({ isPro: true });
   openVaultHistory();
   expect(useVaultHistoryDialogStore.getState().open).toBe(true);
+});
+
+const PAUSED = "Sync is paused. Resume sync to restore the whole vault.";
+
+test("restore_all_is_refused_while_sync_is_paused", async () => {
+  await renderOpen();
+  h.paused.mockReturnValue(true);
+  fireEvent.click(screen.getByText("Restore the whole vault to this date"));
+  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("error", PAUSED));
+  expect(screen.queryByText("Restore")).toBeNull();
+  expect(h.restoreWholeVault).not.toHaveBeenCalled();
+  h.paused.mockReturnValue(false);
+});
+
+test("restore_all_paused_after_the_confirmation_shows_the_pause_message", async () => {
+  await renderOpen();
+  h.restoreWholeVault.mockRejectedValueOnce(new h.Paused(PAUSED));
+  fireEvent.click(screen.getByText("Restore the whole vault to this date"));
+  fireEvent.click(await screen.findByText("Restore"));
+  await waitFor(() => expect(h.toast).toHaveBeenCalledWith("error", PAUSED));
+  expect(useVaultHistoryDialogStore.getState().open).toBe(true);
+});
+
+test("personal_vaults_are_known_without_the_team_store", async () => {
+  useVaultStore.setState({
+    vaults: [{ id: "personal", name: "Personal" }, { id: "work", name: "Work" }, { id: "linked", name: "Shared", teamId: "team-2" }],
+    deletedVaults: { "gone-vault": { name: "Old", updatedAt: "2026-12-01T00:00:00.000Z", deletedAt: "2026-12-05T00:00:00.000Z" } },
+  });
+  await renderOpen();
+  const { isPersonalVault } = h.diff.mock.calls[0][2];
+  for (const id of [undefined, "personal", "work", "gone-vault"]) expect(isPersonalVault(id)).toBe(true);
+  for (const id of ["team-2", "linked", "team-not-loaded"]) expect(isPersonalVault(id)).toBe(false);
+});
+
+test("confirm_cannot_be_cancelled_while_restoring", async () => {
+  await renderOpen();
+  let finish!: () => void;
+  h.restoreWholeVault.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  fireEvent.click(screen.getByText("Restore the whole vault to this date"));
+  fireEvent.click(await screen.findByText("Restore"));
+  await waitFor(() => expect(h.restoreWholeVault).toHaveBeenCalled());
+  const cancel = screen.getByText("Cancel").closest("button")!;
+  expect(cancel.disabled).toBe(true);
+  fireEvent.click(cancel);
+  fireEvent.click(screen.getByText("Cancel").closest('[role="dialog"]')!.parentElement!);
+  expect(screen.getByText("Cancel")).toBeTruthy();
+  finish();
+  await waitFor(() => expect(useVaultHistoryDialogStore.getState().open).toBe(false));
+});
+
+test("compare_shows_the_password_label_for_a_secret_only_change", async () => {
+  const SECRET_ONLY = { ...MODIFIED, changedFields: [], now: MODIFIED.before };
+  h.diff.mockReturnValue([REMOVED, SECRET_ONLY]);
+  await renderOpen();
+  const before = screen.queryAllByText("Password").length;
+  fireEvent.click(screen.getByText("Compare"));
+  expect(screen.getAllByText("Password").length).toBe(before + 1);
+  expect(screen.getAllByText("•".repeat(10))).toHaveLength(2);
+});
+
+test("a_spinner_shows_while_a_version_loads", async () => {
+  await renderOpen();
+  let finish!: (v: unknown) => void;
+  h.loadVersion.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const spinner = () => document.querySelector('[data-icon="lucide:loader-circle"]');
+  expect(spinner()).toBeNull();
+  fireEvent.click(document.querySelector('[data-version-id="v-morning"]')!);
+  await waitFor(() => expect(spinner()).toBeTruthy());
+  expect(screen.queryByText("prod-db-01")).toBeNull();
+  finish({ payload: PAYLOAD, capturedAt: MORNING.capturedAt });
+  expect(await screen.findByText("prod-db-01")).toBeTruthy();
+  expect(spinner()).toBeNull();
+});
+
+test("an_expired_version_says_so_and_refreshes_the_list", async () => {
+  await renderOpen();
+  h.loadVersion.mockRejectedValueOnce(new h.Expired());
+  h.listVersions.mockResolvedValue([YESTERDAY, NEWEST]);
+  fireEvent.click(document.querySelector('[data-version-id="v-morning"]')!);
+  expect(await screen.findByText("This version has expired.")).toBeTruthy();
+  await waitFor(() => expect(document.querySelector('[data-version-id="v-morning"]')).toBeNull());
+  expect(h.listVersions).toHaveBeenCalledTimes(2);
+});
+
+test("the_recover_toast_undoes_it", async () => {
+  const undo = useHistoryStore.getState().undo;
+  useHistoryStore.setState({ undo: h.undo });
+  try {
+    await renderOpen();
+    fireEvent.click(screen.getAllByText("Recover")[0]);
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith("success", expect.any(String), expect.anything()));
+    const { action } = h.toast.mock.calls.find(([kind]) => kind === "success")![2];
+    expect(action.label).toBe("Undo");
+    await action.onClick();
+    expect(h.undo).toHaveBeenCalledTimes(1);
+  } finally {
+    useHistoryStore.setState({ undo });
+  }
 });

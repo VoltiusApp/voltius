@@ -331,7 +331,7 @@
       "recoverFailed": "Couldn't restore {{name}}: {{error}}",
       "restored": "Vault restored to {{day}} at {{time}}",
       "openHistory": "Open history",
-      "restoredNotPushed": "Vault restored on this device. Your other devices will get it once you're back online.",
+      "restoredNotPushed": "Restored on this device. It will reach your other devices at the next successful sync.",
       "restoreFailed": "Couldn't restore the vault, nothing was changed: {{error}}",
       "kind": {
         "removed": "Removed",
@@ -360,7 +360,10 @@
       "confirmModified_one": "{{count}} item returns to its earlier version",
       "confirmModified_other": "{{count}} items return to their earlier version",
       "confirmAdded_one": "{{count}} item created since is removed",
-      "confirmAdded_other": "{{count}} items created since are removed"
+      "confirmAdded_other": "{{count}} items created since are removed",
+      "syncPaused": "Sync is paused. Resume sync to restore the whole vault.",
+      "expired": "This version has expired.",
+      "undo": "Undo"
     }
   }
 }

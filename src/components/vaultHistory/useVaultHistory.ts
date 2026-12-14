@@ -1,26 +1,39 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import i18n from "@/i18n";
-import { listVersions, loadVersion, VaultHistoryPaymentRequired, type VaultVersion } from "@/services/vaultHistory/api";
+import {
+  listVersions,
+  loadVersion,
+  VaultHistoryPaymentRequired,
+  VaultVersionExpired,
+  type VaultVersion,
+} from "@/services/vaultHistory/api";
 import { diffVaultStates, type DiffOptions, type VaultChange } from "@/services/vaultHistory/diff";
-import { applyRestore, restoreAll, restoreItems, RestoreNotPushedError } from "@/services/vaultHistory/restore";
-import { getExcludedObjectIds, readLocalState, type BlobPayload } from "@/services/sync";
-import { isTeamVaultId } from "@/services/vaultObjectStores";
+import { applyRestore, restoreItems, restoreWholeVault, RestoreNotPushedError, SyncPausedError } from "@/services/vaultHistory/restore";
+import { getExcludedObjectIds, isSyncPaused, readLocalState, type BlobPayload } from "@/services/sync";
+import { personalVaults } from "@/services/vaultLookup";
 import { appToast } from "@/services/appToast";
+import { useHistoryStore } from "@/stores/historyStore";
 import { useVaultStore } from "@/stores/vaultStore";
 import { openVaultHistory } from "@/stores/vaultHistoryDialogStore";
 import { countChanges, versionWhen, type ChangeCounts } from "./presentation";
+import { versionCache, type LoadedVersion, type VersionCache } from "./versionCache";
 
-type ReadableVersion = { payload: BlobPayload; capturedAt: string };
-export type LoadedVersion = ReadableVersion | { unreadable: true; capturedAt: string };
+type ReadableVersion = Extract<LoadedVersion, { payload: BlobPayload }>;
 
 const T = "shared.vaultHistory";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Team vaults sync on their own and are never part of the personal history. */
+/**
+ * The default vault, the account's other personal vaults, and personal vaults deleted since (their rows
+ * show as "Unknown vault"). Anything else is a team vault, which syncs on its own outside this history.
+ */
 export function isPersonalVaultId(id: string | undefined): boolean {
   if (!id) return true;
-  return !(isTeamVaultId(id) || useVaultStore.getState().vaults.some((v) => v.teamId === id));
+  const { vaults, deletedVaults } = useVaultStore.getState();
+  return personalVaults(vaults).some((v) => v.id === id) || id in deletedVaults;
 }
+
+const sortedNewestFirst = (list: VaultVersion[]) => [...list].sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
 
 function diffOptions(capturedAt: string): DiffOptions {
   return { capturedAt, excludedIds: new Set(getExcludedObjectIds()), isPersonalVault: isPersonalVaultId };
@@ -41,17 +54,18 @@ export function useVaultHistory() {
   const [paymentRequired, setPaymentRequired] = useState(false);
   const request = useRef(0);
   const selected = useRef<string | null>(null);
-  /** Versions never change: each is downloaded and decrypted once per session (in-flight loads shared). */
-  const loaded = useRef(new Map<string, Promise<LoadedVersion>>());
+  /** Versions never change: the selected one and a few others stay decrypted for the session. */
+  const [loaded] = useState(() => versionCache(loadVersion));
   /** The vault as last read, which every count compares against. */
   const now = useRef<BlobPayload | null>(null);
   const counts = useVersionCounts(loaded, now);
 
-  const fetchVersion = useCallback((id: string) => fetchCached(loaded.current, id), []);
-
   const fail = useCallback((e: unknown) => {
     if (e instanceof VaultHistoryPaymentRequired) setPaymentRequired(true);
-    else setError(i18n.t(`${T}.loadFailed`, { error: message(e) }));
+    else if (e instanceof VaultVersionExpired) {
+      setError(i18n.t(`${T}.expired`));
+      listVersions().then((list) => setVersions(sortedNewestFirst(list))).catch(() => {});
+    } else setError(i18n.t(`${T}.loadFailed`, { error: message(e) }));
   }, []);
 
   /** Null, with nothing set, when another version was selected since `mine` was taken. */
@@ -69,6 +83,7 @@ export function useVaultHistory() {
   const select = useCallback(async (id: string | null) => {
     const mine = ++request.current;
     selected.current = id;
+    loaded.select(id);
     setSelectedId(id);
     setVersion(null);
     setChanges(null);
@@ -76,7 +91,7 @@ export function useVaultHistory() {
     setLoading(!!id);
     if (!id) return;
     try {
-      const v = await fetchVersion(id);
+      const v = await loaded.get(id);
       if (mine !== request.current) return;
       setVersion(v);
       if (readable(v)) await recompute(v, mine);
@@ -85,12 +100,12 @@ export function useVaultHistory() {
     } finally {
       if (mine === request.current) setLoading(false);
     }
-  }, [fail, recompute, fetchVersion]);
+  }, [fail, recompute, loaded]);
 
   useEffect(() => {
     listVersions()
       .then((list) => {
-        const sorted = [...list].sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+        const sorted = sortedNewestFirst(list);
         setVersions(sorted);
         return select(sorted[0]?.id ?? null);
       })
@@ -107,11 +122,18 @@ export function useVaultHistory() {
     setBusy(true);
     try {
       const next = restoreItems(version.payload, await readLocalState(), [change], new Date().toISOString());
-      await applyRestore(next, { whole: false, label: i18n.t(`${T}.undoLabel`, { name: change.name }) });
-      appToast("success", i18n.t(`${T}.recovered`, { name: change.name }));
-      // Every count compared against the vault before this recover.
-      counts.invalidate();
-      await recompute(version, mine);
+      await applyRestore(next, i18n.t(`${T}.undoLabel`, { name: change.name }));
+      // Every count compared against the vault before this change.
+      const refresh = async () => {
+        counts.invalidate();
+        await recompute(version, mine);
+      };
+      const undo = async () => {
+        await useHistoryStore.getState().undo();
+        await refresh().catch(() => {});
+      };
+      appToast("success", i18n.t(`${T}.recovered`, { name: change.name }), { action: { label: i18n.t(`${T}.undo`), onClick: undo } });
+      await refresh();
       return true;
     } catch (e) {
       appToast("error", i18n.t(`${T}.recoverFailed`, { name: change.name, error: message(e) }));
@@ -124,6 +146,10 @@ export function useVaultHistory() {
   /** Counts against the vault as it is now: another device may have changed it since the list was shown. */
   const prepareRestoreAll = useCallback(async (): Promise<ChangeCounts | null> => {
     if (!readable(version)) return null;
+    if (isSyncPaused()) {
+      appToast("error", i18n.t(`${T}.syncPaused`));
+      return null;
+    }
     try {
       const changes = await recompute(version, request.current);
       return changes && countChanges(changes);
@@ -139,8 +165,7 @@ export function useVaultHistory() {
     setBusy(true);
     const label = i18n.t(`${T}.restored`, versionWhen(version.capturedAt));
     try {
-      const next = restoreAll(version.payload, await readLocalState(), diffOptions(version.capturedAt), new Date().toISOString());
-      await applyRestore(next, { whole: true, label });
+      await restoreWholeVault(version.payload, diffOptions(version.capturedAt));
       appToast("success", label, { action: { label: i18n.t(`${T}.openHistory`), onClick: openVaultHistory } });
       return true;
     } catch (e) {
@@ -148,7 +173,8 @@ export function useVaultHistory() {
         appToast("warning", i18n.t(`${T}.restoredNotPushed`));
         return true;
       }
-      appToast("error", i18n.t(`${T}.restoreFailed`, { error: message(e) }));
+      if (e instanceof SyncPausedError) appToast("error", e.message);
+      else appToast("error", i18n.t(`${T}.restoreFailed`, { error: message(e) }));
       return false;
     } finally {
       setBusy(false);
@@ -179,25 +205,11 @@ export function useVaultHistory() {
 
 export type VaultHistoryState = ReturnType<typeof useVaultHistory>;
 
-function fetchCached(cache: Map<string, Promise<LoadedVersion>>, id: string): Promise<LoadedVersion> {
-  let p = cache.get(id);
-  if (!p) {
-    p = loadVersion(id);
-    cache.set(id, p);
-    // A failed download is retried next time, not remembered.
-    p.catch(() => cache.delete(id));
-  }
-  return p;
-}
-
 /**
  * "N changes since" per version, counted on request (rows on screen), one at a time, from the
  * session's version cache. `seed` records a diff already made; `invalidate` drops every count.
  */
-function useVersionCounts(
-  loaded: RefObject<Map<string, Promise<LoadedVersion>>>,
-  now: RefObject<BlobPayload | null>,
-) {
+function useVersionCounts(loaded: VersionCache, now: RefObject<BlobPayload | null>) {
   const [, rerender] = useState(0);
   const cache = useRef(new Map<string, number | null>());
   const queue = useRef<string[]>([]);
@@ -225,7 +237,7 @@ function useVersionCounts(
         const gen = generation.current;
         let count: number | null = null;
         try {
-          const v = await fetchCached(loaded.current, id);
+          const v = await loaded.get(id);
           if (readable(v)) {
             now.current ??= await readLocalState();
             count = diffVaultStates(v.payload, now.current, diffOptions(v.capturedAt)).length;

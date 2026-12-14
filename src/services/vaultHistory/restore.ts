@@ -1,9 +1,12 @@
+import i18n from "@/i18n";
 import { canonical, isAlive, stamped, tombstoned, unionKeys, type TimestampedEntity } from "@/services/crdt";
 import {
   ENTITY_FILES,
   importMergedPayload,
+  isSyncPaused,
   mergeBlobPayload,
   parseEntities,
+  pullOtherDevices,
   push,
   readLocalState,
   reloadAllStores,
@@ -111,24 +114,40 @@ export class RestoreNotPushedError extends Error {
   }
 }
 
-export async function applyRestore(next: BlobPayload, opts: { whole: boolean; label: string }): Promise<void> {
-  if (opts.whole) {
-    const failure = await runExclusiveSync(async () => {
-      await push();
-      await mergeIntoLocal(next);
-      try {
-        await push({ snapshotBefore: true });
-        return null;
-      } catch (e) {
-        return { e };
-      }
-    });
-    if (failure) {
-      syncInBackground(true).catch(logFailure("push after a vault history restore"));
-      throw new RestoreNotPushedError(failure.e);
-    }
-    return;
+export class SyncPausedError extends Error {
+  constructor() {
+    super(i18n.t("shared.vaultHistory.syncPaused"));
+    this.name = "SyncPausedError";
   }
+}
+
+/**
+ * Sets the whole vault back to `version` as a sync of its own: other devices' edits are pulled first so
+ * the restore reverts them too, and the vault is pushed before (the undo point) and after.
+ */
+export async function restoreWholeVault(version: BlobPayload, opts: DiffOptions): Promise<void> {
+  if (isSyncPaused()) throw new SyncPausedError();
+  const failure = await runExclusiveSync(async () => {
+    if (isSyncPaused()) throw new SyncPausedError();
+    await pullOtherDevices();
+    const next = restoreAll(version, await readLocalState(), opts, new Date().toISOString());
+    await push();
+    await mergeIntoLocal(next);
+    try {
+      await push({ snapshotBefore: true });
+      return null;
+    } catch (e) {
+      return { e };
+    }
+  });
+  if (failure) {
+    syncInBackground(true).catch(logFailure("push after a vault history restore"));
+    throw new RestoreNotPushedError(failure.e);
+  }
+}
+
+/** Restores single items on this device, undoable from the history store; the normal sync carries them. */
+export async function applyRestore(next: BlobPayload, label: string): Promise<void> {
   const { before, after } = await mergeIntoLocal(next);
   const items = touchedItems(before, after);
   // Re-stamped rather than re-imported: other devices already hold the restore's newer clocks.
@@ -136,6 +155,6 @@ export async function applyRestore(next: BlobPayload, opts: { whole: boolean; la
     await mergeIntoLocal(writeBack(source, await readLocalState(), items, new Date().toISOString()));
     scheduleSync();
   };
-  useHistoryStore.getState().push({ label: opts.label, undo: rewriteTo(before), redo: rewriteTo(after) });
+  useHistoryStore.getState().push({ label, undo: rewriteTo(before), redo: rewriteTo(after) });
   scheduleSync();
 }

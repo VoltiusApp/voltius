@@ -14,7 +14,7 @@ vi.mock("@/services/sync", async () => {
   };
 });
 
-import { listVersions, loadVersion, VaultHistoryPaymentRequired } from "./api";
+import { listVersions, loadVersion, VaultHistoryPaymentRequired, VaultVersionExpired } from "./api";
 
 const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 
@@ -53,4 +53,9 @@ test("402_throws_VaultHistoryPaymentRequired", async () => {
   h.fetchWithAuth.mockResolvedValue(json(402, {}));
   await expect(listVersions()).rejects.toBeInstanceOf(VaultHistoryPaymentRequired);
   await expect(loadVersion("x")).rejects.toBeInstanceOf(VaultHistoryPaymentRequired);
+});
+
+test("404_on_a_version_throws_VaultVersionExpired", async () => {
+  h.fetchWithAuth.mockResolvedValue(json(404, {}));
+  await expect(loadVersion("x")).rejects.toBeInstanceOf(VaultVersionExpired);
 });

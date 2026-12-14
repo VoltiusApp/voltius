@@ -331,7 +331,7 @@
       "recoverFailed": "{{name}} を復元できませんでした: {{error}}",
       "restored": "ボールトを {{day}} {{time}} の状態に復元しました",
       "openHistory": "履歴を開く",
-      "restoredNotPushed": "このデバイスでボールトを復元しました。オンラインに戻ると他のデバイスにも反映されます。",
+      "restoredNotPushed": "このデバイスで復元しました。次の同期が成功したときに他のデバイスにも反映されます。",
       "restoreFailed": "ボールトを復元できませんでした。何も変更されていません: {{error}}",
       "kind": {
         "removed": "削除",
@@ -354,7 +354,10 @@
       "changesSinceShort_other": "以降の変更 {{count}} 件",
       "confirmRemoved_other": "削除された {{count}} 件の項目が戻ります",
       "confirmModified_other": "{{count}} 件の項目が以前のバージョンに戻ります",
-      "confirmAdded_other": "その後に作成された {{count}} 件の項目が削除されます"
+      "confirmAdded_other": "その後に作成された {{count}} 件の項目が削除されます",
+      "syncPaused": "同期が一時停止しています。ボールト全体を復元するには同期を再開してください。",
+      "expired": "このバージョンは有効期限が切れています。",
+      "undo": "元に戻す"
     }
   }
 }

@@ -105,14 +105,14 @@ export function VaultRestoreConfirm({ counts, when, busy, onCancel, onConfirm }:
   const indent = useIsMobile() ? "" : "pl-11";
   return (
     <AdaptiveDialog
-      onClose={onCancel}
+      onClose={busy ? () => {} : onCancel}
       title={t("shared.vaultHistory.confirmTitle", when)}
       icon="lucide:history"
       accent="var(--t-status-warning)"
       className="w-[420px] p-5 space-y-3"
       footer={
         <DialogActions className="pt-1">
-          <DialogButton tone="secondary" compact onClick={onCancel}>{t("shared.vaultHistory.cancel")}</DialogButton>
+          <DialogButton tone="secondary" compact disabled={busy} onClick={onCancel}>{t("shared.vaultHistory.cancel")}</DialogButton>
           <DialogButton tone="primary" compact disabled={busy} onClick={onConfirm}>
             {busy && <Icon icon="lucide:loader-circle" width={12} className="inline mr-1 -mt-0.5 animate-spin" />}
             {t("shared.vaultHistory.restore")}

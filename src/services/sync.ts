@@ -512,8 +512,8 @@ export async function exportLocalBlob({ lanGroup = false }: { lanGroup?: boolean
 
 /** Export local data and upload to server. */
 export async function push({ signal, snapshotBefore }: { signal?: AbortSignal; snapshotBefore?: boolean } = {}): Promise<void> {
-  _snapshotBeforeOwed ||= !!snapshotBefore;
   assertNotHalted();
+  _snapshotBeforeOwed ||= !!snapshotBefore;
   const [serverUrl, deviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) throw new Error(i18n.t("common.error.notConnectedToServer"));
 
@@ -825,6 +825,28 @@ async function pullAndMerge(devices: DeviceInfo[]): Promise<boolean> {
   return changed;
 }
 
+/** The pull half of a sync: merge the other devices' new blobs into local state. Returns true if it changed. */
+export async function pullOtherDevices(): Promise<boolean> {
+  await unlockVaultIfNeeded();
+
+  // Refresh team membership first so getSyncableTeamIds() sees current state
+  // and the sidebar immediately reflects joins/removals (no blob change needed).
+  await loadTeamsForCurrentUser();
+
+  const { devices, localDeviceId } = await listTrackedDevices();
+
+  // A blob that fails to download or decrypt is skipped and shown per device; the sync ends partial.
+  const settled = settledBlobsForCurrentInputs();
+  const changed = await pullAndMerge(
+    devices.filter((d) => d.device_id !== localDeviceId && !settled.has(d)),
+  );
+
+  if (changed) {
+    await reloadAllStores();
+  }
+  return changed;
+}
+
 /**
  * Full sync: merge from all remote devices, then push if needed.
  *
@@ -854,23 +876,7 @@ export async function syncNow(forcePush = false): Promise<void> {
   setState("syncing");
 
   try {
-    await unlockVaultIfNeeded();
-
-    // Refresh team membership first so getSyncableTeamIds() sees current state
-    // and the sidebar immediately reflects joins/removals (no blob change needed).
-    await loadTeamsForCurrentUser();
-
-    const { devices, localDeviceId } = await listTrackedDevices();
-
-    // A blob that fails to download or decrypt is skipped and shown per device; the sync ends partial.
-    const settled = settledBlobsForCurrentInputs();
-    const anyPersonalChanged = await pullAndMerge(
-      devices.filter((d) => d.device_id !== localDeviceId && !settled.has(d)),
-    );
-
-    if (anyPersonalChanged) {
-      await reloadAllStores();
-    }
+    const anyPersonalChanged = await pullOtherDevices();
 
     // Only push personal blob if forced (local mutation) or remote had new data.
     // Skipping push when nothing changed breaks the push→SSE→pull→push→… loop.

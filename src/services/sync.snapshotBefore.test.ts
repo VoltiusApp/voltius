@@ -68,3 +68,11 @@ test("push_sends_snapshot_before_only_when_asked", async () => {
   expect("snapshot_before" in plain).toBe(false);
   expect(snap.snapshot_before).toBe(true);
 });
+
+test("a_halted_push_does_not_owe_a_snapshot_before", async () => {
+  sync.haltSync();
+  await expect(sync.push({ snapshotBefore: true })).rejects.toThrow("halted");
+  sync.resumeSync();
+  await sync.push();
+  expect(putBodies().map((b) => b.snapshot_before === true)).toEqual([false]);
+});

@@ -343,7 +343,7 @@
       "recoverFailed": "{{name}} se nepodařilo obnovit: {{error}}",
       "restored": "Trezor obnoven k {{day}} v {{time}}",
       "openHistory": "Otevřít historii",
-      "restoredNotPushed": "Trezor byl obnoven na tomto zařízení. Ostatní zařízení ho dostanou, jakmile budete znovu online.",
+      "restoredNotPushed": "Obnoveno na tomto zařízení. Ostatní zařízení to dostanou při příští úspěšné synchronizaci.",
       "restoreFailed": "Trezor se nepodařilo obnovit, nic se nezměnilo: {{error}}",
       "kind": {
         "removed": "Smazáno",
@@ -384,7 +384,10 @@
       "confirmAdded_one": "{{count}} později vytvořená položka bude odebrána",
       "confirmAdded_few": "{{count}} později vytvořené položky budou odebrány",
       "confirmAdded_many": "{{count}} později vytvořené položky budou odebrány",
-      "confirmAdded_other": "{{count}} později vytvořených položek bude odebráno"
+      "confirmAdded_other": "{{count}} později vytvořených položek bude odebráno",
+      "syncPaused": "Synchronizace je pozastavená. Pro obnovení celého trezoru ji obnovte.",
+      "expired": "Platnost této verze vypršela.",
+      "undo": "Zpět"
     }
   }
 }

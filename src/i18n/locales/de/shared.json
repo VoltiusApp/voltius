@@ -331,7 +331,7 @@
       "recoverFailed": "{{name}} konnte nicht wiederhergestellt werden: {{error}}",
       "restored": "Tresor auf den {{day}} um {{time}} zurückgesetzt",
       "openHistory": "Verlauf öffnen",
-      "restoredNotPushed": "Tresor auf diesem Gerät wiederhergestellt. Deine anderen Geräte erhalten ihn, sobald du wieder online bist.",
+      "restoredNotPushed": "Auf diesem Gerät wiederhergestellt. Deine anderen Geräte erhalten es bei der nächsten erfolgreichen Synchronisierung.",
       "restoreFailed": "Tresor konnte nicht wiederhergestellt werden, nichts wurde geändert: {{error}}",
       "kind": {
         "removed": "Gelöscht",
@@ -360,7 +360,10 @@
       "confirmModified_one": "{{count}} Element kehrt zu seiner früheren Version zurück",
       "confirmModified_other": "{{count}} Elemente kehren zu ihrer früheren Version zurück",
       "confirmAdded_one": "{{count}} seitdem erstelltes Element wird entfernt",
-      "confirmAdded_other": "{{count}} seitdem erstellte Elemente werden entfernt"
+      "confirmAdded_other": "{{count}} seitdem erstellte Elemente werden entfernt",
+      "syncPaused": "Die Synchronisierung ist pausiert. Setze sie fort, um den ganzen Tresor wiederherzustellen.",
+      "expired": "Diese Version ist abgelaufen.",
+      "undo": "Rückgängig"
     }
   }
 }

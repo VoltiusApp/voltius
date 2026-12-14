@@ -337,7 +337,7 @@
       "recoverFailed": "Não foi possível restaurar {{name}}: {{error}}",
       "restored": "Cofre restaurado para {{day}} às {{time}}",
       "openHistory": "Abrir histórico",
-      "restoredNotPushed": "Cofre restaurado neste dispositivo. Seus outros dispositivos o receberão quando você estiver online novamente.",
+      "restoredNotPushed": "Restaurado neste dispositivo. Seus outros dispositivos o receberão na próxima sincronização bem-sucedida.",
       "restoreFailed": "Não foi possível restaurar o cofre, nada foi alterado: {{error}}",
       "kind": {
         "removed": "Excluído",
@@ -372,7 +372,10 @@
       "confirmModified_other": "{{count}} itens voltam à versão anterior",
       "confirmAdded_one": "{{count}} item criado depois é removido",
       "confirmAdded_many": "{{count}} de itens criados depois são removidos",
-      "confirmAdded_other": "{{count}} itens criados depois são removidos"
+      "confirmAdded_other": "{{count}} itens criados depois são removidos",
+      "syncPaused": "A sincronização está pausada. Retome a sincronização para restaurar o cofre inteiro.",
+      "expired": "Esta versão expirou.",
+      "undo": "Desfazer"
     }
   }
 }

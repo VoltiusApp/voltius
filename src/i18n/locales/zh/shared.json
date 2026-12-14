@@ -331,7 +331,7 @@
       "recoverFailed": "无法恢复 {{name}}：{{error}}",
       "restored": "保险库已恢复到 {{day}} {{time}}",
       "openHistory": "打开历史",
-      "restoredNotPushed": "已在此设备上恢复保险库。你重新联网后，其他设备会收到它。",
+      "restoredNotPushed": "已在此设备上恢复。下次同步成功时，其他设备会收到它。",
       "restoreFailed": "无法恢复保险库，未做任何更改：{{error}}",
       "kind": {
         "removed": "已删除",
@@ -354,7 +354,10 @@
       "changesSinceShort_other": "此后有 {{count}} 处更改",
       "confirmRemoved_other": "{{count}} 个已删除的项目将恢复",
       "confirmModified_other": "{{count}} 个项目将回到之前的版本",
-      "confirmAdded_other": "{{count}} 个之后创建的项目将被移除"
+      "confirmAdded_other": "{{count}} 个之后创建的项目将被移除",
+      "syncPaused": "同步已暂停。请恢复同步以还原整个保险库。",
+      "expired": "此版本已过期。",
+      "undo": "撤销"
     }
   }
 }

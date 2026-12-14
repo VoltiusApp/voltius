@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isAlive, type TimestampedEntity } from "@/services/crdt";
 import { mergeBlobPayload, parseEntities, type BlobPayload } from "@/services/sync";
 import { useHistoryStore } from "@/stores/historyStore";
+import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { diffVaultStates } from "./diff";
-import { applyRestore, RestoreNotPushedError, restoreAll, restoreItems } from "./restore";
+import { applyRestore, RestoreNotPushedError, restoreAll, restoreItems, restoreWholeVault, SyncPausedError } from "./restore";
 
 const h = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -12,6 +13,7 @@ const h = vi.hoisted(() => ({
   scheduleSync: vi.fn(),
   syncInBackground: vi.fn(),
   reload: vi.fn(),
+  pull: vi.fn(),
   calls: [] as string[],
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
@@ -21,6 +23,7 @@ vi.mock("@/services/sync", async (importOriginal) => ({
   scheduleSync: h.scheduleSync,
   syncInBackground: h.syncInBackground,
   reloadAllStores: h.reload,
+  pullOtherDevices: h.pull,
 }));
 
 const OLD = "2026-12-01T00:00:00.000Z";
@@ -118,12 +121,13 @@ describe("restoreItems / restoreAll", () => {
   });
 });
 
-describe("applyRestore", () => {
+describe("applyRestore / restoreWholeVault", () => {
   let local: BlobPayload;
 
   beforeEach(() => {
     h.calls.length = 0;
     useHistoryStore.getState().clear();
+    useSyncPrefsStore.setState({ paused: false });
     local = payload({ [C]: [dead(ent("a"))] }, {}, { "password:a": NEW });
     h.invoke.mockReset().mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
       h.calls.push(cmd);
@@ -139,29 +143,55 @@ describe("applyRestore", () => {
     h.scheduleSync.mockReset().mockImplementation(() => { h.calls.push("scheduleSync"); });
     h.syncInBackground.mockReset().mockImplementation(async (force?: boolean) => { h.calls.push(`syncInBackground:${force}`); });
     h.reload.mockReset().mockImplementation(async () => { h.calls.push("reload"); });
+    h.pull.mockReset().mockImplementation(async () => { h.calls.push("pull"); return false; });
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    useSyncPrefsStore.setState({ paused: false });
+  });
 
   const version = payload({ [C]: [ent("a")] }, { "password:a": "pw" }, { "password:a": OLD });
   const restored = () => restoreItems(version, local, diffVaultStates(version, local, opts), AT);
+  const withoutReads = () => h.calls.filter((c) => c !== "state_export_raw");
 
-  it("apply_whole_stops_before_import_when_first_push_fails", async () => {
+  it("restore_all_stops_before_import_when_first_push_fails", async () => {
     h.push.mockRejectedValueOnce(new Error("offline"));
-    await expect(applyRestore(restored(), { whole: true, label: "Restore" })).rejects.toThrow("offline");
+    await expect(restoreWholeVault(version, opts)).rejects.toThrow("offline");
     expect(h.calls).not.toContain("state_import");
     expect(h.calls).not.toContain("reload");
   });
 
-  it("apply_whole_pushes_with_snapshot_before_last", async () => {
-    await applyRestore(restored(), { whole: true, label: "Restore" });
-    expect(h.calls.filter((c) => c !== "state_export_raw")).toEqual(["push", "state_import", "reload", "push:snapshot"]);
+  it("restore_all_pulls_first_and_pushes_with_snapshot_before_last", async () => {
+    await restoreWholeVault(version, opts);
+    expect(withoutReads()).toEqual(["pull", "push", "state_import", "reload", "push:snapshot"]);
     expect(isAlive(find(local, "a")!)).toBe(true);
   });
 
-  it("apply_whole_reports_a_failed_snapshot_push_as_not_pushed", async () => {
+  it("restore_all_reverts_an_edit_merged_from_another_device_by_its_pull", async () => {
+    h.pull.mockImplementation(async () => {
+      h.calls.push("pull");
+      local = payload({ [C]: [dead(ent("a")), ent("remote", {}, NEW)] }, {}, { "password:a": NEW });
+      return true;
+    });
+    await restoreWholeVault(version, opts);
+    expect(isAlive(find(local, "a")!)).toBe(true);
+    expect(isAlive(find(local, "remote")!)).toBe(false);
+  });
+
+  it("restore_all_refuses_while_sync_is_paused", async () => {
+    useSyncPrefsStore.setState({ paused: true });
+    const run = restoreWholeVault(version, opts);
+    await expect(run).rejects.toBeInstanceOf(SyncPausedError);
+    await expect(run).rejects.toThrow("Sync is paused. Resume sync to restore the whole vault.");
+    expect(h.calls).toEqual([]);
+    expect(h.push).not.toHaveBeenCalled();
+    expect(isAlive(find(local, "a")!)).toBe(false);
+  });
+
+  it("restore_all_reports_a_failed_snapshot_push_as_not_pushed", async () => {
     h.push.mockImplementationOnce(async () => {}).mockRejectedValueOnce(new Error("offline"));
-    const run = applyRestore(restored(), { whole: true, label: "Restore" });
+    const run = restoreWholeVault(version, opts);
     await expect(run).rejects.toBeInstanceOf(RestoreNotPushedError);
     expect(isAlive(find(local, "a")!)).toBe(true);
     expect(h.calls).toContain("syncInBackground:true");
@@ -169,12 +199,13 @@ describe("applyRestore", () => {
 
   it("apply_item_records_an_undoable_history_entry", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    await applyRestore(restored(), { whole: false, label: "Recover a" });
+    await applyRestore(restored(), "Recover a");
     expect(isAlive(find(local, "a")!)).toBe(true);
     expect(local.secrets["password:a"]).toBe("pw");
     expect(h.calls).toContain("scheduleSync");
     expect(h.syncInBackground).not.toHaveBeenCalled();
     expect(h.push).not.toHaveBeenCalled();
+    expect(h.pull).not.toHaveBeenCalled();
     expect(useHistoryStore.getState().past.map((e) => e.label)).toEqual(["Recover a"]);
 
     vi.setSystemTime(new Date("2026-12-13T10:00:00.000Z"));

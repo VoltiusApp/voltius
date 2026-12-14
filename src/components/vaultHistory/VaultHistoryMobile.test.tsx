@@ -4,14 +4,20 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 const h = vi.hoisted(() => {
   class PaymentRequired extends Error {}
   class NotPushed extends Error {}
+  class Expired extends Error {}
+  class Paused extends Error {}
   return {
     PaymentRequired,
     NotPushed,
+    Expired,
+    Paused,
+    restoreWholeVault: vi.fn(async () => {}),
+    paused: vi.fn(() => false),
+    undo: vi.fn(async () => {}),
     listVersions: vi.fn(),
     loadVersion: vi.fn(),
     diff: vi.fn(),
     restoreItems: vi.fn(() => ({ marker: "items" })),
-    restoreAll: vi.fn(() => ({ marker: "all" })),
     applyRestore: vi.fn(async () => {}),
     readLocalState: vi.fn(),
     toast: vi.fn(),
@@ -24,15 +30,17 @@ vi.mock("@/services/vaultHistory/api", () => ({
   listVersions: h.listVersions,
   loadVersion: h.loadVersion,
   VaultHistoryPaymentRequired: h.PaymentRequired,
+  VaultVersionExpired: h.Expired,
 }));
 vi.mock("@/services/vaultHistory/diff", () => ({ diffVaultStates: h.diff }));
 vi.mock("@/services/vaultHistory/restore", () => ({
   restoreItems: h.restoreItems,
-  restoreAll: h.restoreAll,
+  restoreWholeVault: h.restoreWholeVault,
   applyRestore: h.applyRestore,
   RestoreNotPushedError: h.NotPushed,
+  SyncPausedError: h.Paused,
 }));
-vi.mock("@/services/sync", () => ({ readLocalState: h.readLocalState, getExcludedObjectIds: () => [] }));
+vi.mock("@/services/sync", () => ({ readLocalState: h.readLocalState, getExcludedObjectIds: () => [], isSyncPaused: h.paused }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
 
 await import("@/i18n");
@@ -182,7 +190,7 @@ test("tapping_a_change_opens_the_sheet_with_masked_secret", async () => {
   expect(screen.getByText("new-secret")).toBeTruthy();
 
   fireEvent.click(screen.getByText("Revert to this version"));
-  await waitFor(() => expect(h.applyRestore).toHaveBeenCalledWith({ marker: "items" }, { whole: false, label: expect.stringContaining("vps-oracle") }));
+  await waitFor(() => expect(h.applyRestore).toHaveBeenCalledWith({ marker: "items" }, expect.stringContaining("vps-oracle")));
   expect(h.restoreItems).toHaveBeenCalledWith(PAYLOAD, CURRENT, [MODIFIED], expect.any(String));
   await waitFor(() => expect(screen.queryByText("Revert to this version")).toBeNull());
 });
@@ -214,10 +222,9 @@ test("restore_all_on_mobile_asks_confirmation_with_counts", async () => {
   expect(h.readLocalState.mock.calls.length).toBeGreaterThan(reads);
   expect(screen.getByText("1 item returns to its earlier version")).toBeTruthy();
   expect(screen.getByText("1 item created since is removed")).toBeTruthy();
-  expect(h.applyRestore).not.toHaveBeenCalled();
+  expect(h.restoreWholeVault).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Restore"));
-  await waitFor(() => expect(h.applyRestore).toHaveBeenCalledWith({ marker: "all" }, expect.objectContaining({ whole: true })));
-  expect(h.restoreAll).toHaveBeenCalledWith(PAYLOAD, CURRENT, expect.objectContaining({ capturedAt: YESTERDAY.capturedAt }), expect.any(String));
+  await waitFor(() => expect(h.restoreWholeVault).toHaveBeenCalledWith(PAYLOAD, expect.objectContaining({ capturedAt: YESTERDAY.capturedAt })));
   await waitFor(() => expect(useVaultHistoryDialogStore.getState().open).toBe(false));
 });
 

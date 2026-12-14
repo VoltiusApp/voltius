@@ -337,7 +337,7 @@
       "recoverFailed": "Impossible de restaurer {{name}} : {{error}}",
       "restored": "Coffre restauré au {{day}} à {{time}}",
       "openHistory": "Ouvrir l'historique",
-      "restoredNotPushed": "Coffre restauré sur cet appareil. Tes autres appareils le recevront dès que tu seras de nouveau en ligne.",
+      "restoredNotPushed": "Restauré sur cet appareil. Tes autres appareils le recevront à la prochaine synchronisation réussie.",
       "restoreFailed": "Impossible de restaurer le coffre, rien n'a été modifié : {{error}}",
       "kind": {
         "removed": "Supprimé",
@@ -372,7 +372,10 @@
       "confirmModified_other": "{{count}} éléments reprennent leur ancienne version",
       "confirmAdded_one": "{{count}} élément créé depuis est retiré",
       "confirmAdded_many": "{{count}} d'éléments créés depuis sont retirés",
-      "confirmAdded_other": "{{count}} éléments créés depuis sont retirés"
+      "confirmAdded_other": "{{count}} éléments créés depuis sont retirés",
+      "syncPaused": "La synchronisation est en pause. Reprends-la pour restaurer tout le coffre.",
+      "expired": "Cette version a expiré.",
+      "undo": "Annuler"
     }
   }
 }

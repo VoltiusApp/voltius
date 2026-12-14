@@ -18,11 +18,19 @@ export class VaultHistoryPaymentRequired extends Error {
   }
 }
 
-async function getJson(path: string): Promise<any> {
+export class VaultVersionExpired extends Error {
+  constructor() {
+    super("This vault version has expired");
+    this.name = "VaultVersionExpired";
+  }
+}
+
+async function getJson(path: string, notFound?: () => Error): Promise<any> {
   const serverUrl = await getServerUrl();
   if (!serverUrl) throw new Error(i18n.t("common.error.notConnectedToServer"));
   const res = await fetchWithAuth(`${serverUrl}${path}`, { method: "GET" });
   if (res.status === 402) throw new VaultHistoryPaymentRequired();
+  if (res.status === 404 && notFound) throw notFound();
   if (!res.ok) throw new Error(i18n.t("common.error.serverError", { status: res.status }));
   return res.json();
 }
@@ -41,7 +49,7 @@ export async function listVersions(): Promise<VaultVersion[]> {
 export async function loadVersion(
   id: string,
 ): Promise<{ payload: BlobPayload; capturedAt: string } | { unreadable: true; capturedAt: string }> {
-  const { blob, captured_at: capturedAt } = await getJson(`/v1/sync/versions/${encodeURIComponent(id)}`);
+  const { blob, captured_at: capturedAt } = await getJson(`/v1/sync/versions/${encodeURIComponent(id)}`, () => new VaultVersionExpired());
   try {
     return { payload: await decryptBlob(sessionBlobKeys(), base64ToByteArray(blob)), capturedAt };
   } catch (e) {

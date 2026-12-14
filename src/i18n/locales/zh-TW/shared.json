@@ -325,7 +325,7 @@
       "recoverFailed": "無法復原 {{name}}：{{error}}",
       "restored": "保險庫已復原到 {{day}} {{time}}",
       "openHistory": "開啟歷史",
-      "restoredNotPushed": "已在此裝置上復原保險庫。你重新連線後，其他裝置會收到它。",
+      "restoredNotPushed": "已在此裝置上復原。下次同步成功時，其他裝置會收到它。",
       "restoreFailed": "無法復原保險庫，未做任何變更：{{error}}",
       "kind": {
         "removed": "已刪除",
@@ -348,7 +348,10 @@
       "changesSinceShort_other": "此後有 {{count}} 處變更",
       "confirmRemoved_other": "{{count}} 個已刪除的項目將會恢復",
       "confirmModified_other": "{{count}} 個項目將回到先前的版本",
-      "confirmAdded_other": "{{count}} 個之後建立的項目將被移除"
+      "confirmAdded_other": "{{count}} 個之後建立的項目將被移除",
+      "syncPaused": "同步已暫停。請恢復同步以復原整個保險庫。",
+      "expired": "此版本已過期。",
+      "undo": "復原"
     }
   }
 }
