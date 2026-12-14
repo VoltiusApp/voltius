@@ -41,7 +41,7 @@ function writeBack(source: BlobPayload, target: BlobPayload, items: Item[], at: 
   const files = { ...target.files };
   const secrets = { ...target.secrets };
   const secret_clocks = { ...(target.secret_clocks ?? {}) };
-  const aliveInSource = new Set<string>();
+  const inSource = new Set<string>();
   for (const file of new Set(items.map((i) => i.file))) {
     const past = new Map(parseEntities(source.files[file]).map((e) => [e.id, e]));
     const list = parseEntities(target.files[file]);
@@ -50,7 +50,7 @@ function writeBack(source: BlobPayload, target: BlobPayload, items: Item[], at: 
       const index = list.findIndex((e) => e.id === id);
       const now = index < 0 ? undefined : list[index];
       const next = before && isAlive(before) ? revived(before, now, at) : now && tombstoned(now, at);
-      if (before && isAlive(before)) aliveInSource.add(id);
+      if (before) inSource.add(id);
       if (!next) continue;
       if (index < 0) list.push(next);
       else list[index] = next;
@@ -61,7 +61,8 @@ function writeBack(source: BlobPayload, target: BlobPayload, items: Item[], at: 
   for (const key of unionKeys(source.secrets, target.secrets)) {
     const id = secretObjectId(key);
     if (id === null || !ids.has(id)) continue;
-    const value = aliveInSource.has(id) ? source.secrets[key] : undefined;
+    // A tombstone keeps its secrets, so putting one back must not erase them.
+    const value = inSource.has(id) ? source.secrets[key] : undefined;
     if (value === undefined && !(key in secrets)) continue;
     if (value === undefined) delete secrets[key];
     else secrets[key] = value;

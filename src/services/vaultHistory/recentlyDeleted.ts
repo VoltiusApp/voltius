@@ -115,13 +115,12 @@ export function listRecentlyDeleted(state: BlobPayload, opts: DeletedListOptions
   return items.sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt));
 }
 
-// Past every clock given, so a tombstone stamped by a device whose clock runs ahead still loses.
-function stampAfter(now: Date, clocks: (string | undefined)[]): string {
-  return clocks.reduce<string>((at, clock) => {
-    const after = justAfter(clock);
-    return after && Date.parse(after) > Date.parse(at) ? after : at;
-  }, now.toISOString());
+function latest(stamps: (string | undefined)[]): string | undefined {
+  return stamps.reduce<string | undefined>((max, s) => (s && (!max || Date.parse(s) > Date.parse(max)) ? s : max), undefined);
 }
+
+// Past every clock given, so a tombstone stamped by a device whose clock runs ahead still loses.
+const stampAfter = (now: Date, clocks: (string | undefined)[]) => latest([now.toISOString(), ...clocks.map(justAfter)])!;
 
 function withoutTombstone(e: TimestampedEntity): TimestampedEntity {
   const clocks = { ...e.clocks };
@@ -157,19 +156,18 @@ export async function recoverDeleted(item: DeletedItem, label: string): Promise<
 
 /** Drops every secret of `ids` with a deletion clock that syncs, and marks each id erased so it leaves the list. */
 export function erasePayload(state: BlobPayload, ids: string[], now: Date): BlobPayload {
-  const wanted = new Set(ids);
+  const rows = ENTITY_FILES.flatMap((file) => parseEntities(state.files[file])).filter((e) => ids.includes(e.id));
+  const wanted = new Set(ids.filter((id) => !rows.some((e) => e.id === id && isAlive(e))));
   const secrets = { ...state.secrets };
   const secret_clocks = { ...(state.secret_clocks ?? {}) };
   const owned = Object.keys(secrets).filter((k) => wanted.has(secretObjectId(k) ?? ""));
-  const deletedAt = ENTITY_FILES.flatMap((file) => parseEntities(state.files[file]))
-    .filter((e) => wanted.has(e.id))
-    .map((e) => e.deleted_at);
-  const at = stampAfter(now, [...owned.map((k) => secret_clocks[k]), ...deletedAt]);
+  // Dated just after the deletion, not now: a recovery another device made since still wins the merge.
+  const at = justAfter(latest([...owned.map((k) => secret_clocks[k]), ...rows.map((e) => e.deleted_at)])) ?? now.toISOString();
   for (const k of owned) {
     delete secrets[k];
     secret_clocks[k] = at;
   }
-  for (const id of ids) secret_clocks[erasedMarker(id)] = at;
+  for (const id of wanted) secret_clocks[erasedMarker(id)] = at;
   return { files: state.files, secrets, secret_clocks };
 }
 

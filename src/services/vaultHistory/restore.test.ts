@@ -50,6 +50,14 @@ const find = (p: BlobPayload, id: string, file = C) =>
   parseEntities(p.files[file]).find((e) => e.id === id) as (TimestampedEntity & Record<string, unknown>) | undefined;
 
 describe("restoreItems / restoreAll", () => {
+  it("putting a tombstone back keeps its secrets", () => {
+    const deleted = payload({ [C]: [dead(ent("a"))] }, { "password:a": "pw" }, { "password:a": OLD });
+    const live = payload({ [C]: [ent("a", {}, AT)] }, { "password:a": "pw" }, { "password:a": AT });
+    const next = restoreItems(deleted, live, [{ file: C, id: "a" }], AT);
+    expect(isAlive(find(next, "a")!)).toBe(false);
+    expect(next.secrets["password:a"]).toBe("pw");
+  });
+
   it("restore_item_revives_a_removed_connection_with_its_password", () => {
     const v = payload({ [C]: [ent("a", { host: "h" })] }, { "password:a": "pw" }, { "password:a": OLD });
     const c = payload({ [C]: [dead(ent("a", { host: "h" }))] }, {}, { "password:a": NEW });

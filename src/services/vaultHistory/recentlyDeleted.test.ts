@@ -128,8 +128,23 @@ describe("erase", () => {
     const erased = erasePayload(s, ["key"], NOW);
     const merged = mergeSecrets(s.secrets, s.secret_clocks!, erased.secrets, erased.secret_clocks!);
     expect(merged.secrets).toEqual({ "password:host": "pw" });
-    expect(merged.clocks["key:key:private"]).toBe(NOW.toISOString());
+    expect(Date.parse(merged.clocks["key:key:private"])).toBe(Date.parse(at) + 1);
     expect(erased.files).toEqual(s.files);
+  });
+
+  it("an erase loses to a recovery another device made after the deletion", () => {
+    const s = state();
+    const erased = erasePayload(s, ["key"], NOW);
+    const recovered = { "key:key:private": "pk" };
+    const merged = mergeSecrets(erased.secrets, erased.secret_clocks!, recovered, { "key:key:private": ago(37 * DAY) });
+    expect(merged.secrets["key:key:private"]).toBe("pk");
+  });
+
+  it("erasePayload leaves an item that is alive again untouched", () => {
+    const s = payload({ [K]: [row("key")] }, { "key:key:private": "pk" }, { "key:key:private": OLD });
+    const erased = erasePayload(s, ["key"], NOW);
+    expect(erased.secrets["key:key:private"]).toBe("pk");
+    expect(erased.secret_clocks!["erased:key"]).toBeUndefined();
   });
 
   it("erased items are not listed; a later deletion lists them again", () => {
