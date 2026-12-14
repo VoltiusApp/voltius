@@ -125,6 +125,22 @@ export const versionDay = (capturedAt: string | Date) => formatDate(capturedAt, 
 export const versionTime = (capturedAt: string | Date) => formatTime(capturedAt, HOUR_MINUTE);
 export const versionWhen = (capturedAt: string) => ({ day: versionDay(capturedAt), time: versionTime(capturedAt) });
 
+export type VersionGroup = "today" | "yesterday" | "older";
+
+export function versionGroup(capturedAt: string, now = new Date()): VersionGroup {
+  const key = localDayKey(new Date(capturedAt));
+  if (key === localDayKey(now)) return "today";
+  return key === localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) ? "yesterday" : "older";
+}
+
+const WEEKDAY_DAY: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
+
+/** "Today" / "Yesterday" / "Thu, Dec 11". */
+export function versionDayLabel(t: TFunction, capturedAt: string): string {
+  const group = versionGroup(capturedAt);
+  return group === "older" ? formatDate(capturedAt, WEEKDAY_DAY) : t(`shared.vaultHistory.${group}`);
+}
+
 export interface TimelineDay {
   key: string;
   date: Date;

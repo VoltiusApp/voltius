@@ -39,6 +39,8 @@ export function useVaultHistory() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paymentRequired, setPaymentRequired] = useState(false);
+  /** Bumped by each applied recover: the vault every version is compared with has changed. */
+  const [revision, setRevision] = useState(0);
   const request = useRef(0);
 
   const fail = useCallback((e: unknown) => {
@@ -89,17 +91,21 @@ export function useVaultHistory() {
       });
   }, [fail, select]);
 
-  const recover = useCallback(async (change: VaultChange) => {
-    if (!readable(version)) return;
+  /** True once the item is restored on this device. */
+  const recover = useCallback(async (change: VaultChange): Promise<boolean> => {
+    if (!readable(version)) return false;
     const mine = request.current;
     setBusy(true);
     try {
       const next = restoreItems(version.payload, await readLocalState(), [change], new Date().toISOString());
       await applyRestore(next, { whole: false, label: i18n.t(`${T}.undoLabel`, { name: change.name }) });
       appToast("success", i18n.t(`${T}.recovered`, { name: change.name }));
+      setRevision((r) => r + 1);
       await recompute(version, mine);
+      return true;
     } catch (e) {
       appToast("error", i18n.t(`${T}.recoverFailed`, { name: change.name, error: message(e) }));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -150,6 +156,7 @@ export function useVaultHistory() {
     busy,
     error,
     paymentRequired,
+    revision,
     select,
     recover,
     prepareRestoreAll,
@@ -158,3 +165,34 @@ export function useVaultHistory() {
 }
 
 export type VaultHistoryState = ReturnType<typeof useVaultHistory>;
+
+/**
+ * How many changes separate each version from the vault now, newest first, one download at a
+ * time. Recounted after a recover; a version that can't be read or fetched gets no count.
+ */
+export function useChangeCounts(versions: VaultVersion[] | null, revision: number): Record<string, number> {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!versions?.length) return;
+    let live = true;
+    void (async () => {
+      try {
+        const now = await readLocalState();
+        for (const v of versions) {
+          if (!live) return;
+          const loaded = await loadVersion(v.id);
+          if (!live) return;
+          if (!readable(loaded)) continue;
+          const count = diffVaultStates(loaded.payload, now, diffOptions(loaded.capturedAt)).length;
+          setCounts((c) => ({ ...c, [v.id]: count }));
+        }
+      } catch {
+        // The list works without its counts.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [versions, revision]);
+  return counts;
+}
