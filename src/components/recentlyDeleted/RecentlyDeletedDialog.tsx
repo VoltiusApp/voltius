@@ -1,15 +1,13 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { Modal, ModalCard } from "@/components/shared/Modal";
-import { ProBadge } from "@/components/shared/ProBadge";
-import { reasonTitle } from "@/components/shared/greyed";
 import { HistoryIcon } from "@/components/vaultHistory/VaultHistoryShared";
 import { useOverlayTransition } from "@/hooks/pageTransition";
 import { closeRecentlyDeleted, RECENTLY_DELETED_ICON, useRecentlyDeletedDialogStore } from "@/stores/recentlyDeletedDialogStore";
 import { useIsMobile } from "@/utils/platform";
 import { DeletedItemRow } from "./DeletedItemRow";
 import { RecentlyDeletedMobile } from "./RecentlyDeletedMobile";
-import { DeletedStatus, useRecentlyDeleted, useVaultHistoryLink } from "./useRecentlyDeleted";
+import { DeletedStatus, useRecentlyDeleted, VaultHistoryLink } from "./useRecentlyDeleted";
 
 const T = "shared.recentlyDeleted";
 
@@ -25,7 +23,6 @@ export function RecentlyDeletedDialog() {
 function DesktopRecentlyDeleted() {
   const { t } = useTranslation();
   const s = useRecentlyDeleted();
-  const history = useVaultHistoryLink();
   return (
     <>
       <Modal onClose={closeRecentlyDeleted}>
@@ -79,16 +76,7 @@ function DesktopRecentlyDeleted() {
           <div className="flex items-center gap-2.5 px-5 py-3 border-t border-(--t-border) bg-(--t-bg-elevated)">
             <Icon icon="lucide:history" width={14} className="text-(--t-text-dim) shrink-0" />
             <p className="text-[11px] text-(--t-text-dim) flex-1">{t(`${T}.footer`)}</p>
-            {!history.isPro && <ProBadge />}
-            <button
-              type="button"
-              onClick={history.open}
-              disabled={!!history.disabledReason}
-              {...reasonTitle(history.disabledReason)}
-              className="text-xs text-(--t-accent) hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
-            >
-              {t(`${T}.openHistory`)}
-            </button>
+            <VaultHistoryLink className="text-xs text-(--t-accent) hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed" />
           </div>
         </ModalCard>
       </Modal>

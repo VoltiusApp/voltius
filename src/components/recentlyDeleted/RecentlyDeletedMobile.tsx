@@ -4,14 +4,13 @@ import { useTranslation } from "react-i18next";
 import { MobileScreenHeader } from "@/components/mobile/MobileScreenHeader";
 import MobileSectionHeading from "@/components/mobile/MobileSectionHeading";
 import { SAFE_AREA_PADDING } from "@/components/mobile/safeArea";
-import { ProBadge } from "@/components/shared/ProBadge";
 import { reasonTitle } from "@/components/shared/greyed";
 import { TypeTile } from "@/components/vaultHistory/VaultChangeRow";
 import { versionTime } from "@/components/vaultHistory/presentation";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { closeRecentlyDeleted } from "@/stores/recentlyDeletedDialogStore";
 import { alsoBringsBack, recoverBlockedReason, recoverLabel } from "./DeletedItemRow";
-import { DeletedStatus, useRecentlyDeleted, useVaultHistoryLink, type DeletedRow } from "./useRecentlyDeleted";
+import { DeletedStatus, useRecentlyDeleted, VaultHistoryLink, type DeletedRow } from "./useRecentlyDeleted";
 
 const T = "shared.recentlyDeleted";
 
@@ -19,7 +18,6 @@ const T = "shared.recentlyDeleted";
 export function RecentlyDeletedMobile({ open, overlayRef }: { open: boolean; overlayRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   const s = useRecentlyDeleted();
-  const history = useVaultHistoryLink();
   useBackInterceptor(open, closeRecentlyDeleted, () =>
     overlayRef.current ? { el: overlayRef.current, kind: "page", handoff: true } : null);
 
@@ -46,16 +44,7 @@ export function RecentlyDeletedMobile({ open, overlayRef }: { open: boolean; ove
       <div className="shrink-0 mx-4 mb-4 mt-2 px-3.5 py-3 rounded-xl bg-(--t-bg-card) flex items-center gap-2.5">
         <Icon icon="lucide:history" width={16} className="text-(--t-text-dim) shrink-0" />
         <p className="flex-1 text-[13px] text-(--t-text-dim)">{t(`${T}.footer`)}</p>
-        {!history.isPro && <ProBadge />}
-        <button
-          type="button"
-          onClick={history.open}
-          disabled={!!history.disabledReason}
-          {...reasonTitle(history.disabledReason)}
-          className="min-h-11 px-1 text-[13px] font-medium text-(--t-accent) disabled:opacity-50"
-        >
-          {t(`${T}.openHistory`)}
-        </button>
+        <VaultHistoryLink className="min-h-11 px-1 text-[13px] font-medium text-(--t-accent) disabled:opacity-50" />
       </div>
       {s.eraseConfirm}
     </div>

@@ -3,6 +3,8 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
+import { ProBadge } from "@/components/shared/ProBadge";
+import { reasonTitle } from "@/components/shared/greyed";
 import { appToast } from "@/services/appToast";
 import { readLocalState } from "@/services/sync";
 import { eraseDeleted, listRecentlyDeleted, recoverDeleted, type DeletedItem } from "@/services/vaultHistory/recentlyDeleted";
@@ -122,18 +124,24 @@ export function useRecentlyDeleted() {
 
 export type RecentlyDeletedState = ReturnType<typeof useRecentlyDeleted>;
 
-export function useVaultHistoryLink() {
+/** The footer's way to vault history: greyed out with the reason on a local-only vault. */
+export function VaultHistoryLink({ className }: { className: string }) {
   const { t } = useTranslation();
   const isPro = useSubscriptionStore((s) => s.isPro);
   const cloud = useSubscriptionStore((s) => s.accountMode === "server");
-  return {
-    isPro,
-    disabledReason: cloud ? null : t("omni.commands.vaultHistoryNeedsCloud"),
-    open: () => {
-      closeRecentlyDeleted();
-      openVaultHistory();
-    },
+  const reason = cloud ? null : t("omni.commands.vaultHistoryNeedsCloud");
+  const open = () => {
+    closeRecentlyDeleted();
+    openVaultHistory();
   };
+  return (
+    <>
+      {!isPro && <ProBadge />}
+      <button type="button" onClick={open} disabled={!!reason} {...reasonTitle(reason)} className={className}>
+        {t(`${T}.openHistory`)}
+      </button>
+    </>
+  );
 }
 
 /** What shows instead of the list: an error, the empty state, or no filter match. */
