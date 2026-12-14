@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Vault set aside as {{file}}",
       "vaultUnreadableRetry": "Try another password",
       "chooseHowToUse": "Choose how you want to use Voltius",
+      "savedAccounts": "Saved accounts",
       "getStarted": "Get started",
       "getStartedSub": "No account needed — pair devices on your network",
       "getStartedSub_ios": "Secured by OS keychain — no password needed",

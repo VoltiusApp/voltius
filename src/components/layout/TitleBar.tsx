@@ -27,7 +27,7 @@ import { shouldSuppressDragClick } from "@/components/panes/usePaneDragControlle
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { terminalWindowMenu } from "@/services/terminalWindows";
-import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
+import { WindowControls } from "./WindowControls";
 import { mergeTitlebarItems } from "@/utils/titlebarOrder";
 import { orderPinnedFirst } from "@/utils/pinnedOrder";
 import { useAllConnections } from "@/hooks/useAllConnections";
@@ -601,18 +601,7 @@ export default function TitleBar() {
 
       <NotificationBell />
 
-      {/* Window controls */}
-      <div className="flex items-center gap-0.5 px-2 shrink-0">
-        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.minimize())} title={t("layout.titleBar.minimize")}>
-          <Icon icon="lucide:minus" width={20} />
-        </TitleBarBtn>
-        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.toggleMaximize())} title={t("layout.titleBar.maximize")}>
-          <Icon icon="lucide:square" width={15} />
-        </TitleBarBtn>
-        <TitleBarBtn onClick={() => void nativeWindowOf(scope).then((w) => w?.close())} title={t("layout.titleBar.close")}>
-          <Icon icon="lucide:x" width={20} />
-        </TitleBarBtn>
-      </div>
+      <WindowControls scope={scope} />
     </div>
   );
 }
@@ -668,32 +657,6 @@ function DetachedPanePreview({ session }: { session: ReturnType<typeof useSessio
     </div>
   );
 }
-
-function TitleBarBtn({ onClick, title, children }: {
-  onClick: (() => void) | undefined;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const { createRipple, rippleEls } = useRipple();
-  return (
-    <button
-      onClick={onClick}
-      onPointerDown={createRipple}
-      title={title}
-      className="flex items-center justify-center size-8 rounded-md transition-colors text-(--t-text-dim) bg-transparent relative overflow-hidden"
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = "transparent";
-      }}
-    >
-      {rippleEls}
-      {children}
-    </button>
-  );
-}
-
 
 export function SubscriptionBadge() {
   const openSettings = useUIStore((s) => s.openSettings);

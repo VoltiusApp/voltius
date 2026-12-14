@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Trezor odložen jako {{file}}",
       "vaultUnreadableRetry": "Zkusit jiné heslo",
       "chooseHowToUse": "Vyberte, jak chcete Voltius používat",
+      "savedAccounts": "Uložené účty",
       "getStarted": "Začít",
       "getStartedSub": "Bez účtu — spárujte zařízení ve vaší síti",
       "getStartedSub_ios": "Zabezpečeno systémovou klíčenkou — bez hesla",

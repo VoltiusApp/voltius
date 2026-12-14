@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "Tresor als {{file}} beiseitegelegt",
       "vaultUnreadableRetry": "Anderes Passwort versuchen",
       "chooseHowToUse": "Wähle, wie du Voltius nutzen möchtest",
+      "savedAccounts": "Gespeicherte Konten",
       "getStarted": "Loslegen",
       "getStartedSub": "Kein Konto nötig: Kopple Geräte in deinem Netzwerk",
       "getStartedSub_ios": "Geschützt durch den Schlüsselbund des Systems, kein Passwort nötig",

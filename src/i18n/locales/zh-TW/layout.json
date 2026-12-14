@@ -29,6 +29,7 @@
       "vaultSetAsideToast": "已將保險庫移至一旁並存為 {{file}}",
       "vaultUnreadableRetry": "嘗試其他密碼",
       "chooseHowToUse": "選擇您想使用 Voltius 的方式",
+      "savedAccounts": "已儲存的帳號",
       "getStarted": "立即開始",
       "getStartedSub": "無須帳號，直接在您的網路上配對裝置",
       "getStartedSub_ios": "由作業系統鑰匙圈保護，無須密碼",

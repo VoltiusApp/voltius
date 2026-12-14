@@ -5,12 +5,19 @@ import { Icon } from "@iconify/react";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
 import LogoBadge from "./LogoBadge";
 import { systemAuthMethodKey, type SystemAuthPrompt } from "@/hooks/useSystemAuthPrompt";
-import { usePlatform } from "@/utils/platform";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
+import { WindowControls } from "./WindowControls";
 
 export function Layout({ children, onBack }: { children: React.ReactNode; onBack?: () => void }) {
   const { t } = useTranslation();
+  const platform = usePlatform();
   return (
     <div className="h-full w-full flex flex-col items-center overflow-y-auto pt-[max(4rem,16vh)] pb-8 bg-(--t-bg-terminal)">
+      {platform && !isMobilePlatform(platform) && (
+        <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10 flex items-center justify-end">
+          <WindowControls />
+        </div>
+      )}
       {onBack && (
         <button onClick={onBack}
           className="focus-ring absolute top-[max(1.5rem,env(safe-area-inset-top))] left-6 flex items-center gap-1.5 text-xs transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)"
@@ -64,6 +71,17 @@ export function ActionButton({ icon, label, sub, primary, loading, onClick }: {
         )}
       </div>
     </button>
+  );
+}
+
+export function OrDivider() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center gap-2 my-4">
+      <div className="flex-1 h-px bg-(--t-border)" />
+      <span className="text-xs text-(--t-text-dim)">{t("layout.auth.or")}</span>
+      <div className="flex-1 h-px bg-(--t-border)" />
+    </div>
   );
 }
 

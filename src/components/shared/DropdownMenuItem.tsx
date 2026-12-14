@@ -25,21 +25,22 @@ interface Props {
   dataAttrs?: Record<string, string>;
   disabled?: boolean;
   reason?: string | null;
+  loading?: boolean;
 }
 
-export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20, sublabel, title, trailing, dataAttrs, reason, disabled = !!reason }: Props) {
+export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20, sublabel, title, trailing, dataAttrs, reason, loading = false, disabled = !!reason }: Props) {
   const { createRipple, rippleEls } = useRipple();
   const item = (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || loading}
       onPointerDown={createRipple}
       {...reasonTitle(reason, title)}
       {...dataAttrs}
-      className="w-full shrink-0 flex items-center gap-2.5 p-3 rounded-lg text-md font-medium-bold transition-colors whitespace-nowrap text-(--t-text-secondary) bg-transparent relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
+      className={`w-full shrink-0 flex items-center gap-2.5 p-3 rounded-lg text-md font-medium-bold transition-colors whitespace-nowrap text-(--t-text-secondary) bg-transparent relative overflow-hidden ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
       onMouseEnter={(e) => {
-        if (disabled) return;
+        if (disabled || loading) return;
         (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-card-hover)";
         (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)";
       }}
@@ -49,7 +50,9 @@ export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20,
       }}
     >
       {rippleEls}
-      {icon && <Icon icon={icon} width={iconSize} className="shrink-0" />}
+      {loading
+        ? <Icon icon="lucide:loader-circle" width={iconSize} className="shrink-0 animate-spin" />
+        : icon && <Icon icon={icon} width={iconSize} className="shrink-0" />}
       <span className="flex-1 min-w-0 text-left">
         <span className="block truncate text-(--t-text-primary)">{label}</span>
         {sublabel && <span className="block truncate text-[10px] text-(--t-text-dim)">{sublabel}</span>}
