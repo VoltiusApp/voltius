@@ -500,7 +500,10 @@ mod tests {
             paths(&["conf.d/*"])
         );
         assert_eq!(files.includes["conf.d/*"].len(), 1);
-        assert_eq!(files.includes["conf.d/*"][0].text.as_deref(), Some("Host a\n"));
+        assert_eq!(
+            files.includes["conf.d/*"][0].text.as_deref(),
+            Some("Host a\n")
+        );
     }
 
     #[test]
