@@ -149,7 +149,8 @@
       "terminalOutputCopied": "Sortie du terminal copiée",
       "databaseTool": "Base de données : {{tool}}",
       "vaultHistory": "Historique du coffre",
-      "vaultHistoryNeedsCloud": "L'historique du coffre nécessite un compte Voltius Cloud"
+      "vaultHistoryNeedsCloud": "L'historique du coffre nécessite un compte Voltius Cloud",
+      "recentlyDeleted": "Supprimés récemment"
     },
     "dialogLabel": "Palette de commandes",
     "resultCount_one": "{{count}} résultat",

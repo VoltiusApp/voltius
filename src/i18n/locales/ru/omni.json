@@ -154,7 +154,8 @@
       "terminalOutputCopied": "Вывод терминала скопирован",
       "databaseTool": "База данных: {{tool}}",
       "vaultHistory": "История хранилища",
-      "vaultHistoryNeedsCloud": "Для истории хранилища нужна учётная запись Voltius Cloud"
+      "vaultHistoryNeedsCloud": "Для истории хранилища нужна учётная запись Voltius Cloud",
+      "recentlyDeleted": "Недавно удалённые"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",

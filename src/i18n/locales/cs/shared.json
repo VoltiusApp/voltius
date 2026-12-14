@@ -391,6 +391,43 @@
       "syncPaused": "Synchronizace je pozastavená. Pro obnovení celého trezoru ji obnovte.",
       "expired": "Platnost této verze vypršela.",
       "undo": "Zpět"
+    },
+    "recentlyDeleted": {
+      "title": "Nedávno smazané",
+      "subtitle": "Uloženo v tomto zařízení · posledních 30 dní",
+      "count_one": "{{count}} položka",
+      "count_few": "{{count}} položky",
+      "count_many": "{{count}} položky",
+      "count_other": "{{count}} položek",
+      "filter": "Filtrovat…",
+      "filterLabel": "Filtrovat smazané položky",
+      "empty": "Za posledních 30 dní nebylo nic smazáno",
+      "emptySub": "Zde se zobrazí hostitelé, klíče, identity, snippety a tunely, které smažete.",
+      "noMatch": "Nic neodpovídá „{{query}}“",
+      "footer": "Smazáno v jiném zařízení, nebo chcete vrátit úpravu? Historie trezoru uchovává verze 30 dní.",
+      "openHistory": "Otevřít historii trezoru",
+      "recoverWith": "Obnovit i {{what}}",
+      "recoverWithCount_one": "Obnovit s {{count}} položkou",
+      "recoverWithCount_few": "Obnovit s {{count}} položkami",
+      "recoverWithCount_many": "Obnovit s {{count}} položky",
+      "recoverWithCount_other": "Obnovit s {{count}} položkami",
+      "what": {
+        "connection": "skokového hostitele",
+        "identity": "identitu",
+        "key": "klíč",
+        "folder": "složku",
+        "snippetFolder": "složku"
+      },
+      "alsoBringsBack": "Obnoví také {{items}}",
+      "missingSecret": "Soukromý klíč už v tomto zařízení není",
+      "erase": "Smazat natrvalo",
+      "eraseTitle": "Smazat „{{name}}“ natrvalo?",
+      "eraseBody": "Uložená hesla a klíče se vymažou v tomto zařízení a při příští synchronizaci i ve vašich dalších zařízeních. Tuto akci nelze vrátit.",
+      "erased": "{{name}} smazáno natrvalo",
+      "eraseFailed": "{{name}} se nepodařilo smazat: {{error}}",
+      "loadFailed": "Smazané položky se nepodařilo načíst: {{error}}",
+      "settingsSub": "Vraťte hostitele, klíče a snippety smazané za posledních 30 dní",
+      "restoreHeading": "Obnovení"
     }
   }
 }

@@ -154,7 +154,8 @@
       "terminalOutputCopied": "Výstup terminálu zkopírován",
       "databaseTool": "Databáze: {{tool}}",
       "vaultHistory": "Historie trezoru",
-      "vaultHistoryNeedsCloud": "Historie trezoru vyžaduje účet Voltius Cloud"
+      "vaultHistoryNeedsCloud": "Historie trezoru vyžaduje účet Voltius Cloud",
+      "recentlyDeleted": "Nedávno smazané"
     },
     "dialogLabel": "Paleta příkazů",
     "resultCount_one": "{{count}} výsledek",

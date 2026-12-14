@@ -46,6 +46,7 @@ import { UnsavedEditsCloseConfirm } from "@/components/panes/UnsavedEditsCloseCo
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
 import { VaultHistoryDialog } from "@/components/vaultHistory/VaultHistoryDialog";
+import { RecentlyDeletedDialog } from "@/components/recentlyDeleted/RecentlyDeletedDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
 import { GlobalTransferQueue } from "@/components/filetransfer/GlobalTransferQueue";
 import { RuleSetPromptHost } from "@/components/permissions/RuleSetPromptHost";
@@ -121,6 +122,7 @@ function App() {
       <LanSyncIntroModal />
       <PairDeviceDialog />
       <VaultHistoryDialog />
+      <RecentlyDeletedDialog />
       <DatabaseDiscoveryDialog />
       <TransactionCloseConfirm />
       <UnsavedEditsCloseConfirm />

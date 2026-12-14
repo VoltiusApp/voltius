@@ -367,6 +367,39 @@
       "syncPaused": "Die Synchronisierung ist pausiert. Setze sie fort, um den ganzen Tresor wiederherzustellen.",
       "expired": "Diese Version ist abgelaufen.",
       "undo": "Rückgängig"
+    },
+    "recentlyDeleted": {
+      "title": "Zuletzt gelöscht",
+      "subtitle": "Auf diesem Gerät · letzte 30 Tage",
+      "count_one": "{{count}} Eintrag",
+      "count_other": "{{count}} Einträge",
+      "filter": "Filtern…",
+      "filterLabel": "Gelöschte Einträge filtern",
+      "empty": "In den letzten 30 Tagen wurde nichts gelöscht",
+      "emptySub": "Hosts, Schlüssel, Identitäten, Snippets und Tunnel, die du löschst, erscheinen hier.",
+      "noMatch": "Keine Treffer für „{{query}}“",
+      "footer": "Auf einem anderen Gerät gelöscht oder eine Änderung zurückholen? Der Tresorverlauf bewahrt Versionen 30 Tage lang auf.",
+      "openHistory": "Tresorverlauf öffnen",
+      "recoverWith": "Mit {{what}} wiederherstellen",
+      "recoverWithCount_one": "Mit {{count}} Eintrag wiederherstellen",
+      "recoverWithCount_other": "Mit {{count}} Einträgen wiederherstellen",
+      "what": {
+        "connection": "Jump-Host",
+        "identity": "Identität",
+        "key": "Schlüssel",
+        "folder": "Ordner",
+        "snippetFolder": "Ordner"
+      },
+      "alsoBringsBack": "Stellt auch {{items}} wieder her",
+      "missingSecret": "Der private Schlüssel ist auf diesem Gerät nicht mehr vorhanden",
+      "erase": "Endgültig löschen",
+      "eraseTitle": "„{{name}}“ endgültig löschen?",
+      "eraseBody": "Gespeicherte Passwörter und Schlüssel werden auf diesem Gerät gelöscht und bei der nächsten Synchronisierung auch auf deinen anderen Geräten. Das lässt sich nicht rückgängig machen.",
+      "erased": "{{name}} endgültig gelöscht",
+      "eraseFailed": "{{name}} konnte nicht gelöscht werden: {{error}}",
+      "loadFailed": "Gelöschte Einträge konnten nicht gelesen werden: {{error}}",
+      "settingsSub": "In den letzten 30 Tagen gelöschte Hosts, Schlüssel und Snippets zurückholen",
+      "restoreHeading": "Wiederherstellen"
     }
   }
 }

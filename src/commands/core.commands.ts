@@ -14,6 +14,7 @@ import { appToast } from "@/services/appToast";
 import { saveTextFile } from "@/services/saveFile";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { openVaultHistory } from "@/stores/vaultHistoryDialogStore";
+import { openRecentlyDeleted, RECENTLY_DELETED_ICON } from "@/stores/recentlyDeletedDialogStore";
 
 const noActiveTab = () =>
   activeTabTarget() ? undefined : { message: i18n.t("omni.commands.noActiveTab"), proceed: false };
@@ -101,6 +102,13 @@ export const commands: OmniCommand[] = [
     guard: () => (cloudAccount() ? undefined : { message: i18n.t("omni.commands.vaultHistoryNeedsCloud"), proceed: false }),
     badge: () => (cloudAccount() && !useSubscriptionStore.getState().isPro ? i18n.t("settings.account.plan.name.pro") : undefined),
     execute: openVaultHistory,
+  }),
+  defineCommand({
+    id: "core:recently-deleted",
+    label: lazyT("omni.commands.recentlyDeleted"),
+    icon: RECENTLY_DELETED_ICON,
+    keywords: ["deleted", "trash", "recover", "restore", "undo", "bin", "removed"],
+    execute: openRecentlyDeleted,
   }),
   defineCommand({
     id: "core:check-for-update",

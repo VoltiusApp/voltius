@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { useIsMobile } from "@/utils/platform";
 import { Modal, ModalCard } from "./Modal";
+import { reasonTitle } from "./greyed";
 
 export type DialogTone = "danger" | "warning" | "primary";
 
@@ -79,10 +80,11 @@ const BUTTON_TONES = {
   ghost: "btn btn-ghost",
 };
 
-export function DialogButton({ tone, onClick, disabled, type = "button", compact, className = "", children, ...rest }: {
+export function DialogButton({ tone, onClick, disabled, disabledReason, type = "button", compact, className = "", children, ...rest }: {
   tone: keyof typeof BUTTON_TONES;
   onClick?: () => void;
   disabled?: boolean;
+  disabledReason?: string | null;
   type?: "button" | "submit";
   compact?: boolean;
   className?: string;
@@ -91,7 +93,14 @@ export function DialogButton({ tone, onClick, disabled, type = "button", compact
   const mobile = useIsMobile();
   const size = mobile ? "w-full py-3 rounded-xl text-sm" : compact ? "px-3 py-1.5 rounded-lg text-xs" : "px-4 py-2 rounded-lg text-sm";
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={`${BUTTON_TONES[tone]} ${size} font-medium ${className}`} {...rest}>
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled || !!disabledReason}
+      {...reasonTitle(disabledReason)}
+      className={`${BUTTON_TONES[tone]} ${size} font-medium ${className}`}
+      {...rest}
+    >
       {children}
     </button>
   );

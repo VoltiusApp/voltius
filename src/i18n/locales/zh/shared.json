@@ -361,6 +361,37 @@
       "syncPaused": "同步已暂停。请恢复同步以还原整个保险库。",
       "expired": "此版本已过期。",
       "undo": "撤销"
+    },
+    "recentlyDeleted": {
+      "title": "最近删除",
+      "subtitle": "保存在此设备上 · 最近 30 天",
+      "count_other": "{{count}} 项",
+      "filter": "筛选…",
+      "filterLabel": "筛选已删除的项目",
+      "empty": "最近 30 天内没有删除任何内容",
+      "emptySub": "你删除的主机、密钥、身份、代码片段和隧道会显示在这里。",
+      "noMatch": "没有与“{{query}}”匹配的项目",
+      "footer": "在其他设备上删除的，或想撤回某次编辑？保险库历史保留 30 天的版本。",
+      "openHistory": "打开保险库历史",
+      "recoverWith": "连同{{what}}一起恢复",
+      "recoverWithCount_other": "连同 {{count}} 项一起恢复",
+      "what": {
+        "connection": "跳板主机",
+        "identity": "身份",
+        "key": "密钥",
+        "folder": "文件夹",
+        "snippetFolder": "文件夹"
+      },
+      "alsoBringsBack": "同时恢复 {{items}}",
+      "missingSecret": "此设备上已没有该私钥",
+      "erase": "永久删除",
+      "eraseTitle": "永久删除“{{name}}”？",
+      "eraseBody": "已保存的密码和密钥会从此设备上清除，并在下次同步时从你的其他设备上清除。此操作无法撤销。",
+      "erased": "已永久删除 {{name}}",
+      "eraseFailed": "无法删除 {{name}}：{{error}}",
+      "loadFailed": "无法读取已删除的项目：{{error}}",
+      "settingsSub": "找回最近 30 天内删除的主机、密钥和代码片段",
+      "restoreHeading": "恢复"
     }
   }
 }

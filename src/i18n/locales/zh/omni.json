@@ -144,7 +144,8 @@
       "terminalOutputCopied": "已复制终端输出",
       "databaseTool": "数据库：{{tool}}",
       "vaultHistory": "保险库历史",
-      "vaultHistoryNeedsCloud": "保险库历史需要 Voltius Cloud 账户"
+      "vaultHistoryNeedsCloud": "保险库历史需要 Voltius Cloud 账户",
+      "recentlyDeleted": "最近删除"
     },
     "dialogLabel": "命令面板",
     "resultCount_one": "{{count}} 个结果",
