@@ -25,10 +25,10 @@ export function useVaultName(): (id: string | undefined) => string | null {
   };
 }
 
-export function HistoryIcon({ color }: { color: string }) {
+export function HistoryIcon({ color, icon = "lucide:history" }: { color: string; icon?: string }) {
   return (
     <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: tint(color, 15) }}>
-      <Icon icon="lucide:history" width={16} style={{ color }} />
+      <Icon icon={icon} width={16} style={{ color }} />
     </div>
   );
 }
