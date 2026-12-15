@@ -1,4 +1,5 @@
 import { knocksOnConnect } from "@/services/portKnock";
+import { probesReachability } from "@/utils/connectionType";
 import type { Connection, TerminalSession } from "@/types";
 
 export interface PingTarget {
@@ -28,7 +29,7 @@ export function buildPingTargets(
 
   const byKey = new Map<string, PingTarget>();
   for (const c of connections) {
-    if (c.ping_disabled || !c.host || !c.port) continue;
+    if (c.ping_disabled || !probesReachability(c) || !c.host || !c.port) continue;
     const key = `${c.host}:${c.port}${knocksOnConnect(c) ? "|k" : ""}${viaKey(c)}`;
     let target = byKey.get(key);
     if (!target) {

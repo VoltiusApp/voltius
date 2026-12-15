@@ -7,6 +7,11 @@ const SUPPORTED_TYPES = new Set<string>(Object.keys({
   ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true,
 } satisfies Record<ConnectionType, true>));
 
+/** VNC is never probed: TigerVNC blacklists an address after a few connections that don't authenticate. */
+export function probesReachability(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type !== "serial" && c.connection_type !== "vnc";
+}
+
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
 export function isSupportedConnectionType(c: Pick<Connection, "connection_type">): boolean {
   return !c.connection_type || SUPPORTED_TYPES.has(c.connection_type);
