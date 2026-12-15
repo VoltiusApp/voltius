@@ -432,7 +432,7 @@ function scrollMinimapToRatio(entry: CacheEntry, ratio: number) {
 
 function searchDecorations() {
   const css = getComputedStyle(document.documentElement);
-  const accent = css.getPropertyValue("--t-accent").trim() || "#6366f1";
+  const accent = css.getPropertyValue("--t-accent").trim() || "#5b9cf5";
   return {
     matchBackground: accent + "55",
     matchBorder: accent,

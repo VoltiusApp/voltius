@@ -32,7 +32,7 @@ export function ConnectionHeader({
               rx="16"
               ry="16"
               fill="none"
-              stroke="#6366f1"
+              stroke="var(--t-accent)"
               strokeWidth="1.5"
               strokeDasharray="48 145"
               strokeLinecap="round"

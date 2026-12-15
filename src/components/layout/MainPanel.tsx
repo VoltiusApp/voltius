@@ -40,7 +40,7 @@ function NoVaultSelected() {
       <div
         className="flex items-center justify-center rounded-3xl w-[5.333rem] h-[5.333rem] text-(--t-text-dim)"
         style={{
-          background: "linear-gradient(135deg, var(--t-bg-elevated) 0%, var(--t-bg-card) 100%)",
+          background: "var(--t-bg-elevated)",
           border: "1px solid var(--t-border)",
         }}
       >

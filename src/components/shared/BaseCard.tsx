@@ -26,14 +26,14 @@ interface BaseCardProps {
   "data-selectable-id"?: string;
 }
 
-export const GLASS_BG = "linear-gradient(140deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 45%, transparent 100%), color-mix(in srgb, var(--t-bg-card) 68%, transparent)";
-export const GLASS_BG_HOVER = "linear-gradient(140deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.03) 45%, transparent 100%), color-mix(in srgb, var(--t-bg-card) 80%, transparent)";
-export const GLASS_SHADOW = "var(--t-ring), var(--t-elev-1), var(--t-highlight)";
-export const GLASS_SHADOW_HOVER = "var(--t-ring-strong), var(--t-elev-1-hover), var(--t-highlight-strong)";
+// Resting objects are flat: a solid tonal fill and a hairline ring. Hover lightens the
+// fill and firms the ring; nothing lifts or glows. (Names kept for existing call sites.)
+export const GLASS_BG = "var(--t-bg-card)";
+export const GLASS_BG_HOVER = "var(--t-bg-card-hover)";
+export const GLASS_SHADOW = "var(--t-ring)";
+export const GLASS_SHADOW_HOVER = "var(--t-ring-strong)";
 export const GLASS_CARD_STYLE: React.CSSProperties = {
   background: GLASS_BG,
-  backdropFilter: "blur(12px) saturate(1.5)",
-  WebkitBackdropFilter: "blur(12px) saturate(1.5)",
   boxShadow: GLASS_SHADOW,
   border: "2px solid transparent",
 };
@@ -80,6 +80,16 @@ export const BaseCard = memo(function BaseCard({
         data-host-card={dataHostCard}
         data-connection-id={dataConnectionId}
         data-selectable-id={dataSelectableId}
+        role={onClick ? "button" : undefined}
+        aria-pressed={onClick ? !!isSelected : undefined}
+        aria-current={isFocused ? "true" : undefined}
+        onKeyDown={onClick ? (e) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            e.stopPropagation();
+            (onDoubleClick ?? (() => onClick(e as unknown as React.MouseEvent<HTMLDivElement>)))();
+          }
+        } : undefined}
         className={`group relative flex items-center px-3 cursor-pointer transition-all duration-150 ${glass ? "" : "bg-(--t-bg-card)"} ${isList ? "gap-2.5 py-2.5 rounded-xl" : "gap-4 py-3 rounded-2xl"} ${className}`}
         style={{ ...glassStyle, ...style }}
         onPointerDown={onPointerDown}

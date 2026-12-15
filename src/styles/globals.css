@@ -8,21 +8,21 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-surface-0: #0a0a0f;
-  --color-surface-1: #12121a;
-  --color-surface-2: #1a1a26;
-  --color-surface-3: #232333;
+  --color-surface-0: #0e1014;
+  --color-surface-1: #15181e;
+  --color-surface-2: #1c2027;
+  --color-surface-3: #242932;
 
-  --color-accent: #6366f1;
-  --color-accent-hover: #818cf8;
-  --color-accent-muted: #4f46e5;
+  --color-accent: #5b9cf5;
+  --color-accent-hover: #7cb0f8;
+  --color-accent-muted: #3f7fd8;
 
   --color-text-primary: #e2e8f0;
   --color-text-secondary: #94a3b8;
   --color-text-muted: #64748b;
 
-  --color-border: #1e293b;
-  --color-border-hover: #334155;
+  --color-border: #262b34;
+  --color-border-hover: #3a414d;
 
   --color-status-online: #22c55e;
   --color-status-offline: #64748b;
@@ -30,6 +30,10 @@
 
   --font-weight-medium-bold: 530;
 
+  /* Smallest text in the app: 12px, the readable floor for badges, counters and meta.
+     Replaces the ad-hoc text-[9px]/[10px]/[11px] sizes. */
+  --text-2xs: 0.8rem;
+  --text-2xs--line-height: 1.133rem;
   --text-xs: 0.867rem;
   --text-xs--line-height: 1.333rem;
   --text-sm: 1rem;
@@ -204,14 +208,14 @@
   /* deep navy: mostly the dark base, a touch of elevated for a quiet lift */
   --t-bg-chrome: color-mix(in srgb, var(--t-bg-base) 82%, var(--t-bg-elevated) 18%);
   /* command-palette field — a lighter slate pill that floats above the chrome */
-  --t-bg-chrome-field: color-mix(in srgb, var(--t-bg-elevated) 84%, #ffffff 9%);
-  --t-bg-chrome-field-hover: color-mix(in srgb, var(--t-bg-elevated) 70%, #ffffff 16%);
+  --t-bg-chrome-field: var(--t-bg-card);
+  --t-bg-chrome-field-hover: var(--t-bg-elevated);
   --t-chrome-field-border: color-mix(in srgb, #ffffff 12%, transparent);
   /* thin top hairline + gentle drop shadow under the block */
-  --t-chrome-highlight: inset 0 1px 0 0 color-mix(in srgb, #ffffff 5%, transparent);
-  --t-chrome-shadow: 0 10px 22px -16px rgba(0, 0, 0, 0.7);
+  --t-chrome-highlight: 0 0 0 0 transparent;
+  --t-chrome-shadow: none;
   --t-card-ring: color-mix(in srgb, var(--t-accent) 22%, transparent);
-  --t-card-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+  --t-card-shadow: none;
 
   /*
     Elevation + glass surface system — the "premium" recipe first introduced
@@ -224,17 +228,22 @@
     are safe to store and reference on WebKitGTK. The glass *fill* lives in
     the .surface-glass* utility classes below, inlined for the same reason.
   */
-  --t-ring: 0 0 0 1px rgba(255, 255, 255, 0.09);
-  --t-ring-strong: 0 0 0 1px rgba(255, 255, 255, 0.13);
-  --t-highlight: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
-  --t-highlight-strong: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.15);
-  --t-elev-1: 0 6px 20px -6px rgba(0, 0, 0, 0.55);
-  --t-elev-1-hover: 0 10px 28px -6px rgba(0, 0, 0, 0.65);
-  --t-elev-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
-  --t-elev-3: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
-  --r-sm: 0.625rem;
-  --r-md: 0.875rem;
-  --r-lg: 1.125rem;
+  --t-ring: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --t-ring-strong: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  /* Objects are flat: no lit top edge. Kept as tokens (value none) so existing call sites stay valid. */
+  --t-highlight: 0 0 0 0 transparent;
+  --t-highlight-strong: 0 0 0 0 transparent;
+  /* Elevation is for layers that float over content (menus, modals) — never for resting cards. */
+  --t-elev-1: none;
+  --t-elev-1-hover: none;
+  --t-elev-2: 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --t-elev-3: 0 20px 48px -12px rgba(0, 0, 0, 0.6);
+  /* Radius scale: controls 8 · floating/list 12 · cards/modals 16 (px at 15px root). */
+  /* One horizontal gutter for the vault header, section tabs, toolbars and page content. */
+  --page-gutter: 1.6rem;
+  --r-sm: 0.5rem;
+  --r-md: 0.8rem;
+  --r-lg: 1.05rem;
 
   /*
     Chrome layering — the recessed window frame (titlebar + sidebar) and the
@@ -409,12 +418,8 @@
     more opaque and lifts higher so it reads above the blurred backdrop.
   */
   .surface-glass {
-    background:
-      linear-gradient(140deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 45%, transparent 100%),
-      color-mix(in srgb, var(--t-bg-card) 68%, transparent);
-    backdrop-filter: blur(12px) saturate(1.5);
-    -webkit-backdrop-filter: blur(12px) saturate(1.5);
-    box-shadow: var(--t-ring), var(--t-elev-1), var(--t-highlight);
+    background: var(--t-bg-card);
+    box-shadow: var(--t-ring);
   }
 
   /* Mirrors BaseCard's GLASS_*_HOVER inline styles so plain buttons get the hover without JS. */
@@ -422,19 +427,13 @@
     transition: background 150ms, box-shadow 150ms;
   }
   .surface-glass-interactive:hover:not(:disabled) {
-    background:
-      linear-gradient(140deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 100%),
-      color-mix(in srgb, var(--t-bg-card) 80%, transparent);
-    box-shadow: var(--t-ring-strong), var(--t-elev-1-hover), var(--t-highlight-strong);
+    background: var(--t-bg-card-hover);
+    box-shadow: var(--t-ring-strong);
   }
 
   .surface-glass-modal {
-    background:
-      linear-gradient(150deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 40%, transparent 100%),
-      color-mix(in srgb, var(--t-bg-card) 90%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    box-shadow: var(--t-ring-strong), var(--t-elev-3), var(--t-highlight);
+    background: var(--t-bg-card);
+    box-shadow: var(--t-ring-strong), var(--t-elev-3);
   }
 
   /*
@@ -445,10 +444,8 @@
     WebKitGTK and WebView2 (where backdrop-filter would otherwise diverge).
   */
   .surface-glass-solid {
-    background:
-      linear-gradient(150deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 40%, transparent 100%),
-      var(--t-bg-card);
-    box-shadow: var(--t-ring-strong), var(--t-elev-3), var(--t-highlight);
+    background: var(--t-bg-card);
+    box-shadow: var(--t-ring-strong), var(--t-elev-3);
   }
 
   /*
@@ -509,17 +506,13 @@
   }
 
   .chrome-toolbar {
-    /* B3: frame-dark plate (titlebar/terminal family) lifted off the canvas by a
-       soft ambient shadow instead of being the darkest band on screen. */
-    background: var(--t-bg-terminal);
+    /* Same tone as the content it sits on, divided from it by a hairline only. */
+    background: var(--t-bg-base);
     border-bottom: 1px solid var(--t-border);
-    box-shadow: var(--t-chrome-shadow);
   }
 
   .chrome-canvas {
-    background:
-      radial-gradient(130% 90% at 50% -12%, color-mix(in srgb, var(--t-bg-base) 92%, #ffffff 8%) 0%, transparent 55%),
-      var(--t-bg-base);
+    background: var(--t-bg-base);
   }
 }
 
@@ -785,6 +778,16 @@ button svg *,
 }
 
 .form-input:disabled { opacity: 0.6; }
+
+/* Invalid fields get an error edge on desktop too, not only in the Android edit forms.
+   !important: the field's border colour is an inline style. The cue is the border plus the
+   FieldError text under it, never colour alone. */
+.form-input[aria-invalid="true"] {
+  border-color: var(--t-status-error) !important;
+}
+.form-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-status-error) 24%, transparent);
+}
 fieldset:disabled :is(input, textarea, button) { cursor: default; }
 
 @keyframes voltius-kill-drain { from { width: 100%; } to { width: 0%; } }
@@ -846,6 +849,8 @@ fieldset:disabled :is(input, textarea, button) { cursor: default; }
    on purpose so it wins over Tailwind's layers. Desktop never gets the attribute. */
 html[data-android] {
   --vt-fs: var(--vt-font-scale, 1);
+  --text-2xs: calc(0.8rem * var(--vt-fs));
+  --text-2xs--line-height: calc(1.133rem * var(--vt-fs));
   --text-xs: calc(0.867rem * var(--vt-fs));
   --text-xs--line-height: calc(1.333rem * var(--vt-fs));
   --text-sm: calc(1rem * var(--vt-fs));
@@ -1110,4 +1115,49 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] {
 }
 html[data-android] [data-mobile-edit-form] [data-chip-input] input {
   min-height: 48px;
+}
+
+/* ── Accessibility baseline ───────────────────────────────────────────────────────────
+   1. One keyboard focus ring for every interactive element. `:where` keeps specificity at
+      zero, so a component's own ring (form fields, cards with an inset ring) still wins.
+   2. Reduced motion: transitions and animations collapse to an instant change. Spinners keep
+      turning (a frozen spinner reads as a hang) and the terminal is untouched.
+   3. Forced colors (Windows High Contrast): borders and focus use system colors; the
+      decorative rings that rely on translucent white vanish there, so give them a real edge. */
+@layer base {
+  :where(a[href], button, summary, select, [role="button"], [role="tab"], [role="menuitem"],
+    [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
+    [role="checkbox"], [role="radio"], [role="link"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--t-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin):not(.xterm *),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .surface-glass,
+  .surface-glass-modal,
+  .surface-glass-solid,
+  .surface-modal-solid,
+  .surface-float,
+  .btn {
+    border: 1px solid CanvasText;
+  }
+  .btn:disabled {
+    border-color: GrayText;
+  }
 }
