@@ -88,14 +88,16 @@ export function OrDivider() {
 export const INPUT_CLASS =
   "form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)";
 
-export function Input({ type, placeholder, value, onChange, autoFocus, invalid, disabled, className = INPUT_CLASS }: {
+export function Input({ type, placeholder, value, onChange, autoFocus, invalid, disabled, className = INPUT_CLASS, inputRef }: {
   type: string; placeholder: string; value: string;
   onChange: (v: string) => void; autoFocus?: boolean; invalid?: boolean; disabled?: boolean; className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const [shown, setShown] = useState(false);
   const secret = type === "password";
   const input = (
     <input
+      ref={inputRef}
       type={secret && shown ? "text" : type}
       placeholder={placeholder}
       aria-label={placeholder}
@@ -167,7 +169,7 @@ export function SystemAuthButton({ auth, loading }: { auth: SystemAuthPrompt; lo
     <>
       <ActionButton
         icon="lucide:fingerprint"
-        label={auth.outcome && auth.outcome !== "ok"
+        label={auth.outcome && auth.outcome !== "ok" && auth.outcome !== "not-hardware"
           ? t("layout.appLock.tryAgain")
           : t("layout.appLock.unlockWith", { method: t(systemAuthMethodKey(platform)) })}
         primary

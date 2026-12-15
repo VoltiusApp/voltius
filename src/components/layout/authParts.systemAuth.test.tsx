@@ -32,3 +32,9 @@ test("other outcomes keep the button usable", () => {
   expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByText("layout.appLock.tpmRequired")).toBeNull();
 });
+
+test("the refused Hello button keeps its normal label instead of offering to try again", () => {
+  render(<SystemAuthButton auth={auth("not-hardware")} />);
+  expect(screen.getByText("layout.appLock.unlockWith")).toBeTruthy();
+  expect(screen.queryByText("layout.appLock.tryAgain")).toBeNull();
+});

@@ -185,6 +185,11 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
     if (r === "invalidated") setBindingLost(true);
     return r;
   }, onReady);
+  // The Hello button is disabled after a TPM refusal, so the master password takes the focus.
+  const passwordInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (auth.outcome === "not-hardware") passwordInput.current?.focus();
+  }, [auth.outcome]);
 
   // ── Vault present but unreadable ─────────────────────────────────────────
 
@@ -273,7 +278,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         <SystemAuthButton auth={auth} loading={loading} />
         <form onSubmit={submit} className="w-full space-y-2">
           <Input type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password}
-            onChange={setPassword} autoFocus={!systemAuth} />
+            onChange={setPassword} autoFocus={!systemAuth} inputRef={passwordInput} />
           <ErrorMsg msg={error} />
           <SubmitBtn loading={loading} label={t("layout.auth.unlock")} />
         </form>
