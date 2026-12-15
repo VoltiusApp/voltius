@@ -1,4 +1,4 @@
-import { lockedBool, policySourceOf, usePolicyLock } from "@/stores/policyStore";
+import { lockedBool, usePolicyLock } from "@/stores/policyStore";
 
 export const TPM_POLICY_KEY = "security.systemAuthRequireTpm";
 
@@ -9,4 +9,6 @@ export function useRequiresTpm(): boolean {
   return lock.locked && lock.value === true;
 }
 
-export const tpmTeams = (): string[] => policySourceOf(TPM_POLICY_KEY)?.teams ?? [];
+/** The policy covers Windows Hello only; an unknown platform is held to it. Null (not resolved yet) is not decided. */
+export const tpmPolicyAppliesTo = (platform: string | null): boolean =>
+  platform === "windows" || platform === "unknown";

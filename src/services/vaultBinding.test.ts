@@ -28,7 +28,10 @@ vi.mock("@/services/appLock", () => ({
   systemAuthAvailable: async () => h.systemAuthAvailable,
 }));
 vi.mock("@/utils/platform", () => ({ getPlatform: async () => h.platform }));
-vi.mock("@/services/tpmPolicy", () => ({ requiresTpm: () => h.requireTpm }));
+vi.mock("@/services/tpmPolicy", async (orig) => ({
+  ...(await orig<typeof import("@/services/tpmPolicy")>()),
+  requiresTpm: () => h.requireTpm,
+}));
 vi.mock("@/services/savedAccounts", () => ({ forgetSavedPlainPasswords: h.forgetSaved }));
 vi.mock("@/stores/securityStore", () => ({
   useSecurityStore: { getState: () => ({ systemAuthUnlock: h.systemAuthUnlock }) },

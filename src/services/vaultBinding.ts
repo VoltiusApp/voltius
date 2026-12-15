@@ -4,7 +4,7 @@ import { useSecurityStore } from "@/stores/securityStore";
 import { canLockVault } from "@/utils/accountMode";
 import { getPlatform } from "@/utils/platform";
 import { forgetSavedPlainPasswords } from "@/services/savedAccounts";
-import { requiresTpm } from "@/services/tpmPolicy";
+import { requiresTpm, tpmPolicyAppliesTo } from "@/services/tpmPolicy";
 import {
   bindSecret, clearSecret, importSecret, keepsPlainPassword, keyProtection, readPlainSecret, readSecret, sealAvailable, secretState,
   unbindSecret,
@@ -32,9 +32,8 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
   return opened === "ok" || opened === "server-blocked" ? opened : "declined";
 }
 
-/** The policy covers Windows Hello only; an unknown platform is held to it. */
 async function tpmPolicyApplies(): Promise<boolean> {
-  return requiresTpm() && ["windows", "unknown"].includes(await getPlatform());
+  return requiresTpm() && tpmPolicyAppliesTo(await getPlatform());
 }
 
 /** "undone": the prompt passed but the switcher cleanup failed, so the seal was rolled back. */

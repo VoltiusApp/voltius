@@ -20,7 +20,7 @@ import {
   bindNow, bindingStatus, disableBinding, disableWithPassword, enableBinding, type BindingStatus,
 } from "@/services/vaultBinding";
 import { startRememberingMasterPassword, stopRememberingMasterPassword } from "@/services/masterPasswordMemory";
-import { useRequiresTpm } from "@/services/tpmPolicy";
+import { tpmPolicyAppliesTo, useRequiresTpm } from "@/services/tpmPolicy";
 import { keepsPlainPassword, keyProtection, type KeyProtection } from "@/services/vaultSecret";
 import { BindPasswordDialog } from "./BindPasswordDialog";
 
@@ -52,7 +52,7 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   const refreshStatus = () => { void bindingStatus(mode).then(setStatus); };
   useEffect(refreshStatus, [mode, systemAuthUnlock]);
   const [protection, setProtection] = useState<KeyProtection | null>(null);
-  const requiresTpm = useRequiresTpm() && platform === "windows";
+  const requiresTpm = useRequiresTpm() && tpmPolicyAppliesTo(platform);
   const [bindError, setBindError] = useState("");
   useEffect(() => {
     setProtection(null);

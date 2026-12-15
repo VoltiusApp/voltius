@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   status: "bound" as string,
   protection: null as string | null,
   policy: true,
+  platform: "windows" as string | null,
   bindNow: vi.fn(async (_r: string) => "ok" as string),
 }));
 
@@ -15,7 +16,10 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/appLock", () => ({ systemAuthAvailable: async () => true }));
-vi.mock("@/services/tpmPolicy", () => ({ useRequiresTpm: () => h.policy }));
+vi.mock("@/services/tpmPolicy", async () => ({
+  ...(await vi.importActual<typeof import("@/services/tpmPolicy")>("@/services/tpmPolicy")),
+  useRequiresTpm: () => h.policy,
+}));
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => true, keyProtection: async () => h.protection }));
 vi.mock("@/services/vaultBinding", () => ({
   bindingStatus: vi.fn(async () => h.status),
@@ -26,7 +30,7 @@ vi.mock("@/services/vaultBinding", () => ({
 }));
 vi.mock("@/utils/platform", async () => ({
   ...(await vi.importActual<typeof import("@/utils/platform")>("@/utils/platform")),
-  usePlatform: () => "windows",
+  usePlatform: () => h.platform,
   useIsAndroid: () => false, useIsMobile: () => false,
 }));
 
@@ -43,6 +47,7 @@ beforeEach(() => {
   h.status = "bound";
   h.protection = null;
   h.policy = true;
+  h.platform = "windows";
   useSecurityStore.setState({ sessionTimeoutMinutes: null, lockAction: "vault", systemAuthUnlock: true });
   resetPolicy();
 });
@@ -97,4 +102,20 @@ test("without the policy a software key reads as before", async () => {
   render(<SessionSecuritySettings mode="local" />);
   await flush();
   expect(screen.getByText(`${SA}.keyProtection.software`)).toBeTruthy();
+});
+
+test("an unknown platform is held to the policy, as the unlock is", async () => {
+  h.platform = "unknown";
+  h.protection = "software";
+  render(<SessionSecuritySettings mode="local" />);
+  await flush();
+  expect(screen.getByText(`${SA}.tpmRequired`)).toBeTruthy();
+});
+
+test("nothing is said before the platform is known", async () => {
+  h.platform = null;
+  h.protection = "software";
+  render(<SessionSecuritySettings mode="local" />);
+  await flush();
+  expect(screen.queryByText(`${SA}.tpmRequired`)).toBeNull();
 });

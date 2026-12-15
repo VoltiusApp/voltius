@@ -6,8 +6,8 @@ vi.mock("@/services/cliBridge", () => ({ applyCliPending: vi.fn(), writeCliMirro
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/saveFile", () => ({ notify: vi.fn() }));
 
-import { TPM_POLICY_KEY, requiresTpm, tpmTeams } from "./tpmPolicy";
-import { resetPolicy, withPolicy, withTeamPolicy } from "@/test/policy";
+import { TPM_POLICY_KEY, requiresTpm, tpmPolicyAppliesTo } from "./tpmPolicy";
+import { resetPolicy, withPolicy } from "@/test/policy";
 
 describe("tpmPolicy", () => {
   beforeEach(() => resetPolicy());
@@ -24,9 +24,11 @@ describe("tpmPolicy", () => {
     expect(requiresTpm()).toBe(false);
   });
 
-  it("names the teams that require it", () => {
-    expect(tpmTeams()).toEqual([]);
-    withTeamPolicy({ [TPM_POLICY_KEY]: true });
-    expect(tpmTeams()).toEqual(["Acme"]);
+  it("applies to Windows and to a platform that could not be told, not before it resolves", () => {
+    expect(tpmPolicyAppliesTo("windows")).toBe(true);
+    expect(tpmPolicyAppliesTo("unknown")).toBe(true);
+    expect(tpmPolicyAppliesTo("macos")).toBe(false);
+    expect(tpmPolicyAppliesTo("linux")).toBe(false);
+    expect(tpmPolicyAppliesTo(null)).toBe(false);
   });
 });
