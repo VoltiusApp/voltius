@@ -23,8 +23,8 @@ export function SplitMenuChevron({ label, children }: { label: string; children:
         aria-label={label}
       >
         {rippleEls}
-        <span className="[&_path]:stroke-3">
-          <Icon icon="lucide:chevron-down" width={20} style={chevronRotateStyle(open)} />
+        <span>
+          <Icon icon="lucide:chevron-down" width={16} style={chevronRotateStyle(open)} />
         </span>
       </button>
 

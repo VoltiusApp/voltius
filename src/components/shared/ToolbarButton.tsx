@@ -6,8 +6,8 @@ export type ToolbarVariant = "neutral" | "accent" | "warning";
 type Round = "all" | "left" | "right";
 
 const FILL: Record<ToolbarVariant, string> = {
-  neutral: "bg-(--t-bg-input) enabled:hover:bg-(--t-bg-input-hover) text-(--t-text-primary) border border-transparent",
-  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-(--t-accent-hover) disabled:bg-(--t-bg-input) disabled:text-(--t-text-primary) disabled:border-transparent",
+  neutral: "bg-transparent enabled:hover:bg-(--t-bg-elevated) text-(--t-text-secondary) enabled:hover:text-(--t-text-primary) border border-transparent",
+  accent: "bg-(--t-accent) enabled:hover:bg-(--t-accent-hover) text-(--t-on-accent) border border-transparent disabled:bg-(--t-bg-elevated) disabled:text-(--t-text-secondary)",
   warning: "btn-warning border border-transparent",
 };
 
@@ -18,15 +18,15 @@ const PRESSED: Record<ToolbarVariant, string> = {
 };
 
 const ROUND: Record<Round, string> = {
-  all: "rounded-[0.533rem]",
-  left: "rounded-l-[0.533rem] border-r-0",
-  right: "rounded-r-[0.533rem]",
+  all: "rounded-lg",
+  left: "rounded-l-lg border-r-0",
+  right: "rounded-r-lg",
 };
 
 const DISABLED = `${GREYED_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`;
 
 export const toolbarButtonClass = (variant: ToolbarVariant = "neutral", pressed = false, round: Round = "all") =>
-  `relative flex items-center gap-2 px-3 h-8 text-sm font-bold tracking-wider transition-colors shrink-0 whitespace-nowrap ${ROUND[round]} ${pressed ? PRESSED[variant] : FILL[variant]} ${DISABLED}`;
+  `relative flex items-center gap-2 px-3 h-8 text-sm font-medium transition-colors shrink-0 whitespace-nowrap ${ROUND[round]} ${pressed ? PRESSED[variant] : FILL[variant]} ${DISABLED}`;
 
 export const toolbarChevronClass = (variant: ToolbarVariant = "neutral") =>
   `relative overflow-hidden flex items-center justify-center w-8 h-8 transition-colors ${ROUND.right} ${FILL[variant]} ${DISABLED}`;
@@ -43,7 +43,7 @@ type ToolbarButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
 };
 
 export function ToolbarButton({
-  variant = "neutral", pressed, round = "all", icon, iconSize = 20, label, compact = false, className = "", children, title, ...rest
+  variant = "neutral", pressed, round = "all", icon, iconSize = 16, label, compact = false, className = "", children, title, ...rest
 }: ToolbarButtonProps) {
   return (
     <button

@@ -14,6 +14,7 @@ import { onDocumentMouseDown } from "@/lib/documentPress";
 import { useWindowView } from "@/stores/workspaceWindowScope";
 import type { SortMode } from "@/utils/sortMode";
 import type { TFunction } from "i18next";
+import { hoverTone } from "@/utils/hoverTone";
 
 /** Focus a search/filter input when the user presses the `filter` shortcut (Ctrl+F). */
 export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
@@ -117,7 +118,7 @@ export function FilterInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? t("common.placeholder.filter")}
-        className={`form-input pl-7 ${hint ? "pr-16" : "pr-3"} h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border-hover) text-(--t-text-primary)`}
+        className={`form-input pl-7 ${hint ? "pr-16" : "pr-3"} h-8 rounded-lg text-sm outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)`}
         style={{
           width: full ? "100%" : `${(width / 15).toFixed(3)}rem`,
           minWidth: "4rem",
@@ -278,23 +279,23 @@ function TagFilterButton({
         onClick={() => { setOpen((o) => !o); if (open) { setEditingTag(null); setTagSearch(""); } }}
         title={t("shared.tagFilter.filterByTag")}
         className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors"
-        style={{ color: isActive ? "var(--t-accent)" : "var(--t-text-primary)" }}
+        style={{ color: isActive ? "var(--t-accent)" : "var(--t-text-secondary)" }}
         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--t-tab-active-text)")}
         onMouseLeave={(e) => (e.currentTarget.style.color = isActive ? "var(--t-accent)" : "var(--t-text-primary)")}
       >
-        <Icon icon="lucide:tag" width={20} />
+        <Icon icon="lucide:tag" width={16} />
         {tagFilter.length > 1 && (
           <span
-            className="text-xs font-bold px-1 rounded-sm bg-(--t-accent) text-(--t-bg-terminal)"
+            className="text-xs font-semibold px-1 rounded-sm bg-(--t-accent) text-(--t-bg-terminal)"
             style={{ lineHeight: "16px" }}
           >
             {tagFilter.length}
           </span>
         )}
-        <span className="[&_path]:stroke-3">
+        <span>
           <Icon
             icon="lucide:chevron-down"
-            width={20}
+            width={16}
             style={chevronRotateStyle(open)}
           />
         </span>
@@ -310,16 +311,16 @@ function TagFilterButton({
             /* ── Empty state ── */
             <div
               className="flex flex-col items-center gap-3 px-6 py-6 text-center"
-              style={{ background: "linear-gradient(135deg, var(--t-bg-elevated) 0%, var(--t-bg-card) 100%)" }}
+              style={{ background: "var(--t-bg-elevated)" }}
             >
               <div
                 className="flex items-center justify-center rounded-2xl w-[3.2rem] h-[3.2rem] text-(--t-text-dim) border border-(--t-border)"
-                style={{ background: "linear-gradient(135deg, var(--t-bg-card) 0%, var(--t-bg-toolbar) 100%)" }}
+                style={{ background: "var(--t-bg-card)" }}
               >
                 <Icon icon="lucide:tag" width={22} />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-bold text-(--t-text-primary)">{t("shared.tagFilter.emptyTitle")}</span>
+                <span className="text-sm font-semibold text-(--t-text-primary)">{t("shared.tagFilter.emptyTitle")}</span>
                 <span className="text-xs leading-relaxed text-(--t-text-dim)" style={{ maxWidth: "12rem" }}>
                   {t("shared.tagFilter.emptyDescription")}
                 </span>
@@ -542,8 +543,7 @@ function TagRow({
                 onClick={(e) => { e.stopPropagation(); onStartEdit(); }}
                 title={t("shared.tagFilter.renameTagTitle")}
                 className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+                {...hoverTone({ background: "var(--t-bg-card)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
               >
                 <Icon icon="lucide:pencil" width={13} />
               </button>
@@ -551,8 +551,7 @@ function TagRow({
                 onClick={(e) => { e.stopPropagation(); onDelete(); }}
                 title={t("shared.tagFilter.deleteTagButtonTitle")}
                 className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                onMouseEnter={(e) => { e.currentTarget.style.background = "#3D1515"; e.currentTarget.style.color = "#F87171"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+                {...hoverTone({ background: "#3D1515", color: "#F87171" }, { background: "transparent", color: "var(--t-text-dim)" })}
               >
                 <Icon icon="lucide:trash-2" width={13} />
               </button>

@@ -19,6 +19,7 @@ import { HostPickerTree } from "./HostPickerTree";
 import { HostRow } from "./HostRow";
 import { MyDevicesGroup } from "./MyDevicesGroup";
 import type { MyDevice } from "@/services/myDevices";
+import { hoverTone } from "@/utils/hoverTone";
 
 export type HostChoice =
   | { kind: "local"; wslDistro?: string }
@@ -63,10 +64,9 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
           <button
             onClick={onBack}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
           >
-            <span className="[&_path]:stroke-3">
+            <span>
               <Icon icon="lucide:arrow-left" width={16} />
             </span>
           </button>
@@ -156,10 +156,10 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
         {devices && <MyDevicesGroup density="compact" query={search} onPick={(device) => onPick({ kind: "device", device })} />}
 
         {!hasHosts && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsConfigured")}</p>
+          <p className="px-3 py-8 text-sm text-center text-(--t-text-secondary)">{t("shared.hostPicker.noHostsConfigured")}</p>
         )}
         {hasHosts && rows.length === 0 && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsMatch")}</p>
+          <p className="px-3 py-8 text-sm text-center text-(--t-text-secondary)">{t("shared.hostPicker.noHostsMatch")}</p>
         )}
 
         <HostPickerTree

@@ -153,7 +153,7 @@ export function ToolbarDropdown<T extends string>({
                   key={opt.value}
                   icon={opt.icon}
                   label={opt.label}
-                  iconSize={20}
+                  iconSize={16}
                   checked={isChecked(opt)}
                   onClick={() => handleOptionClick(opt)}
                 />
@@ -190,8 +190,8 @@ export function ToolbarDropdown<T extends string>({
           className={toolbarChevronClass(fill)}
           {...reasonTitle(menuLocked, t("common.action.moreOptions"))}
         >
-          <span className="[&_path]:stroke-3">
-            <Icon icon="lucide:chevron-down" width={20} style={chevronRotateStyle(open)} />
+          <span>
+            <Icon icon="lucide:chevron-down" width={16} style={chevronRotateStyle(open)} />
           </span>
         </button>}
         {menuEl}
@@ -202,25 +202,29 @@ export function ToolbarDropdown<T extends string>({
   return (
     <div className={`relative ${className}`} ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors text-(--t-text-primary) hover:text-(--t-tab-active-text)"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label ?? options?.find((o) => "value" in o && o.value === value)?.label ?? t("common.action.moreOptions")}
+        className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary) hover:bg-(--t-bg-elevated)"
       >
         <div className="relative">
-          <Icon icon={icon} width={24} />
+          <Icon icon={icon} width={16} />
           {selectionCount > 0 && (
             <span
-              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-[9px] font-bold px-0.5 leading-none"
+              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-2xs font-semibold px-0.5 leading-none"
               style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
             >
               {selectionCount}
             </span>
           )}
         </div>
-        {label && <span className="text-sm font-bold tracking-wider whitespace-nowrap">{label}</span>}
-        <span className="[&_path]:stroke-3">
+        {label && <span className="text-sm font-semibold whitespace-nowrap">{label}</span>}
+        <span>
           <Icon
             icon="lucide:chevron-down"
-            width={20}
+            width={16}
             style={chevronRotateStyle(open)}
           />
         </span>

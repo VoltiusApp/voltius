@@ -8,7 +8,7 @@ export function SlideOverHeader({ icon, title, onBack, actions }: { icon: string
         onClick={onBack}
         className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors text-(--t-text-dim) hover:text-(--t-text-primary) hover:bg-(--t-bg-elevated)"
       >
-        <span className="[&_path]:stroke-3">
+        <span>
           <Icon icon="lucide:arrow-left" width={16} />
         </span>
       </button>

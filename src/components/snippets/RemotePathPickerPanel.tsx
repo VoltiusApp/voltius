@@ -45,7 +45,7 @@ function RemoteTree({
           className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim) hover:text-(--t-text-primary) hover:bg-(--t-bg-elevated)"
           aria-label={t("snippets.step.remotePicker.back")}
         >
-          <span className="[&_path]:stroke-3"><Icon icon="lucide:arrow-left" width={16} /></span>
+          <span><Icon icon="lucide:arrow-left" width={16} /></span>
         </button>
         <h2 className="text-sm font-semibold flex-1 truncate text-(--t-text-primary)">
           {connection.name ?? connection.host}
