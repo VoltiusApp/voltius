@@ -252,7 +252,7 @@ function PendingInviteButton({ invite, onClick }: { invite: MyPendingInvitation;
         onClick={onClick}
         onPointerDown={createRipple}
         title={t("layout.vaultSidebar.vaultInviteTitle", { name: invite.team_name })}
-        className="flex items-center justify-center text-base font-bold relative overflow-hidden transition-all"
+        className="flex items-center justify-center text-base font-semibold relative overflow-hidden transition-all"
         style={{
           width: 44,
           height: 44,
@@ -463,6 +463,8 @@ function AppIconButton({ isActive, onClick }: { isActive: boolean; onClick: () =
         onClick={onClick}
         onPointerDown={createRipple}
         title={t("layout.vaultSidebar.home")}
+        aria-label={t("layout.vaultSidebar.home")}
+        aria-current={isActive ? "true" : undefined}
         className="relative overflow-hidden"
         style={{ background: "none", border: "none", padding: 0 }}
       >
@@ -500,18 +502,16 @@ function VaultButton({
         onClick={onClick}
         onPointerDown={createRipple}
         title={label}
-        className="flex items-center justify-center text-base font-bold relative overflow-hidden transition-all"
+        aria-label={label}
+        aria-current={isActive ? "true" : undefined}
+        className="flex items-center justify-center text-base font-semibold relative overflow-hidden transition-all"
         style={{
           width: 44,
           height: 44,
-          background: isActive
-            ? "linear-gradient(145deg, color-mix(in srgb, var(--t-accent) 80%, #ffffff 20%) 0%, var(--t-accent) 60%, color-mix(in srgb, var(--t-accent) 85%, #000000 15%) 100%)"
-            : "var(--t-bg-elevated)",
-          color: isActive ? "#fff" : "var(--t-text-secondary)",
+          background: isActive ? "var(--t-accent)" : "var(--t-bg-elevated)",
+          color: isActive ? "var(--t-on-accent)" : "var(--t-text-secondary)",
           borderRadius: isActive ? "0.75rem" : "1.375rem",
-          boxShadow: isActive
-            ? "var(--t-ring), 0 6px 14px -6px color-mix(in srgb, var(--t-accent) 55%, transparent), var(--t-highlight)"
-            : "var(--t-ring), inset 0 1px 0 rgba(255,255,255,0.05)",
+          boxShadow: "var(--t-ring)",
           transition: "border-radius 200ms, background 200ms",
         }}
         onMouseEnter={(e) => {
@@ -569,6 +569,7 @@ function WhatsNewButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       onPointerDown={createRipple}
       title={title}
+      aria-label={title}
       className="flex items-center justify-center mb-3 relative overflow-hidden transition-all shrink-0"
       style={{
         width: 44,

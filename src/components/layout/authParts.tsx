@@ -28,10 +28,10 @@ export function Layout({ children, onBack }: { children: React.ReactNode; onBack
 
       <div className="mb-8 text-center">
         <LogoBadge size={12} className="mb-3" />
-        <h1 className="text-lg font-bold text-(--t-text-bright)">Voltius</h1>
+        <h1 className="text-lg font-semibold tracking-tight text-(--t-text-bright)">Voltius</h1>
       </div>
 
-      <div className="w-72">{children}</div>
+      <div className="w-80 max-w-[calc(100%-2rem)]">{children}</div>
     </div>
   );
 }
@@ -42,34 +42,24 @@ export function ActionButton({ icon, label, sub, primary, loading, disabled, onC
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={loading || disabled}
-      className="focus-ring w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-left transition-all"
-      style={{
-        background: primary ? "var(--t-accent)" : "var(--t-bg-elevated)",
-        border: `1px solid ${primary ? "var(--t-accent)" : "var(--t-border)"}`,
-        opacity: loading || disabled ? 0.7 : 1,
-      }}
-      onMouseEnter={(e) => {
-        if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-accent)";
-      }}
-      onMouseLeave={(e) => {
-        if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-border)";
-      }}
+      aria-busy={loading || undefined}
+      className={`btn w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-left ${
+        primary ? "btn-primary" : "btn-secondary border border-(--t-border) hover:border-(--t-accent)"
+      }`}
     >
-      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18}
-        className={`shrink-0 ${loading ? "animate-spin" : ""}`}
-        style={{ color: primary ? "var(--t-on-accent)" : "var(--t-accent)" }} />
-      <div>
-        <p className="text-sm font-medium" style={{ color: primary ? "var(--t-on-accent)" : "var(--t-text-primary)" }}>
-          {label}
-        </p>
+      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18} aria-hidden="true"
+        className={`shrink-0 ${loading ? "animate-spin" : ""} ${primary ? "" : "text-(--t-accent)"}`} />
+      <span className="block min-w-0">
+        <span className="block text-sm font-medium">{label}</span>
         {sub && (
-          <p className="text-xs" style={{ color: primary ? "color-mix(in srgb, var(--t-on-accent) 80%, transparent)" : "var(--t-text-secondary)" }}>
+          <span className={`block text-xs ${primary ? "opacity-85" : "text-(--t-text-secondary)"}`}>
             {sub}
-          </p>
+          </span>
         )}
-      </div>
+      </span>
     </button>
   );
 }

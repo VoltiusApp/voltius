@@ -22,6 +22,7 @@ import { useReadOnlyTip } from "@/services/deviceReadOnly";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
 import { reasonTitle } from "@/components/shared/greyed";
+import { hoverTone } from "@/utils/hoverTone";
 
 const SPARKLINE_MAX = 20;
 
@@ -245,8 +246,7 @@ export function SidePane({
               title={t("fileTransfer.side.viewOptions")}
               onClick={() => viewBtnRef.current && viewMenuOpener?.(viewBtnRef.current)}
               className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+              {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
             >
               <Icon icon="lucide:layout-list" width={14} />
             </button>
@@ -255,8 +255,7 @@ export function SidePane({
               title={t("fileTransfer.side.moreOptions")}
               onClick={() => menuBtnRef.current && menuOpener?.(menuBtnRef.current)}
               className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+              {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
             >
               <Icon icon="lucide:ellipsis-vertical" width={14} />
             </button>
@@ -369,7 +368,7 @@ export function SidePane({
               <svg width={80} height={20} style={{ display: "block" }}>
                 <polyline points={spPoints} fill="none" stroke={latencyColor(spAvg)} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
               </svg>
-              <div style={{ marginTop: 4, display: "flex", gap: 8, color: "var(--t-text-dim)", fontSize: 10, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+              <div style={{ marginTop: 4, display: "flex", gap: 8, color: "var(--t-text-dim)", fontSize: 12, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                 <span>{t("fileTransfer.side.sparkline.min", { value: spMin })}</span>
                 <span>{t("fileTransfer.side.sparkline.avg", { value: spAvg })}</span>
                 <span>{t("fileTransfer.side.sparkline.max", { value: spMax })}</span>
@@ -385,7 +384,7 @@ export function SidePane({
 
 function LatencyReadout({ ms, label, ...rest }: { ms: number; label: string } & ComponentProps<"div">) {
   return (
-    <div className="flex items-center gap-1 px-1 cursor-default" style={{ fontSize: 11 }} {...rest}>
+    <div className="flex items-center gap-1 px-1 cursor-default" style={{ fontSize: 12 }} {...rest}>
       <StatusDot tone={latencyTone(ms)} size="sm" />
       <span style={{ color: latencyColor(ms), fontVariantNumeric: "tabular-nums" }}>{label}</span>
     </div>

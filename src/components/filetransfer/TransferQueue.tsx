@@ -7,6 +7,7 @@ import { AcceleratedBadge } from "./AcceleratedBadge";
 import { PerFileBadge } from "./PerFileBadge";
 import { ResumedBadge } from "./ResumedBadge";
 import { McpMark, mcpOwnerTitle, mcpTint } from "@/components/shared/McpMark";
+import { hoverTone } from "@/utils/hoverTone";
 
 export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRetry, collapsible = false }: {
   transfers: Transfer[];
@@ -67,9 +68,9 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             className={`shrink-0 ${hasActive ? "animate-spin" : ""}`}
             style={{ color: hasActive ? "var(--t-accent)" : "var(--t-text-dim)" }}
           />
-          <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("fileTransfer.queue.title")}</span>
+          <span className="text-xs font-semibold text-(--t-text-secondary)">{t("fileTransfer.queue.title")}</span>
           <span
-            className="shrink-0 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none"
+            className="shrink-0 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-2xs font-semibold tabular-nums leading-none"
             style={{
               background: hasActive ? "color-mix(in srgb, var(--t-accent) 18%, transparent)" : "var(--t-bg-card)",
               color: hasActive ? "var(--t-accent)" : "var(--t-text-dim)",
@@ -99,8 +100,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
               onClick={onCancelAll}
               title={t("fileTransfer.queue.cancelAll")}
               className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-status-error)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+              {...hoverTone({ background: "var(--t-bg-card-hover)", color: "var(--t-status-error)" }, { background: "transparent", color: "var(--t-text-dim)" })}
             >
               <Icon icon="lucide:circle-x" width={13} />
             </button>
@@ -109,8 +109,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             onClick={onClear}
             title={t("fileTransfer.queue.clearFinished")}
             className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            {...hoverTone({ background: "var(--t-bg-card-hover)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
           >
             <Icon icon="lucide:list-x" width={13} />
           </button>

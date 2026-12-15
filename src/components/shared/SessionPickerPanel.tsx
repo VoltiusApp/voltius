@@ -11,6 +11,7 @@ import { PickerSectionLabel } from "./pickerParts";
 import { RecentHostsGroup } from "./HostPickerTree";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
 import type { Connection } from "@/types";
+import { hoverTone } from "@/utils/hoverTone";
 
 interface Props {
   mode: "insert" | "execute";
@@ -48,8 +49,7 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
           <button
             onClick={onClose}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
           >
             <Icon icon="lucide:x" width={14} />
           </button>
@@ -156,7 +156,7 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
           <div className="shrink-0 px-3 py-3 border-t border-(--t-bg-terminal) bg-(--t-bg-card)">
             <button
               onClick={() => { void picker.confirm(onConfirm).then(() => onClose()); }}
-              className="w-full h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-opacity"
+              className="w-full h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-opacity"
               style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
               onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
               onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}

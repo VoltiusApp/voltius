@@ -8,13 +8,17 @@ interface Props {
   children: React.ReactNode;
   /** Backdrop blur strength. `true` (default) blurs the scrim; `false` keeps it flat. */
   blur?: boolean;
+  /** Accessible name. Omit when the dialog contains a heading: the first one names it. */
+  label?: string;
 }
 
 const open: { doc: Document }[] = [];
 
 export const hasOpenModal = (doc: Document) => open.some((m) => m.doc === doc);
 
-export function Modal({ onClose, onEnter, children, blur = true }: Props) {
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+export function Modal({ onClose, onEnter, children, blur = true, label }: Props) {
   const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
   const self = useRef({ doc });
@@ -34,10 +38,30 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
     };
   }, []);
 
+  // Name the dialog after its first heading when no explicit label was given.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || label) return;
+    const heading = dialog.querySelector<HTMLElement>("h1,h2,h3");
+    if (!heading) return;
+    heading.id ||= `modal-title-${Math.random().toString(36).slice(2, 8)}`;
+    dialog.setAttribute("aria-labelledby", heading.id);
+  }, [label]);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (open[open.length - 1] !== self.current) return;
       if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        // Keep keyboard focus inside the dialog: wrap at both ends.
+        const dialog = dialogRef.current;
+        if (!dialog || !dialog.contains(doc.activeElement)) return;
+        const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+        if (items.length === 0) { e.preventDefault(); return; }
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (doc.activeElement === first || doc.activeElement === dialog)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
       if (e.key === "Enter" && onEnter) { e.stopPropagation(); onEnter(); }
     };
     doc.addEventListener("keydown", handler);
@@ -54,7 +78,7 @@ export function Modal({ onClose, onEnter, children, blur = true }: Props) {
       }}
       onClick={onClose}
     >
-      <div role="dialog" ref={dialogRef} tabIndex={-1} className="outline-hidden" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={label} ref={dialogRef} tabIndex={-1} className="outline-hidden" onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>,
