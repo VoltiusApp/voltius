@@ -6,7 +6,7 @@ import { getPlatform } from "@/utils/platform";
 import { forgetSavedPlainPasswords } from "@/services/savedAccounts";
 import { requiresTpm } from "@/services/tpmPolicy";
 import {
-  bindSecret, clearSecret, importSecret, keepsPlainPassword, readPlainSecret, readSecret, sealAvailable, secretState,
+  bindSecret, clearSecret, importSecret, keepsPlainPassword, keyProtection, readPlainSecret, readSecret, sealAvailable, secretState,
   unbindSecret,
 } from "@/services/vaultSecret";
 
@@ -32,6 +32,11 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
   return opened === "ok" || opened === "server-blocked" ? opened : "declined";
 }
 
+/** The policy covers Windows Hello only; an unknown platform is held to it. */
+async function tpmPolicyApplies(): Promise<boolean> {
+  return requiresTpm() && ["windows", "unknown"].includes(await getPlatform());
+}
+
 /** "undone": the prompt passed but the switcher cleanup failed, so the seal was rolled back. */
 type BindOutcome = UnlockOutcome | "undone";
 const reported = (s: BindOutcome): UnlockOutcome => (s === "undone" ? "failed" : s);
@@ -39,6 +44,10 @@ const promptPassed = (s: BindOutcome) => s === "ok" || s === "undone";
 
 /** Once this device holds a sealed secret, plaintext copies in the switcher defeat it. */
 async function bind(password: string, reason: string): Promise<BindOutcome> {
+  // A key already known not to be TPM-backed would only cost a prompt the backend then refuses.
+  if ((await tpmPolicyApplies()) && ["software", "unknown"].includes((await keyProtection()) ?? "")) {
+    return "not-hardware";
+  }
   const status = (await bindSecret(password, reason)) as UnlockOutcome;
   if (status !== "ok") return status;
   if (await forgetSavedPlainPasswords().then(() => true, () => false)) return "ok";
@@ -55,14 +64,9 @@ async function bindPlain(reason: string): Promise<{ status: BindOutcome; passwor
   return status === "unavailable" ? null : { status, password };
 }
 
-/** The policy covers Windows Hello only; an unknown platform is held to it. */
-async function refusesPlainSecret(): Promise<boolean> {
-  return requiresTpm() && ["windows", "unknown"].includes(await getPlatform());
-}
-
 export async function canReadPasswordWithSystemAuth(): Promise<boolean> {
   const state = await secretState().catch(() => "none" as const);
-  return state === "sealed" || (state === "plain" && !(await refusesPlainSecret()) && (await systemAuthAvailable()));
+  return state === "sealed" || (state === "plain" && !(await tpmPolicyApplies()) && (await systemAuthAvailable()));
 }
 
 /** The stored master password, given only once the OS confirms the user. */
@@ -77,7 +81,7 @@ export async function readPasswordWithSystemAuth(
     if (read.outcome === "ok" && read.value) return { outcome: "ok", password: read.value };
     return refused(read.outcome === "none" || read.outcome === "ok" ? "declined" : read.outcome);
   }
-  if (await refusesPlainSecret()) return refused("not-hardware");
+  if (await tpmPolicyApplies()) return refused("not-hardware");
   const verified = await systemAuthVerify(reason);
   if (verified !== "ok") return refused(verified);
   const password = await readPlainSecret().catch(() => null);

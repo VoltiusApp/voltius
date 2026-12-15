@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   forgetSaved: vi.fn(async () => undefined),
   requireTpm: false,
   platform: "windows",
+  protection: null as string | null,
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/account", () => ({
@@ -48,6 +49,7 @@ beforeEach(() => {
   h.readResult = null;
   h.requireTpm = false;
   h.platform = "windows";
+  h.protection = null;
   vi.mocked(openWithStoredSecret).mockClear();
   h.systemAuthUnlock = true;
   h.systemAuthAvailable = true;
@@ -57,6 +59,7 @@ beforeEach(() => {
   h.invoke.mockReset();
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
+    if (cmd === "vault_secret_key_protection") return h.protection;
     if (cmd === "vault_secret_bind" && h.bindResult !== "ok") return h.bindResult;
     if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult) {
       return h.readResult;
@@ -449,4 +452,35 @@ test("an unknown platform is held to the TPM policy", async () => {
   h.platform = "unknown";
   h.store.master_password = "pw";
   expect(await readPasswordWithSystemAuth("r")).toEqual({ outcome: "not-hardware", password: null });
+});
+
+test.each(["software", "unknown"])("a %s Hello key is refused before any bind prompt", async (protection) => {
+  h.requireTpm = true;
+  h.protection = protection;
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("not-hardware");
+  expect(await enableBinding("pw", "r")).toBe("not-hardware");
+  expect(await unlockWithSystemAuth("r")).toBe("not-hardware");
+  expect(await verifyForLockScreen("r")).toBe("ok");
+  await rebindAfterPassword("pw", "r");
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_bind", expect.anything());
+  expect(h.verify).toHaveBeenCalledTimes(1);
+  expect(h.store.master_password).toBe("pw");
+});
+
+test("with no Hello key yet the bind is still attempted under the policy", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("ok");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_bind", expect.objectContaining({ requireTpm: true }));
+});
+
+test("a software key is not pre-checked off the policy or off Windows", async () => {
+  h.protection = "software";
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("ok");
+  h.store = { mode: "local", master_password: "pw" };
+  h.requireTpm = true;
+  h.platform = "macos";
+  expect(await bindNow("r")).toBe("ok");
 });
