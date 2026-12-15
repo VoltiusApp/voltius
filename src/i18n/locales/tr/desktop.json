@@ -58,6 +58,7 @@
       "largeNotePhone": "{{size}} kopyalandı. Büyük kopyalar otomatik indirilmez.",
       "largeNoteUnsizedPhone": "Büyük kopyalar otomatik indirilmez.",
       "sendFolder": "Klasör gönder…",
+      "readyToPaste": "Uzak panoya hazır: istediğiniz yere Ctrl+V ile yapıştırın",
       "phoneFilesOnly": "Telefonlar yalnızca dosya gönderebilir"
     }
   }

@@ -653,6 +653,15 @@ describe("DesktopSession offerFiles", () => {
     expect(appToast).not.toHaveBeenCalledWith("success", expect.anything());
   });
 
+  it("Send files says to paste on the remote; a drop pastes by itself and says nothing first", async () => {
+    const desk = new DesktopSession("s");
+    await desk.offerFiles(["/a/report.pdf"]);
+    expect(appToast).toHaveBeenCalledWith("info", "desktop.files.readyToPaste", { duration: 8000 });
+    vi.mocked(appToast).mockClear();
+    await desk.offerFiles(["/a/report.pdf"], { x: 4, y: 5 });
+    expect(appToast).not.toHaveBeenCalledWith("info", expect.anything(), expect.anything());
+  });
+
   it("confirms a complete offer with a success toast", async () => {
     const desk = new DesktopSession("s");
     await desk.offerFiles(["/a/report.pdf"]);

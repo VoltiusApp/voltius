@@ -58,6 +58,7 @@
       "largeNotePhone": "{{size}} copied. Large copies aren't downloaded automatically.",
       "largeNoteUnsizedPhone": "Large copies aren't downloaded automatically.",
       "sendFolder": "Send a folder…",
+      "readyToPaste": "Ready on the remote clipboard: paste with Ctrl+V where you want it",
       "phoneFilesOnly": "Phones can only send files"
     }
   }

@@ -63,6 +63,7 @@
       "largeNotePhone": "{{size}} copiés. Les grosses copies ne sont pas téléchargées automatiquement.",
       "largeNoteUnsizedPhone": "Les grosses copies ne sont pas téléchargées automatiquement.",
       "sendFolder": "Envoyer un dossier…",
+      "readyToPaste": "Prêt dans le presse-papiers du poste distant : collez avec Ctrl+V à l'endroit voulu",
       "phoneFilesOnly": "Les téléphones ne peuvent envoyer que des fichiers"
     }
   }

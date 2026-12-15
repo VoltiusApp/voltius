@@ -309,6 +309,7 @@ export class DesktopSession {
       async (tid) => {
         const at = unpasted;
         unpasted = undefined;
+        if (!at) appToast("info", i18n.t("desktop.files.readyToPaste"), { duration: 8000 });
         const text = await readClipboard().catch(() => null);
         if (text != null) this.clipboard = text;
         try {
