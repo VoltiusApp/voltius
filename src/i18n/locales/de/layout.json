@@ -435,7 +435,8 @@
       "keychainEmpty": "Dein Tresorschlüssel ist nicht mehr im Schlüsselbund des Systems. Gib dein Masterpasswort ein.",
       "promptReason": "Voltius entsperren",
       "sealReason": "Bestätige, um deinen Tresorschlüssel auf diesem Gerät zu behalten",
-      "bindingLost": "Deine Geräteanmeldung hat sich geändert. Gib dein Masterpasswort ein."
+      "bindingLost": "Deine Geräteanmeldung hat sich geändert. Gib dein Masterpasswort ein.",
+      "tpmRequired": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel. Entsperre mit deinem Master-Passwort."
     },
     "deviceFiles": {
       "title": "{{name}} möchte deine Dateien öffnen",

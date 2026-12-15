@@ -4,6 +4,7 @@ import type { EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
 import { leaveLanGroup, startSessionSync } from "@/services/lanSync";
 import { syncOnLogin, syncOnLoginReplace } from "@/services/sync";
 import { afterSecondFactor } from "@/services/twoFactorProof";
+import { canReadPasswordWithSystemAuth } from "@/services/vaultBinding";
 import { secretState } from "@/services/vaultSecret";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 
@@ -22,7 +23,11 @@ export function useLocalUpgrade(open: boolean) {
     setReady(false);
     void Promise.all([
       getAccountMode().catch(() => null),
-      secretState().then((s) => s !== "none", () => false),
+      // A sealed copy the TPM policy refuses cannot be read, so it counts as no copy.
+      secretState().then(
+        async (s) => s === "plain" || (s === "sealed" && (await canReadPasswordWithSystemAuth())),
+        () => false,
+      ),
     ]).then(([mode, stored]) => {
       if (!live) return;
       setAccountMode(mode);

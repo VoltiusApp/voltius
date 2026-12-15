@@ -117,3 +117,13 @@ test("without a remembered password, a password unlock offers the typed one for 
   await flush();
   expect(h.rebind).toHaveBeenCalledWith("pw", "layout.appLock.sealReason");
 });
+
+test("a Hello key the TPM policy refuses moves the focus to the master password", async () => {
+  h.unlock.mockResolvedValue("not-hardware");
+  render(<AuthPage isLocked systemAuth onReady={h.onReady} />);
+  await flush();
+  await flush();
+  await flush();
+  expect(screen.getByText("layout.appLock.tpmRequired")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByPlaceholderText("layout.auth.masterPasswordPlaceholder"));
+});

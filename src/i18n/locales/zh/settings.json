@@ -256,6 +256,8 @@
             "unknown": "已绑定到 Windows Hello。Voltius 无法确认密钥是否由 TPM 保存。"
           },
           "bindNow": "立即绑定",
+          "tpmRequired": "你的团队要求使用由 TPM 保护的 Windows Hello 密钥；此设备的密钥以软件方式保存。",
+          "tpmUnchecked": "你的团队要求使用由 TPM 保护的 Windows Hello 密钥；无法检查此设备的密钥。",
           "confirm": "确认",
           "enableTitle": "将保险库密钥绑定到此设备",
           "enableBody": "请输入主密码。如果此设备的登录方式发生变化，您将需要它。",

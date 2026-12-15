@@ -84,6 +84,15 @@ test("a device that cannot confirm the user says so and keeps the typed field", 
   expect(screen.getByText(`${KEY}.deviceFailed`)).toBeTruthy();
 });
 
+test("a device key the team policy refuses points to the master password", async () => {
+  h.read.mockResolvedValue({ outcome: "not-hardware", password: null });
+  await renderModal();
+  await act(async () => fireEvent.click(screen.getByText(`${KEY}.verifyWithDevice`)));
+
+  expect(screen.getByText("layout.appLock.tpmRequired")).toBeTruthy();
+  expect(screen.queryByText(`${KEY}.deviceFailed`)).toBeNull();
+});
+
 test("no device verification is offered without a prompt to show", async () => {
   h.canRead = false;
   await renderModal();

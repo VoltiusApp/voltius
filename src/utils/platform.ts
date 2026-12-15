@@ -6,8 +6,9 @@ import { invoke } from "@/lib/invoke";
  * "linux" | "macos" | "windows". Resolved once and cached for the session.
  *
  * Used to hide host-integration features the platform sandbox can't support
- * (local terminal, serial, local Docker). This is UX gating only — the backend
- * already fails those operations cleanly; never rely on it for security.
+ * (local terminal, serial, local Docker). The backend already fails those
+ * operations cleanly. It also scopes the TPM policy (a compromised backend
+ * could spoof it), so it is no security boundary.
  */
 let cached: Promise<string> | null = null;
 let resolved: string | null = null;

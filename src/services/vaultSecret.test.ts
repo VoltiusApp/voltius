@@ -1,14 +1,16 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import { routeVaultSecret } from "@/test/vaultSecretRoute";
 
-const h = vi.hoisted(() => ({ invoke: vi.fn(), store: {} as Record<string, string | null> }));
+const h = vi.hoisted(() => ({ invoke: vi.fn(), store: {} as Record<string, string | null>, requireTpm: false }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
+vi.mock("@/services/tpmPolicy", () => ({ requiresTpm: () => h.requireTpm }));
 
 import { keepsPlainPassword, readPlainSecret, rememberPassword, replacePassword, storeDeviceKey } from "./vaultSecret";
 import { isLeaveLockSuppressed } from "./leaveLockSuppression";
 
 beforeEach(() => {
   h.store = {};
+  h.requireTpm = false;
   h.invoke.mockReset();
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => routeVaultSecret(h.store, cmd, args).value);
 });
@@ -49,4 +51,20 @@ test("a no-password account's key goes through the command that ignores the reme
   await storeDeviceKey("ab".repeat(32));
   expect(h.invoke).toHaveBeenCalledWith("vault_secret_store_device_key", { value: "ab".repeat(32) });
   expect(h.store.master_password).toBe("ab".repeat(32));
+});
+
+test("replacePassword carries the TPM policy", async () => {
+  h.requireTpm = true;
+  h.store.master_password_sealed = "S:old";
+  await replacePassword("pw", "r");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_set", { value: "pw", reason: "r", requireTpm: true });
+});
+
+test("readPlainSecret and rememberPassword never send the TPM flag", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  expect(await readPlainSecret()).toBe("pw");
+  await rememberPassword("pw2");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_get", { reason: "" });
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_set", { value: "pw2", reason: "" });
 });

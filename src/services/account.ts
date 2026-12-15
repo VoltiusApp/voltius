@@ -1100,7 +1100,8 @@ async function passwordStoredBefore(): Promise<() => Promise<string | null>> {
   const state = await secretState().catch(() => "none" as const);
   if (state === "sealed") {
     return async () => {
-      const read = await readSecret(i18n.t("layout.appLock.sealReason"));
+      // The server already authenticated the user: this is migration to the new kek, not a Hello unlock.
+      const read = await readSecret(i18n.t("layout.appLock.sealReason"), { ignoreTpmPolicy: true });
       return read.outcome === "ok" ? read.value : null;
     };
   }

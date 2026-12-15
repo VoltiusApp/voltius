@@ -422,6 +422,8 @@
       "forceVaultDesc": "成員無法選擇「鎖定螢幕」，確保鎖定時一律會從記憶體中清除保險庫金鑰。",
       "immediateVaultWarning": "同時啟用「立即」與「鎖定保險庫」時，只要成員離開 Voltius（即使是短暫離開），所有開啟的工作階段都會關閉。",
       "appliesToAll": "適用於所有成員（包含您自己）。",
+      "requireTpm": "要求 Windows Hello 使用 TPM",
+      "requireTpmDesc": "Windows 上的成員只有在 Windows Hello 的金鑰由裝置的 TPM 持有時，才能使用 Windows Hello 解鎖保險庫。其他平台不受影響。",
       "lockBody": "鎖定原則需要團隊的 Business 方案。",
       "lapsed": "Business 方案已過期：此原則仍會持續強制套用，您也可以將其移除。",
       "remove": "移除原則",

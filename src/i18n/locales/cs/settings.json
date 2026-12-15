@@ -392,6 +392,8 @@
             "unknown": "Vázáno na Windows Hello. Voltius nemohl ověřit, zda klíč drží TPM."
           },
           "bindNow": "Svázat nyní",
+          "tpmRequired": "Váš tým vyžaduje klíč Windows Hello uložený v TPM; klíč tohoto zařízení je uložen softwarově.",
+          "tpmUnchecked": "Váš tým vyžaduje klíč Windows Hello uložený v TPM; klíč tohoto zařízení se nepodařilo zkontrolovat.",
           "confirm": "Potvrdit",
           "enableTitle": "Svázat klíč trezoru s tímto zařízením",
           "enableBody": "Zadejte hlavní heslo. Budete ho potřebovat, pokud se přihlášení k zařízení změní.",

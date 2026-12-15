@@ -2,13 +2,16 @@ import { getAccountMode, isCurrentMasterPassword, openWithStoredSecret } from "@
 import { systemAuthAvailable, systemAuthVerify } from "@/services/appLock";
 import { useSecurityStore } from "@/stores/securityStore";
 import { canLockVault } from "@/utils/accountMode";
+import { getPlatform } from "@/utils/platform";
 import { forgetSavedPlainPasswords } from "@/services/savedAccounts";
+import { requiresTpm, tpmPolicyAppliesTo } from "@/services/tpmPolicy";
 import {
-  bindSecret, clearSecret, importSecret, keepsPlainPassword, readPlainSecret, readSecret, sealAvailable, secretState,
+  bindSecret, clearSecret, importSecret, keepsPlainPassword, keyProtection, readPlainSecret, readSecret, sealAvailable, secretState,
   unbindSecret,
 } from "@/services/vaultSecret";
 
-export type UnlockOutcome = "ok" | "declined" | "cancelled" | "failed" | "invalidated" | "unavailable" | "server-blocked";
+export type UnlockOutcome =
+  | "ok" | "declined" | "cancelled" | "failed" | "invalidated" | "unavailable" | "server-blocked" | "not-hardware";
 
 export async function isBindable(mode: string | null): Promise<boolean> {
   return canLockVault(mode) && (await sealAvailable());
@@ -29,6 +32,10 @@ async function unlocked(password: string): Promise<UnlockOutcome> {
   return opened === "ok" || opened === "server-blocked" ? opened : "declined";
 }
 
+async function tpmPolicyApplies(): Promise<boolean> {
+  return requiresTpm() && tpmPolicyAppliesTo(await getPlatform());
+}
+
 /** "undone": the prompt passed but the switcher cleanup failed, so the seal was rolled back. */
 type BindOutcome = UnlockOutcome | "undone";
 const reported = (s: BindOutcome): UnlockOutcome => (s === "undone" ? "failed" : s);
@@ -36,6 +43,10 @@ const promptPassed = (s: BindOutcome) => s === "ok" || s === "undone";
 
 /** Once this device holds a sealed secret, plaintext copies in the switcher defeat it. */
 async function bind(password: string, reason: string): Promise<BindOutcome> {
+  // A key already known not to be TPM-backed would only cost a prompt the backend then refuses.
+  if ((await tpmPolicyApplies()) && ["software", "unknown"].includes((await keyProtection()) ?? "")) {
+    return "not-hardware";
+  }
   const status = (await bindSecret(password, reason)) as UnlockOutcome;
   if (status !== "ok") return status;
   if (await forgetSavedPlainPasswords().then(() => true, () => false)) return "ok";
@@ -54,7 +65,10 @@ async function bindPlain(reason: string): Promise<{ status: BindOutcome; passwor
 
 export async function canReadPasswordWithSystemAuth(): Promise<boolean> {
   const state = await secretState().catch(() => "none" as const);
-  return state === "sealed" || (state === "plain" && (await systemAuthAvailable()));
+  if (state === "sealed") {
+    return !((await tpmPolicyApplies()) && ["software", "unknown"].includes((await keyProtection()) ?? ""));
+  }
+  return state === "plain" && !(await tpmPolicyApplies()) && (await systemAuthAvailable());
 }
 
 /** The stored master password, given only once the OS confirms the user. */
@@ -69,6 +83,7 @@ export async function readPasswordWithSystemAuth(
     if (read.outcome === "ok" && read.value) return { outcome: "ok", password: read.value };
     return refused(read.outcome === "none" || read.outcome === "ok" ? "declined" : read.outcome);
   }
+  if (await tpmPolicyApplies()) return refused("not-hardware");
   const verified = await systemAuthVerify(reason);
   if (verified !== "ok") return refused(verified);
   const password = await readPlainSecret().catch(() => null);
@@ -79,7 +94,9 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
   const state = await secretState().catch(() => "none" as const);
   if (state === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return promptPassed(bound.status) ? unlocked(bound.password) : reported(bound.status);
+    if (bound && bound.status !== "not-hardware") {
+      return promptPassed(bound.status) ? unlocked(bound.password) : reported(bound.status);
+    }
   }
   const { outcome, password } = await readPasswordWithSystemAuth(reason);
   if (!password) return outcome;
@@ -99,7 +116,7 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
 export async function verifyForLockScreen(reason: string): Promise<UnlockOutcome> {
   if ((await secretState().catch(() => "none")) === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return promptPassed(bound.status) ? "ok" : reported(bound.status);
+    if (bound && bound.status !== "not-hardware") return promptPassed(bound.status) ? "ok" : reported(bound.status);
   }
   return systemAuthVerify(reason);
 }

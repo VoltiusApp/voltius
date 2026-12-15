@@ -435,7 +435,8 @@
       "keychainEmpty": "Kasa anahtarınız artık sistem anahtarlığında değil. Ana parolanızı girin.",
       "promptReason": "Voltius'un kilidini aç",
       "sealReason": "Kasa anahtarını bu cihazda tutmak için onaylayın",
-      "bindingLost": "Cihaz girişiniz değişti. Ana parolanızı girin."
+      "bindingLost": "Cihaz girişiniz değişti. Ana parolanızı girin.",
+      "tpmRequired": "Ekibiniz TPM destekli bir Windows Hello anahtarı gerektiriyor. Ana parolanızla kilidi açın."
     },
     "deviceFiles": {
       "title": "{{name}} dosyalarınızı açmak istiyor",

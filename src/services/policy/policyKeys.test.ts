@@ -69,3 +69,8 @@ test("enrollment token is a policy-only enforced string", () => {
   expect(isPolicyEnforced("enrollment.token")).toBe(true);
   expect(isDefaultApplied("enrollment.token")).toBe(false);
 });
+
+test("system auth TPM requirement is an enforced bool", () => {
+  expect(policyKeyDef("security.systemAuthRequireTpm")?.type).toBe("bool");
+  expect(isPolicyEnforced("security.systemAuthRequireTpm")).toBe(true);
+});

@@ -386,6 +386,8 @@
             "unknown": "已繫結至 Windows Hello。Voltius 無法確認金鑰是否由 TPM 保存。"
           },
           "bindNow": "立即繫結",
+          "tpmRequired": "你的團隊要求使用由 TPM 保護的 Windows Hello 金鑰；此裝置的金鑰以軟體方式保存。",
+          "tpmUnchecked": "你的團隊要求使用由 TPM 保護的 Windows Hello 金鑰；無法檢查此裝置的金鑰。",
           "confirm": "確認",
           "enableTitle": "將保險庫金鑰繫結至此裝置",
           "enableBody": "請輸入您的主密碼。若此裝置的登入方式變更，您將需要使用此密碼。",

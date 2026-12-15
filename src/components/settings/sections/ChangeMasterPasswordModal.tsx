@@ -60,7 +60,9 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
       setCurrentPassword(password);
       setDeviceVerified(true);
     } else if (outcome !== "cancelled") {
-      setError(t("settings.account.changeMasterPassword.deviceFailed"));
+      setError(outcome === "not-hardware"
+        ? t("layout.appLock.tpmRequired")
+        : t("settings.account.changeMasterPassword.deviceFailed"));
     }
   };
 

@@ -383,6 +383,8 @@
             "unknown": "Vinculada ao Windows Hello. O Voltius não conseguiu verificar se o TPM guarda a chave."
           },
           "bindNow": "Vincular agora",
+          "tpmRequired": "A sua equipa exige uma chave do Windows Hello protegida pelo TPM; a chave deste dispositivo é mantida em software.",
+          "tpmUnchecked": "A sua equipa exige uma chave do Windows Hello protegida pelo TPM; não foi possível verificar a chave deste dispositivo.",
           "confirm": "Confirmar",
           "enableTitle": "Vincular a chave do cofre a este dispositivo",
           "enableBody": "Digite sua palavra-passe mestra. Você precisará dela se o login deste dispositivo mudar.",

@@ -426,6 +426,8 @@
       "forceVaultDesc": "メンバーは「画面をロック」を選べないため、ロック時には必ずメモリから保管庫の鍵が削除されます。",
       "immediateVaultWarning": "「すぐに」と「保管庫をロック」の組み合わせでは、メンバーが Voltius を少しでも離れるたびに、開いているセッションが閉じられます。",
       "appliesToAll": "あなたを含むすべてのメンバーに適用されます。",
+      "requireTpm": "Windows Hello に TPM を必須にする",
+      "requireTpmDesc": "Windows のメンバーは、Windows Hello のキーがデバイスの TPM に保持されている場合にのみ、Windows Hello で保管庫のロックを解除できます。他のプラットフォームには影響しません。",
       "lockBody": "ロックポリシーには、チームの Business プランが必要です。",
       "lapsed": "Business プランの期限が切れました。このポリシーは引き続き強制されます。削除することもできます。",
       "remove": "ポリシーを削除",

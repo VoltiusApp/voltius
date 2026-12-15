@@ -446,6 +446,8 @@
       "forceVaultDesc": "Členové nemohou zvolit zamčení obrazovky, takže zamčení vždy odstraní klíč trezoru z paměti.",
       "immediateVaultWarning": "Při volbě „Okamžitě“ se zámkem trezoru se otevřené relace členů zavřou pokaždé, když opustí Voltius, i jen na chvíli.",
       "appliesToAll": "Platí pro všechny členy včetně vás.",
+      "requireTpm": "Vyžadovat TPM pro Windows Hello",
+      "requireTpmDesc": "Členové na Windows mohou odemknout trezor přes Windows Hello, jen pokud klíč Windows Hello drží TPM zařízení. Ostatní platformy se to netýká.",
       "lockBody": "Zásady zamykání vyžadují tarif Business týmu.",
       "lapsed": "Tarif Business vypršel: tato zásada stále platí. Můžete ji odebrat.",
       "remove": "Odebrat zásadu",

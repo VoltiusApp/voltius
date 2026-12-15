@@ -30,6 +30,7 @@ pub enum SealStatus {
     Failed,
     Invalidated,
     Unavailable,
+    NotHardware,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]

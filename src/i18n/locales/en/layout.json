@@ -435,7 +435,8 @@
       "keychainEmpty": "Your vault key is no longer in the system keychain. Enter your master password.",
       "promptReason": "Unlock Voltius",
       "sealReason": "Confirm to keep your vault key on this device",
-      "bindingLost": "Your device sign-in changed. Enter your master password."
+      "bindingLost": "Your device sign-in changed. Enter your master password.",
+      "tpmRequired": "Your team requires a TPM-backed Windows Hello key. Unlock with your master password."
     },
     "deviceFiles": {
       "title": "{{name}} wants to open your files",

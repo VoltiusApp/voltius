@@ -426,6 +426,8 @@
       "forceVaultDesc": "Members can't pick Lock screen, so locking always removes the vault key from memory.",
       "immediateVaultWarning": "With Immediately and Lock vault, members' open sessions close every time they leave Voltius, even briefly.",
       "appliesToAll": "Applies to every member, you included.",
+      "requireTpm": "Require the TPM for Windows Hello",
+      "requireTpmDesc": "Members on Windows can unlock the vault with Windows Hello only if its key is held by the device's TPM. Other platforms are not affected.",
       "lockBody": "Lock policies need the team's Business plan.",
       "lapsed": "Business plan lapsed: this policy stays enforced. You can remove it.",
       "remove": "Remove policy",

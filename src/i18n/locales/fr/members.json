@@ -434,6 +434,8 @@
       "forceVaultDesc": "Les membres ne peuvent pas choisir « Verrouiller l'écran » : le verrouillage retire toujours la clé du coffre de la mémoire.",
       "immediateVaultWarning": "Avec « Immédiatement » et « Verrouiller le coffre », les sessions ouvertes des membres se ferment chaque fois qu'ils quittent Voltius, même un instant.",
       "appliesToAll": "S'applique à tous les membres, vous compris.",
+      "requireTpm": "Exiger le TPM pour Windows Hello",
+      "requireTpmDesc": "Les membres sous Windows ne peuvent déverrouiller le coffre avec Windows Hello que si la clé Windows Hello est détenue par le TPM de l'appareil. Les autres plateformes ne sont pas concernées.",
       "lockBody": "Les règles de verrouillage nécessitent l'offre Business de l'équipe.",
       "lapsed": "Offre Business expirée : cette règle reste appliquée. Vous pouvez la supprimer.",
       "remove": "Supprimer la règle",

@@ -446,7 +446,8 @@
       "keychainEmpty": "Sua chave de cofre não está mais no keychain do sistema. Digite sua senha mestre.",
       "promptReason": "Desbloquear Voltius",
       "sealReason": "Confirmar para manter sua chave de cofre neste dispositivo",
-      "bindingLost": "Seu login no dispositivo mudou. Digite sua senha mestre."
+      "bindingLost": "Seu login no dispositivo mudou. Digite sua senha mestre.",
+      "tpmRequired": "Sua equipe exige uma chave do Windows Hello protegida pelo TPM. Desbloqueie com sua senha mestra."
     },
     "deviceFiles": {
       "title": "{{name}} quer abrir os seus ficheiros",

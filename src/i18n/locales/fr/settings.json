@@ -390,6 +390,8 @@
             "unknown": "Liée à Windows Hello. Voltius n'a pas pu vérifier si le TPM détient la clé."
           },
           "bindNow": "Lier maintenant",
+          "tpmRequired": "Votre équipe exige une clé Windows Hello protégée par le TPM ; la clé de cet appareil est conservée dans le logiciel.",
+          "tpmUnchecked": "Votre équipe exige une clé Windows Hello protégée par le TPM ; la clé de cet appareil n'a pas pu être vérifiée.",
           "confirm": "Confirmer",
           "enableTitle": "Lier la clé du coffre à cet appareil",
           "enableBody": "Saisissez votre mot de passe principal. Il vous sera demandé si la connexion de cet appareil change.",

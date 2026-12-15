@@ -13,6 +13,9 @@ const h = vi.hoisted(() => ({
   systemAuthAvailable: true,
   systemAuthUnlock: true,
   forgetSaved: vi.fn(async () => undefined),
+  requireTpm: false,
+  platform: "windows",
+  protection: null as string | null,
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/account", () => ({
@@ -23,6 +26,11 @@ vi.mock("@/services/account", () => ({
 vi.mock("@/services/appLock", () => ({
   systemAuthVerify: h.verify,
   systemAuthAvailable: async () => h.systemAuthAvailable,
+}));
+vi.mock("@/utils/platform", () => ({ getPlatform: async () => h.platform }));
+vi.mock("@/services/tpmPolicy", async (orig) => ({
+  ...(await orig<typeof import("@/services/tpmPolicy")>()),
+  requiresTpm: () => h.requireTpm,
 }));
 vi.mock("@/services/savedAccounts", () => ({ forgetSavedPlainPasswords: h.forgetSaved }));
 vi.mock("@/stores/securityStore", () => ({
@@ -42,6 +50,9 @@ beforeEach(() => {
   h.bindResult = "ok";
   h.openResult = "ok";
   h.readResult = null;
+  h.requireTpm = false;
+  h.platform = "windows";
+  h.protection = null;
   vi.mocked(openWithStoredSecret).mockClear();
   h.systemAuthUnlock = true;
   h.systemAuthAvailable = true;
@@ -51,6 +62,7 @@ beforeEach(() => {
   h.invoke.mockReset();
   h.invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd === "vault_secret_seal_available") return h.sealAvailable;
+    if (cmd === "vault_secret_key_protection") return h.protection;
     if (cmd === "vault_secret_bind" && h.bindResult !== "ok") return h.bindResult;
     if (cmd === "vault_secret_get" && h.store.master_password_sealed && h.readResult) {
       return h.readResult;
@@ -351,4 +363,143 @@ test("with Remember master password off, disabling with the password stores noth
   h.store.master_password_sealed = "S:pw";
   expect(await disableWithPassword("pw")).toBe(true);
   expect(h.store.master_password).toBeUndefined();
+});
+
+test("under the TPM policy a plain secret is not read behind a presence check", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  expect(await readPasswordWithSystemAuth("r")).toEqual({ outcome: "not-hardware", password: null });
+  expect(h.verify).not.toHaveBeenCalled();
+});
+
+test("under the TPM policy a sealed read refused by the backend reports not-hardware and keeps the blob", async () => {
+  h.requireTpm = true;
+  h.store.master_password_sealed = "S:pw";
+  h.readResult = { outcome: "not-hardware", value: null };
+  expect(await readPasswordWithSystemAuth("r")).toEqual({ outcome: "not-hardware", password: null });
+  expect(await unlockWithSystemAuth("r")).toBe("not-hardware");
+  expect(openWithStoredSecret).not.toHaveBeenCalled();
+  expect(h.store.master_password_sealed).toBe("S:pw");
+});
+
+test("under the TPM policy a refused bind leaves the vault locked and the plain secret alone", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  h.bindResult = "not-hardware";
+  expect(await unlockWithSystemAuth("r")).toBe("not-hardware");
+  expect(openWithStoredSecret).not.toHaveBeenCalled();
+  expect(h.verify).not.toHaveBeenCalled();
+  expect(h.store.master_password).toBe("pw");
+  expect(h.store.master_password_sealed).toBeUndefined();
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_clear", expect.anything());
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_clear");
+  expect(h.forgetSaved).not.toHaveBeenCalled();
+});
+
+test("under the TPM policy the screen lock falls back to the presence check when the bind is refused", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  h.bindResult = "not-hardware";
+  h.verify.mockResolvedValue("cancelled");
+  expect(await verifyForLockScreen("r")).toBe("cancelled");
+  expect(h.verify).toHaveBeenCalledWith("r");
+  expect(h.store.master_password).toBe("pw");
+});
+
+test("bind now and enabling report a refused bind as not-hardware", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  h.bindResult = "not-hardware";
+  expect(await bindNow("r")).toBe("not-hardware");
+  expect(await enableBinding("pw", "r")).toBe("not-hardware");
+  expect(h.store.master_password).toBe("pw");
+  expect(h.forgetSaved).not.toHaveBeenCalled();
+});
+
+test("under the TPM policy only a sealed secret counts as readable", async () => {
+  h.store.master_password = "pw";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  h.requireTpm = true;
+  expect(await canReadPasswordWithSystemAuth()).toBe(false);
+  h.store.master_password_sealed = "S:pw";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+});
+
+test("Hello calls carry the TPM policy, the plain read does not", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("ok");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_bind", { value: "pw", reason: "r", requireTpm: true });
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_get", { reason: "" });
+  expect(await readPasswordWithSystemAuth("r2")).toEqual({ outcome: "ok", password: "pw" });
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_get", { reason: "r2", requireTpm: true });
+});
+
+test("off the TPM policy the Hello calls send requireTpm false", async () => {
+  h.store.master_password = "pw";
+  await bindNow("r");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_bind", { value: "pw", reason: "r", requireTpm: false });
+});
+
+test("off Windows the TPM policy leaves the presence check alone", async () => {
+  h.requireTpm = true;
+  h.platform = "macos";
+  h.store.master_password = "pw";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  expect(await readPasswordWithSystemAuth("r")).toEqual({ outcome: "ok", password: "pw" });
+  expect(h.verify).toHaveBeenCalledWith("r");
+});
+
+test("an unknown platform is held to the TPM policy", async () => {
+  h.requireTpm = true;
+  h.platform = "unknown";
+  h.store.master_password = "pw";
+  expect(await readPasswordWithSystemAuth("r")).toEqual({ outcome: "not-hardware", password: null });
+});
+
+test.each(["software", "unknown"])("a %s Hello key is refused before any bind prompt", async (protection) => {
+  h.requireTpm = true;
+  h.protection = protection;
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("not-hardware");
+  expect(await enableBinding("pw", "r")).toBe("not-hardware");
+  expect(await unlockWithSystemAuth("r")).toBe("not-hardware");
+  expect(await verifyForLockScreen("r")).toBe("ok");
+  await rebindAfterPassword("pw", "r");
+  expect(h.invoke).not.toHaveBeenCalledWith("vault_secret_bind", expect.anything());
+  expect(h.verify).toHaveBeenCalledTimes(1);
+  expect(h.store.master_password).toBe("pw");
+});
+
+test("with no Hello key yet the bind is still attempted under the policy", async () => {
+  h.requireTpm = true;
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("ok");
+  expect(h.invoke).toHaveBeenCalledWith("vault_secret_bind", expect.objectContaining({ requireTpm: true }));
+});
+
+test("a software key is not pre-checked off the policy or off Windows", async () => {
+  h.protection = "software";
+  h.store.master_password = "pw";
+  expect(await bindNow("r")).toBe("ok");
+  h.store = { mode: "local", master_password: "pw" };
+  h.requireTpm = true;
+  h.platform = "macos";
+  expect(await bindNow("r")).toBe("ok");
+});
+
+test("a sealed secret is not readable under the policy when the key is software or unchecked", async () => {
+  h.store.master_password_sealed = "S:pw";
+  h.requireTpm = true;
+  h.protection = "software";
+  expect(await canReadPasswordWithSystemAuth()).toBe(false);
+  h.protection = "unknown";
+  expect(await canReadPasswordWithSystemAuth()).toBe(false);
+  h.protection = "hardware";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  h.protection = null;
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  h.protection = "software";
+  h.platform = "macos";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
 });
