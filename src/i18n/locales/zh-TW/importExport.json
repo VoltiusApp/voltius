@@ -87,6 +87,7 @@
       "resultError": "錯誤：{{error}}",
       "resultImportedWithErrors_other": "已匯入 {{count}} 個項目{{vaultNote}}，{{errors}} 個失敗。",
       "resultUnresolvedLinks_other": "{{count}} 個關聯無法還原：{{items}}。",
+      "resultOriginalsKept_other": "由於副本不完整，保留了 {{count}} 個原始項目。",
       "groupNotImported": "未匯入",
       "viaJump": "經由 {{hosts}}",
       "teamKeysWarning": "這些私鑰將會與 {{team}} 的所有成員共用。",

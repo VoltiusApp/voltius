@@ -517,6 +517,6 @@ describe("removeReplaced", () => {
       { item: d, originalId: "orig-d", remove },
     ], new Set<object>([a, b, d]));
     expect(removed).toEqual(["orig-a", "orig-d"]);
-    expect(failures).toBe(1);
+    expect(failures).toEqual({ failed: 1, kept: 1 });
   });
 });

@@ -399,6 +399,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     setImportResult(null);
     let imported = 0; let errors = 0;
     const unresolved: UnresolvedLink[] = [];
+    let keptOriginals = 0;
     try {
       for (const vaultTargetId of targetVaultIds) {
         const vault_id = resolveVaultIdForSave(vaultTargetId);
@@ -435,7 +436,9 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         unresolved.push(...ctx.unresolved);
 
         // An original goes only once its copy is in with every link: otherwise it stays.
-        errors += await removeReplaced(replacements, ctx.saved);
+        const { failed, kept } = await removeReplaced(replacements, ctx.saved);
+        errors += failed;
+        keptOriginals += kept;
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";
@@ -445,7 +448,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       const lost = unresolved.length > 0
         ? ` ${t("importExport.import.resultUnresolvedLinks", { count: unresolved.length, items: [...new Set(unresolved.map((u) => u.item).filter(Boolean))].join(", ") })}`
         : "";
-      setImportResult({ text: summary + lost, isError: errors > 0 || unresolved.length > 0 });
+      const kept = keptOriginals > 0 ? ` ${t("importExport.import.resultOriginalsKept", { count: keptOriginals })}` : "";
+      setImportResult({ text: summary + lost + kept, isError: errors > 0 || unresolved.length > 0 || keptOriginals > 0 });
       setText("");
       setStep(1);
     } catch (err) {

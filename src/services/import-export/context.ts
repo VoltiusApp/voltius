@@ -214,12 +214,13 @@ export interface Replacement {
 }
 
 // Deletes the originals whose bundle copy was saved in full, each once.
-// Returns how many deletes failed.
-export async function removeReplaced(replacements: Replacement[], saved: ReadonlySet<object>): Promise<number> {
+// `kept` counts the originals left in place because no copy of them came in whole.
+export async function removeReplaced(replacements: Replacement[], saved: ReadonlySet<object>): Promise<{ failed: number; kept: number }> {
   const due = new Map<string, Replacement>();
   for (const r of replacements) if (saved.has(r.item)) due.set(r.originalId, r);
+  const kept = new Set(replacements.map((r) => r.originalId).filter((id) => !due.has(id))).size;
   const results = await Promise.allSettled([...due.values()].map((r) => r.remove(r.originalId)));
-  return results.filter((r) => r.status === "rejected").length;
+  return { failed: results.filter((r) => r.status === "rejected").length, kept };
 }
 
 export function existingConnectionsForVault<T extends { vault_id?: string }>(connections: T[], vault_id: string): T[] {

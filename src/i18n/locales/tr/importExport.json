@@ -99,6 +99,8 @@
       "resultImportedWithErrors_other": "{{count}} öğe içe aktarıldı{{vaultNote}}, {{errors}} öğe başarısız oldu.",
       "resultUnresolvedLinks_one": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
       "resultUnresolvedLinks_other": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
+      "resultOriginalsKept_one": "Kopyası eksik olduğu için {{count}} orijinal korundu.",
+      "resultOriginalsKept_other": "Kopyaları eksik olduğu için {{count}} orijinal korundu.",
       "groupNotImported": "İçe aktarılmadı",
       "viaJump": "{{hosts}} üzerinden",
       "teamKeysWarning": "Bu özel anahtarlar {{team}} ekibinin tüm üyeleriyle paylaşılacak.",
