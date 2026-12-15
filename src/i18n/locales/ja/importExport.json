@@ -97,6 +97,8 @@
       "resultError": "エラー: {{error}}",
       "resultImportedWithErrors_one": "{{count}} 件をインポートしました{{vaultNote}}。{{errors}} 件は失敗しました。",
       "resultImportedWithErrors_other": "{{count}} 件をインポートしました{{vaultNote}}。{{errors}} 件は失敗しました。",
+      "resultUnresolvedLinks_one": "{{count}} 件のリンクを復元できませんでした: {{items}}。",
+      "resultUnresolvedLinks_other": "{{count}} 件のリンクを復元できませんでした: {{items}}。",
       "groupNotImported": "インポートされませんでした",
       "viaJump": "{{hosts}} 経由",
       "teamKeysWarning": "これらの秘密鍵は {{team}} のすべてのメンバーに共有されます。",

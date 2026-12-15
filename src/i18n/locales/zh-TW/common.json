@@ -215,6 +215,8 @@
       "hostDidNotShareKey": "發起人未分享工作階段金鑰。請對方再次分享。",
       "invalidJson": "無效的 JSON",
       "notVoltiusExportBundle": "非 Voltius 匯出套件（預期格式為 { version: 1, ... }）",
+      "malformedExportBundle": "檔案已損毀：\"{{collection}}\" 不是記錄清單。",
+      "exportSecretsUnreadable": "匯出已停止：無法讀取 {{names}} 的機密資訊。請重試，或在匯出時不包含機密資訊。",
       "invalidEncryptedFile": "無效的加密檔案",
       "notEncryptedVoltiusBackup": "非加密的 Voltius 備份檔案",
       "unsupportedEncryptedBackup": "不支援的加密 Voltius 備份檔案",

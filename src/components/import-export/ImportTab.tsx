@@ -10,7 +10,7 @@ import { isLocked } from "@/services/import-export/formats";
 import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, ImportNotice, ImportOutcome, KeyExport, LockedImport, PortForwardingRuleExport, SnippetExport } from "@/services/import-export/formats";
 import { runImport, reloadAll } from "@/services/import-export/registry";
 import { findDupes, newImportCtx } from "@/services/import-export/context";
-import type { Dupes } from "@/services/import-export/context";
+import type { Dupes, UnresolvedLink } from "@/services/import-export/context";
 import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
@@ -398,27 +398,28 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     setImporting(true);
     setImportResult(null);
     let imported = 0; let errors = 0;
+    const unresolved: UnresolvedLink[] = [];
     try {
       for (const vaultTargetId of targetVaultIds) {
         const vault_id = resolveVaultIdForSave(vaultTargetId);
 
+        // Originals to replace, matched before the import adds their copies.
         const dupes = findDupes(existingItems, vault_id);
-        const overwritten = <T,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
+        const overwritten = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
           items.flatMap((item, i) => {
             const id = getAction(`${type}:${i}`) === "overwrite" ? match(item) : undefined;
-            return id ? [remove(id)] : [];
+            return id ? [{ item, remove: () => remove(id) }] : [];
           });
-        const deleteOps = [
+        const replacements = [
           ...overwritten("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
           ...overwritten("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
           ...overwritten("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
           ...overwritten("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
           ...overwritten("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
         ];
-        await Promise.all(deleteOps);
 
         const skippedOf = (type: string, items: object[]) => items.filter((_, i) => getAction(`${type}:${i}`) === "skip");
-        const result = await runImport(status.bundle, newImportCtx({
+        const ctx = newImportCtx({
           vault_id,
           tag: addTag.trim(),
           skipDupes: false,
@@ -432,18 +433,27 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           ...existingItems,
           existingFolders: [...storeSlices.folders, ...storeSlices.snippetFolders],
           stores: importStores,
-        }));
+        });
+        const result = await runImport(status.bundle, ctx);
         imported += result.imported;
         errors += result.errors;
+        unresolved.push(...ctx.unresolved);
+
+        // An original goes only once its copy is in: a failed item keeps it.
+        const removed = await Promise.allSettled(
+          replacements.filter(({ item }) => ctx.saved.has(item)).map(({ remove }) => remove()),
+        );
+        errors += removed.filter((r) => r.status === "rejected").length;
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";
-      setImportResult({
-        text: errors > 0
-          ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
-          : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote }),
-        isError: false,
-      });
+      const summary = errors > 0
+        ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
+        : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote });
+      const lost = unresolved.length > 0
+        ? ` ${t("importExport.import.resultUnresolvedLinks", { count: unresolved.length, items: [...new Set(unresolved.map((u) => u.item).filter(Boolean))].join(", ") })}`
+        : "";
+      setImportResult({ text: summary + lost, isError: errors > 0 || unresolved.length > 0 });
       setText("");
       setStep(1);
     } catch (err) {

@@ -3,8 +3,8 @@ import { storeSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
 import type { DataTypeHandler } from "../handler";
 import type { ExportBundle, IdentityExport } from "../formats";
-import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
-import { dupesOf, resolveRefs, selectionMethods, skipItem } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
+import { dupesOf, importItem, linkTo, resolveRefs, selectionMethods, skipItem } from "../context";
 import { fetchIdentitySecrets, storeIdentitySecrets } from "../secretsLogic";
 
 export const identitiesHandler: DataTypeHandler = {
@@ -42,27 +42,27 @@ export const identitiesHandler: DataTypeHandler = {
   },
 
   async importItems(bundle: ExportBundle, ctx: ImportCtx) {
-    let imported = 0; let errors = 0;
+    const tally: ImportTally = { imported: 0, errors: 0 };
     resolveRefs(bundle.identityRefs, dupesOf(ctx).identity, ctx.identityEidMap);
     for (const identity of bundle.identities) {
       if (skipItem(ctx, identity, dupesOf(ctx).identity(identity), ctx.identityEidMap)) continue;
-      try {
+      const label = identity.name ?? identity.username;
+      await importItem(ctx, tally, identity, async () => {
         const saved = await ctx.stores.saveIdentity({
           name: identity.name,
           username: identity.username,
-          key_id: identity._key_eid ? ctx.keyEidMap.get(identity._key_eid) : undefined,
+          key_id: linkTo(ctx, ctx.keyEidMap, identity._key_eid, label, "key"),
           tags: ctx.tag ? [...(identity.tags ?? []), ctx.tag] : identity.tags ?? [],
-          folder_id: identity._folder_eid ? ctx.folderEidMap.get(identity._folder_eid) : undefined,
+          folder_id: linkTo(ctx, ctx.folderEidMap, identity._folder_eid, label, "folder"),
           vault_id: ctx.vault_id,
         });
         if (identity._eid) ctx.identityEidMap.set(identity._eid, saved.id);
         await storeIdentitySecrets(identity, saved.id, (key, value) =>
           storeSecret(key, value).catch(reportUploadFailure("import")),
         );
-        imported++;
-      } catch { errors++; }
+      });
     }
-    return { imported, errors };
+    return tally;
   },
 
   async reload(r: ReloadFns) { await r.loadIdentities(); },

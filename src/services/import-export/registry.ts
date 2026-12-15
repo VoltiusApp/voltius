@@ -1,3 +1,5 @@
+import i18n from "@/i18n";
+import { clientVersion } from "@/services/clientHeaders";
 import { getSecret } from "@/services/vault";
 import { ensurePublicKey } from "@/services/publicKeyStore";
 import type { Connection, Folder, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
@@ -80,6 +82,11 @@ function toFolderExports(all: Folder[], eidMap: Map<string, string>): FolderExpo
 
 // ─── Export orchestrator ──────────────────────────────────────────────────────
 
+async function appVersionField(): Promise<{ app_version?: string }> {
+  const version = await clientVersion();
+  return version ? { app_version: version } : {};
+}
+
 export async function buildBundle(
   enabled: Record<string, boolean>,
   stores: StoreSlices,
@@ -152,10 +159,13 @@ export async function buildBundle(
   const folderEidMap = buildFolderEidMap(neededMain, stores.folders, "f", 0);
   const snippetFolderEidMap = buildFolderEidMap(neededSnippet, stores.snippetFolders, "f", folderEidMap.size);
 
+  // A secret the gate holds back is left out on purpose; one that fails to read
+  // would leave the file looking complete without it, so the export stops instead.
+  const unreadable = new Set<string>();
   const ctx: ExportCtx = {
     readSecret: (object) =>
       mayExportSecrets(object)
-        ? (key) => getSecret(key).catch(() => null)
+        ? (key) => getSecret(key).catch(() => { unreadable.add(object.id); return null; })
         : async () => null,
     folderEidMap,
     snippetFolderEidMap,
@@ -176,6 +186,7 @@ export async function buildBundle(
   const bundle: ExportBundle = {
     version: 1,
     exported_at: new Date().toISOString(),
+    ...await appVersionField(),
     folders: [
       ...toFolderExports(stores.folders, folderEidMap),
       ...toFolderExports(stores.snippetFolders, snippetFolderEidMap),
@@ -189,6 +200,15 @@ export async function buildBundle(
 
   for (const h of HANDLERS) {
     await h.buildExports(selectedByKey[h.key], ctx, bundle);
+  }
+
+  if (unreadable.size > 0) {
+    const named: { id: string; name?: string; username?: string }[] = [...stores.keys, ...stores.identities, ...stores.connections];
+    const names = [...unreadable].map((id) => {
+      const o = named.find((n) => n.id === id);
+      return o?.name || o?.username || id;
+    });
+    throw new Error(i18n.t("common.error.exportSecretsUnreadable", { names: names.join(", ") }));
   }
 
   return bundle;
@@ -271,6 +291,8 @@ export async function runImport(
     }
     pending.splice(0, pending.length, ...remaining);
   }
+  // Whatever is still pending points at a parent that never came: not imported.
+  errors += pending.length;
 
   // 2. Run handlers in dependency order (keys → identities → connections → ...)
   for (const h of HANDLERS) {

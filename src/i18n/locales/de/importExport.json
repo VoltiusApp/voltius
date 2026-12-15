@@ -97,6 +97,8 @@
       "resultError": "Fehler: {{error}}",
       "resultImportedWithErrors_one": "{{count}} Element{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
       "resultImportedWithErrors_other": "{{count}} Elemente{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
+      "resultUnresolvedLinks_one": "{{count}} Verknüpfung konnte nicht wiederhergestellt werden: {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} Verknüpfungen konnten nicht wiederhergestellt werden: {{items}}.",
       "groupNotImported": "Nicht importiert",
       "viaJump": "über {{hosts}}",
       "teamKeysWarning": "Diese privaten Schlüssel werden mit allen Mitgliedern von {{team}} geteilt.",

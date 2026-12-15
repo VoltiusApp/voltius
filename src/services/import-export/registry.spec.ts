@@ -5,6 +5,7 @@ import type { ExportBundle } from "./formats";
 import type { ImportStores, StoreSlices } from "./context";
 import { newImportCtx } from "./context";
 import { buildBundle, importableFolders, runImport } from "./registry";
+import { getSecret } from "@/services/vault";
 
 const PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey";
 vi.mock("@/services/vault", () => ({
@@ -150,6 +151,14 @@ describe("runImport — empty folders", () => {
     });
     return { ctx, saved };
   }
+
+  it("counts a folder whose parent is not in the file as an error", async () => {
+    const { ctx, saved } = ctxOf(false);
+    const orphan = { ...bundle, folders: [{ _eid: "f1", name: "Child", object_type: "connection", parent_folder_eid: "gone" }] };
+    const result = await runImport(orphan, ctx);
+    expect(saved).toEqual([]);
+    expect(result).toEqual({ imported: 0, errors: 1 });
+  });
 
   it("recreates folders no imported item lives in", async () => {
     const { ctx, saved } = ctxOf(false);
@@ -326,13 +335,15 @@ describe("runImport — refs to credentials left out of the export", () => {
     const result = await runImport(bundleOf(`${PUB} me@a`), ctx);
     expect(result).toEqual({ imported: 1, errors: 0 });
     expect(saved).toEqual([expect.objectContaining({ name: "web", key_id: "have-key", identity_id: "have-identity" })]);
+    expect(ctx.unresolved).toEqual([]);
   });
 
-  it("creates nothing for a ref the vault has no match for", async () => {
+  it("creates nothing for a ref the vault has no match for, and reports the lost link", async () => {
     const { ctx, saved } = ctxOf();
     await runImport(bundleOf("ssh-ed25519 AAAAOtherKey"), ctx);
     expect(saved.map((d) => d.name)).toEqual(["web"]);
     expect(saved[0].key_id).toBeUndefined();
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
   });
 });
 
@@ -437,5 +448,48 @@ describe("buildBundle — per-object secret gate", () => {
     const byId = Object.fromEntries(bundle.connections.map((c) => [c.name, c]));
     expect(byId.locked.password).toBeUndefined();
     expect(byId.open.password).toBe("pw-open");
+  });
+});
+
+describe("buildBundle — unreadable secrets", () => {
+  it("stops the export and names the object whose secret failed to read", async () => {
+    vi.mocked(getSecret).mockRejectedValueOnce(new Error("keychain locked"));
+    const stores = storesOf({ connections: [conn({ id: "c1", name: "prod-db" })] });
+    await expect(buildBundle(onlyConnections, stores, ["personal"], {}, () => true)).rejects.toThrow(/prod-db/);
+  });
+
+  it("still exports when the gate holds a secret back on purpose", async () => {
+    vi.mocked(getSecret).mockRejectedValueOnce(new Error("keychain locked"));
+    const bundle = await buildBundle(onlyConnections, storesOf(), ["personal"], {}, () => false);
+    expect(bundle.connections).toHaveLength(1);
+    vi.mocked(getSecret).mockReset();
+  });
+});
+
+describe("runImport — what an overwrite may replace", () => {
+  const bundle = {
+    version: 1, exported_at: "", folders: [], keys: [], identities: [], snippets: [],
+    connections: [
+      { _eid: "c0", name: "ok", host: "a", port: 22, username: "root", tags: [] },
+      { _eid: "c1", name: "broken", host: "b", port: 22, username: "root", tags: [] },
+    ],
+    portForwardingRules: [{ _eid: "p0", name: "tunnel", local_port: 1, remote_port: 2, remote_host: "x", _connection_eids: ["c0", "c9"] }],
+  } as unknown as ExportBundle;
+
+  it("marks only the items that were saved in full, and reports links to items that never arrived", async () => {
+    const saveConnection = async (d: { name: string }) => {
+      if (d.name === "broken") throw new Error("save failed");
+      return { id: `new-${d.name}` };
+    };
+    const createPfRule = async () => ({ id: "new-pf" });
+    const ctx = newImportCtx({
+      vault_id: "personal", tag: "", skipDupes: false, skipped: new Set(),
+      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets: [], existingPfRules: [], existingFolders: [],
+      stores: { saveConnection, createPfRule } as unknown as ImportStores,
+    });
+    const result = await runImport(bundle, ctx);
+    expect(result).toEqual({ imported: 2, errors: 1 });
+    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["ok", "tunnel"]);
+    expect(ctx.unresolved).toEqual([{ item: "tunnel", kind: "connection" }]);
   });
 });

@@ -97,6 +97,8 @@
       "resultError": "Hata: {{error}}",
       "resultImportedWithErrors_one": "{{count}} öğe içe aktarıldı{{vaultNote}}, {{errors}} öğe başarısız oldu.",
       "resultImportedWithErrors_other": "{{count}} öğe içe aktarıldı{{vaultNote}}, {{errors}} öğe başarısız oldu.",
+      "resultUnresolvedLinks_one": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
       "groupNotImported": "İçe aktarılmadı",
       "viaJump": "{{hosts}} üzerinden",
       "teamKeysWarning": "Bu özel anahtarlar {{team}} ekibinin tüm üyeleriyle paylaşılacak.",

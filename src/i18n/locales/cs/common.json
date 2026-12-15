@@ -215,6 +215,8 @@
       "hostDidNotShareKey": "Hostitel nesdílel klíč relace. Požádejte ho o nové sdílení.",
       "invalidJson": "Neplatný JSON",
       "notVoltiusExportBundle": "Nejde o exportní balíček Voltius (očekáváno { version: 1, ... })",
+      "malformedExportBundle": "Soubor je poškozený: \"{{collection}}\" není seznam záznamů.",
+      "exportSecretsUnreadable": "Export zastaven: tajné údaje pro {{names}} nelze přečíst. Zkuste to znovu, nebo exportujte bez tajných údajů.",
       "invalidEncryptedFile": "Neplatný šifrovaný soubor",
       "notEncryptedVoltiusBackup": "Nejde o šifrovanou zálohu Voltius",
       "unsupportedEncryptedBackup": "Nepodporovaná šifrovaná záloha Voltius",

@@ -137,11 +137,22 @@ export interface ImportCtx {
   connectionEidMap: Map<string, string>;
   snippetEidMap: Map<string, string>;
   stores: ImportStores;
+  // Links the import could not restore, so the summary can name them.
+  unresolved: UnresolvedLink[];
+  // Bundle items saved in full; an overwrite deletes the original only for these.
+  saved: Set<object>;
 }
 
-type EidMapKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap";
+export type LinkKind = "key" | "identity" | "folder" | "snippet" | "connection";
 
-export function newImportCtx(base: Omit<ImportCtx, EidMapKey>): ImportCtx {
+export interface UnresolvedLink {
+  item: string;
+  kind: LinkKind;
+}
+
+type FreshKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap" | "unresolved" | "saved";
+
+export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
   return {
     ...base,
     folderEidMap: new Map(),
@@ -150,7 +161,40 @@ export function newImportCtx(base: Omit<ImportCtx, EidMapKey>): ImportCtx {
     identityEidMap: new Map(),
     connectionEidMap: new Map(),
     snippetEidMap: new Map(),
+    unresolved: [],
+    saved: new Set(),
   };
+}
+
+// The vault id an export ref points at. A ref that resolves to nothing is
+// recorded against `item`, which is then saved without that link.
+export function linkTo(
+  ctx: ImportCtx,
+  eidMap: ReadonlyMap<string, string>,
+  eid: string | undefined,
+  item: string | undefined,
+  kind: LinkKind,
+): string | undefined {
+  if (!eid) return undefined;
+  const id = eidMap.get(eid);
+  if (id === undefined) ctx.unresolved.push({ item: item ?? "", kind });
+  return id;
+}
+
+export interface ImportTally {
+  imported: number;
+  errors: number;
+}
+
+// Saves one bundle item: a throw counts as an error, a clean run as imported.
+export async function importItem(ctx: ImportCtx, tally: ImportTally, item: object, save: () => Promise<void>): Promise<void> {
+  try {
+    await save();
+    tally.imported++;
+    ctx.saved.add(item);
+  } catch {
+    tally.errors++;
+  }
 }
 
 export function existingConnectionsForVault<T extends { vault_id?: string }>(connections: T[], vault_id: string): T[] {

@@ -1,8 +1,8 @@
 import type { PortForwardingRule } from "@/types";
 import type { DataTypeHandler } from "../handler";
 import type { ExportBundle, PortForwardingRuleExport } from "../formats";
-import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
-import { dupesOf, selectionMethods, skipItem } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, LinkKind, ReloadFns } from "../context";
+import { dupesOf, importItem, linkTo, selectionMethods, skipItem } from "../context";
 
 export const portForwardingHandler: DataTypeHandler = {
   key: "portForwardingRules",
@@ -30,10 +30,12 @@ export const portForwardingHandler: DataTypeHandler = {
   },
 
   async importItems(bundle: ExportBundle, ctx: ImportCtx) {
-    let imported = 0; let errors = 0;
+    const tally: ImportTally = { imported: 0, errors: 0 };
     for (const rule of bundle.portForwardingRules) {
       if (skipItem(ctx, rule, dupesOf(ctx).pfRule(rule))) continue;
-      try {
+      const link = (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind) =>
+        linkTo(ctx, eidMap, eid, rule.name, kind);
+      await importItem(ctx, tally, rule, async () => {
         await ctx.stores.createPfRule({
           name: rule.name,
           local_port: rule.local_port,
@@ -44,15 +46,14 @@ export const portForwardingHandler: DataTypeHandler = {
           target_host: rule.target_host ?? "127.0.0.1",
           description: rule.description,
           connection_ids: rule._connection_eids
-            .map(eid => ctx.connectionEidMap.get(eid))
+            .map(eid => link(ctx.connectionEidMap, eid, "connection"))
             .filter((id): id is string => !!id),
-          folder_id: rule._folder_eid ? ctx.folderEidMap.get(rule._folder_eid) : undefined,
+          folder_id: link(ctx.folderEidMap, rule._folder_eid, "folder"),
           vault_id: ctx.vault_id,
         });
-        imported++;
-      } catch { errors++; }
+      });
     }
-    return { imported, errors };
+    return tally;
   },
 
   async reload(r: ReloadFns) { await r.loadPfRules(); },
