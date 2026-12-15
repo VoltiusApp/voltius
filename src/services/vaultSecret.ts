@@ -21,8 +21,13 @@ export const keyProtection = () =>
 export const keepsPlainPassword = () => invoke<boolean>("vault_secret_remembers").catch(() => false);
 export const setKeepsPlainPassword = (on: boolean) => invoke<void>("vault_secret_set_remembers", { on });
 
-export const readSecret = (reason: string) =>
-  prompting<SecretRead>("vault_secret_get", { reason, requireTpm: requiresTpm() }, { outcome: "failed", value: null });
+/** `ignoreTpmPolicy` is only for reads that are not a Hello unlock (the user already proved the password). */
+export const readSecret = (reason: string, { ignoreTpmPolicy = false }: { ignoreTpmPolicy?: boolean } = {}) =>
+  prompting<SecretRead>(
+    "vault_secret_get",
+    { reason, requireTpm: !ignoreTpmPolicy && requiresTpm() },
+    { outcome: "failed", value: null },
+  );
 
 /** Never prompts: null unless the secret is stored in plain form. Throws when the keychain does. */
 export async function readPlainSecret(): Promise<string | null> {
