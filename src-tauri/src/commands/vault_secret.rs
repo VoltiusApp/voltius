@@ -85,8 +85,22 @@ fn replace_with_plain(store: &impl Store, value: &str, keep: bool) -> Result<(),
     store.delete(SEALED)
 }
 
+/// Attestation is a blocking WinRT call that can take seconds, so it is only asked under the policy.
 fn hardware_ok(sealer: &impl Sealer, require_tpm: bool) -> bool {
-    !require_tpm || sealer.key_protection() == Some(KeyProtection::Hardware)
+    !require_tpm || blocking(|| sealer.key_protection()) == Some(KeyProtection::Hardware)
+}
+
+/// Under the policy a key already known not to be TPM-backed is refused before sealing raises a prompt.
+/// `Ok(true)`: no key yet, so the seal creates one and its protection is checked afterwards.
+fn check_before_seal(sealer: &impl Sealer, require_tpm: bool) -> Result<bool, SealStatus> {
+    if !require_tpm {
+        return Ok(false);
+    }
+    match blocking(|| sealer.key_protection()) {
+        Some(KeyProtection::Hardware) => Ok(false),
+        Some(_) => Err(SealStatus::NotHardware),
+        None => Ok(true),
+    }
 }
 
 pub async fn get(
@@ -147,11 +161,14 @@ pub async fn set(
             }
         }
     }
-    let status = match seal_to_string(sealer, reason, value).await {
-        Ok(_) if !hardware_ok(sealer, require_tpm) => SealStatus::NotHardware,
-        Ok(blob) if store.set(SEALED, &blob).is_ok() => return SealStatus::Ok,
-        Ok(_) => SealStatus::Failed,
+    let status = match check_before_seal(sealer, require_tpm) {
         Err(status) => status,
+        Ok(check_after) => match seal_to_string(sealer, reason, value).await {
+            Ok(_) if !hardware_ok(sealer, check_after) => SealStatus::NotHardware,
+            Ok(blob) if store.set(SEALED, &blob).is_ok() => return SealStatus::Ok,
+            Ok(_) => SealStatus::Failed,
+            Err(status) => status,
+        },
     };
     // The sealed copy holds the old password, and a plain copy would quietly undo the binding.
     match clear(store) {
@@ -170,8 +187,12 @@ pub async fn bind(
     if !sealer.available() {
         return SealStatus::Unavailable;
     }
+    let check_after = match check_before_seal(sealer, require_tpm) {
+        Ok(check_after) => check_after,
+        Err(status) => return status,
+    };
     match seal_to_string(sealer, reason, value).await {
-        Ok(_) if !hardware_ok(sealer, require_tpm) => SealStatus::NotHardware,
+        Ok(_) if !hardware_ok(sealer, check_after) => SealStatus::NotHardware,
         Ok(blob) => {
             if store.set(SEALED, &blob).is_err() {
                 return SealStatus::Failed;
@@ -692,13 +713,23 @@ mod tests {
         assert!(crate::commands::keychain::guard("jwt").is_ok());
     }
 
-    struct Attests(Option<KeyProtection>);
+    struct Attests(Option<KeyProtection>, std::cell::Cell<u32>);
+
+    impl Attests {
+        fn new(p: Option<KeyProtection>) -> Self {
+            Attests(p, std::cell::Cell::new(0))
+        }
+        fn seals(&self) -> u32 {
+            self.1.get()
+        }
+    }
 
     impl Sealer for Attests {
         fn available(&self) -> bool {
             true
         }
         async fn seal(&self, r: &str, pt: &[u8]) -> SealOutcome {
+            self.1.set(self.1.get() + 1);
             W.seal(r, pt).await
         }
         async fn unseal(&self, r: &str, blob: &[u8]) -> SealOutcome {
@@ -709,15 +740,19 @@ mod tests {
         }
     }
 
-    const SOFT: Attests = Attests(Some(KeyProtection::Software));
-    const TPM: Attests = Attests(Some(KeyProtection::Hardware));
+    fn soft() -> Attests {
+        Attests::new(Some(KeyProtection::Software))
+    }
+    fn tpm() -> Attests {
+        Attests::new(Some(KeyProtection::Hardware))
+    }
 
     #[test]
     fn strict_bind_on_a_software_key_stores_nothing_and_keeps_plain() {
         let s = MemStore::default();
         s.set(PLAIN, "pw").unwrap();
         assert_eq!(
-            run(bind(&s, &SOFT, "r", "pw", true)),
+            run(bind(&s, &soft(), "r", "pw", true)),
             SealStatus::NotHardware
         );
         assert_eq!(state(&s), Ok(State::Plain));
@@ -727,7 +762,7 @@ mod tests {
     #[test]
     fn strict_bind_on_an_unknown_key_is_refused() {
         let s = MemStore::default();
-        let u = Attests(Some(KeyProtection::Unknown));
+        let u = Attests::new(Some(KeyProtection::Unknown));
         assert_eq!(run(bind(&s, &u, "r", "pw", true)), SealStatus::NotHardware);
         assert_eq!(s.raw(SEALED), None);
     }
@@ -735,15 +770,15 @@ mod tests {
     #[test]
     fn strict_bind_on_a_tpm_key_binds() {
         let s = MemStore::default();
-        assert_eq!(run(bind(&s, &TPM, "r", "pw", true)), SealStatus::Ok);
+        assert_eq!(run(bind(&s, &tpm(), "r", "pw", true)), SealStatus::Ok);
         assert_eq!(state(&s), Ok(State::Sealed));
     }
 
     #[test]
     fn strict_get_refuses_a_software_sealed_blob_and_keeps_it() {
         let s = MemStore::default();
-        run(bind(&s, &SOFT, "r", "pw", false));
-        let r = run(get(&s, &SOFT, "r", true));
+        run(bind(&s, &soft(), "r", "pw", false));
+        let r = run(get(&s, &soft(), "r", true));
         assert_eq!((r.outcome, r.value), (SealStatus::NotHardware, None));
         assert_eq!(state(&s), Ok(State::Sealed));
     }
@@ -752,7 +787,7 @@ mod tests {
     fn strict_get_with_no_key_is_refused() {
         let s = MemStore::default();
         run(bind(&s, &W, "r", "pw", false));
-        let r = run(get(&s, &Attests(None), "r", true));
+        let r = run(get(&s, &Attests::new(None), "r", true));
         assert_eq!((r.outcome, r.value), (SealStatus::NotHardware, None));
         assert_eq!(state(&s), Ok(State::Sealed));
     }
@@ -761,7 +796,7 @@ mod tests {
     fn strict_get_leaves_a_plain_secret_alone() {
         let s = MemStore::default();
         s.set(PLAIN, "pw").unwrap();
-        let r = run(get(&s, &Attests(None), "r", true));
+        let r = run(get(&s, &Attests::new(None), "r", true));
         assert_eq!(
             (r.outcome, r.value.as_deref()),
             (SealStatus::Ok, Some("pw"))
@@ -771,19 +806,69 @@ mod tests {
     #[test]
     fn strict_set_on_a_software_key_clears_the_stale_blob() {
         let s = MemStore::default();
-        run(bind(&s, &SOFT, "r", "old", false));
+        run(bind(&s, &soft(), "r", "old", false));
         assert_eq!(
-            run(set(&s, &SOFT, "r", "new", true)),
+            run(set(&s, &soft(), "r", "new", true)),
             SealStatus::NotHardware
         );
         assert_eq!(state(&s), Ok(State::None));
     }
 
     #[test]
+    fn strict_set_on_a_known_software_key_never_prompts() {
+        let s = MemStore::default();
+        let k = soft();
+        run(bind(&s, &W, "r", "old", false));
+        assert_eq!(run(set(&s, &k, "r", "new", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 0);
+        assert_eq!(state(&s), Ok(State::None));
+    }
+
+    #[test]
+    fn strict_bind_on_a_known_software_key_never_prompts() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        let k = Attests::new(Some(KeyProtection::Unknown));
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 0);
+        assert_eq!(state(&s), Ok(State::Plain));
+    }
+
+    #[test]
+    fn strict_set_on_a_tpm_key_reseals() {
+        let s = MemStore::default();
+        let k = tpm();
+        run(bind(&s, &k, "r", "old", true));
+        assert_eq!(run(set(&s, &k, "r", "new", true)), SealStatus::Ok);
+        assert_eq!(run(get(&s, &k, "r", true)).value.as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn strict_bind_on_a_tpm_key_round_trips() {
+        let s = MemStore::default();
+        let k = tpm();
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::Ok);
+        let r = run(get(&s, &k, "r", true));
+        assert_eq!(
+            (r.outcome, r.value.as_deref()),
+            (SealStatus::Ok, Some("pw"))
+        );
+    }
+
+    #[test]
+    fn strict_bind_that_creates_a_software_key_is_still_refused() {
+        let s = MemStore::default();
+        let k = Attests::new(None);
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 1);
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
     fn flag_off_ignores_attestation() {
         let s = MemStore::default();
-        assert_eq!(run(bind(&s, &SOFT, "r", "pw", false)), SealStatus::Ok);
-        assert_eq!(run(get(&s, &SOFT, "r", false)).outcome, SealStatus::Ok);
+        assert_eq!(run(bind(&s, &soft(), "r", "pw", false)), SealStatus::Ok);
+        assert_eq!(run(get(&s, &soft(), "r", false)).outcome, SealStatus::Ok);
     }
 
     #[test]
