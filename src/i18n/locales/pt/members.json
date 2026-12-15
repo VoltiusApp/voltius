@@ -434,6 +434,8 @@
       "forceVaultDesc": "Membros não podem escolher Bloquear tela, então o bloqueio sempre remove a chave do cofre da memória.",
       "immediateVaultWarning": "Com Imediatamente e Bloqueio de cofre, as sessões abertas dos membros fecham sempre que eles saem do Voltius, mesmo que brevemente.",
       "appliesToAll": "Aplica-se a todos os membros, você incluído.",
+      "requireTpm": "Exigir o TPM para o Windows Hello",
+      "requireTpmDesc": "Os membros no Windows só podem desbloquear com o Windows Hello se a chave dele estiver no TPM do dispositivo. Outras plataformas não são afetadas.",
       "lockBody": "Políticas de bloqueio precisam do plano Business da equipe.",
       "lapsed": "Plano Business expirado: esta política permanece aplicada. Você pode removê-la.",
       "remove": "Remover política",

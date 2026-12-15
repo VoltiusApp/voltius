@@ -430,6 +430,8 @@
       "forceVaultDesc": "Üyeler ekran kilidini seçemez, bu yüzden kilitleme kasa anahtarını her zaman bellekten siler.",
       "immediateVaultWarning": "Hemen ve Kasayı kilitle birlikteyken, üyelerin açık oturumları Voltius'tan her ayrıldıklarında, kısa süreliğine bile olsa kapanır.",
       "appliesToAll": "Siz dahil her üyeye uygulanır.",
+      "requireTpm": "Windows Hello için TPM şart koş",
+      "requireTpmDesc": "Windows'taki üyeler, Windows Hello ile yalnızca anahtarı cihazın TPM'inde tutuluyorsa kilidi açabilir. Diğer platformlar etkilenmez.",
       "lockBody": "Kilit politikaları ekibin Business planını gerektirir.",
       "lapsed": "Business planı sona erdi: bu politika uygulanmaya devam ediyor. Kaldırabilirsiniz.",
       "remove": "Politikayı kaldır",
