@@ -457,7 +457,8 @@
       "keychainEmpty": "Klíč trezoru už není uložený v systémové klíčence. Zadejte hlavní heslo.",
       "promptReason": "Odemknout Voltius",
       "sealReason": "Potvrďte uložení klíče trezoru v tomto zařízení",
-      "bindingLost": "Přihlášení k zařízení se změnilo. Zadejte hlavní heslo."
+      "bindingLost": "Přihlášení k zařízení se změnilo. Zadejte hlavní heslo.",
+      "tpmRequired": "Váš tým vyžaduje klíč Windows Hello uložený v TPM. Odemkněte pomocí hlavního hesla."
     },
     "deviceFiles": {
       "title": "{{name}} chce otevřít vaše soubory",

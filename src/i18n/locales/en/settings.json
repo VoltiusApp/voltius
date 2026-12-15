@@ -381,6 +381,8 @@
             "unknown": "Bound to Windows Hello. Voltius couldn't check whether the TPM holds the key."
           },
           "bindNow": "Bind now",
+          "tpmRequired": "Your team requires a TPM-backed Windows Hello key; this device's key is kept in software.",
+          "tpmUnchecked": "Your team requires a TPM-backed Windows Hello key; this device's key couldn't be checked.",
           "confirm": "Confirm",
           "enableTitle": "Bind your vault key to this device",
           "enableBody": "Enter your master password. You'll need it if this device's sign-in changes.",

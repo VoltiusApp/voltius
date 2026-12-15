@@ -36,19 +36,19 @@ export function Layout({ children, onBack }: { children: React.ReactNode; onBack
   );
 }
 
-export function ActionButton({ icon, label, sub, primary, loading, onClick }: {
+export function ActionButton({ icon, label, sub, primary, loading, disabled, onClick }: {
   icon: string; label: string; sub?: string;
-  primary?: boolean; loading?: boolean; onClick: () => void;
+  primary?: boolean; loading?: boolean; disabled?: boolean; onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
       className="focus-ring w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-left transition-all"
       style={{
         background: primary ? "var(--t-accent)" : "var(--t-bg-elevated)",
         border: `1px solid ${primary ? "var(--t-accent)" : "var(--t-border)"}`,
-        opacity: loading ? 0.7 : 1,
+        opacity: loading || disabled ? 0.7 : 1,
       }}
       onMouseEnter={(e) => {
         if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-accent)";
@@ -172,8 +172,10 @@ export function SystemAuthButton({ auth, loading }: { auth: SystemAuthPrompt; lo
           : t("layout.appLock.unlockWith", { method: t(systemAuthMethodKey(platform)) })}
         primary
         loading={auth.busy || loading}
+        disabled={auth.outcome === "not-hardware"}
         onClick={auth.prompt}
       />
+      {auth.outcome === "not-hardware" && <ErrorMsg msg={t("layout.appLock.tpmRequired")} />}
       {auth.outcome === "failed" && <ErrorMsg msg={t("layout.appLock.systemAuthFailed")} />}
       {auth.outcome === "invalidated" && <ErrorMsg msg={t("layout.appLock.bindingLost")} />}
       {auth.outcome === "declined" && <ErrorMsg msg={t("layout.appLock.keychainEmpty")} />}

@@ -424,7 +424,8 @@
       "keychainEmpty": "系統鑰匙圈中已找不到您的保險庫金鑰。請輸入您的主密碼。",
       "promptReason": "解鎖 Voltius",
       "sealReason": "請確認要將您的保險庫金鑰保存在此裝置上",
-      "bindingLost": "您的裝置登入狀態已變更。請輸入您的主密碼。"
+      "bindingLost": "您的裝置登入狀態已變更。請輸入您的主密碼。",
+      "tpmRequired": "你的團隊要求使用由 TPM 保護的 Windows Hello 金鑰。請使用主密碼解鎖。"
     },
     "deviceFiles": {
       "title": "{{name}} 想要開啟您的檔案",

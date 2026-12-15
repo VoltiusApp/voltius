@@ -381,6 +381,8 @@
             "unknown": "An Windows Hello gebunden. Voltius konnte nicht prüfen, ob das TPM den Schlüssel hält."
           },
           "bindNow": "Jetzt binden",
+          "tpmRequired": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel; der Schlüssel dieses Geräts wird in Software gehalten.",
+          "tpmUnchecked": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel; der Schlüssel dieses Geräts konnte nicht geprüft werden.",
           "confirm": "Bestätigen",
           "enableTitle": "Tresorschlüssel an dieses Gerät binden",
           "enableBody": "Gib dein Masterpasswort ein. Du brauchst es, falls sich die Anmeldung an diesem Gerät ändert.",

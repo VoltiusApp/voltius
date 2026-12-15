@@ -381,6 +381,8 @@
             "unknown": "Windows Hello に紐付けられています。鍵が TPM に保持されているかを Voltius は確認できませんでした。"
           },
           "bindNow": "今すぐ紐付け",
+          "tpmRequired": "チームは TPM で保護された Windows Hello キーを必須としていますが、このデバイスのキーはソフトウェアで保持されています。",
+          "tpmUnchecked": "チームは TPM で保護された Windows Hello キーを必須としていますが、このデバイスのキーを確認できませんでした。",
           "confirm": "確認",
           "enableTitle": "保管庫の鍵をこのデバイスに紐付ける",
           "enableBody": "マスターパスワードを入力してください。このデバイスのサインインが変わった場合に必要になります。",

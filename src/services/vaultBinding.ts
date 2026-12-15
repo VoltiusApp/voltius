@@ -66,7 +66,10 @@ async function bindPlain(reason: string): Promise<{ status: BindOutcome; passwor
 
 export async function canReadPasswordWithSystemAuth(): Promise<boolean> {
   const state = await secretState().catch(() => "none" as const);
-  return state === "sealed" || (state === "plain" && !(await tpmPolicyApplies()) && (await systemAuthAvailable()));
+  if (state === "sealed") {
+    return !((await tpmPolicyApplies()) && ["software", "unknown"].includes((await keyProtection()) ?? ""));
+  }
+  return state === "plain" && !(await tpmPolicyApplies()) && (await systemAuthAvailable());
 }
 
 /** The stored master password, given only once the OS confirms the user. */

@@ -394,6 +394,8 @@
             "unknown": "Windows Hello'ya bağlı. Voltius, anahtarı TPM'in tutup tutmadığını denetleyemedi."
           },
           "bindNow": "Şimdi bağla",
+          "tpmRequired": "Ekibiniz TPM destekli bir Windows Hello anahtarı gerektiriyor; bu cihazın anahtarı yazılımda tutuluyor.",
+          "tpmUnchecked": "Ekibiniz TPM destekli bir Windows Hello anahtarı gerektiriyor; bu cihazın anahtarı denetlenemedi.",
           "confirm": "Onayla",
           "enableTitle": "Kasa anahtarını bu cihaza bağla",
           "enableBody": "Ana parolanızı girin. Bu cihazın girişi değişirse gerekecek.",

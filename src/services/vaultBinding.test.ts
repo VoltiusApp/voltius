@@ -484,3 +484,19 @@ test("a software key is not pre-checked off the policy or off Windows", async ()
   h.platform = "macos";
   expect(await bindNow("r")).toBe("ok");
 });
+
+test("a sealed secret is not readable under the policy when the key is software or unchecked", async () => {
+  h.store.master_password_sealed = "S:pw";
+  h.requireTpm = true;
+  h.protection = "software";
+  expect(await canReadPasswordWithSystemAuth()).toBe(false);
+  h.protection = "unknown";
+  expect(await canReadPasswordWithSystemAuth()).toBe(false);
+  h.protection = "hardware";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  h.protection = null;
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+  h.protection = "software";
+  h.platform = "macos";
+  expect(await canReadPasswordWithSystemAuth()).toBe(true);
+});
