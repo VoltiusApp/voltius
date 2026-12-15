@@ -2,13 +2,16 @@ import { getAccountMode, isCurrentMasterPassword, openWithStoredSecret } from "@
 import { systemAuthAvailable, systemAuthVerify } from "@/services/appLock";
 import { useSecurityStore } from "@/stores/securityStore";
 import { canLockVault } from "@/utils/accountMode";
+import { getPlatform } from "@/utils/platform";
 import { forgetSavedPlainPasswords } from "@/services/savedAccounts";
+import { requiresTpm } from "@/services/tpmPolicy";
 import {
   bindSecret, clearSecret, importSecret, keepsPlainPassword, readPlainSecret, readSecret, sealAvailable, secretState,
   unbindSecret,
 } from "@/services/vaultSecret";
 
-export type UnlockOutcome = "ok" | "declined" | "cancelled" | "failed" | "invalidated" | "unavailable" | "server-blocked";
+export type UnlockOutcome =
+  | "ok" | "declined" | "cancelled" | "failed" | "invalidated" | "unavailable" | "server-blocked" | "not-hardware";
 
 export async function isBindable(mode: string | null): Promise<boolean> {
   return canLockVault(mode) && (await sealAvailable());
@@ -52,9 +55,14 @@ async function bindPlain(reason: string): Promise<{ status: BindOutcome; passwor
   return status === "unavailable" ? null : { status, password };
 }
 
+/** The policy covers Windows Hello only; an unknown platform is held to it. */
+async function refusesPlainSecret(): Promise<boolean> {
+  return requiresTpm() && ["windows", "unknown"].includes(await getPlatform());
+}
+
 export async function canReadPasswordWithSystemAuth(): Promise<boolean> {
   const state = await secretState().catch(() => "none" as const);
-  return state === "sealed" || (state === "plain" && (await systemAuthAvailable()));
+  return state === "sealed" || (state === "plain" && !(await refusesPlainSecret()) && (await systemAuthAvailable()));
 }
 
 /** The stored master password, given only once the OS confirms the user. */
@@ -69,6 +77,7 @@ export async function readPasswordWithSystemAuth(
     if (read.outcome === "ok" && read.value) return { outcome: "ok", password: read.value };
     return refused(read.outcome === "none" || read.outcome === "ok" ? "declined" : read.outcome);
   }
+  if (await refusesPlainSecret()) return refused("not-hardware");
   const verified = await systemAuthVerify(reason);
   if (verified !== "ok") return refused(verified);
   const password = await readPlainSecret().catch(() => null);
@@ -79,7 +88,9 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
   const state = await secretState().catch(() => "none" as const);
   if (state === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return promptPassed(bound.status) ? unlocked(bound.password) : reported(bound.status);
+    if (bound && bound.status !== "not-hardware") {
+      return promptPassed(bound.status) ? unlocked(bound.password) : reported(bound.status);
+    }
   }
   const { outcome, password } = await readPasswordWithSystemAuth(reason);
   if (!password) return outcome;
@@ -99,7 +110,7 @@ export async function unlockWithSystemAuth(reason: string): Promise<UnlockOutcom
 export async function verifyForLockScreen(reason: string): Promise<UnlockOutcome> {
   if ((await secretState().catch(() => "none")) === "plain" && (await wantsBinding())) {
     const bound = await bindPlain(reason);
-    if (bound) return promptPassed(bound.status) ? "ok" : reported(bound.status);
+    if (bound && bound.status !== "not-hardware") return promptPassed(bound.status) ? "ok" : reported(bound.status);
   }
   return systemAuthVerify(reason);
 }

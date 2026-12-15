@@ -1,8 +1,9 @@
 import { invoke } from "@/lib/invoke";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
+import { requiresTpm } from "@/services/tpmPolicy";
 
 export type SecretState = "none" | "plain" | "sealed";
-export type SecretStatus = "ok" | "none" | "cancelled" | "failed" | "invalidated" | "unavailable";
+export type SecretStatus = "ok" | "none" | "cancelled" | "failed" | "invalidated" | "unavailable" | "not-hardware";
 export type KeyProtection = "hardware" | "software" | "unknown";
 export interface SecretRead { outcome: SecretStatus; value: string | null }
 export interface ExportedSecret { kind: "plain" | "sealed"; value: string }
@@ -21,7 +22,7 @@ export const keepsPlainPassword = () => invoke<boolean>("vault_secret_remembers"
 export const setKeepsPlainPassword = (on: boolean) => invoke<void>("vault_secret_set_remembers", { on });
 
 export const readSecret = (reason: string) =>
-  prompting<SecretRead>("vault_secret_get", { reason }, { outcome: "failed", value: null });
+  prompting<SecretRead>("vault_secret_get", { reason, requireTpm: requiresTpm() }, { outcome: "failed", value: null });
 
 /** Never prompts: null unless the secret is stored in plain form. Throws when the keychain does. */
 export async function readPlainSecret(): Promise<string | null> {
@@ -37,9 +38,9 @@ export async function rememberPassword(value: string): Promise<void> {
 }
 
 export const replacePassword = (value: string, reason: string) =>
-  prompting<SecretStatus>("vault_secret_set", { value, reason }, "failed");
+  prompting<SecretStatus>("vault_secret_set", { value, reason, requireTpm: requiresTpm() }, "failed");
 export const bindSecret = (value: string, reason: string) =>
-  prompting<SecretStatus>("vault_secret_bind", { value, reason }, "failed");
+  prompting<SecretStatus>("vault_secret_bind", { value, reason, requireTpm: requiresTpm() }, "failed");
 export const unbindSecret = (reason: string) =>
   prompting<SecretStatus>("vault_secret_unbind", { reason }, "failed");
 
