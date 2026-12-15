@@ -92,6 +92,12 @@
     "defaultApplied": false
   },
   {
+    "id": "security.systemAuthRequireTpm",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.domains.themes",
     "type": "bool",
     "enforced": true,
