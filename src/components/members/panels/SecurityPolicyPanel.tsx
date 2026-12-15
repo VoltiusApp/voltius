@@ -38,7 +38,7 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
     }
   });
 
-  const health = <VaultKeyHealthCard key={teamId} teamId={teamId} />;
+  const health = <VaultKeyHealthCard key={`health-${teamId}`} teamId={teamId} />;
   if (locked && !policy && !team?.policy) {
     return (
       <div className="space-y-4">
@@ -101,9 +101,9 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
           )}
         </>
       )}
-      <TpmPolicyToggle key={teamId} teamId={teamId} />
+      <TpmPolicyToggle key={`tpm-${teamId}`} teamId={teamId} />
       <p className="text-xs text-(--t-text-muted)">{t("members.security.appliesToAll")}</p>
-      <DevicePolicyCard key={teamId} teamId={teamId} />
+      <DevicePolicyCard key={`device-${teamId}`} teamId={teamId} />
     </div>
   );
 }
