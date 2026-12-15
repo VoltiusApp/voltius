@@ -53,6 +53,7 @@
       "largeNotePhone": "已複製 {{size}}。大型複製不會自動下載。",
       "largeNoteUnsizedPhone": "大型複製不會自動下載。",
       "sendFolder": "傳送資料夾…",
+      "readyToPaste": "已放入遠端剪貼簿：在目標位置按 Ctrl+V 貼上",
       "phoneFilesOnly": "手機只能傳送檔案"
     }
   }

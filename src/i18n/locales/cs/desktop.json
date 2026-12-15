@@ -68,6 +68,7 @@
       "largeNotePhone": "Zkopírováno {{size}}. Velké kopie se nestahují automaticky.",
       "largeNoteUnsizedPhone": "Velké kopie se nestahují automaticky.",
       "sendFolder": "Odeslat složku…",
+      "readyToPaste": "Připraveno ve vzdálené schránce: vložte pomocí Ctrl+V tam, kam chcete",
       "phoneFilesOnly": "Telefony mohou odesílat jen soubory"
     }
   }

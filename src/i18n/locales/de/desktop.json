@@ -58,6 +58,7 @@
       "largeNotePhone": "{{size}} kopiert. Große Kopien werden nicht automatisch heruntergeladen.",
       "largeNoteUnsizedPhone": "Große Kopien werden nicht automatisch heruntergeladen.",
       "sendFolder": "Ordner senden…",
+      "readyToPaste": "Bereit in der entfernten Zwischenablage: mit Strg+V an der gewünschten Stelle einfügen",
       "phoneFilesOnly": "Telefone können nur Dateien senden"
     }
   }
