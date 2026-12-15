@@ -11,10 +11,10 @@ export function SectionHeader({ label, count, aside, compact, collapsed, onToggl
   onToggle?: () => void;
   className?: string;
 }) {
-  const text = compact ? "text-[10px]" : "text-xs";
+  const text = compact ? "text-2xs" : "text-xs";
   const body = (
     <>
-      <span className={`${text} font-bold uppercase tracking-widest text-(--t-text-dim)`}>{label}</span>
+      <span className={`${text} font-semibold text-(--t-text-secondary)`}>{label}</span>
       {count !== undefined && (
         <span className={`${text} px-1.5 py-0.5 rounded-md leading-none bg-(--t-bg-elevated) text-(--t-text-dim)`}>{count}</span>
       )}
@@ -52,5 +52,5 @@ const PILL_TONES = {
 };
 
 export function StatusPill({ tone, children }: { tone: keyof typeof PILL_TONES; children: ReactNode }) {
-  return <span className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none ${PILL_TONES[tone]}`}>{children}</span>;
+  return <span className={`px-1.5 py-0.5 rounded-full text-2xs leading-none ${PILL_TONES[tone]}`}>{children}</span>;
 }

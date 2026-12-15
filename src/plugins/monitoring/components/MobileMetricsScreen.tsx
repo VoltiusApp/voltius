@@ -28,7 +28,7 @@ function MobileMetricCard({ label, value, color, history }: {
   return (
     <div className="rounded-xl border border-(--t-border) bg-(--t-bg-elevated) px-4 pt-3 pb-2">
       <div className="flex items-baseline justify-between mb-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-(--t-text-dim)">
+        <span className="text-2xs font-semibold text-(--t-text-secondary)">
           {label}
         </span>
         <span className="text-sm font-mono font-semibold text-(--t-text-bright)">{value}</span>

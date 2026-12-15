@@ -227,11 +227,11 @@ function KeyCardBody({
             <AvatarTile icon="lucide:key-round" iconSize={16} size={30} className="rounded-lg" />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="text-sm font-bold truncate flex-1 min-w-0 text-(--t-text-bright)">
+                <p className="text-sm font-semibold truncate flex-1 min-w-0 text-(--t-text-bright)">
                   {rename.editor ?? sshKey.name}
                 </p>
                 {sshKey.key_type && (
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-mono bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-md text-2xs font-mono bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
                     {sshKey.key_type}
                   </span>
                 )}
@@ -250,10 +250,10 @@ function KeyCardBody({
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
               <CertificateBadge certificate={sshKey.certificate} />
               {sshKey.tags.slice(0, 3).map((tag) => (
-                <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-[10px]" />
+                <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-2xs" />
               ))}
               {sshKey.tags.length > 3 && (
-                <span className="text-[10px] text-(--t-text-dim) shrink-0">+{sshKey.tags.length - 3}</span>
+                <span className="text-2xs text-(--t-text-dim) shrink-0">+{sshKey.tags.length - 3}</span>
               )}
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
@@ -513,16 +513,16 @@ function IdentityCardBody({
             <AvatarTile icon="lucide:id-card" iconSize={16} size={30} className="rounded-lg" />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="text-sm font-bold truncate flex-1 min-w-0 text-(--t-text-bright)">
+                <p className="text-sm font-semibold truncate flex-1 min-w-0 text-(--t-text-bright)">
                   {rename.editor ?? identityName}
                 </p>
                 {linkedKey ? (
-                  <span className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
+                  <span className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
                     <Icon icon="lucide:key-round" width={10} />
                     {linkedKey.name ?? t("common.entity.key")}
                   </span>
                 ) : (
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[11px] bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-md text-2xs bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border)">
                     {t("keychain.cards.passwordBadge")}
                   </span>
                 )}
@@ -544,10 +544,10 @@ function IdentityCardBody({
           <div className="flex items-center justify-between gap-2 -mt-0.5">
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
               {identity.tags.slice(0, 3).map((tag) => (
-                <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-[10px]" />
+                <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-2xs" />
               ))}
               {identity.tags.length > 3 && (
-                <span className="text-[10px] text-(--t-text-dim) shrink-0">+{identity.tags.length - 3}</span>
+                <span className="text-2xs text-(--t-text-dim) shrink-0">+{identity.tags.length - 3}</span>
               )}
             </div>
             <div className="flex items-center gap-0.5 shrink-0">

@@ -119,7 +119,7 @@ export default function MobileSnippetTargetSheet(
       {p.totalSelected > 0 && (
         <div className="sticky bottom-0 px-3 pt-2 pb-(--vt-safe-bottom)" style={{ background: "var(--t-bg-modal)" }}>
           <button data-snippet-target-confirm onClick={() => void go()}
-            className="w-full h-11 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
             style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}>
             <Icon icon={execute ? "lucide:play" : "lucide:arrow-down-to-line"} width={16} />
             {confirmLabel}
@@ -131,5 +131,5 @@ export default function MobileSnippetTargetSheet(
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-widest text-(--t-text-dim)">{children}</p>;
+  return <p className="px-4 py-1 text-2xs font-semibold text-(--t-text-secondary)">{children}</p>;
 }

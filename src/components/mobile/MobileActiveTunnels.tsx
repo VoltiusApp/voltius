@@ -25,7 +25,7 @@ function TunnelRow({ dot, title, badges, detail, error, children }: { dot: React
           <span className="text-sm font-medium text-(--t-text-primary) truncate">{title}</span>
           {badges}
         </div>
-        <div className={`text-[11px] font-mono truncate ${error ? "text-red-400" : "text-(--t-text-dim)"}`}>{detail}</div>
+        <div className={`text-2xs font-mono truncate ${error ? "text-red-400" : "text-(--t-text-dim)"}`}>{detail}</div>
       </div>
       {children}
     </div>
@@ -39,7 +39,7 @@ export default function MobileActiveTunnels() {
   if (totalTunnelCount === 0) return null;
 
   const autoBadge = (auto: boolean) => (
-    <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
+    <span className={`text-2xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
       {auto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
     </span>
   );
@@ -49,7 +49,7 @@ export default function MobileActiveTunnels() {
       <div className="px-4 pt-2 pb-1 text-xs font-medium text-(--t-text-dim)">{t("portForwarding.activeTunnels.sectionTitle")}</div>
       {sessionCards.map(({ session, tunnels, suppressedPorts }) => (
         <div key={session.id}>
-          <div className="px-4 pt-1 text-[11px] text-(--t-text-dim) truncate">{sessionLabel(session)}</div>
+          <div className="px-4 pt-1 text-2xs text-(--t-text-dim) truncate">{sessionLabel(session)}</div>
           {tunnels.map((tunnel) => {
             const isError = typeof tunnel.state === "object" && "error" in tunnel.state;
             const webUrl = isError ? null : getLocalTunnelHttpUrl(tunnel.tunnel_type ?? "local", tunnel.remote_port, tunnel.local_port, tunnel.bind_host);

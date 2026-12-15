@@ -178,5 +178,5 @@ export function PickerSearch({
 }
 
 export function PickerSectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-(--t-text-dim)">{children}</p>;
+  return <p className="px-2 py-1 text-2xs font-semibold text-(--t-text-secondary)">{children}</p>;
 }

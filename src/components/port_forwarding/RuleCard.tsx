@@ -102,7 +102,7 @@ function RuleCardBody({
     ? t("portForwarding.activeTunnels.remote")
     : t("portForwarding.activeTunnels.local");
   const typeBadge = (
-    <span className={`shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border ${typeBadgeClass}`}>
+    <span className={`shrink-0 px-1.5 py-0.5 rounded-md text-2xs font-semibold border ${typeBadgeClass}`}>
       {typeBadgeLabel.toUpperCase()}
     </span>
   );
@@ -155,7 +155,7 @@ function RuleCardBody({
           </p>
           {rule.connection_ids.length > 0 && (
             <span
-              className="text-[10px] px-1 py-0.5 rounded font-medium shrink-0 leading-none
+              className="text-2xs px-1 py-0.5 rounded font-medium shrink-0 leading-none
                 bg-amber-500/15 text-amber-400 hidden lg:inline"
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
             >
@@ -185,7 +185,7 @@ function RuleCardBody({
             </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="text-sm font-bold truncate text-(--t-text-bright)">{rename.editor ?? rule.name}</p>
+                <p className="text-sm font-semibold truncate text-(--t-text-bright)">{rename.editor ?? rule.name}</p>
                 <span className="ml-auto shrink-0 flex items-center gap-1.5">
                   <PreviewHint type="port_forwarding_rule" id={rule.id} layout="grid" />
                   {typeBadge}
@@ -199,7 +199,7 @@ function RuleCardBody({
           )}
           {rule.connection_ids.length > 0 && (
             <span
-              className="text-[10px] px-1 py-0.5 rounded font-medium w-fit leading-none
+              className="text-2xs px-1 py-0.5 rounded font-medium w-fit leading-none
                 bg-amber-500/15 text-amber-400"
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
             >

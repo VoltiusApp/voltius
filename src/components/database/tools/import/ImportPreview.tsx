@@ -44,7 +44,7 @@ export function ImportPreview({ engine, preview, mapping, targets }: {
             {shown.map(({ source, column }) => (
               <th key={column.name} scope="col" className={`${CELL} text-left font-normal whitespace-nowrap`} title={preview.columns[source]}>
                 <span className="block text-xs font-semibold text-(--t-text-primary)">{column.name}</span>
-                <span className="block text-[0.6875rem] font-mono text-(--t-text-dim)">{column.type_name}</span>
+                <span className="block text-2xs font-mono text-(--t-text-dim)">{column.type_name}</span>
               </th>
             ))}
           </tr>

@@ -93,7 +93,7 @@ export default function TagSelector({ value, onChange, vaultId }: Props) {
             </span>
             <span className="text-(--t-text-dim)">{t("common.action.create")}</span>
             <span
-              className="px-1.5 py-0.5 rounded-sm text-[11px] font-medium border"
+              className="px-1.5 py-0.5 rounded-sm text-2xs font-medium border"
               style={getTagColorStyle(input.trim())}
             >
               {input.trim()}

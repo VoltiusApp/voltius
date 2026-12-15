@@ -180,11 +180,11 @@ export function SnippetVariableModal({
       <div className="flex flex-col gap-3" ref={firstInputRef}>
         {userVars.map((v) => (
           <div key={v.name} className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium" style={{ color: "var(--t-text-muted)" }}>
+            <label className="text-2xs font-medium" style={{ color: "var(--t-text-muted)" }}>
               {v.label ?? v.name}
               {v.type === "password" && (
                 <span
-                  className="ml-1.5 text-[10px] px-1 py-0.5 rounded-sm"
+                  className="ml-1.5 text-2xs px-1 py-0.5 rounded-sm"
                   style={{ background: "var(--t-bg-input)", color: "var(--t-text-muted)" }}
                 >
                   {t("terminal.snippetVariableModal.masked")}
@@ -201,14 +201,14 @@ export function SnippetVariableModal({
       </div>
 
       <div
-        className="px-3 py-2 rounded-sm border text-[11px] font-mono break-all leading-relaxed"
+        className="px-3 py-2 rounded-sm border text-2xs font-mono break-all leading-relaxed"
         style={{
           background: "var(--t-bg-input)",
           borderColor: "var(--t-border)",
           color: "var(--t-text-secondary)",
         }}
       >
-        <span className="text-[10px] font-sans block mb-1" style={{ color: "var(--t-text-muted)" }}>
+        <span className="text-2xs font-sans block mb-1" style={{ color: "var(--t-text-muted)" }}>
           {t("terminal.snippetVariableModal.preview")}
         </span>
         {preview}

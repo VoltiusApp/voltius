@@ -181,7 +181,7 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
   const sectionHeader = (label: string, divider: boolean) => (
     <>
       {divider && <div className="border-t border-t-(--t-border) my-1" />}
-      <p className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-widest text-(--t-text-dim)">{label}</p>
+      <p className="px-3 pt-1 pb-1 text-2xs font-semibold text-(--t-text-secondary)">{label}</p>
     </>
   );
 

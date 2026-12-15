@@ -100,7 +100,7 @@ export function ColumnsSelect({ label, choices, value, onChange, lock }: {
       >
         <span className="flex flex-1 min-w-0 items-center gap-1 overflow-hidden">
           {value.length ? value.map((v) => (
-            <span key={v} className="shrink-0 px-1.5 py-px rounded-md font-mono text-[0.6875rem] bg-(--t-bg-input) text-(--t-text-primary)">{name(v)}</span>
+            <span key={v} className="shrink-0 px-1.5 py-px rounded-md font-mono text-2xs bg-(--t-bg-input) text-(--t-text-primary)">{name(v)}</span>
           )) : <span className="truncate text-(--t-text-dim)">{t("database.design.pickColumns")}</span>}
         </span>
         <Icon icon="lucide:chevron-down" width={12} className="shrink-0 text-(--t-text-dim)" />

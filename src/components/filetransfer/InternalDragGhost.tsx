@@ -52,7 +52,7 @@ export function InternalDragGhost() {
             color: "#fff",
             borderRadius: 9999,
             padding: "0 6px",
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             lineHeight: "18px",
           }}

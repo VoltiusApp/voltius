@@ -17,8 +17,8 @@ function Row({ icon, label, value }: { icon: string; label: string; value: strin
   return (
     <div className="flex items-start gap-2 py-1.5">
       <Icon icon={icon} width={13} className="text-(--t-text-dim) mt-0.5 shrink-0" />
-      <span className="text-[11px] text-(--t-text-muted) w-16 shrink-0">{label}</span>
-      <span className="text-[11px] text-(--t-text-primary) leading-snug wrap-break-word min-w-0">{value}</span>
+      <span className="text-2xs text-(--t-text-muted) w-16 shrink-0">{label}</span>
+      <span className="text-2xs text-(--t-text-primary) leading-snug wrap-break-word min-w-0">{value}</span>
     </div>
   );
 }
@@ -65,7 +65,7 @@ export function SystemInfoSection({
       >
         <div className="flex items-center gap-2">
           <Icon icon="lucide:cpu" width={13} className="text-(--t-text-muted)" />
-          <span className="text-[11px] font-medium text-(--t-text-muted) uppercase tracking-wide">
+          <span className="text-2xs font-medium text-(--t-text-muted)">
             {t("systemInfo")}
           </span>
         </div>
@@ -79,7 +79,7 @@ export function SystemInfoSection({
       {expanded && (
         <div className="px-4 pb-3">
           {!info ? (
-            <p className="text-[11px] text-(--t-text-dim) py-1">{t("loading")}</p>
+            <p className="text-2xs text-(--t-text-dim) py-1">{t("loading")}</p>
           ) : (
             <>
               {info.cpu_brand && (

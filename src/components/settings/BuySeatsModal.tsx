@@ -90,13 +90,13 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          <label className="block text-xs font-semibold mb-2" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.additionalSeats")}
           </label>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setAdditionalSeats((n) => Math.max(1, n - 1))}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-semibold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
               −
@@ -106,7 +106,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             </span>
             <button
               onClick={() => setAdditionalSeats((n) => n + 1)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-semibold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
               +
@@ -126,7 +126,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
               {t("settings.account.buySeats.totalPerMonth", { amount: monthlyCost })}
             </span>
           </div>
-          <p className="text-[11px]" style={{ color: "var(--t-text-dim)" }}>
+          <p className="text-2xs" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.proratedNote")}
           </p>
         </div>

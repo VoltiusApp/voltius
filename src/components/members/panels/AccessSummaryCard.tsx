@@ -48,12 +48,12 @@ export function AccessSummaryCard({ teamId, member }: { teamId: string; member: 
             {t("members.viewAs.summary.title", { name: memberLabel(member) })}
           </span>
           {counts && (
-            <span className="block text-[11px] text-(--t-text-dim)">{t("members.viewAs.summary.counts", { ...counts })}</span>
+            <span className="block text-2xs text-(--t-text-dim)">{t("members.viewAs.summary.counts", { ...counts })}</span>
           )}
         </span>
         <Icon icon="lucide:chevron-right" width={13} className="shrink-0 text-(--t-text-dim)" />
       </button>
-      {entry.reasonText && <p className="text-[11px] px-1 text-(--t-text-dim)">{entry.reasonText}</p>}
+      {entry.reasonText && <p className="text-2xs px-1 text-(--t-text-dim)">{entry.reasonText}</p>}
       {entry.reason === "needsBusiness" && <UpgradeAction teamId={teamId} look="link" className={touchHeight()} />}
     </div>
   );

@@ -40,7 +40,7 @@ function Flags({ flags }: { flags: string[] }) {
   return (
     <span className="flex flex-wrap items-center gap-1 min-w-0">
       {flags.map((f) => (
-        <span key={f} className="px-1.5 py-px rounded-md text-[0.6875rem] font-semibold whitespace-nowrap bg-(--t-bg-input) text-(--t-text-secondary)">{f}</span>
+        <span key={f} className="px-1.5 py-px rounded-md text-2xs font-semibold whitespace-nowrap bg-(--t-bg-input) text-(--t-text-secondary)">{f}</span>
       ))}
     </span>
   );

@@ -257,7 +257,7 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
                 placeholder={t("members.invite.namePlaceholder")}
                 onChange={(e) => setMemberName(e.target.value)}
               />
-              <p className="text-[11px] mt-1.5" style={{ color: "var(--t-text-secondary)" }}>{t("members.invite.nameHint")}</p>
+              <p className="text-2xs mt-1.5" style={{ color: "var(--t-text-secondary)" }}>{t("members.invite.nameHint")}</p>
             </FormSection>
           )}
 

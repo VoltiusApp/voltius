@@ -4,7 +4,7 @@ import { tint } from "./selectableChip";
 
 export function TintBadge({ color, className = "font-medium", children }: { color: string; className?: string; children: ReactNode }) {
   return (
-    <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded-md ${className}`} style={{ color, background: tint(color, 14) }}>
+    <span className={`shrink-0 text-2xs px-1.5 py-0.5 rounded-md ${className}`} style={{ color, background: tint(color, 14) }}>
       {children}
     </span>
   );
@@ -12,7 +12,7 @@ export function TintBadge({ color, className = "font-medium", children }: { colo
 
 /** The plan a feature needs, e.g. "PRO". */
 export function PlanBadge({ children }: { children: ReactNode }) {
-  return <TintBadge color="var(--t-accent)" className="font-semibold uppercase">{children}</TintBadge>;
+  return <TintBadge color="var(--t-accent)" className="font-semibold">{children}</TintBadge>;
 }
 
 export function ProBadge() {

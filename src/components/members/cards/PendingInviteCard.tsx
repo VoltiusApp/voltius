@@ -85,7 +85,7 @@ export function PendingInviteCard({
       </p>
 
       <span
-        className="text-[10px] px-2 py-0.5 rounded-full shrink-0"
+        className="text-2xs px-2 py-0.5 rounded-full shrink-0"
         style={{
           color: isExpired ? "var(--t-status-error)" : "var(--t-text-dim)",
           background: isExpired ? "rgba(239,68,68,0.1)" : "var(--t-bg-elevated)",
@@ -96,7 +96,7 @@ export function PendingInviteCard({
       {invitedRoles.length > 0
         ? <div className="flex flex-wrap justify-end gap-1">{invitedRoles.map((r) => <RoleChip key={r.id} role={r} />)}</div>
         : (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0" style={{ color: chipColor, background: chipBg }}>
+          <span className="text-2xs font-medium px-2 py-0.5 rounded-full shrink-0" style={{ color: chipColor, background: chipBg }}>
             {roleLabel(t, inv.role)}
           </span>
         )}

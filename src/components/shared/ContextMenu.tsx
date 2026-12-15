@@ -344,5 +344,5 @@ export function useContextMenu() {
 }
 
 export function MenuShortcut({ children }: { children: React.ReactNode }) {
-  return <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">{children}</span>;
+  return <span className="text-2xs px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">{children}</span>;
 }

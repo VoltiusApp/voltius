@@ -39,7 +39,7 @@ export function ParticipantsRatioNotice({
       </span>
       {atCap && onUpgrade && (
         <button
-          className="text-[10px] underline ml-auto"
+          className="text-2xs underline ml-auto"
           style={{ background: "none", border: "none", cursor: "pointer", color: "#f59e0b" }}
           onClick={onUpgrade}
         >

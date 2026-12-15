@@ -124,7 +124,7 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
                         }}
                         className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-(--t-bg-card) min-w-0"
                       >
-                        <span className="shrink-0 w-12 text-[11px] font-mono text-(--t-text-dim) tabular-nums">
+                        <span className="shrink-0 w-12 text-2xs font-mono text-(--t-text-dim) tabular-nums">
                           {e.pid}
                         </span>
                         <span className="flex flex-col min-w-0 flex-1">
@@ -137,7 +137,7 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
                           >
                             {expanded ? e.command || e.name : e.name}
                           </span>
-                          <span className="text-[11px] text-(--t-text-dim) truncate">{e.user}</span>
+                          <span className="text-2xs text-(--t-text-dim) truncate">{e.user}</span>
                         </span>
                         <span
                           className="shrink-0 w-14 text-right text-xs font-mono tabular-nums"

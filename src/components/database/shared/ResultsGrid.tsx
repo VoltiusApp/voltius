@@ -21,7 +21,7 @@ const COMPACT_ROW_PX = 28;
 const COMPACT_PAD_PX = 3;
 const ICON_PX = 16;
 const GUTTER_PAD_PX = 8;
-const TYPE_CLASS = "font-mono text-[10px] normal-case";
+const TYPE_CLASS = "font-mono text-2xs normal-case";
 const GUTTER_CLASS = "min-w-0 truncate text-right text-xs tabular-nums text-(--t-text-muted)";
 
 function probeFont(className: string, style: CSSProperties = {}) {

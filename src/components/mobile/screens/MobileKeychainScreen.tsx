@@ -39,7 +39,7 @@ function TagChips({ tags }: { tags: string[] }) {
   return (
     <span className="flex items-center gap-1 flex-wrap">
       {tags.slice(0, 3).map((t) => (
-        <span key={t} className="px-1.5 py-0.5 rounded text-[10px] text-(--t-text-dim)" style={{ background: "var(--t-bg-card)" }}>{t}</span>
+        <span key={t} className="px-1.5 py-0.5 rounded text-2xs text-(--t-text-dim)" style={{ background: "var(--t-bg-card)" }}>{t}</span>
       ))}
     </span>
   );
@@ -129,7 +129,7 @@ export default function MobileKeychainScreen() {
                     <CertificateBadge certificate={k.certificate} />
                   </span>
                   <PreviewSubtitle type="key" id={k.id}>
-                    <span className="text-[11px] text-(--t-text-dim) truncate">{k.key_type ? `${k.key_type} · ` : ""}{t("mobile.keychainScreen.addedOn", { date: formatDate(k.created_at) })}</span>
+                    <span className="text-2xs text-(--t-text-dim) truncate">{k.key_type ? `${k.key_type} · ` : ""}{t("mobile.keychainScreen.addedOn", { date: formatDate(k.created_at) })}</span>
                   </PreviewSubtitle>
                   <TagChips tags={k.tags} />
                 </span>
@@ -152,7 +152,7 @@ export default function MobileKeychainScreen() {
                 <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                   <span className="text-sm font-medium text-(--t-text-primary) truncate">{name}</span>
                   <PreviewSubtitle type="identity" id={i.id}>
-                    {i.name && <span className="text-[11px] text-(--t-text-dim) truncate">{i.username}</span>}
+                    {i.name && <span className="text-2xs text-(--t-text-dim) truncate">{i.username}</span>}
                   </PreviewSubtitle>
                   <TagChips tags={i.tags} />
                 </span>

@@ -77,7 +77,7 @@ export function RoleNamePill({ name }: { name: string }) {
   const { t } = useTranslation();
   const { color, bg } = roleChipColors(name);
   return (
-    <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full" style={{ color, background: bg }}>
+    <span className="shrink-0 text-2xs px-2 py-0.5 rounded-full" style={{ color, background: bg }}>
       {roleLabel(t, name)}
     </span>
   );
@@ -102,7 +102,7 @@ export function RolePermissionTooltip({ role, color }: { role: TeamRole; color: 
 
   return (
     <div
-      className="absolute bottom-full left-0 mb-1.5 z-50 rounded-lg p-2 text-[10px] min-w-[140px] max-w-[200px] pointer-events-none"
+      className="absolute bottom-full left-0 mb-1.5 z-50 rounded-lg p-2 text-2xs min-w-[140px] max-w-[200px] pointer-events-none"
       style={{
         background: "var(--t-bg-card)",
         boxShadow: "var(--t-ring), var(--t-elev-2)",
@@ -134,11 +134,11 @@ export function RoleBlurb({ name }: { name: string }) {
   const { t } = useTranslation();
   const text = t(`members.roleBlurb.${name}`, { defaultValue: "" });
   if (!text) return null;
-  return <p className="text-[11px]" style={{ color: "var(--t-text-secondary)" }}>{text}</p>;
+  return <p className="text-2xs" style={{ color: "var(--t-text-secondary)" }}>{text}</p>;
 }
 
 const VARIANT_CLASS = {
-  pill: "text-[10px] px-2 py-0.5 rounded-full font-medium transition-all",
+  pill: "text-2xs px-2 py-0.5 rounded-full font-medium transition-all",
   chip: "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
   "chip-sm": "flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all",
 } as const;

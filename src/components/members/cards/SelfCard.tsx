@@ -8,7 +8,7 @@ export function OwnerChip() {
   const { t } = useTranslation();
   return (
     <span
-      className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+      className="text-2xs font-medium px-2 py-0.5 rounded-full"
       style={{ color: "#a78bfa", background: "rgba(167,139,250,0.12)" }}
     >
       {t("members.ownerRoleLabel")}

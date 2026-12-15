@@ -178,16 +178,16 @@ function SnippetCardBody({
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 {/* Name + favorite (pin position) + tags */}
                 <div className="flex items-center gap-2 min-w-0">
-                  <p className="text-sm font-bold truncate text-(--t-text-bright) flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate text-(--t-text-bright) flex-1 min-w-0">
                     {rename.editor ?? snippet.name}
                   </p>
                   {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinLabel} onClick={handlePinClick} />}
                   <PreviewHint type="snippet" id={snippet.id} layout="grid" />
                   {snippet.tags.slice(0, 2).map((tag) => (
-                    <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-[10px]" />
+                    <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-2xs" />
                   ))}
                   {snippet.tags.length > 2 && (
-                    <span className="text-[10px] text-(--t-text-dim) shrink-0">+{snippet.tags.length - 2}</span>
+                    <span className="text-2xs text-(--t-text-dim) shrink-0">+{snippet.tags.length - 2}</span>
                   )}
                 </div>
                 {/* Description */}
@@ -210,7 +210,7 @@ function SnippetCardBody({
                 <span className="w-2 h-2 rounded-full bg-[#27c93f]" />
               </div>
               <p
-                className="px-2.5 pb-2.5 text-[11px] leading-relaxed break-all"
+                className="px-2.5 pb-2.5 text-2xs leading-relaxed break-all"
                 style={{
                   fontFamily: "var(--t-terminal-font-family)",
                   color: snippetSearchText(snippet) ? "var(--t-terminal-foreground)" : "var(--t-text-dim)",

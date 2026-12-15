@@ -43,7 +43,7 @@ export function EntryCard({ entry, layout, onOpen }: {
         <div className="flex items-start gap-2 min-w-0">
           <AvatarTile icon={icon} iconSize={14} className="w-7 h-7 rounded-lg" />
           <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-            <p className="text-sm font-bold truncate text-(--t-text-bright)">{entry.name}</p>
+            <p className="text-sm font-semibold truncate text-(--t-text-bright)">{entry.name}</p>
             {meta && <p className="text-xs text-(--t-text-muted) truncate">{meta}</p>}
           </div>
         </div>
@@ -55,7 +55,7 @@ export function EntryCard({ entry, layout, onOpen }: {
             {entry.tags.slice(0, 3).map(tag => (
               <span
                 key={tag}
-                className="text-[10px] px-1.5 py-0.5 rounded text-(--t-text-dim)"
+                className="text-2xs px-1.5 py-0.5 rounded text-(--t-text-dim)"
                 style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)" }}
               >
                 {tag}

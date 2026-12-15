@@ -546,7 +546,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                         display: "flex",
                         gap: 8,
                         color: "var(--t-text-dim)",
-                        fontSize: 10,
+                        fontSize: 12,
                         fontVariantNumeric: "tabular-nums",
                         whiteSpace: "nowrap",
                       }}
@@ -619,19 +619,19 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                           }}
                         />
                         {copiedDistro ? (
-                          <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>{t("terminal.statusBar.copiedBang")}</span>
+                          <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>{t("terminal.statusBar.copiedBang")}</span>
                         ) : (
                           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                            <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>
+                            <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>
                               {systemInfo?.pretty_name || getDistroLabel(connection!.distro!)}
                             </span>
                             {systemInfo?.kernel && (
-                              <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>
+                              <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>
                                 {systemInfo.kernel} · {systemInfo.arch}
                               </span>
                             )}
                             {!systemInfo && (
-                              <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{t("terminal.statusBar.loadingEllipsis")}</span>
+                              <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{t("terminal.statusBar.loadingEllipsis")}</span>
                             )}
                           </div>
                         )}
@@ -698,24 +698,24 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 >
                   <Icon icon={systemIcon} width={22} style={{ color: localSystemColor(localOsName), flexShrink: 0 }} />
                   {copiedDistro ? (
-                    <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>{t("terminal.statusBar.copiedBang")}</span>
+                    <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>{t("terminal.statusBar.copiedBang")}</span>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>
+                      <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>
                         {localSystemLabel(localSystemInfo, t)}
                       </span>
                       {localSystemInfo?.kernel_version && (
-                        <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>
+                        <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>
                           {localSystemInfo.kernel_version} · {localSystemInfo.arch}
                         </span>
                       )}
                       {localSystemInfo?.host_name && (
-                        <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>
+                        <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>
                           {localSystemInfo.host_name}
                         </span>
                       )}
                       {!localSystemInfo && (
-                        <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{t("terminal.statusBar.loadingEllipsis")}</span>
+                        <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{t("terminal.statusBar.loadingEllipsis")}</span>
                       )}
                     </div>
                   )}

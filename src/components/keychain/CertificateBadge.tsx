@@ -18,7 +18,7 @@ export function CertificateBadge({ certificate }: { certificate?: string }) {
   return (
     <span
       data-certificate-badge={problem ? "problem" : "ok"}
-      className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] leading-none whitespace-nowrap border ${
+      className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs leading-none whitespace-nowrap border ${
         problem ? "text-(--t-status-error) border-(--t-status-error)/40" : "text-(--t-text-dim) border-(--t-border)"
       }`}
     >

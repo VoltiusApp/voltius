@@ -62,7 +62,7 @@ export function ThemeGetButton({ busy, disabledReason, onClick }: {
 export function MarketplaceSourceBadge({ sourceName }: { sourceName: string | null }) {
   const { t } = useTranslation();
   if (sourceName === null) return null;
-  return <span className="text-[11px] truncate text-(--t-text-dim)">{t("settings.appearance.marketplace.fromSource", { source: sourceName })}</span>;
+  return <span className="text-2xs truncate text-(--t-text-dim)">{t("settings.appearance.marketplace.fromSource", { source: sourceName })}</span>;
 }
 
 export function MarketplaceThemeStatus({ loading, unreachableCount }: { loading: boolean; unreachableCount: number }) {

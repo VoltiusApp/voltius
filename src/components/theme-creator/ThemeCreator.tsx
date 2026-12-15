@@ -177,7 +177,7 @@ function FontPicker({
       />
 
       {missing && (
-        <p className="text-[10px] mt-1 text-(--t-status-warning)">
+        <p className="text-2xs mt-1 text-(--t-status-warning)">
           {t("themeCreator.font.notInstalled", { family: selected })}
         </p>
       )}
@@ -255,7 +255,7 @@ function FontPicker({
                 if (e.key === "Escape") { setCustom(false); }
               }}
             />
-            <p className="text-[10px] text-(--t-text-dim) mt-1">{t("themeCreator.font.customHint")}</p>
+            <p className="text-2xs text-(--t-text-dim) mt-1">{t("themeCreator.font.customHint")}</p>
           </div>
         )}
       </PickerSurface>
@@ -412,7 +412,7 @@ function ColorEditor({
     <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-5">
       {/* General */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.general")}</p>
+        <p className="text-xs font-semibold text-(--t-text-secondary)">{t("themeCreator.editor.general")}</p>
         <label className="block">
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.name")}</span>
           <input
@@ -425,7 +425,7 @@ function ColorEditor({
 
       {/* App Font */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.appFont")}</p>
+        <p className="text-xs font-semibold text-(--t-text-secondary)">{t("themeCreator.editor.appFont")}</p>
         <div>
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.family")}</span>
           <FontPicker
@@ -447,7 +447,7 @@ function ColorEditor({
 
       {uiGroups.map((group) => (
         <div key={group.label} className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{group.label}</p>
+          <p className="text-xs font-semibold text-(--t-text-secondary)">{group.label}</p>
           {group.fields.map((field) => {
             const varName = fieldToVar(field);
             return (
@@ -474,7 +474,7 @@ function ColorEditor({
 
       {/* Terminal Font */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.terminalFont")}</p>
+        <p className="text-xs font-semibold text-(--t-text-secondary)">{t("themeCreator.editor.terminalFont")}</p>
         <div>
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.family")}</span>
           <FontPicker
@@ -514,7 +514,7 @@ function ColorEditor({
 
       {terminalGroups.map((group) => (
         <div key={group.label} className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{group.label}</p>
+          <p className="text-xs font-semibold text-(--t-text-secondary)">{group.label}</p>
           {group.fields.map((field) => {
             const value = draft.terminal[field];
             const hex = value?.startsWith("#") && value.length >= 7 ? value.slice(0, 7) : undefined;

@@ -416,30 +416,30 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
             }}
           />
           {copiedDistro ? (
-            <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>{t("panes.header.copied")}</span>
+            <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>{t("panes.header.copied")}</span>
           ) : session.type === "local" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>
+              <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>
                 {localSystemLabel(localSystemInfo, t)}
               </span>
               {localSystemInfo?.kernel_version ? (
-                <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{localSystemInfo.kernel_version} · {localSystemInfo.arch}</span>
+                <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{localSystemInfo.kernel_version} · {localSystemInfo.arch}</span>
               ) : !localSystemInfo ? (
-                <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{t("panes.header.loading")}</span>
+                <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{t("panes.header.loading")}</span>
               ) : null}
               {localSystemInfo?.host_name && (
-                <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{localSystemInfo.host_name}</span>
+                <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{localSystemInfo.host_name}</span>
               )}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ color: "var(--t-text-primary)", fontSize: 11 }}>
+              <span style={{ color: "var(--t-text-primary)", fontSize: 12 }}>
                 {systemInfo?.pretty_name || getDistroLabel(connection!.distro!)}
               </span>
               {systemInfo?.kernel ? (
-                <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{systemInfo.kernel} · {systemInfo.arch}</span>
+                <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{systemInfo.kernel} · {systemInfo.arch}</span>
               ) : !systemInfo ? (
-                <span style={{ color: "var(--t-text-dim)", fontSize: 10 }}>{t("panes.header.loading")}</span>
+                <span style={{ color: "var(--t-text-dim)", fontSize: 12 }}>{t("panes.header.loading")}</span>
               ) : null}
             </div>
           )}
@@ -460,7 +460,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
               strokeLinecap="round"
             />
           </svg>
-          <div style={{ marginTop: 4, display: "flex", gap: 8, color: "var(--t-text-dim)", fontSize: 10, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+          <div style={{ marginTop: 4, display: "flex", gap: 8, color: "var(--t-text-dim)", fontSize: 12, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
             <span>{t("panes.header.sparkline.min", { ms: spMin })}</span>
             <span>{t("panes.header.sparkline.avg", { ms: spAvg })}</span>
             <span>{t("panes.header.sparkline.max", { ms: spMax })}</span>

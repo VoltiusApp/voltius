@@ -120,7 +120,7 @@ export function NullToggle({ pressed, nullable, onToggle, className }: {
       aria-pressed={pressed}
       aria-disabled={!nullable || undefined}
       {...reasonTitle(!nullable && t("database.workspace.edit.notNullable"), t("database.workspace.edit.nullTip"))}
-      className={`shrink-0 rounded font-semibold tracking-wider aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${className}`}
+      className={`shrink-0 rounded font-semibold aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${className}`}
       style={pressed
         ? { background: tint(20), color: "var(--t-accent)" }
         : { background: "var(--t-bg-input)", color: "var(--t-text-dim)" }}
@@ -176,7 +176,7 @@ function CellEditor({ value, nullable, onFinish }: { value: DbValue; nullable: b
         onBlur={() => finish(true)}
         {...formIdentifierProps}
       />
-      <NullToggle pressed={draft.isNull} nullable={nullable} onToggle={draft.toggleNull} className="h-6 px-1.5 text-[10px]" />
+      <NullToggle pressed={draft.isNull} nullable={nullable} onToggle={draft.toggleNull} className="h-6 px-1.5 text-2xs" />
     </div>
   );
 }

@@ -341,7 +341,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         <div className="flex items-center gap-2.5 min-w-0">
           <ConnectionAvatar connection={connection} size={32} />
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-bold truncate text-(--t-text-bright)">{connectionDisplayName(connection)}</span>
+            <span className="text-sm font-semibold truncate text-(--t-text-bright)">{connectionDisplayName(connection)}</span>
             <span className="text-xs truncate text-(--t-text-dim)">{databaseSubtitle(connection)}</span>
           </div>
           <div className="ml-auto shrink-0 flex items-center">
@@ -356,7 +356,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         </div>
         {(settings?.environment || settings?.read_only) && (
           <div className="flex items-center gap-1.5">
-            {settings?.environment && <EnvironmentPill environment={settings.environment} className="px-1.5 py-0.5 rounded-md text-[0.6875rem] font-semibold" />}
+            {settings?.environment && <EnvironmentPill environment={settings.environment} className="px-1.5 py-0.5 rounded-md text-2xs font-semibold" />}
             {settings?.read_only && <ReadOnlyBadge icon="lucide:lock" tip={t("database.form.readOnlyHint")} />}
           </div>
         )}

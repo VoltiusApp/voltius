@@ -181,7 +181,7 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
       <Icon icon={icon} width={13} className="shrink-0" />
       <span className="shrink-0 whitespace-nowrap">{label}{locked && <LockMark />}</span>
       {count > 0 && (
-        <span className="shrink-0 ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-[10px] font-bold leading-none">
+        <span className="shrink-0 ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-2xs font-semibold leading-none">
           {count}
         </span>
       )}
@@ -229,7 +229,7 @@ export function hostCommandFieldsSet(f: HostCommandFieldsState): boolean {
 }
 
 export function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`${className} text-[10px] font-semibold uppercase tracking-wide text-(--t-text-dim)`.trim()}>{children}</p>;
+  return <p className={`${className} text-2xs font-semibold uppercase tracking-wide text-(--t-text-dim)`.trim()}>{children}</p>;
 }
 
 export { FormHint };

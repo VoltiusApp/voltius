@@ -233,7 +233,7 @@ function EntryBlock({ entry, installed }: { entry: ChangelogEntry; installed: st
         <h3 className="text-sm font-semibold text-(--t-text-primary)">v{entry.version}</h3>
         {isNew && (
           <span
-            className="px-1.5 py-0.5 rounded text-[0.65rem] font-bold uppercase tracking-wide"
+            className="px-1.5 py-0.5 rounded text-2xs font-semibold uppercase tracking-wide"
             style={{
               color: "var(--t-accent)",
               background: "color-mix(in srgb, var(--t-accent) 15%, transparent)",
@@ -248,7 +248,7 @@ function EntryBlock({ entry, installed }: { entry: ChangelogEntry; installed: st
         <div key={g.label} className="space-y-1.5">
           <span
             lang="en"
-            className="inline-block px-1.5 py-0.5 rounded text-[0.65rem] font-bold uppercase tracking-wide"
+            className="inline-block px-1.5 py-0.5 rounded text-2xs font-semibold uppercase tracking-wide"
             style={groupChipStyle(g.label)}
           >
             {g.label}

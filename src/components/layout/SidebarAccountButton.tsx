@@ -270,7 +270,7 @@ export function SidebarAccountButton() {
               <>
                 <div className="h-px bg-(--t-bg-input) -mx-1.5 my-0.5" />
                 <div className="px-3 pt-2 pb-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: "var(--t-text-dim)" }}>
+                  <span className="text-2xs font-semibold" style={{ color: "var(--t-text-dim)" }}>
                     {t("layout.sidebarAccount.switchAccount")}
                   </span>
                 </div>

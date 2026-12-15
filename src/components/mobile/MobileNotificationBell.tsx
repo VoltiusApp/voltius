@@ -36,7 +36,7 @@ export function MobileNotificationBell() {
           style={{
             // M3 large badge: 16 dp tall, anchored on the icon's top-right corner.
             top: 8, left: 26, minWidth: 16, height: 16, padding: "0 4px",
-            fontSize: 11, background: "var(--t-status-error)",
+            fontSize: 12, background: "var(--t-status-error)",
           }}
         >
           {badgeLabel(unread)}

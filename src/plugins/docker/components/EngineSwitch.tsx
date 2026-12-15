@@ -21,7 +21,7 @@ export function EngineSwitch({ available, selected, onSelect, className = "" }: 
             aria-checked={selected === engine}
             data-docker-engine-option={engine}
             onClick={() => selected !== engine && onSelect(engine)}
-            className={`px-1.5 py-0.5 text-[10px] font-medium transition-colors ${selected === engine ? SELECTED_TONE : "text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
+            className={`px-1.5 py-0.5 text-2xs font-medium transition-colors ${selected === engine ? SELECTED_TONE : "text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
           >
             {ENGINE_NAMES[engine]}
           </button>
@@ -31,7 +31,7 @@ export function EngineSwitch({ available, selected, onSelect, className = "" }: 
   }
   if (!selected) return null;
   return (
-    <span data-docker-engine={selected} title={t("engine")} className={`px-1 text-[10px] text-(--t-text-muted) ${className}`}>
+    <span data-docker-engine={selected} title={t("engine")} className={`px-1 text-2xs text-(--t-text-muted) ${className}`}>
       {ENGINE_NAMES[selected]}
     </span>
   );

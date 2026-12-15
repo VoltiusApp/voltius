@@ -74,7 +74,7 @@ export default function MobileExtraKeysRow({ keyboardOpen, target }: { keyboardO
       <span className="mt-2.5 flex">{k.icon ? <Icon icon={k.icon} width={16} /> : k.label}</span>
       {k.altLabel && (
         <sup data-mobile-key-alt-label aria-hidden
-          className="absolute top-[3px] right-1 text-[9px] leading-none font-medium pointer-events-none"
+          className="absolute top-[3px] right-1 text-2xs leading-none font-medium pointer-events-none"
           style={{ color: altArmed?.key === k ? "var(--t-accent)" : "var(--t-text-secondary)" }}>
           {k.altLabel}
         </sup>

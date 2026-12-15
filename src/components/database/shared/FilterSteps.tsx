@@ -18,7 +18,7 @@ const SIZE: Record<FilterStepsLayout, {
     text: "text-xs",
     input: "h-8 px-2.5 text-xs",
     row: "px-2 py-1.5 text-xs",
-    chip: "px-2 py-1 text-[11px] rounded-lg",
+    chip: "px-2 py-1 text-2xs rounded-lg",
     group: "gap-1",
     back: "w-6 h-6 -ml-0.5",
     pair: "flex items-center gap-2",
@@ -129,7 +129,7 @@ function ColumnStep({ columns, layout, onPick, onCancel }: {
             onClick={() => onPick(c)}
           >
             <span className="flex-1 min-w-0 truncate text-(--t-text-primary)">{c.name}</span>
-            <span className="shrink-0 font-mono text-[10px] text-(--t-text-dim)">{c.type_name}</span>
+            <span className="shrink-0 font-mono text-2xs text-(--t-text-dim)">{c.type_name}</span>
           </button>
         ))}
         {matches.length === 0 && <p className={`text-(--t-text-dim) ${size.row}`}>{t("database.filter.noColumns")}</p>}
@@ -217,7 +217,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
         <span className="truncate font-semibold text-(--t-text-primary)">
           {target.search ? t("database.filter.anyColumnName") : target.column.name}
         </span>
-        {!target.search && <span className="shrink-0 font-mono text-[10px] text-(--t-text-dim)">{type}</span>}
+        {!target.search && <span className="shrink-0 font-mono text-2xs text-(--t-text-dim)">{type}</span>}
       </div>
       {ops.length > 0 && (
         <div role="group" aria-label={t("database.filter.operator")} className={`flex flex-wrap ${size.group}`}>
@@ -257,7 +257,7 @@ function ValuesStep({ engine, target, op, texts, layout, onOp, onTexts, onBack, 
       ) : shape === 1 ? (
         <div className="flex">{input(0, target.search ? t("database.filter.searchText") : value)}</div>
       ) : null}
-      {problem && <p role="alert" className="text-[11px] text-(--t-status-error)">{t(problem)}</p>}
+      {problem && <p role="alert" className="text-2xs text-(--t-status-error)">{t(problem)}</p>}
       <StepFooter layout={layout} ready={ready} onApply={apply} onCancel={onCancel} />
     </div>
   );

@@ -51,7 +51,7 @@ export function ProxmoxPanel() {
             <Icon icon="devicon:proxmox-plain" width={26} />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-bold text-(--t-text-primary)">{t("notDetectedTitle")}</span>
+            <span className="text-sm font-semibold text-(--t-text-primary)">{t("notDetectedTitle")}</span>
             <span className="text-xs leading-relaxed text-(--t-text-dim)">
               {t("notDetectedSub")}
             </span>
@@ -93,7 +93,7 @@ export function ProxmoxPanel() {
 
       {/* Error state */}
       {state.error && state.view === "containers" && (
-        <div className="px-3 py-2 text-[10px] text-(--t-text-muted)">
+        <div className="px-3 py-2 text-2xs text-(--t-text-muted)">
           <p className="break-all">{state.error}</p>
         </div>
       )}

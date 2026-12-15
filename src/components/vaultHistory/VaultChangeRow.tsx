@@ -40,7 +40,7 @@ export function ChangeRowFrame({ change, detail, badge, note, actions, children 
             <span className="text-sm text-(--t-text-primary) truncate">{change.name}</span>
             {badge}
           </div>
-          <p className="text-[11px] text-(--t-text-dim) truncate">{detail}</p>
+          <p className="text-2xs text-(--t-text-dim) truncate">{detail}</p>
           {note}
         </div>
         {actions}
@@ -73,7 +73,7 @@ export function VaultChangeRow({ change, detail, expanded, busy, onToggleCompare
             </DialogButton>
           )}
           {change.kind === "added" ? (
-            <span className="text-[11px] text-(--t-text-dim)">{t("shared.vaultHistory.createdSince")}</span>
+            <span className="text-2xs text-(--t-text-dim)">{t("shared.vaultHistory.createdSince")}</span>
           ) : (
             <DialogButton tone="secondary" compact disabled={busy} onClick={onRestore}>
               <Icon icon="lucide:undo-2" width={12} className="inline mr-1 -mt-0.5" />

@@ -222,17 +222,17 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
                 <span className="flex flex-col min-w-0 flex-1">
                   <span className="text-xs text-(--t-text-primary) truncate">{tr.label}</span>
                   {failed ? (
-                    <span data-sftp-transfer-error className="text-[10px] mt-0.5 break-all" style={{ color: "var(--t-status-error)" }}>{tr.error ?? t("mobile.sftp.transferFailed")}</span>
+                    <span data-sftp-transfer-error className="text-2xs mt-0.5 break-all" style={{ color: "var(--t-status-error)" }}>{tr.error ?? t("mobile.sftp.transferFailed")}</span>
                   ) : (
                     <>
                       <div className="h-1 rounded-full mt-1 overflow-hidden" style={{ background: "var(--t-bg-card)" }}>
                         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--t-accent)" }} />
                       </div>
-                      <span data-sftp-transfer-meta className="text-[10px] text-(--t-text-dim) tabular-nums truncate mt-0.5">{tr.queued ? t("fileTransfer.queue.queued") : formatTransferProgress(tr)}</span>
+                      <span data-sftp-transfer-meta className="text-2xs text-(--t-text-dim) tabular-nums truncate mt-0.5">{tr.queued ? t("fileTransfer.queue.queued") : formatTransferProgress(tr)}</span>
                     </>
                   )}
                 </span>
-                {!failed && !tr.queued && <span className="text-[11px] text-(--t-text-dim) tabular-nums shrink-0">{pct}%</span>}
+                {!failed && !tr.queued && <span className="text-2xs text-(--t-text-dim) tabular-nums shrink-0">{pct}%</span>}
                 {failed && canRetry(tr.id) && (
                   <button data-sftp-transfer-retry={tr.id} onClick={() => { setDismissed((d) => [...d, tr.id]); retryTransfer(tr.id); }}
                     className="vt-hit px-2 py-1 text-xs font-semibold shrink-0" style={{ color: "var(--t-accent)" }}>{t("common.action.retry")}</button>
