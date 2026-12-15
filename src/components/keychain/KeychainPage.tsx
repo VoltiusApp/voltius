@@ -33,6 +33,7 @@ import { useAllFolders } from "@/hooks/useAllFolders";
 import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { KeychainToolbar } from "./KeychainToolbar";
 import { KeySection, IdentitySection } from "./KeyCards";
 import { KeyForm } from "./KeyForm";
@@ -572,6 +573,9 @@ export default function KeychainPage() {
   const inFolderView = !!activeFolderId && !q;
   const showKeys = !inFolderView || filteredKeys.length > 0 || (showKeyForm && !editingKey);
   const showIdentities = !inFolderView || filteredIdentities.length > 0 || (showIdentityForm && !editingIdentity);
+  // Nothing at all: one centred state, like every other page, instead of two stacked section states.
+  const vaultIsEmpty = !q && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
+    && visibleFolders.length === 0 && !showKeyForm && !showIdentityForm;
 
   return (
     <>
@@ -653,13 +657,13 @@ export default function KeychainPage() {
 
         {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
-        <TeamVaultNotes className="mx-5 mt-3" />
+        <TeamVaultNotes className="mx-(--page-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-8"
           onClick={() => {
             if (!showPanel && !editingFolder) return;
             keyFormFlushRef.current?.();
@@ -673,7 +677,7 @@ export default function KeychainPage() {
             openBgMenu(e);
           }}
         >
-          <div ref={itemAreaRef} data-drag-surface="true" className="space-y-6">
+          <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col space-y-6">
 
             {/* ── Folder breadcrumb ── */}
             <FolderBreadcrumb
@@ -738,7 +742,7 @@ export default function KeychainPage() {
 
             {(pinnedKeys.length > 0 || pinnedIdentities.length > 0) && (
               <div className="mb-4" {...reorderListProps("pinned", t("shared.reorder.unpin"))}>
-                <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("keychain.page.pinned")}</p>
+                <p className="text-xs font-semibold mb-3 text-(--t-text-secondary)">{t("keychain.page.pinned")}</p>
                 {pinnedKeys.length > 0 && (
                   <KeySection
                     keys={pinnedKeys}
@@ -791,7 +795,19 @@ export default function KeychainPage() {
               ]} />
             )}
 
-            {showKeys && <div {...reorderListProps("keys")}><KeySection
+            {vaultIsEmpty && (
+              <EmptyState
+                icon="lucide:key-round"
+                title={t("keychain.page.emptyState.title")}
+                body={t("keychain.page.emptyState.body")}
+                action={[
+                  ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), icon: "lucide:key-round", onClick: () => openKeyForm(null) }] : []),
+                  ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), icon: "lucide:user-round", onClick: () => openIdentityForm(null) }] : []),
+                ]}
+              />
+            )}
+
+            {!vaultIsEmpty && showKeys && <div {...reorderListProps("keys")}><KeySection
               keys={filteredKeys}
               showDraft={showKeyForm && !editingKey}
               editingId={editingKey?.id ?? null}
@@ -811,7 +827,7 @@ export default function KeychainPage() {
               onCopyToVault={handleCopyToVault}
             /></div>}
 
-            {showIdentities && <div {...reorderListProps("identities")}><IdentitySection
+            {!vaultIsEmpty && showIdentities && <div {...reorderListProps("identities")}><IdentitySection
               identities={filteredIdentities}
               keys={keys}
               layoutMode={layoutMode}

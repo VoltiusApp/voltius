@@ -248,21 +248,22 @@ export default function VaultHeader() {
 
   return (
     <div
-      className="grid grid-cols-[1fr_auto_1fr] items-center shrink-0 px-5 gap-5"
+      className="grid grid-cols-[1fr_auto_1fr] items-center shrink-0 px-(--page-gutter) gap-4"
       style={{
-        height: "4.25rem",
+        height: "3.5rem",
         background: "transparent",
       }}
     >
       {/* Left zone: icon + vault info */}
-      <div className="flex items-center gap-4 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         <div
-          className="flex items-center justify-center shrink-0 rounded-xl text-base font-bold text-white"
+          className="flex items-center justify-center shrink-0 rounded-lg text-sm font-semibold"
           style={{
-            width: 40,
-            height: 40,
-            background: "linear-gradient(145deg, color-mix(in srgb, var(--t-accent) 78%, #ffffff 22%) 0%, var(--t-accent) 55%, color-mix(in srgb, var(--t-accent) 82%, #000000 18%) 100%)",
-            boxShadow: "var(--t-ring), 0 6px 14px -6px color-mix(in srgb, var(--t-accent) 55%, transparent), var(--t-highlight)",
+            width: 32,
+            height: 32,
+            background: "var(--t-accent)",
+            color: "var(--t-on-accent)",
+            boxShadow: "var(--t-ring)",
           }}
         >
           {initial}
@@ -313,8 +314,7 @@ export default function VaultHeader() {
         style={{
           background: "var(--t-bg-chrome-field)",
           color: "var(--t-text-secondary)",
-          border: "1px solid var(--t-chrome-field-border)",
-          boxShadow: "inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent)",
+          border: "1px solid var(--t-border)",
         }}
         onMouseEnter={(e) => {
           (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-chrome-field-hover)";

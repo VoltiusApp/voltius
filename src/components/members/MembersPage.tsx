@@ -398,9 +398,9 @@ const vaultTabs = selectedVaultIds.length > 1
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
           onClick={closeTransientPanel}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-8"
         >
-          <div ref={itemAreaRef} className="space-y-6">
+          <div ref={itemAreaRef} className="flex-1 flex flex-col space-y-6">
 
             {/* Role filter bar */}
             {teamRoles.length > 0 && (

@@ -49,11 +49,11 @@ export default function NavBar() {
 
   return (
     <div
-      className="flex items-center shrink-0 px-2.5 border-b gap-0.5"
+      className="flex items-center shrink-0 px-[calc(var(--page-gutter)-0.75rem)] border-b gap-1"
       style={{
-        height: "2.75rem",
+        height: "2.5rem",
         background: "transparent",
-        borderColor: "color-mix(in srgb, #ffffff 5%, transparent)",
+        borderColor: "var(--t-border)",
       }}
     >
       {NAV_ITEMS.map((item) => {
@@ -83,22 +83,14 @@ function NavTabButton({
   const { createRipple, rippleEls } = useRipple();
   return (
     <button
+      type="button"
       onClick={onClick}
       title={item.lockedReason}
+      aria-current={isActive ? "page" : undefined}
       onPointerDown={createRipple}
-      className="relative flex items-center gap-2 px-3.5 h-full text-sm font-medium shrink-0 transition-colors overflow-hidden"
-      style={{
-        color: isActive ? "var(--t-text-primary)" : "var(--t-text-dim)",
-        background: "transparent",
-      }}
-      onMouseEnter={(e) => {
-        if (!isActive)
-          (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)";
-      }}
-      onMouseLeave={(e) => {
-        if (!isActive)
-          (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-dim)";
-      }}
+      className={`relative flex items-center gap-2 px-3 h-full text-sm font-medium shrink-0 transition-colors overflow-hidden ${
+        isActive ? "text-(--t-text-bright)" : "text-(--t-text-secondary) hover:text-(--t-text-primary)"
+      }`}
     >
       {rippleEls}
       <Icon icon={item.icon} width={15} className="shrink-0" />
@@ -106,7 +98,7 @@ function NavTabButton({
       {item.lockedReason && <Icon icon="lucide:lock" width={11} className="shrink-0" />}
       {isActive && (
         <span
-          className="absolute bottom-0 left-0 right-0 rounded-t-full"
+          className="absolute bottom-0 left-3 right-3 rounded-t-full"
           style={{ height: 2, background: "var(--t-accent)" }}
         />
       )}

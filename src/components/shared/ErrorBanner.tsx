@@ -8,7 +8,7 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
   onDismiss?: () => void;
 }
 
-export function ErrorBanner({ error, onDismiss, className = "mx-5 mt-3", ...rest }: Props) {
+export function ErrorBanner({ error, onDismiss, className = "mx-(--page-gutter) mt-3", ...rest }: Props) {
   const { t } = useTranslation();
   return (
     <div

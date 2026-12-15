@@ -658,13 +658,13 @@ export default function HostsPage() {
 
         {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
-        <TeamVaultNotes className="mx-5 mt-3" />
+        <TeamVaultNotes className="mx-(--page-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-8"
           onClick={() => {
             if (!showForm && !showSerialForm && !editingFolder && !showSnippetPicker) return;
             formRef.current?.flush();
@@ -688,7 +688,6 @@ export default function HostsPage() {
               title={t("hosts.page.emptyState.title")}
               body={t("hosts.page.emptyState.subtitle")}
               action={canCreate ? { label: t("hosts.toolbar.newHost"), onClick: () => openNew() } : undefined}
-              primary
               links={[
                 ...(canCreate ? [{ label: t("hosts.page.emptyState.import"), onClick: () => useUIStore.getState().openImportExport("import") }] : []),
                 { label: t("hosts.page.emptyState.quickConnect"), hint: omniHint, onClick: () => useUIStore.getState().setOmniOpen(true) },

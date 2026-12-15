@@ -37,7 +37,7 @@ export function MembersToolbar({
   const { t } = useTranslation();
   const greyedUnless = useGreyedUnless();
   return (
-    <div className="flex items-center gap-2 px-5 py-2.5 shrink-0 chrome-toolbar">
+    <div className="flex items-center gap-2 px-(--page-gutter) py-2.5 shrink-0 chrome-toolbar">
       <div className="flex items-center gap-2 min-w-0">
         {vaultTabs && vaultTabs.length > 1 && (
           <div className="flex items-center gap-1 shrink-0">
@@ -95,7 +95,7 @@ export function MembersToolbar({
         >
           {!!pendingCount && (
             <span
-              className="absolute -top-1.5 -right-1.5 flex items-center justify-center text-[9px] font-bold rounded-full min-w-[16px] h-4 px-0.5"
+              className="absolute -top-1.5 -right-1.5 flex items-center justify-center text-2xs font-semibold rounded-full min-w-[16px] h-4 px-0.5"
               style={{ background: "var(--t-status-error)", color: "#fff" }}
             >
               {pendingCount}

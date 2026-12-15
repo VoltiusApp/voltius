@@ -43,7 +43,7 @@ export function SnippetsToolbar({
     <>
       <div
         ref={rowRef}
-        className="flex items-center gap-2 px-5 py-2.5 chrome-toolbar"
+        className="flex items-center gap-2 px-(--page-gutter) py-2.5 chrome-toolbar"
       >
         <div ref={leftRef} className="flex items-center gap-1.5">
           <Pills

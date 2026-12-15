@@ -116,7 +116,7 @@ function RecentCard({ entry, snippet, layout, onReplay, onRemove }: RecentCardPr
 
   const modeBadge = (
     <span
-      className="text-[10px] px-1.5 py-0.5 rounded-md font-medium shrink-0"
+      className="text-2xs px-1.5 py-0.5 rounded-md font-medium shrink-0"
       style={{
         background: entry.execute
           ? "color-mix(in srgb, var(--t-accent) 12%, transparent)"
@@ -166,7 +166,7 @@ function RecentCard({ entry, snippet, layout, onReplay, onRemove }: RecentCardPr
             <AvatarTile icon="lucide:history" iconSize={14} className="w-7 h-7 rounded-lg" />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="text-sm font-bold truncate text-(--t-text-bright) flex-1 min-w-0">{label}</p>
+                <p className="text-sm font-semibold truncate text-(--t-text-bright) flex-1 min-w-0">{label}</p>
                 {modeBadge}
               </div>
               <p className="text-xs text-(--t-text-muted) truncate">{formatRelative(entry.timestamp, { seconds: true, maxDays: 7 })}</p>
@@ -790,20 +790,20 @@ export function SnippetsPage() {
       />
 
       {tab === "community" ? (
-        <div className="flex-1 min-h-0 px-9 pt-5 pb-9 flex flex-col">
+        <div className="flex-1 min-h-0 px-(--page-gutter) pt-5 pb-8 flex flex-col">
           <CommunityBrowser search={communitySearch} layout={layoutMode} onInstalled={() => setTab("mine")} />
         </div>
       ) : (
       <>
 
-      <TeamVaultNotes secrets={false} className="mx-5 mt-3" />
+      <TeamVaultNotes secrets={false} className="mx-(--page-gutter) mt-3" />
 
       {/* ── Main content ── */}
       <DragSelectSurface
         selectionAreaRef={selectionAreaRef}
         onMouseDown={handleSelectionAreaMouseDown}
         dragBox={dragBox}
-        className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+        className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-8"
         onClick={() => {
           if (folderEp.panelOpen) { folderEp.closeEdit(); return; }
           if (!ep.panelOpen) return;
@@ -815,7 +815,7 @@ export function SnippetsPage() {
           openBgMenu(e);
         }}
       >
-        <div ref={itemAreaRef} data-drag-surface="true">
+        <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col">
           {loading ? (
             <SkeletonList />
           ) : !hasSearch && filtered.length === 0 && scopedFolders.length === 0 ? (
@@ -845,7 +845,7 @@ export function SnippetsPage() {
                   <div className="flex items-center justify-between mb-2.5 px-1">
                     <div className="flex items-center gap-1.5">
                       <Icon icon="lucide:history" width={12} className="text-(--t-text-dim)" />
-                      <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+                      <p className="text-xs font-semibold text-(--t-text-secondary)">
                         {t("snippets.page.recent.title")}
                       </p>
                     </div>

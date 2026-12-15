@@ -526,7 +526,7 @@ export default function SFTPPage() {
         <EditorDropOverlay />
       </div>
       {activeTab === null && <SavedPairsBar shown={shownPair} renaming={renamingPair} onRenaming={setRenamingPair} onOpen={openPair} />}
-      <div className={`flex flex-1 min-h-0 gap-3 p-3${activeTab !== null ? " hidden" : ""}`}>
+      <div className={`flex flex-1 min-h-0 gap-4 px-(--page-gutter) py-4${activeTab !== null ? " hidden" : ""}`}>
         <div className={`flex-1 min-w-0 ${PANE_FRAME}`}>
           <SidePane
             host={leftHost} phase={leftPhase} refreshTick={leftRefresh}

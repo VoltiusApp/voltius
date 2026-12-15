@@ -158,12 +158,12 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       {mobile && actions && (
         <p className="mb-3"><ManagedNote icon="lucide:monitor">{t("knownHosts.authorities.importDesktopOnly")}</ManagedNote></p>
       )}
-      <p className="text-xs text-(--t-text-dim) mb-3">{t("knownHosts.authorities.hint")}</p>
-      {notice && <p className="text-xs text-(--t-text-dim) mb-3" role="status">{notice}</p>}
+      <p className="text-sm text-(--t-text-secondary) mb-3 max-w-[60rem]">{t("knownHosts.authorities.hint")}</p>
+      {notice && <p className="text-sm text-(--t-text-secondary) mb-3" role="status">{notice}</p>}
 
       {adding && (
         <form
-          className="flex flex-col gap-3 mb-4 p-4 rounded-xl bg-(--t-bg-card)"
+          className="flex flex-col gap-3 mb-4 p-4 rounded-xl bg-(--t-bg-elevated)"
           onSubmit={(e) => { e.preventDefault(); void submit(); }}
         >
           <div className="flex gap-3">
@@ -223,11 +223,11 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       )}
 
       {visible.length === 0 ? (
-        !adding && authorities.length === 0 && <p className="text-xs text-(--t-text-dim)">{t("knownHosts.authorities.empty")}</p>
+        !adding && authorities.length === 0 && <p className="text-sm text-(--t-text-secondary)">{t("knownHosts.authorities.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {visible.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-(--t-bg-card)" data-host-authority>
+            <li key={a.id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-(--t-bg-elevated)" data-host-authority>
               <Icon icon="lucide:shield-check" width={16} className="text-(--t-text-dim) shrink-0" />
               <span className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-medium text-(--t-text-primary) truncate font-mono">

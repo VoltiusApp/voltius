@@ -59,6 +59,10 @@
         "folderCascade_one": "Le contenu des dossiers sélectionnés sera également supprimé ({{count}} élément).",
         "folderCascade_many": "Le contenu des dossiers sélectionnés sera également supprimé ({{count}} éléments).",
         "folderCascade_other": "Le contenu des dossiers sélectionnés sera également supprimé ({{count}} éléments)."
+      },
+      "emptyState": {
+        "title": "Votre trousseau est vide",
+        "body": "Enregistrez vos clés SSH et identités une fois, puis réutilisez-les sur vos hôtes."
       }
     },
     "cards": {

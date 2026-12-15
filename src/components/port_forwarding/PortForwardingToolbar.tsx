@@ -33,7 +33,7 @@ export function PortForwardingToolbar({
 
   return (
     <>
-      <div ref={rowRef} className="flex items-center gap-2 px-5 py-2.5 shrink-0 chrome-toolbar">
+      <div ref={rowRef} className="flex items-center gap-2 px-(--page-gutter) py-2.5 shrink-0 chrome-toolbar">
         <div ref={leftRef} className="flex items-center">
           <ToolbarViewControls
             search={search}
@@ -54,7 +54,7 @@ export function PortForwardingToolbar({
             <button
               onClick={onDeleteSelected}
               title={t("portForwarding.toolbar.deleteSelected")}
-              className="flex items-center gap-2 px-3 h-8 rounded-lg text-sm font-bold tracking-wider transition-colors bg-status-error/10 text-status-error border border-status-error/20 hover:bg-status-error/20"
+              className="flex items-center gap-2 px-3 h-8 rounded-lg text-sm font-semibold transition-colors bg-status-error/10 text-status-error border border-status-error/20 hover:bg-status-error/20"
               type="button"
             >
               <Icon icon="lucide:trash-2" width={15} />

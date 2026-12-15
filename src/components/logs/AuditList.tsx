@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/components/shared/EmptyState";
 import type { AuditLog } from "@/services/auditService";
 import { formatDateTime, HOUR_MINUTE, SHORT_DATE } from "@/utils/localeFormat";
 import { ActionDot, ActorAvatar, AuditBadges, actionName, actorName, auditDetail } from "./AuditEventRow";
@@ -18,7 +19,7 @@ function AuditTableRow({ log }: { log: AuditLog }) {
       title={auditDetail(log) || undefined}
     >
       <span className="flex items-center gap-2 min-w-0">
-        <ActorAvatar log={log} className="w-6 h-6 text-[11px]" />
+        <ActorAvatar log={log} className="w-6 h-6 text-2xs" />
         <span className="truncate font-medium text-(--t-text-primary)">{actorName(log)}</span>
         <AuditBadges log={log} />
       </span>
@@ -39,16 +40,14 @@ export function AuditList({ logs }: Props) {
 
   if (logs.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-(--t-text-dim) py-12">
-        {t("logs.emptyState")}
-      </div>
+      <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
     );
   }
 
   return (
     <div className="flex flex-col divide-y divide-(--t-border)">
       <div
-        className="grid gap-3 px-4 py-2 text-xs font-medium text-(--t-text-dim) uppercase tracking-wide"
+        className="grid gap-3 px-4 py-2 text-xs font-medium text-(--t-text-secondary)"
         style={COLUMNS}
       >
         <span>{t("logs.list.columns.actor")}</span>
