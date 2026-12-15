@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { useTerminal, writeToSession } from "@/hooks/useTerminal";
+import { DISCONNECT_MODE_RESET, EXIT_ALTERNATE_SCREEN, useTerminal, writeToSession } from "@/hooks/useTerminal";
 import { localReady, localSendInput, onLocalClosed, onLocalOutput } from "@/services/local";
 import { useSessionStore } from "@/stores/sessionStore";
 import { FakeTerminal } from "@/hooks/__fixtures__/fakeXterm";
@@ -32,8 +32,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
-function Harness({ sessionId }: { sessionId: string }) {
-  const { attach } = useTerminal({ sessionId, sessionType: "local" });
+function Harness({ sessionId, sessionType = "local" }: { sessionId: string; sessionType?: "local" | "ssh" | "serial" }) {
+  const { attach } = useTerminal({ sessionId, sessionType });
   return <div data-testid="host" ref={attach} />;
 }
 
@@ -116,5 +116,71 @@ describe("writeToSession", () => {
     document.getSelection()!.removeAllRanges();
     text.remove();
     scroll.mockRestore();
+  });
+});
+
+describe("terminal mode reset on disconnect/reconnect", () => {
+  const setStatus = (id: string, status: "connecting" | "connected" | "disconnected") => {
+    useSessionStore.setState({
+      sessions: [{ id, connectionId: "host-1", connectionName: "h", status, type: "ssh" }],
+    });
+  };
+
+  const mountConnected = (id: string) => {
+    const write = vi.spyOn(FakeTerminal.prototype, "write");
+    render(<Harness sessionId={id} sessionType="ssh" />);
+    setStatus(id, "connected");
+    write.mockClear();
+    return write;
+  };
+
+  it("resets transient TUI modes when leaving connected, but not on reconnect completion", () => {
+    const write = mountConnected("reconnect-mouse");
+    try {
+      setStatus("reconnect-mouse", "connecting");
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledWith(DISCONNECT_MODE_RESET);
+
+      write.mockClear();
+      // Completing reconnect must not reset again and clobber tmux/screen re-enabled modes.
+      setStatus("reconnect-mouse", "connected");
+      expect(write).not.toHaveBeenCalled();
+
+      // Staying connected across unrelated store updates leaves active TUI mouse modes intact.
+      useSessionStore.setState((s) => ({
+        sessions: [...s.sessions, { id: "other-session", connectionId: "host-2", connectionName: "o", status: "connecting", type: "ssh" }],
+      }));
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("resets transient TUI modes once when a connected session drops to disconnected", () => {
+    const write = mountConnected("drop-mouse");
+    try {
+      setStatus("drop-mouse", "disconnected");
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledWith(DISCONNECT_MODE_RESET);
+
+      write.mockClear();
+      setStatus("drop-mouse", "connecting");
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("also exits the alternate screen when a full-screen TUI disconnects", () => {
+    const write = mountConnected("alt-screen-drop");
+    const term = FakeTerminal.instances[FakeTerminal.instances.length - 1];
+    term.buffer.active.type = "alternate";
+    try {
+      setStatus("alt-screen-drop", "connecting");
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledWith(EXIT_ALTERNATE_SCREEN + DISCONNECT_MODE_RESET);
+    } finally {
+      write.mockRestore();
+    }
   });
 });
