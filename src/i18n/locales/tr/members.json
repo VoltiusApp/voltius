@@ -431,7 +431,7 @@
       "immediateVaultWarning": "Hemen ve Kasayı kilitle birlikteyken, üyelerin açık oturumları Voltius'tan her ayrıldıklarında, kısa süreliğine bile olsa kapanır.",
       "appliesToAll": "Siz dahil her üyeye uygulanır.",
       "requireTpm": "Windows Hello için TPM şart koş",
-      "requireTpmDesc": "Windows'taki üyeler, Windows Hello ile yalnızca anahtarı cihazın TPM'inde tutuluyorsa kilidi açabilir. Diğer platformlar etkilenmez.",
+      "requireTpmDesc": "Windows'taki üyeler, kasanın kilidini Windows Hello ile yalnızca Windows Hello anahtarı cihazın TPM'inde tutuluyorsa açabilir. Diğer platformlar etkilenmez.",
       "lockBody": "Kilit politikaları ekibin Business planını gerektirir.",
       "lapsed": "Business planı sona erdi: bu politika uygulanmaya devam ediyor. Kaldırabilirsiniz.",
       "remove": "Politikayı kaldır",
