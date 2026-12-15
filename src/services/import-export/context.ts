@@ -186,15 +186,40 @@ export interface ImportTally {
   errors: number;
 }
 
+// `linkTo` for one item: every lost link is reported under `item`.
+export function linker(ctx: ImportCtx, item: string | undefined) {
+  return (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind) =>
+    linkTo(ctx, eidMap, eid, item, kind);
+}
+
 // Saves one bundle item: a throw counts as an error, a clean run as imported.
+// Only an item that kept all its links is `saved`, so an overwrite never trades
+// a working original for a copy missing one. A failed save reports no links.
 export async function importItem(ctx: ImportCtx, tally: ImportTally, item: object, save: () => Promise<void>): Promise<void> {
+  const before = ctx.unresolved.length;
   try {
     await save();
     tally.imported++;
-    ctx.saved.add(item);
+    if (ctx.unresolved.length === before) ctx.saved.add(item);
   } catch {
+    ctx.unresolved.length = before;
     tally.errors++;
   }
+}
+
+export interface Replacement {
+  item: object;
+  originalId: string;
+  remove: (id: string) => Promise<void>;
+}
+
+// Deletes the originals whose bundle copy was saved in full, each once.
+// Returns how many deletes failed.
+export async function removeReplaced(replacements: Replacement[], saved: ReadonlySet<object>): Promise<number> {
+  const due = new Map<string, Replacement>();
+  for (const r of replacements) if (saved.has(r.item)) due.set(r.originalId, r);
+  const results = await Promise.allSettled([...due.values()].map((r) => r.remove(r.originalId)));
+  return results.filter((r) => r.status === "rejected").length;
 }
 
 export function existingConnectionsForVault<T extends { vault_id?: string }>(connections: T[], vault_id: string): T[] {

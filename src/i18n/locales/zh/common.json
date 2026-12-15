@@ -216,7 +216,7 @@
       "invalidJson": "JSON 无效",
       "notVoltiusExportBundle": "不是 Voltius 导出包（需要 { version: 1, ... }）",
       "malformedExportBundle": "文件已损坏：\"{{collection}}\" 不是记录列表。",
-      "exportSecretsUnreadable": "导出已停止：无法读取 {{names}} 的机密信息。请重试，或在导出时不包含机密信息。",
+      "exportSecretsUnreadable": "导出已停止：无法读取 {{names}} 的机密信息。请重试，或将这些项目排除在导出之外。",
       "invalidEncryptedFile": "加密文件无效",
       "notEncryptedVoltiusBackup": "不是加密的 Voltius 备份",
       "unsupportedEncryptedBackup": "不支持的加密 Voltius 备份",

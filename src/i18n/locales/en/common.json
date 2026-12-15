@@ -216,7 +216,7 @@
       "invalidJson": "Invalid JSON",
       "notVoltiusExportBundle": "Not a Voltius export bundle (expected { version: 1, ... })",
       "malformedExportBundle": "The file is damaged: \"{{collection}}\" is not a list of records.",
-      "exportSecretsUnreadable": "Export stopped: the secrets of {{names}} could not be read. Try again, or leave secrets out of the export.",
+      "exportSecretsUnreadable": "Export stopped: the secrets of {{names}} could not be read. Try again, or leave these items out of the export.",
       "invalidEncryptedFile": "Invalid encrypted file",
       "notEncryptedVoltiusBackup": "Not an encrypted Voltius backup",
       "unsupportedEncryptedBackup": "Unsupported encrypted Voltius backup",

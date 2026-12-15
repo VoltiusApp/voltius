@@ -4,7 +4,7 @@ import { getSecret } from "@/services/vault";
 import { ensurePublicKey } from "@/services/publicKeyStore";
 import type { Connection, Folder, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
 import type { ExportBundle, FolderExport } from "./formats";
-import type { ExportCtx, ImportCtx, ReloadFns, SecretGate, SelectionProps, StoreSlices } from "./context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns, SecretGate, SelectionProps, StoreSlices } from "./context";
 import { dupeItems, dupesOf, hasSelection } from "./context";
 import type { DataTypeHandler } from "./handler";
 import { keysHandler } from "./handlers/keys";
@@ -81,6 +81,9 @@ function toFolderExports(all: Folder[], eidMap: Map<string, string>): FolderExpo
 }
 
 // ─── Export orchestrator ──────────────────────────────────────────────────────
+
+// How many unreadable objects the export error names before it only counts the rest.
+const MAX_NAMED = 5;
 
 async function appVersionField(): Promise<{ app_version?: string }> {
   const version = await clientVersion();
@@ -208,7 +211,8 @@ export async function buildBundle(
       const o = named.find((n) => n.id === id);
       return o?.name || o?.username || id;
     });
-    throw new Error(i18n.t("common.error.exportSecretsUnreadable", { names: names.join(", ") }));
+    const shown = names.length > MAX_NAMED ? `${names.slice(0, MAX_NAMED).join(", ")} (+${names.length - MAX_NAMED})` : names.join(", ");
+    throw new Error(i18n.t("common.error.exportSecretsUnreadable", { names: shown }));
   }
 
   return bundle;
@@ -259,7 +263,7 @@ function matchingFolder(ctx: ImportCtx, folder: FolderExport, parentId: string |
 export async function runImport(
   bundle: ExportBundle,
   ctx: ImportCtx,
-): Promise<{ imported: number; errors: number }> {
+): Promise<ImportTally> {
   let imported = 0;
   let errors = 0;
 

@@ -216,7 +216,7 @@
       "invalidJson": "JSON が正しくありません",
       "notVoltiusExportBundle": "Voltius のエクスポートバンドルではありません（{ version: 1, ... } が必要です）",
       "malformedExportBundle": "ファイルが破損しています: \"{{collection}}\" はレコードのリストではありません。",
-      "exportSecretsUnreadable": "エクスポートを中止しました: {{names}} のシークレットを読み取れませんでした。もう一度試すか、シークレットを含めずにエクスポートしてください。",
+      "exportSecretsUnreadable": "エクスポートを中止しました: {{names}} のシークレットを読み取れませんでした。もう一度試すか、これらの項目をエクスポートから外してください。",
       "invalidEncryptedFile": "暗号化ファイルが正しくありません",
       "notEncryptedVoltiusBackup": "暗号化された Voltius バックアップではありません",
       "unsupportedEncryptedBackup": "対応していない暗号化 Voltius バックアップです",

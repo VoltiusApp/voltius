@@ -2,8 +2,8 @@ import { storeSecret } from "@/services/vault";
 import type { Connection, JumpHost } from "@/types";
 import type { DataTypeHandler } from "../handler";
 import type { ConnectionExport, JumpHostExport, ExportBundle } from "../formats";
-import type { ExportCtx, ImportCtx, ImportTally, LinkKind, ReloadFns } from "../context";
-import { dupesOf, importItem, linkTo, selectionMethods, skipItem } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
+import { dupesOf, importItem, linker, selectionMethods, skipItem } from "../context";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { omitSecrets, fetchConnectionSecrets, storeConnectionSecrets, resolveConnectionKeyEid } from "../secretsLogic";
 
@@ -77,8 +77,7 @@ export const connectionsHandler: DataTypeHandler = {
 
     async function importOne(conn: ConnectionExport) {
       if (skipItem(ctx, conn, dupesOf(ctx).connection(conn), ctx.connectionEidMap)) return;
-      const link = (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind) =>
-        linkTo(ctx, eidMap, eid, conn.name, kind);
+      const link = linker(ctx, conn.name);
       await importItem(ctx, tally, conn, async () => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid, tags, jump_hosts, ...rest } = conn;

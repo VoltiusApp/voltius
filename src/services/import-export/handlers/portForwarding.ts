@@ -1,8 +1,8 @@
 import type { PortForwardingRule } from "@/types";
 import type { DataTypeHandler } from "../handler";
 import type { ExportBundle, PortForwardingRuleExport } from "../formats";
-import type { ExportCtx, ImportCtx, ImportTally, LinkKind, ReloadFns } from "../context";
-import { dupesOf, importItem, linkTo, selectionMethods, skipItem } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
+import { dupesOf, importItem, linker, selectionMethods, skipItem } from "../context";
 
 export const portForwardingHandler: DataTypeHandler = {
   key: "portForwardingRules",
@@ -33,8 +33,7 @@ export const portForwardingHandler: DataTypeHandler = {
     const tally: ImportTally = { imported: 0, errors: 0 };
     for (const rule of bundle.portForwardingRules) {
       if (skipItem(ctx, rule, dupesOf(ctx).pfRule(rule))) continue;
-      const link = (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind) =>
-        linkTo(ctx, eidMap, eid, rule.name, kind);
+      const link = linker(ctx, rule.name);
       await importItem(ctx, tally, rule, async () => {
         await ctx.stores.createPfRule({
           name: rule.name,

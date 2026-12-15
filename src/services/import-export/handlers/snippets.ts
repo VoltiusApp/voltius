@@ -2,7 +2,7 @@ import type { Snippet, SnippetFormData, SnippetStep } from "@/types";
 import { refEids, stepsFromExport, stepsToExport } from "../snippetRefs";
 import type { DataTypeHandler } from "../handler";
 import type { ExportBundle, SnippetExport } from "../formats";
-import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
 import { dupesOf, linkTo, selectionMethods, skipItem } from "../context";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
 import { portableScope } from "@/lib/database/savedQueries";
@@ -33,7 +33,7 @@ export const snippetsHandler: DataTypeHandler = {
     }));
   },
 
-  async importItems(bundle: ExportBundle, ctx: ImportCtx) {
+  async importItems(bundle: ExportBundle, ctx: ImportCtx): Promise<ImportTally> {
     let imported = 0; let errors = 0;
     // A dupe we skip still satisfies calls that point at it — resolve those to
     // the snippet already on this machine rather than failing the caller.
@@ -58,8 +58,8 @@ export const snippetsHandler: DataTypeHandler = {
       return false;
     });
 
-    // Resolved once: both passes write the folder, a lost one is reported once.
-    const folderOf = new Map(resolvable.map(s => [s, linkTo(ctx, ctx.snippetFolderEidMap, s._folder_eid, s.name, "folder")]));
+    // Resolved in pass 1 and reused by pass 2, so a lost folder is reported once.
+    const folderOf = new Map<(typeof resolvable)[number], string | undefined>();
     const formData = (s: (typeof resolvable)[number], steps: SnippetStep[]): SnippetFormData => ({
       name: s.name,
       steps,
@@ -75,24 +75,29 @@ export const snippetsHandler: DataTypeHandler = {
 
     // Pass 1 — create every snippet so all ids exist. Nested calls go in with a
     // placeholder, since a bundle may reference forwards or cycle.
-    const created: { snippet: (typeof resolvable)[number]; id: string }[] = [];
+    const created: { snippet: (typeof resolvable)[number]; id: string; intact: boolean }[] = [];
     for (const s of resolvable) {
+      const before = ctx.unresolved.length;
       try {
+        folderOf.set(s, linkTo(ctx, ctx.snippetFolderEidMap, s._folder_eid, s.name, "folder"));
         const placeholder = s.steps.map(st => st.kind === "snippet" ? { ...st, snippet_id: "" } : st);
         const row = await ctx.stores.createSnippet(formData(s, placeholder as SnippetStep[]));
         if (s._eid) eidToId.set(s._eid, row.id);
-        created.push({ snippet: s, id: row.id });
+        created.push({ snippet: s, id: row.id, intact: ctx.unresolved.length === before });
         imported++;
-      } catch { errors++; }
+      } catch {
+        ctx.unresolved.length = before;
+        errors++;
+      }
     }
 
     // Pass 2 — patch the placeholders now that every id is known.
-    for (const { snippet, id } of created) {
+    for (const { snippet, id, intact } of created) {
       try {
         if (refEids(snippet.steps).length > 0) {
           await ctx.stores.updateSnippet(id, formData(snippet, stepsFromExport(snippet.steps, eidToId, snippet.name)));
         }
-        ctx.saved.add(rawOf.get(snippet) ?? snippet);
+        if (intact) ctx.saved.add(rawOf.get(snippet) ?? snippet);
       } catch { errors++; }
     }
     return { imported, errors };

@@ -9,8 +9,8 @@ import { useDefaultVaultId, resolveVaultIdForSave } from "@/hooks/useWritableVau
 import { isLocked } from "@/services/import-export/formats";
 import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, ImportNotice, ImportOutcome, KeyExport, LockedImport, PortForwardingRuleExport, SnippetExport } from "@/services/import-export/formats";
 import { runImport, reloadAll } from "@/services/import-export/registry";
-import { findDupes, newImportCtx } from "@/services/import-export/context";
-import type { Dupes, UnresolvedLink } from "@/services/import-export/context";
+import { findDupes, newImportCtx, removeReplaced } from "@/services/import-export/context";
+import type { Dupes, Replacement, UnresolvedLink } from "@/services/import-export/context";
 import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
@@ -403,33 +403,28 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       for (const vaultTargetId of targetVaultIds) {
         const vault_id = resolveVaultIdForSave(vaultTargetId);
 
-        // Originals to replace, matched before the import adds their copies.
+        // Each bundle item with its chosen action. Originals to replace are matched
+        // here, before the import adds their copies.
         const dupes = findDupes(existingItems, vault_id);
-        const overwritten = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
-          items.flatMap((item, i) => {
-            const id = getAction(`${type}:${i}`) === "overwrite" ? match(item) : undefined;
-            return id ? [{ item, remove: () => remove(id) }] : [];
-          });
-        const replacements = [
-          ...overwritten("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
-          ...overwritten("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
-          ...overwritten("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
-          ...overwritten("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
-          ...overwritten("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
+        const entries = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
+          items.map((item, i) => ({ item, action: getAction(`${type}:${i}`), originalId: () => match(item), remove }));
+        const planned = [
+          ...entries("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
+          ...entries("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
+          ...entries("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
+          ...entries("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
+          ...entries("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
         ];
+        const replacements: Replacement[] = planned.flatMap(({ item, action, originalId, remove }) => {
+          const id = action === "overwrite" ? originalId() : undefined;
+          return id ? [{ item, originalId: id, remove }] : [];
+        });
 
-        const skippedOf = (type: string, items: object[]) => items.filter((_, i) => getAction(`${type}:${i}`) === "skip");
         const ctx = newImportCtx({
           vault_id,
           tag: addTag.trim(),
           skipDupes: false,
-          skipped: new Set([
-            ...skippedOf("connections", status.bundle.connections),
-            ...skippedOf("keys", status.bundle.keys),
-            ...skippedOf("identities", status.bundle.identities),
-            ...skippedOf("snippets", status.bundle.snippets),
-            ...skippedOf("pfRules", status.bundle.portForwardingRules),
-          ]),
+          skipped: new Set(planned.filter((e) => e.action === "skip").map((e) => e.item)),
           ...existingItems,
           existingFolders: [...storeSlices.folders, ...storeSlices.snippetFolders],
           stores: importStores,
@@ -439,11 +434,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         errors += result.errors;
         unresolved.push(...ctx.unresolved);
 
-        // An original goes only once its copy is in: a failed item keeps it.
-        const removed = await Promise.allSettled(
-          replacements.filter(({ item }) => ctx.saved.has(item)).map(({ remove }) => remove()),
-        );
-        errors += removed.filter((r) => r.status === "rejected").length;
+        // An original goes only once its copy is in with every link: otherwise it stays.
+        errors += await removeReplaced(replacements, ctx.saved);
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";

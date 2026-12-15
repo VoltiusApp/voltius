@@ -2,6 +2,7 @@ import type { ExportBundle, FolderExport, SnippetExport } from "./import-export/
 import { refEids } from "./import-export/snippetRefs";
 import { runImport, reloadAll } from "./import-export/registry";
 import { newImportCtx } from "./import-export/context";
+import type { ImportTally } from "./import-export/context";
 import { allSnippetsNow, importStoresOf, reloadFnsOf } from "./import-export/storeAccess";
 import type { CatalogEntry } from "./snippetCatalog";
 
@@ -73,7 +74,7 @@ export function bundleFromEntries(selections: EntrySelection[]): ExportBundle {
 export async function installCatalogEntries(
   selections: EntrySelection[],
   vaultId: string,
-): Promise<{ imported: number; errors: number }> {
+): Promise<ImportTally> {
   const reloaders = reloadFnsOf();
   try {
     return await runImport(bundleFromEntries(selections), newImportCtx({

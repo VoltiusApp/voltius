@@ -216,7 +216,7 @@
       "invalidJson": "JSON invalide",
       "notVoltiusExportBundle": "Ce n'est pas un fichier d'export Voltius (attendu : { version: 1, ... })",
       "malformedExportBundle": "Le fichier est endommagé : « {{collection}} » n'est pas une liste d'éléments.",
-      "exportSecretsUnreadable": "Export interrompu : les secrets de {{names}} n'ont pas pu être lus. Réessayez, ou exportez sans les secrets.",
+      "exportSecretsUnreadable": "Export interrompu : les secrets de {{names}} n'ont pas pu être lus. Réessayez, ou retirez ces éléments de l'export.",
       "invalidEncryptedFile": "Fichier chiffré invalide",
       "notEncryptedVoltiusBackup": "Ce n'est pas une sauvegarde Voltius chiffrée",
       "unsupportedEncryptedBackup": "Sauvegarde Voltius chiffrée non prise en charge",

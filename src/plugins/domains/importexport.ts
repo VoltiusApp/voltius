@@ -4,7 +4,7 @@ import { toJSON, encryptText, isLocked, secretBearingTypes } from "@/services/im
 import { parseImport } from "@/services/import-export/importers";
 import { connectionsToCSV } from "@/services/import-export/parsers/csv";
 import type { ExportBundle } from "@/services/import-export/formats";
-import type { SecretGate } from "@/services/import-export/context";
+import type { SecretGate, UnresolvedLink } from "@/services/import-export/context";
 import { importIntoVault, noReload, reloadFnsOf, storeSlicesOf } from "@/services/import-export/storeAccess";
 import { failed, type DomainResult } from "./result";
 // Declared in the tool layer: it is the only value toolSurface/tools/importExport.ts
@@ -35,6 +35,8 @@ export interface ImportResult {
   errors: number;
   counts: Record<string, number>;
   dryRun: boolean;
+  /** Links the import could not restore, named by the item saved without them. */
+  unresolved?: UnresolvedLink[];
   /** Set when the import itself succeeded but the post-import store reload failed partway. */
   reloadWarning?: string;
 }
@@ -81,7 +83,9 @@ export async function exportObjects(opts: {
   try {
     // An export is a read of every secret it carries, so it obeys the same
     // per-object View and Copy secrets gate the editors do (issue #190).
-    bundle = await buildBundle(enabled, storeSlicesOf(), opts.vaultIds, {}, await mayExportSecretsGate());
+    // CSV carries no secrets, so it reads none and an unreadable one can't block it.
+    const gate = opts.format === "csv" ? () => false : await mayExportSecretsGate();
+    bundle = await buildBundle(enabled, storeSlicesOf(), opts.vaultIds, {}, gate);
   } catch (e) {
     return failed(e instanceof Error ? e.message : String(e));
   }
@@ -148,8 +152,9 @@ export async function importObjects(opts: {
 
   let imported: number;
   let errors: number;
+  let unresolved: UnresolvedLink[];
   try {
-    ({ imported, errors } = await importIntoVault(bundle, opts.vaultId, noReload));
+    ({ imported, errors, unresolved } = await importIntoVault(bundle, opts.vaultId, noReload));
   } catch (e) {
     return failed(e instanceof Error ? e.message : String(e));
   }
@@ -157,16 +162,17 @@ export async function importObjects(opts: {
   // The items are already written at this point — a reload failure (e.g. a
   // network hiccup re-fetching team data) must not turn a successful import
   // into a reported failure. Surface it as a warning alongside the real counts.
+  const lost = unresolved.length > 0 ? { unresolved } : {};
   try {
     await reloadAll(reloadFnsOf());
   } catch (e) {
     return {
       ok: true,
       result: {
-        imported, errors, counts, dryRun: false,
+        imported, errors, counts, dryRun: false, ...lost,
         reloadWarning: `import succeeded but reloading stores afterward failed: ${e instanceof Error ? e.message : String(e)}`,
       },
     };
   }
-  return { ok: true, result: { imported, errors, counts, dryRun: false } };
+  return { ok: true, result: { imported, errors, counts, dryRun: false, ...lost } };
 }

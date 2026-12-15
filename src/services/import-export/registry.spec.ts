@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Connection, Folder, FolderFormData, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
 import type { ExportBundle } from "./formats";
 import type { ImportStores, StoreSlices } from "./context";
-import { newImportCtx } from "./context";
+import { newImportCtx, removeReplaced } from "./context";
 import { buildBundle, importableFolders, runImport } from "./registry";
 import { getSecret } from "@/services/vault";
 
@@ -476,7 +476,7 @@ describe("runImport — what an overwrite may replace", () => {
     portForwardingRules: [{ _eid: "p0", name: "tunnel", local_port: 1, remote_port: 2, remote_host: "x", _connection_eids: ["c0", "c9"] }],
   } as unknown as ExportBundle;
 
-  it("marks only the items that were saved in full, and reports links to items that never arrived", async () => {
+  it("marks only items saved with every link, and reports links to items that never arrived", async () => {
     const saveConnection = async (d: { name: string }) => {
       if (d.name === "broken") throw new Error("save failed");
       return { id: `new-${d.name}` };
@@ -489,7 +489,34 @@ describe("runImport — what an overwrite may replace", () => {
     });
     const result = await runImport(bundle, ctx);
     expect(result).toEqual({ imported: 2, errors: 1 });
-    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["ok", "tunnel"]);
+    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["ok"]);
     expect(ctx.unresolved).toEqual([{ item: "tunnel", kind: "connection" }]);
+  });
+
+  it("reports no lost links for an item that failed to save at all", async () => {
+    const withKey = { ...bundle, portForwardingRules: [], connections: [{ ...bundle.connections[1], _key_eid: "k-gone" }] } as unknown as ExportBundle;
+    const ctx = newImportCtx({
+      vault_id: "personal", tag: "", skipDupes: false, skipped: new Set(),
+      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets: [], existingPfRules: [], existingFolders: [],
+      stores: { saveConnection: async () => { throw new Error("save failed"); } } as unknown as ImportStores,
+    });
+    expect(await runImport(withKey, ctx)).toEqual({ imported: 0, errors: 1 });
+    expect(ctx.unresolved).toEqual([]);
+  });
+});
+
+describe("removeReplaced", () => {
+  it("deletes an original only when its copy was saved, once per original, and counts failed deletes", async () => {
+    const [a, b, c, d] = [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }];
+    const removed: string[] = [];
+    const remove = async (id: string) => { removed.push(id); if (id === "orig-d") throw new Error("delete failed"); };
+    const failures = await removeReplaced([
+      { item: a, originalId: "orig-a", remove },
+      { item: b, originalId: "orig-a", remove },
+      { item: c, originalId: "orig-c", remove },
+      { item: d, originalId: "orig-d", remove },
+    ], new Set<object>([a, b, d]));
+    expect(removed).toEqual(["orig-a", "orig-d"]);
+    expect(failures).toBe(1);
   });
 });

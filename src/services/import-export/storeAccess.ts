@@ -140,6 +140,7 @@ export async function importIntoVault(bundle: ExportBundle, vaultId: string, rel
   return {
     imported,
     errors,
+    unresolved: ctx.unresolved,
     keyIds: ctx.keyEidMap,
     connectionIds: ctx.connectionEidMap,
     created: { key: made(ctx.keyEidMap), connection: made(ctx.connectionEidMap), identity: made(ctx.identityEidMap) },
