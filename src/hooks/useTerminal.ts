@@ -797,6 +797,11 @@ export function handleTerminalSearchNav(sessionId: string, e: KeyboardEvent): bo
   return true;
 }
 
+// Never reset the scroll region or origin mode here: both home the cursor on the normal buffer.
+export const DISCONNECT_MODE_RESET =
+  "\x1b[m\x1b(B\x1b[?7h\x1b[4l\x1b[?1l\x1b>\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l\x1b[?2026l\x1b[?25h";
+export const EXIT_ALTERNATE_SCREEN = "\x1b[?1049l";
+
 useSessionStore.subscribe((state, prev) => {
   disposeClosedTerminals(terminalCache, state.sessions);
 
@@ -807,8 +812,12 @@ useSessionStore.subscribe((state, prev) => {
   for (const [id, entry] of terminalCache) {
     const session = state.sessions.find((s) => s.id === id);
     const nowConnected = session?.status === "connected";
-    // A character cut off by the drop must not prefix the reconnect's output.
-    if (!nowConnected && prev.sessions.find((s) => s.id === id)?.status === "connected") entry.outputDecoder.reset();
+    // A cut-off character or a dead TUI's modes must not carry into the reconnected shell.
+    if (!nowConnected && prev.sessions.find((s) => s.id === id)?.status === "connected") {
+      entry.outputDecoder.reset();
+      const prefix = entry.terminal.buffer.active.type === "alternate" ? EXIT_ALTERNATE_SCREEN : "";
+      entry.terminal.write(prefix + DISCONNECT_MODE_RESET);
+    }
     if (entry.sessionType === "serial") continue;
     if (nowConnected && !entry.connectedRef.current) {
       entry.connectedRef.current = true;
