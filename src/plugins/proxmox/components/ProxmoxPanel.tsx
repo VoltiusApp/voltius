@@ -41,12 +41,12 @@ export function ProxmoxPanel() {
     return (
       <div
         className="flex h-full items-center justify-center px-6 text-center"
-        style={{ background: "linear-gradient(135deg, var(--t-bg-elevated) 0%, var(--t-bg-card) 100%)" }}
+        style={{ background: "var(--t-bg-elevated)" }}
       >
         <div className="flex flex-col items-center gap-3 max-w-[220px]">
           <div
             className="flex items-center justify-center rounded-2xl w-[3.2rem] h-[3.2rem] text-(--t-text-dim) border border-(--t-border)"
-            style={{ background: "linear-gradient(135deg, var(--t-bg-card) 0%, var(--t-bg-toolbar) 100%)" }}
+            style={{ background: "var(--t-bg-card)" }}
           >
             <Icon icon="devicon:proxmox-plain" width={26} />
           </div>
