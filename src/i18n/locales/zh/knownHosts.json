@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "没有匹配搜索的已知主机",
-      "emptyState": "暂无已知主机——连接服务器后会自动出现",
+      "emptyTitle": "暂无已知主机",
+      "emptyBody": "连接到服务器后会显示在这里。",
       "confirmDelete": {
         "title_one": "删除已知主机？",
         "title_other": "删除 {{count}} 个已知主机？",

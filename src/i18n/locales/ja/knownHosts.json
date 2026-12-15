@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "検索に一致する既知のホストはありません",
-      "emptyState": "既知のホストはまだありません — サーバーに接続すると表示されます",
+      "emptyTitle": "既知のホストはまだありません",
+      "emptyBody": "サーバーに接続すると表示されます。",
       "confirmDelete": {
         "title_one": "既知のホストを削除しますか？",
         "title_other": "{{count}} 件の既知のホストを削除しますか？",

@@ -128,7 +128,8 @@ export default function KnownHostsPage() {
           {filtered.length === 0 ? (
             <EmptyState
               icon={q ? "lucide:search-x" : "lucide:fingerprint-pattern"}
-              title={q ? t("knownHosts.page.noSearchResults") : t("knownHosts.page.emptyState")}
+              title={q ? t("knownHosts.page.noSearchResults") : t("knownHosts.page.emptyTitle")}
+              body={q ? undefined : t("knownHosts.page.emptyBody")}
             />
           ) : (
             <>
