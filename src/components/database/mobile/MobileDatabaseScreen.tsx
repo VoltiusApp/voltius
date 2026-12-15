@@ -185,7 +185,7 @@ function RowSection({ label, rows }: { label: string; rows: [string, ReactNode][
   );
 }
 
-const objectTile = (icon: string) => <AvatarTile icon={icon} iconSize={20} className="w-10 h-10 rounded-lg" />;
+const objectTile = (icon: string) => <AvatarTile icon={icon} iconSize={16} className="w-10 h-10 rounded-lg" />;
 
 function SearchMoreRow({ more, disabledReason, onSearch }: { more: MoreDatabases; disabledReason?: string; onSearch: () => void }) {
   const { t } = useTranslation();

@@ -73,7 +73,7 @@ export function PairDeviceBody({ onClose }: { onClose: () => void }) {
           <p>{local("compare")}</p>
           <div
             data-pair-code
-            className="text-center text-4xl font-semibold tabular-nums tracking-widest text-(--t-text-primary)"
+            className="text-center text-4xl font-semibold tabular-nums text-(--t-text-primary)"
           >
             {formatCode(sas ?? 0)}
           </div>

@@ -81,7 +81,7 @@ export function VaultAdminDialogs({
     return (
       <Modal onClose={onClose} onEnter={commit}>
         <ModalCard className="p-6 flex flex-col gap-4 min-w-[21.333rem]">
-          <label htmlFor="vault-rename" className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <label htmlFor="vault-rename" className="text-xs font-semibold text-(--t-text-secondary)">
             {t("settings.vaults.general.vaultNameLabel")}
           </label>
           <input

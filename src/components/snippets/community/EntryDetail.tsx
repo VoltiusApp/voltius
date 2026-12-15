@@ -56,7 +56,7 @@ export function EntryDetail({ entry, onBack, onInstalled }: {
       <div className="flex items-start gap-3">
         <AvatarTile icon={isPack ? "lucide:package" : "lucide:code"} iconSize={18} className="w-11 h-11 rounded-xl" />
         <div className="flex flex-col gap-1 min-w-0">
-          <h2 className="text-base font-bold text-(--t-text-bright)">{entry.name}</h2>
+          <h2 className="text-base font-semibold text-(--t-text-bright)">{entry.name}</h2>
           <p className="text-xs text-(--t-text-muted)">
             {[
               entry.author ? t("snippets.community.by", { author: entry.author }) : null,

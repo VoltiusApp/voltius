@@ -60,7 +60,7 @@ export function PrivateVaultMembers({ header, handle, myUserId, layoutMode, chil
   return (
     <div className="flex-1 flex flex-col chrome-canvas">
       {header}
-      <div className="flex-1 overflow-y-auto px-9 pt-5 pb-9">
+      <div className="flex-1 overflow-y-auto px-(--page-gutter) pt-5 pb-8">
         <div className="mb-6">
           <SectionHeader label={t("members.heading.members")} count={1} />
           <div {...cardGridProps(layoutMode, "compact")}>

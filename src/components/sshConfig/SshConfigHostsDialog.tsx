@@ -95,7 +95,7 @@ function KeysSection({ keys, copyKeys, onCopyKeys, vaultName }: { keys: KeyRow[]
   return (
     <div className="flex flex-col gap-1 pt-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-(--t-text-dim)">{t("settings.hosts.sshConfig.keys.title")}</span>
+        <span className="text-xs font-semibold text-(--t-text-secondary)">{t("settings.hosts.sshConfig.keys.title")}</span>
         <div className="flex items-center gap-2 text-xs text-(--t-text-secondary)">
           {t("settings.hosts.sshConfig.keys.switch")}
           <Toggle checked={copyKeys} onChange={onCopyKeys} aria-label={t("settings.hosts.sshConfig.keys.switch")} />

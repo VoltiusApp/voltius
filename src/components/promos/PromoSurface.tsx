@@ -91,7 +91,7 @@ export function PromoFooter({ cta, onCta, busy = false, note, secondary, onSecon
 
 export function PromoTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="m-0 pr-8 text-2xl leading-tight font-bold tracking-[-0.01em] text-(--t-text-bright)">
+    <h2 className="m-0 pr-8 text-2xl leading-tight font-semibold tracking-[-0.01em] text-(--t-text-bright)">
       {children}
     </h2>
   );

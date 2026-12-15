@@ -173,7 +173,7 @@ function HostsRecap() {
   if (hosts === 0) return null;
   return (
     <div className="promo-rise mt-5 py-4 flex items-baseline gap-3 border-y border-(--t-border)">
-      <span className="text-[28px] leading-none font-bold tabular-nums text-(--t-text-bright)">{hosts}</span>
+      <span className="text-[28px] leading-none font-semibold tabular-nums text-(--t-text-bright)">{hosts}</span>
       <span className="text-xs text-(--t-text-muted)">{t("shared.promos.ended.recapHosts")}</span>
     </div>
   );

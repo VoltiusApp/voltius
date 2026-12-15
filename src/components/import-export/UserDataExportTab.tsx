@@ -30,7 +30,7 @@ export function UserDataExportTab() {
   return (
     <div className="flex flex-col gap-5 h-full">
       <div>
-        <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("importExport.include")}</p>
+        <p className="text-xs font-semibold mb-3 text-(--t-text-secondary)">{t("importExport.include")}</p>
         <div className="flex flex-col gap-2.5">
           {USER_DATA_HANDLERS.map((h) => (
             <label key={h.key} className="flex items-center gap-2 cursor-pointer select-none">

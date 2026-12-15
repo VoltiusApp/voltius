@@ -11,7 +11,7 @@ export function RemoteDeviceSessions() {
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+        <p className="text-xs font-semibold text-(--t-text-secondary)">
           {t("hosts.remoteSessions.title")}
         </p>
       </div>

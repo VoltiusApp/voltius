@@ -94,7 +94,7 @@ export function TwoFactorField({ entry, onChange, inputClassName, autoFocus, met
         spellCheck={false}
         maxLength={recovery ? 32 : 8}
         placeholder={recovery ? t("layout.twoFactor.recoveryPlaceholder") : t("layout.twoFactor.codePlaceholder")}
-        className={`${inputClassName} font-mono tracking-wider`}
+        className={`${inputClassName} font-mono`}
       />
       {canSwitch && (
         <button
