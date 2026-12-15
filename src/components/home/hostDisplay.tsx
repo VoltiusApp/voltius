@@ -7,6 +7,7 @@ import { useHostPingStore } from "@/stores/hostPingStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
+import { probesReachability } from "@/utils/connectionType";
 
 export function useConnectFromHome(): (conn: Connection) => void {
   const connect = useSessionStore((s) => s.connect);
@@ -36,7 +37,7 @@ export function HostPingDot({ connection, size = "md" }: { connection: Connectio
   const { t } = useTranslation();
   const [pingEnabled] = useToggle("reachability");
   const status = useHostPingStore((s) => s.statuses[connection.id]);
-  if (!pingEnabled || connection.ping_disabled || isSerialConn(connection)) return null;
+  if (!pingEnabled || connection.ping_disabled || isSerialConn(connection) || !probesReachability(connection)) return null;
   return (
     <StatusDot
       tone={pingStatusTone(status)}

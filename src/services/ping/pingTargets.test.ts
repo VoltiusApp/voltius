@@ -46,6 +46,11 @@ describe("buildPingTargets", () => {
     expect(targets.map((t) => t.key).sort()).toEqual(["h1:22", "h1:22|k"]);
   });
 
+  test("never probes a VNC host, still probes RDP", () => {
+    const targets = buildPingTargets([conn({ id: "v", port: 5901, connection_type: "vnc" }), conn({ id: "r", port: 3389, connection_type: "rdp" })], []);
+    expect(targets.map((t) => t.key)).toEqual(["h1:3389"]);
+  });
+
   test("excludes ping_disabled connections", () => {
     const targets = buildPingTargets([conn({ id: "a", ping_disabled: true })], []);
     expect(targets).toHaveLength(0);
