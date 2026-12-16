@@ -4,6 +4,11 @@ description: Rust pinned by rust-toolchain.toml with its build cache, plus the s
 runs:
   using: composite
   steps:
+    # In the background so it overlaps the build instead of delaying it.
+    - name: Free disk space
+      shell: bash
+      run: sudo rm -rf /usr/local/lib/android /usr/local/share/dotnet /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL > /dev/null 2>&1 &
+
     - uses: ./.github/actions/rust-env
 
     - name: Install system libraries

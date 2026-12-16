@@ -75,7 +75,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+          - os: macos-latest
+            mobile-target: aarch64-apple-ios
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -109,10 +112,17 @@ jobs:
 
       - uses: ./.github/actions/rust-env
         if: needs.changes.outputs.rust == 'true'
+        with:
+          target: ${{ matrix.mobile-target }}
 
       - name: Cargo check
         if: needs.changes.outputs.rust == 'true'
         run: cargo check --workspace
+
+      # Here rather than in mobile-check: macOS runners are scarce, so one per run.
+      - name: Cargo check for iOS
+        if: matrix.mobile-target && needs.changes.outputs.rust == 'true'
+        run: cargo check -p voltius --lib --target ${{ matrix.mobile-target }}
 
       # These modules have cfg(windows) tests that only a Windows run executes.
       - name: Windows-only tests
@@ -146,8 +156,6 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: aarch64-linux-android
-          - os: macos-latest
-            target: aarch64-apple-ios
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
