@@ -169,11 +169,13 @@ describe("attachTerminalImeGuard", () => {
       expect(sent).toEqual(["你好"]);
 
       // 2. Orphan WebKitGTK commit for "，": keydown(229) + beforeinput(insertFromComposition).
-      // Because beforeinput is cancelled, textarea.value stays "你好" so keydown(229)'s diff is empty.
+      // Simulate the browser's default action when beforeinput is not cancelled so this
+      // test proves preventDefault() is what keeps keydown(229)'s textarea diff empty.
       sent.length = 0;
       ta.dispatchEvent(keydown229());
       const orphan = beforeInput("，");
       ta.dispatchEvent(orphan);
+      if (!orphan.defaultPrevented && orphan.data) ta.value += orphan.data;
       expect(orphan.defaultPrevented).toBe(true);
       // Even if a stray compositionend fires afterwards, it is blocked.
       ta.dispatchEvent(composition("compositionend", "，"));
