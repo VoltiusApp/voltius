@@ -40,6 +40,14 @@ test("scrollbars and the selection colour read the theme directly", () => {
 });
 
 test("the page paints a background before any theme has been applied", () => {
-  // index.html styles <body> with bg-surface-0: it must resolve to a colour without --t-bg-terminal.
-  expect(block).toMatch(/--color-surface-0:\s*var\(--t-bg-terminal,\s*#[0-9a-f]{3,8}\)/i);
+  // index.html styles <body> with utilities from this palette. Each colour utility on the body must resolve to a
+  // colour without any --t-* token being set, i.e. its alias has a fallback.
+  const html = readFileSync(path.join(import.meta.dirname, "../index.html"), "utf8");
+  const bodyClasses = /<body[^>]*class="([^"]*)"/.exec(html)?.[1].split(/\s+/) ?? [];
+  const palette = bodyClasses.filter((c) => /^(bg|text|border)-(surface-\d|accent|text-(primary|secondary|muted)|border|status-(online|error))$/.test(c));
+  expect(palette.length, "body classes from the static palette").toBeGreaterThan(0);
+  for (const cls of palette) {
+    const token = "--color-" + cls.replace(/^(bg|text|border)-/, "");
+    expect(block, `${cls} needs ${token} with a fallback`).toMatch(new RegExp(`${token}:\\s*var\\(--t-[a-z0-9-]+,\\s*#[0-9a-f]{3,8}\\)`, "i"));
+  }
 });
