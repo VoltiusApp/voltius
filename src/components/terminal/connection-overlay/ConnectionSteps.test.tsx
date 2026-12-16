@@ -8,20 +8,34 @@ afterEach(cleanup);
 
 const steps: Step[] = [
   { id: "tcp", label: "TCP connection", status: "done" },
-  { id: "authenticating", label: "Authenticating", status: "active", detail: "as root" },
+  { id: "authenticating", label: "Host wird aufgeweckt (Wake-on-LAN)", status: "active", detail: "as root" },
   { id: "shell", label: "Opening shell", status: "pending" },
 ] as Step[];
 
-test("an auth prompt is not squeezed into the step rows' box", () => {
-  render(<ConnectionSteps steps={steps} authPrompt={<div data-testid="prompt">device code</div>} />);
-  const prompt = screen.getByTestId("prompt");
-  // The rows are a centred box that sizes to its text; the prompt sits next to them, not inside.
-  expect(prompt.closest(".w-fit")).toBeNull();
-  expect(screen.getByText("Authenticating").closest(".w-fit")).not.toBeNull();
+const row = (label: string) => screen.getByText(label).closest("[class*='col-start-2']") as HTMLElement;
+
+test("every step sits in the same column, so the icons line up whatever the label widths", () => {
+  render(<ConnectionSteps steps={steps} />);
+  const rows = steps.map((s) => row(s.label));
+  for (const r of rows) {
+    expect(r).not.toBeNull();
+    expect(r.parentElement).toBe(rows[0].parentElement);
+  }
+  expect(rows[0].parentElement!.className).toContain("grid-cols-[1fr_fit-content(22rem)_1fr]");
 });
 
-test("the prompt follows the authenticating step only", () => {
-  render(<ConnectionSteps steps={steps} authPrompt={<div data-testid="prompt" />} />);
+test("an auth prompt spans the full width, outside the step column", () => {
+  render(<ConnectionSteps steps={steps} authPrompt={<div data-testid="prompt">device code</div>} />);
+  const wrapper = screen.getByTestId("prompt").parentElement!;
+  expect(wrapper.className).toContain("col-span-full");
+  expect(wrapper.className).not.toContain("col-start-2");
+  // It follows the authenticating row.
+  expect(wrapper.previousElementSibling).toBe(row("Host wird aufgeweckt (Wake-on-LAN)"));
+});
+
+test("no prompt, no wrapper; and only one prompt is rendered", () => {
+  const { container, rerender } = render(<ConnectionSteps steps={steps} />);
+  expect(container.querySelector(".col-span-full")).toBeNull();
+  rerender(<ConnectionSteps steps={steps} authPrompt={<div data-testid="prompt" />} />);
   expect(screen.getAllByTestId("prompt")).toHaveLength(1);
-  expect(screen.getByText("Opening shell")).toBeTruthy();
 });

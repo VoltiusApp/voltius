@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Step, StepStatus } from "./types";
 import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
+  // One shared middle column, as wide as the widest row (12rem to 22rem): every icon lines up and the group stays
+  // centred. An auth prompt spans all three columns, so it keeps the full width of the overlay.
   return (
-    <div className="w-full space-y-1 text-left">
+    <div className="grid w-full grid-cols-[1fr_fit-content(22rem)_1fr] gap-y-1 text-left">
       {steps.map((step) => (
-        <div key={step.id}>
-          {/* Rows form a centred box that grows with its text (up to a cap); an auth prompt below keeps the full width. */}
+        <Fragment key={step.id}>
           <div
             aria-current={step.status === "active" ? "step" : undefined}
-            className={`flex items-center gap-3 min-h-10 w-fit min-w-48 max-w-[22rem] mx-auto transition-opacity duration-200 ${
+            className={`col-start-2 flex items-center gap-3 min-h-10 min-w-[min(12rem,100%)] transition-opacity duration-200 ${
               step.status === "pending" ? "opacity-25" : "opacity-100"
             }`}
           >
@@ -22,8 +23,8 @@ export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authProm
               )}
             </div>
           </div>
-          {step.id === "authenticating" && authPrompt}
-        </div>
+          {step.id === "authenticating" && authPrompt && <div className="col-span-full">{authPrompt}</div>}
+        </Fragment>
       ))}
     </div>
   );
