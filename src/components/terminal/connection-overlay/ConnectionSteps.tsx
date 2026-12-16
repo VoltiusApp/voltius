@@ -3,9 +3,8 @@ import type { Step, StepStatus } from "./types";
 import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
-  // One shared middle column, as wide as the widest row (rows are capped at 22rem). The 12rem floor is on the
-  // track, where `100%` is the container: on the rows it would resolve against the column they size. Every icon
-  // lines up and the group stays centred. An auth prompt spans all three columns, so it keeps the full width.
+  // The 12rem floor lives on the track, where `100%` is the container; on the rows it would resolve
+  // against the column they size.
   return (
     <div className="grid w-full grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr] gap-y-1 text-left">
       {steps.map((step) => (

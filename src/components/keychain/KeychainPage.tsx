@@ -33,7 +33,7 @@ import { useAllFolders } from "@/hooks/useAllFolders";
 import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
-import { EmptyState } from "@/components/shared/EmptyState";
+import { EmptyState, type EmptyStateAction } from "@/components/shared/EmptyState";
 import { KeychainToolbar } from "./KeychainToolbar";
 import { KeySection, IdentitySection } from "./KeyCards";
 import { KeyForm } from "./KeyForm";
@@ -573,9 +573,12 @@ export default function KeychainPage() {
   const inFolderView = !!activeFolderId && !q;
   const showKeys = !inFolderView || filteredKeys.length > 0 || (showKeyForm && !editingKey);
   const showIdentities = !inFolderView || filteredIdentities.length > 0 || (showIdentityForm && !editingIdentity);
-  // Nothing at all: one centred state, like every other page, instead of two stacked section states.
   const vaultIsEmpty = !q && tagFilter.length === 0 && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
     && visibleFolders.length === 0 && !showKeyForm && !showIdentityForm;
+  const addActions: EmptyStateAction[] = [
+    ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), icon: "lucide:key-round", onClick: () => openKeyForm(null) }] : []),
+    ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), icon: "lucide:user-round", onClick: () => openIdentityForm(null) }] : []),
+  ];
 
   return (
     <>
@@ -789,10 +792,7 @@ export default function KeychainPage() {
             )}
 
             {!showKeys && !showIdentities && (
-              <FolderEmptyState actions={[
-                ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), onClick: () => openKeyForm(null) }] : []),
-                ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), onClick: () => openIdentityForm(null) }] : []),
-              ]} />
+              <FolderEmptyState actions={addActions} />
             )}
 
             {vaultIsEmpty && (
@@ -800,10 +800,7 @@ export default function KeychainPage() {
                 icon="lucide:key-round"
                 title={t("keychain.page.emptyState.title")}
                 body={t("keychain.page.emptyState.body")}
-                action={[
-                  ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), icon: "lucide:key-round", onClick: () => openKeyForm(null) }] : []),
-                  ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), icon: "lucide:user-round", onClick: () => openIdentityForm(null) }] : []),
-                ]}
+                action={addActions}
               />
             )}
 

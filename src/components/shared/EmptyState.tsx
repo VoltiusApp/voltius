@@ -7,10 +7,6 @@ const SIZES = {
 
 export interface EmptyStateAction { label: string; onClick: () => void; icon?: string }
 
-/**
- * The centred call to action is always the quiet (tonal) button: the toolbar above already carries
- * the one filled primary for the same action, and a view shows a single filled button.
- */
 export function EmptyState({ icon, title, body, action, links, size = "page" }: {
   icon: string;
   title: string;
@@ -37,7 +33,7 @@ export function EmptyState({ icon, title, body, action, links, size = "page" }: 
               key={a.label}
               type="button"
               onClick={a.onClick}
-              className={`btn btn-secondary flex items-center gap-2 rounded-lg font-medium border border-(--t-border) ${s.button}`}
+              className={`flex items-center gap-2 rounded-lg font-medium transition-colors bg-(--t-bg-elevated) hover:bg-(--t-bg-input-hover) text-(--t-accent) border border-(--t-border-hover) ${s.button}`}
             >
               <Icon icon={a.icon ?? "lucide:plus"} width={s.plus} />
               {a.label}

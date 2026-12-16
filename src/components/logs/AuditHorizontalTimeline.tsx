@@ -1,6 +1,5 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "@/components/shared/EmptyState";
 import i18n from "@/i18n";
 import type { AuditLog } from "@/services/auditService";
 import { ACTION_META, FALLBACK_META, actorName, actorTitle } from "./AuditEventRow";
@@ -147,12 +146,6 @@ export function AuditHorizontalTimeline({ logs }: Props) {
   const { t } = useTranslation();
   const scale = buildTimelineScale(logs);
   const events = buildTimelineEvents(logs, scale);
-
-  if (logs.length === 0) {
-    return (
-      <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
-    );
-  }
 
   return (
     <div className="h-full overflow-x-auto overflow-y-hidden px-5 py-6">

@@ -32,7 +32,6 @@ test("an auth prompt spans the full width, outside the step column", () => {
   const wrapper = screen.getByTestId("prompt").parentElement!;
   expect(wrapper.className).toContain("col-span-full");
   expect(wrapper.className).not.toContain("col-start-2");
-  // It follows the authenticating row.
   expect(wrapper.previousElementSibling).toBe(row("Host wird aufgeweckt (Wake-on-LAN)"));
 });
 

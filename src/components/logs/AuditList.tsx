@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "@/components/shared/EmptyState";
 import type { AuditLog } from "@/services/auditService";
 import { formatDateTime, HOUR_MINUTE, SHORT_DATE } from "@/utils/localeFormat";
 import { ActionDot, ActorAvatar, AuditBadges, actionName, actorName, auditDetail } from "./AuditEventRow";
@@ -37,12 +36,6 @@ function AuditTableRow({ log }: { log: AuditLog }) {
 
 export function AuditList({ logs }: Props) {
   const { t } = useTranslation();
-
-  if (logs.length === 0) {
-    return (
-      <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
-    );
-  }
 
   return (
     <div className="flex flex-col divide-y divide-(--t-border)">

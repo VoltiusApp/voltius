@@ -36,7 +36,6 @@ function SearchEverything() {
   );
 }
 
-/** One row: the connect field takes the free width, the quick actions sit beside it (they wrap below on a narrow window). */
 function LauncherBar() {
   const { t } = useTranslation();
   const openImportExport = useUIStore((s) => s.openImportExport);

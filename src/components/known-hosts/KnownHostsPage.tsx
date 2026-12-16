@@ -154,7 +154,8 @@ export default function KnownHostsPage() {
             </>
           )}
           <HostAuthoritiesSection
-            className="mt-8 p-4 rounded-xl bg-(--t-bg-card) border border-(--t-border)"
+            className="mt-8 p-4 rounded-xl bg-(--t-bg-card)"
+            rowSurface="bg-(--t-bg-elevated)"
             canEdit
             filter={(a) => match(a.patterns, a.comment)}
           />

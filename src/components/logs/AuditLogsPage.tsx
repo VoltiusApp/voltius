@@ -11,6 +11,7 @@ import { AuditTimeline } from "./AuditTimeline";
 import { AuditHorizontalTimeline } from "./AuditHorizontalTimeline";
 import { AuditList } from "./AuditList";
 import { AuditExportButton } from "./AuditExportButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { applyAuditLogSearch } from "./auditLogToolbarUtils";
 import { actorName } from "./AuditEventRow";
 
@@ -143,6 +144,8 @@ export default function AuditLogsPage() {
             <div className="flex items-center justify-center py-16">
               <Icon icon="lucide:loader-circle" width={24} className="animate-spin text-(--t-text-dim)" />
             </div>
+          ) : visibleLogs.length === 0 ? (
+            <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
           ) : layout === "timeline" ? (
             <AuditTimeline logs={visibleLogs} />
           ) : layout === "horizontal" ? (

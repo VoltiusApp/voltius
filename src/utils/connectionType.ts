@@ -74,7 +74,6 @@ export function openIcon(c: Pick<Connection, "connection_type">): string {
 
 type DatabaseHost = Pick<Connection, "host"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> };
 
-/** The line under a host's name: where it points, in the form its protocol is usually written. */
 export function endpointLabel(
   c: Pick<Connection, "host" | "port" | "connection_type" | "serial_port" | "serial_baud"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> },
   username: string | undefined,
