@@ -36,7 +36,7 @@ export function SettingsGroup({ title, divided, className, children }: {
     // M3 list: section header + flat rows edge to edge (the page keeps 16 px gutters).
     return (
       <div className={className}>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{title}</h3>
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{title}</h3>
         <div data-settings-list className="-mx-4">
           <InSettingsGroup.Provider value={true}>{children}</InSettingsGroup.Provider>
         </div>
@@ -45,7 +45,7 @@ export function SettingsGroup({ title, divided, className, children }: {
   }
   return (
     <div className={className}>
-      <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+      <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
         {title}
       </h3>
       <div

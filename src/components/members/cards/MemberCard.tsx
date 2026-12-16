@@ -38,7 +38,7 @@ export function YouBadge({ grid }: { grid?: boolean }) {
   const { t } = useTranslation();
   return (
     <span
-      className={grid ? "text-[9px] px-1 py-0.5 rounded-sm shrink-0" : "text-[10px] px-1.5 py-0.5 rounded-sm shrink-0"}
+      className={grid ? "text-3xs px-1 py-0.5 rounded-sm shrink-0" : "text-3xs px-1.5 py-0.5 rounded-sm shrink-0"}
       style={{ color: "var(--t-text-dim)", background: "var(--t-bg-elevated)" }}
     >
       {t("members.youBadge")}
@@ -92,7 +92,7 @@ export function MemberCard({
             {isMe && <YouBadge grid />}
           </div>
           {secondaryHandle(member) && (
-            <p className="text-[10px] truncate max-w-[120px] text-(--t-text-secondary)">{secondaryHandle(member)}</p>
+            <p className="text-3xs truncate max-w-[120px] text-(--t-text-secondary)">{secondaryHandle(member)}</p>
           )}
           <RoleBadges member={member} roles={roles} canManage={canManage} onAddRole={onAddRole} />
         </div>

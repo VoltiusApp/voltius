@@ -46,7 +46,7 @@ export function EmptyState({ icon, title, body, action, primary, links, size = "
           {links.map((l) => (
             <button key={l.label} type="button" onClick={l.onClick} className="flex items-center gap-1.5 text-xs text-(--t-text-secondary) hover:text-(--t-accent) transition-colors">
               {l.label}
-              {l.hint && <kbd className="text-[10px] px-1 rounded-sm border border-(--t-border) text-(--t-text-dim)">{l.hint}</kbd>}
+              {l.hint && <kbd className="text-3xs px-1 rounded-sm border border-(--t-border) text-(--t-text-dim)">{l.hint}</kbd>}
             </button>
           ))}
         </div>

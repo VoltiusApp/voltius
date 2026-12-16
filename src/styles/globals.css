@@ -30,6 +30,10 @@
 
   --font-weight-medium-bold: 530;
 
+  /* Two sizes below `xs`, kept at the values the app has always used for badges, counters and meta
+     text (10px and 11px at the 15px root). They are tokens so a stylesheet can change them in one place. */
+  --text-3xs: 0.667rem;
+  --text-2xs: 0.733rem;
   --text-xs: 0.867rem;
   --text-xs--line-height: 1.333rem;
   --text-sm: 1rem;
@@ -232,6 +236,9 @@
   --t-elev-1-hover: 0 10px 28px -6px rgba(0, 0, 0, 0.65);
   --t-elev-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
   --t-elev-3: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+  /* Horizontal gutters: page content, and the bars above it (vault header, section tabs, toolbars). */
+  --page-gutter: 2.25rem;
+  --bar-gutter: 1.25rem;
   --r-sm: 0.625rem;
   --r-md: 0.875rem;
   --r-lg: 1.125rem;
@@ -397,6 +404,8 @@
 }
 
 @layer utilities {
+  /* `.section-label` marks small uppercase section labels. It carries no style of its own: a stylesheet
+     (a theme, a plugin) targets it to restyle every such label at once. */
   @keyframes border-trace {
     to {
       stroke-dashoffset: -193;
@@ -426,6 +435,11 @@
       linear-gradient(140deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 100%),
       color-mix(in srgb, var(--t-bg-card) 80%, transparent);
     box-shadow: var(--t-ring-strong), var(--t-elev-1-hover), var(--t-highlight-strong);
+  }
+
+  /* Selected / editing / active / focused cards keep their resting edge on hover (only the fill lightens). */
+  .surface-glass-interactive[data-card-quiet]:hover:not(:disabled) {
+    box-shadow: var(--t-ring), var(--t-elev-1), var(--t-highlight);
   }
 
   .surface-glass-modal {
@@ -846,6 +860,8 @@ fieldset:disabled :is(input, textarea, button) { cursor: default; }
    on purpose so it wins over Tailwind's layers. Desktop never gets the attribute. */
 html[data-android] {
   --vt-fs: var(--vt-font-scale, 1);
+  --text-3xs: calc(0.667rem * var(--vt-fs));
+  --text-2xs: calc(0.733rem * var(--vt-fs));
   --text-xs: calc(0.867rem * var(--vt-fs));
   --text-xs--line-height: calc(1.333rem * var(--vt-fs));
   --text-sm: calc(1rem * var(--vt-fs));

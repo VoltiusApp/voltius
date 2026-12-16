@@ -181,7 +181,7 @@ function HostCardBody({
     <span className="flex items-center" title={presenceTitle}>
       <MiniAvatar name={presence.primary.avatar} size={18} />
       {presence.overflow > 0 && (
-        <span className="ml-1 text-[10px] font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
+        <span className="ml-1 text-3xs font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
           +{presence.overflow}
         </span>
       )}
@@ -388,7 +388,7 @@ function HostCardBody({
                 </div>
                 <div className="self-start w-full min-h-[26px]" style={{ maxWidth: tagMaxWidth }}>
                   {connection.tags.length > 0 && (
-                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" maxWidth={tagMaxWidth} />
+                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" maxWidth={tagMaxWidth} />
                   )}
                 </div>
               </div>
@@ -416,7 +416,7 @@ function HostCardBody({
                   <span className="w-2 h-2 rounded-full bg-[#ff5f56]" />
                   <span className="w-2 h-2 rounded-full bg-[#ffbd2e]" />
                   <span className="w-2 h-2 rounded-full bg-[#27c93f]" />
-                  {viewOnly && <span className="ml-1 text-[10px] leading-2 font-sans font-semibold">{t("members.viewAs.level.view")}</span>}
+                  {viewOnly && <span className="ml-1 text-3xs leading-2 font-sans font-semibold">{t("members.viewAs.level.view")}</span>}
                 </div>
                 <div className="flex items-center min-w-0 w-full">
                   {fileOnly ? (

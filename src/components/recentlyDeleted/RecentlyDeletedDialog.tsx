@@ -75,7 +75,7 @@ function DesktopRecentlyDeleted() {
 
           <div className="flex items-center gap-2.5 px-5 py-3 border-t border-(--t-border) bg-(--t-bg-elevated)">
             <Icon icon="lucide:history" width={14} className="text-(--t-text-dim) shrink-0" />
-            <p className="text-[11px] text-(--t-text-dim) flex-1">{t(`${T}.footer`)}</p>
+            <p className="text-2xs text-(--t-text-dim) flex-1">{t(`${T}.footer`)}</p>
             <VaultHistoryLink className="text-xs text-(--t-accent) hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed" />
           </div>
         </ModalCard>

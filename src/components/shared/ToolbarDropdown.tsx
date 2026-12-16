@@ -209,7 +209,7 @@ export function ToolbarDropdown<T extends string>({
           <Icon icon={icon} width={24} />
           {selectionCount > 0 && (
             <span
-              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-[9px] font-bold px-0.5 leading-none"
+              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-3xs font-bold px-0.5 leading-none"
               style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
             >
               {selectionCount}

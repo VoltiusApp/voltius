@@ -6,7 +6,7 @@ import { statusSurface } from "./statusSurface";
 type PillTone = "error" | "warning";
 
 const ENVIRONMENT_TONE: Partial<Record<DatabaseEnvironment, PillTone>> = { production: "error", staging: "warning" };
-const PILL_SHAPE = "px-1.5 py-0.5 rounded-md text-[11px] font-semibold";
+const PILL_SHAPE = "px-1.5 py-0.5 rounded-md text-2xs font-semibold";
 
 export function HostPill({ tone, className = PILL_SHAPE, children }: { tone?: PillTone; className?: string; children: ReactNode }) {
   return (

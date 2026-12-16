@@ -68,7 +68,7 @@ function DesktopSettings() {
           style={{ width: "15rem" }}
         >
           <div className="px-5 mb-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+            <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
               {t("settings.chrome.title")}
             </span>
           </div>
@@ -91,7 +91,7 @@ function DesktopSettings() {
             >
               <Icon icon="lucide:list-restart" width={15} className="shrink-0" style={{ color: changedView ? "var(--t-accent)" : "inherit" }} />
               <span className="flex-1 min-w-0">{t("settings.search.changed")}</span>
-              <span className="text-[10px] font-semibold tabular-nums px-1.5 rounded-full bg-(--t-bg-input) text-(--t-text-dim)">{changedCount}</span>
+              <span className="text-3xs font-semibold tabular-nums px-1.5 rounded-full bg-(--t-bg-input) text-(--t-text-dim)">{changedCount}</span>
             </button>
             <div className="mx-3 my-1.5 border-t border-t-(--t-border)" />
             {nav.map((item) => {
@@ -121,7 +121,7 @@ function DesktopSettings() {
                 >
                   <Icon icon={item.icon} width={15} className="shrink-0" style={{ color: active ? "var(--t-accent)" : "inherit" }} />
                   <span className="flex-1 min-w-0">{item.label}</span>
-                  {searching && matches > 0 && <span className="text-[10px] tabular-nums text-(--t-text-dim)">{matches}</span>}
+                  {searching && matches > 0 && <span className="text-3xs tabular-nums text-(--t-text-dim)">{matches}</span>}
                 </button>
               );
 

@@ -343,7 +343,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             <div
               className="px-4 py-2 flex items-center gap-2 border-b border-b-(--t-bg-card-hover)"
             >
-              <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+              <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
                 {t("keychain.keyForm.sectionKeyExport")}
               </span>
             </div>

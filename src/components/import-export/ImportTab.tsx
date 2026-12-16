@@ -60,7 +60,7 @@ function ReadOnlySection({ label, rows }: { label: string; rows: { icon: string;
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim) mb-1">{label}</span>
+      <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) mb-1">{label}</span>
       {rows.map((r, i) => (
         <ItemRow key={i} icon={r.icon} title={r.title} sub={r.sub} readOnly isDupe={false} action="include" onToggle={() => {}} onActionChange={() => {}} />
       ))}
@@ -159,7 +159,7 @@ function GroupHeader({ label, icon, included, total, allSkipped, collapsed, onTo
       >
         <Icon icon={collapsed ? "lucide:chevron-right" : "lucide:chevron-down"} width={11} style={{ color: "var(--t-text-dim)" }} />
         <Icon icon={icon} width={12} style={{ color: "var(--t-text-dim)" }} />
-        <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{label}</span>
+        <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{label}</span>
         <span className="text-xs text-(--t-text-muted)">{included}/{total}</span>
       </button>
       {!collapsed && (
@@ -736,7 +736,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
         <div data-chip-group className="flex flex-wrap gap-1.5">
           {IMPORTERS.map(importer => (
             <SourceChip
@@ -766,7 +766,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
       {writableVaults.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
           <VaultChipSelect selectedIds={targetVaultIds} onChange={setTargetVaultIds} writableOnly />
         </div>
       )}

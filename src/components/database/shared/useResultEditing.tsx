@@ -111,7 +111,7 @@ function RiskDetails({ prompt }: { prompt: RiskPrompt }) {
       </ul>
       <pre
         data-db-risky-sql
-        className="max-h-40 overflow-auto m-0 p-2 rounded-md font-mono text-[11px] leading-4 whitespace-pre-wrap wrap-break-word text-(--t-text-secondary) bg-(--t-bg-input)"
+        className="max-h-40 overflow-auto m-0 p-2 rounded-md font-mono text-2xs leading-4 whitespace-pre-wrap wrap-break-word text-(--t-text-secondary) bg-(--t-bg-input)"
         style={{ boxShadow: "var(--t-ring)" }}
       >
         {preview.join(";\n\n")}

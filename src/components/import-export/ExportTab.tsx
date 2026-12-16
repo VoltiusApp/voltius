@@ -167,7 +167,7 @@ export function ExportTab({ selection, preselectedTypes }: {
 
       <div className="flex gap-6">
         <div className="flex-1">
-          <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("importExport.include")}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{t("importExport.include")}</p>
           <div className="flex flex-col gap-2.5">
             {HANDLERS.map(h => {
               if (!h.isActive(selection)) return null;
@@ -207,7 +207,7 @@ export function ExportTab({ selection, preselectedTypes }: {
         </div>
 
         <div className="flex-1">
-          <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("importExport.export.format")}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{t("importExport.export.format")}</p>
           <div className="flex flex-col gap-2">
             {!lockJsonFormat ? (
               <div className="flex gap-0.5 p-0.5 rounded-lg w-fit" style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)" }}>

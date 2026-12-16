@@ -138,7 +138,7 @@ export default function AccountSection() {
   return (
     <div className="p-6 space-y-4">
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.account.modeTitle")}
         </h3>
         <div
@@ -155,7 +155,7 @@ export default function AccountSection() {
 
       {mode === "server" && (
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
             {t("settings.account.handle.title")}
           </h3>
           <HandleCard me={me} />
@@ -179,7 +179,7 @@ export default function AccountSection() {
       {mode === "server" && <PlansSection />}
 
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.account.sessionSecurity.title")}
         </h3>
         <SessionSecuritySettings mode={mode} />
@@ -393,7 +393,7 @@ export function PlansSection() {
 
   return (
     <div>
-      <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+      <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
         {t("settings.account.plan.title")}
       </h3>
 

@@ -414,7 +414,7 @@ function RunHint() {
   const { t } = useTranslation();
   const mod = primaryModifierLabel("Enter");
   const key = (label: string) => (
-    <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-(--t-bg-input) text-(--t-text-primary)" style={{ boxShadow: "var(--t-ring)" }}>{label}</kbd>
+    <kbd className="font-mono text-2xs px-1.5 py-0.5 rounded-md bg-(--t-bg-input) text-(--t-text-primary)" style={{ boxShadow: "var(--t-ring)" }}>{label}</kbd>
   );
   return (
     <div className="absolute right-3 bottom-2 z-10 flex items-center gap-3 text-xs pointer-events-none text-(--t-text-dim)" aria-hidden>

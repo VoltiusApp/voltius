@@ -455,7 +455,7 @@ function FileRow({ file, checked, selecting, moreLabel, onTap, onLong, onToggle,
       </span>
       <span className="flex flex-col min-w-0 flex-1 py-2 pl-1">
         <span className="text-sm text-(--t-text-primary) truncate">{file.name}</span>
-        {!file.isDir && <span className="text-[11px] text-(--t-text-dim)">{formatSize(file.size)}</span>}
+        {!file.isDir && <span className="text-2xs text-(--t-text-dim)">{formatSize(file.size)}</span>}
       </span>
       {!selecting && (
         <button data-sftp-row-actions={file.path} aria-label={moreLabel} onClick={(e) => { e.stopPropagation(); onMore(); }}

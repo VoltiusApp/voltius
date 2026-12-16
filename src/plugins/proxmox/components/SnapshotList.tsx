@@ -81,7 +81,7 @@ export function SnapshotList({
         >
           <Icon icon="lucide:arrow-left" width={12} />
         </button>
-        <span className="text-[11px] font-medium text-(--t-text-primary) truncate">
+        <span className="text-2xs font-medium text-(--t-text-primary) truncate">
           {t("sheetTitleWithId", { name: vmName, vmid })}
         </span>
       </div>
@@ -95,13 +95,13 @@ export function SnapshotList({
             onChange={(e) => onSnapshotInputChange(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && create()}
             placeholder={t("newSnapshotPlaceholder")}
-            className="flex-1 min-w-0 bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
+            className="flex-1 min-w-0 bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-3xs text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
           />
           <button
             onClick={create}
             disabled={creating || !snapshotInput.trim()}
             title={t("createSnapshot")}
-            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-[10px] text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
+            className="px-2 py-0.5 rounded-sm border border-(--t-border) text-3xs text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             {creating ? <Icon icon="lucide:loader-circle" width={11} className="animate-spin" /> : "+"}
           </button>
@@ -111,7 +111,7 @@ export function SnapshotList({
           value={snapshotInputDesc}
           onChange={(e) => onSnapshotDescChange(e.target.value)}
           placeholder={t("descriptionPlaceholder")}
-          className="bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-[10px] text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
+          className="bg-(--t-bg-input) border border-(--t-border) rounded-sm px-2 py-0.5 text-3xs text-(--t-text-primary) placeholder:text-(--t-text-muted) outline-hidden focus:border-(--t-accent)"
         />
       </div>
 
@@ -119,7 +119,7 @@ export function SnapshotList({
       <div className="flex-1 overflow-y-auto">
         {snapshots.length === 0 ? (
           <div className="flex items-center justify-center h-16 opacity-40">
-            <p className="text-[11px] text-(--t-text-muted)">{t("noSnapshots")}</p>
+            <p className="text-2xs text-(--t-text-muted)">{t("noSnapshots")}</p>
           </div>
         ) : (
           snapshots.map((snap) => (
@@ -130,19 +130,19 @@ export function SnapshotList({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`text-[11px] truncate ${snap.is_current ? "font-semibold text-(--t-text-primary)" : "text-(--t-text-primary)"}`}
+                    className={`text-2xs truncate ${snap.is_current ? "font-semibold text-(--t-text-primary)" : "text-(--t-text-primary)"}`}
                   >
                     {snap.name}
                   </span>
                   {snap.is_current && (
-                    <span className="text-[9px] px-1 rounded-sm bg-(--t-accent) text-(--t-on-accent) shrink-0">{t("hereBadge")}</span>
+                    <span className="text-3xs px-1 rounded-sm bg-(--t-accent) text-(--t-on-accent) shrink-0">{t("hereBadge")}</span>
                   )}
                 </div>
                 {snap.timestamp && (
-                  <p className="text-[10px] text-(--t-text-muted) truncate">{snap.timestamp}</p>
+                  <p className="text-3xs text-(--t-text-muted) truncate">{snap.timestamp}</p>
                 )}
                 {snap.description && (
-                  <p className="text-[10px] text-(--t-text-muted) truncate">{snap.description}</p>
+                  <p className="text-3xs text-(--t-text-muted) truncate">{snap.description}</p>
                 )}
               </div>
               {!snap.is_current && (

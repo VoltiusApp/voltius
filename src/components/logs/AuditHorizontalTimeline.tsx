@@ -166,8 +166,8 @@ export function AuditHorizontalTimeline({ logs }: Props) {
                 className="absolute top-0 h-full border-l border-(--t-border) px-2 py-3"
                 style={{ left: `${bucket.left}%`, width: `${bucket.width}%` }}
               >
-                <div className="text-[11px] font-semibold text-(--t-text-primary) truncate">{bucket.label}</div>
-                {bucket.sublabel && <div className="text-[10px] text-(--t-text-dim) truncate">{bucket.sublabel}</div>}
+                <div className="text-2xs font-semibold text-(--t-text-primary) truncate">{bucket.label}</div>
+                {bucket.sublabel && <div className="text-3xs text-(--t-text-dim) truncate">{bucket.sublabel}</div>}
               </div>
             ))}
           </div>
@@ -202,7 +202,7 @@ export function AuditHorizontalTimeline({ logs }: Props) {
                 style={{ top: above ? 28 : -Number.parseInt(connectorHeight, 10), height: connectorHeight }}
               />
               <div
-                className="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white text-[10px] font-bold border-2 shadow-lg transition-transform group-hover:scale-110 group-focus:scale-110"
+                className="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white text-3xs font-bold border-2 shadow-lg transition-transform group-hover:scale-110 group-focus:scale-110"
                 style={{ background: avatarColor(log.actor_name), borderColor: meta.color }}
                 title={actorTitle(log)}
               >
@@ -227,7 +227,7 @@ export function AuditHorizontalTimeline({ logs }: Props) {
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-(--t-text-primary) truncate">{actorName(log)}</div>
                     <div className="text-sm text-(--t-text-secondary) leading-snug">{meta.label(log)}</div>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-(--t-text-dim)">
+                    <div className="mt-1 flex items-center gap-2 text-2xs text-(--t-text-dim)">
                       <span>{formatEventTime(log.created_at)}</span>
                       {log.source === "client" && <span className="rounded-full border border-(--t-border) px-1.5 py-0.5">{t("logs.badges.client")}</span>}
                     </div>

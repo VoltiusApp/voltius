@@ -124,7 +124,7 @@ export default function KnownHostsPage() {
         className="flex-1 overflow-y-auto"
         onClick={() => { /* deselect handled by useDragSelection */ }}
       >
-        <div className="px-9 pt-5 pb-9">
+        <div className="px-(--page-gutter) pt-5 pb-9">
           {filtered.length === 0 ? (
             <EmptyState
               icon={q ? "lucide:search-x" : "lucide:fingerprint-pattern"}

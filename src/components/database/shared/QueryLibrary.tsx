@@ -213,13 +213,13 @@ export function QueryHistoryList({ sessionId, session, connection, mobile = fals
                     data-db-history-error
                     aria-expanded={expanded === e.id}
                     title={e.error}
-                    className={`block w-full mt-1 text-left font-mono text-[11px] text-(--t-status-error) ${expanded === e.id ? "whitespace-pre-wrap wrap-break-word" : "truncate"}`}
+                    className={`block w-full mt-1 text-left font-mono text-2xs text-(--t-status-error) ${expanded === e.id ? "whitespace-pre-wrap wrap-break-word" : "truncate"}`}
                     onClick={(c) => { c.stopPropagation(); setExpanded(expanded === e.id ? null : e.id); }}
                   >
                     {e.error}
                   </button>
                 )}
-                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-(--t-text-dim) tabular-nums">
+                <p className="mt-1 flex items-center gap-1.5 text-2xs text-(--t-text-dim) tabular-nums">
                   {e.agent && (
                     <span className="px-1 rounded-sm font-semibold text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_12%,transparent)]">{t("database.history.agent")}</span>
                   )}
@@ -312,7 +312,7 @@ export function SavedQueryList({ sessionId, session, connection, mobile = false,
               <Icon icon={savedQueryIcon(s)} width={mobile ? 18 : 14} className="shrink-0 text-(--t-text-dim)" />
               <div className="flex-1 min-w-0">
                 <p className={`truncate font-medium text-(--t-text-primary) ${mobile ? "text-base" : "text-sm"}`}>{s.name}</p>
-                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-[11px]"}`}>{savedQuerySummary(s)}</p>
+                <p className={`truncate text-(--t-text-dim) ${s.description ? "text-xs" : "font-mono text-2xs"}`}>{savedQuerySummary(s)}</p>
               </div>
               <RowIconButton
                 icon="lucide:ellipsis"
