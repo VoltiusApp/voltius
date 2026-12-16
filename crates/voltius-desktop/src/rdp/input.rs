@@ -101,6 +101,12 @@ impl Inputs {
         out
     }
 
+    pub(super) fn encode_injected(&mut self, events: &[Input]) -> Vec<InputEvent> {
+        let user_holds = |event: &Input| matches!(event, Input::Key { code, .. } if self.held.contains_key(code.as_str()));
+        let own: Vec<Input> = events.iter().filter(|e| !user_holds(e)).cloned().collect();
+        self.encode(&own)
+    }
+
     fn key(&mut self, code: &str, key: &str, down: bool, out: &mut Vec<InputEvent>) {
         let id = if code.is_empty() { key } else { code };
         let resolved = if down {
@@ -338,5 +344,29 @@ mod tests {
         );
         let many = inputs.encode(&[Input::Wheel { dx: 0, dy: -100 }]);
         assert_eq!(many.len(), usize::from(MAX_WHEEL_NOTCHES));
+    }
+
+    #[test]
+    fn an_injected_paste_leaves_a_ctrl_the_user_holds_pressed() {
+        let mut inputs = Inputs::default();
+        inputs.encode(&[key("ControlLeft", "Control", true)]);
+        let paste = [
+            key("ControlLeft", "Control", true),
+            key("KeyV", "v", true),
+            key("KeyV", "v", false),
+            key("ControlLeft", "Control", false),
+        ];
+        assert_eq!(
+            inputs.encode_injected(&paste),
+            [
+                scancode(KeyboardFlags::DOWN, 0x2f),
+                scancode(KeyboardFlags::RELEASE, 0x2f),
+            ]
+        );
+        assert!(inputs.held.contains_key("ControlLeft"));
+        let released = inputs.encode(&[key("ControlLeft", "Control", false)]);
+        assert_eq!(released, [scancode(KeyboardFlags::RELEASE, 0x1d)]);
+        assert_eq!(inputs.encode_injected(&paste).len(), 4);
+        assert!(inputs.held.is_empty());
     }
 }

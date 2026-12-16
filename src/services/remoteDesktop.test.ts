@@ -15,6 +15,7 @@ const files = vi.hoisted(() => ({
   rerun: null as null | ((tid: string) => Promise<void>),
   cancel: vi.fn(() => true),
   opts: null as unknown,
+  transfers: [] as { id: string; skipped?: string[] }[],
 }));
 vi.mock("@/services/sftp", () => ({
   onTransferProgress: vi.fn(async (_tid: string, cb: (p: { transferred: number; total: number }) => void) => {
@@ -25,6 +26,7 @@ vi.mock("@/services/sftp", () => ({
 vi.mock("@/stores/transferQueueStore", () => ({
   useTransferQueueStore: {
     getState: () => ({
+      transfers: files.transfers,
       cancelTransfer: files.cancel,
       runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>, done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
         files.opts = opts;
@@ -772,12 +774,10 @@ describe("DesktopSession offerFiles", () => {
     await vi.waitFor(() => expect(calls("desktop_clipboard")).toHaveLength(1));
   });
 
-  it("warns how many entries the offer left out", async () => {
-    const desk = new DesktopSession("s");
-    vi.mocked(invoke).mockImplementation((async (command: string) => {
-      if (command === "desktop_files_offer") desk.events.onmessage({ kind: "offerSkipped", transferId: "tid-1", skipped: 2 });
-    }) as never);
-    await desk.offerFiles(["/a/project"]);
+  it("warns how many entries the offer's queue row left out", async () => {
+    files.transfers = [{ id: "tid-1", skipped: ["/a/project/x", "/a/project/y"] }];
+    await new DesktopSession("s").offerFiles(["/a/project"]);
+    files.transfers = [];
     expect(appToast).toHaveBeenCalledWith("warning", "desktop.files.pastedLeftOut");
     expect(appToast).not.toHaveBeenCalledWith("success", expect.anything());
   });

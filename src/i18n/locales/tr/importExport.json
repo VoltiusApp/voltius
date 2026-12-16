@@ -104,6 +104,7 @@
       "groupNotImported": "İçe aktarılmadı",
       "viaJump": "{{hosts}} üzerinden",
       "teamKeysWarning": "Bu özel anahtarlar {{team}} ekibinin tüm üyeleriyle paylaşılacak.",
+      "newerBackup": "Bu yedek Voltius'un daha yeni bir sürümüyle oluşturuldu. Bu sürümün tanımadığı veriler atlanır. Tümünü içe aktarmak için Voltius'u güncelleyin.",
       "notice": {
         "pattern": "Desen: eşleşen sunuculara uygulanır, tek başına içe aktarılmaz",
         "match": "Match bloğu: desteklenmiyor, yok sayıldı",

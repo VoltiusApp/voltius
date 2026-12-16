@@ -3,6 +3,7 @@ import { openExternal } from "./openExternal";
 import React, { useEffect, useRef, useState } from "react";
 import { useAutosave, useCopiedFlash, useT, Icon, InfoTooltip, StatusDot } from "@voltius/ui";
 import type { PluginAPI } from "@/plugins/api";
+import { reasonTitle } from "@/components/shared/greyed";
 import {
   setupNewGist,
   linkExistingGist,
@@ -140,6 +141,7 @@ function RolePill({
   label,
   active,
   disabled,
+  reason,
   title,
   onClick,
 }: {
@@ -147,6 +149,7 @@ function RolePill({
   label: string;
   active: boolean;
   disabled?: boolean;
+  reason?: string | false;
   title: string;
   onClick: () => void;
 }) {
@@ -155,7 +158,7 @@ function RolePill({
       type="button"
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className={[
         "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors",
         active
@@ -264,7 +267,8 @@ function GistRow({
           label={t("roleExport")}
           active={isExportDest}
           disabled={isLastExport}
-          title={isLastExport ? t("roleExportLastTitle") : t("roleExportTitle")}
+          reason={isLastExport && t("roleExportLastTitle")}
+          title={t("roleExportTitle")}
           onClick={() => onToggleExportDest(!isExportDest)}
         />
       </div>

@@ -91,6 +91,7 @@
       "groupNotImported": "未匯入",
       "viaJump": "經由 {{hosts}}",
       "teamKeysWarning": "這些私鑰將會與 {{team}} 的所有成員共用。",
+      "newerBackup": "此備份由較新版本的 Voltius 建立。此版本無法辨識的內容將被略過。請更新 Voltius 以匯入全部內容。",
       "notice": {
         "pattern": "模式：已套用至相符的主機，不會單獨匯入",
         "match": "Match 區塊：不支援，已忽略",

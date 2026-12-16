@@ -1908,8 +1908,9 @@ dependencies = [
 
 [[package]]
 name = "drag"
-version = "2.1.1"
-source = "git+https://github.com/crabnebula-dev/drag-rs?rev=7b5a0ee94d0e7da50287e6a46fd98b8db8b2d3c1#7b5a0ee94d0e7da50287e6a46fd98b8db8b2d3c1"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "176aaa864e82d1c62fddfc4059ea7bbfd8023d4296c7b39984d8154007c1ad1a"
 dependencies = [
  "core-graphics 0.24.0",
  "dunce",

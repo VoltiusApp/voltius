@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "Der Host hat den Sitzungsschlüssel nicht geteilt. Bitte ihn, erneut zu teilen.",
       "invalidJson": "Ungültiges JSON",
       "notVoltiusExportBundle": "Kein Voltius-Exportpaket (erwartet { version: 1, ... })",
+      "exportBundleTooNew": "Diese Sicherung erfordert eine neuere Version von Voltius. Aktualisiere Voltius, um sie zu importieren.",
       "malformedExportBundle": "Die Datei ist beschädigt: \"{{collection}}\" ist keine Liste von Einträgen.",
       "exportSecretsUnreadable": "Export abgebrochen: Die Geheimnisse von {{names}} konnten nicht gelesen werden. Versuche es erneut oder nimm diese Einträge aus dem Export.",
       "invalidEncryptedFile": "Ungültige verschlüsselte Datei",

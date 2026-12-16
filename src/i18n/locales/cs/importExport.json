@@ -130,6 +130,7 @@
       "groupNotImported": "Neimportováno",
       "viaJump": "přes {{hosts}}",
       "teamKeysWarning": "Tyto soukromé klíče budou sdíleny se všemi členy týmu {{team}}.",
+      "newerBackup": "Tato záloha pochází z novější verze Voltius. Co tato verze nezná, bude vynecháno. Pro import všeho aktualizujte Voltius.",
       "notice": {
         "pattern": "Vzor: použije se pro odpovídající hosty, sám se neimportuje",
         "match": "Blok Match: nepodporováno, ignorováno",

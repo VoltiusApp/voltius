@@ -16,8 +16,40 @@ pub enum DesktopError {
     TimedOut,
     #[error("Cancelled")]
     Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TransferError {
+    #[error("Cancelled")]
+    Cancelled,
+    #[error("These files are no longer on the remote clipboard")]
+    Gone,
+    #[error("The remote clipboard changed before the copy finished")]
+    RemoteChanged,
+    #[error("The remote desktop refused to send the files")]
+    Refused,
+    #[error("The remote desktop could not read {0}")]
+    RemoteUnreadable(String),
     #[error("{0}")]
-    Transfer(String),
+    Protocol(&'static str),
+    #[error("Could not save the copied files: {0}")]
+    Save(String),
+    #[error("This server doesn't allow file copy")]
+    NoFileCopy,
+    #[error("The remote desktop did not accept the files")]
+    NotAccepted,
+    #[error("The clipboard changed before the remote desktop took all the files")]
+    Replaced,
+    #[error("Newer files were sent before these were pasted")]
+    NewerOffer,
+    #[error("Text was copied before the files were pasted")]
+    LocalCopy,
+    #[error("The remote clipboard changed before the files were pasted")]
+    RemoteCopy,
+    #[error("Could not read the files to send: {0}")]
+    Unreadable(String),
+    #[error("The remote desktop session ended before the copy finished")]
+    SessionEnded,
 }
 
 impl DesktopError {
