@@ -179,7 +179,7 @@ function HostCardBody({
     <span className="flex items-center" title={presenceTitle}>
       <MiniAvatar name={presence.primary.avatar} size={18} />
       {presence.overflow > 0 && (
-        <span className="ml-1 text-2xs font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
+        <span className="ml-1 text-[10px] font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
           +{presence.overflow}
         </span>
       )}
@@ -275,7 +275,7 @@ function HostCardBody({
       {...connectTitle}
     >
       <Icon icon={openIcon(connection)} width={18} />
-      {viewOnly && <span className="ml-1.5 text-2xs font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
+      {viewOnly && <span className="ml-1.5 text-[10px] font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
     </button>
   );
 
@@ -338,7 +338,7 @@ function HostCardBody({
             <ConnectionAvatar connection={connection} size={36} />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="text-sm font-semibold truncate text-(--t-text-bright)">
+                <p className="text-sm font-bold truncate text-(--t-text-bright)">
                   {rename.editor ?? displayName}
                 </p>
                 <HostPill>{protocol}</HostPill>
@@ -371,7 +371,7 @@ function HostCardBody({
           </div>
 
           {connection.tags.length > 0 && (
-            <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" />
+            <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" />
           )}
 
           <div className="flex items-center gap-1 -mb-1.5">
