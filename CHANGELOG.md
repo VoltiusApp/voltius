@@ -7,9 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-16
+
+### Added
+
+- Set the SSH authentication timeout for all hosts or for one host, for devices that take more than 30 s to sign in. Teams can lock it or limit its range with a policy (#1200).
+- Flat UI, a bundled plugin that is off by default, gives the app a flat look (#1188).
+- Keyboard focus rings, screen-reader semantics for dialogs and controls, and support for reduced motion and Windows high-contrast mode (#1186).
+- Empty states sit in the centre of every page, and the host card and home launcher are simpler (#1187).
+- A JSON backup made by a newer Voltius can be imported, with a warning that some of its data may be left out (#1195).
+
 ### Fixed
 
 - JSON export and import no longer lose data without saying so. An export whose secrets can't be read stops with an error, the import summary names links it couldn't restore (including links that files from versions before 0.43.0 stored by ID), a damaged file is refused, and an overwrite deletes the original only once its copy is saved with all its links (#1179).
+- Large serial pastes are now sent in full instead of being cut off at 4096 bytes (#1190).
+- IME input on Linux and macOS, such as Chinese punctuation or dead-key accents, no longer types twice in the terminal (#1184).
+- Fixed colours, scrollbars and the connection spinner now follow the active theme (#1189).
+- The drop marker no longer flickers while you reorder tabs in the title bar (#1198).
+- RDP file copy: errors are translated, a copy is fetched only once and failed rows stay in the tray, phones show progress and a Cancel button while zipping and can retry a send, and on Linux, files dragged out of the window with spaces or accents in their names now drop correctly (#1192, #1194, #1196, #1197).
+- Tapping a greyed-out control in the Containers, Proxmox and Gist Sync plugins now shows why it is off (#1193).
 
 ## [0.95.0] - 2026-12-15
 
