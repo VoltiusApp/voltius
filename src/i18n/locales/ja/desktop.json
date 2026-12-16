@@ -59,7 +59,8 @@
       "largeNoteUnsizedPhone": "大きなコピーは自動ではダウンロードされません。",
       "sendFolder": "フォルダーを送信…",
       "readyToPaste": "リモートのクリップボードに用意しました。貼り付けたい場所で Ctrl+V を押してください",
-      "phoneFilesOnly": "スマートフォンから送信できるのはファイルのみです"
+      "phoneFilesOnly": "スマートフォンから送信できるのはファイルのみです",
+      "zipping": "ZIP を作成中 {{pct}}%"
     }
   }
 }

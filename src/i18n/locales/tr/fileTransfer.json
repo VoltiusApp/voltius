@@ -5,7 +5,7 @@
       "remoteFallback": "uzak",
       "itemsCount_one": "{{count}} öğe",
       "itemsCount_other": "{{count}} öğe",
-      "foldersLeftOut": "Bu cihazdan klasör gönderilemez, bu yüzden atlandı"
+      "foldersLeftOut": "Okunamayan veya boş klasörler dışarıda bırakıldı"
     },
     "acceleratedBadge": {
       "title": "Tar hızlandırma",

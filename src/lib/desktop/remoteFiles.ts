@@ -9,13 +9,14 @@ export interface TrayItem { index: number; indices: number[]; name: string; isDi
 
 export interface RemoteList { listId: number; files: RemoteFile[]; rows: TrayItem[] }
 
-export type FileItemStatus = "idle" | "fetching" | "ready" | "error";
+export type FileItemStatus = "idle" | "fetching" | "zipping" | "ready" | "error";
 
 export interface FileItem {
   status: FileItemStatus;
   paths?: string[];
   error?: string;
   owner?: number;
+  transferId?: string;
   transferred?: number;
   total?: number;
 }

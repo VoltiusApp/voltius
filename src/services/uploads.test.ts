@@ -5,11 +5,11 @@ vi.mock("@/lib/invoke", () => ({ invoke: h.invoke }));
 vi.mock("@/lib/logger", () => ({ logFailure: () => () => {} }));
 vi.mock("@/utils/platform", () => ({ getPlatformSync: () => h.platform }));
 vi.mock("@/services/leaveLockSuppression", () => ({ withLeaveLockSuppressed: <T>(run: () => Promise<T>) => run() }));
-vi.mock("@/services/sftp", () => ({ sftpExists: vi.fn(), sftpUpload: vi.fn() }));
+vi.mock("@/services/sftp", () => ({ sftpExists: vi.fn(), sftpUpload: vi.fn(), sftpUploadDir: vi.fn() }));
 vi.mock("@/components/filetransfer/osDropPipeline", () => ({ queueAfterConflicts: vi.fn() }));
 vi.mock("@/stores/transferQueueStore", () => ({ useTransferQueueStore: { getState: () => ({}) } }));
 
-import { fromWebviewFiles, stageContentFile, stagePickedFiles } from "./uploads";
+import { fromWebviewFiles, stageContentFile, stageContentFiles } from "./uploads";
 
 type Args = Record<string, string>;
 const calls = (command: string) => h.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args as Args);
@@ -19,44 +19,41 @@ afterEach(() => {
   h.platform = "android";
 });
 
-describe("stagePickedFiles", () => {
-  const picked = (uris: string[]) => h.invoke.mockImplementation(async (command: string, args?: Args) => {
-    if (command === "upload_pick") return uris.map((uri, i) => ({ uri, name: `f${i}.txt`, size: 1 }));
-    if (command === "upload_stage") return `/cache/voltius-uploads/${args?.transferId}/${args?.name}`;
-  });
-  const tidsOf = (uri: string) => calls("upload_stage").filter((args) => args.uri === uri).map((args) => args.transferId);
-
-  it("stages each picked file under its own transfer and clears a batch only on its release", async () => {
-    picked(["content://a/1", "content://a/2"]);
-    const first = await stagePickedFiles();
-    const staged = calls("upload_stage");
-    expect(staged.map((args) => [args.uri, args.name])).toEqual([["content://a/1", "f0.txt"], ["content://a/2", "f1.txt"]]);
-    expect(new Set(staged.map((args) => args.transferId)).size).toBe(2);
-    expect(first.paths).toEqual(staged.map((args) => `/cache/voltius-uploads/${args.transferId}/${args.name}`));
-    picked(["content://b/3"]);
-    const second = await stagePickedFiles();
-    expect(calls("upload_stage_clear")).toEqual([]);
-    await first.release();
-    expect(calls("upload_stage_clear").map((args) => args.transferId)).toEqual(staged.map((args) => args.transferId));
-    await second.release();
-    expect(calls("upload_stage_clear").map((args) => args.transferId).slice(2)).toEqual(tidsOf("content://b/3"));
+describe("stageContentFiles", () => {
+  const stage = () => h.invoke.mockImplementation(async (command: string, args?: Args) => {
+    if (command === "upload_stage") return `/cache/voltius-uploads/${args?.transferId}/${args?.dir}/${args?.name}`;
   });
 
-  it("a failed staging clears what it copied and reports the error", async () => {
+  it("copies every picked file under the one transfer, each in its own numbered folder, and counts the bytes", async () => {
+    stage();
+    const progress = vi.fn();
+    const files = [{ uri: "content://a/1", name: "a.txt", size: 3 }, { uri: "content://a/2", name: "a.txt", size: 4 }];
+    const paths = await stageContentFiles(files, "t1", progress);
+    expect(calls("upload_stage")).toEqual([
+      { uri: "content://a/1", name: "a.txt", transferId: "t1", dir: "0" },
+      { uri: "content://a/2", name: "a.txt", transferId: "t1", dir: "1" },
+    ]);
+    expect(paths).toEqual(["/cache/voltius-uploads/t1/0/a.txt", "/cache/voltius-uploads/t1/1/a.txt"]);
+    expect(progress.mock.calls.map(([p]) => p)).toEqual([{ transferred: 3, total: 7 }, { transferred: 7, total: 7 }]);
+  });
+
+  it("reports webview files chunk by chunk", async () => {
+    h.platform = "ios";
+    h.invoke.mockResolvedValue("/cache/voltius-uploads/t1/0/big.bin");
+    const progress = vi.fn();
+    const files = fromWebviewFiles([new File([new Uint8Array(5 * 1024 * 1024)], "big.bin")]);
+    await stageContentFiles(files, "t1", progress);
+    expect(progress.mock.calls.map(([p]) => p.transferred)).toEqual([4 * 1024 * 1024, 5 * 1024 * 1024]);
+    expect(h.invoke.mock.calls.map(([, , opts]) => (opts as { headers: Args }).headers.dir)).toEqual(["0", "0"]);
+  });
+
+  it("stops at the first failure and leaves clearing to the caller", async () => {
     h.invoke.mockImplementation(async (command: string, args?: Args) => {
-      if (command === "upload_pick") return [{ uri: "content://a/1", name: "a", size: 1 }, { uri: "content://a/2", name: "b", size: 1 }];
-      if (command === "upload_stage" && args?.uri === "content://a/2") throw new Error("No space left on device");
-      if (command === "upload_stage") return "/cache/voltius-uploads/x/a";
+      if (command === "upload_stage" && args?.uri === "content://a/1") throw new Error("No space left on device");
     });
-    await expect(stagePickedFiles()).rejects.toThrow("No space left on device");
-    const tids = calls("upload_stage").map((args) => args.transferId);
-    expect(calls("upload_stage_clear").map((args) => args.transferId).sort()).toEqual([...tids].sort());
-  });
-
-  it("a cancelled pick stages nothing", async () => {
-    picked([]);
-    expect((await stagePickedFiles()).paths).toEqual([]);
-    expect(calls("upload_stage")).toEqual([]);
+    const files = [{ uri: "content://a/1", name: "a", size: 1 }, { uri: "content://a/2", name: "b", size: 1 }];
+    await expect(stageContentFiles(files, "t1", vi.fn())).rejects.toThrow("No space left on device");
+    expect(calls("upload_stage")).toHaveLength(1);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   type DesktopState,
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useHardwareKeyboard, usePlatform } from "@/utils/platform";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
@@ -149,7 +150,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
           open: filesOpen && !filesReason,
           onToggle: () => setFilesOpen((open) => !open),
           tray: (
-            <FilesTray list={copied} items={state.fileItems} autoFetchOnce={() => desk.autoFetchOnce()} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} zipFolder={(listId, index) => desk.zipFolder(listId, index)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={(folder) => void sendLocalFiles(desk, folder)} onClose={closeFiles} />
+            <FilesTray list={copied} items={state.fileItems} autoFetchOnce={() => desk.autoFetchOnce()} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} zipFolder={(listId, index) => desk.zipFolder(listId, index)} cancelTransfer={(id) => void useTransferQueueStore.getState().cancelTransfer(id)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={(folder) => void sendLocalFiles(desk, folder)} onClose={closeFiles} />
           ),
         }}
         scale={scale}

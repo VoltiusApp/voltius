@@ -40,8 +40,9 @@ const tray = (files: RemoteFile[], items = {}, onSend = vi.fn(), fetched: Writte
   const zipFolder = vi.fn(async (_listId: number, _index: number) => "/stage/d.zip");
   const autoFetchOnce = vi.fn();
   const onClose = vi.fn();
-  render(<FilesTray list={remoteList(4, files)} items={items} autoFetchOnce={autoFetchOnce} fetchFiles={fetchFiles} zipFolder={zipFolder} dragOut={h.dragOut} onSend={onSend} onClose={onClose} />);
-  return Object.assign(fetchFiles, { zipFolder, autoFetchOnce, onClose });
+  const cancelTransfer = vi.fn((_transferId: string) => {});
+  render(<FilesTray list={remoteList(4, files)} items={items} autoFetchOnce={autoFetchOnce} fetchFiles={fetchFiles} zipFolder={zipFolder} cancelTransfer={cancelTransfer} dragOut={h.dragOut} onSend={onSend} onClose={onClose} />);
+  return Object.assign(fetchFiles, { zipFolder, autoFetchOnce, onClose, cancelTransfer });
 };
 
 const phoneTray = (files: RemoteFile[], fetched: WrittenPath[] = [], onSend = vi.fn()) => {
@@ -210,6 +211,14 @@ describe("FilesTray", () => {
     expect(h.dragOut).not.toHaveBeenCalled();
   });
 
+  test("a fetching row offers Cancel in place of Save, for its own transfer", () => {
+    const fetchFiles = tray([f(0, "a.txt")], { 0: { status: "fetching", transferId: "t9", transferred: 1, total: 4 } });
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.queryByLabelText("Save to…")).toBeNull();
+    fireEvent.click(screen.getByLabelText("common.action.cancel"));
+    expect(fetchFiles.cancelTransfer).toHaveBeenCalledExactlyOnceWith("t9");
+  });
+
   test("Send files… calls onSend even with nothing copied", () => {
     const onSend = vi.fn();
     tray([], {}, onSend);
@@ -291,6 +300,24 @@ describe("FilesTray on phones", () => {
     fireEvent.click(screen.getByText("Save all"));
     const wanted = [expect.objectContaining({ name: "a.txt" }), expect.objectContaining({ name: "b.txt" })];
     await waitFor(() => expect(h.shareStaged).toHaveBeenCalledWith(["/stage/a.txt"], ["a.txt"], wanted));
+  });
+
+  test("a folder being zipped shows the zip progress and can be cancelled", () => {
+    h.platform = "android";
+    const tray4 = tray([f(3, "d/a"), f(4, "d/b")], { 3: { status: "zipping", transferId: "z1", transferred: 50, total: 200 } });
+    expect(screen.getByText("Zipping 25%")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("common.action.cancel"));
+    expect(tray4.cancelTransfer).toHaveBeenCalledExactlyOnceWith("z1");
+  });
+
+  test("a zip that fails or is cancelled shares nothing and leaves the reason to its row", async () => {
+    const fetchFiles = phoneTray([f(3, "d/a"), f(4, "d/b")], [{ index: 3, path: "/stage/d/a" }, { index: 4, path: "/stage/d/b" }]);
+    fetchFiles.zipFolder.mockRejectedValueOnce(new Error("Transfer cancelled"));
+    fireEvent.click(screen.getByTitle("Save or share"));
+    await waitFor(() => expect(fetchFiles.zipFolder).toHaveBeenCalledOnce());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.shareStaged).not.toHaveBeenCalled();
+    expect(h.appToast).not.toHaveBeenCalled();
   });
 
   test("the large-copy note drops the drag clause, sized or not", () => {

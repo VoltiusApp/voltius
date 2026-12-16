@@ -68,7 +68,10 @@ export function useFileDrop(
           return true;
         },
         leave: () => setHover(null),
-        drop: (x, y, data) => deliver(x, y, mine() ? droppedFiles(data) : []),
+        drop: (x, y, data) => {
+          setHover(null);
+          if (mine()) void droppedFiles(data).then((files) => deliver(x, y, files));
+        },
       }));
     }
     return () => {

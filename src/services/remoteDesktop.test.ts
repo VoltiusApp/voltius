@@ -10,11 +10,15 @@ vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ 
 vi.mock("@/stores/reconnectBackoff", () => ({ sessionClosed: h.sessionClosed }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
+type Report = (p: { transferred: number; total: number }) => void;
 const files = vi.hoisted(() => ({
   progress: null as null | ((p: { transferred: number; total: number }) => void),
-  rerun: null as null | ((tid: string) => Promise<void>),
+  rerun: null as null | ((tid: string, report: Report) => Promise<void>),
+  report: vi.fn(),
   cancel: vi.fn(() => true),
   opts: null as unknown,
+  stageContentFiles: vi.fn(),
+  clearStaged: vi.fn(async () => {}),
   transfers: [] as { id: string; skipped?: string[] }[],
 }));
 vi.mock("@/services/sftp", () => ({
@@ -23,15 +27,16 @@ vi.mock("@/services/sftp", () => ({
     return () => {};
   }),
 }));
+vi.mock("@/services/uploads", () => ({ stageContentFiles: files.stageContentFiles, clearStaged: files.clearStaged }));
 vi.mock("@/stores/transferQueueStore", () => ({
   useTransferQueueStore: {
     getState: () => ({
       transfers: files.transfers,
       cancelTransfer: files.cancel,
-      runTransfer: async (_l: string, _d: string, fn: (tid: string) => Promise<void>, done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
+      runTransfer: async (_l: string, _d: string, fn: (tid: string, report: Report) => Promise<void>, done?: () => void, _a?: unknown, _o?: unknown, opts?: unknown) => {
         files.opts = opts;
         files.rerun = fn;
-        await fn("tid-1").then(() => done?.(), () => {});
+        await fn("tid-1", files.report).then(() => done?.(), () => {});
       },
     }),
   },
@@ -454,11 +459,41 @@ describe("DesktopSession file copy", () => {
     desk.dispose();
   });
 
-  it("zips a fetched folder of the given list through the backend", async () => {
+  it("zips a fetched folder of the given list through the backend, in a row that offers no retry", async () => {
     vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_zip" ? "/stage/d.zip" : undefined)) as never);
     const desk = new DesktopSession("s");
     expect(await desk.zipFolder(3, 7)).toBe("/stage/d.zip");
-    expect(calls("desktop_files_zip")[0][1]).toEqual({ sessionId: "s", listId: 3, index: 7 });
+    expect(calls("desktop_files_zip")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", listId: 3, index: 7 });
+    expect(files.opts).toEqual({ once: true });
+    desk.dispose();
+  });
+
+  it("zipping shows its progress and transfer on the folder row, and a cancel leaves the row idle", async () => {
+    let stop!: (e: Error) => void;
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_zip") await new Promise<void>((_, reject) => (stop = reject));
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const zipping = desk.zipFolder(1, 1);
+    await settle();
+    files.progress!({ transferred: 3, total: 6 });
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "zipping", transferId: "tid-1", transferred: 3, total: 6 });
+    expect(desk.state.fileItems[0]).toBeUndefined();
+    stop(new Error("Transfer cancelled"));
+    await expect(zipping).rejects.toThrow("cancelled");
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "idle" });
+    desk.dispose();
+  });
+
+  it("a failed zip keeps its error on the folder row and rejects", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_zip") throw new Error("Could not zip the folder: disk full");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.zipFolder(1, 1)).rejects.toThrow("disk full");
+    expect(desk.state.fileItems[1]).toMatchObject({ status: "error", error: expect.stringContaining("disk full") });
     desk.dispose();
   });
 
@@ -510,7 +545,7 @@ describe("DesktopSession file copy", () => {
     await expect(desk.fetchFiles([1])).rejects.toThrow("disk full");
     expect(desk.state.fileItems[1]).toMatchObject({ status: "error" });
     fails = false;
-    await files.rerun!("tid-2");
+    await files.rerun!("tid-2", files.report);
     expect(desk.state.fileItems[1]).toMatchObject({ status: "ready", paths: ["/cache/d"] });
     desk.dispose();
   });
@@ -523,7 +558,7 @@ describe("DesktopSession file copy", () => {
     desk.events.onmessage(list(1));
     await expect(desk.fetchFiles([0])).rejects.toThrow("cancelled");
     expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
-    await expect(files.rerun!("tid-2")).rejects.toThrow("cancelled");
+    await expect(files.rerun!("tid-2", files.report)).rejects.toThrow("cancelled");
     expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
     desk.dispose();
   });
@@ -801,30 +836,58 @@ describe("DesktopSession offerFiles", () => {
     vi.mocked(invoke).mockRejectedValueOnce(new Error("refused"));
     const desk = new DesktopSession("s");
     await desk.offerFiles(["/a/report.pdf"], { x: 4, y: 5 });
-    await files.rerun!("tid-2");
+    await files.rerun!("tid-2", files.report);
     expect(calls("desktop_files_offer").map(([, args]) => (args as { pasteAt: unknown }).pasteAt)).toEqual([[4, 5], null]);
   });
 
-  it("releases the offered paths once the offer ends, not before", async () => {
+  it("a phone send copies the files inside its row, then offers them, and clears the copies once the offer ends", async () => {
     let end!: () => void;
     vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_offer"
       ? new Promise<void>((resolve) => { end = resolve; })
       : undefined)) as never);
-    const release = vi.fn(async () => {});
+    files.stageContentFiles.mockImplementation(async (_files: unknown, _tid: string, report: Report) => {
+      report({ transferred: 5, total: 5 });
+      return ["/cache/voltius-uploads/tid-1/0/a.pdf"];
+    });
+    const picked = [{ uri: "webview-file:1", name: "a.pdf", size: 5 }];
     const desk = new DesktopSession("s");
-    const offered = desk.offerFiles(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
+    const sent = desk.sendContent(picked, { x: 4, y: 5 });
     await vi.waitFor(() => expect(calls("desktop_files_offer")).toHaveLength(1));
-    expect(release).not.toHaveBeenCalled();
+    expect(files.stageContentFiles).toHaveBeenCalledExactlyOnceWith(picked, "tid-1", files.report);
+    expect(files.report.mock.calls.map(([p]) => p)).toEqual([{ transferred: 5, total: 5 }, { transferred: 0, total: 0 }]);
+    expect(calls("desktop_files_offer")[0][1]).toEqual({ sessionId: "s", transferId: "tid-1", paths: ["/cache/voltius-uploads/tid-1/0/a.pdf"], pasteAt: [4, 5] });
+    expect(files.clearStaged).not.toHaveBeenCalled();
     end();
-    await offered;
-    expect(release).toHaveBeenCalledOnce();
+    await sent;
+    expect(files.clearStaged).toHaveBeenCalledExactlyOnceWith("tid-1");
+    expect(appToast).toHaveBeenCalledWith("success", "desktop.files.pasted");
   });
 
-  it("releases the offered paths when the offer fails", async () => {
+  it("a phone send runs as a row that offers no retry: its copies are gone after the first run", async () => {
+    files.stageContentFiles.mockResolvedValue(["/cache/voltius-uploads/tid-1/0/a.pdf"]);
+    await new DesktopSession("s").sendContent([{ uri: "content://a/1", name: "a.pdf", size: 5 }]);
+    expect(files.opts).toEqual({ detached: true, once: true });
+  });
+
+  it("a failed copy offers nothing and still clears what was copied", async () => {
+    files.stageContentFiles.mockRejectedValue(new Error("No space left on device"));
+    await new DesktopSession("s").sendContent([{ uri: "content://a/1", name: "a.pdf", size: 5 }]);
+    expect(calls("desktop_files_offer")).toHaveLength(0);
+    expect(files.clearStaged).toHaveBeenCalledExactlyOnceWith("tid-1");
+  });
+
+  it("a failed offer still clears the copies", async () => {
     vi.mocked(invoke).mockRejectedValueOnce(new Error("The clipboard changed"));
-    const release = vi.fn(async () => {});
-    await new DesktopSession("s").offerFiles(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
-    expect(release).toHaveBeenCalledOnce();
+    files.stageContentFiles.mockResolvedValue(["/cache/voltius-uploads/tid-1/0/a.pdf"]);
+    await new DesktopSession("s").sendContent([{ uri: "content://a/1", name: "a.pdf", size: 5 }]);
+    expect(files.clearStaged).toHaveBeenCalledExactlyOnceWith("tid-1");
+  });
+
+  it("sending nothing makes no row", async () => {
+    files.opts = null;
+    await new DesktopSession("s").sendContent([]);
+    expect(files.opts).toBeNull();
+    expect(files.stageContentFiles).not.toHaveBeenCalled();
   });
 
   it("a second offer starts at once and leaves replacing the first to the session", async () => {

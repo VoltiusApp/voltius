@@ -7,16 +7,18 @@ use std::sync::Mutex;
 use sysinfo::Disks;
 #[cfg(desktop)]
 use tauri::WebviewWindow;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use voltius_desktop::rdp::selected;
 use voltius_desktop::{Command, RemoteFile, TransferError};
 
 use super::DesktopSessions;
+use crate::commands::fs::copy_counted;
+use crate::commands::sftp::TransferProgress;
 use crate::error::{AppError, ErrorCode};
 use crate::scratch::{app_scratch_dir, safe_file_name};
-use crate::sftp::SftpManager;
+use crate::sftp::{SftpManager, TRANSFER_CANCELLED};
 
 pub const CACHE_AREA: &str = "desktop-files";
 #[cfg(desktop)]
@@ -290,7 +292,9 @@ pub async fn desktop_files_offer(
 pub async fn desktop_files_zip(
     app: AppHandle,
     sessions: State<'_, DesktopSessions>,
+    sftp: State<'_, SftpManager>,
     session_id: String,
+    transfer_id: String,
     list_id: u64,
     index: u32,
 ) -> Result<String, AppError> {
@@ -303,9 +307,17 @@ pub async fn desktop_files_zip(
         .fetched(&session_id, list_id, index)
         .ok_or_else(not_fetched)?;
     let folder = fetched_folder(&list, index, &written, &app_scratch_dir(&app)?)?;
-    let zipped = tauri::async_runtime::spawn_blocking(move || zip_folder(&folder))
-        .await
-        .map_err(|e| AppError::from(e.to_string()))??;
+    let token = sftp.register_transfer(&transfer_id).await;
+    let event = format!("sftp-progress-{transfer_id}");
+    let zipping = tauri::async_runtime::spawn_blocking(move || {
+        let emit = |transferred: u64, total: u64| {
+            let _ = app.emit(&event, TransferProgress { transferred, total });
+        };
+        zip_folder(&folder, &token, &emit)
+    })
+    .await;
+    sftp.finish_transfer(&transfer_id).await;
+    let zipped = zipping.map_err(|e| AppError::from(e.to_string()))??;
     Ok(zipped.to_string_lossy().into_owned())
 }
 
@@ -394,17 +406,24 @@ fn create_zip(dir: &Path, stem: &str) -> io::Result<(PathBuf, File)> {
     }
 }
 
-fn write_zip(file: File, entries: &[Entry]) -> zip::result::ZipResult<()> {
+fn write_zip(
+    file: File,
+    entries: &[Entry],
+    token: &CancellationToken,
+    emit: &dyn Fn(u64),
+) -> zip::result::ZipResult<()> {
     let mut zip = zip::ZipWriter::new(io::BufWriter::new(file));
     let stored =
         zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut done = 0;
     for entry in entries {
         match entry.size {
             None => zip.add_directory(entry.name.as_str(), stored)?,
             Some(size) => {
                 let options = stored.large_file(size >= u64::from(u32::MAX));
                 zip.start_file(entry.name.as_str(), options)?;
-                io::copy(&mut File::open(&entry.path)?, &mut zip)?;
+                let mut source = File::open(&entry.path)?;
+                copy_counted(&mut source, &mut zip, &mut done, token, emit)?;
             }
         }
     }
@@ -412,7 +431,11 @@ fn write_zip(file: File, entries: &[Entry]) -> zip::result::ZipResult<()> {
     Ok(())
 }
 
-fn zip_folder(folder: &Path) -> Result<PathBuf, AppError> {
+fn zip_folder(
+    folder: &Path,
+    token: &CancellationToken,
+    emit: &dyn Fn(u64, u64),
+) -> Result<PathBuf, AppError> {
     let failed = |e: io::Error| {
         let message = format!("Could not zip the folder: {e}");
         AppError::coded(ErrorCode::DesktopZipFailed, message).with_param("error", e)
@@ -426,9 +449,14 @@ fn zip_folder(folder: &Path) -> Result<PathBuf, AppError> {
     needed_space_check(parent, bytes)?;
     let stem = stem.to_string_lossy();
     let (out, file) = create_zip(parent, &stem).map_err(failed)?;
-    write_zip(file, &entries).map_err(|e| {
+    emit(0, bytes);
+    write_zip(file, &entries, token, &|done| emit(done, bytes)).map_err(|e| {
         let _ = std::fs::remove_file(&out);
-        failed(e.into())
+        if token.is_cancelled() {
+            AppError::from(TRANSFER_CANCELLED)
+        } else {
+            failed(e.into())
+        }
     })?;
     Ok(out)
 }
@@ -705,15 +733,24 @@ mod tests {
         assert_eq!(fetches.fetched("s", 3, 5), None);
     }
 
-    #[test]
-    fn a_zipped_folder_holds_every_entry_under_it_by_relative_name() {
-        let root = tempfile::tempdir().unwrap();
-        let folder = root.path().join("d");
+    fn sample_folder(root: &Path) -> PathBuf {
+        let folder = root.join("d");
         std::fs::create_dir_all(folder.join("sub")).unwrap();
         std::fs::create_dir_all(folder.join("empty")).unwrap();
         std::fs::write(folder.join("a.txt"), b"alpha").unwrap();
         std::fs::write(folder.join("sub").join("b.txt"), b"beta").unwrap();
-        let zipped = zip_folder(&folder).unwrap();
+        folder
+    }
+
+    fn zip_quietly(folder: &Path) -> Result<PathBuf, AppError> {
+        zip_folder(folder, &CancellationToken::new(), &|_, _| {})
+    }
+
+    #[test]
+    fn a_zipped_folder_holds_every_entry_under_it_by_relative_name() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = sample_folder(root.path());
+        let zipped = zip_quietly(&folder).unwrap();
         assert_eq!(zipped, root.path().join("d.zip"));
         let mut archive = zip::ZipArchive::new(File::open(&zipped).unwrap()).unwrap();
         let mut names: Vec<String> = archive
@@ -728,7 +765,39 @@ mod tests {
         let mut body = String::new();
         io::Read::read_to_string(&mut entry, &mut body).unwrap();
         assert_eq!(body, "beta");
-        assert_eq!(zip_folder(&folder).unwrap(), root.path().join("d (2).zip"));
+        assert_eq!(zip_quietly(&folder).unwrap(), root.path().join("d (2).zip"));
+    }
+
+    #[test]
+    fn zipping_reports_bytes_of_the_files_against_their_total() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = sample_folder(root.path());
+        let seen = Mutex::new(Vec::new());
+        let emit = |done: u64, total: u64| seen.lock().unwrap().push((done, total));
+        zip_folder(&folder, &CancellationToken::new(), &emit).unwrap();
+        let seen = seen.into_inner().unwrap();
+        assert_eq!(seen.first(), Some(&(0, 9)));
+        assert_eq!(seen.last(), Some(&(9, 9)));
+        assert!(seen.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    }
+
+    #[test]
+    fn a_cancelled_zip_removes_its_partial_archive() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = sample_folder(root.path());
+        let token = CancellationToken::new();
+        let emit = |done: u64, _: u64| {
+            if done > 0 {
+                token.cancel();
+            }
+        };
+        let error = zip_folder(&folder, &token, &emit).unwrap_err();
+        assert_eq!(error.to_string(), TRANSFER_CANCELLED);
+        let left: Vec<_> = std::fs::read_dir(root.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left, ["d"]);
     }
 
     #[test]

@@ -5,7 +5,7 @@
       "remoteFallback": "リモート",
       "itemsCount_one": "{{count}} 件",
       "itemsCount_other": "{{count}} 件",
-      "foldersLeftOut": "このデバイスからはフォルダーを送信できないため、除外しました"
+      "foldersLeftOut": "読み取れないフォルダーや空のフォルダーは除外されました"
     },
     "acceleratedBadge": {
       "title": "Tar アクセラレーション",

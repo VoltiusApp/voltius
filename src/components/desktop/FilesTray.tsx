@@ -14,7 +14,7 @@ import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
-import { FILES_ANCHOR, autoFetch, localPathsFor, totalBytes, type FileItem, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
+import { FILES_ANCHOR, autoFetch, localPathsFor, totalBytes, type FileItem, type FileItemStatus, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 
 interface TrayProps {
   list: RemoteList;
@@ -22,6 +22,7 @@ interface TrayProps {
   autoFetchOnce: () => void;
   fetchFiles: (indices: number[], dest?: string) => Promise<WrittenPath[]>;
   zipFolder: (listId: number, index: number) => Promise<string>;
+  cancelTransfer: (transferId: string) => void;
   dragOut: (index: number, paths: string[]) => Promise<void>;
   onSend: (folder: boolean) => void;
   onClose: () => void;
@@ -37,11 +38,15 @@ function IconBtn({ icon, title, accent, onClick }: { icon: string; title: string
 
 const DRAG_THRESHOLD_PX = 4;
 
-interface RowProps { item: TrayItem; state: FileItem; phone: boolean; draggable: boolean; onFetch: () => void; onSave: () => void; onDrag: () => void }
+const isBusy = (status: FileItemStatus) => status === "fetching" || status === "zipping";
 
-function FileRow({ item, state, phone, draggable, onFetch, onSave, onDrag }: RowProps) {
+interface RowProps { item: TrayItem; state: FileItem; phone: boolean; draggable: boolean; onFetch: () => void; onSave: () => void; onCancel: (transferId: string) => void; onDrag: () => void }
+
+function FileRow({ item, state, phone, draggable, onFetch, onSave, onCancel, onDrag }: RowProps) {
   const { t } = useTranslation();
   const { status } = state;
+  const busy = isBusy(status);
+  const cancellable = busy ? state.transferId : undefined;
   const origin = useRef<{ x: number; y: number } | null>(null);
   const press = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target as Element).closest("button")) return;
@@ -70,7 +75,7 @@ function FileRow({ item, state, phone, draggable, onFetch, onSave, onDrag }: Row
   const detail = phone && item.isDir ? `${sizeLine} · ${t("desktop.files.asZip")}` : sizeLine;
   return (
     <div
-      className={`group flex items-center gap-2.5 px-2 py-1.5 rounded-lg ${draggable && status !== "fetching" ? "cursor-grab" : ""}`}
+      className={`group flex items-center gap-2.5 px-2 py-1.5 rounded-lg ${draggable && !busy ? "cursor-grab" : ""}`}
       {...(draggable ? { onPointerDown: press, onPointerMove: move, onPointerUp: release, onPointerCancel: release } : {})}
     >
       {draggable && <Icon icon="lucide:grip-vertical" width={14} className={`text-(--t-text-dim) opacity-30 ${status === "ready" ? "group-hover:opacity-80" : ""}`} />}
@@ -79,10 +84,10 @@ function FileRow({ item, state, phone, draggable, onFetch, onSave, onDrag }: Row
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs truncate text-(--t-text-primary)">{item.name}</span>
           <span className="text-xs shrink-0 tabular-nums text-(--t-text-dim)">
-            {status === "fetching" ? `${pct}%` : status === "ready" ? t(draggable ? "desktop.files.readyToDrag" : "desktop.files.ready") : ""}
+            {status === "zipping" ? t("desktop.files.zipping", { pct }) : busy ? `${pct}%` : status === "ready" ? t(draggable ? "desktop.files.readyToDrag" : "desktop.files.ready") : ""}
           </span>
         </div>
-        {status === "fetching" && (
+        {busy && (
           <div className="mt-1 h-0.5 rounded-full overflow-hidden bg-(--t-border)">
             <div className="h-full rounded-full bg-(--t-accent)" style={{ width: `${pct}%` }} />
           </div>
@@ -95,12 +100,14 @@ function FileRow({ item, state, phone, draggable, onFetch, onSave, onDrag }: Row
           {t("desktop.files.fetch")}
         </button>
       )}
-      <IconBtn icon={phone ? "lucide:share" : "lucide:download"} title={t(phone ? "desktop.files.share" : "desktop.files.saveTo")} accent={phone} onClick={onSave} />
+      {cancellable
+        ? <IconBtn icon="lucide:x" title={t("common.action.cancel")} accent={false} onClick={() => onCancel(cancellable)} />
+        : <IconBtn icon={phone ? "lucide:share" : "lucide:download"} title={t(phone ? "desktop.files.share" : "desktop.files.saveTo")} accent={phone} onClick={onSave} />}
     </div>
   );
 }
 
-export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, dragOut: startDrag, onSend, onClose }: TrayProps) {
+export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, cancelTransfer, dragOut: startDrag, onSend, onClose }: TrayProps) {
   const { t } = useTranslation();
   const doc = useWindowDocument();
   const platform = usePlatform();
@@ -155,13 +162,14 @@ export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, d
     } catch {
       return;
     }
+    let found: string[];
     try {
-      const found = await Promise.all(picked.map((row) => (row.isDir ? zipFolder(listId, row.index) : localPathsFor(row, files, written)[0])));
-      const paths = found.filter(Boolean);
-      shareStaged(paths, paths.map(baseName), picked);
-    } catch (e) {
-      appToast("error", describeError(e, t));
+      found = await Promise.all(picked.map((row) => (row.isDir ? zipFolder(listId, row.index) : localPathsFor(row, files, written)[0])));
+    } catch {
+      return;
     }
+    const paths = found.filter(Boolean);
+    shareStaged(paths, paths.map(baseName), picked);
   };
   const save = (picked: TrayItem[]) => void (phone ? share(picked) : saveTo(picked.flatMap((row) => row.indices)));
   const send = (folder: boolean) => {
@@ -172,7 +180,7 @@ export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, d
     const state = stateOf(row.index);
     if (state.status === "ready") {
       if (state.paths?.length) void startDrag(row.index, state.paths);
-    } else if (state.status !== "fetching") run(row.indices);
+    } else if (!isBusy(state.status)) run(row.indices);
   };
   const bytes = totalBytes(rows);
   const size = bytes === null ? "" : formatSize(bytes);
@@ -190,7 +198,7 @@ export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, d
       {rows.length === 0 && <p className="px-3 py-3 text-xs text-(--t-text-dim)">{t("desktop.files.empty")}</p>}
       <div className="flex flex-col">
         {rows.map((row) => (
-          <FileRow key={row.index} item={row} state={stateOf(row.index)} phone={phone} draggable={draggable} onFetch={() => run(row.indices)} onSave={() => save([row])} onDrag={() => dragOut(row)} />
+          <FileRow key={row.index} item={row} state={stateOf(row.index)} phone={phone} draggable={draggable} onFetch={() => run(row.indices)} onSave={() => save([row])} onCancel={cancelTransfer} onDrag={() => dragOut(row)} />
         ))}
       </div>
     </>

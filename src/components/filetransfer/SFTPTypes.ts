@@ -3,8 +3,12 @@ import type { McpOwner } from "@/stores/mcpOwnershipStore";
 import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
 import { formatDate, formatDateTime, formatTime, HOUR_MINUTE, MONTH_DAY, SHORT_DATE } from "@/utils/localeFormat";
 import type { LanRoute } from "@/services/lanSyncDevices";
+import type { TransferProgress } from "@/services/sftp";
 import type { Accel } from "./tarSupport";
 export type { HostChoice };
+
+/** A transfer's work; `progress` updates its row for steps the backend does not report. */
+export type TransferFn = (transferId: string, progress: (p: TransferProgress) => void) => Promise<void>;
 
 export type FileEntry = {
   name: string; path: string; size: number; isDir: boolean;
@@ -72,7 +76,7 @@ export type Transfer = {
   owner?: McpOwner;
   /** Everything needed to run this transfer again. Never leaves the app: it
    *  holds a closure, so it is not projected over any API. */
-  rerun?: { fn: (transferId: string) => Promise<void>; onDone?: () => void; detached?: boolean };
+  rerun?: { fn: TransferFn; onDone?: () => void; detached?: boolean; once?: boolean };
   /** True once runTransfer's finally has run. A cancelled/errored row is not
    *  retryable until it settles — otherwise a retry issued right after a
    *  cancel can start writing the destination while the cancelled transfer

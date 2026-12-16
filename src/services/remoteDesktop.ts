@@ -8,7 +8,8 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/connectionType";
 import { describeError } from "@/services/backendErrors";
-import { onTransferProgress } from "@/services/sftp";
+import { onTransferProgress, type TransferProgress } from "@/services/sftp";
+import { clearStaged, stageContentFiles, type ContentFile } from "@/services/uploads";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { autoFetch, localPathsFor, remoteList, type FileItem, type RemoteFile, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 import i18n from "@/i18n";
@@ -51,6 +52,7 @@ export type DesktopEvent =
   | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
+type Point = { x: number; y: number };
 export interface DesktopRect { x: number; y: number; w: number; h: number }
 export interface FrameRect extends DesktopRect { data: Uint8Array<ArrayBuffer> }
 export interface Frame extends DesktopSize { rects: FrameRect[] }
@@ -256,37 +258,61 @@ export class DesktopSession {
     if (!list || indices.length === 0) return [];
     const { listId, files } = list;
     const rows = list.rows.filter((row) => row.indices.some((index) => indices.includes(index)));
+    const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
+    return this.rowTransfer(listId, rows, "fetching", !dest, label, (tid) =>
+      invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null }),
+    (row, paths) => (dest ? { status: "idle" } : { status: "ready", paths: localPathsFor(row, files, paths) }));
+  }
+
+  zipFolder(listId: number, index: number): Promise<string> {
+    const list = this.state.remoteFiles;
+    const rows = list?.listId === listId ? list.rows.filter((row) => row.index === index) : [];
+    const label = `${rows[0]?.name ?? index}.zip`;
+    return this.rowTransfer(listId, rows, "zipping", false, label, (tid) =>
+      invoke<string>("desktop_files_zip", { sessionId: this.id, transferId: tid, listId, index }),
+    () => ({ status: "idle" }), true);
+  }
+
+  private async rowTransfer<T>(
+    listId: number,
+    rows: TrayItem[],
+    status: "fetching" | "zipping",
+    claimAll: boolean,
+    label: string,
+    work: (tid: string) => Promise<T>,
+    settled: (row: TrayItem, result: T) => FileItem,
+    once = false,
+  ): Promise<T> {
     const call = ++this.fetchCalls;
     const update = (change: (row: TrayItem) => FileItem, claim = false) => {
       if (this.state.remoteFiles?.listId !== listId) return;
       const fileItems = { ...this.state.fileItems };
       for (const row of rows) {
         const current = fileItems[row.index];
-        const takes = claim ? !dest || !current || current.status === "idle" : current?.owner === call;
+        const takes = claim ? claimAll || !current || current.status === "idle" : current?.owner === call;
         if (takes) fileItems[row.index] = { ...change(row), owner: call };
       }
       this.setState({ fileItems });
     };
-    update(() => ({ status: "fetching" }), true);
-    const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
+    update(() => ({ status }), true);
     const failed = (e: unknown) => update(() => (/cancel/i.test(String(e))
       ? { status: "idle" }
       : { status: "error", error: describeError(e, i18n.t) }));
-    let written: WrittenPath[] = [];
+    let result: T | undefined;
     let failure: unknown = new Error("cancelled");
     let ran = false;
     let done = false;
     // Retries rerun this function, so it settles the rows itself.
     await useTransferQueueStore.getState().runTransfer(label, "←", async (tid) => {
       ran = true;
-      update(() => ({ status: "fetching" }));
+      update(() => ({ status, transferId: tid }));
       let off = () => {};
       try {
         off = await onTransferProgress(tid, ({ transferred, total }) =>
-          update(() => ({ status: "fetching", transferred, total })));
-        const paths = await invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null });
-        update((row) => (dest ? { status: "idle" } : { status: "ready", paths: localPathsFor(row, files, paths) }));
-        written = paths;
+          update(() => ({ status, transferId: tid, transferred, total })));
+        const value = await work(tid);
+        update((row) => settled(row, value));
+        result = value;
         done = true;
       } catch (e) {
         failure = e;
@@ -295,43 +321,62 @@ export class DesktopSession {
       } finally {
         off();
       }
-    });
+    }, undefined, undefined, undefined, once ? { once } : undefined);
     if (!ran) failed(failure);
     if (!done) throw failure;
-    return written;
+    return result as T;
   }
 
-  zipFolder(listId: number, index: number): Promise<string> {
-    return invoke<string>("desktop_files_zip", { sessionId: this.id, listId, index });
+  offerFiles(paths: string[], pasteAt?: Point): Promise<void> {
+    return this.offer(paths.map(baseName), pasteAt, async () => paths);
   }
 
-  async offerFiles(paths: string[], pasteAt?: { x: number; y: number }, release?: () => Promise<void>): Promise<void> {
-    if (paths.length === 0) return;
-    const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
+  sendContent(files: ContentFile[], pasteAt?: Point): Promise<void> {
+    const stage = async (tid: string, progress: (p: TransferProgress) => void) => {
+      const paths = await stageContentFiles(files, tid, progress);
+      progress({ transferred: 0, total: 0 });
+      return paths;
+    };
+    return this.offer(files.map((file) => file.name), pasteAt, stage, clearStaged);
+  }
+
+  private async offer(
+    names: string[],
+    pasteAt: Point | undefined,
+    prepare: (tid: string, progress: (p: TransferProgress) => void) => Promise<string[]>,
+    release?: (tid: string) => Promise<void>,
+  ): Promise<void> {
+    if (names.length === 0) return;
+    const label = names.length === 1 ? names[0] : i18n.t("fileTransfer.common.itemsCount", { count: names.length });
     let row = "";
     let unpasted = pasteAt;
     const queue = useTransferQueueStore.getState;
     await queue().runTransfer(
       label,
       "→",
-      async (tid) => {
+      async (tid, progress) => {
         row = tid;
         const at = unpasted;
         unpasted = undefined;
-        if (!at) appToast("info", i18n.t("desktop.files.readyToPaste"), { duration: 8000 });
-        const text = await readClipboard().catch(() => null);
-        if (text != null) this.clipboard = text;
-        await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
+        try {
+          const paths = await prepare(tid, progress);
+          if (!at) appToast("info", i18n.t("desktop.files.readyToPaste"), { duration: 8000 });
+          const text = await readClipboard().catch(() => null);
+          if (text != null) this.clipboard = text;
+          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
+        } finally {
+          await release?.(tid);
+        }
       },
       () => {
         const skipped = queue().transfers.find((t) => t.id === row)?.skipped?.length ?? 0;
         if (skipped) appToast("warning", i18n.t("desktop.files.pastedLeftOut", { count: skipped }));
-        else appToast("success", i18n.t("desktop.files.pasted", { count: paths.length }));
+        else appToast("success", i18n.t("desktop.files.pasted", { count: names.length }));
       },
       undefined,
       undefined,
-      { detached: true },
-    ).finally(release);
+      release ? { detached: true, once: true } : { detached: true },
+    );
   }
 
   async dragOut(index: number, paths: string[]) {

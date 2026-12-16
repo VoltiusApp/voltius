@@ -59,7 +59,8 @@
       "largeNoteUnsizedPhone": "Large copies aren't downloaded automatically.",
       "sendFolder": "Send a folder…",
       "readyToPaste": "Ready on the remote clipboard: paste with Ctrl+V where you want it",
-      "phoneFilesOnly": "Phones can only send files"
+      "phoneFilesOnly": "Phones can only send files",
+      "zipping": "Zipping {{pct}}%"
     }
   }
 }

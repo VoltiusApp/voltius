@@ -7,7 +7,7 @@
       "itemsCount_few": "{{count}} элемента",
       "itemsCount_many": "{{count}} элементов",
       "itemsCount_other": "{{count}} элементов",
-      "foldersLeftOut": "С этого устройства нельзя отправлять папки, поэтому они пропущены"
+      "foldersLeftOut": "Папки, которые не удалось прочитать или которые были пустыми, пропущены"
     },
     "acceleratedBadge": {
       "title": "Ускорение через Tar",

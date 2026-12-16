@@ -6,7 +6,7 @@
       "itemsCount_one": "{{count}} item",
       "itemsCount_other": "{{count}} itens",
       "itemsCount_many": "{{count}} itens",
-      "foldersLeftOut": "Não é possível enviar pastas a partir deste dispositivo, por isso foram ignoradas"
+      "foldersLeftOut": "Pastas que não puderam ser lidas ou estavam vazias foram deixadas de fora"
     },
     "acceleratedBadge": {
       "title": "Aceleração Tar",

@@ -8,8 +8,7 @@ const h = vi.hoisted(() => ({
   handler: null as null | ((event: { payload: Record<string, unknown> }) => void),
   pickLocalPaths: vi.fn(),
   pickLocalPath: vi.fn(),
-  stagePickedFiles: vi.fn(),
-  stageContentFiles: vi.fn(),
+  uploadPick: vi.fn(),
   appToast: vi.fn(),
   platform: null as string | null,
 }));
@@ -25,9 +24,9 @@ vi.mock("@/lib/windowWebview", () => ({
 }));
 vi.mock("@/services/sftp", () => ({ pickLocalPaths: h.pickLocalPaths, pickLocalPath: h.pickLocalPath }));
 vi.mock("@/services/uploads", () => ({
-  stagePickedFiles: h.stagePickedFiles,
-  stageContentFiles: h.stageContentFiles,
+  uploadPick: h.uploadPick,
   fromWebviewFiles: (files: Iterable<File>) => [...files].map((f) => ({ uri: `webview-file:${f.name}`, name: f.name, size: f.size })),
+  fromWebviewFolder: (name: string, files: { file: File }[]) => ({ uri: `webview-file:${name}`, name, size: files.reduce((n, { file }) => n + file.size, 0), isDir: true }),
 }));
 vi.mock("@/services/appToast", () => ({ appToast: h.appToast }));
 vi.mock("@/services/backendErrors", () => ({ describeError: (e: unknown) => String(e) }));
@@ -35,7 +34,7 @@ vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/utils/platform")>()), getPlatformSync: () => h.platform }));
 
 import type { DesktopSession } from "@/services/remoteDesktop";
-import { fakeFileDrag, fileItem, folderItem, type FakeItem } from "@/components/shared/webviewFileDrop.testing";
+import { fakeFileDrag, fileItem, folderEntry, folderItem, type FakeItem } from "@/components/shared/webviewFileDrop.testing";
 import { desktopDropSource, sendLocalFiles, useDesktopDrop, type DesktopDropSource } from "./useDesktopDrop";
 
 const box = { left: 10, top: 20, width: 400, height: 300, right: 410, bottom: 320, x: 10, y: 20, toJSON: () => ({}) };
@@ -47,7 +46,7 @@ function setup(source: DesktopDropSource | null = "tauri", reason?: string, area
   canvas.getBoundingClientRect = () => box;
   const area = document.createElement("div");
   area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0, ...areaBox });
-  const desk = { offerFiles: vi.fn(async () => {}) };
+  const desk = { offerFiles: vi.fn(async () => {}), sendContent: vi.fn(async () => {}) };
   const canvasRef = { current: canvas };
   const areaRef = { current: area };
   const view = renderHook(() => useDesktopDrop(canvasRef, areaRef, desk as unknown as DesktopSession, source, reason));
@@ -65,8 +64,7 @@ afterEach(() => {
   h.handler = null;
   h.pickLocalPaths.mockReset();
   h.pickLocalPath.mockReset();
-  h.stagePickedFiles.mockReset();
-  h.stageContentFiles.mockReset();
+  h.uploadPick.mockReset();
   h.appToast.mockReset();
   h.platform = null;
 });
@@ -183,10 +181,9 @@ describe("desktopDropSource", () => {
 
 describe("useDesktopDrop on iOS", () => {
   const pdf = new File(["hello"], "a.pdf");
+  const pdfContent = { uri: "webview-file:a.pdf", name: "a.pdf", size: 5 };
 
-  it("stages files dropped from the Files app and pastes them at the drop point", async () => {
-    const release = vi.fn(async () => {});
-    h.stageContentFiles.mockResolvedValue({ paths: ["/cache/voltius-uploads/t1/a.pdf"], release });
+  it("sends files dropped from the Files app to be pasted at the drop point", async () => {
     const { desk, view } = setup("webview");
     const over = html5("dragover", 210, 170);
     expect(over.defaultPrevented).toBe(true);
@@ -195,9 +192,17 @@ describe("useDesktopDrop on iOS", () => {
     const drop = html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     expect(drop.defaultPrevented).toBe(true);
     expect(view.result.current).toBeNull();
-    expect(h.stageContentFiles).toHaveBeenCalledExactlyOnceWith([{ uri: "webview-file:a.pdf", name: "a.pdf", size: 5 }]);
-    await waitFor(() => expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"], { x: 100, y: 50 }, release));
+    await waitFor(() => expect(desk.sendContent).toHaveBeenCalledExactlyOnceWith([pdfContent], { x: 100, y: 50 }));
+    expect(desk.offerFiles).not.toHaveBeenCalled();
     expect(h.handler).toBeNull();
+  });
+
+  it("sends a dropped folder with the files inside it", async () => {
+    const { desk } = setup("webview");
+    html5("drop", 210, 170, [folderItem(folderEntry("v1.2", [pdf]))]);
+    await waitFor(() => expect(desk.sendContent).toHaveBeenCalledExactlyOnceWith(
+      [{ uri: "webview-file:v1.2", name: "v1.2", size: 5, isDir: true }], { x: 100, y: 50 }));
+    expect(h.appToast).not.toHaveBeenCalled();
   });
 
   it("does nothing with a drop outside the visible desktop area", async () => {
@@ -207,8 +212,7 @@ describe("useDesktopDrop on iOS", () => {
     html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     html5("drop", 900, 900, [fileItem(pdf)], [pdf]);
     await act(async () => {});
-    expect(h.stageContentFiles).not.toHaveBeenCalled();
-    expect(desk.offerFiles).not.toHaveBeenCalled();
+    expect(desk.sendContent).not.toHaveBeenCalled();
   });
 
   it("shows the overlay but sends nothing when file copy is unavailable", async () => {
@@ -217,34 +221,21 @@ describe("useDesktopDrop on iOS", () => {
     expect(view.result.current).toEqual({ count: null, marker: { left: 210, top: 170 } });
     html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
     await act(async () => {});
-    expect(h.stageContentFiles).not.toHaveBeenCalled();
-    expect(desk.offerFiles).not.toHaveBeenCalled();
+    expect(desk.sendContent).not.toHaveBeenCalled();
   });
 
-  it("leaves folders out and says why", async () => {
-    h.stageContentFiles.mockResolvedValue({ paths: ["/cache/a.pdf"], release: async () => {} });
+  it("leaves a folder it cannot read out and says why", async () => {
     const { desk } = setup("webview");
     html5("drop", 210, 170, [folderItem(), fileItem(pdf)]);
+    await waitFor(() => expect(desk.sendContent).toHaveBeenCalledExactlyOnceWith([pdfContent], { x: 100, y: 50 }));
     expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "fileTransfer.common.foldersLeftOut");
-    expect(h.stageContentFiles).toHaveBeenCalledExactlyOnceWith([{ uri: "webview-file:a.pdf", name: "a.pdf", size: 5 }]);
-    await waitFor(() => expect(desk.offerFiles).toHaveBeenCalledOnce());
   });
 
-  it("offers nothing when only folders are dropped", async () => {
+  it("sends nothing when only unreadable folders are dropped", async () => {
     const { desk } = setup("webview");
     html5("drop", 210, 170, [folderItem()]);
-    await act(async () => {});
-    expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "fileTransfer.common.foldersLeftOut");
-    expect(h.stageContentFiles).not.toHaveBeenCalled();
-    expect(desk.offerFiles).not.toHaveBeenCalled();
-  });
-
-  it("shows a staging failure and offers nothing", async () => {
-    h.stageContentFiles.mockRejectedValue(new Error("No space left on device"));
-    const { desk } = setup("webview");
-    html5("drop", 210, 170, [fileItem(pdf)], [pdf]);
-    await waitFor(() => expect(h.appToast).toHaveBeenCalledExactlyOnceWith("error", "Error: No space left on device"));
-    expect(desk.offerFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(h.appToast).toHaveBeenCalledExactlyOnceWith("warning", "fileTransfer.common.foldersLeftOut"));
+    expect(desk.sendContent).not.toHaveBeenCalled();
   });
 
   it("clears the overlay when the drag leaves the window", () => {
@@ -267,7 +258,7 @@ describe("useDesktopDrop with Tauri drops", () => {
     expect(over.defaultPrevented).toBe(false);
     expect(drop.defaultPrevented).toBe(false);
     expect(view.result.current).toBeNull();
-    expect(h.stageContentFiles).not.toHaveBeenCalled();
+    expect(desk.sendContent).not.toHaveBeenCalled();
     expect(desk.offerFiles).not.toHaveBeenCalled();
   });
 });
@@ -277,32 +268,32 @@ describe("sendLocalFiles", () => {
     h.pickLocalPaths.mockResolvedValue(["/a", "/b"]);
     const desk = { offerFiles: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
-    expect(desk.offerFiles).toHaveBeenCalledWith(["/a", "/b"], undefined, undefined);
+    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/a", "/b"]);
   });
 
-  it("on a phone offers the picked files staged to local paths, with their release", async () => {
+  it("on a phone sends the picked files, to be copied in their transfer row", async () => {
     h.platform = "android";
-    const release = vi.fn(async () => {});
-    h.stagePickedFiles.mockResolvedValue({ paths: ["/cache/voltius-uploads/t1/a.pdf"], release });
-    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
+    const picked = [{ uri: "content://a/1", name: "a.pdf", size: 5 }];
+    h.uploadPick.mockResolvedValue(picked);
+    const desk = { id: "s1", offerFiles: vi.fn(async () => {}), sendContent: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
     expect(h.pickLocalPaths).not.toHaveBeenCalled();
-    expect(h.stagePickedFiles).toHaveBeenCalledOnce();
-    expect(desk.offerFiles).toHaveBeenCalledExactlyOnceWith(["/cache/voltius-uploads/t1/a.pdf"], undefined, release);
+    expect(desk.sendContent).toHaveBeenCalledExactlyOnceWith(picked);
+    expect(desk.offerFiles).not.toHaveBeenCalled();
   });
 
-  it("on a phone a staging failure is shown and nothing is offered", async () => {
+  it("on a phone a picker failure is shown and nothing is sent", async () => {
     h.platform = "ios";
-    h.stagePickedFiles.mockRejectedValue(new Error("No space left on device"));
-    const desk = { id: "s1", offerFiles: vi.fn(async () => {}) };
+    h.uploadPick.mockRejectedValue(new Error("No space left on device"));
+    const desk = { id: "s1", sendContent: vi.fn(async () => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession);
-    expect(desk.offerFiles).not.toHaveBeenCalled();
+    expect(desk.sendContent).not.toHaveBeenCalled();
     expect(h.appToast).toHaveBeenCalledExactlyOnceWith("error", "Error: No space left on device");
   });
 
   it("sends a picked folder, and nothing when the folder picker is cancelled", async () => {
     h.pickLocalPath.mockResolvedValueOnce("/home/a/d").mockResolvedValueOnce(null);
-    const desk = { offerFiles: vi.fn(async (_paths: string[], _at?: unknown, _release?: unknown) => {}) };
+    const desk = { offerFiles: vi.fn(async (_paths: string[]) => {}) };
     await sendLocalFiles(desk as unknown as DesktopSession, true);
     await sendLocalFiles(desk as unknown as DesktopSession, true);
     expect(h.pickLocalPath).toHaveBeenCalledWith({ directory: true });
