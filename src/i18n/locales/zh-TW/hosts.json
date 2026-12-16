@@ -48,7 +48,6 @@
       "openWebWindow": "在獨立視窗中開啟",
       "inUseBy": "{{name}} 使用中",
       "inUseByOverflow_other": "{{name}} 與另外 {{count}} 人使用中",
-      "filesSuffix": "檔案",
       "knockProtected": "受連接埠敲門保護，僅在 Voltius 敲門後才進行探測。",
       "knockWindowOpen": "敲門視窗已開啟",
       "knockProtectedShort": "受敲門保護"

@@ -43,6 +43,10 @@
         "title_other": "刪除 {{count}} 個項目",
         "message_other": "確定要刪除 {{count}} 個項目嗎？此操作無法復原。",
         "folderCascade_other": "已選取資料夾內的 {{count}} 個項目也會一併刪除。"
+      },
+      "emptyState": {
+        "title": "鑰匙圈是空的",
+        "body": "只需儲存一次 SSH 金鑰與身分，即可在多台主機間重複使用。"
       }
     },
     "cards": {

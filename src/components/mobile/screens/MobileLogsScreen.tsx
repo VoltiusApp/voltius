@@ -6,6 +6,7 @@ import { usePermissions } from "@/hooks/usePermission";
 import { useSelectedAuditContext } from "@/hooks/useAuditContext";
 import { AuditGate } from "@/components/logs/AuditGate";
 import { AuditTimeline } from "@/components/logs/AuditTimeline";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { applyAuditLogSearch } from "@/components/logs/auditLogToolbarUtils";
 import MobilePanelHeader from "@/components/mobile/panels/MobilePanelHeader";
 import MobileFilterBar from "@/components/mobile/MobileFilterBar";
@@ -80,6 +81,8 @@ export default function MobileLogsScreen() {
             <div className="flex items-center justify-center py-16">
               <Icon icon="lucide:loader-circle" width={24} className="animate-spin text-(--t-text-dim)" />
             </div>
+          ) : visibleLogs.length === 0 ? (
+            <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
           ) : (
             // select-text: log entries stay copyable under the Android no-select chrome rule.
             <div className="select-text">

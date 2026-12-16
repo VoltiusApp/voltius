@@ -59,6 +59,10 @@
         "folderCascade_one": "{{count}} item arquivado nas pastas selecionadas também será excluído.",
         "folderCascade_other": "{{count}} itens arquivados nas pastas selecionadas também serão excluídos.",
         "folderCascade_many": "{{count}} itens arquivados nas pastas selecionadas também serão excluídos."
+      },
+      "emptyState": {
+        "title": "Seu keychain está vazio",
+        "body": "Salve chaves SSH e identidades uma vez e reutilize-as em vários hosts."
       }
     },
     "cards": {

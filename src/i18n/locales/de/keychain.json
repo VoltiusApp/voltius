@@ -51,6 +51,10 @@
         "message_other": "Möchtest du {{count}} Elemente wirklich löschen? Das lässt sich nicht rückgängig machen.",
         "folderCascade_one": "{{count}} Element in den ausgewählten Ordnern wird ebenfalls gelöscht.",
         "folderCascade_other": "{{count}} Elemente in den ausgewählten Ordnern werden ebenfalls gelöscht."
+      },
+      "emptyState": {
+        "title": "Dein Schlüsselbund ist leer",
+        "body": "Speichere SSH-Schlüssel und Identitäten einmal und nutze sie für mehrere Hosts."
       }
     },
     "cards": {

@@ -1,15 +1,17 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Step, StepStatus } from "./types";
 import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
+  // The 12rem floor lives on the track, where `100%` is the container; on the rows it would resolve
+  // against the column they size.
   return (
-    <div className="w-full space-y-2.5 text-left">
+    <div className="grid w-full grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr] gap-y-2.5 text-left">
       {steps.map((step) => (
-        <div key={step.id}>
+        <Fragment key={step.id}>
           <div
             aria-current={step.status === "active" ? "step" : undefined}
-            className={`flex items-center gap-3 transition-opacity duration-200 ${
+            className={`col-start-2 flex items-center gap-3 max-w-[22rem] transition-opacity duration-200 ${
               step.status === "pending" ? "opacity-25" : "opacity-100"
             }`}
           >
@@ -17,12 +19,12 @@ export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authProm
             <div className="min-w-0">
               <span className={`text-sm ${getStepTextClass(step.status)}`}>{step.label}</span>
               {step.detail && step.status !== "pending" && (
-                <p className="text-text-muted text-xs truncate">{step.detail}</p>
+                <p className="text-text-muted text-xs truncate tabular-nums">{step.detail}</p>
               )}
             </div>
           </div>
-          {step.id === "authenticating" && authPrompt}
-        </div>
+          {step.id === "authenticating" && authPrompt && <div className="col-span-full">{authPrompt}</div>}
+        </Fragment>
       ))}
     </div>
   );

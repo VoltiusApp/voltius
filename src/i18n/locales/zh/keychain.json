@@ -51,6 +51,10 @@
         "message_other": "确定要删除 {{count}} 个项目吗？此操作无法撤销。",
         "folderCascade_one": "所选文件夹中的 {{count}} 个项目也将被删除。",
         "folderCascade_other": "所选文件夹中的 {{count}} 个项目也将被删除。"
+      },
+      "emptyState": {
+        "title": "密钥链为空",
+        "body": "只需保存一次 SSH 密钥和身份，即可在多台主机间复用。"
       }
     },
     "cards": {

@@ -74,9 +74,16 @@ export function openIcon(c: Pick<Connection, "connection_type">): string {
 
 type DatabaseHost = Pick<Connection, "host"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> };
 
-export function databasePreview({ host, database }: DatabaseHost): { user: string; target: string } {
-  if (database?.engine === "sqlite") return { user: "", target: database.sqlite_path?.split(/[\\/]/).pop() ?? "" };
-  return { user: database?.database ?? "", target: host };
+export function endpointLabel(
+  c: Pick<Connection, "host" | "port" | "connection_type" | "serial_port" | "serial_baud"> & { database?: Pick<DatabaseSettings, "engine" | "database" | "sqlite_path"> },
+  username: string | undefined,
+  t: TFunction,
+): string {
+  if (c.connection_type === "serial") {
+    return `${c.serial_port || t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: c.serial_baud ?? 115200 })}`;
+  }
+  if (isDatabaseProtocol(c)) return databaseSubtitle(c);
+  return `${username ? `${username}@` : ""}${c.host}:${c.port}`;
 }
 
 export function databaseSubtitle({ host, database }: DatabaseHost): string {

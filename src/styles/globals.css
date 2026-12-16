@@ -604,23 +604,6 @@
   to   { opacity: 0; }
 }
 
-@keyframes cursor-blink {
-  50% { opacity: 0; }
-}
-
-.cursor-blink-char {
-  animation: cursor-blink 1s step-end infinite;
-  animation-play-state: paused;
-}
-
-.terminal-connect-btn:hover .cursor-blink-char {
-  animation-play-state: running;
-}
-
-.terminal-connect-btn:hover {
-  box-shadow: inset 1.5px 0 0 rgba(255, 255, 255, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.18);
-}
-
 .xterm-decoration-overview-ruler {
   display: none;
 }

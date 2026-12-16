@@ -33,6 +33,7 @@ import { useAllFolders } from "@/hooks/useAllFolders";
 import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
+import { EmptyState, type EmptyStateAction } from "@/components/shared/EmptyState";
 import { KeychainToolbar } from "./KeychainToolbar";
 import { KeySection, IdentitySection } from "./KeyCards";
 import { KeyForm } from "./KeyForm";
@@ -572,6 +573,12 @@ export default function KeychainPage() {
   const inFolderView = !!activeFolderId && !q;
   const showKeys = !inFolderView || filteredKeys.length > 0 || (showKeyForm && !editingKey);
   const showIdentities = !inFolderView || filteredIdentities.length > 0 || (showIdentityForm && !editingIdentity);
+  const vaultIsEmpty = !q && tagFilter.length === 0 && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
+    && visibleFolders.length === 0 && !showKeyForm && !showIdentityForm;
+  const addActions: EmptyStateAction[] = [
+    ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), icon: "lucide:key-round", onClick: () => openKeyForm(null) }] : []),
+    ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), icon: "lucide:user-round", onClick: () => openIdentityForm(null) }] : []),
+  ];
 
   return (
     <>
@@ -659,7 +666,7 @@ export default function KeychainPage() {
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
           onClick={() => {
             if (!showPanel && !editingFolder) return;
             keyFormFlushRef.current?.();
@@ -673,7 +680,7 @@ export default function KeychainPage() {
             openBgMenu(e);
           }}
         >
-          <div ref={itemAreaRef} data-drag-surface="true" className="space-y-6">
+          <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col space-y-6">
 
             {/* ── Folder breadcrumb ── */}
             <FolderBreadcrumb
@@ -785,13 +792,19 @@ export default function KeychainPage() {
             )}
 
             {!showKeys && !showIdentities && (
-              <FolderEmptyState actions={[
-                ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), onClick: () => openKeyForm(null) }] : []),
-                ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), onClick: () => openIdentityForm(null) }] : []),
-              ]} />
+              <FolderEmptyState actions={addActions} />
             )}
 
-            {showKeys && <div {...reorderListProps("keys")}><KeySection
+            {vaultIsEmpty && (
+              <EmptyState
+                icon="lucide:key-round"
+                title={t("keychain.page.emptyState.title")}
+                body={t("keychain.page.emptyState.body")}
+                action={addActions}
+              />
+            )}
+
+            {!vaultIsEmpty && showKeys && <div {...reorderListProps("keys")}><KeySection
               keys={filteredKeys}
               showDraft={showKeyForm && !editingKey}
               editingId={editingKey?.id ?? null}
@@ -811,7 +824,7 @@ export default function KeychainPage() {
               onCopyToVault={handleCopyToVault}
             /></div>}
 
-            {showIdentities && <div {...reorderListProps("identities")}><IdentitySection
+            {!vaultIsEmpty && showIdentities && <div {...reorderListProps("identities")}><IdentitySection
               identities={filteredIdentities}
               keys={keys}
               layoutMode={layoutMode}

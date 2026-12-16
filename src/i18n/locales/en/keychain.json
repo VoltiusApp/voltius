@@ -51,6 +51,10 @@
         "message_other": "Are you sure you want to delete {{count}} items? This cannot be undone.",
         "folderCascade_one": "{{count}} item filed in the selected folders will be deleted too.",
         "folderCascade_other": "{{count}} items filed in the selected folders will be deleted too."
+      },
+      "emptyState": {
+        "title": "Your keychain is empty",
+        "body": "Store SSH keys and identities once, then reuse them across hosts."
       }
     },
     "cards": {

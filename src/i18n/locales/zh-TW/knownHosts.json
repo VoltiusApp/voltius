@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "沒有符合搜尋條件的已知主機",
-      "emptyState": "尚無已知主機——連線至伺服器後就會顯示在這裡",
+      "emptyTitle": "尚無已知主機",
+      "emptyBody": "連線到伺服器後會顯示在這裡。",
       "confirmDelete": {
         "title_other": "刪除 {{count}} 部已知主機？",
         "message_other": "這會移除受信任的指紋。下次連線至這些主機時，系統會將其視為新主機。"

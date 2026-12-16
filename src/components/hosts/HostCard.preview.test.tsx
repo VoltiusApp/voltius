@@ -107,12 +107,20 @@ describe("HostCard while previewing", () => {
     expect(screen.getByText("members.viewAs.secrets.yes")).toBeTruthy();
   });
 
-  test("view_only_terminal_tile_is_greyed_and_labelled", () => {
+  test("view_only_connect_button_is_greyed_and_labelled", () => {
     usePreviewStore.setState({ result: previewOf(V) });
     renderCard("grid");
     const tile = screen.getByTitle("members.viewAs.level.view") as HTMLButtonElement;
     expect(tile.disabled).toBe(true);
     expect(within(tile).getByText("members.viewAs.level.view")).toBeTruthy();
+  });
+
+  test("view_only_label_is_on_the_grid_button_only", () => {
+    usePreviewStore.setState({ result: previewOf(V) });
+    renderCard("list");
+    const button = screen.getByTitle("members.viewAs.level.view") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(within(button).queryByText("members.viewAs.level.view")).toBeNull();
   });
 });
 

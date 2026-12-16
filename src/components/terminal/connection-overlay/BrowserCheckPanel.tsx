@@ -47,7 +47,7 @@ export function BrowserCheckPanel({ kind, url, banner, code, autoOpen, onCancel 
   );
 
   return (
-    <div className={url ? "my-3 space-y-3 rounded-lg border border-(--t-border) bg-(--t-bg-elevated) p-4 text-left @sm:ml-8" : "ml-8 mt-2 text-left"}>
+    <div className={url ? "my-3 space-y-3 rounded-lg border border-(--t-border) bg-(--t-bg-elevated) p-4 text-left" : "mt-2 flex justify-center"}>
       {url && (
         <div className="space-y-2 text-xs">
           <div role="status" className="flex items-center gap-2 font-semibold text-(--t-text-primary)">
