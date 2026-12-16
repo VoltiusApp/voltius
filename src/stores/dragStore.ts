@@ -1,10 +1,11 @@
 import { create, createStore, type StateCreator } from "zustand";
+import { shallow } from "zustand/shallow";
 import { scopedStore } from "./workspaceWindowScope";
 import type { SplitPosition } from "@/stores/layoutStore";
 
 export type DragType = "tab" | "pane";
 
-type DropTarget =
+export type DropTarget =
   | { type: "pane"; paneId: string; position: SplitPosition }
   | { type: "session"; sessionId: string; position: SplitPosition }
   | { type: "titlebar"; targetKey?: string | null; placement?: "before" | "after" };
@@ -64,7 +65,7 @@ const createDragState: StateCreator<DragStore> = (set) => ({
     const moved = Math.abs(x - state.startX) > thresholdPx || Math.abs(y - state.startY) > thresholdPx;
     return { currentX: x, currentY: y, isDragging: state.isDragging || moved };
   }),
-  setDropTarget: (target) => set({ dropTarget: target }),
+  setDropTarget: (target) => set((state) => (shallow(state.dropTarget, target) ? state : { dropTarget: target })),
   endDrag: () => set((state) => ({ ...initial, lastDragEndedAt: state.isDragging ? Date.now() : state.lastDragEndedAt })),
   cancelDrag: () => set({ ...initial, lastDragEndedAt: Date.now() }),
 });
