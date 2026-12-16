@@ -7,6 +7,12 @@
 
 @import 'tailwindcss';
 
+/* Plugin bundles ship no Tailwind CSS: they rely on the app's. The app itself now uses --text-3xs / --text-2xs
+   instead of these three arbitrary sizes, but plugin copies built before that (a catalogue install of docker,
+   monitoring, and so on, or a third-party plugin) still use them, so keep them generated. Remove once no
+   supported plugin release uses them. */
+@source inline("text-[9px] text-[10px] text-[11px]");
+
 @theme {
   --color-surface-0: #0a0a0f;
   --color-surface-1: #12121a;
