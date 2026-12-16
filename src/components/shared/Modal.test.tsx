@@ -99,7 +99,7 @@ test("the Tab trap treats editable regions as focusable", () => {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
   Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return document.body; } });
   try {
-    render(<Modal onClose={() => {}}><button>first</button><div contentEditable tabIndex={0} data-testid="editor" /></Modal>);
+    render(<Modal onClose={() => {}}><button>first</button><div contentEditable data-testid="editor" /></Modal>);
     const editor = screen.getByTestId("editor");
     editor.focus();
     fireEvent.keyDown(editor, { key: "Tab" });
@@ -147,6 +147,22 @@ test("the Tab trap skips controls that are not in the tab order", () => {
     const last = screen.getByText("last");
     last.focus();
     fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(screen.getByText("first"));
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
+  }
+});
+
+test("an editable region without a tabindex is in the tab order, one with tabindex -1 is not", () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return document.body; } });
+  try {
+    render(<Modal onClose={() => {}}><button>first</button><div contentEditable data-testid="editor" /><div contentEditable tabIndex={-1} data-testid="skipped" /></Modal>);
+    const editor = screen.getByTestId("editor");
+    editor.focus();
+    fireEvent.keyDown(editor, { key: "Tab" });
+    // The editor is last in the tab order (the other editable region opted out), so Tab wraps to the first control.
     expect(document.activeElement).toBe(screen.getByText("first"));
   } finally {
     if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);

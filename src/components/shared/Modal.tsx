@@ -18,6 +18,15 @@ export const hasOpenModal = (doc: Document) => open.some((m) => m.doc === doc);
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,iframe,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"])';
 
+/**
+ * Whether Tab reaches the element. `tabindex="-1"` takes it out of the order; an editable region without a `tabindex`
+ * attribute reports `tabIndex === -1` by spec, yet Tab does reach it, so it counts as focusable.
+ */
+function inTabOrder(el: HTMLElement): boolean {
+  if (el.tabIndex >= 0) return true;
+  return el.hasAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false" && !el.hasAttribute("tabindex");
+}
+
 export function Modal({ onClose, onEnter, children, blur = true, label }: Props) {
   const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -72,7 +81,7 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
         // Keep keyboard focus inside the dialog: wrap at both ends.
         const dialog = dialogRef.current;
         if (!dialog || !dialog.contains(doc.activeElement)) return;
-        const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null);
+        const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => inTabOrder(el) && el.offsetParent !== null);
         if (items.length === 0) { e.preventDefault(); return; }
         const first = items[0], last = items[items.length - 1];
         if (e.shiftKey && (doc.activeElement === first || doc.activeElement === dialog)) { e.preventDefault(); last.focus(); }
