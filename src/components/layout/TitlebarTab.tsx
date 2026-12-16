@@ -170,6 +170,8 @@ export function TitlebarTab({
       ref={buttonRef}
       data-titlebar-key={itemKey}
       data-strip-active={active}
+      aria-current={active ? "true" : undefined}
+      aria-label={compact ? [renameValue, title].filter(Boolean).join(" — ") || undefined : undefined}
       onClick={onClick}
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}

@@ -27,3 +27,15 @@ test("a card without menu items renders no overflow button", () => {
   render(<BaseCard onClick={() => {}}><CardMenuButton /></BaseCard>);
   expect(screen.queryByLabelText("common.action.moreOptions")).toBeNull();
 });
+
+test("a card is a button: Enter and Space select it, and a keypress never connects", () => {
+  const onClick = vi.fn();
+  const onDoubleClick = vi.fn();
+  render(<BaseCard onClick={onClick} onDoubleClick={onDoubleClick} isSelected><span>host</span></BaseCard>);
+  const card = screen.getByRole("button");
+  expect(card.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.keyDown(card, { key: "Enter" });
+  fireEvent.keyDown(card, { key: " " });
+  expect(onClick).toHaveBeenCalledTimes(2);
+  expect(onDoubleClick).not.toHaveBeenCalled();
+});

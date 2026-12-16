@@ -42,8 +42,10 @@ export function ActionButton({ icon, label, sub, primary, loading, disabled, onC
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={loading || disabled}
+      aria-busy={loading || undefined}
       className="focus-ring w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-left transition-all"
       style={{
         background: primary ? "var(--t-accent)" : "var(--t-bg-elevated)",
@@ -57,7 +59,7 @@ export function ActionButton({ icon, label, sub, primary, loading, disabled, onC
         if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-border)";
       }}
     >
-      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18}
+      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18} aria-hidden="true"
         className={`shrink-0 ${loading ? "animate-spin" : ""}`}
         style={{ color: primary ? "var(--t-on-accent)" : "var(--t-accent)" }} />
       <div>

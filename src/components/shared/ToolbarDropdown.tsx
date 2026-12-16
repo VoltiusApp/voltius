@@ -202,7 +202,11 @@ export function ToolbarDropdown<T extends string>({
   return (
     <div className={`relative ${className}`} ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label ?? options?.find((o) => "value" in o && o.value === value)?.label ?? t("common.action.moreOptions")}
         className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors text-(--t-text-primary) hover:text-(--t-tab-active-text)"
       >
         <div className="relative">

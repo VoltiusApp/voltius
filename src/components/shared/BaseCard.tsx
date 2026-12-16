@@ -80,6 +80,18 @@ export const BaseCard = memo(function BaseCard({
         data-host-card={dataHostCard}
         data-connection-id={dataConnectionId}
         data-selectable-id={dataSelectableId}
+        role={onClick ? "button" : undefined}
+        tabIndex={onClick ? -1 : undefined}
+        aria-pressed={onClick ? !!isSelected : undefined}
+        aria-current={isFocused ? "true" : undefined}
+        onKeyDown={onClick ? (e) => {
+          // Enter / Space select the card, like a click. Connecting stays on double-click and the list shortcuts.
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+          }
+        } : undefined}
         className={`group relative flex items-center px-3 cursor-pointer transition-all duration-150 ${glass ? "" : "bg-(--t-bg-card)"} ${isList ? "gap-2.5 py-2.5 rounded-xl" : "gap-4 py-3 rounded-2xl"} ${className}`}
         style={{ ...glassStyle, ...style }}
         onPointerDown={onPointerDown}
