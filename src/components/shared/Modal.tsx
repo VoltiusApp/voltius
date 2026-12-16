@@ -18,10 +18,7 @@ export const hasOpenModal = (doc: Document) => open.some((m) => m.doc === doc);
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,iframe,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"])';
 
-/**
- * Whether Tab reaches the element. `tabindex="-1"` takes it out of the order; an editable region without a `tabindex`
- * attribute reports `tabIndex === -1` by spec, yet Tab does reach it, so it counts as focusable.
- */
+// A contenteditable without a tabindex attribute reports tabIndex -1, yet Tab reaches it.
 function inTabOrder(el: HTMLElement): boolean {
   if (el.tabIndex >= 0) return true;
   return el.hasAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false" && !el.hasAttribute("tabindex");
@@ -48,8 +45,6 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
     };
   }, []);
 
-  // Without an explicit label, the dialog is named after its first heading. The content can change under
-  // the dialog (Settings swaps sections), so the name follows it instead of being set once on mount.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || label) return;
@@ -78,7 +73,7 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
       if (open[open.length - 1] !== self.current) return;
       if (e.key === "Escape") onClose();
       if (e.key === "Tab") {
-        // Keep keyboard focus inside the dialog: wrap at both ends.
+        if (e.defaultPrevented) return;
         const dialog = dialogRef.current;
         if (!dialog || !dialog.contains(doc.activeElement)) return;
         const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => inTabOrder(el) && el.offsetParent !== null);
@@ -103,7 +98,7 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
       }}
       onClick={onClose}
     >
-      <div role="dialog" aria-modal="true" aria-label={label} ref={dialogRef} tabIndex={-1} className="outline-hidden" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-label={label} ref={dialogRef} tabIndex={-1} className="outline-hidden" onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>,
