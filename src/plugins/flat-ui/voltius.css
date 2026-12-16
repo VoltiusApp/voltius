@@ -1,15 +1,8 @@
-/*
-  Flat UI: a flatter, calmer look for the built-in surfaces.
-
-  Everything here overrides tokens and classes the app already exposes, so turning the plugin off
-  restores today's look exactly. `:root:root` outranks the light-appearance block in globals.css
-  (`:root[data-appearance="light"]`, same specificity, earlier in the cascade).
-*/
+/* `:root:root` outranks globals.css's `:root[data-appearance="light"]` block. */
 
 /* ── Tokens ─────────────────────────────────────────────────────────────────────────── */
 :root:root {
-  /* Objects are flat: no lit top edge, no resting drop shadow. Elevation stays for floating layers.
-     "No shadow" is a transparent zero shadow, not `none`: these tokens are used inside shadow lists. */
+  /* A transparent zero shadow, not `none`: these tokens are used inside shadow lists. */
   --t-highlight: 0 0 0 0 transparent;
   --t-highlight-strong: 0 0 0 0 transparent;
   --t-elev-1: 0 0 0 0 transparent;

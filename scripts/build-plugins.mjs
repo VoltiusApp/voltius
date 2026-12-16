@@ -39,7 +39,7 @@ const PLUGIN_TAGS = {
   "flat-ui": ["appearance", "style"],
 };
 
-function readManifest(dir) {
+export function readManifest(dir) {
   return JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"));
 }
 
@@ -185,7 +185,7 @@ export function stageReleaseAssets(ids, resourcesDir, stageDir) {
   return tags;
 }
 
-function readAppVersion() {
+export function readAppVersion() {
   return JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 }
 

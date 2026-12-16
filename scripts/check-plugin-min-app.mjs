@@ -1,14 +1,9 @@
 #!/usr/bin/env node
-// Refuses a release whose bundled plugins ask for an app newer than the one being released.
-//
-// A catalogue entry only installs on apps at or above its `minAppVersion`. When a plugin raises it to "the
-// release that ships X" and that release then comes out under a lower number, the entry waits for a version
-// that does not exist. Run on the version being tagged, it fails before the tag exists.
+// A catalogue entry never installs on an app below its minAppVersion, so the release must not be older.
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIRST_PARTY_PLUGIN_IDS, isCliEntryPoint } from "./build-plugins.mjs";
+import { FIRST_PARTY_PLUGIN_IDS, isCliEntryPoint, readAppVersion, readManifest } from "./build-plugins.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -22,16 +17,13 @@ export function isOlder(a, b) {
   return false;
 }
 
-/** Plugins whose `minAppVersion` is above `appVersion`. */
 export function pluginsAheadOfApp(appVersion, manifests) {
   return manifests.filter((m) => m.minAppVersion && isOlder(appVersion, m.minAppVersion));
 }
 
 if (isCliEntryPoint(import.meta.filename, process.argv[1])) {
-  const appVersion = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
-  const manifests = FIRST_PARTY_PLUGIN_IDS.map((id) =>
-    JSON.parse(readFileSync(path.join(ROOT, "src/plugins", id, "manifest.json"), "utf8")),
-  );
+  const appVersion = readAppVersion();
+  const manifests = FIRST_PARTY_PLUGIN_IDS.map((id) => readManifest(path.join(ROOT, "src/plugins", id)));
   const ahead = pluginsAheadOfApp(appVersion, manifests);
   if (ahead.length) {
     for (const m of ahead) console.error(`${m.id}: minAppVersion ${m.minAppVersion} is above the app version ${appVersion}`);

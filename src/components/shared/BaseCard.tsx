@@ -73,8 +73,6 @@ export const BaseCard = memo(function BaseCard({
   // Selected, editing, active and focused cards keep their resting edge on hover: only the fill changes.
   const quiet = !!(isActive || isSelected || isEditing || isFocused);
 
-  // The glass look lives in `.surface-glass` / `.surface-glass-interactive` (globals.css), so a stylesheet
-  // (a theme, a plugin) can restyle it. The plain card still sets its hover inline.
   const plainHover = glass ? {} : {
     onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => {
       e.currentTarget.style.background = "var(--t-bg-card-hover)";

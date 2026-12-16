@@ -2427,11 +2427,8 @@ const _registry = new Map<string, PluginEntry>();
  *  loaded. See loadPlugin for why the entry has to exist that early. */
 const _loading = new Set<string>();
 
-/**
- * @param css The plugin's stylesheet, if any. It is injected here, before register() runs, only while the plugin
- * is active; the registry keeps it to re-inject on reactivation and removes it on every teardown path, so a
- * disabled or unloaded plugin's CSS never outlives it (and never flashes while loading).
- */
+/** @param css Injected before register() only while active; re-injected on reactivation, removed on every
+ *  teardown path. */
 export function loadPlugin(
   manifest: PluginManifest,
   register: PluginRegisterFn,

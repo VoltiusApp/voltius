@@ -136,9 +136,8 @@ async function loadFromDisk(id: string): Promise<PluginManifest> {
   const manifest = JSON.parse(await invoke<string>("plugin_read_file", { id, filename: "manifest.json" })) as PluginManifest;
   const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
   const css = await readLocalCss(id);
-  const active = externalPluginActive(manifest.id);
   const mod = (await importPluginModule(jsText)) as PluginModule;
-  loadPlugin(manifest, pluginRegisterOf(mod), active, false, css);
+  loadPlugin(manifest, pluginRegisterOf(mod), externalPluginActive(manifest.id), false, css);
   return manifest;
 }
 
@@ -169,10 +168,10 @@ async function installFromSeededFloor(id: string): Promise<PluginManifest> {
     // Most seeded plugins ship no stylesheet — expected, not an error.
   }
 
+  const mod = (await importPluginModule(jsText)) as PluginModule;
   const active = usePluginRegistryStore
     .getState()
     .isEnabled(manifest.id, manifest.defaultEnabled ?? true);
-  const mod = (await importPluginModule(jsText)) as PluginModule;
   // trusted=true, matching loadSeededPlugins: a floor reinstall of a built-in must
   // not silently downgrade its pre-granted gated permissions.
   loadPlugin(manifest, pluginRegisterOf(mod), active, true, cssText);
@@ -343,10 +342,10 @@ async function writeAndLoad(id: string, manifest: PluginManifest, { manifestText
     await invoke("plugin_write_file", { id, filename: "voltius.css", content: cssText });
   }
 
+  const mod = (await importPluginModule(jsText)) as PluginModule;
   // Honour a stored enable/disable override: reinstalling — or restoring on
   // another device — must not silently re-enable something the user turned off.
   const active = externalPluginActive(manifest.id);
-  const mod = (await importPluginModule(jsText)) as PluginModule;
   // An update over an id that's still registered must tear down the OLD code
   // first — loadPlugin silently no-ops on an id it already has, which would
   // leave the previous version running for the rest of the session while the
@@ -354,7 +353,7 @@ async function writeAndLoad(id: string, manifest: PluginManifest, { manifestText
   // are verified and the new files are on disk, so a failed install above
   // never reaches this point and the running plugin is left untouched.
   // unloadPlugin also clears the old stylesheet, so an update with no cssHash
-  // doesn't leave the previous one injected; loadPlugin then injects the new one.
+  // doesn't leave the previous one injected.
   const wasLoaded = getLoadedPlugins().some((m) => m.id === id);
   if (wasLoaded) unloadPlugin(id);
   loadPlugin(manifest, pluginRegisterOf(mod), active, false, cssText);

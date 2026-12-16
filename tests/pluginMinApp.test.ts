@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-// @ts-expect-error plain .mjs script
 import { isOlder, pluginsAheadOfApp } from "../scripts/check-plugin-min-app.mjs";
 
 describe("check-plugin-min-app", () => {

@@ -48,10 +48,10 @@ export async function loadSeededPlugins(): Promise<void> {
       } catch {
         // Most plugins ship no stylesheet — that's expected, not an error.
       }
+      const mod = (await importPluginModule(jsText)) as PluginModule;
       const active = usePluginRegistryStore
         .getState()
         .isEnabled(manifest.id, manifest.defaultEnabled ?? true);
-      const mod = (await importPluginModule(jsText)) as PluginModule;
       loadPlugin(manifest, pluginRegisterOf(mod), active, true, css);
       loaded += 1;
     } catch (e) {
