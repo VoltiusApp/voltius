@@ -10,8 +10,18 @@ test("pointer and keyboard focus apply the same state, leaving and blurring rest
   expect(el.style.color).toBe("red");
   handlers.onMouseLeave(target);
   expect(el.style.color).toBe("blue");
+  Object.defineProperty(el, "matches", { value: () => true, configurable: true });
   handlers.onFocus(target);
   expect(el.style.color).toBe("red");
   handlers.onBlur(target);
+  expect(el.style.color).toBe("blue");
+});
+
+test("focus from a pointer click does not light the control up", () => {
+  const handlers = hoverTone({ color: "red" }, { color: "blue" });
+  const el = document.createElement("button");
+  el.style.color = "blue";
+  Object.defineProperty(el, "matches", { value: () => false, configurable: true }); // :focus-visible does not match a click-focus
+  handlers.onFocus({ currentTarget: el });
   expect(el.style.color).toBe("blue");
 });

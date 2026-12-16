@@ -20,7 +20,7 @@ const REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100
 
 // Pointer and keyboard focus share one state, and it is plain CSS (no per-button JS handlers).
 const NEUTRAL_HOVER = "enabled:hover:text-(--t-text-primary) enabled:hover:bg-white/10 enabled:focus-visible:text-(--t-text-primary) enabled:focus-visible:bg-white/10";
-const DANGER_HOVER = "enabled:hover:text-(--t-status-error) enabled:hover:bg-(--t-status-error)/15 enabled:focus-visible:text-(--t-status-error) enabled:focus-visible:bg-(--t-status-error)/15";
+const DANGER_HOVER = "enabled:hover:text-(--t-status-error) enabled:hover:bg-(--t-status-error)/18 enabled:focus-visible:text-(--t-status-error) enabled:focus-visible:bg-(--t-status-error)/18";
 
 export function CardActionButton({ icon, title, onClick, danger, reveal = true, width = 18, iconClassName, reason, disabled = !!reason }: Props) {
   return (
