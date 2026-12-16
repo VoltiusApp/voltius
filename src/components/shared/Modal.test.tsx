@@ -48,3 +48,35 @@ test("Escape and Enter reach only the top-most of nested modals", () => {
   fireEvent.keyDown(document, { key: "Escape" });
   expect(under.close).toHaveBeenCalledTimes(1);
 });
+
+test("the dialog is modal and takes its name from the first heading", () => {
+  render(<Modal onClose={() => {}}><h2>Delete host</h2><button>ok</button></Modal>);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.getAttribute("aria-modal")).toBe("true");
+  const heading = screen.getByText("Delete host");
+  expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
+});
+
+test("an explicit label names the dialog", () => {
+  render(<Modal onClose={() => {}} label="Settings"><button>ok</button></Modal>);
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+});
+
+test("Tab and Shift+Tab wrap inside the dialog", () => {
+  // jsdom has no layout: every element reports a null offsetParent, which the trap reads as hidden.
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return document.body; } });
+  try {
+    render(<Modal onClose={() => {}}><button>first</button><button>last</button></Modal>);
+    const first = screen.getByText("first");
+    const last = screen.getByText("last");
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
+  }
+});
