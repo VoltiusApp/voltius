@@ -109,3 +109,47 @@ test("the Tab trap treats editable regions as focusable", () => {
     else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
   }
 });
+
+test("a heading that is no longer first gives up the generated id, and a late label replaces the name", async () => {
+  function Swap() {
+    const [first, setFirst] = useState(false);
+    const [label, setLabel] = useState<string | undefined>(undefined);
+    return (
+      <Modal onClose={() => {}} label={label}>
+        {first && <h2>New first</h2>}
+        <h2>Original</h2>
+        <button onClick={() => setFirst(true)}>add</button>
+        <button onClick={() => setLabel("Explicit")}>label</button>
+      </Modal>
+    );
+  }
+  render(<Swap />);
+  const dialog = screen.getByRole("dialog");
+  const original = screen.getByText("Original");
+  const generated = original.id;
+  expect(dialog.getAttribute("aria-labelledby")).toBe(generated);
+
+  await act(async () => { fireEvent.click(screen.getByText("add")); });
+  expect(screen.getByText("New first").id).toBe(generated);
+  expect(original.id).toBe("");
+  expect(document.querySelectorAll(`[id="${generated}"]`)).toHaveLength(1);
+
+  await act(async () => { fireEvent.click(screen.getByText("label")); });
+  expect(dialog.hasAttribute("aria-labelledby")).toBe(false);
+  expect(screen.getByRole("dialog", { name: "Explicit" })).toBeTruthy();
+});
+
+test("the Tab trap skips controls that are not in the tab order", () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return document.body; } });
+  try {
+    render(<Modal onClose={() => {}}><button>first</button><button>last</button><button tabIndex={-1}>picker</button></Modal>);
+    const last = screen.getByText("last");
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(screen.getByText("first"));
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
+  }
+});

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { hoverTone } from "./hoverTone";
 
 test("pointer and keyboard focus apply the same state, leaving and blurring restore it", () => {
@@ -24,4 +24,13 @@ test("focus from a pointer click does not light the control up", () => {
   Object.defineProperty(el, "matches", { value: () => false, configurable: true }); // :focus-visible does not match a click-focus
   handlers.onFocus({ currentTarget: el });
   expect(el.style.color).toBe("blue");
+});
+
+test("focus is judged with :focus-visible, not :focus", () => {
+  const handlers = hoverTone({ color: "red" }, { color: "blue" });
+  const el = document.createElement("button");
+  const matches = vi.fn(() => true);
+  Object.defineProperty(el, "matches", { value: matches, configurable: true });
+  handlers.onFocus({ currentTarget: el });
+  expect(matches).toHaveBeenCalledWith(":focus-visible");
 });

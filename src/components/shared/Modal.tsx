@@ -44,16 +44,24 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || label) return;
+    const titleId = `${headingId}-title`;
     const name = () => {
       const heading = dialog.querySelector<HTMLElement>("h1,h2,h3");
+      // The id we generate belongs to one heading at a time: take it off a heading that is no longer the first.
+      const stale = dialog.querySelector<HTMLElement>(`[id="${titleId}"]`);
+      if (stale && stale !== heading) stale.removeAttribute("id");
       if (!heading) { dialog.removeAttribute("aria-labelledby"); return; }
-      heading.id ||= `${headingId}-title`;
+      heading.id ||= titleId;
       dialog.setAttribute("aria-labelledby", heading.id);
     };
     name();
     const observer = new MutationObserver(name);
     observer.observe(dialog, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      // An explicit `label` that arrives later must not be outranked by a leftover aria-labelledby.
+      dialog.removeAttribute("aria-labelledby");
+    };
   }, [label, headingId]);
 
   useEffect(() => {
@@ -64,7 +72,7 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
         // Keep keyboard focus inside the dialog: wrap at both ends.
         const dialog = dialogRef.current;
         if (!dialog || !dialog.contains(doc.activeElement)) return;
-        const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+        const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null);
         if (items.length === 0) { e.preventDefault(); return; }
         const first = items[0], last = items[items.length - 1];
         if (e.shiftKey && (doc.activeElement === first || doc.activeElement === dialog)) { e.preventDefault(); last.focus(); }
