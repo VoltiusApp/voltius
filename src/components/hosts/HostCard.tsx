@@ -32,7 +32,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { endpointLabel, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -259,10 +259,7 @@ function HostCardBody({
   const pingTone = pingStatusTone(pingStatus);
   const pingMotion = pingStatusMotion(pingStatus, isActive);
 
-  const endpoint = isSerial
-    ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
-    : isDb ? databaseSubtitle(connection)
-    : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}`;
+  const endpoint = endpointLabel(connection, shownUsername, t);
 
   const connectButton = (
     <button
@@ -275,7 +272,7 @@ function HostCardBody({
       {...connectTitle}
     >
       <Icon icon={openIcon(connection)} width={18} />
-      {viewOnly && <span className="ml-1.5 text-[10px] font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
+      {viewOnly && !isList && <span className="ml-1.5 text-[10px] font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
     </button>
   );
 
@@ -370,9 +367,12 @@ function HostCardBody({
             </div>
           </div>
 
-          {connection.tags.length > 0 && (
-            <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" />
-          )}
+          {/* Always 26px tall, so the actions line up across a row of tagged and untagged hosts. */}
+          <div className="w-full min-h-[26px]">
+            {connection.tags.length > 0 && (
+              <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" />
+            )}
+          </div>
 
           <div className="flex items-center gap-1 -mb-1.5">
             <div className="flex items-center gap-1 flex-1">

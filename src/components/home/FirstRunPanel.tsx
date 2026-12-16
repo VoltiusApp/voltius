@@ -25,7 +25,7 @@ export function ActionButton({ icon, label, onClick, large }: { icon: string; la
   );
 }
 
-export function TextLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+function TextLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="focus-ring flex items-center gap-1.5 text-xs text-(--t-text-secondary) hover:text-(--t-accent) transition-colors">
       <Icon icon={icon} width={13} />
