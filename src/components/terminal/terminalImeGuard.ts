@@ -1,24 +1,10 @@
 import type { Terminal } from "@xterm/xterm";
 
-/**
- * Guard against WebKitGTK / WKWebView delivering single-keystroke IME commits
- * (e.g. Fcitx5/IBus Chinese punctuation or dead-key accents) as an
- * `insertFromComposition` + `compositionend` without a preceding `compositionstart`.
- *
- * xterm.js keeps prior text in its hidden textarea and only updates
- * `_compositionPosition.start` on `compositionstart`, so an orphan `compositionend`
- * re-emits stale characters from the textarea (xtermjs/xterm.js#6325). Cancelling
- * `beforeinput` prevents the textarea from mutating, which also keeps xterm's
- * `keydown(229)` textarea-diff path quiet while we forward `event.data` once via
- * `terminal.input()`. Real compositions (`compositionstart` -> `compositionupdate`
- * -> `compositionend`) pass through untouched.
- *
- * Can be removed once xtermjs/xterm.js#6325 is fixed upstream.
- */
+// WebKitGTK sends single-key IME commits as insertFromComposition + compositionend with no
+// compositionstart; xterm would then re-send stale textarea text, so commit once ourselves.
 export function attachTerminalImeGuard(terminal: Terminal, container: HTMLElement): () => void {
   let composing = false;
-  const isTerminalTextarea = (target: EventTarget | null) =>
-    target !== null && target === terminal.textarea;
+  const isTerminalTextarea = (target: EventTarget | null) => target === terminal.textarea;
 
   const onCompositionStart = (e: Event) => {
     if (!isTerminalTextarea(e.target)) return;
@@ -39,7 +25,6 @@ export function attachTerminalImeGuard(terminal: Terminal, container: HTMLElemen
       composing = false;
       return;
     }
-    // Block an orphan compositionend before it reaches xterm's CompositionHelper.
     e.stopPropagation();
   };
 

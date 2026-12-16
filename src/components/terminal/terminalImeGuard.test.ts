@@ -56,7 +56,6 @@ describe("attachTerminalImeGuard", () => {
     const onTextareaEnd = vi.fn();
     textarea.addEventListener("compositionend", onTextareaEnd);
 
-    // Normal composition: compositionstart -> beforeinput -> compositionend
     textarea.dispatchEvent(composition("compositionstart"));
     const inComp = beforeInput("你好");
     textarea.dispatchEvent(inComp);
@@ -66,14 +65,12 @@ describe("attachTerminalImeGuard", () => {
     expect(input).not.toHaveBeenCalled();
     expect(onTextareaEnd).toHaveBeenCalledTimes(1);
 
-    // Follow-up Chinese punctuation with no compositionstart (WebKitGTK + Fcitx5/IBus)
     const orphan = beforeInput("，");
     textarea.dispatchEvent(orphan);
     expect(orphan.defaultPrevented).toBe(true);
     expect(input).toHaveBeenCalledTimes(1);
     expect(input).toHaveBeenCalledWith("，", true);
 
-    // Orphan compositionend must not reach xterm's listener on the textarea
     textarea.dispatchEvent(composition("compositionend", "，"));
     expect(onTextareaEnd).toHaveBeenCalledTimes(1);
     dispose();
@@ -84,13 +81,11 @@ describe("attachTerminalImeGuard", () => {
     const onTextareaEnd = vi.fn();
     textarea.addEventListener("compositionend", onTextareaEnd);
 
-    // WebKit fires blur before compositionend when clicking away mid-composition.
     textarea.dispatchEvent(composition("compositionstart"));
     textarea.dispatchEvent(new FocusEvent("blur"));
     textarea.dispatchEvent(composition("compositionend", "你好"));
     expect(onTextareaEnd).toHaveBeenCalledTimes(1);
 
-    // A refocus clears any stale composing flag so a later orphan commit is still guarded.
     textarea.dispatchEvent(composition("compositionstart"));
     textarea.dispatchEvent(new FocusEvent("focus"));
     const orphan = beforeInput("。");
@@ -137,7 +132,7 @@ describe("attachTerminalImeGuard", () => {
     expect(input).not.toHaveBeenCalled();
   });
 
-  it("prevents duplicate textarea re-emission and preserves blur-then-compositionend on a real xterm Terminal", () => {
+  it("on a real xterm Terminal, sends an orphan commit once without stale textarea text and still finalizes a composition ended after blur", () => {
     vi.useFakeTimers();
     vi.stubGlobal("matchMedia", () => ({
       matches: false,
@@ -159,7 +154,6 @@ describe("attachTerminalImeGuard", () => {
       const ta = term.textarea!;
       const compView = container.querySelector(".composition-view")!;
 
-      // 1. Normal composition commits "你好" and leaves it in xterm's hidden textarea.
       ta.dispatchEvent(composition("compositionstart"));
       ta.value = "你好";
       ta.dispatchEvent(composition("compositionupdate", "你好"));
@@ -168,21 +162,16 @@ describe("attachTerminalImeGuard", () => {
       vi.runAllTimers();
       expect(sent).toEqual(["你好"]);
 
-      // 2. Orphan WebKitGTK commit for "，": keydown(229) + beforeinput(insertFromComposition).
-      // Simulate the browser's default action when beforeinput is not cancelled so this
-      // test proves preventDefault() is what keeps keydown(229)'s textarea diff empty.
       sent.length = 0;
       ta.dispatchEvent(keydown229());
       const orphan = beforeInput("，");
       ta.dispatchEvent(orphan);
       if (!orphan.defaultPrevented && orphan.data) ta.value += orphan.data;
       expect(orphan.defaultPrevented).toBe(true);
-      // Even if a stray compositionend fires afterwards, it is blocked.
       ta.dispatchEvent(composition("compositionend", "，"));
       vi.runAllTimers();
       expect(sent).toEqual(["，"]);
 
-      // 3. Clicking away mid-composition (compositionstart -> blur -> compositionend) still finalizes xterm.
       ta.dispatchEvent(composition("compositionstart"));
       expect(compView.classList.contains("active")).toBe(true);
       ta.dispatchEvent(new FocusEvent("blur"));
