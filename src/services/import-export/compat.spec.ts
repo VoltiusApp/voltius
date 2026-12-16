@@ -151,7 +151,7 @@ for (const name of fixtures) describe(`a backup written by ${name}`, () => {
 });
 
 it("imports a backup from a newer schema like today's, without what that schema added", async () => {
-  const latest = files[`./fixtures/${releases.at(-1)}.json`];
+  const latest = files[`./fixtures/${releases[releases.length - 1]}.json`];
   const current = JSON.parse(latest) as Rec;
   const newer = {
     ...current, version: 2, futureCollection: [{ name: "future" }],

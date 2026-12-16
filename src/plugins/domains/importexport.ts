@@ -179,5 +179,5 @@ export async function importObjects(opts: {
       },
     };
   }
-  return { ok: true, result: { imported, errors, counts, dryRun: false, ...lost } };
+  return { ok: true, result: { imported, errors, counts, dryRun: false, ...notes } };
 }
