@@ -18,7 +18,6 @@ interface Props {
 
 const REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
-// Pointer and keyboard focus share one state, and it is plain CSS (no per-button JS handlers).
 const NEUTRAL_HOVER = "enabled:hover:text-(--t-text-primary) enabled:hover:bg-white/10 enabled:focus-visible:text-(--t-text-primary) enabled:focus-visible:bg-white/10";
 const DANGER_HOVER = "enabled:hover:text-(--t-status-error) enabled:hover:bg-(--t-status-error)/18 enabled:focus-visible:text-(--t-status-error) enabled:focus-visible:bg-(--t-status-error)/18";
 

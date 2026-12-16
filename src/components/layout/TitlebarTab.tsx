@@ -165,19 +165,20 @@ export function TitlebarTab({
     );
   }
 
+  const names = [renameValue, title].filter(Boolean);
   return (
     <button
       ref={buttonRef}
       data-titlebar-key={itemKey}
       data-strip-active={active}
       aria-current={active ? "true" : undefined}
-      aria-label={compact ? [renameValue, title].filter(Boolean).join(" — ") || undefined : undefined}
+      aria-label={compact ? names.join(" — ") || undefined : undefined}
       onClick={onClick}
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
       className={`group relative flex items-center h-9 rounded-xl text-base font-medium-bold shrink-0 transition-all ${compact ? "w-10 justify-center" : "gap-2 px-2 overflow-hidden"}`}
-      title={compact ? [renameValue, title].filter(Boolean).join("\n") : title}
+      title={compact ? names.join("\n") : title}
       style={tabSurfaceStyle(active)}
       onMouseEnter={(e) => {
         if (!active) {

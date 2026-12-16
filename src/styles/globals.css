@@ -786,9 +786,7 @@ button svg *,
 
 .form-input:disabled { opacity: 0.6; }
 
-/* Invalid fields get an error edge on desktop too, not only in the Android edit forms.
-   !important: the field's border colour is an inline style. The cue is the border plus the
-   FieldError text under it, never colour alone. */
+/* !important: the field's border colour is an inline style. */
 .form-input[aria-invalid="true"] {
   border-color: var(--t-status-error) !important;
 }
@@ -1122,13 +1120,6 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] input {
   min-height: 48px;
 }
 
-/* ── Accessibility baseline ───────────────────────────────────────────────────────────
-   1. One keyboard focus ring for every interactive element. `:where` keeps specificity at
-      zero, so a component's own ring (form fields, cards with an inset ring) still wins.
-   2. Reduced motion: transitions collapse to an instant change. Animations keep the handling they
-      already have (the reduced-motion blocks above), so spinners keep turning.
-   3. Forced colors (Windows High Contrast): focus uses the system colour, and the surfaces whose
-      edge is a translucent ring get a real border. */
 @layer base {
   :where(a[href], button, summary, select, [role="button"], [role="tab"], [role="menuitem"],
     [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
@@ -1139,8 +1130,6 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Transitions and smooth scrolling only. Animations are not touched here: the blocks above already swap
-     the ones that move for calmer ones, and spinners and progress indicators have to keep running. */
   *,
   *::before,
   *::after {
