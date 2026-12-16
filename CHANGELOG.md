@@ -7,14 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.96.0] - 2026-12-16
+## [0.96.1] - 2026-12-16
 
 ### Added
 
 - Set the SSH authentication timeout for all hosts or for one host, for devices that take more than 30 s to sign in. Teams can lock it or limit its range with a policy (#1200).
 - Flat UI, a bundled plugin that is off by default, gives the app a flat look (#1188).
 - Keyboard focus rings, screen-reader semantics for dialogs and controls, and support for reduced motion and Windows high-contrast mode (#1186).
-- Empty states sit in the centre of every page, and the host card and home launcher are simpler (#1187).
+- Empty states sit in the centre of every page, and an empty Keychain shows one empty state with both add buttons (#1187).
 - A JSON backup made by a newer Voltius can be imported, with a warning that some of its data may be left out (#1195).
 
 ### Fixed
