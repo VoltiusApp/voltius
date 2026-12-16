@@ -4,13 +4,12 @@ description: Rust pinned by rust-toolchain.toml with its build cache, plus the s
 runs:
   using: composite
   steps:
-    - name: Install Rust (pinned by rust-toolchain.toml)
+    # In the background so it overlaps the build instead of delaying it.
+    - name: Free disk space
       shell: bash
-      run: rustup show
+      run: sudo rm -rf /usr/local/lib/android /usr/local/share/dotnet /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL > /dev/null 2>&1 &
 
-    - uses: swatinem/rust-cache@v2
-      with:
-        workspaces: '. -> target'
+    - uses: ./.github/actions/rust-env
 
     - name: Install system libraries
       shell: bash
