@@ -48,7 +48,6 @@ export type DesktopEvent =
   | { kind: "resizeRejected" }
   | { kind: "fileCopySupported" }
   | { kind: "remoteFiles"; listId: number; files: RemoteFile[] }
-  | { kind: "offerSkipped"; transferId: string; skipped: number }
   | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
@@ -155,7 +154,6 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
   private fetchCalls = 0;
-  private readonly skipped = new Map<string, number>();
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
     this.state = {
@@ -301,27 +299,26 @@ export class DesktopSession {
   async offerFiles(paths: string[], pasteAt?: { x: number; y: number }, release?: () => Promise<void>): Promise<void> {
     if (paths.length === 0) return;
     const label = paths.length === 1 ? baseName(paths[0]) : i18n.t("fileTransfer.common.itemsCount", { count: paths.length });
-    let skipped = 0;
+    let row = "";
     let unpasted = pasteAt;
-    await useTransferQueueStore.getState().runTransfer(
+    const queue = useTransferQueueStore.getState;
+    await queue().runTransfer(
       label,
       "→",
       async (tid) => {
+        row = tid;
         const at = unpasted;
         unpasted = undefined;
         if (!at) appToast("info", i18n.t("desktop.files.readyToPaste"), { duration: 8000 });
         const text = await readClipboard().catch(() => null);
         if (text != null) this.clipboard = text;
-        try {
-          await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
-        } finally {
-          skipped = this.skipped.get(tid) ?? 0;
-          this.skipped.delete(tid);
-        }
+        await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
       },
-      () => skipped
-        ? appToast("warning", i18n.t("desktop.files.pastedLeftOut", { count: skipped }))
-        : appToast("success", i18n.t("desktop.files.pasted", { count: paths.length })),
+      () => {
+        const skipped = queue().transfers.find((t) => t.id === row)?.skipped?.length ?? 0;
+        if (skipped) appToast("warning", i18n.t("desktop.files.pastedLeftOut", { count: skipped }));
+        else appToast("success", i18n.t("desktop.files.pasted", { count: paths.length }));
+      },
       undefined,
       undefined,
       { detached: true },
@@ -441,9 +438,6 @@ export class DesktopSession {
           remoteFiles: { listId: event.listId, files: event.files },
           ...(this.state.remoteFiles?.listId !== event.listId && { fileItems: {} }),
         });
-        break;
-      case "offerSkipped":
-        this.skipped.set(event.transferId, event.skipped);
         break;
       case "closed":
         this.closed(event.reason, event.dropped);

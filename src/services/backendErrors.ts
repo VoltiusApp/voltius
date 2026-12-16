@@ -99,6 +99,22 @@ export const BACKEND_ERROR_CODES = [
   "db-design-blocked",
   "desktop-sign-in-refused",
   "desktop-not-enough-space",
+  "desktop-files-gone",
+  "desktop-remote-clipboard-changed",
+  "desktop-files-refused",
+  "desktop-remote-unreadable",
+  "desktop-save-failed",
+  "desktop-no-file-copy",
+  "desktop-files-not-accepted",
+  "desktop-files-replaced",
+  "desktop-files-newer-offer",
+  "desktop-files-local-copy",
+  "desktop-files-remote-copy",
+  "desktop-files-unreadable",
+  "desktop-session-ended",
+  "desktop-files-unavailable",
+  "desktop-zip-failed",
+  "desktop-not-fetched",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];
