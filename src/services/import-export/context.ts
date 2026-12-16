@@ -137,11 +137,22 @@ export interface ImportCtx {
   connectionEidMap: Map<string, string>;
   snippetEidMap: Map<string, string>;
   stores: ImportStores;
+  // Links the import could not restore, so the summary can name them.
+  unresolved: UnresolvedLink[];
+  // Bundle items saved in full; an overwrite deletes the original only for these.
+  saved: Set<object>;
 }
 
-type EidMapKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap";
+export type LinkKind = "key" | "identity" | "folder" | "snippet" | "connection";
 
-export function newImportCtx(base: Omit<ImportCtx, EidMapKey>): ImportCtx {
+export interface UnresolvedLink {
+  item: string;
+  kind: LinkKind;
+}
+
+type FreshKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap" | "unresolved" | "saved";
+
+export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
   return {
     ...base,
     folderEidMap: new Map(),
@@ -150,7 +161,72 @@ export function newImportCtx(base: Omit<ImportCtx, EidMapKey>): ImportCtx {
     identityEidMap: new Map(),
     connectionEidMap: new Map(),
     snippetEidMap: new Map(),
+    unresolved: [],
+    saved: new Set(),
   };
+}
+
+// A ref that resolves to nothing is recorded against `item`. `rawId` (pre-v0.43.0
+// source-vault id) never maps here, so without a resolvable `_eid` it is a lost link.
+export function linkTo(
+  ctx: ImportCtx,
+  eidMap: ReadonlyMap<string, string>,
+  eid: string | undefined,
+  item: string | undefined,
+  kind: LinkKind,
+  rawId?: string,
+): string | undefined {
+  const id = eid ? eidMap.get(eid) : undefined;
+  if (id === undefined && (eid || rawId)) ctx.unresolved.push({ item: item ?? "", kind });
+  return id;
+}
+
+export interface ImportTally {
+  imported: number;
+  errors: number;
+}
+
+// `linkTo` for one item: every lost link is reported under `item`.
+export function linker(ctx: ImportCtx, item: string | undefined) {
+  return (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind, rawId?: string) =>
+    linkTo(ctx, eidMap, eid, item, kind, rawId);
+}
+
+// Only an item that kept all its links is `saved`, so an overwrite never trades a
+// working original for a copy missing one. A failed save reports no links.
+export async function importItem(ctx: ImportCtx, tally: ImportTally, item: object, save: () => Promise<void>): Promise<void> {
+  const before = ctx.unresolved.length;
+  try {
+    await save();
+    tally.imported++;
+    if (ctx.unresolved.length === before) ctx.saved.add(item);
+  } catch {
+    ctx.unresolved.length = before;
+    tally.errors++;
+  }
+}
+
+const MAX_NAMED = 5;
+
+export function namedList(names: string[]): string {
+  const shown = names.slice(0, MAX_NAMED).join(", ");
+  return names.length > MAX_NAMED ? `${shown} (+${names.length - MAX_NAMED})` : shown;
+}
+
+export interface Replacement {
+  item: object;
+  originalId: string;
+  remove: (id: string) => Promise<void>;
+}
+
+// Deletes the originals whose bundle copy was saved in full, each once.
+// `kept` counts the originals left in place because no copy of them came in whole.
+export async function removeReplaced(replacements: Replacement[], saved: ReadonlySet<object>): Promise<{ failed: number; kept: number }> {
+  const due = new Map<string, Replacement>();
+  for (const r of replacements) if (saved.has(r.item)) due.set(r.originalId, r);
+  const kept = new Set(replacements.map((r) => r.originalId).filter((id) => !due.has(id))).size;
+  const results = await Promise.allSettled([...due.values()].map((r) => r.remove(r.originalId)));
+  return { failed: results.filter((r) => r.status === "rejected").length, kept };
 }
 
 export function existingConnectionsForVault<T extends { vault_id?: string }>(connections: T[], vault_id: string): T[] {

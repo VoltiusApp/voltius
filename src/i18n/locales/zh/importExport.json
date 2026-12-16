@@ -94,6 +94,8 @@
       "resultVaultNote": "跨 {{count}} 个保险库",
       "resultError": "错误：{{error}}",
       "resultImportedWithErrors_other": "已导入 {{count}} 个项目{{vaultNote}}，{{errors}} 个失败。",
+      "resultUnresolvedLinks_other": "{{count}} 个关联无法恢复：{{items}}。",
+      "resultOriginalsKept_other": "由于副本不完整，保留了 {{count}} 个原始项目。",
       "groupNotImported": "未导入",
       "viaJump": "经由 {{hosts}}",
       "teamKeysWarning": "这些私钥将与 {{team}} 的所有成员共享。",

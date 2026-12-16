@@ -1,5 +1,5 @@
 import type { ExportBundle } from "./formats";
-import type { ExportCtx, ImportCtx, ReloadFns, SelectionProps, StoreSlices } from "./context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns, SelectionProps, StoreSlices } from "./context";
 
 // ─── DataTypeHandler ──────────────────────────────────────────────────────────
 // One implementation per data type (connections, identities, keys, snippets,
@@ -44,7 +44,7 @@ export interface DataTypeHandler {
 
   // Read from bundle[key], create items via ctx.stores, update ctx eid maps.
   // Returns { imported, errors }.
-  importItems(bundle: ExportBundle, ctx: ImportCtx): Promise<{ imported: number; errors: number }>;
+  importItems(bundle: ExportBundle, ctx: ImportCtx): Promise<ImportTally>;
 
   // Refresh Zustand store state after a successful import.
   reload(reloaders: ReloadFns): Promise<void>;

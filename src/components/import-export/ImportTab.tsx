@@ -9,8 +9,8 @@ import { useDefaultVaultId, resolveVaultIdForSave } from "@/hooks/useWritableVau
 import { isLocked } from "@/services/import-export/formats";
 import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, ImportNotice, ImportOutcome, KeyExport, LockedImport, PortForwardingRuleExport, SnippetExport } from "@/services/import-export/formats";
 import { runImport, reloadAll } from "@/services/import-export/registry";
-import { findDupes, newImportCtx } from "@/services/import-export/context";
-import type { Dupes } from "@/services/import-export/context";
+import { findDupes, namedList, newImportCtx, removeReplaced } from "@/services/import-export/context";
+import type { Dupes, Replacement, UnresolvedLink } from "@/services/import-export/context";
 import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
@@ -187,6 +187,27 @@ function useOnChange<T>(value: T, onChange: () => void) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
+type ImportResult = { text: string; tone: "success" | "warning" | "error" };
+
+const RESULT_TONES = {
+  success: { color: "var(--t-status-connected)", background: "rgba(34,197,94,0.1)", border: "rgba(34,197,94,0.2)", icon: "lucide:circle-check-big" },
+  warning: { color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "color-mix(in srgb, var(--t-status-warning) 25%, transparent)", icon: "lucide:triangle-alert" },
+  error: { color: "var(--t-status-error)", background: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.25)", icon: "lucide:circle-alert" },
+} as const;
+
+function ResultBanner({ result }: { result: ImportResult | null }) {
+  if (!result) return null;
+  const tone = RESULT_TONES[result.tone];
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
+      style={{ background: tone.background, color: tone.color, border: `1px solid ${tone.border}` }}
+    >
+      <Icon icon={tone.icon} width={14} className="shrink-0" />
+      {result.text}
+    </div>
+  );
+}
+
 export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: string; autoTrigger?: boolean }) {
   const { t } = useTranslation();
   const storeSlices = useStoreSlices();
@@ -226,7 +247,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const [status, setStatus] = useState<ImportStatus>({ type: "idle" });
   const [decryptPassword, setDecryptPassword] = useState("");
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ text: string; isError: boolean } | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -398,56 +419,62 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     setImporting(true);
     setImportResult(null);
     let imported = 0; let errors = 0;
+    const unresolved: UnresolvedLink[] = [];
+    let keptOriginals = 0;
     try {
       for (const vaultTargetId of targetVaultIds) {
         const vault_id = resolveVaultIdForSave(vaultTargetId);
 
+        // Each bundle item with its chosen action. Originals to replace are matched
+        // here, before the import adds their copies.
         const dupes = findDupes(existingItems, vault_id);
-        const overwritten = <T,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
-          items.flatMap((item, i) => {
-            const id = getAction(`${type}:${i}`) === "overwrite" ? match(item) : undefined;
-            return id ? [remove(id)] : [];
-          });
-        const deleteOps = [
-          ...overwritten("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
-          ...overwritten("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
-          ...overwritten("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
-          ...overwritten("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
-          ...overwritten("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
+        const entries = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
+          items.map((item, i) => ({ item, action: getAction(`${type}:${i}`), originalId: () => match(item), remove }));
+        const planned = [
+          ...entries("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
+          ...entries("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
+          ...entries("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
+          ...entries("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
+          ...entries("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
         ];
-        await Promise.all(deleteOps);
+        const replacements: Replacement[] = planned.flatMap(({ item, action, originalId, remove }) => {
+          const id = action === "overwrite" ? originalId() : undefined;
+          return id ? [{ item, originalId: id, remove }] : [];
+        });
 
-        const skippedOf = (type: string, items: object[]) => items.filter((_, i) => getAction(`${type}:${i}`) === "skip");
-        const result = await runImport(status.bundle, newImportCtx({
+        const ctx = newImportCtx({
           vault_id,
           tag: addTag.trim(),
           skipDupes: false,
-          skipped: new Set([
-            ...skippedOf("connections", status.bundle.connections),
-            ...skippedOf("keys", status.bundle.keys),
-            ...skippedOf("identities", status.bundle.identities),
-            ...skippedOf("snippets", status.bundle.snippets),
-            ...skippedOf("pfRules", status.bundle.portForwardingRules),
-          ]),
+          skipped: new Set(planned.filter((e) => e.action === "skip").map((e) => e.item)),
           ...existingItems,
           existingFolders: [...storeSlices.folders, ...storeSlices.snippetFolders],
           stores: importStores,
-        }));
+        });
+        const result = await runImport(status.bundle, ctx);
         imported += result.imported;
         errors += result.errors;
+        unresolved.push(...ctx.unresolved);
+
+        // An original goes only once its copy is in with every link: otherwise it stays.
+        const { failed, kept } = await removeReplaced(replacements, ctx.saved);
+        errors += failed;
+        keptOriginals += kept;
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";
-      setImportResult({
-        text: errors > 0
-          ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
-          : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote }),
-        isError: false,
-      });
+      const summary = errors > 0
+        ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
+        : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote });
+      const lost = unresolved.length > 0
+        ? ` ${t("importExport.import.resultUnresolvedLinks", { count: unresolved.length, items: namedList([...new Set(unresolved.map((u) => u.item).filter(Boolean))]) })}`
+        : "";
+      const kept = keptOriginals > 0 ? ` ${t("importExport.import.resultOriginalsKept", { count: keptOriginals })}` : "";
+      setImportResult({ text: summary + lost + kept, tone: errors > 0 ? "error" : lost || kept ? "warning" : "success" });
       setText("");
       setStep(1);
     } catch (err) {
-      setImportResult({ text: t("importExport.import.resultError", { error: String(err) }), isError: true });
+      setImportResult({ text: t("importExport.import.resultError", { error: String(err) }), tone: "error" });
     } finally {
       setImporting(false);
     }
@@ -673,18 +700,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           }))} />
         </div>
 
-        {importResult && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
-            style={{
-              background: importResult.isError ? "rgba(239,68,68,0.12)" : "rgba(34,197,94,0.1)",
-              color: importResult.isError ? "var(--t-status-error)" : "var(--t-status-connected)",
-              border: `1px solid ${importResult.isError ? "rgba(239,68,68,0.25)" : "rgba(34,197,94,0.2)"}`,
-            }}
-          >
-            <Icon icon={importResult.isError ? "lucide:circle-alert" : "lucide:circle-check-big"} width={14} />
-            {importResult.text}
-          </div>
-        )}
+        <ResultBanner result={importResult} />
 
         <div className="flex flex-col gap-2 pt-3 border-t border-(--t-border)">
           {showAdvanced && (
@@ -877,18 +893,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         </div>
       )}
 
-      {importResult && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
-          style={{
-            background: importResult.isError ? "rgba(239,68,68,0.12)" : "rgba(34,197,94,0.1)",
-            color: importResult.isError ? "var(--t-status-error)" : "var(--t-status-connected)",
-            border: `1px solid ${importResult.isError ? "rgba(239,68,68,0.25)" : "rgba(34,197,94,0.2)"}`,
-          }}
-        >
-          <Icon icon={importResult.isError ? "lucide:circle-alert" : "lucide:circle-check-big"} width={14} />
-          {importResult.text}
-        </div>
-      )}
+      <ResultBanner result={importResult} />
 
       {status.type === "ready" && (
         <div className="mt-auto pt-3 border-t border-(--t-border)">

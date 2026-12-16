@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- JSON export and import no longer lose data without saying so. An export whose secrets can't be read stops with an error, the import summary names links it couldn't restore (including links that files from versions before 0.43.0 stored by ID), a damaged file is refused, and an overwrite deletes the original only once its copy is saved with all its links (#1179).
+
 ## [0.95.0] - 2026-12-15
 
 ### Added

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { test, expect } from "vitest";
 import {
   fetchConnectionSecrets,
@@ -7,8 +8,12 @@ import {
   fetchKeySecrets,
   storeKeySecrets,
   resolveConnectionKeyEid,
-  resolveConnectionKeyId,
 } from "../src/services/import-export/secretsLogic.ts";
+import { linkTo } from "../src/services/import-export/context.ts";
+import type { ImportCtx } from "../src/services/import-export/context.ts";
+
+// `linkTo` only records lost links on the context; nothing else is read.
+const importCtx = () => ({ unresolved: [] }) as unknown as ImportCtx;
 
 function makeVault(map: Record<string, string>) {
   return (key: string) => Promise.resolve(map[key] ?? null);
@@ -102,7 +107,7 @@ test("user+key object export: key_id is mapped to _key_eid via keyEidMap", () =>
 
 test("user+key object import: _key_eid is resolved to new key_id via keyEidMap", () => {
   const keyEidMap = new Map([["k0", "new-key-id"]]);
-  expect(resolveConnectionKeyId("k0", keyEidMap)).toBe("new-key-id");
+  expect(linkTo(importCtx(), keyEidMap, "k0", "web", "key")).toBe("new-key-id");
 });
 
 test("user+key object full round-trip: key_id is faithfully restored after export→import", () => {
@@ -113,7 +118,7 @@ test("user+key object full round-trip: key_id is faithfully restored after expor
 
   // Simulate import: key "k0" was saved as "new-key-id"
   const importKeyEidMap = new Map([["k0", "new-key-id"]]);
-  const restoredKeyId = resolveConnectionKeyId(keyEid, importKeyEidMap);
+  const restoredKeyId = linkTo(importCtx(), importKeyEidMap, keyEid, "web", "key");
   expect(restoredKeyId).toBe("new-key-id");
 });
 

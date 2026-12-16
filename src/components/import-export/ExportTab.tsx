@@ -89,7 +89,9 @@ export function ExportTab({ selection, preselectedTypes }: {
     const enabled: Record<string, boolean> = Object.fromEntries(
       HANDLERS.map(h => [h.key, included[h.key] && (!h.jsonOnly || !isCsvOnly)])
     );
-    buildBundle(enabled, stores, exportVaultIds, selection, mayExportSecrets, { includeRelatedCredentials }).then(bundle => {
+    // CSV carries no secrets, so it reads none and an unreadable one can't block it.
+    const gate = isCsvOnly ? () => false : mayExportSecrets;
+    buildBundle(enabled, stores, exportVaultIds, selection, gate, { includeRelatedCredentials }).then(bundle => {
       if (cancelled) return;
       const counts: Record<string, number> = { folders: bundle.folders.length };
       for (const h of HANDLERS) counts[h.key] = (bundle[h.key as keyof ExportBundle] as unknown[])?.length ?? 0;
