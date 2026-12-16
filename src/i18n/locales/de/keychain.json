@@ -53,8 +53,8 @@
         "folderCascade_other": "{{count}} Elemente in den ausgewählten Ordnern werden ebenfalls gelöscht."
       },
       "emptyState": {
-        "title": "Ihr Schlüsselbund ist leer",
-        "body": "Speichern Sie SSH-Schlüssel und Identitäten einmal und verwenden Sie sie für mehrere Hosts."
+        "title": "Dein Schlüsselbund ist leer",
+        "body": "Speichere SSH-Schlüssel und Identitäten einmal und nutze sie für mehrere Hosts."
       }
     },
     "cards": {
