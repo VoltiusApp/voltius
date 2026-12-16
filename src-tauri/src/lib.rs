@@ -863,6 +863,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<SerialSessionManager>().release_all();
                 proxy::command::kill_all();
+                voltius_desktop::rdp::remove_unfinished();
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

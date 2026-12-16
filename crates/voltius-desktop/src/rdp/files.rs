@@ -9,6 +9,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHUNK: u32 = 256 << 10;
@@ -21,6 +22,22 @@ const MOST_NAME_BYTES: usize = 249;
 const UNASKED: &str = "The remote desktop answered a request Voltius did not send";
 const WRONG_AMOUNT: &str = "The remote desktop sent the wrong amount of file data";
 static STREAM_IDS: AtomicU32 = AtomicU32::new(1);
+static UNFINISHED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn unfinished() -> MutexGuard<'static, Vec<PathBuf>> {
+    UNFINISHED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn forget_temp(temp: &Path) {
+    unfinished().retain(|held| held != temp);
+}
+
+/// Removes the temp files of fetches still running, for an app that quits without dropping them.
+pub fn remove_unfinished() {
+    for temp in unfinished().drain(..) {
+        let _ = fs::remove_file(temp);
+    }
+}
 
 pub(crate) fn safe_relative(remote: &str) -> Option<PathBuf> {
     if remote.contains('\0') {
@@ -297,6 +314,7 @@ impl Part {
             self.path = renumbered(&self.path);
         }
         fs::rename(&self.temp, &self.path)?;
+        forget_temp(&self.temp);
         self.done = true;
         Ok(())
     }
@@ -361,9 +379,11 @@ impl Fetch {
                 fetch.made_files.push(path);
             } else {
                 let (path, _) = claim(&base, name, claimed, true, create_new).map_err(saving)?;
+                let temp = temp_of(&path);
+                unfinished().push(temp.clone());
                 fetch.parts.push(Part {
                     index: file.index,
-                    temp: temp_of(&path),
+                    temp,
                     path,
                     size: file.size,
                     sizing: false,
@@ -526,6 +546,7 @@ impl Drop for Fetch {
         for part in self.parts.iter_mut().filter(|part| !part.done) {
             drop(part.file.take());
             let _ = fs::remove_file(&part.temp);
+            forget_temp(&part.temp);
         }
         for file in &self.made_files {
             if fs::metadata(file).is_ok_and(|meta| meta.len() == 0) {
@@ -1200,5 +1221,35 @@ mod tests {
             .iter()
             .all(|name| name.len() <= MOST_NAME_BYTES && name.ends_with(".bin")));
         assert!(saved.iter().any(|name| name.ends_with(" (2).bin")));
+    }
+
+    #[test]
+    fn an_empty_pick_is_finished_at_once_and_writes_nothing() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [entry(0, "a.txt", Some(1))];
+        let mut fetch = Fetch::new("t".into(), &list, &[], dest.path()).unwrap();
+        assert!(fetch.finished());
+        assert!(fetch.next_requests().is_empty());
+        assert!(fetch.roots().is_empty());
+        assert!(names(dest.path()).is_empty());
+    }
+
+    #[test]
+    fn temp_files_stay_registered_only_while_their_fetch_runs() {
+        let dest = tempfile::tempdir().unwrap();
+        let list = [entry(0, "a.bin", Some(2)), entry(1, "b.bin", Some(2))];
+        let temps = |fetch: &Fetch| -> Vec<PathBuf> {
+            fetch.parts.iter().map(|part| part.temp.clone()).collect()
+        };
+        let held = |temps: &[PathBuf]| temps.iter().filter(|t| unfinished().contains(t)).count();
+        let mut done = Fetch::new("a".into(), &list, &[0], dest.path()).unwrap();
+        let dropped = Fetch::new("b".into(), &list, &[1], dest.path()).unwrap();
+        let (finished, abandoned) = (temps(&done), temps(&dropped));
+        assert_eq!((held(&finished), held(&abandoned)), (1, 1));
+        run(&mut done, &HashMap::from([(0, b"aa".to_vec())]), usize::MAX);
+        assert_eq!(held(&finished), 0);
+        drop(dropped);
+        assert_eq!(held(&abandoned), 0);
+        assert!(!abandoned[0].exists());
     }
 }

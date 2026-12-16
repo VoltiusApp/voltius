@@ -1458,4 +1458,41 @@ mod tests {
             .is_error());
         assert_eq!(events, [transfer_ended("t".into(), cancelled())]);
     }
+
+    #[test]
+    fn progress_is_sent_at_most_once_per_interval() {
+        let mut throttle = Throttle::default();
+        let mut events = Vec::new();
+        throttle.progress("t", 1, 9, |e| events.push(e));
+        throttle.progress("t", 2, 9, |e| events.push(e));
+        assert_eq!(events.len(), 1);
+        throttle.0 = Instant::now().checked_sub(PROGRESS_EVERY);
+        throttle.progress("t", 3, 9, |e| events.push(e));
+        let last = ServerEvent::TransferProgress {
+            transfer_id: "t".into(),
+            transferred: 3,
+            total: 9,
+        };
+        assert_eq!(events.last(), Some(&last));
+        assert_eq!(events.len(), 2);
+    }
+
+    #[test]
+    fn a_session_that_ends_mid_fetch_ends_it_and_removes_the_partial_file() {
+        let dest = tempfile::tempdir().unwrap();
+        let (mut clipboard, _backend) = Clipboard::new();
+        let mut events = Vec::new();
+        let big = FileDescriptor::new("a.txt").with_file_size(3 << 20);
+        clipboard.on_file_list(&[big], None, |e| events.push(e));
+        clipboard.fetch("t".into(), 1, &[0], dest.path(), |e| events.push(e));
+        let request = clipboard.fetches[0].fetch.next_requests().remove(0);
+        let response = FileContentsResponse::new_data_response(request.stream_id, vec![1; 10]);
+        clipboard.on_file_contents(&response, |e| events.push(e));
+        assert_eq!(fs::read_dir(dest.path()).unwrap().count(), 1);
+        clipboard.end_transfers(TransferError::SessionEnded, |e| events.push(e));
+        let ended = transfer_ended("t".into(), Some(TransferError::SessionEnded));
+        assert_eq!(events.last(), Some(&ended));
+        assert_eq!(fs::read_dir(dest.path()).unwrap().count(), 0);
+        assert!(clipboard.fetches.is_empty());
+    }
 }
