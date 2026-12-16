@@ -35,6 +35,7 @@ jobs:
           node-version: lts/*
 
       - run: node scripts/check-plugin-versions.mjs
+      - run: node scripts/check-plugin-min-app.mjs
 
   tag:
     needs: plugin-versions
