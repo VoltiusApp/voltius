@@ -48,10 +48,12 @@ export async function loadSeededPlugins(): Promise<void> {
       } catch {
         // Most plugins ship no stylesheet — that's expected, not an error.
       }
-      const mod = (await importPluginModule(jsText, css, manifest.id)) as PluginModule;
       const active = usePluginRegistryStore
         .getState()
         .isEnabled(manifest.id, manifest.defaultEnabled ?? true);
+      // Only an active plugin's stylesheet is injected: loadPlugin keeps `css` and injects it when the plugin is
+      // switched on, so a disabled stylesheet-only plugin never flashes its styles while loading.
+      const mod = (await importPluginModule(jsText, active ? css : undefined, manifest.id)) as PluginModule;
       loadPlugin(manifest, pluginRegisterOf(mod), active, true, css);
       loaded += 1;
     } catch (e) {

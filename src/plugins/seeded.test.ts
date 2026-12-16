@@ -3,7 +3,7 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 const invoke = vi.fn();
 const loadPlugin = vi.fn();
 const consentSpy = vi.hoisted(() => vi.fn(() => true));
-const h = vi.hoisted(() => ({ removed: new Set<string>(), installedIds: new Set<string>() }));
+const h = vi.hoisted(() => ({ removed: new Set<string>(), installedIds: new Set<string>(), enabled: true }));
 const addBanner = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("./runtime", () => ({ loadPlugin: (...a: unknown[]) => loadPlugin(...a) }));
 vi.mock("@/stores/pluginRegistryStore", () => ({
-  usePluginRegistryStore: { getState: () => ({ isEnabled: () => true }) },
+  usePluginRegistryStore: { getState: () => ({ isEnabled: () => h.enabled }) },
 }));
 vi.mock("@/stores/seededTombstoneStore", () => ({
   useSeededTombstoneStore: { getState: () => ({ isRemoved: (id: string) => h.removed.has(id) }) },
@@ -44,6 +44,7 @@ describe("loadSeededPlugins", () => {
     consentSpy.mockClear();
     h.removed.clear();
     h.installedIds.clear();
+    h.enabled = true;
     addBanner.mockClear();
   });
 
@@ -51,6 +52,32 @@ describe("loadSeededPlugins", () => {
     invoke.mockResolvedValueOnce([]);
     await loadSeededPlugins();
     expect(loadPlugin).not.toHaveBeenCalled();
+  });
+
+  describe("a stylesheet-only plugin", () => {
+    const seed = () => invoke.mockImplementation(async (cmd: string, args: Record<string, string>) => {
+      if (cmd === "plugins_list_seeded") return ["flat-ui"];
+      if (args.filename === "manifest.json") return JSON.stringify({ id: "plugin-flat-ui", version: "1.0.0", permissions: [], defaultEnabled: false });
+      if (args.filename === "voltius.css") return ".x{}";
+      return "export default () => {}";
+    });
+
+    test("has its stylesheet injected only while it is active", async () => {
+      h.enabled = true;
+      seed();
+      vi.mocked(importPluginModule).mockClear();
+      await loadSeededPlugins();
+      expect(importPluginModule).toHaveBeenCalledWith(expect.any(String), ".x{}", "plugin-flat-ui");
+    });
+
+    test("a disabled one never injects it at load, but keeps it for when it is switched on", async () => {
+      h.enabled = false;
+      seed();
+      vi.mocked(importPluginModule).mockClear();
+      await loadSeededPlugins();
+      expect(importPluginModule).toHaveBeenCalledWith(expect.any(String), undefined, "plugin-flat-ui");
+      expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: "plugin-flat-ui" }), expect.any(Function), false, true, ".x{}");
+    });
   });
 
   test("a retired seeded plugin is skipped before its module is imported", async () => {
