@@ -72,6 +72,9 @@
       "shellIntegration": "Intégration au shell",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Hérite ({{label}})",
+      "authTimeout": "Délai d'authentification",
+      "authTimeoutHint": "Durée d'attente avant que le serveur accepte la connexion. Vide : utilise le réglage global.",
+      "authTimeoutInherit": "Par défaut ({{seconds}} s)",
       "persistentSession": "Session persistante",
       "mux": {
         "unknown": "Pas encore vérifié. Connectez-vous d'abord à cet hôte pour voir ce qu'il a.",

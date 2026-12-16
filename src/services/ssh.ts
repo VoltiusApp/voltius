@@ -14,6 +14,7 @@ export interface JumpHostConnect {
   password?: string;
   privateKey?: string;
   passphrase?: string;
+  authTimeoutSecs?: number;
 }
 
 export async function sshConnect(params: {
@@ -29,6 +30,7 @@ export async function sshConnect(params: {
   envVars?: [string, string][];
   agentForwarding?: boolean;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   preCommand?: string;
   autoForward?: boolean;
   shellIntegration?: boolean;
@@ -83,6 +85,7 @@ export async function sshConnect(params: {
     envVars: params.envVars && params.envVars.length > 0 ? params.envVars : null,
     agentForwarding: params.agentForwarding ?? false,
     legacyAlgorithms: params.legacyAlgorithms ?? false,
+    authTimeoutSecs: params.authTimeoutSecs ?? null,
     preCommand: params.preCommand ?? null,
     autoForward: params.autoForward ?? true,
     shellIntegration: params.shellIntegration ?? null,
@@ -173,6 +176,7 @@ export interface OneShotTarget {
   privateKey?: string;
   passphrase?: string;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
 }
@@ -186,6 +190,7 @@ function oneShotTarget(t: OneShotTarget) {
     privateKey: t.privateKey ?? null,
     passphrase: t.passphrase ?? null,
     legacyAlgorithms: t.legacyAlgorithms ?? false,
+    authTimeoutSecs: t.authTimeoutSecs ?? null,
     proxy: t.proxy ?? null,
     knock: t.knock ?? null,
   };

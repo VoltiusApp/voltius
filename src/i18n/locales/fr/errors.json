@@ -47,7 +47,7 @@
     "host-patterns-too-long": "Les motifs d'hôte sont trop longs.",
     "authority-key-invalid": "Ce n'est pas une clé publique SSH au format OpenSSH.",
     "authority-key-unsupported": "Les clés {{algorithm}} ne peuvent pas servir d'autorité de certification d'hôte.",
-    "ssh-auth-timeout": "L'authentification a expiré après {{seconds}} s — le serveur a accepté la connexion mais n'a jamais répondu. Certains anciens serveurs SSH bloquent à cette étape ; essayez l'option « Algorithmes hérités » de l'hôte, ou une autre méthode d'authentification.",
+    "ssh-auth-timeout": "L'authentification a expiré après {{seconds}} s — le serveur a accepté la connexion mais n'a jamais répondu. Certains anciens serveurs SSH bloquent à cette étape ; essayez l'option « Algorithmes hérités » de l'hôte, ou une autre méthode d'authentification. Les systèmes d'authentification lents comme TACACS+ ou RADIUS peuvent nécessiter un délai d'authentification plus long dans les réglages avancés de l'hôte.",
     "ssh-tailscale-check-denied": "Tailscale n'a pas approuvé cette session SSH. Vérifiez votre politique Tailscale SSH, ou réessayez et validez la vérification dans le navigateur.",
     "ssh-tailscale-check-timeout": "L’authentification Tailscale SSH n’a pas abouti dans les {{minutes}} minutes. Réessayez de vous connecter.",
     "ssh-tailscale-check-required": "Tailscale SSH exige une vérification dans le navigateur pour cet hôte. Ouvrez un terminal vers cet hôte, validez la vérification, puis réessayez.",

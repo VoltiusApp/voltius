@@ -343,6 +343,9 @@ pub struct Connection {
     /// Per-host keepalive preset; None inherits the global setting.
     #[serde(default)]
     pub keepalive_preset: Option<String>,
+    /// Per-host authentication timeout in seconds; None inherits the global setting.
+    #[serde(default)]
+    pub auth_timeout_secs: Option<u32>,
     /// Per-host session persistence override. None inherits the global setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub persist_session: Option<bool>,
@@ -456,6 +459,8 @@ pub struct ConnectionFormData {
     pub shell_integration: Option<bool>,
     #[serde(default)]
     pub keepalive_preset: Option<String>,
+    #[serde(default)]
+    pub auth_timeout_secs: Option<u32>,
     #[serde(default)]
     pub persist_session: Option<bool>,
     #[serde(default)]
@@ -1429,6 +1434,7 @@ mod tests {
             share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
+            auth_timeout_secs: None,
             persist_session: None,
             proxy: None,
             port_knock: None,

@@ -72,6 +72,9 @@
       "shellIntegration": "Shell 集成",
       "keepalive": "保持连接",
       "inheritKeepalive": "继承（{{label}}）",
+      "authTimeout": "认证超时",
+      "authTimeoutHint": "等待服务器接受登录的时间。留空则使用全局设置。",
+      "authTimeoutInherit": "默认（{{seconds}} 秒）",
       "persistentSession": "持久会话",
       "mux": {
         "unknown": "尚未检查。请先连接到此主机，查看它有什么。",

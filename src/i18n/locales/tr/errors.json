@@ -47,7 +47,7 @@
     "host-patterns-too-long": "Ana bilgisayar kalıpları çok uzun.",
     "authority-key-invalid": "Bu, OpenSSH biçiminde bir SSH ortak anahtarı değil.",
     "authority-key-unsupported": "{{algorithm}} anahtarları ana bilgisayar sertifika yetkilisi olarak kullanılamaz.",
-    "ssh-auth-timeout": "Kimlik doğrulama {{seconds}} sn sonra zaman aşımına uğradı — sunucu bağlantıyı kabul etti ama hiç yanıt vermedi. Bazı eski SSH sunucuları bu adımda takılır; sunucunun \"Eski algoritmalar\" seçeneğini ya da başka bir kimlik doğrulama yöntemini deneyin.",
+    "ssh-auth-timeout": "Kimlik doğrulama {{seconds}} sn sonra zaman aşımına uğradı — sunucu bağlantıyı kabul etti ama hiç yanıt vermedi. Bazı eski SSH sunucuları bu adımda takılır; sunucunun \"Eski algoritmalar\" seçeneğini ya da başka bir kimlik doğrulama yöntemini deneyin. TACACS+ veya RADIUS gibi yavaş oturum açma sistemleri, sunucunun Gelişmiş ayarlarında daha uzun bir kimlik doğrulama zaman aşımı gerektirebilir.",
     "ssh-tailscale-check-denied": "Tailscale bu SSH oturumunu onaylamadı. Tailscale SSH politikanızı kontrol edin ya da yeniden deneyip tarayıcıdaki doğrulamayı onaylayın.",
     "ssh-tailscale-check-timeout": "Tailscale SSH kimlik doğrulaması {{minutes}} dakika içinde tamamlanmadı. Yeniden bağlanmayı deneyin.",
     "ssh-tailscale-check-required": "Tailscale SSH bu sunucu için tarayıcıda doğrulama istiyor. Sunucuya bir terminal açın, doğrulamayı onaylayın ve yeniden deneyin.",

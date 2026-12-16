@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   resolveDetachedTtlSecs,
   resolveHostKeepalive,
+  resolveHostAuthTimeout,
   getGlobalKeepalivePreset,
   useConnectivitySettingsStore,
 } from "./connectivitySettingsStore";
@@ -11,11 +12,12 @@ import { writeUnlessLocked } from "./policyStore";
 import { resetPolicy, withPolicy } from "@/test/policy";
 
 const KA = "appSettings.keepalivePreset";
+const AT = "appSettings.authTimeoutSecs";
 
 describe("connectivity readers under policy", () => {
   beforeEach(() => {
     resetPolicy();
-    useConnectivitySettingsStore.setState({ keepalivePreset: "balanced", detachedTtlHours: 72 } as never);
+    useConnectivitySettingsStore.setState({ keepalivePreset: "balanced", detachedTtlHours: 72, authTimeoutSecs: 30 } as never);
     useToggleSettingsStore.setState({ values: { "detached-session-ttl": false } } as never);
   });
 
@@ -48,6 +50,25 @@ describe("connectivity readers under policy", () => {
   it("host keepalive falls back to global without policy", () => {
     expect(resolveHostKeepalive(undefined)).toBe("balanced");
     expect(resolveHostKeepalive("off")).toBe("off");
+  });
+
+  it("host auth timeout inherits the global value when unset", () => {
+    expect(resolveHostAuthTimeout(undefined)).toBe(30);
+  });
+
+  it("host auth timeout overrides the global value", () => {
+    expect(resolveHostAuthTimeout(90)).toBe(90);
+  });
+
+  it("host auth timeout outside the policy range falls back to global", () => {
+    withPolicy({ [AT]: { $range: { min: 10, max: 60 } } });
+    expect(resolveHostAuthTimeout(90)).toBe(30);
+    expect(resolveHostAuthTimeout(45)).toBe(45);
+  });
+
+  it("host auth timeout cannot bypass a lock", () => {
+    withPolicy({ [AT]: 120 });
+    expect(resolveHostAuthTimeout(45)).toBe(120);
   });
 
   it("ttl range forces expiry on and bounds the stored hours", () => {

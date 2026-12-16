@@ -20,6 +20,7 @@ const BUILT_IN: Record<string, () => unknown> = {
   "appSettings.sftp.autoRefreshIntervalMs": () => useSftpSettingsStore.getInitialState().autoRefreshIntervalMs,
   "appSettings.plugins.overrides": () => usePluginRegistryStore.getInitialState().overrides,
   "appSettings.keepalivePreset": () => useConnectivitySettingsStore.getInitialState().keepalivePreset,
+  "appSettings.authTimeoutSecs": () => useConnectivitySettingsStore.getInitialState().authTimeoutSecs,
   "appSettings.detachedTtlHours": () => useConnectivitySettingsStore.getInitialState().detachedTtlHours,
   "appSettings.locale": () => useLocaleStore.getInitialState().locale,
   "appSettings.timeFormat": () => useLocaleStore.getInitialState().timeFormat,

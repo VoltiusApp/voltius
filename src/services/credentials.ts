@@ -1,4 +1,4 @@
-import type { Connection } from "@/types";
+import type { Connection, JumpHost } from "@/types";
 import { keyCertificate } from "@/services/keyCertificate";
 import { useIdentityStore } from "@/stores/identityStore";
 import { findAnyConnection } from "@/stores/connectionStore";
@@ -12,6 +12,8 @@ import { withEphemeralCredentials } from "@/services/ephemeralCredentials";
 import { canConnect, canFromStoresAsync } from "@/services/permissionsFromStores";
 import i18n from "@/i18n";
 import { assertSupportedHost } from "@/services/unsupportedHost";
+import { resolveHostAuthTimeout } from "@/stores/connectivitySettingsStore";
+import type { JumpHostConnect } from "@/services/ssh";
 
 export type { ResolvedCredentials } from "@/services/credentialLogic";
 
@@ -22,14 +24,7 @@ export class ConnectNotAllowedError extends Error {
   }
 }
 
-export interface ResolvedJumpHost {
-  host: string;
-  port: number;
-  username: string;
-  password?: string;
-  privateKey?: string;
-  passphrase?: string;
-}
+export type ResolvedJumpHost = JumpHostConnect;
 
 async function findIdentity(id: string) {
   const loaded = findLoadedIdentity(id);
@@ -43,7 +38,26 @@ export function toJumpHost(host: string, port: number, creds: ResolvedCredential
   return { host, port, username: creds.username || fallbackUsername, password, privateKey, passphrase };
 }
 
+/** `conn` as a hop: its address, its sign-in and its own authentication timeout. */
+export function connectionJumpHost(conn: Connection, creds: ResolvedCredentials): ResolvedJumpHost {
+  return { ...toJumpHost(conn.host, conn.port, creds, conn.username), authTimeoutSecs: resolveHostAuthTimeout(conn.auth_timeout_secs) };
+}
+
 export const findConnection = findAnyConnection;
+
+// Referenced connection not loaded (deleted or imported with no managed connection).
+async function snapshotJumpHost(jh: JumpHost): Promise<ResolvedJumpHost> {
+  if (jh.host == null || jh.port == null) {
+    return { host: jh.host ?? "", port: jh.port ?? 22, username: jh.username ?? "" };
+  }
+  if (jh.identity_id) {
+    const identity = await findIdentity(jh.identity_id);
+    if (identity) return toJumpHost(jh.host, jh.port, await identityCredentials({ ...identity, id: jh.identity_id }, getSecret, keyCertificate));
+  }
+  const pwd = (await getSecret(`password:${jh.connection_id}`)) ?? undefined;
+  const pk = (await getSecret(`key:${jh.connection_id}`)) ?? undefined;
+  return { host: jh.host, port: jh.port, username: jh.username ?? "", password: pwd, privateKey: pk };
+}
 
 export async function resolveJumpHosts(conn: Connection): Promise<ResolvedJumpHost[]> {
   if (!conn.jump_hosts?.length) return [];
@@ -54,22 +68,8 @@ export async function resolveJumpHosts(conn: Connection): Promise<ResolvedJumpHo
       // from that connection, so edits to the jump connection take effect here
       // and key-based auth works.
       const referenced = findConnection(jh.connection_id);
-      if (referenced) {
-        return toJumpHost(referenced.host, referenced.port, await resolveConnectionCredentials(referenced), referenced.username);
-      }
-
-      // Fallback: referenced connection not loaded (deleted or imported with no
-      // managed connection). Resolve from the snapshot fields.
-      if (jh.host == null || jh.port == null) {
-        return { host: jh.host ?? "", port: jh.port ?? 22, username: jh.username ?? "" };
-      }
-      if (jh.identity_id) {
-        const identity = await findIdentity(jh.identity_id);
-        if (identity) return toJumpHost(jh.host, jh.port, await identityCredentials({ ...identity, id: jh.identity_id }, getSecret, keyCertificate));
-      }
-      const pwd = (await getSecret(`password:${jh.connection_id}`)) ?? undefined;
-      const pk = (await getSecret(`key:${jh.connection_id}`)) ?? undefined;
-      return { host: jh.host, port: jh.port, username: jh.username ?? "", password: pwd, privateKey: pk };
+      if (referenced) return connectionJumpHost(referenced, await resolveConnectionCredentials(referenced));
+      return { ...(await snapshotJumpHost(jh)), authTimeoutSecs: resolveHostAuthTimeout(undefined) };
     })
   );
 }

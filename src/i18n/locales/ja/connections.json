@@ -72,6 +72,9 @@
       "shellIntegration": "シェル統合",
       "keepalive": "キープアライブ",
       "inheritKeepalive": "継承（{{label}}）",
+      "authTimeout": "認証タイムアウト",
+      "authTimeoutHint": "サーバーがサインインを受け付けるまで待つ時間です。空欄の場合はグローバル設定を使います。",
+      "authTimeoutInherit": "既定（{{seconds}} 秒）",
       "persistentSession": "永続セッション",
       "mux": {
         "unknown": "未確認です。まずこのホストに接続して、利用できるものを確認してください。",

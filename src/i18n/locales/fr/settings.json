@@ -1303,6 +1303,10 @@
         "title": "Keepalive",
         "desc": "Délai avant qu'une session soit considérée comme perdue lorsque le serveur cesse de répondre. {{detail}}. Peut être remplacé par hôte."
       },
+      "authTimeout": {
+        "title": "Délai d'authentification SSH",
+        "desc": "Durée d'attente avant que le serveur accepte une connexion. Augmentez-la pour les équipements réseau utilisant TACACS+ ou RADIUS. Chaque hôte peut la remplacer dans Avancé."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Rapide",

@@ -227,6 +227,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         };
         let key = served_key();
         let kh = Arc::new(KnownHostsStore::pinned(&[("127.0.0.1", jump_port, &key)]));

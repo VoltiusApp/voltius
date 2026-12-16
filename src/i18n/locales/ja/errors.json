@@ -47,7 +47,7 @@
     "host-patterns-too-long": "ホストパターンが長すぎます。",
     "authority-key-invalid": "OpenSSH 形式の SSH 公開鍵ではありません。",
     "authority-key-unsupported": "{{algorithm}} の鍵は、ホスト証明書の認証局として使用できません。",
-    "ssh-auth-timeout": "{{seconds}} 秒後に認証がタイムアウトしました — サーバーは接続を受け付けましたが、応答しませんでした。一部の古い SSH サーバーではここで止まります。ホストの「レガシーアルゴリズム」オプションか、別の認証方式を試してください。",
+    "ssh-auth-timeout": "{{seconds}} 秒後に認証がタイムアウトしました — サーバーは接続を受け付けましたが、応答しませんでした。一部の古い SSH サーバーではここで止まります。ホストの「レガシーアルゴリズム」オプションか、別の認証方式を試してください。TACACS+ や RADIUS など応答の遅い認証基盤では、ホストの「詳細設定」で認証タイムアウトを長くする必要がある場合があります。",
     "ssh-tailscale-check-denied": "Tailscale がこの SSH セッションを承認しませんでした。Tailscale SSH のポリシーを確認するか、もう一度試してブラウザーでの確認を承認してください。",
     "ssh-tailscale-check-timeout": "Tailscale SSH の認証が {{minutes}} 分以内に完了しませんでした。接続を再試行してください。",
     "ssh-tailscale-check-required": "このホストの Tailscale SSH にはブラウザーでの確認が必要です。ターミナルを開いて確認を承認し、もう一度お試しください。",

@@ -72,6 +72,9 @@
       "shellIntegration": "Shell Integration",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Inherit ({{label}})",
+      "authTimeout": "Authentication timeout",
+      "authTimeoutHint": "How long to wait for the server to accept the sign-in. Empty uses the global setting.",
+      "authTimeoutInherit": "Default ({{seconds}} s)",
       "persistentSession": "Persistent session",
       "mux": {
         "unknown": "Not checked yet. Connect to this host first to see what it has.",

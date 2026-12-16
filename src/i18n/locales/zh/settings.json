@@ -1344,6 +1344,10 @@
         "title": "保持连接",
         "desc": "当服务器停止响应时，多快声明会话已丢失。{{detail}}。可以在每台主机上覆盖。"
       },
+      "authTimeout": {
+        "title": "SSH 认证超时",
+        "desc": "等待服务器接受登录的时间。对于使用 TACACS+ 或 RADIUS 的网络设备，请调大此值。可在每台主机的“高级”中覆盖。"
+      },
       "keepalivePresets": {
         "fast": { "label": "快速", "detail": "在约 4 秒内检测到断开的连接" },
         "balanced": { "label": "均衡", "detail": "约 9 秒；容忍短暂的网络波动" },

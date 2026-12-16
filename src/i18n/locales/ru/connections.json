@@ -72,6 +72,9 @@
       "shellIntegration": "Интеграция с оболочкой",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Наследовать ({{label}})",
+      "authTimeout": "Тайм-аут аутентификации",
+      "authTimeoutHint": "Сколько ждать, пока сервер примет вход. Пустое значение — глобальная настройка.",
+      "authTimeoutInherit": "По умолчанию ({{seconds}} с)",
       "persistentSession": "Постоянная сессия",
       "mux": {
         "unknown": "Пока не проверено. Сначала подключитесь к этому хосту, чтобы увидеть, что на нём есть.",

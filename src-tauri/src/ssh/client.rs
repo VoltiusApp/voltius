@@ -12,6 +12,7 @@ use russh::{MethodKind, MethodSet};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::AppHandle;
 use tauri::Emitter;
 use tokio::net::TcpStream;
@@ -26,6 +27,8 @@ pub struct JumpHostConnect {
     pub password: Option<String>,
     pub private_key: Option<String>,
     pub passphrase: Option<String>,
+    #[serde(default)]
+    pub auth_timeout_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -473,9 +476,17 @@ pub(crate) fn emit_step(
 
 /// A server that never answers a userauth request would otherwise leave the UI on
 /// "Authenticating" forever — every other blocking step here is already bounded.
-const AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+pub const DEFAULT_AUTH_TIMEOUT: Duration = Duration::from_secs(30);
+const MIN_AUTH_TIMEOUT_SECS: u64 = 5;
+const MAX_AUTH_TIMEOUT_SECS: u64 = 600;
 
-const CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+const CHECK_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
+pub fn auth_timeout(secs: Option<u64>) -> Duration {
+    secs.map_or(DEFAULT_AUTH_TIMEOUT, |s| {
+        Duration::from_secs(s.clamp(MIN_AUTH_TIMEOUT_SECS, MAX_AUTH_TIMEOUT_SECS))
+    })
+}
 
 /// Forward only a complete, canonical Tailscale check link. Banners are server-controlled.
 fn tailscale_check_url(banner: &str) -> Option<&str> {
@@ -941,6 +952,7 @@ pub async fn authenticate_handle<H: client::Handler>(
     link: CheckLink,
     sink: CheckSink<'_>,
     ask: Option<&AuthAsk>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let open = ask.map(AuthAsk::watch_open);
     let auth = authenticate_handle_inner(
@@ -952,7 +964,7 @@ pub async fn authenticate_handle<H: client::Handler>(
         &link,
         ask,
     );
-    wait_for_auth(auth, link.clone(), sink, open).await
+    wait_for_auth(auth, link.clone(), sink, open, timeout).await
 }
 
 /// Resolves when `open` changes; never when there is nothing to watch.
@@ -971,9 +983,11 @@ async fn wait_for_auth(
     link: CheckLink,
     sink: CheckSink<'_>,
     mut open: Option<watch::Receiver<bool>>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let mut updates = link.0;
-    let deadline = tokio::time::sleep(AUTH_TIMEOUT);
+    let patient = CHECK_TIMEOUT.max(timeout);
+    let deadline = tokio::time::sleep(timeout);
     tokio::pin!(auth, deadline);
     let mut notified = false;
     // A question open for the user gets the same patience as a Tailscale check.
@@ -981,7 +995,7 @@ async fn wait_for_auth(
     if asking {
         deadline
             .as_mut()
-            .reset(tokio::time::Instant::now() + CHECK_TIMEOUT);
+            .reset(tokio::time::Instant::now() + patient);
     }
     let result = loop {
         let state = updates.borrow_and_update().clone();
@@ -990,7 +1004,7 @@ async fn wait_for_auth(
                 if !notified {
                     deadline
                         .as_mut()
-                        .reset(tokio::time::Instant::now() + CHECK_TIMEOUT);
+                        .reset(tokio::time::Instant::now() + patient);
                     notified = true;
                 }
                 let _ = sink.send(state);
@@ -1009,22 +1023,24 @@ async fn wait_for_auth(
             Ok(()) = updates.changed() => continue,
             now_open = prompt_toggled(&mut open) => {
                 asking = now_open;
-                let wait = if asking || notified { CHECK_TIMEOUT } else { AUTH_TIMEOUT };
+                let wait = if asking || notified { patient } else { timeout };
                 deadline.as_mut().reset(tokio::time::Instant::now() + wait);
                 continue;
             }
             () = &mut deadline => {
                 if notified {
-                    let minutes = CHECK_TIMEOUT.as_secs() / 60;
+                    let minutes = patient.as_secs() / 60;
                     break Err(AppError::coded(ErrorCode::SshTailscaleCheckTimeout,
                         format!("Tailscale SSH authentication did not finish within {minutes} minutes."))
                         .with_param("minutes", minutes));
                 }
-                let seconds = AUTH_TIMEOUT.as_secs();
+                let seconds = timeout.as_secs();
                 break Err(AppError::coded(ErrorCode::SshAuthTimeout,
                     format!("Authentication timed out after {seconds}s — the server accepted the connection \
                              but never answered the authentication request. Some older SSH servers stall \
-                             here; try the host's \"Legacy algorithms\" option, or another authentication method."))
+                             here; try the host's \"Legacy algorithms\" option, or another authentication method. \
+                             Slow sign-in backends such as TACACS+ or RADIUS may need a longer authentication \
+                             timeout in the host's Advanced settings."))
                     .with_param("seconds", seconds));
             }
         }
@@ -1448,6 +1464,7 @@ impl JumpHostConnect {
             link,
             sink,
             ask,
+            auth_timeout(self.auth_timeout_secs),
         )
         .await
         .map_err(|e| format!("Jump host {} auth failed: {e}", self.host))
@@ -1482,6 +1499,7 @@ async fn authenticate_terminal(
     link: CheckLink,
     sink: CheckSink<'_>,
     ask: Option<&AuthAsk>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let jwt = sshid
         .lock()
@@ -1501,6 +1519,7 @@ async fn authenticate_terminal(
                 link,
                 sink,
                 ask,
+                timeout,
             )
             .await
         }
@@ -1518,6 +1537,7 @@ pub struct DialTarget {
     pub jump_hosts: Vec<JumpHostConnect>,
     pub route: HopRoute,
     pub legacy_algorithms: bool,
+    pub auth_timeout: Duration,
 }
 
 /// Tabs share a connection only when this digest matches: same host entry, target, credentials,
@@ -1658,6 +1678,7 @@ pub async fn connect(
         jump_hosts,
         route,
         legacy_algorithms,
+        auth_timeout,
     } = target;
     let (host, port, username, legacy_algorithms) =
         (host.as_str(), *port, username.as_str(), *legacy_algorithms);
@@ -1793,6 +1814,7 @@ pub async fn connect(
             final_link,
             sink,
             Some(&asker),
+            *auth_timeout,
         )
         .await;
         let sign_in = match (&auth, &netbird) {
@@ -2251,6 +2273,7 @@ pub async fn connect_authenticated(
     passphrase: Option<&str>,
     legacy_algorithms: bool,
     route: &HopRoute,
+    auth_timeout: Duration,
 ) -> Result<Authenticated, String> {
     let config = Arc::new(client_config(
         0,
@@ -2282,6 +2305,7 @@ pub async fn connect_authenticated(
         link,
         None,
         None,
+        auth_timeout,
     )
     .await?;
     Ok((handle, platform_of(&sshid).await))
@@ -2358,8 +2382,8 @@ mod tests {
     use super::{
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
         connect_first_hop_retrying, legacy_algorithms_match, legacy_preferred, open_agent_channel,
-        platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient, AUTH_TIMEOUT,
-        KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
+        platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient,
+        DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
     };
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
@@ -2763,6 +2787,7 @@ mod tests {
             jump_hosts: vec![],
             route: HopRoute::default(),
             legacy_algorithms: false,
+            auth_timeout: DEFAULT_AUTH_TIMEOUT,
         }
     }
 
@@ -2803,6 +2828,7 @@ mod tests {
                 password: Some(password.into()),
                 private_key: None,
                 passphrase: None,
+                auth_timeout_secs: None,
             }];
             key_of(&target)
         };
@@ -3039,6 +3065,7 @@ mod tests {
             no_link(),
             None,
             None,
+            DEFAULT_AUTH_TIMEOUT,
         )
         .await
     }
@@ -3270,6 +3297,7 @@ mod tests {
                         link,
                         None,
                         None,
+                        DEFAULT_AUTH_TIMEOUT,
                     )
                     .await
                 }
@@ -3309,6 +3337,7 @@ mod tests {
             link,
             None,
             None,
+            DEFAULT_AUTH_TIMEOUT,
         )
         .await
         .unwrap();
@@ -3362,11 +3391,17 @@ mod tests {
                 });
             }
             let start = Instant::now();
-            let err = super::wait_for_auth(pending(), super::CheckLink(rx), sink, None)
-                .await
-                .unwrap_err();
+            let err = super::wait_for_auth(
+                pending(),
+                super::CheckLink(rx),
+                sink,
+                None,
+                DEFAULT_AUTH_TIMEOUT,
+            )
+            .await
+            .unwrap_err();
             let (code, elapsed) = match (shown, sink) {
-                (false, _) => (ErrorCode::SshAuthTimeout, AUTH_TIMEOUT),
+                (false, _) => (ErrorCode::SshAuthTimeout, DEFAULT_AUTH_TIMEOUT),
                 (true, Some(_)) => (ErrorCode::SshTailscaleCheckTimeout, super::CHECK_TIMEOUT),
                 (true, None) => (ErrorCode::SshTailscaleCheckRequired, Duration::ZERO),
             };
@@ -3395,11 +3430,12 @@ mod tests {
                 super::CheckLink(rx),
                 Some(&sink),
                 None,
+                DEFAULT_AUTH_TIMEOUT,
             )
             .await
         });
         assert_eq!(sent.recv().await.unwrap(), r#"{"state":"authenticating"}"#);
-        tokio::time::advance(AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
+        tokio::time::advance(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
         tx.send_replace(TailscaleAuth::Verify {
             url: "https://login.tailscale.com/a/test".into(),
             banner: "Check".into(),
@@ -3473,6 +3509,7 @@ mod tests {
                 link,
                 Some(&sink),
                 None,
+                DEFAULT_AUTH_TIMEOUT,
             )
             .await;
 
@@ -3712,6 +3749,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         };
         let (mut via, _, link) = jump
             .connect_first(&config, &HopRoute::default(), &known_hosts, 1)
@@ -3869,7 +3907,9 @@ mod tests {
 /// Servers that ask more than a password: a verification code, a second factor after a key.
 #[cfg(test)]
 mod two_factor_tests {
-    use super::{authenticate_handle, classify_prompt, wait_for_auth, PromptKind, AUTH_TIMEOUT};
+    use super::{
+        authenticate_handle, classify_prompt, wait_for_auth, PromptKind, DEFAULT_AUTH_TIMEOUT,
+    };
     use crate::error::{AppError, ErrorCode};
     use crate::ssh::auth_prompt::{answering, AuthAsk, AuthPromptEvent, PromptKindTag};
     use russh::client::Prompt;
@@ -4016,7 +4056,18 @@ mod two_factor_tests {
                 .await
                 .unwrap();
         let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
-        authenticate_handle(&mut handle, "root", password, key, None, link, None, ask).await
+        authenticate_handle(
+            &mut handle,
+            "root",
+            password,
+            key,
+            None,
+            link,
+            None,
+            ask,
+            DEFAULT_AUTH_TIMEOUT,
+        )
+        .await
     }
 
     #[tokio::test]
@@ -4143,19 +4194,55 @@ mod two_factor_tests {
         let (tx, rx) = tokio::sync::watch::channel(true);
         let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
         let slow = async {
-            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            tokio::time::sleep(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
             Ok(())
         };
-        wait_for_auth(slow, link.clone(), None, Some(rx))
+        wait_for_auth(slow, link.clone(), None, Some(rx), DEFAULT_AUTH_TIMEOUT)
             .await
             .unwrap();
         drop(tx);
         let slow = async {
-            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            tokio::time::sleep(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
             Ok(())
         };
-        let err = wait_for_auth(slow, link, None, None).await.unwrap_err();
+        let err = wait_for_auth(slow, link, None, None, DEFAULT_AUTH_TIMEOUT)
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some(ErrorCode::SshAuthTimeout));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_configured_auth_timeout_replaces_the_default() {
+        let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
+        let timeout = std::time::Duration::from_secs(90);
+        let task = tokio::spawn(wait_for_auth(
+            std::future::pending(),
+            link,
+            None,
+            None,
+            timeout,
+        ));
+        tokio::task::yield_now().await;
+        tokio::time::advance(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
+        tokio::task::yield_now().await;
+        assert!(!task.is_finished());
+        tokio::time::advance(timeout).await;
+        let err = task.await.unwrap().unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshAuthTimeout));
+        let AppError::Coded { params, .. } = err else {
+            unreachable!()
+        };
+        assert_eq!(params["seconds"], "90");
+    }
+
+    #[test]
+    fn auth_timeout_defaults_and_clamps() {
+        use super::auth_timeout;
+        use std::time::Duration;
+        assert_eq!(auth_timeout(None), DEFAULT_AUTH_TIMEOUT);
+        assert_eq!(auth_timeout(Some(1)), Duration::from_secs(5));
+        assert_eq!(auth_timeout(Some(10_000)), Duration::from_secs(600));
+        assert_eq!(auth_timeout(Some(45)), Duration::from_secs(45));
     }
 
     #[test]

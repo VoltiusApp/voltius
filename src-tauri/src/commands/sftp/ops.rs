@@ -6,7 +6,7 @@ use crate::proxy::ProxySpec;
 use crate::sftp::attrs::{owners, AttrChange, OwnerInfo};
 use crate::sftp::SftpManager;
 use crate::ssh::auth_prompt::PendingPrompts;
-use crate::ssh::client::{HopRoute, JumpHostConnect};
+use crate::ssh::client::{self, HopRoute, JumpHostConnect};
 use crate::ssh::session::SessionManager;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -47,6 +47,7 @@ pub async fn sftp_connect(
     keepalive_interval_secs: u64,
     keepalive_max: usize,
     legacy_algorithms: Option<bool>,
+    auth_timeout_secs: Option<u64>,
     proxy: Option<ProxySpec>,
     relink: Option<String>,
     knock: Option<KnockSpec>,
@@ -68,6 +69,7 @@ pub async fn sftp_connect(
             keepalive_interval_secs,
             keepalive_max,
             legacy_algorithms.unwrap_or(false),
+            client::auth_timeout(auth_timeout_secs),
             HopRoute { proxy, knock },
             relink.as_deref(),
             interactive

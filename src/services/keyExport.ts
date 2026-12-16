@@ -3,6 +3,7 @@ import { ensurePublicKey } from "@/services/publicKeyStore";
 import { resolveConnectionCredentials } from "@/services/credentials";
 import { resolveDirectHop } from "@/services/proxy";
 import { sshExecCommand } from "@/services/ssh";
+import { resolveHostAuthTimeout } from "@/stores/connectivitySettingsStore";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
 import { isSafeFilename, isSafeRelativeDir } from "@/services/sshKeyPath";
 import type { Connection, SshKey } from "@/types";
@@ -81,6 +82,7 @@ export async function addKeyToHost({
     passphrase,
     command,
     legacyAlgorithms: connection.legacy_algorithms,
+    authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
     ...route,
   });
   if (result.exit_code !== 0) {

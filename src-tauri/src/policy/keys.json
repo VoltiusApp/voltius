@@ -218,6 +218,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.authTimeoutSecs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.detachedTtlHours",
     "type": "bool",
     "enforced": true,
@@ -515,6 +521,20 @@
     },
     "range": [
       "allowed"
+    ],
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.authTimeoutSecs",
+    "type": "number",
+    "domain": {
+      "min": 5,
+      "max": 600
+    },
+    "range": [
+      "min",
+      "max"
     ],
     "enforced": true,
     "defaultApplied": true

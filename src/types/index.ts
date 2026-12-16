@@ -224,6 +224,7 @@ export interface Connection {
   share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
+  auth_timeout_secs?: number;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;
@@ -279,6 +280,7 @@ export interface ConnectionFormData {
   share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
+  auth_timeout_secs?: number;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;

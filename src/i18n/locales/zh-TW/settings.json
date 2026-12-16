@@ -1532,6 +1532,10 @@
         "title": "連線保持",
         "desc": "當伺服器停止回應時，判定工作階段中斷的速度。{{detail}}。可依個別主機覆寫。"
       },
+      "authTimeout": {
+        "title": "SSH 驗證逾時",
+        "desc": "等待伺服器接受登入的時間。若網路設備使用 TACACS+ 或 RADIUS，請調高此值。可在個別主機的「進階」中覆寫。"
+      },
       "keepalivePresets": {
         "fast": {
           "label": "快速",

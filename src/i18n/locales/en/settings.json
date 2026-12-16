@@ -1294,6 +1294,10 @@
         "title": "Keepalive",
         "desc": "How quickly a session is declared lost when the server stops responding. {{detail}}. Can be overridden per host."
       },
+      "authTimeout": {
+        "title": "SSH authentication timeout",
+        "desc": "How long to wait for the server to accept a sign-in. Raise it for network gear using TACACS+ or RADIUS. Hosts can override it under Advanced."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Fast",

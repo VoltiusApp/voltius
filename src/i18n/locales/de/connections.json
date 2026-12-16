@@ -72,6 +72,9 @@
       "shellIntegration": "Shell-Integration",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Geerbt ({{label}})",
+      "authTimeout": "Anmeldezeitlimit",
+      "authTimeoutHint": "Wie lange gewartet wird, bis der Server die Anmeldung annimmt. Leer übernimmt die globale Einstellung.",
+      "authTimeoutInherit": "Standard ({{seconds}} s)",
       "persistentSession": "Dauerhafte Sitzung",
       "mux": {
         "unknown": "Noch nicht geprüft. Verbinde dich zuerst mit diesem Host, um zu sehen, was er hat.",

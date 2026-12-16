@@ -47,7 +47,7 @@
     "host-patterns-too-long": "Os padrões de host são longos demais.",
     "authority-key-invalid": "Esta não é uma chave pública SSH no formato OpenSSH.",
     "authority-key-unsupported": "Chaves {{algorithm}} não podem ser usadas como autoridade certificadora de hosts.",
-    "ssh-auth-timeout": "Tempo de autenticação esgotado após {{seconds}}s — o servidor aceitou a conexão mas nunca respondeu. Alguns servidores SSH antigos travam aqui; tente a opção \"Algoritmos Legados\" do host, ou outro método de autenticação.",
+    "ssh-auth-timeout": "Tempo de autenticação esgotado após {{seconds}}s — o servidor aceitou a conexão mas nunca respondeu. Alguns servidores SSH antigos travam aqui; tente a opção \"Algoritmos Legados\" do host, ou outro método de autenticação. Sistemas de login lentos, como TACACS+ ou RADIUS, podem exigir um tempo limite de autenticação maior nas configurações avançadas do host.",
     "ssh-tailscale-check-denied": "O Tailscale não aprovou esta sessão SSH. Verifique sua política do Tailscale SSH, ou tente novamente e aprove a verificação no navegador.",
     "ssh-tailscale-check-timeout": "A autenticação do Tailscale SSH não foi concluída em {{minutes}} minutos. Tente se conectar novamente.",
     "ssh-tailscale-check-required": "O Tailscale SSH exige uma verificação no navegador para este host. Abra um terminal para ele, aprove a verificação e tente novamente.",

@@ -5,6 +5,7 @@ import { useCrossDeviceSessionsStore } from "@/stores/crossDeviceSessionsStore";
 import { addSession, mainSessionStore } from "@/stores/sessionStore";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { getToggle } from "@/stores/toggleSettingsStore";
+import { resolveHostAuthTimeout } from "@/stores/connectivitySettingsStore";
 import { publishLiveSessionsNow } from "@/services/liveSessionPublisher";
 import { sshKillPersistent } from "@/services/ssh";
 import { resolveConnectionCredentials } from "@/services/credentials";
@@ -90,6 +91,7 @@ export async function killRemoteSession(
       passphrase: creds.passphrase,
       sessionId: j.sessionId,
       legacyAlgorithms: connection.legacy_algorithms,
+      authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
       ...(await resolveDirectHop(connection)),
     });
   } catch {

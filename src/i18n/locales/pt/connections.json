@@ -72,6 +72,9 @@
       "shellIntegration": "Integração de Shell",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Herdar ({{label}})",
+      "authTimeout": "Tempo limite de autenticação",
+      "authTimeoutHint": "Quanto tempo esperar até o servidor aceitar o login. Vazio usa a configuração global.",
+      "authTimeoutInherit": "Padrão ({{seconds}} s)",
       "persistentSession": "Sessão persistente",
       "mux": {
         "unknown": "Ainda não verificado. Conecte-se primeiro a este host para ver o que ele tem.",

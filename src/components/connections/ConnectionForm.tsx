@@ -52,8 +52,18 @@ import { VaultPicker } from "@/components/shared/VaultPicker";
 import { Toggle } from "@/components/shared/Toggle";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { toggleKey, useToggle } from "@/stores/toggleSettingsStore";
-import { usePolicyLock } from "@/stores/policyStore";
-import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
+import { clampToRange, usePolicyLock, usePolicyRange } from "@/stores/policyStore";
+import { RangeNote } from "@/components/shared/ManagedNote";
+import {
+  AUTH_TIMEOUT_POLICY_KEY,
+  HOST_PROXY_MODES,
+  MAX_AUTH_TIMEOUT_SECS,
+  MIN_AUTH_TIMEOUT_SECS,
+  resolveHostAuthTimeout,
+  useGlobalAuthTimeoutSecs,
+  useGlobalKeepalivePreset,
+  useGlobalProxy,
+} from "@/stores/connectivitySettingsStore";
 import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
 import { useTotpField } from "@/hooks/useTotpField";
 import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
@@ -118,6 +128,11 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
 const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
+
+const parseAuthTimeout = (draft: string): number | undefined => {
+  const n = Math.round(Number(draft));
+  return draft.trim() && Number.isFinite(n) ? clampToRange({ min: MIN_AUTH_TIMEOUT_SECS, max: MAX_AUTH_TIMEOUT_SECS }, n) : undefined;
+};
 
 const USER_HOST_RE = /^([^\s@]+)@([^\s@:]+)(?::(\d{1,5}))?$/;
 const FOOTER_BUTTON = "h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2";
@@ -199,6 +214,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [globalShellIntegration] = useToggle("shell-integration");
   const [globalKeepalive] = useGlobalKeepalivePreset();
   const keepalive = useKeepaliveSelect();
+  const [globalAuthTimeout] = useGlobalAuthTimeoutSecs();
+  const authTimeoutLock = usePolicyLock(AUTH_TIMEOUT_POLICY_KEY);
+  const authTimeoutRange = usePolicyRange(AUTH_TIMEOUT_POLICY_KEY);
   const [globalPersist] = useToggle("persistent-sessions");
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
@@ -208,6 +226,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
   const [keepalivePreset, setKeepalivePreset] = useState<KeepalivePreset | "">(initial?.keepalive_preset ?? "");
+  const [authTimeoutSecs, setAuthTimeoutSecs] = useState(initial?.auth_timeout_secs?.toString() ?? "");
   const [persistSession, setPersistSession] = useState<"" | "on" | "off">(
     initial?.persist_session === undefined ? "" : initial.persist_session ? "on" : "off",
   );
@@ -218,7 +237,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -412,6 +431,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         share_connection: shareConnection || undefined,
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
         keepalive_preset: keepalivePreset || undefined,
+        auth_timeout_secs: parseAuthTimeout(authTimeoutSecs),
         persist_session: persistSession === "" ? undefined : persistSession === "on",
         netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
       } as ConnectionFormData,
@@ -446,7 +466,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -622,6 +642,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         privateKey: detectPrivateKey,
         passphrase: detectPassphrase,
         legacyAlgorithms,
+        authTimeoutSecs: resolveHostAuthTimeout(parseAuthTimeout(authTimeoutSecs)),
         ...(await resolveDirectHop(
           { id: initial?.id ?? "", proxy: initial?.proxy, port_knock: initial?.port_knock },
           { proxy: proxyOverride, password: proxyPasswordDirty.current ? proxyPassword || undefined : undefined, knock: knockOverride() },
@@ -634,7 +655,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     } finally {
       setDetectingDistro(false);
     }
-  }, [applyDetectedDistro, host, identityId, keyId, initial, legacyAlgorithms, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
+  }, [applyDetectedDistro, host, identityId, keyId, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
 
   const canConnect = useCanConnect({ id: initial?.id ?? "", vault_id: initial?.vault_id ?? "" });
   const credential = useCredentialPlan(initial ?? NO_CONNECTION);
@@ -883,7 +904,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
                 {knockRow}
@@ -925,6 +946,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   options={keepaliveOptions}
                   onChange={(v) => { markDirty(); setKeepalivePreset(v as KeepalivePreset | ""); }}
                 />
+                <SettingRow
+                  icon="lucide:timer"
+                  label={t("connections.form.authTimeout")}
+                  hint={t("connections.form.authTimeoutHint")}
+                  locked={authTimeoutLock.locked}
+                  note={authTimeoutRange && <RangeNote range={authTimeoutRange} unit=" s" />}
+                >
+                  <input
+                    type="number"
+                    aria-label={t("connections.form.authTimeout")}
+                    min={authTimeoutRange?.min ?? MIN_AUTH_TIMEOUT_SECS}
+                    max={authTimeoutRange?.max ?? MAX_AUTH_TIMEOUT_SECS}
+                    step={1}
+                    value={authTimeoutLock.locked ? "" : authTimeoutSecs}
+                    placeholder={t("connections.form.authTimeoutInherit", { seconds: globalAuthTimeout })}
+                    onChange={(e) => { markDirty(); setAuthTimeoutSecs(e.target.value); }}
+                    className="form-input w-32 px-2 py-1 rounded-lg text-sm text-right outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
+                  />
+                </SettingRow>
                 {proxyFields}
                 <div>
                   <OverrideRow

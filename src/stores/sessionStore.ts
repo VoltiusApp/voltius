@@ -9,7 +9,7 @@ import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro }
 import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/containerExec";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
-import { resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
+import { resolveHostAuthTimeout, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
@@ -175,6 +175,7 @@ async function buildSshConnectOptions(
   envVars: [string, string][] | undefined;
   agentForwarding: boolean;
   legacyAlgorithms: boolean;
+  authTimeoutSecs: number;
   preCommand: string | undefined;
   autoForward: boolean;
   shellIntegration: boolean;
@@ -211,6 +212,7 @@ async function buildSshConnectOptions(
     envVars: envVars.length > 0 ? envVars : undefined,
     agentForwarding: connection.agent_forwarding ?? false,
     legacyAlgorithms: connection.legacy_algorithms ?? false,
+    authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
     preCommand: inlineCommandForBackend(connection, "pre"),
     autoForward: getToggle("auto-forward"),
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),

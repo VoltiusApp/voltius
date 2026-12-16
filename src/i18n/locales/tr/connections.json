@@ -72,6 +72,9 @@
       "shellIntegration": "Kabuk entegrasyonu",
       "keepalive": "Canlı tutma",
       "inheritKeepalive": "Devral ({{label}})",
+      "authTimeout": "Kimlik doğrulama zaman aşımı",
+      "authTimeoutHint": "Sunucunun oturum açmayı kabul etmesi için ne kadar bekleneceği. Boş bırakılırsa genel ayar kullanılır.",
+      "authTimeoutInherit": "Varsayılan ({{seconds}} sn)",
       "persistentSession": "Kalıcı oturum",
       "mux": {
         "unknown": "Henüz kontrol edilmedi. Neyi olduğunu görmek için önce bu ana makineye bağlanın.",

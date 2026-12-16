@@ -4,7 +4,7 @@ import { withConnectPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
-import { resolveHostKeepalive } from "@/stores/connectivitySettingsStore";
+import { resolveHostAuthTimeout, resolveHostKeepalive } from "@/stores/connectivitySettingsStore";
 import { genId } from "@/components/filetransfer/SFTPTypes";
 import type { Connection, TerminalSession } from "@/types";
 import type { DynamicContext } from "@/services/snippetParser";
@@ -78,6 +78,7 @@ export async function sftpConnectToConnection(
     keepaliveMax: ka.max,
     relink,
     legacyAlgorithms: conn.legacy_algorithms,
+    authTimeoutSecs: resolveHostAuthTimeout(conn.auth_timeout_secs),
     // The backend always passes questions on; only a connect the user started may show them.
     interactive: true,
     ...route,

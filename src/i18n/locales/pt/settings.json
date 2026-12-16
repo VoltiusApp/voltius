@@ -1303,6 +1303,10 @@
         "title": "Keepalive",
         "desc": "Com que rapidez uma sessão é declarada perdida quando o servidor para de responder. {{detail}}. Pode ser substituído por host."
       },
+      "authTimeout": {
+        "title": "Tempo limite de autenticação SSH",
+        "desc": "Quanto tempo esperar até o servidor aceitar um login. Aumente para equipamentos de rede que usam TACACS+ ou RADIUS. Cada host pode substituí-lo em Avançado."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Rápido",
