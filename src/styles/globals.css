@@ -1125,8 +1125,8 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] input {
 /* ── Accessibility baseline ───────────────────────────────────────────────────────────
    1. One keyboard focus ring for every interactive element. `:where` keeps specificity at
       zero, so a component's own ring (form fields, cards with an inset ring) still wins.
-   2. Reduced motion: transitions and animations collapse to an instant change. Spinners keep
-      turning (a frozen spinner reads as a hang) and the terminal is untouched.
+   2. Reduced motion: transitions collapse to an instant change. Animations keep the handling they
+      already have (the reduced-motion blocks above), so spinners keep turning.
    3. Forced colors (Windows High Contrast): focus uses the system colour, and the surfaces whose
       edge is a translucent ring get a real border. */
 @layer base {
@@ -1139,11 +1139,11 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.animate-spin):not(.xterm *),
-  *:not(.animate-spin)::before,
-  *:not(.animate-spin)::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  /* Transitions and smooth scrolling only. Animations are not touched here: the blocks above already swap
+     the ones that move for calmer ones, and spinners and progress indicators have to keep running. */
+  *,
+  *::before,
+  *::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
