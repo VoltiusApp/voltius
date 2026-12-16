@@ -59,7 +59,8 @@
       "largeNoteUnsizedPhone": "大型复制不会自动下载。",
       "sendFolder": "发送文件夹…",
       "readyToPaste": "已放入远程剪贴板：在目标位置按 Ctrl+V 粘贴",
-      "phoneFilesOnly": "手机只能发送文件"
+      "phoneFilesOnly": "手机只能发送文件",
+      "zipping": "正在打包 ZIP {{pct}}%"
     }
   }
 }

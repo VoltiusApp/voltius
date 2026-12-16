@@ -1,11 +1,12 @@
 use std::io::{Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Request;
 use tauri::{AppHandle, Manager};
 
 use super::raw_body;
+use crate::sftp::backend::is_plain_name;
 
 const AREA: &str = "voltius-uploads";
 #[cfg(target_os = "android")]
@@ -173,10 +174,12 @@ pub async fn upload_stage(
     uri: String,
     name: String,
     transfer_id: String,
+    dir: Option<String>,
 ) -> Result<String, String> {
+    let dir = staged_dir(dir.as_deref().unwrap_or_default())?;
     #[cfg(target_os = "android")]
     {
-        let dest = crate::scratch::transfer_file(&app, AREA, &transfer_id, &name)?
+        let dest = crate::scratch::transfer_file_at(&app, AREA, &transfer_id, &dir, &name)?
             .to_string_lossy()
             .into_owned();
         let (to, id) = (dest.clone(), transfer_id.clone());
@@ -195,25 +198,20 @@ pub async fn upload_stage(
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (app, uri, name, transfer_id);
+        let _ = (app, uri, name, transfer_id, dir);
         Err("upload staging is Android-only".into())
     }
 }
 
-/// One chunk of a file the WebView holds (the iOS file picker or a drop), written at
-/// the `offset` header into the transfer's staging copy. Returns the copy's path.
+/// One chunk of a file the WebView holds (the iOS file picker or a drop), written at the `offset`
+/// header into the transfer's staging copy, under the optional relative `dir` header.
 #[tauri::command]
 pub async fn upload_stage_chunk(app: AppHandle, request: Request<'_>) -> Result<String, String> {
     let bytes = raw_body(request.body(), "file")?;
-    let header = |name: &str| {
-        request
-            .headers()
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| format!("missing {name} header"))
-    };
-    let transfer_id = header("transfer-id")?;
-    let offset: u64 = header("offset")?
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok());
+    let required = |name: &str| header(name).ok_or_else(|| format!("missing {name} header"));
+    let transfer_id = required("transfer-id")?;
+    let offset: u64 = required("offset")?
         .parse()
         .map_err(|_| "invalid offset header".to_string())?;
     if app
@@ -222,16 +220,31 @@ pub async fn upload_stage_chunk(app: AppHandle, request: Request<'_>) -> Result<
     {
         return Err(crate::sftp::TRANSFER_CANCELLED.into());
     }
-    let name = staged_name(header("name")?);
-    let dest = crate::scratch::transfer_file(&app, AREA, transfer_id, &name)?;
+    let name = decoded(required("name")?);
+    let dir = staged_dir(&decoded(header("dir").unwrap_or_default()))?;
+    let dest = crate::scratch::transfer_file_at(&app, AREA, transfer_id, &dir, &name)?;
     write_chunk(&dest, offset, bytes)?;
     Ok(dest.to_string_lossy().into_owned())
 }
 
-fn staged_name(header: &str) -> String {
+fn decoded(header: &str) -> String {
     percent_encoding::percent_decode_str(header)
         .decode_utf8_lossy()
         .into_owned()
+}
+
+fn staged_dir(dir: &str) -> Result<PathBuf, String> {
+    let mut path = PathBuf::new();
+    if dir.is_empty() {
+        return Ok(path);
+    }
+    for part in dir.split('/') {
+        if !is_plain_name(part, cfg!(windows)) {
+            return Err(format!("Invalid upload folder: {dir}"));
+        }
+        path.push(part);
+    }
+    Ok(path)
 }
 
 /// Chunks arrive in order: offset 0 starts the copy over, any other must be its current end.
@@ -384,10 +397,22 @@ mod tests {
 
     #[test]
     fn the_staged_copy_keeps_the_picked_name() {
-        assert_eq!(staged_name("r%C3%A9sum%C3%A9%20v2.pdf"), "résumé v2.pdf");
-        assert_eq!(staged_name("a.txt"), "a.txt");
-        let flat = crate::scratch::safe_file_name(&staged_name("..%2F..%2Fetc"));
+        assert_eq!(decoded("r%C3%A9sum%C3%A9%20v2.pdf"), "résumé v2.pdf");
+        assert_eq!(decoded("a.txt"), "a.txt");
+        let flat = crate::scratch::safe_file_name(&decoded("..%2F..%2Fetc"));
         assert_eq!(flat, ".._.._etc");
+    }
+
+    #[test]
+    fn a_staged_folder_is_relative_and_made_of_plain_names() {
+        assert_eq!(staged_dir("").unwrap(), PathBuf::new());
+        assert_eq!(
+            staged_dir(&decoded("0%2Fv1.2%2Fr%C3%A9sum%C3%A9")).unwrap(),
+            Path::new("0").join("v1.2").join("résumé")
+        );
+        for bad in ["/etc", "0/../..", "..", "0//a", "0/./a", "0/", "a\0"] {
+            assert!(staged_dir(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

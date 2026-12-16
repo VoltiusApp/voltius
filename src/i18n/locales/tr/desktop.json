@@ -59,7 +59,8 @@
       "largeNoteUnsizedPhone": "Büyük kopyalar otomatik indirilmez.",
       "sendFolder": "Klasör gönder…",
       "readyToPaste": "Uzak panoya hazır: istediğiniz yere Ctrl+V ile yapıştırın",
-      "phoneFilesOnly": "Telefonlar yalnızca dosya gönderebilir"
+      "phoneFilesOnly": "Telefonlar yalnızca dosya gönderebilir",
+      "zipping": "ZIP oluşturuluyor %{{pct}}"
     }
   }
 }

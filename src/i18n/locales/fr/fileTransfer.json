@@ -6,7 +6,7 @@
       "itemsCount_one": "{{count}} élément",
       "itemsCount_many": "{{count}} éléments",
       "itemsCount_other": "{{count}} éléments",
-      "foldersLeftOut": "Les dossiers ne peuvent pas être envoyés depuis cet appareil, ils ont été ignorés"
+      "foldersLeftOut": "Les dossiers illisibles ou vides ont été ignorés"
     },
     "acceleratedBadge": {
       "title": "Accélération tar",

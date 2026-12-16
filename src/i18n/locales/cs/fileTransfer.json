@@ -7,7 +7,7 @@
       "itemsCount_few": "{{count}} položky",
       "itemsCount_many": "{{count}} položky",
       "itemsCount_other": "{{count}} položek",
-      "foldersLeftOut": "Složky nelze z tohoto zařízení odeslat, proto byly vynechány"
+      "foldersLeftOut": "Složky, které nešlo přečíst nebo byly prázdné, byly vynechány"
     },
     "acceleratedBadge": {
       "title": "Zrychlení přes tar",

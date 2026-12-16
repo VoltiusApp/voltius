@@ -5,7 +5,7 @@
       "remoteFallback": "entfernt",
       "itemsCount_one": "{{count}} Element",
       "itemsCount_other": "{{count}} Elemente",
-      "foldersLeftOut": "Ordner können von diesem Gerät nicht gesendet werden und wurden ausgelassen"
+      "foldersLeftOut": "Ordner, die nicht gelesen werden konnten oder leer waren, wurden ausgelassen"
     },
     "acceleratedBadge": {
       "title": "Tar-Beschleunigung",

@@ -445,8 +445,18 @@ fn copy_recursive(
     }
     let mut reader = std::fs::File::open(src)?;
     let mut writer = std::fs::File::create(dst)?;
-    // Deliberately not `commands::sftp::pump`: this runs
-    // blocking std::io inside spawn_blocking, not AsyncRead/Write.
+    copy_counted(&mut reader, &mut writer, transferred, token, emit)
+}
+
+// Deliberately not `commands::sftp::pump`: this runs
+// blocking std::io inside spawn_blocking, not AsyncRead/Write.
+pub(crate) fn copy_counted(
+    reader: &mut impl Read,
+    writer: &mut impl Write,
+    transferred: &mut u64,
+    token: &CancellationToken,
+    emit: &dyn Fn(u64),
+) -> std::io::Result<()> {
     let mut buf = vec![0u8; COPY_CHUNK_SIZE];
     loop {
         if token.is_cancelled() {
@@ -454,13 +464,12 @@ fn copy_recursive(
         }
         let n = reader.read(&mut buf)?;
         if n == 0 {
-            break;
+            return Ok(());
         }
         writer.write_all(&buf[..n])?;
         *transferred += n as u64;
         emit(*transferred);
     }
-    Ok(())
 }
 
 /// Recursively copy a file or directory on the local filesystem.

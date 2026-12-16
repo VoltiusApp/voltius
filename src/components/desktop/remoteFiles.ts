@@ -7,13 +7,14 @@ export interface WrittenPath { index: number; path: string }
 
 export interface TrayItem { index: number; indices: number[]; name: string; isDir: boolean; fileCount: number; bytes: number | null }
 
-export type FileItemStatus = "idle" | "fetching" | "ready" | "error";
+export type FileItemStatus = "idle" | "fetching" | "zipping" | "ready" | "error";
 
 export interface FileItem {
   status: FileItemStatus;
   paths?: string[];
   error?: string;
   owner?: number;
+  transferId?: string;
   transferred?: number;
   total?: number;
 }

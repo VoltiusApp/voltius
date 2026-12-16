@@ -64,7 +64,8 @@
       "largeNoteUnsizedPhone": "Cópias grandes não são baixadas automaticamente.",
       "sendFolder": "Enviar uma pasta…",
       "readyToPaste": "Pronto na área de transferência remota: cole com Ctrl+V onde quiser",
-      "phoneFilesOnly": "Celulares só podem enviar arquivos"
+      "phoneFilesOnly": "Celulares só podem enviar arquivos",
+      "zipping": "Criando o zip {{pct}}%"
     }
   }
 }

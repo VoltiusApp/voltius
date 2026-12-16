@@ -29,7 +29,7 @@ import MobileSftpPane, { type PaneDrop } from "./MobileSftpPane";
 import { useFileDrop } from "./useFileDrop";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { fakeFileDrag, fileItem, folderItem } from "@/components/shared/webviewFileDrop.testing";
+import { fakeFileDrag, fileItem, folderEntry, folderItem } from "@/components/shared/webviewFileDrop.testing";
 
 const CWD = "/home/u";
 const MB = 1024 * 1024;
@@ -124,7 +124,7 @@ function DropHarness({ onDrop }: { onDrop: (pane: string, files: unknown[]) => v
 }
 
 describe("iOS drop", () => {
-  test("files dragged in from another app highlight the pane under the finger and land there", () => {
+  test("files dragged in from another app highlight the pane under the finger and land there", async () => {
     const onDrop = vi.fn();
     const view = render(<DropHarness onDrop={onDrop} />);
     document.elementFromPoint = () => view.container.querySelector('[data-in="b"]');
@@ -137,19 +137,45 @@ describe("iOS drop", () => {
     const drop = fakeFileDrag("drop", { x: 3, y: 4, files: [file] });
     act(() => { window.dispatchEvent(drop); });
     expect(drop.defaultPrevented).toBe(true);
-    expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]);
     expect(view.container.querySelector("[data-hover]")!.getAttribute("data-hover")).toBe("none");
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]));
   });
 
-  test("dropped folders are left out with a warning and the files still land", () => {
+  test("a folder WebKit gives no contents for is left out with a warning and the files still land", async () => {
     useNotificationStore.setState({ toasts: [] });
     const onDrop = vi.fn();
     const view = render(<DropHarness onDrop={onDrop} />);
     document.elementFromPoint = () => view.container.querySelector('[data-in="b"]');
     const file = new File(["hi"], "note.txt");
     act(() => { window.dispatchEvent(fakeFileDrag("drop", { x: 3, y: 4, items: [folderItem(), fileItem(file)] })); });
-    expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]);
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledWith("b", [{ uri: expect.stringMatching(/^webview-file:/), name: "note.txt", size: 2 }]));
     expect(useNotificationStore.getState().toasts.map((toast) => toast.severity)).toEqual(["warning"]);
+  });
+
+  test("a dropped folder is copied as a tree and uploaded as a folder", async () => {
+    serve();
+    h.handlers.upload_stage_chunk = (_b, opts) => {
+      const { headers } = opts!;
+      return `/cache/voltius-uploads/${headers!["transfer-id"]}/${decodeURIComponent(headers!.dir ?? "")}/${headers!.name}`;
+    };
+    const ctrl = controller();
+    const dropRef = createRef<PaneDrop>();
+    render(
+      <MobileSftpPane controller={ctrl as never} connection={undefined as never} device={{ deviceId: "d1", deviceKey: "k", name: "PC", platform: "windows", state: "ready", route: "lan", lastSeen: null } as never}
+        selected={[]} onSelectionChange={() => {}} onPickHost={() => {}} onCopyToOther={() => {}} otherConnected={false}
+        headerSlot={null} onScreen backUp={false} dropRef={dropRef} dropHover={false} />,
+    );
+    const onDrop = vi.fn((_pane: string, files: unknown[]) => dropRef.current!(files as never));
+    const view = render(<DropHarness onDrop={onDrop} />);
+    document.elementFromPoint = () => view.container.querySelector('[data-in="b"]');
+    const folder = folderEntry("site", [new File(["<p>"], "index.html"), folderEntry("css", [new File(["a{}"], "a.css")])]);
+    act(() => { window.dispatchEvent(fakeFileDrag("drop", { x: 3, y: 4, items: [folderItem(folder)] })); });
+    await vi.waitFor(() => expect(calls("sftp_upload_dir")).toHaveLength(1));
+    const [{ transferId, localPath, remotePath }] = calls("sftp_upload_dir");
+    expect(localPath).toBe(`/cache/voltius-uploads/${transferId}/site`);
+    expect(remotePath).toBe(`${CWD}/site`);
+    expect(calls("sftp_upload")).toEqual([]);
+    expect(chunkCalls().map((c) => c.id)).toEqual([transferId, transferId]);
   });
 
   test("a drag without files is left to the page", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { webviewOf } from "@/lib/windowWebview";
 import { pickLocalPath, pickLocalPaths } from "@/services/sftp";
-import { stageContentFiles, stagePickedFiles } from "@/services/uploads";
+import { uploadPick } from "@/services/uploads";
 import { getPlatformSync, isMobilePlatform } from "@/utils/platform";
 import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
@@ -17,22 +17,15 @@ export interface DropHover { count: number | null; marker: DropMarker | null }
 export type DesktopDropSource = "tauri" | "webview";
 
 type Point = { x: number; y: number };
-type Picked = { paths: string[]; release?: () => Promise<void> };
 
-const pickFolder = (): Promise<Picked> => pickLocalPath({ directory: true }).then((dir) => ({ paths: dir ? [dir] : [] }));
-const pickFiles = (): Promise<Picked> => (isMobilePlatform(getPlatformSync()) ? stagePickedFiles() : pickLocalPaths().then((paths) => ({ paths })));
-
-function offerPicked(desk: DesktopSession, picked: Promise<Picked>, at?: Point): Promise<void> {
-  return picked.then(
-    ({ paths, release }) => desk.offerFiles(paths, at, release),
-    (e) => {
-      appToast("error", describeError(e, i18n.t));
-    },
-  );
-}
+const pickFailed = (e: unknown) => {
+  appToast("error", describeError(e, i18n.t));
+};
 
 export function sendLocalFiles(desk: DesktopSession, folder = false): Promise<void> {
-  return offerPicked(desk, folder ? pickFolder() : pickFiles());
+  if (folder) return pickLocalPath({ directory: true }).then((dir) => desk.offerFiles(dir ? [dir] : []), pickFailed);
+  if (isMobilePlatform(getPlatformSync())) return uploadPick().then((files) => desk.sendContent(files), pickFailed);
+  return pickLocalPaths().then((paths) => desk.offerFiles(paths), pickFailed);
 }
 
 // iPad drags from other apps reach only the WebView; Android phones get no drag at all.
@@ -87,8 +80,7 @@ export function useDesktopDrop(
           setHover(null);
           const at = dropPoint({ x, y });
           if (!at) return;
-          const files = droppedFiles(data);
-          if (files.length) void offerPicked(desk, stageContentFiles(files), at).catch(() => {});
+          void droppedFiles(data).then((files) => (files.length ? desk.sendContent(files, at) : undefined)).catch(() => {});
         },
       });
     } else {

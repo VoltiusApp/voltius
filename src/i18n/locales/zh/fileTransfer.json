@@ -5,7 +5,7 @@
       "remoteFallback": "远程",
       "itemsCount_one": "{{count}} 个项目",
       "itemsCount_other": "{{count}} 个项目",
-      "foldersLeftOut": "此设备无法发送文件夹，已跳过"
+      "foldersLeftOut": "无法读取或为空的文件夹已被跳过"
     },
     "acceleratedBadge": {
       "title": "Tar 加速",

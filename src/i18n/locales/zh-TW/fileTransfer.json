@@ -4,7 +4,7 @@
       "localMachine": "本機電腦",
       "remoteFallback": "遠端",
       "itemsCount_other": "{{count}} 個項目",
-      "foldersLeftOut": "此裝置無法傳送資料夾，已略過"
+      "foldersLeftOut": "無法讀取或為空的資料夾已略過"
     },
     "acceleratedBadge": {
       "title": "Tar 加速",
