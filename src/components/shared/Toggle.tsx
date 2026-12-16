@@ -22,8 +22,7 @@ export function Toggle({ checked, onChange, disabled, "aria-label": ariaLabel }:
         width: "2.4rem",
         height: "1.333rem",
         background: checked ? "var(--t-accent)" : "var(--t-bg-input)",
-        // Off state needs a 3:1 edge against the surface (WCAG 1.4.11); the faint ring alone is not enough.
-        boxShadow: checked ? "var(--t-ring)" : "inset 0 0 0 1px color-mix(in srgb, var(--t-text-muted) 70%, transparent)",
+        boxShadow: "var(--t-ring)",
       }}
     >
       <span
