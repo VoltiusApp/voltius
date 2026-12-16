@@ -126,7 +126,7 @@ export default function AuditLogsPage() {
         />
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 flex flex-col overflow-y-auto">
           {error ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16">
               <Icon icon="lucide:triangle-alert" width={28} className="text-(--t-text-dim)" />
