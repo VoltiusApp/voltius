@@ -3,8 +3,8 @@ use std::time::Duration;
 use serialport::{FlowControl, SerialPort};
 
 use super::connect::{
-    generation_is_current, send_break, set_line, with_session, SerialLine, SerialLines,
-    SerialSessionManager,
+    generation_is_current, send_break, set_line, with_session, write_all_retrying, SerialLine,
+    SerialLines, SerialSessionManager,
 };
 
 const LINES: SerialLines = SerialLines {
@@ -105,4 +105,49 @@ fn line_control_on_an_unknown_session_is_an_error() {
 
     assert!(set_line(&manager.sessions, "nope", SerialLine::Dtr, false).is_err());
     assert!(send_break(&manager.sessions, "nope", Duration::ZERO).is_err());
+}
+
+struct Throttled {
+    stalls: usize,
+    sink: Vec<u8>,
+}
+
+impl std::io::Write for Throttled {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.stalls > 0 {
+            self.stalls -= 1;
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        let n = buf.len().min(4096);
+        self.sink.extend_from_slice(&buf[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_paste_larger_than_the_tx_buffer_is_written_whole_across_timeouts() {
+    let data = vec![7u8; 9000];
+    let mut port = Throttled {
+        stalls: 3,
+        sink: Vec::new(),
+    };
+
+    write_all_retrying(&mut port, &data, || true).expect("write");
+
+    assert_eq!(port.sink, data);
+}
+
+#[test]
+fn a_retrying_write_stops_once_the_session_is_gone() {
+    let mut port = Throttled {
+        stalls: usize::MAX,
+        sink: Vec::new(),
+    };
+
+    let result = write_all_retrying(&mut port, b"abc", || false);
+
+    assert!(result.is_err());
 }
