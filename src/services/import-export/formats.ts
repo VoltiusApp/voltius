@@ -68,7 +68,7 @@ export interface JumpHostExport {
   host: string;
   port: number;
   username: string;
-  identity_id?: string;     // kept for reading old exports that lack _identity_eid
+  identity_id?: string;     // raw source-vault id; no released build writes it, the import reports it as a lost link
   _identity_eid?: string;   // → IdentityExport._eid in the same bundle
   _connection_eid?: string; // → ConnectionExport._eid in the same bundle
 }
@@ -85,6 +85,15 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   _pre_snippet_eid?: string;  // → SnippetExport._eid in the same bundle
   _post_snippet_eid?: string;
   jump_hosts?: JumpHostExport[];
+}
+
+// Raw source-vault ids that builds before v0.43.0 wrote on connections: the key
+// (the only key link before v0.1.50, next to `_key_eid` after) and the
+// pre/post-connect snippets. Never written today.
+export interface LegacyConnectionIds {
+  key_id?: string;
+  pre_snippet_id?: string;
+  post_snippet_id?: string;
 }
 
 export function secretBearingTypes(bundle: ExportBundle): string[] {

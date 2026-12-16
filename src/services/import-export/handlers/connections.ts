@@ -1,7 +1,7 @@
 import { storeSecret } from "@/services/vault";
 import type { Connection, JumpHost } from "@/types";
 import type { DataTypeHandler } from "../handler";
-import type { ConnectionExport, JumpHostExport, ExportBundle } from "../formats";
+import type { ConnectionExport, JumpHostExport, ExportBundle, LegacyConnectionIds } from "../formats";
 import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
 import { dupesOf, importItem, linker, selectionMethods, skipItem } from "../context";
 import { reportUploadFailure } from "@/services/secretRouting";
@@ -79,8 +79,10 @@ export const connectionsHandler: DataTypeHandler = {
       if (skipItem(ctx, conn, dupesOf(ctx).connection(conn), ctx.connectionEidMap)) return;
       const link = linker(ctx, conn.name);
       await importItem(ctx, tally, conn, async () => {
+        // key_id and the snippet ids only appear in bundles from older builds.
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid, tags, jump_hosts, ...rest } = conn;
+        const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid,
+          key_id, pre_snippet_id, post_snippet_id, tags, jump_hosts, ...rest } = conn as ConnectionExport & LegacyConnectionIds;
         const passthrough = omitSecrets(rest);
         const resolvedJumpHosts: JumpHost[] | undefined = jump_hosts?.map(jh => ({
           id: crypto.randomUUID(),
@@ -88,18 +90,16 @@ export const connectionsHandler: DataTypeHandler = {
           host: jh.host,
           port: jh.port,
           username: jh.username,
-          identity_id: jh._identity_eid
-            ? link(ctx.identityEidMap, jh._identity_eid, "identity")
-            : jh.identity_id,
+          identity_id: link(ctx.identityEidMap, jh._identity_eid, "identity", jh.identity_id),
         }));
         const saved = await ctx.stores.saveConnection({
           ...passthrough,
           tags: ctx.tag ? [...tags, ctx.tag] : tags,
           identity_id: link(ctx.identityEidMap, _identity_eid, "identity"),
-          key_id: link(ctx.keyEidMap, _key_eid, "key"),
+          key_id: link(ctx.keyEidMap, _key_eid, "key", key_id),
           folder_id: link(ctx.folderEidMap, _folder_eid, "folder"),
-          pre_snippet_id: link(ctx.snippetEidMap, _pre_snippet_eid, "snippet"),
-          post_snippet_id: link(ctx.snippetEidMap, _post_snippet_eid, "snippet"),
+          pre_snippet_id: link(ctx.snippetEidMap, _pre_snippet_eid, "snippet", pre_snippet_id),
+          post_snippet_id: link(ctx.snippetEidMap, _post_snippet_eid, "snippet", post_snippet_id),
           vault_id: ctx.vault_id,
           jump_hosts: resolvedJumpHosts?.length ? resolvedJumpHosts : undefined,
         });

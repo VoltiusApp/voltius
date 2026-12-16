@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Connection, Folder, FolderFormData, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
 import type { ExportBundle } from "./formats";
+import { fromJSON } from "./formats";
 import type { ImportStores, StoreSlices } from "./context";
 import { newImportCtx, removeReplaced } from "./context";
 import { buildBundle, importableFolders, runImport } from "./registry";
@@ -402,17 +403,7 @@ describe("connection pre/post-connect snippets", () => {
     expect(bundle.connections[0]).not.toHaveProperty("post_snippet_id");
   });
 
-  function importCtx(existingSnippets: Snippet[]) {
-    type Saved = { name: string; pre_snippet_id?: string; post_snippet_id?: string; key_id?: string };
-    const saved = new Map<string, Saved>();
-    const save = async (d: Saved) => { saved.set(d.name, d); return { id: `new-${d.name}` }; };
-    const ctx = newImportCtx({
-      vault_id: "personal", tag: "", skipDupes: true,
-      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets, existingPfRules: [], existingFolders: [],
-      stores: { saveConnection: save, createSnippet: save } as unknown as ImportStores,
-    });
-    return { ctx, saved };
-  }
+  const importCtx = (existingSnippets: Snippet[]) => importCtxByName({ existingSnippets, skipDupes: true });
   const bundleOf = (web: object, snippets: object[] = [{ _eid: "s0", name: "hook", steps: [], tags: [], only_for_connection_tags: [], only_for_distros: [] }]) => ({
     version: 1, exported_at: "", folders: [], keys: [], identities: [], portForwardingRules: [], snippets, connections: [web],
   }) as unknown as ExportBundle;
@@ -435,6 +426,85 @@ describe("connection pre/post-connect snippets", () => {
     const { ctx, saved } = importCtx([]);
     await runImport(bundleOf({ ...web, pre_snippet_id: "stale", key_id: "stale-key" }, []), ctx);
     expect(saved.get("web")).toMatchObject({ pre_snippet_id: undefined, key_id: undefined });
+  });
+});
+
+// One import context for the connection tests below; saved items are kept by name.
+function importCtxByName({ existingSnippets = [], skipDupes = false }: { existingSnippets?: Snippet[]; skipDupes?: boolean } = {}) {
+  type Saved = { name: string; pre_snippet_id?: string; post_snippet_id?: string; key_id?: string; jump_hosts?: unknown[] };
+  const saved = new Map<string, Saved>();
+  const save = async (d: Saved) => { saved.set(d.name, d); return { id: `new-${d.name}` }; };
+  const ctx = newImportCtx({
+    vault_id: "personal", tag: "", skipDupes,
+    existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets, existingPfRules: [], existingFolders: [],
+    stores: { saveKey: save, saveIdentity: save, saveConnection: save, createSnippet: save } as unknown as ImportStores,
+  });
+  return { ctx, saved };
+}
+
+// Builds before v0.43.0 wrote the source vault's raw ids where today's bundles
+// carry `_eid` refs. Those ids mean nothing in another vault, so the link is
+// lost; the import has to say so instead of reporting a clean restore.
+describe("runImport — bundles written by older builds", () => {
+  const importOld = async (bundle: object) => {
+    const { ctx, saved } = importCtxByName();
+    const result = await runImport(fromJSON(JSON.stringify({ version: 1, exported_at: "", ...bundle })), ctx);
+    return { ctx, saved, result };
+  };
+  const work = { _eid: "k0", name: "work", key_type: "ed25519", private_key: "PRIV", public_key: "PUB" };
+  const web = { _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "key", tags: [] };
+
+  it("v0.1.49 and older: reports the key a host linked only by raw key_id", async () => {
+    const { ctx, saved, result } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key" }] });
+    expect(saved.get("web")!.key_id).toBeUndefined();
+    expect(result.imported).toBe(2);
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
+    // An overwrite keeps the original of a host that lost its key.
+    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["work"]);
+  });
+
+  it("v0.1.50 to v0.42: reports a raw key_id whose key was left out of the export", async () => {
+    const { ctx } = await importOld({ connections: [{ ...web, key_id: "old-machine-key", _key_eid: undefined }] });
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
+  });
+
+  it("v0.1.50 to v0.42: links through _key_eid and ignores the raw key_id next to it", async () => {
+    const { ctx, saved } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key", _key_eid: "k0" }] });
+    expect(saved.get("web")!.key_id).toBe("new-work");
+    expect(ctx.unresolved).toEqual([]);
+  });
+
+  it("v0.42 and older: reports the pre/post-connect snippets a host linked by raw id", async () => {
+    const { ctx, saved } = await importOld({
+      connections: [{ _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "password", tags: [], pre_snippet_id: "old-pre", post_snippet_id: "old-post" }],
+    });
+    expect(saved.get("web")).toMatchObject({ pre_snippet_id: undefined, post_snippet_id: undefined });
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "snippet" }, { item: "web", kind: "snippet" }]);
+  });
+
+  it("drops and reports a jump host identity given only as a raw id", async () => {
+    const { ctx, saved } = await importOld({
+      connections: [
+        { _eid: "c0", name: "bastion", host: "b", port: 22, username: "u", auth_type: "password", tags: [] },
+        { _eid: "c1", name: "inner", host: "i", port: 22, username: "u", auth_type: "password", tags: [],
+          jump_hosts: [{ _connection_eid: "c0", host: "b", port: 22, username: "u", identity_id: "old-machine-identity" }] },
+      ],
+    });
+    expect(saved.get("inner")!.jump_hosts).toEqual([expect.objectContaining({ connection_id: "new-bastion", identity_id: undefined })]);
+    expect(ctx.unresolved).toEqual([{ item: "inner", kind: "identity" }]);
+  });
+
+  it("prefers the _eid ref when a bundle carries both", async () => {
+    const { ctx, saved } = await importOld({
+      identities: [{ _eid: "i0", name: "me", username: "root", tags: [] }],
+      connections: [
+        { _eid: "c0", name: "bastion", host: "b", port: 22, username: "u", auth_type: "password", tags: [] },
+        { _eid: "c1", name: "inner", host: "i", port: 22, username: "u", auth_type: "password", tags: [],
+          jump_hosts: [{ _connection_eid: "c0", host: "b", port: 22, username: "u", _identity_eid: "i0", identity_id: "old-machine-identity" }] },
+      ],
+    });
+    expect(saved.get("inner")!.jump_hosts).toEqual([expect.objectContaining({ identity_id: "new-me" })]);
+    expect(ctx.unresolved).toEqual([]);
   });
 });
 

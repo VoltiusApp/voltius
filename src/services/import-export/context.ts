@@ -168,16 +168,20 @@ export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
 
 // The vault id an export ref points at. A ref that resolves to nothing is
 // recorded against `item`, which is then saved without that link.
+//
+// `rawId` is the source vault's own id that builds before v0.43.0 wrote for a
+// host's key and hook snippets, alone or next to an `_eid`. It can't be mapped
+// to anything here, so without a resolvable `_eid` it counts as a lost link.
 export function linkTo(
   ctx: ImportCtx,
   eidMap: ReadonlyMap<string, string>,
   eid: string | undefined,
   item: string | undefined,
   kind: LinkKind,
+  rawId?: string,
 ): string | undefined {
-  if (!eid) return undefined;
-  const id = eidMap.get(eid);
-  if (id === undefined) ctx.unresolved.push({ item: item ?? "", kind });
+  const id = eid ? eidMap.get(eid) : undefined;
+  if (id === undefined && (eid || rawId)) ctx.unresolved.push({ item: item ?? "", kind });
   return id;
 }
 
@@ -188,8 +192,8 @@ export interface ImportTally {
 
 // `linkTo` for one item: every lost link is reported under `item`.
 export function linker(ctx: ImportCtx, item: string | undefined) {
-  return (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind) =>
-    linkTo(ctx, eidMap, eid, item, kind);
+  return (eidMap: ReadonlyMap<string, string>, eid: string | undefined, kind: LinkKind, rawId?: string) =>
+    linkTo(ctx, eidMap, eid, item, kind, rawId);
 }
 
 // Saves one bundle item: a throw counts as an error, a clean run as imported.
