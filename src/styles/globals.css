@@ -8,11 +8,7 @@
 @import 'tailwindcss';
 
 @theme {
-  /* The static palette follows the active theme: these are aliases of the runtime `--t-*` tokens, so a
-     utility such as `bg-accent` or `text-text-muted` changes with the theme instead of staying on one fixed
-     palette (scrollbars and `::selection` read the `--t-*` tokens directly). The fallback after each token is the colour this palette used to be, so the
-     first paint (before a theme has been applied) looks as it always did. Only the colours the app uses are
-     listed: add an alias here when a utility needs one. */
+  /* Aliases of the runtime --t-* tokens; the hex fallback is the first paint before a theme is applied. */
   --color-surface-0: var(--t-bg-terminal, #0a0a0f);
 
   --color-accent: var(--t-accent, #6366f1);
@@ -549,12 +545,12 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: color-mix(in srgb, var(--t-text-muted) 12%, transparent);
+    background: color-mix(in srgb, var(--t-text-muted, #64748b) 12%, transparent);
     border-radius: 0.5rem;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--t-text-muted) 40%, transparent);
+    background: color-mix(in srgb, var(--t-text-muted, #64748b) 40%, transparent);
     border-radius: 0.5rem;
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -565,7 +561,7 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--t-text-muted) 65%, transparent);
+    background: color-mix(in srgb, var(--t-text-muted, #64748b) 65%, transparent);
   }
 
   .scrollbar-none {
@@ -578,7 +574,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--t-accent) 30%, transparent);
+    background: color-mix(in srgb, var(--t-accent, #6366f1) 30%, transparent);
   }
 
   ::placeholder {
