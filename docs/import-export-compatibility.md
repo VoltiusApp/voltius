@@ -45,7 +45,7 @@ Every other release writes the same files for the fixture vault as the one befor
 
 `compat.spec.ts` snapshots the fields today's exporter writes. If a change moves that snapshot, the format changed:
 
-1. Keep the existing fixtures importing. If older files have to be read differently, translate them in `fromJSON`, right after parsing, so the handlers only see the current shape. The older translations (snippet `content` to steps in the snippets handler, raw ids reported by `linkTo`) predate this rule and stay where they are.
+1. Keep the existing fixtures importing. If older files have to be read differently, translate them in `fromJSON`, right after parsing, so the handlers only see the current shape. The older translations (snippet `content` to steps in the snippets handler, raw ids reported by `linkTo`) predate this rule and stay where they are. If the change alters what an existing field or link means, raise the schema version (below).
 2. Add the new field or object to `fixtures/vault.ts`, or the next fixture can't show it, and update the snapshot.
 3. Once the release that ships the change is out, add its fixture on `dev`:
 
@@ -59,4 +59,11 @@ The generator runs a release's source with today's dependencies. That is safe fo
 
 ## Schema version
 
-Every file still says `version: 1`, and builds since v0.1.40 refuse anything else. That works as long as newer builds read every older file, which the fixtures now check. Whether the version should go up when a change alters the meaning of a field, and what an older build should do with a newer file, is open in #1183.
+`version` is `EXPORT_SCHEMA_VERSION` in `formats.ts`, still 1.
+
+- Raise it when a change alters or removes what an existing field or link means. Adding a field or a collection doesn't raise it: older builds ignore what they don't know.
+- A newer build reads every older version, as checked by the fixtures.
+- An older build imports a file with a higher version. What it knows arrives, and the review screen and the MCP import result warn that the backup comes from a newer Voltius and what that version added may be missing.
+- When an older build would import the new file wrongly rather than incompletely, the exporter also writes `min_reader_version` with the new version. Builds below it refuse the file and ask to update Voltius.
+
+Builds released before this policy refuse anything but `version: 1`. Leave a few releases between shipping it and the first bump, so most installs read the new files.

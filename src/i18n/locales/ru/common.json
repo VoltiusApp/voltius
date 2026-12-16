@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "Хост не передал ключ сеанса. Попросите его поделиться снова.",
       "invalidJson": "Некорректный JSON",
       "notVoltiusExportBundle": "Это не пакет экспорта Voltius (ожидается { version: 1, ... })",
+      "exportBundleTooNew": "Для этой резервной копии нужна более новая версия Voltius. Обновите Voltius, чтобы импортировать её.",
       "malformedExportBundle": "Файл повреждён: \"{{collection}}\" не является списком записей.",
       "exportSecretsUnreadable": "Экспорт остановлен: не удалось прочитать секреты {{names}}. Повторите попытку или исключите эти элементы из экспорта.",
       "invalidEncryptedFile": "Некорректный зашифрованный файл",

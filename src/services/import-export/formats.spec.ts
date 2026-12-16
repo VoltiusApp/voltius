@@ -20,6 +20,26 @@ describe("fromJSON", () => {
   it("keeps the version of Voltius that wrote the file", () => {
     expect(fromJSON(JSON.stringify({ version: 1, app_version: "0.95.0" })).app_version).toBe("0.95.0");
   });
+
+  it("imports a file from a newer schema as the current one and flags it", () => {
+    const bundle = fromJSON(JSON.stringify({ version: 2, futureCollection: [{}], connections: [{ name: "web", future_field: 1 }] }));
+    expect(bundle.version).toBe(1);
+    expect(bundle.newer_schema).toBe(2);
+    expect(bundle.connections).toEqual([{ name: "web", future_field: 1 }]);
+    expect(fromJSON(JSON.stringify({ version: 1 })).newer_schema).toBeUndefined();
+  });
+
+  it("refuses a file only newer readers can read correctly", () => {
+    expect(() => fromJSON(JSON.stringify({ version: 2, min_reader_version: 2 }))).toThrow(/newer version/);
+    expect(fromJSON(JSON.stringify({ version: 2, min_reader_version: 1 })).newer_schema).toBe(2);
+  });
+
+  it("refuses a file without a usable schema version", () => {
+    for (const version of [undefined, 0, 1.5, "1"]) {
+      expect(() => fromJSON(JSON.stringify({ version }))).toThrow(/Not a Voltius export bundle/);
+    }
+    expect(() => fromJSON(JSON.stringify([{ version: 1 }]))).toThrow(/Not a Voltius export bundle/);
+  });
 });
 
 describe("detectFormat", () => {

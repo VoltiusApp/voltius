@@ -117,6 +117,7 @@
       "groupNotImported": "Não importado",
       "viaJump": "via {{hosts}}",
       "teamKeysWarning": "Estas chaves privadas serão compartilhadas com todos os membros de {{team}}.",
+      "newerBackup": "Este backup foi criado por uma versão mais recente do Voltius. O que esta versão não reconhece fica de fora. Atualize o Voltius para importar tudo.",
       "notice": {
         "pattern": "Padrão: aplicado a hosts correspondentes, não importado por conta própria",
         "match": "Bloco de correspondência: não suportado, ignorado",

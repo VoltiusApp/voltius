@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "O host não compartilhou a chave da sessão. Peça para eles compartilharem novamente.",
       "invalidJson": "JSON inválido",
       "notVoltiusExportBundle": "Não é um pacote de exportação Voltius (esperado { version: 1, ... })",
+      "exportBundleTooNew": "Este backup requer uma versão mais recente do Voltius. Atualize o Voltius para importá-lo.",
       "malformedExportBundle": "O arquivo está danificado: \"{{collection}}\" não é uma lista de registros.",
       "exportSecretsUnreadable": "Exportação interrompida: não foi possível ler os segredos de {{names}}. Tente novamente ou deixe esses itens fora da exportação.",
       "invalidEncryptedFile": "Arquivo criptografado inválido",

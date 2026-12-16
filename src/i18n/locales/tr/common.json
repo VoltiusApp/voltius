@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "Ana bilgisayar oturum anahtarını paylaşmadı. Yeniden paylaşmasını isteyin.",
       "invalidJson": "Geçersiz JSON",
       "notVoltiusExportBundle": "Voltius dışa aktarma paketi değil ({ version: 1, ... } bekleniyordu)",
+      "exportBundleTooNew": "Bu yedek için Voltius'un daha yeni bir sürümü gerekiyor. İçe aktarmak için Voltius'u güncelleyin.",
       "malformedExportBundle": "Dosya bozuk: \"{{collection}}\" bir kayıt listesi değil.",
       "exportSecretsUnreadable": "Dışa aktarma durduruldu: {{names}} için gizli bilgiler okunamadı. Tekrar deneyin veya bu öğeleri dışa aktarmanın dışında bırakın.",
       "invalidEncryptedFile": "Geçersiz şifreli dosya",

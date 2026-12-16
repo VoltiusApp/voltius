@@ -38,7 +38,11 @@ type Collection = (typeof COLLECTIONS)[number];
 
 async function importFixture(name: string) {
   const raw = files[`./fixtures/${name}.json`];
-  const bundle = fromJSON(name.endsWith("-encrypted") ? await decryptText(raw, FIXTURE_PASSWORD) : raw);
+  return importText(name.endsWith("-encrypted") ? await decryptText(raw, FIXTURE_PASSWORD) : raw);
+}
+
+async function importText(text: string) {
+  const bundle = fromJSON(text);
   const saved = new Map<string, Rec>();
   const save = async (data: Rec) => { saved.set(data.name!, data); return { ...data, id: `new-${data.name}` }; };
   const stores: ImportStores = {
@@ -144,6 +148,21 @@ for (const name of fixtures) describe(`a backup written by ${name}`, () => {
     expect(byItem(ctx.unresolved)).toEqual(byItem(lost));
     if (!name.endsWith("-hosts")) expect(byItem(lost)).toEqual(byItem(lostLinks(tag)));
   });
+});
+
+it("imports a backup from a newer schema like today's, without what that schema added", async () => {
+  const latest = files[`./fixtures/${releases.at(-1)}.json`];
+  const current = JSON.parse(latest) as Rec;
+  const newer = {
+    ...current, version: 2, futureCollection: [{ name: "future" }],
+    connections: (current.connections as Rec[]).map((c) => ({ ...c, future_field: true })),
+  };
+  const today = await importText(latest);
+  const future = await importText(JSON.stringify(newer));
+  expect(future.bundle.newer_schema).toBe(2);
+  expect(future.result).toEqual(today.result);
+  expect(byItem(future.ctx.unresolved)).toEqual(byItem(today.ctx.unresolved));
+  expect([...future.saved.keys()].sort()).toEqual([...today.saved.keys()].sort());
 });
 
 // A change to this snapshot is a format change: the release that ships it needs a fixture.

@@ -136,8 +136,14 @@ export interface ImportNotice {
   text: string;
 }
 
+export const EXPORT_SCHEMA_VERSION = 1;
+
 export interface ExportBundle {
-  version: 1;
+  version: typeof EXPORT_SCHEMA_VERSION;
+  /** Set only by a change older readers would misread: builds below it refuse the file. */
+  min_reader_version?: number;
+  /** Set on import when the file has a newer schema: what that schema added may be missing. */
+  newer_schema?: number;
   exported_at: string;
   /** The Voltius version that wrote the file; absent in files from before it was recorded. */
   app_version?: string;
@@ -163,7 +169,7 @@ export type ImportOutcome = ExportBundle | LockedImport;
 export const isLocked = (o: ImportOutcome): o is LockedImport => "unlock" in o;
 
 export function importedBundle(parts: Partial<Omit<ExportBundle, "version" | "exported_at">>): ExportBundle {
-  return { version: 1, exported_at: "", folders: [], connections: [], identities: [], keys: [], snippets: [], portForwardingRules: [], ...parts };
+  return { version: EXPORT_SCHEMA_VERSION, exported_at: "", folders: [], connections: [], identities: [], keys: [], snippets: [], portForwardingRules: [], ...parts };
 }
 
 // ─── JSON ─────────────────────────────────────────────────────────────────────
@@ -181,10 +187,14 @@ export function fromJSON(text: string): ExportBundle {
   } catch {
     throw new Error(i18n.t("common.error.invalidJson"));
   }
-  if (typeof parsed !== "object" || parsed === null || (parsed as ExportBundle).version !== 1) {
+  const b = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  const version = b?.version;
+  if (!b || typeof version !== "number" || !Number.isInteger(version) || version < 1) {
     throw new Error(i18n.t("common.error.notVoltiusExportBundle"));
   }
-  const b = parsed as Record<string, unknown>;
+  if (typeof b.min_reader_version === "number" && b.min_reader_version > EXPORT_SCHEMA_VERSION) {
+    throw new Error(i18n.t("common.error.exportBundleTooNew"));
+  }
   // A collection may be missing, but one that is there and is not a list means
   // the file is damaged; reading it as empty would drop its records unnoticed.
   const list = <T,>(key: (typeof BUNDLE_COLLECTIONS)[number]): T[] => {
@@ -196,7 +206,8 @@ export function fromJSON(text: string): ExportBundle {
     return value as T[];
   };
   return {
-    version: 1,
+    version: EXPORT_SCHEMA_VERSION,
+    ...(version > EXPORT_SCHEMA_VERSION ? { newer_schema: version } : {}),
     exported_at: typeof b.exported_at === "string" ? b.exported_at : new Date().toISOString(),
     ...(typeof b.app_version === "string" ? { app_version: b.app_version } : {}),
     folders: list("folders"),
