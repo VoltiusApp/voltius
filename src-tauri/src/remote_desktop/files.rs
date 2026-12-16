@@ -765,7 +765,7 @@ mod tests {
         assert_eq!(refused(&[file, outside.join("secret")]), NOT_COPIED);
         let escape = list.join("..").join("..").join("..").join("outside");
         assert_eq!(refused(&[escape.join("secret")]), NOT_COPIED);
-        assert_eq!(refused(&[cache.clone()]), NOT_COPIED);
+        assert_eq!(refused(std::slice::from_ref(&cache)), NOT_COPIED);
         assert_ne!(refused(&[list.join("gone.txt")]), NOT_COPIED);
         assert!(drag(&[]).is_err());
 
