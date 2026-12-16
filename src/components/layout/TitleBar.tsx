@@ -19,7 +19,7 @@ import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { SyncDropdown } from "@/components/layout/SyncDropdown";
 import { usePluginInstaller } from "@/components/settings/usePluginInstaller";
 import { NewSessionPopover } from "@/components/layout/NewSessionPopover";
-import { clearTitlebarDropTarget, useDragStore } from "@/stores/dragStore";
+import { clearTitlebarDropTarget, useDragStore, type DropTarget } from "@/stores/dragStore";
 import { useMcpOwnershipStore } from "@/stores/mcpOwnershipStore";
 import { McpMark, mcpOwnerTitle } from "@/components/shared/McpMark";
 import { findLeaf, firstLeaf, getPaneSessionIds, windowSplitTabs, useLayoutStore } from "@/stores/layoutStore";
@@ -218,17 +218,7 @@ export default function TitleBar() {
     if (drag.dragType !== "pane" && drag.dragType !== "tab") return;
     if (drag.fromStackList) return;
     tabStrip.autoScrollNear(e.clientX);
-    const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-titlebar-key]");
-    if (!tab || !e.currentTarget.contains(tab)) {
-      useDragStore.getState().setDropTarget({ type: "titlebar", targetKey: null, placement: "after" });
-      return;
-    }
-    const rect = tab.getBoundingClientRect();
-    useDragStore.getState().setDropTarget({
-      type: "titlebar",
-      targetKey: tab.dataset.titlebarKey ?? null,
-      placement: e.clientX < rect.left + rect.width / 2 ? "before" : "after",
-    });
+    if (tabStrip.ref.current) drag.setDropTarget(titlebarDropSlot(tabStrip.ref.current, e.target as HTMLElement, e.clientX));
   };
 
   const renderMcpBar = (key: string, sessionIds: string[]) => {
@@ -348,6 +338,7 @@ export default function TitleBar() {
         >
         <div
           ref={tabStrip.ref}
+          data-testid="titlebar-tab-strip"
           className="flex items-center gap-1.5 h-full min-w-0 overflow-x-auto scrollbar-none"
           style={fadeMask(tabStrip.overflow)}
         >
@@ -642,6 +633,19 @@ function NewTabButton() {
       <NewSessionPopover open={open} anchorRef={buttonRef} onClose={() => setOpen(false)} />
     </>
   );
+}
+
+function titlebarDropSlot(strip: HTMLElement, target: HTMLElement, x: number): DropTarget {
+  const hovered = target.closest<HTMLElement>("[data-titlebar-key]");
+  const tab = hovered && strip.contains(hovered) ? hovered : null;
+  // Off a tab (gaps, the cue itself), pick the slot by position: the cue shifts tabs, so a fallback to the end would oscillate.
+  const candidates = tab ? [tab] : [...strip.querySelectorAll<HTMLElement>("[data-titlebar-key]")];
+  const next = candidates.find((el) => {
+    const rect = el.getBoundingClientRect();
+    return x < rect.left + rect.width / 2;
+  });
+  if (next) return { type: "titlebar", targetKey: next.dataset.titlebarKey ?? null, placement: "before" };
+  return { type: "titlebar", targetKey: tab?.dataset.titlebarKey ?? null, placement: "after" };
 }
 
 function DetachedPanePreview({ session }: { session: ReturnType<typeof useSessionStore.getState>["sessions"][number] }) {
