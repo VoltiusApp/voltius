@@ -9,6 +9,7 @@ import {
 import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
+import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -86,6 +87,7 @@ export function activateTerminal(entry: CachedTerminal): void {
 function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement, clipOptions?: TerminalClipboardOptions): () => void {
   const { terminal } = entry;
   installTerminalMouseScale(terminal);
+  const disposeImeGuard = attachTerminalImeGuard(terminal, container);
   const clip = attachTerminalClipboard(terminal, container, clipOptions);
   entry.clip = clip;
 
@@ -101,6 +103,7 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   resizeObserver.observe(container);
 
   return () => {
+    disposeImeGuard();
     clip.dispose();
     if (entry.clip === clip) entry.clip = null;
     view.removeEventListener("resize", handleWindowResize);
