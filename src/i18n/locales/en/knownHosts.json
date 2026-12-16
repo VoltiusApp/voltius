@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "No known hosts match your search",
-      "emptyState": "No known hosts yet — they appear when you connect to a server",
+      "emptyTitle": "No known hosts yet",
+      "emptyBody": "They appear when you connect to a server.",
       "confirmDelete": {
         "title_one": "Delete known host?",
         "title_other": "Delete {{count}} known hosts?",

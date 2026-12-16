@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/components/shared/EmptyState";
 import i18n from "@/i18n";
 import type { AuditLog } from "@/services/auditService";
 import { AuditEventRow } from "./AuditEventRow";
@@ -40,9 +41,7 @@ export function AuditTimeline({ logs }: Props) {
 
   if (groups.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-(--t-text-dim) py-12">
-        {t("logs.emptyState")}
-      </div>
+      <EmptyState icon="lucide:scroll-text" title={t("logs.emptyState")} />
     );
   }
 

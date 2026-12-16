@@ -51,6 +51,10 @@
         "message_other": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
         "folderCascade_one": "選択したフォルダー内の {{count}} 件の項目も削除されます。",
         "folderCascade_other": "選択したフォルダー内の {{count}} 件の項目も削除されます。"
+      },
+      "emptyState": {
+        "title": "キーチェーンは空です",
+        "body": "SSH 鍵と ID を一度保存すれば、複数のホストで再利用できます。"
       }
     },
     "cards": {

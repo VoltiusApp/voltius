@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { createHostShortcut } from "@/services/hostLinks";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -33,7 +32,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -100,7 +99,6 @@ function HostCardBody({
   const credential = useCredentialPlan(connection);
   const connectAs = useConnectAsMenuItem(connection, credential, () => onConnect(connection));
   const shownUsername = effectiveUsername(connection, credential.plan);
-  const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
   const viewOnly = usePreviewLevel("connection", connection.id) === "view";
   const cannotEditReason = useLackReason("edit");
   const connectReason = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : null);
@@ -181,7 +179,7 @@ function HostCardBody({
     <span className="flex items-center" title={presenceTitle}>
       <MiniAvatar name={presence.primary.avatar} size={18} />
       {presence.overflow > 0 && (
-        <span className="ml-1 text-[10px] font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
+        <span className="ml-1 text-2xs font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
           +{presence.overflow}
         </span>
       )}
@@ -258,32 +256,28 @@ function HostCardBody({
     }),
   ];
 
-  const contentColRef = useRef<HTMLDivElement>(null);
-  const terminalBtnRef = useRef<HTMLButtonElement>(null);
-  const [tagMaxWidth, setTagMaxWidth] = useState<number | undefined>(undefined);
-
-  useLayoutEffect(() => {
-    if (isList) return;
-    const btn = terminalBtnRef.current;
-    const col = contentColRef.current;
-    if (!btn || !col) return;
-
-    const measure = () => {
-      const colRect = col.getBoundingClientRect();
-      const btnRect = btn.getBoundingClientRect();
-      const width = btnRect.left - colRect.left;
-      if (width > 0) setTagMaxWidth(width);
-    };
-
-    measure();
-    const obs = new ResizeObserver(measure);
-    obs.observe(btn);
-    obs.observe(col);
-    return () => obs.disconnect();
-  }, [isList]);
-
   const pingTone = pingStatusTone(pingStatus);
   const pingMotion = pingStatusMotion(pingStatus, isActive);
+
+  const endpoint = isSerial
+    ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
+    : isDb ? databaseSubtitle(connection)
+    : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}`;
+
+  const connectButton = (
+    <button
+      type="button"
+      disabled={connectDisabled}
+      onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      aria-label={connectTitle.title}
+      className="flex items-center justify-center p-1.5 rounded-lg transition-colors text-(--t-accent) enabled:hover:bg-(--t-accent)/15 enabled:focus-visible:bg-(--t-accent)/15 disabled:opacity-40 disabled:cursor-not-allowed"
+      {...connectTitle}
+    >
+      <Icon icon={openIcon(connection)} width={18} />
+      {viewOnly && <span className="ml-1.5 text-2xs font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
+    </button>
+  );
 
   const syncIcon = !isSynced && (
     <span title={t("common.objectSync.notSynced")} className="text-(--t-text-dim) flex items-center">
@@ -321,11 +315,7 @@ function HostCardBody({
             {rename.editor ?? displayName}
           </p>
           <p className="text-xs truncate flex-1 text-(--t-text-secondary)">
-            {isSerial
-              ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
-              : isDb ? databaseSubtitle(connection)
-              : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
-            }
+            {endpoint}{showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}
           </p>
           {anyManaged && <span className="w-24 shrink-0 flex"><ManagedBadge id={connection.id} /></span>}
           {connection.tags.length > 0 && (
@@ -338,121 +328,63 @@ function HostCardBody({
             {editButton(true)}
             {canEdit && <CardActionButton icon="lucide:trash-2" title={t("common.action.delete")} onClick={() => onDelete(connection.id)} danger />}
             {canConnect && hasShell && <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />}
-            <button
-              disabled={connectDisabled}
-              onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
-              className="flex items-center justify-center p-1.5 rounded-lg transition-colors text-(--t-accent) disabled:opacity-40 disabled:cursor-not-allowed"
-              onMouseEnter={(e) => (e.currentTarget.style.background = "color-mix(in srgb, var(--t-accent) 16%, transparent)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-              {...connectTitle}
-            >
-              <Icon icon={openIcon(connection)} width={18} />
-            </button>
+            {connectButton}
             <CardMenuButton />
           </div>
         </>
       ) : (
-        <>
-          <div className="flex-1 min-w-0 self-start flex flex-col gap-1">
-            <div className="flex items-start gap-2 min-w-0">
-              <ConnectionAvatar connection={connection} size={30} />
-              <div ref={contentColRef} className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <p className="text-sm font-bold truncate text-(--t-text-bright)">
-                    {rename.editor ?? displayName}
-                  </p>
-                  <HostPill>{protocol}</HostPill>
-                  <EnvironmentPill environment={connection.database?.environment} />
-                  <ManagedBadge id={connection.id} />
-                  {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinTooltip} onClick={handlePinClick} />}
-                  <PreviewHint type="connection" id={connection.id} layout="grid" />
-                  {(showPingDot || syncIcon || presenceAvatar) && (
-                    <div className="flex items-center gap-1.5 ml-auto shrink-0 mr-1">
-                      {presenceAvatar}
-                      {showPingDot && (
-                        <>
-                          {knockIcon}
-                          {pingStatus === "up" && pingLatency !== undefined && (
-                            <span className="text-xs font-medium" style={{ color: STATUS_TONE_COLOR[pingTone] }}>
-                              {pingLatency} ms
-                            </span>
-                          )}
-                          <span className="flex items-center justify-center w-6 h-6 -my-1.5 shrink-0">
-                            <StatusDot tone={pingTone} motion={pingMotion} hollow={knockClosed} />
+        <div className="flex-1 min-w-0 self-start flex flex-col gap-2">
+          <div className="flex items-start gap-3 min-w-0">
+            <ConnectionAvatar connection={connection} size={36} />
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="text-sm font-semibold truncate text-(--t-text-bright)">
+                  {rename.editor ?? displayName}
+                </p>
+                <HostPill>{protocol}</HostPill>
+                <EnvironmentPill environment={connection.database?.environment} />
+                <ManagedBadge id={connection.id} />
+                {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinTooltip} onClick={handlePinClick} />}
+                <PreviewHint type="connection" id={connection.id} layout="grid" />
+                {(showPingDot || syncIcon || presenceAvatar) && (
+                  <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                    {presenceAvatar}
+                    {showPingDot && (
+                      <>
+                        {knockIcon}
+                        {pingStatus === "up" && pingLatency !== undefined && (
+                          <span className="text-xs font-medium" style={{ color: STATUS_TONE_COLOR[pingTone] }}>
+                            {pingLatency} ms
                           </span>
-                        </>
-                      )}
-                      {syncIcon}
-                    </div>
-                  )}
-                </div>
-                <div className="self-start w-full min-h-[26px]" style={{ maxWidth: tagMaxWidth }}>
-                  {connection.tags.length > 0 && (
-                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" maxWidth={tagMaxWidth} />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-end">
-              <div className="flex items-center gap-1 flex-1 -mb-1.5">
-                {editButton(false)}
-                {canConnect && hasShell && (
-                  <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} reveal={false} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />
-                )}
-                <CardMenuButton />
-              </div>
-
-              {/* Terminal connect button — bleeds into card's bottom-right corner */}
-              <button
-                ref={terminalBtnRef}
-                disabled={connectDisabled}
-                onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
-                className="terminal-connect-btn disabled:opacity-40 disabled:cursor-not-allowed -mt-5 -mr-[calc(0.75rem+2px)] -mb-[calc(0.75rem+2px)] pr-[calc(0.75rem+2px)] pb-3.5 pt-2.5 pl-3 rounded-tl-xl rounded-br-2xl bg-(--t-bg-terminal) text-(--t-terminal-foreground) hover:brightness-150 transition-all text-xs flex flex-col min-w-0 overflow-hidden max-w-[75%]"
-                style={{ fontFamily: "var(--t-terminal-font-family)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.07), inset 1px 0 0 rgba(255,255,255,0.07)" }}
-                {...connectTitle}
-              >
-                <div className="flex items-center gap-1 mb-1.5 shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-[#ff5f56]" />
-                  <span className="w-2 h-2 rounded-full bg-[#ffbd2e]" />
-                  <span className="w-2 h-2 rounded-full bg-[#27c93f]" />
-                  {viewOnly && <span className="ml-1 text-[10px] leading-2 font-sans font-semibold">{t("members.viewAs.level.view")}</span>}
-                </div>
-                <div className="flex items-center min-w-0 w-full">
-                  {fileOnly ? (
-                    <>
-                      <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
-                      <span className="shrink-0"> · {t("hosts.card.filesSuffix")}</span>
-                    </>
-                  ) : isWeb || isDesktop ? (
-                    <>
-                      <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
-                      <span className="shrink-0"> · {protocol}</span>
-                    </>
-                  ) : isSerial ? (
-                    <>
-                      <span className="truncate" style={{ color: "var(--t-terminal-yellow)" }}>{connection.serial_port ?? "serial"}</span>
-                      <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="truncate">
-                        {preview.user && (
-                          <>
-                            <span style={{ color: "var(--t-terminal-green)" }}>{preview.user}</span>
-                            <span>@</span>
-                          </>
                         )}
-                        <span style={{ color: "var(--t-terminal-cyan)" }}>{preview.target}</span>
-                      </span>
-                      <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
-                    </>
-                  )}
-                </div>
-              </button>
+                        <span className="flex items-center justify-center w-6 h-6 -my-1.5 shrink-0">
+                          <StatusDot tone={pingTone} motion={pingMotion} hollow={knockClosed} />
+                        </span>
+                      </>
+                    )}
+                    {syncIcon}
+                  </div>
+                )}
+              </div>
+              <p className="text-xs truncate text-(--t-text-secondary)">{endpoint}</p>
             </div>
           </div>
-        </>
+
+          {connection.tags.length > 0 && (
+            <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" />
+          )}
+
+          <div className="flex items-center gap-1 -mb-1.5">
+            <div className="flex items-center gap-1 flex-1">
+              {editButton(false)}
+              {canConnect && hasShell && (
+                <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} reveal={false} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />
+              )}
+              <CardMenuButton />
+            </div>
+            {connectButton}
+          </div>
+        </div>
       )}
     </BaseCard>
   );

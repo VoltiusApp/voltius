@@ -51,6 +51,10 @@
         "message_other": "{{count}} öğeyi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
         "folderCascade_one": "Seçili klasörlerdeki {{count}} öğe de silinecek.",
         "folderCascade_other": "Seçili klasörlerdeki {{count}} öğe de silinecek."
+      },
+      "emptyState": {
+        "title": "Anahtar zinciriniz boş",
+        "body": "SSH anahtarlarını ve kimlikleri bir kez kaydedin, sonra birden çok ana bilgisayarda yeniden kullanın."
       }
     },
     "cards": {

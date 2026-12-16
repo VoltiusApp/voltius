@@ -803,7 +803,7 @@ export function SnippetsPage() {
         selectionAreaRef={selectionAreaRef}
         onMouseDown={handleSelectionAreaMouseDown}
         dragBox={dragBox}
-        className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+        className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
         onClick={() => {
           if (folderEp.panelOpen) { folderEp.closeEdit(); return; }
           if (!ep.panelOpen) return;
@@ -815,7 +815,7 @@ export function SnippetsPage() {
           openBgMenu(e);
         }}
       >
-        <div ref={itemAreaRef} data-drag-surface="true">
+        <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col">
           {loading ? (
             <SkeletonList />
           ) : !hasSearch && filtered.length === 0 && scopedFolders.length === 0 ? (

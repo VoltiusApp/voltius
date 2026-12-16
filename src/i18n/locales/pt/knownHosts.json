@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "Nenhum host conhecido corresponde à sua pesquisa",
-      "emptyState": "Nenhum host conhecido ainda — eles aparecem quando você se conecta a um servidor",
+      "emptyTitle": "Ainda não há anfitriões conhecidos",
+      "emptyBody": "Aparecem quando se liga a um servidor.",
       "confirmDelete": {
         "title_one": "Excluir host conhecido?",
         "title_other": "Excluir {{count}} hosts conhecidos?",
