@@ -20,8 +20,6 @@ use tokio::sync::mpsc;
 
 type Io = BufReader<Box<dyn AsyncStream>>;
 
-const NO_FILES: &str = "VNC has no file transfer";
-
 pub struct Vnc {
     io: Io,
 }
@@ -95,7 +93,7 @@ impl Protocol for Vnc {
                         Command::FetchFiles { transfer_id, .. }
                         | Command::OfferFiles { transfer_id, .. },
                     ) => {
-                        let error = Some(NO_FILES.to_owned());
+                        let error = Some(crate::TransferError::NoFileCopy);
                         screen.event(crate::transfer_ended(transfer_id, error));
                     }
                     Some(Command::CancelTransfer { .. }) => {}

@@ -10,8 +10,8 @@ use tauri::WebviewWindow;
 use tauri::{AppHandle, State};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
-use voltius_desktop::rdp::{selected, GONE, SESSION_ENDED};
-use voltius_desktop::{Command, RemoteFile};
+use voltius_desktop::rdp::selected;
+use voltius_desktop::{Command, RemoteFile, TransferError};
 
 use super::DesktopSessions;
 use crate::error::{AppError, ErrorCode};
@@ -19,7 +19,6 @@ use crate::scratch::{app_scratch_dir, safe_file_name};
 use crate::sftp::SftpManager;
 
 pub const CACHE_AREA: &str = "desktop-files";
-const NOT_FETCHED: &str = "This folder is no longer available to share";
 
 #[derive(Clone)]
 pub(super) struct Cache {
@@ -63,7 +62,7 @@ impl Cache {
     }
 }
 
-type Ended = Result<Vec<(u32, PathBuf)>, String>;
+type Ended = Result<Vec<(u32, PathBuf)>, TransferError>;
 
 #[derive(Default)]
 struct Held {
@@ -141,7 +140,7 @@ impl Fetches {
             .collect();
         for id in ids {
             if let Some((_, sender)) = held.waiters.remove(&id) {
-                let _ = sender.send(Err(SESSION_ENDED.to_owned()));
+                let _ = sender.send(Err(TransferError::SessionEnded));
             }
         }
     }
@@ -219,7 +218,7 @@ pub(super) async fn settle(
                 return match result {
                     Ok(Ok(paths)) => Ok(paths),
                     Ok(Err(error)) => Err(AppError::from(error)),
-                    Err(_) => Err(AppError::from(SESSION_ENDED)),
+                    Err(_) => Err(AppError::from(TransferError::SessionEnded)),
                 };
             }
             () = token.cancelled(), if !cancelled => {
@@ -249,7 +248,7 @@ pub async fn desktop_files_fetch(
     let list = sessions
         .fetches
         .list(&session_id, list_id)
-        .ok_or_else(|| AppError::from(GONE))?;
+        .ok_or(TransferError::Gone)?;
     let picked = selected(&list, &indices)?;
     let needed = picked.iter().filter_map(|file| file.size).sum();
     needed_space_check(&dest, needed)?;
@@ -275,7 +274,10 @@ pub async fn desktop_files_offer(
 ) -> Result<(), AppError> {
     let offer = Command::OfferFiles {
         transfer_id: transfer_id.clone(),
-        paths: existing_paths(paths, "These files are no longer available to send")?,
+        paths: existing_paths(paths, || {
+            let message = "These files are no longer available to send";
+            AppError::coded(ErrorCode::DesktopFilesUnavailable, message)
+        })?,
         paste_at: paste_at.map(|[x, y]| (x, y)),
     };
     run_transfer(&sessions, &sftp, &session_id, &transfer_id, offer).await?;
@@ -293,11 +295,11 @@ pub async fn desktop_files_zip(
     let list = sessions
         .fetches
         .list(&session_id, list_id)
-        .ok_or_else(|| AppError::from(GONE))?;
+        .ok_or(TransferError::Gone)?;
     let written = sessions
         .fetches
         .fetched(&session_id, list_id, index)
-        .ok_or_else(|| AppError::from(NOT_FETCHED))?;
+        .ok_or_else(not_fetched)?;
     let folder = fetched_folder(&list, index, &written, &app_scratch_dir(&app)?)?;
     let zipped = tauri::async_runtime::spawn_blocking(move || zip_folder(&folder))
         .await
@@ -311,19 +313,26 @@ fn fetched_folder(
     written: &Path,
     cache: &Path,
 ) -> Result<PathBuf, AppError> {
-    let gone = || AppError::from(NOT_FETCHED);
     let entry = list
         .iter()
         .find(|file| file.index == index)
-        .ok_or_else(gone)?;
+        .ok_or_else(not_fetched)?;
     let levels = entry.path.split('/').count();
-    let folder = written.ancestors().nth(levels - 1).ok_or_else(gone)?;
-    let folder = dunce::canonicalize(folder).map_err(|_| gone())?;
-    let cache = dunce::canonicalize(cache).map_err(|_| gone())?;
+    let folder = written
+        .ancestors()
+        .nth(levels - 1)
+        .ok_or_else(not_fetched)?;
+    let folder = dunce::canonicalize(folder).map_err(|_| not_fetched())?;
+    let cache = dunce::canonicalize(cache).map_err(|_| not_fetched())?;
     if folder == cache || !folder.starts_with(&cache) || !folder.is_dir() {
-        return Err(gone());
+        return Err(not_fetched());
     }
     Ok(folder)
+}
+
+fn not_fetched() -> AppError {
+    let message = "This folder is no longer available to share";
+    AppError::coded(ErrorCode::DesktopNotFetched, message)
 }
 
 struct Entry {
@@ -399,9 +408,12 @@ fn write_zip(file: File, entries: &[Entry]) -> zip::result::ZipResult<()> {
 }
 
 fn zip_folder(folder: &Path) -> Result<PathBuf, AppError> {
-    let failed = |e: io::Error| AppError::from(format!("Could not zip the folder: {e}"));
+    let failed = |e: io::Error| {
+        let message = format!("Could not zip the folder: {e}");
+        AppError::coded(ErrorCode::DesktopZipFailed, message).with_param("error", e)
+    };
     let (Some(parent), Some(stem)) = (folder.parent(), folder.file_name()) else {
-        return Err(AppError::from(NOT_FETCHED));
+        return Err(not_fetched());
     };
     let mut entries = Vec::new();
     walk(parent, folder, &mut entries).map_err(failed)?;
@@ -434,21 +446,26 @@ async fn run_transfer(
     result
 }
 
-fn existing_paths(paths: Vec<String>, unavailable: &str) -> Result<Vec<PathBuf>, AppError> {
+fn existing_paths(
+    paths: Vec<String>,
+    unavailable: impl FnOnce() -> AppError,
+) -> Result<Vec<PathBuf>, AppError> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     if paths.is_empty()
         || paths
             .iter()
             .any(|path| !path.is_absolute() || !path.exists())
     {
-        return Err(AppError::from(unavailable));
+        return Err(unavailable());
     }
     Ok(paths)
 }
 
 #[cfg(desktop)]
 fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
-    existing_paths(paths, "These files are no longer available to drag")
+    existing_paths(paths, || {
+        AppError::from("These files are no longer available to drag")
+    })
 }
 
 #[cfg(desktop)]
@@ -635,13 +652,13 @@ mod tests {
         let mut failed = fetches.wait("s", "b");
         let mut other = fetches.wait("other", "c");
         fetches.ended("a", Ok(vec![(2, at("/o/a"))]));
-        fetches.ended("b", Err("boom".into()));
+        fetches.ended("b", Err(TransferError::Refused));
         assert_eq!(done.try_recv().unwrap(), Ok(vec![(2, at("/o/a"))]));
-        assert_eq!(failed.try_recv().unwrap(), Err("boom".into()));
+        assert_eq!(failed.try_recv().unwrap(), Err(TransferError::Refused));
         fetches.end_session("s");
         assert!(other.try_recv().is_err());
         fetches.end_session("other");
-        assert_eq!(other.try_recv().unwrap(), Err(SESSION_ENDED.into()));
+        assert_eq!(other.try_recv().unwrap(), Err(TransferError::SessionEnded));
     }
 
     fn remote(index: u32, path: &str, is_dir: bool) -> RemoteFile {

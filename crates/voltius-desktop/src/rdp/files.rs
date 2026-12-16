@@ -1,4 +1,4 @@
-use crate::{DesktopError, RemoteFile};
+use crate::{RemoteFile, TransferError};
 use ironrdp_cliprdr::is_windows_device_name;
 use ironrdp_cliprdr::pdu::{
     ClipboardFileAttributes, FileContentsFlags, FileContentsRequest, FileContentsResponse,
@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHUNK: u32 = 256 << 10;
@@ -16,7 +16,8 @@ const IN_FLIGHT: usize = 4;
 const MOST_SERVED: u64 = 16 << 20;
 const MAX_WIRE_NAME: usize = 259;
 const FILETIME_TO_UNIX_SECS: u64 = 11_644_473_600;
-pub const GONE: &str = "These files are no longer on the remote clipboard";
+// NAME_MAX is 255 bytes; the temp name adds ".", ".part" and the stem may get " (n)".
+const MOST_NAME_BYTES: usize = 249;
 const UNASKED: &str = "The remote desktop answered a request Voltius did not send";
 const WRONG_AMOUNT: &str = "The remote desktop sent the wrong amount of file data";
 static STREAM_IDS: AtomicU32 = AtomicU32::new(1);
@@ -42,7 +43,48 @@ pub(crate) fn safe_relative(remote: &str) -> Option<PathBuf> {
 }
 
 fn windows_safe(name: &str) -> String {
-    name.replace(['<', '>', ':', '"', '|', '?', '*', '\\'], "_")
+    let refused = |c: char| {
+        c.is_control()
+            || ['<', '>', ':', '"', '|', '?', '*', '\\', '/'].contains(&c)
+            || ('\u{202a}'..='\u{202e}').contains(&c)
+            || ('\u{2066}'..='\u{2069}').contains(&c)
+    };
+    name.chars()
+        .map(|c| if refused(c) { '_' } else { c })
+        .collect()
+}
+
+fn windows_name(name: &str) -> String {
+    let safe = windows_safe(name.trim_end_matches(['.', ' ']));
+    let (stem, rest) = safe.split_at(safe.find('.').unwrap_or(safe.len()));
+    if safe.is_empty() {
+        "_".to_owned()
+    } else if is_windows_device_name(stem.trim_end()) {
+        format!("{stem}_{rest}")
+    } else {
+        safe
+    }
+}
+
+fn name_parts(name: &str) -> (&str, &str) {
+    match name.rfind('.') {
+        Some(at) if at > 0 && name.len() - at <= MOST_NAME_BYTES / 2 => name.split_at(at),
+        _ => (name, ""),
+    }
+}
+
+fn numbered_name(name: &str, n: u32) -> String {
+    let (stem, ext) = name_parts(name);
+    let tag = match n {
+        1 => String::new(),
+        _ => format!(" ({n})"),
+    };
+    let room = MOST_NAME_BYTES.saturating_sub(tag.len() + ext.len());
+    let cut = (0..=room.min(stem.len()))
+        .rev()
+        .find(|at| stem.is_char_boundary(*at))
+        .unwrap_or(0);
+    format!("{}{tag}{ext}", &stem[..cut])
 }
 
 pub(crate) fn remote_files(list: &[FileDescriptor]) -> Vec<RemoteFile> {
@@ -74,14 +116,18 @@ pub(crate) fn remote_files(list: &[FileDescriptor]) -> Vec<RemoteFile> {
 
 pub(crate) struct Offer {
     files: Vec<(FileDescriptor, PathBuf)>,
-    skipped: usize,
+    skipped: Vec<String>,
+    taken: HashSet<String>,
+    stopped: AtomicBool,
 }
 
 impl Offer {
     pub(crate) fn build(paths: &[PathBuf]) -> io::Result<Offer> {
         let mut offer = Offer {
             files: Vec::new(),
-            skipped: 0,
+            skipped: Vec::new(),
+            taken: HashSet::new(),
+            stopped: AtomicBool::new(false),
         };
         for path in paths {
             let Some(name) = path.file_name() else {
@@ -96,14 +142,10 @@ impl Offer {
     }
 
     fn add(&mut self, path: &Path, parent: Option<&str>, name: &str) -> io::Result<()> {
-        let name = windows_safe(name);
-        let wire = match parent {
-            Some(parent) => format!("{parent}\\{name}"),
-            None => name.clone(),
-        };
+        let (name, wire) = self.wire_name(parent, &windows_name(name));
         // IronRDP drops longer names from the list it sends, which would shift every later index.
         if wire.encode_utf16().count() > MAX_WIRE_NAME {
-            self.skipped += 1;
+            self.skipped.push(path.to_string_lossy().into_owned());
             return Ok(());
         }
         let meta = fs::metadata(path)?;
@@ -130,11 +172,28 @@ impl Offer {
                 continue;
             }
             let name = child.file_name().to_string_lossy().into_owned();
-            if self.add(&child.path(), Some(&wire), &name).is_err() {
-                self.skipped += 1;
+            let child = child.path();
+            if self.add(&child, Some(&wire), &name).is_err() {
+                self.skipped.push(child.to_string_lossy().into_owned());
             }
         }
         Ok(())
+    }
+
+    // Windows names are case-insensitive, so "A.txt" and "a.txt" would land on one file.
+    fn wire_name(&mut self, parent: Option<&str>, name: &str) -> (String, String) {
+        let mut n = 1;
+        loop {
+            let name = numbered_name(name, n);
+            let wire = match parent {
+                Some(parent) => format!("{parent}\\{name}"),
+                None => name.clone(),
+            };
+            if self.taken.insert(wire.to_lowercase()) {
+                return (name, wire);
+            }
+            n += 1;
+        }
     }
 
     pub(crate) fn descriptors(&self) -> Vec<FileDescriptor> {
@@ -145,8 +204,12 @@ impl Offer {
         self.files.len()
     }
 
-    pub(crate) fn skipped(&self) -> usize {
-        self.skipped
+    pub(crate) fn skipped(&self) -> &[String] {
+        &self.skipped
+    }
+
+    pub(crate) fn stop(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn size(&self, index: u32) -> Option<u64> {
@@ -162,6 +225,9 @@ impl Offer {
     }
 
     pub(crate) fn read(&self, index: u32, offset: u64, len: u32) -> io::Result<Vec<u8>> {
+        if self.stopped.load(Ordering::Relaxed) {
+            return Err(io::Error::from(io::ErrorKind::Interrupted));
+        }
         let Some(len) = self.span(index, offset, len) else {
             return Err(invalid("outside the offered files"));
         };
@@ -257,7 +323,7 @@ impl Fetch {
         list: &[RemoteFile],
         indices: &[u32],
         dest: &Path,
-    ) -> Result<Self, DesktopError> {
+    ) -> Result<Self, TransferError> {
         let mut fetch = Self {
             transfer_id,
             parts: Vec::new(),
@@ -313,7 +379,7 @@ impl Fetch {
         Ok(fetch)
     }
 
-    fn make_dirs(&mut self, base: &Path) -> Result<(), DesktopError> {
+    fn make_dirs(&mut self, base: &Path) -> Result<(), TransferError> {
         let missing: Vec<PathBuf> = base
             .ancestors()
             .take_while(|dir| !dir.exists())
@@ -405,21 +471,21 @@ impl Fetch {
     pub(crate) fn on_response(
         &mut self,
         response: &FileContentsResponse<'_>,
-    ) -> Result<Step, DesktopError> {
+    ) -> Result<Step, TransferError> {
         let (at, ask) = self
             .asked
             .remove(&response.stream_id())
-            .ok_or_else(|| transfer(UNASKED))?;
+            .ok_or(TransferError::Protocol(UNASKED))?;
         let part = &mut self.parts[at];
         if response.is_error() {
-            let name = file_name(&part.path);
-            return Err(transfer(format!(
-                "The remote desktop could not read {name}"
-            )));
+            let name = file_name(&part.path).into_owned();
+            return Err(TransferError::RemoteUnreadable(name));
         }
         match ask {
             Ask::Size => {
-                let size = response.data_as_size().map_err(transfer)?;
+                let size = response
+                    .data_as_size()
+                    .map_err(|_| TransferError::Protocol(WRONG_AMOUNT))?;
                 part.size = Some(size);
                 self.total = self.total.saturating_add(size);
             }
@@ -428,7 +494,7 @@ impl Fetch {
                 let got = u32::try_from(data.len())
                     .ok()
                     .filter(|got| (1..=len).contains(got))
-                    .ok_or_else(|| transfer(WRONG_AMOUNT))?;
+                    .ok_or(TransferError::Protocol(WRONG_AMOUNT))?;
                 part.write(position, data).map_err(saving)?;
                 self.transferred += u64::from(got);
                 if got < len {
@@ -483,7 +549,7 @@ impl<'a> Dirs<'a, '_> {
         &mut self,
         remote: &'a str,
         made_dirs: &mut Vec<PathBuf>,
-    ) -> Result<PathBuf, DesktopError> {
+    ) -> Result<PathBuf, TransferError> {
         if remote.is_empty() {
             return Ok(self.dest.to_path_buf());
         }
@@ -507,11 +573,11 @@ fn split(remote: &str) -> (&str, &str) {
 pub fn selected<'a>(
     list: &'a [RemoteFile],
     indices: &[u32],
-) -> Result<Vec<&'a RemoteFile>, DesktopError> {
+) -> Result<Vec<&'a RemoteFile>, TransferError> {
     let mut picked = Vec::new();
     for index in indices {
         let file = list.iter().find(|file| file.index == *index);
-        picked.push(file.ok_or_else(|| transfer(GONE))?);
+        picked.push(file.ok_or(TransferError::Gone)?);
     }
     let wanted = |file: &&RemoteFile| picked.iter().any(|pick| covers(pick, file));
     Ok(list.iter().filter(wanted).collect())
@@ -560,14 +626,7 @@ fn claim<T>(
 }
 
 fn numbered(dir: &Path, name: &str, n: u32) -> PathBuf {
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
-        _ => (name, String::new()),
-    };
-    match n {
-        1 => dir.join(name),
-        _ => dir.join(format!("{stem} ({n}){ext}")),
-    }
+    dir.join(numbered_name(name, n))
 }
 
 fn renumbered(path: &Path) -> PathBuf {
@@ -596,12 +655,8 @@ fn file_name(path: &Path) -> std::borrow::Cow<'_, str> {
     path.file_name().unwrap_or_default().to_string_lossy()
 }
 
-fn transfer(reason: impl std::fmt::Display) -> DesktopError {
-    DesktopError::Transfer(reason.to_string())
-}
-
-fn saving(e: io::Error) -> DesktopError {
-    transfer(format!("Could not save the copied files: {e}"))
+fn saving(e: io::Error) -> TransferError {
+    TransferError::Save(e.to_string())
 }
 
 #[cfg(test)]
@@ -1045,7 +1100,7 @@ mod tests {
         std::os::unix::fs::symlink(&secret, top.join("linked")).unwrap();
         std::os::unix::fs::symlink(root.path().join("gone"), top.join("dangling")).unwrap();
         let offer = Offer::build(&[top]).unwrap();
-        assert_eq!((offer.count(), offer.skipped()), (2, 0));
+        assert_eq!((offer.count(), offer.skipped().len()), (2, 0));
         let missing = root.path().join("gone");
         assert!(Offer::build(&[missing]).is_err());
     }
@@ -1056,6 +1111,94 @@ mod tests {
         let top = tree_with_a_name_too_long(root.path());
         fs::write(top.join("a.txt"), b"abc").unwrap();
         let offer = Offer::build(&[top]).unwrap();
-        assert_eq!((offer.count(), offer.skipped()), (4, 1));
+        assert_eq!((offer.count(), offer.skipped().len()), (4, 1));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn offered_names_are_ones_windows_accepts_and_never_collide() {
+        let root = tempfile::tempdir().unwrap();
+        let top = root.path().join("top");
+        fs::create_dir(&top).unwrap();
+        let names = [
+            "CON", "aux.c", "trail.", "nul .txt", "a:b", "a_b", "Same.txt", "same.TXT",
+        ];
+        for name in names {
+            fs::write(top.join(name), b"x").unwrap();
+        }
+        let other = root.path().join("other");
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("top"), b"y").unwrap();
+        let offer = Offer::build(&[top, other.join("top")]).unwrap();
+        let wire: Vec<String> = offer
+            .descriptors()
+            .iter()
+            .map(|f| match &f.relative_path {
+                Some(dir) => format!("{dir}\\{}", f.name),
+                None => f.name.clone(),
+            })
+            .collect();
+        let want = [
+            "top",
+            "top\\CON_",
+            "top\\Same.txt",
+            "top\\a_b",
+            "top\\a_b (2)",
+            "top\\aux_.c",
+            "top\\nul _.txt",
+            "top\\same (2).TXT",
+            "top\\trail",
+            "top (2)",
+        ];
+        assert_eq!(wire, want);
+        let lowered: HashSet<String> = wire.iter().map(|w| w.to_lowercase()).collect();
+        assert_eq!(lowered.len(), wire.len());
+    }
+
+    #[test]
+    fn hostile_remote_names_are_neutralised() {
+        let shown = |remote: &str| safe_relative(remote).map(|p| p.to_string_lossy().into_owned());
+        assert_eq!(
+            shown("a\u{1b}[31mred\n.txt").as_deref(),
+            Some("a_[31mred_.txt")
+        );
+        assert_eq!(
+            shown("invoice\u{202e}fdp.exe").as_deref(),
+            Some("invoice_fdp.exe")
+        );
+        assert_eq!(shown("x\u{2066}y").as_deref(), Some("x_y"));
+    }
+
+    #[test]
+    fn long_names_are_shortened_to_fit_with_their_temp_and_copy_number() {
+        let long = format!("{}.txt", "é".repeat(200));
+        let first = numbered_name(&long, 1);
+        let tenth = numbered_name(&long, 10);
+        for name in [&first, &tenth] {
+            assert!(name.len() <= MOST_NAME_BYTES, "{}", name.len());
+            assert!(format!(".{name}.part").len() <= 255);
+        }
+        assert!(first.ends_with(".txt") && tenth.ends_with(" (10).txt"));
+        assert_eq!(numbered_name("short.txt", 2), "short (2).txt");
+        assert_eq!(numbered_name(".bashrc", 2), ".bashrc (2)");
+        let odd_ext = format!("a.{}", "x".repeat(300));
+        assert_eq!(numbered_name(&odd_ext, 1).len(), MOST_NAME_BYTES);
+    }
+
+    #[test]
+    fn a_remote_file_with_a_name_at_the_limit_is_fetched_under_a_shorter_name() {
+        let dest = tempfile::tempdir().unwrap();
+        let long = format!("{}.bin", "n".repeat(251));
+        let list = [entry(0, &long, Some(1)), entry(1, &long, Some(1))];
+        let contents = HashMap::from([(0, b"a".to_vec()), (1, b"b".to_vec())]);
+        let mut fetch = Fetch::new("t".into(), &list, &[0, 1], dest.path()).unwrap();
+        let steps = run(&mut fetch, &contents, usize::MAX);
+        assert_eq!(steps.last(), Some(&Step::Done));
+        let saved = names(dest.path());
+        assert_eq!(saved.len(), 2);
+        assert!(saved
+            .iter()
+            .all(|name| name.len() <= MOST_NAME_BYTES && name.ends_with(".bin")));
+        assert!(saved.iter().any(|name| name.ends_with(" (2).bin")));
     }
 }

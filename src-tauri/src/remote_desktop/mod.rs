@@ -168,7 +168,7 @@ pub enum DesktopEvent {
     #[serde(rename_all = "camelCase")]
     OfferSkipped {
         transfer_id: String,
-        skipped: usize,
+        paths: Vec<String>,
     },
     Closed {
         reason: Option<String>,
@@ -244,14 +244,13 @@ impl From<ServerEvent> for DesktopEvent {
             },
             ServerEvent::TransferEnded {
                 transfer_id, error, ..
-            } => Self::TransferEnded { transfer_id, error },
-            ServerEvent::OfferSkipped {
+            } => Self::TransferEnded {
                 transfer_id,
-                skipped,
-            } => Self::OfferSkipped {
-                transfer_id,
-                skipped,
+                error: error.map(|e| e.to_string()),
             },
+            ServerEvent::OfferSkipped { transfer_id, paths } => {
+                Self::OfferSkipped { transfer_id, paths }
+            }
         }
     }
 }
@@ -313,6 +312,12 @@ impl<E: TransferEvents + 'static> FrameSink for ChannelSink<E> {
                 let name = format!("sftp-progress-{transfer_id}");
                 let progress = TransferProgress { transferred, total };
                 self.app.send(&name, progress);
+            }
+            DesktopEvent::OfferSkipped { transfer_id, paths } => {
+                let name = format!("sftp-skipped-{transfer_id}");
+                for path in paths {
+                    self.app.send(&name, path);
+                }
             }
             event => {
                 let _ = self.events.send(event);
@@ -764,6 +769,7 @@ mod tests {
     use crate::sftp::backend::test_tree::Recorder;
     use serde_json::json;
     use std::path::PathBuf;
+    use voltius_desktop::TransferError;
 
     #[test]
     fn inputs_parse_from_their_tagged_shape() {
@@ -865,17 +871,10 @@ mod tests {
             (
                 DesktopEvent::from(ServerEvent::TransferEnded {
                     transfer_id: "t".into(),
-                    error: Some("Cancelled".into()),
+                    error: Some(TransferError::Cancelled),
                     paths: Vec::new(),
                 }),
                 json!({ "kind": "transferEnded", "transferId": "t", "error": "Cancelled" }),
-            ),
-            (
-                DesktopEvent::from(ServerEvent::OfferSkipped {
-                    transfer_id: "t".into(),
-                    skipped: 2,
-                }),
-                json!({ "kind": "offerSkipped", "transferId": "t", "skipped": 2 }),
             ),
             (
                 DesktopEvent::closed(Ok(())),
@@ -925,6 +924,10 @@ mod tests {
             transferred: 3,
             total: 9,
         });
+        sink.event(ServerEvent::OfferSkipped {
+            transfer_id: "t".into(),
+            paths: vec!["/a/x".into(), "/a/y".into()],
+        });
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "t".into(),
             error: None,
@@ -932,6 +935,8 @@ mod tests {
         });
         let progress = sink.app.last("sftp-progress-t");
         assert_eq!(progress, Some(json!({ "transferred": 3, "total": 9 })));
+        assert_eq!(sink.app.count("sftp-skipped-t"), 2);
+        assert_eq!(sink.app.last("sftp-skipped-t"), Some(json!("/a/y")));
         let ended = json!({ "kind": "transferEnded", "transferId": "t", "error": null });
         assert_eq!(received.try_recv().unwrap(), ended);
         assert!(received.try_recv().is_err());
@@ -991,7 +996,7 @@ mod tests {
                     panic!("expected a cancel");
                 };
                 assert_eq!(transfer_id, "t");
-                sessions.fetches.ended("t", Err("Cancelled".into()));
+                sessions.fetches.ended("t", Err(TransferError::Cancelled));
             };
             let (result, ()) = tokio::join!(waiting, ending);
             assert_eq!(result.unwrap_err().to_string(), "Cancelled");
@@ -1014,10 +1019,10 @@ mod tests {
         let mut ended = fetches.wait("s", "t");
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "t".into(),
-            error: Some("boom".into()),
+            error: Some(TransferError::Refused),
             paths: Vec::new(),
         });
-        assert_eq!(ended.try_recv().unwrap(), Err("boom".into()));
+        assert_eq!(ended.try_recv().unwrap(), Err(TransferError::Refused));
         let mut done = fetches.wait("s", "u");
         sink.event(ServerEvent::TransferEnded {
             transfer_id: "u".into(),

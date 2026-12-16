@@ -11,8 +11,7 @@ use crate::{
     Protocol, Rect, Screen, Security, ServerEvent, Surface, TlsUpgrade,
 };
 use clipboard::Clipboard;
-pub use clipboard::SESSION_ENDED;
-pub use files::{selected, GONE};
+pub use files::selected;
 use futures_util::future::BoxFuture;
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
@@ -32,7 +31,7 @@ use ironrdp_dvc::DrdynvcClient;
 use ironrdp_graphics::image_processing::PixelFormat;
 use ironrdp_pdu::gcc::{ConnectionType, KeyboardType, RdpVersion};
 use ironrdp_pdu::geometry::InclusiveRectangle;
-use ironrdp_pdu::input::InputEventPdu;
+use ironrdp_pdu::input::{InputEvent, InputEventPdu};
 use ironrdp_pdu::nego::{FailureCode, SecurityProtocol};
 use ironrdp_pdu::rdp::capability_sets::{
     client_codecs_capabilities, MajorPlatformType, RailSupportLevel,
@@ -339,11 +338,20 @@ impl Rdp {
         let emit = |event| screen.event(event);
         self.clipboard.drain(&mut self.stage, emit, out)?;
         let paste = self.clipboard.take_paste();
-        self.input(&paste, out)
+        let events = self.inputs.encode_injected(&paste);
+        self.send_input(events, out)
     }
 
     fn input(&mut self, events: &[Input], out: &mut Vec<u8>) -> Result<(), DesktopError> {
         let events = self.inputs.encode(events);
+        self.send_input(events, out)
+    }
+
+    fn send_input(
+        &mut self,
+        events: Vec<InputEvent>,
+        out: &mut Vec<u8>,
+    ) -> Result<(), DesktopError> {
         if events.is_empty() {
             return Ok(());
         }
@@ -449,7 +457,8 @@ impl Protocol for Rdp {
     ) -> Result<(), DesktopError> {
         let ended = self.serve(&screen, commands).await;
         let emit = |event| screen.event(event);
-        self.clipboard.end_transfers(clipboard::SESSION_ENDED, emit);
+        let ended_by = crate::TransferError::SessionEnded;
+        self.clipboard.end_transfers(ended_by, emit);
         ended
     }
 }
