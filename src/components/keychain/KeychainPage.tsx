@@ -574,7 +574,7 @@ export default function KeychainPage() {
   const showKeys = !inFolderView || filteredKeys.length > 0 || (showKeyForm && !editingKey);
   const showIdentities = !inFolderView || filteredIdentities.length > 0 || (showIdentityForm && !editingIdentity);
   // Nothing at all: one centred state, like every other page, instead of two stacked section states.
-  const vaultIsEmpty = !q && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
+  const vaultIsEmpty = !q && tagFilter.length === 0 && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
     && visibleFolders.length === 0 && !showKeyForm && !showIdentityForm;
 
   return (

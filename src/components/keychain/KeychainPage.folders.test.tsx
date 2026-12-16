@@ -430,6 +430,14 @@ test("at the root an empty vault shows one combined empty state, not two stacked
   expect(container.querySelector("[data-test-identities]")).toBeNull();
 });
 
+test("a tag filter that matches nothing does not look like an empty keychain", async () => {
+  h.keys = [key("k1")];
+  const { queryByText } = render(<KeychainPage />);
+  await act(async () => { (h.toolbarProps.onTagFilterChange as (tags: string[]) => void)(["nothing-has-this-tag"]); });
+
+  expect(queryByText("keychain.page.emptyState.title")).toBeNull();
+});
+
 test("at the root the per-type sections keep their own empty states once the vault holds something", () => {
   h.keys = [key("k1")];
   const { queryByText, container } = render(<KeychainPage />);
