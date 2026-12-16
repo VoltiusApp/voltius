@@ -454,7 +454,7 @@ describe("runImport — bundles written by older builds", () => {
   const work = { _eid: "k0", name: "work", key_type: "ed25519", private_key: "PRIV", public_key: "PUB" };
   const web = { _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "key", tags: [] };
 
-  it("v0.1.49 and older: reports the key a host linked only by raw key_id", async () => {
+  it("v0.1.50 to v0.42: reports a raw key_id whose key was left out of the export", async () => {
     const { ctx, saved, result } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key" }] });
     expect(saved.get("web")!.key_id).toBeUndefined();
     expect(result.imported).toBe(2);
@@ -463,18 +463,13 @@ describe("runImport — bundles written by older builds", () => {
     expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["work"]);
   });
 
-  it("v0.1.50 to v0.42: reports a raw key_id whose key was left out of the export", async () => {
-    const { ctx } = await importOld({ connections: [{ ...web, key_id: "old-machine-key", _key_eid: undefined }] });
-    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
-  });
-
   it("v0.1.50 to v0.42: links through _key_eid and ignores the raw key_id next to it", async () => {
     const { ctx, saved } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key", _key_eid: "k0" }] });
     expect(saved.get("web")!.key_id).toBe("new-work");
     expect(ctx.unresolved).toEqual([]);
   });
 
-  it("v0.42 and older: reports the pre/post-connect snippets a host linked by raw id", async () => {
+  it("v0.16 to v0.42: reports the pre/post-connect snippets a host linked by raw id", async () => {
     const { ctx, saved } = await importOld({
       connections: [{ _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "password", tags: [], pre_snippet_id: "old-pre", post_snippet_id: "old-post" }],
     });

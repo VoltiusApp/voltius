@@ -170,8 +170,9 @@ export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
 // recorded against `item`, which is then saved without that link.
 //
 // `rawId` is the source vault's own id that builds before v0.43.0 wrote for a
-// host's key and hook snippets, alone or next to an `_eid`. It can't be mapped
-// to anything here, so without a resolvable `_eid` it counts as a lost link.
+// host's key (next to `_key_eid`, which is missing when the key was left out)
+// and its hook snippets (alone). It can't be mapped to anything here, so
+// without a resolvable `_eid` it counts as a lost link.
 export function linkTo(
   ctx: ImportCtx,
   eidMap: ReadonlyMap<string, string>,

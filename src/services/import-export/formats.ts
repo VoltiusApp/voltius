@@ -88,8 +88,8 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
 }
 
 // Raw source-vault ids that builds before v0.43.0 wrote on connections: the key
-// (the only key link before v0.1.50, next to `_key_eid` after) and the
-// pre/post-connect snippets. Never written today.
+// (v0.1.50 on, next to `_key_eid`) and the pre/post-connect snippets (v0.16.0
+// on, with no `_eid`). Never written today.
 export interface LegacyConnectionIds {
   key_id?: string;
   pre_snippet_id?: string;
