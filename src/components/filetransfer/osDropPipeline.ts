@@ -7,7 +7,7 @@ import {
 import { transferItem } from "@/services/sftpTransferCore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { accelFor, tarMode } from "./tarSupport";
-import { baseName, joinPath } from "./moveTargetCore";
+import { baseName, joinPath } from "@/lib/paths";
 import { type FileEntry } from "./SFTPTypes";
 
 export type UploadTarget = {

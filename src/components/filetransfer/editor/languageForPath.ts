@@ -18,7 +18,7 @@ import { lua } from "@codemirror/legacy-modes/mode/lua";
 import { perl } from "@codemirror/legacy-modes/mode/perl";
 import { ruby } from "@codemirror/legacy-modes/mode/ruby";
 import { swift } from "@codemirror/legacy-modes/mode/swift";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 import { c, cpp, java, csharp, kotlin } from "@codemirror/legacy-modes/mode/clike";
 import { SCRIPT_LANGUAGES } from "@/components/snippets/scriptLanguage";
 import { dotenvLanguage } from "@/components/connections/dotenvLanguage";

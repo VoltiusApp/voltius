@@ -15,7 +15,7 @@ import { useConnectionStore } from "@/stores/connectionStore";
 import { useEditorStore } from "@/stores/editorStore";
 import { type FileEntry, genId } from "@/components/filetransfer/SFTPTypes";
 import { useDirListing } from "@/components/filetransfer/useDirListing";
-import { joinPath } from "@/components/filetransfer/moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import type { Connection } from "@/types";

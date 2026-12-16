@@ -43,6 +43,9 @@ import { appToast } from "@/services/appToast";
 import { prepareSshDial } from "@/services/sftpTarget";
 import { withConnectPrompts } from "@/services/authPrompt";
 import type { Connection } from "@/types";
+import { onTransferProgress } from "@/services/sftp";
+import { BackendError } from "@/services/backendErrors";
+import { AUTO_FETCH_MAX_BYTES } from "@/lib/desktop/remoteFiles";
 import { DesktopSession, desktopClose, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, unencrypted, type DesktopOpened } from "./remoteDesktop";
 
 interface TestRect { x: number; y: number; w: number; h: number; fill?: number }
@@ -588,6 +591,132 @@ describe("DesktopSession file copy", () => {
     await save;
     expect(desk.state.fileItems[0]).toMatchObject({ status: "ready", paths: ["/cache/a.txt"] });
     expect(desk.state.fileItems[1]).toMatchObject({ status: "ready", paths: ["/cache/d"] });
+    desk.dispose();
+  });
+
+  it("auto-fetches a small list once, even when the tray reopens after a cancel", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") throw new Error("Transfer cancelled");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    desk.autoFetchOnce();
+    await settle();
+    expect(calls("desktop_files_fetch")).toHaveLength(1);
+    expect(calls("desktop_files_fetch")[0][1]).toMatchObject({ indices: [0, 1] });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "idle" });
+    desk.autoFetchOnce();
+    await settle();
+    expect(calls("desktop_files_fetch")).toHaveLength(1);
+    desk.events.onmessage(list(2));
+    desk.autoFetchOnce();
+    await settle();
+    expect(calls("desktop_files_fetch")).toHaveLength(2);
+    desk.dispose();
+  });
+
+  it("a view-only session auto-fetches nothing until view-only is turned off", async () => {
+    vi.mocked(invoke).mockResolvedValue([] as never);
+    const desk = new DesktopSession("s");
+    desk.setViewOnly(true);
+    desk.events.onmessage(list(1));
+    desk.autoFetchOnce();
+    await settle();
+    expect(calls("desktop_files_fetch")).toHaveLength(0);
+    desk.setViewOnly(false);
+    desk.autoFetchOnce();
+    await settle();
+    expect(calls("desktop_files_fetch")).toHaveLength(1);
+    desk.dispose();
+  });
+
+  it("auto-fetch skips rows already fetched and a list too large", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_files_fetch" ? [{ index: 0, path: "/cache/a.txt" }] : undefined)) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await desk.fetchFiles([0]);
+    desk.autoFetchOnce();
+    await settle();
+    const indices = () => calls("desktop_files_fetch").map(([, args]) => (args as { indices: number[] }).indices);
+    expect(indices()).toEqual([[0], [1]]);
+    desk.events.onmessage({ kind: "remoteFiles", listId: 2, files: [{ index: 0, path: "huge.bin", size: AUTO_FETCH_MAX_BYTES + 1, isDir: false }] });
+    desk.autoFetchOnce();
+    await settle();
+    expect(indices()).toHaveLength(2);
+    desk.dispose();
+  });
+
+  it("fetching no indices starts no transfer", async () => {
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    expect(await desk.fetchFiles([])).toEqual([]);
+    expect(calls("desktop_files_fetch")).toHaveLength(0);
+    desk.dispose();
+  });
+
+  it("saving an error row to a folder keeps its error text", async () => {
+    let fails = true;
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command !== "desktop_files_fetch") return undefined;
+      if (fails) throw new Error("disk full");
+      return [{ index: 0, path: "/dest/a.txt" }];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.fetchFiles([0])).rejects.toThrow("disk full");
+    fails = false;
+    await desk.fetchFiles([0], "/dest");
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "error", error: expect.stringContaining("disk full") });
+    desk.dispose();
+  });
+
+  it("a link lost during a fetch leaves the translated reason on the row", async () => {
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") throw new BackendError("connection-lost", "Connection lost");
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    await expect(desk.fetchFiles([0])).rejects.toThrow("Connection lost");
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "error", error: "errors.connection-lost" });
+    desk.dispose();
+  });
+
+  it("progress from a fetch that lost its row to a newer one never shows on it", async () => {
+    const finish: (() => void)[] = [];
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") await new Promise<void>((r) => finish.push(r));
+      return [];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const first = desk.fetchFiles([0]);
+    const second = desk.fetchFiles([0]);
+    await settle();
+    const [earlier, later] = vi.mocked(onTransferProgress).mock.calls.slice(-2).map(([, cb]) => cb);
+    earlier({ transferred: 4, total: 5 });
+    later({ transferred: 1, total: 5 });
+    earlier({ transferred: 5, total: 5 });
+    expect(desk.state.fileItems[0]).toMatchObject({ status: "fetching", transferred: 1, total: 5 });
+    finish.forEach((done) => done());
+    await Promise.all([first, second]);
+    desk.dispose();
+  });
+
+  it("a new list during a fetch drops the fetch's late progress and result", async () => {
+    let finish!: () => void;
+    vi.mocked(invoke).mockImplementation((async (command: string) => {
+      if (command === "desktop_files_fetch") await new Promise<void>((r) => (finish = r));
+      return [{ index: 0, path: "/cache/a.txt" }];
+    }) as never);
+    const desk = new DesktopSession("s");
+    desk.events.onmessage(list(1));
+    const pending = desk.fetchFiles([0]);
+    await settle();
+    desk.events.onmessage(list(2));
+    files.progress!({ transferred: 1, total: 5 });
+    finish();
+    await pending;
+    expect(desk.state.fileItems).toEqual({});
     desk.dispose();
   });
 

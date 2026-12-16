@@ -1,5 +1,5 @@
 import type { FileEntry } from "@/components/filetransfer/SFTPTypes";
-import { joinPath } from "@/components/filetransfer/moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { checkRemoteName } from "@/components/filetransfer/remoteName";
 import {
   fsCopy, sftpUpload, sftpUploadDir, sftpUploadDirTar,

@@ -17,7 +17,7 @@ import { runIntraPaneMove } from "./moveService";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "./internalDrag";
 import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts, statOsPaths } from "./osDropPipeline";
 import { accelFor, tarModeForPair, type TarMode } from "./tarSupport";
-import { joinPath } from "./moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "./pasteService";

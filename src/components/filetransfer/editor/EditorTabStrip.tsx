@@ -6,7 +6,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { tabIcon } from "./tabIcon";
 import { startTabDragGesture, useTabDragSemantic } from "./tabDrag";
 import { PaneTab, PaneTabStrip, paneTabStyle } from "@/components/shared/PaneTabStrip";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 
 function tabLabel(t: EditorTab): string {
   return t.kind === "file"

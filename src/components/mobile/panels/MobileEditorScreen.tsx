@@ -5,7 +5,7 @@ import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { useEditorDoc } from "@/components/filetransfer/editor/useEditorDoc";
 import { ConflictBanner, EditorError, EditorLoading, EditorText, SaveErrorBanner } from "@/components/filetransfer/editor/EditorTab";
 import { useReadOnlyTip } from "@/services/deviceReadOnly";
-import { baseName, parentDir } from "@/components/filetransfer/moveTargetCore";
+import { baseName, parentDir } from "@/lib/paths";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { Toggle } from "@/components/shared/Toggle";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
