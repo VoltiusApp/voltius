@@ -10,9 +10,9 @@ import { desktopProtocol, desktopSettings, type DesktopProtocol } from "@/utils/
 import { describeError } from "@/services/backendErrors";
 import { onTransferProgress } from "@/services/sftp";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
-import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem, type WrittenPath } from "@/components/desktop/remoteFiles";
+import { autoFetch, localPathsFor, remoteList, type FileItem, type RemoteFile, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 import i18n from "@/i18n";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 import type { Connection } from "@/types";
 
 export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard" | "rdp_tls" | "rdp_nla";
@@ -66,7 +66,7 @@ export interface DesktopState extends DesktopSize {
   viewOnly: boolean;
   protocol: DesktopProtocol;
   fileCopy: boolean;
-  remoteFiles: { listId: number; files: RemoteFile[] } | null;
+  remoteFiles: RemoteList | null;
   fileItems: Record<number, FileItem>;
 }
 
@@ -155,6 +155,7 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
   private fetchCalls = 0;
+  private autoFetched = 0;
   private readonly skipped = new Map<string, number>();
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
@@ -244,18 +245,26 @@ export class DesktopSession {
     if (!this.visible) this.setVisible(false);
   }
 
+  autoFetchOnce() {
+    const list = this.state.remoteFiles;
+    if (!list || this.state.viewOnly || this.autoFetched === list.listId || !autoFetch(list.files)) return;
+    this.autoFetched = list.listId;
+    const idle = list.rows.filter((row) => (this.state.fileItems[row.index]?.status ?? "idle") === "idle");
+    if (idle.length) void this.fetchFiles(idle.flatMap((row) => row.indices)).catch(() => {});
+  }
+
   async fetchFiles(indices: number[], dest?: string): Promise<WrittenPath[]> {
     const list = this.state.remoteFiles;
-    if (!list) return [];
+    if (!list || indices.length === 0) return [];
     const { listId, files } = list;
-    const rows = topLevel(files).filter((row) => row.indices.some((index) => indices.includes(index)));
+    const rows = list.rows.filter((row) => row.indices.some((index) => indices.includes(index)));
     const call = ++this.fetchCalls;
     const update = (change: (row: TrayItem) => FileItem, claim = false) => {
       if (this.state.remoteFiles?.listId !== listId) return;
       const fileItems = { ...this.state.fileItems };
       for (const row of rows) {
         const current = fileItems[row.index];
-        const takes = claim ? !dest || !current || current.status === "idle" || current.status === "error" : current?.owner === call;
+        const takes = claim ? !dest || !current || current.status === "idle" : current?.owner === call;
         if (takes) fileItems[row.index] = { ...change(row), owner: call };
       }
       this.setState({ fileItems });
@@ -438,7 +447,7 @@ export class DesktopSession {
         break;
       case "remoteFiles":
         this.setState({
-          remoteFiles: { listId: event.listId, files: event.files },
+          remoteFiles: remoteList(event.listId, event.files),
           ...(this.state.remoteFiles?.listId !== event.listId && { fileItems: {} }),
         });
         break;

@@ -2,7 +2,7 @@ import { invoke } from "@/lib/invoke";
 import { logFailure } from "@/lib/logger";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
 import { sftpExists, sftpUpload } from "@/services/sftp";
-import { joinPath } from "@/components/filetransfer/moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { queueAfterConflicts } from "@/components/filetransfer/osDropPipeline";
 import { isPlainName } from "@/components/filetransfer/remoteName";
 import type { FileEntry } from "@/components/filetransfer/SFTPTypes";

@@ -33,7 +33,7 @@ import { resolveTypeAheadIndex, TYPE_AHEAD_RESET_MS } from "./typeAhead";
 import { useFileClipboardStore, sameHost, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { writeClipboard } from "@/utils/clipboard";
 import { copyPathText } from "./copyPathText";
-import { parentDir, joinPath, withDriveRootSep } from "./moveTargetCore";
+import { parentDir, joinPath, withDriveRootSep } from "@/lib/paths";
 import { useDirListing } from "./useDirListing";
 import { useTreeChildren } from "./fileTree";
 import { flattenTree } from "./fileTreeCore";

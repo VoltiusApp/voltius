@@ -10,7 +10,7 @@ import { downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline
 import { notify } from "@/services/saveFile";
 import { writeClipboardImage } from "@/utils/clipboard";
 import { anchoredScroll, effectiveScale, stepZoom, type Size, type Zoom } from "./imageZoom";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 
 const LABELS: Record<string, string> = {
   "image/png": "PNG",
