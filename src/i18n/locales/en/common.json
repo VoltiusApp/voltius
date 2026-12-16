@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "The host didn't share the session key. Ask them to share again.",
       "invalidJson": "Invalid JSON",
       "notVoltiusExportBundle": "Not a Voltius export bundle (expected { version: 1, ... })",
+      "exportBundleTooNew": "This backup needs a newer version of Voltius. Update Voltius to import it.",
       "malformedExportBundle": "The file is damaged: \"{{collection}}\" is not a list of records.",
       "exportSecretsUnreadable": "Export stopped: the secrets of {{names}} could not be read. Try again, or leave these items out of the export.",
       "invalidEncryptedFile": "Invalid encrypted file",

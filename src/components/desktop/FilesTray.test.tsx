@@ -31,16 +31,18 @@ vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
 
 import en from "@/i18n/locales/en/desktop.json";
 import { FilesTray } from "./FilesTray";
-import { AUTO_FETCH_MAX_BYTES, type RemoteFile, type WrittenPath } from "./remoteFiles";
+import { AUTO_FETCH_MAX_BYTES, FILES_ANCHOR, remoteList, type RemoteFile, type WrittenPath } from "@/lib/desktop/remoteFiles";
 
 const f = (index: number, path: string, size: number | null = 100): RemoteFile => ({ index, path, size, isDir: false });
 
 const tray = (files: RemoteFile[], items = {}, onSend = vi.fn(), fetched: WrittenPath[] = []) => {
   const fetchFiles = vi.fn(async (_indices: number[], _dest?: string) => fetched);
   const zipFolder = vi.fn(async (_listId: number, _index: number) => "/stage/d.zip");
+  const autoFetchOnce = vi.fn();
+  const onClose = vi.fn();
   const cancelTransfer = vi.fn((_transferId: string) => {});
-  render(<FilesTray listId={4} files={files} items={items} fetchFiles={fetchFiles} zipFolder={zipFolder} cancelTransfer={cancelTransfer} dragOut={h.dragOut} onSend={onSend} onClose={vi.fn()} />);
-  return Object.assign(fetchFiles, { zipFolder, cancelTransfer });
+  render(<FilesTray list={remoteList(4, files)} items={items} autoFetchOnce={autoFetchOnce} fetchFiles={fetchFiles} zipFolder={zipFolder} cancelTransfer={cancelTransfer} dragOut={h.dragOut} onSend={onSend} onClose={onClose} />);
+  return Object.assign(fetchFiles, { zipFolder, autoFetchOnce, onClose, cancelTransfer });
 };
 
 const phoneTray = (files: RemoteFile[], fetched: WrittenPath[] = [], onSend = vi.fn()) => {
@@ -65,16 +67,25 @@ afterEach(() => {
 });
 
 describe("FilesTray", () => {
-  test("a small list is fetched once with every top-level index", async () => {
-    const fetchFiles = tray([f(0, "a.txt"), f(1, "d/x"), f(2, "d/y")]);
-    await waitFor(() => expect(fetchFiles).toHaveBeenCalledTimes(1));
-    expect(fetchFiles).toHaveBeenCalledWith([0, 1, 2], undefined);
+  test("opening the tray asks the session to auto-fetch, which it does once per list", () => {
+    const fetchFiles = tray([f(0, "a.txt"), f(1, "d/x")]);
+    expect(fetchFiles.autoFetchOnce).toHaveBeenCalledOnce();
+    expect(fetchFiles).not.toHaveBeenCalled();
   });
 
-  test("a folder without an entry of its own is fetched through every file in it", async () => {
-    const fetchFiles = tray([f(3, "d/a"), f(4, "d/b")]);
-    await waitFor(() => expect(fetchFiles).toHaveBeenCalledTimes(1));
-    expect(fetchFiles).toHaveBeenCalledWith([3, 4], undefined);
+  test("Escape and a click outside close the tray; a click inside or on its anchor does not", () => {
+    const { onClose } = tray([f(0, "a.txt")]);
+    const anchor = document.createElement("button");
+    anchor.setAttribute(FILES_ANCHOR, "");
+    document.body.append(anchor);
+    fireEvent.mouseDown(screen.getByText("a.txt"));
+    fireEvent.mouseDown(anchor);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(document.body);
+    expect(onClose).toHaveBeenCalledOnce();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    anchor.remove();
   });
 
   test("a big list fetches nothing, offers Fetch and warns", () => {
@@ -84,11 +95,6 @@ describe("FilesTray", () => {
     expect(screen.getByText(/Large copies/)).toBeTruthy();
     fireEvent.click(screen.getAllByText("Fetch")[1]);
     expect(fetchFiles).toHaveBeenCalledWith([1], undefined);
-  });
-
-  test("items already fetching or ready are not fetched again", () => {
-    const fetchFiles = tray([f(0, "a"), f(1, "b")], { 0: { status: "ready", paths: ["/c/a"] }, 1: { status: "fetching" } });
-    expect(fetchFiles).not.toHaveBeenCalled();
   });
 
   test("Save all asks for a folder and fetches every item into it", async () => {
@@ -234,6 +240,7 @@ describe("FilesTray on phones", () => {
   test("never fetches on open, even a small copy, and has no Fetch button", () => {
     const fetchFiles = phoneTray([f(0, "a.txt"), f(1, "d/x")]);
     expect(fetchFiles).not.toHaveBeenCalled();
+    expect(fetchFiles.autoFetchOnce).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Copied on remote" })).toBeTruthy();
     expect(screen.queryByText("Fetch")).toBeNull();
   });

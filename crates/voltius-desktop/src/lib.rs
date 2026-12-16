@@ -8,7 +8,7 @@ mod screen;
 mod testing;
 pub mod vnc;
 
-pub use error::DesktopError;
+pub use error::{DesktopError, TransferError};
 pub use framebuffer::{Framebuffer, Surface};
 pub use rect::Rect;
 pub use screen::{FrameSink, Screen};
@@ -96,12 +96,12 @@ pub enum ServerEvent {
     },
     TransferEnded {
         transfer_id: String,
-        error: Option<String>,
+        error: Option<TransferError>,
         paths: Vec<(u32, PathBuf)>,
     },
     OfferSkipped {
         transfer_id: String,
-        skipped: usize,
+        paths: Vec<String>,
     },
 }
 
@@ -174,7 +174,7 @@ fn clipboard_too_large(bytes: usize) -> Option<ServerEvent> {
     }
 }
 
-fn transfer_ended(transfer_id: String, error: Option<String>) -> ServerEvent {
+fn transfer_ended(transfer_id: String, error: Option<TransferError>) -> ServerEvent {
     ServerEvent::TransferEnded {
         transfer_id,
         error,

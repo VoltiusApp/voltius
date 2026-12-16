@@ -1,5 +1,6 @@
 import { test } from "vitest";
-import { pathSep, parentDir, joinPath, isValidMoveTarget, buildMoveTargets } from "./moveTargetCore.ts";
+import { isValidMoveTarget, buildMoveTargets } from "./moveTargetCore.ts";
+import { pathSep, parentDir, joinPath } from "@/lib/paths";
 import type { FileEntry } from "@/components/filetransfer/SFTPTypes";
 
 function assertEqual<T>(actual: T, expected: T, msg: string): void {

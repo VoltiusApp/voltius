@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { Pills, type PillOption } from "@/components/shared/Pills";
 import type { DesktopScale } from "@/services/remoteDesktop";
-import { FILES_ANCHOR } from "./remoteFiles";
+import { FILES_ANCHOR } from "@/lib/desktop/remoteFiles";
 import { reasonTitle } from "@/components/shared/greyed";
 
 export function DesktopToolbar({

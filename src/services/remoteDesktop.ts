@@ -11,9 +11,9 @@ import { describeError } from "@/services/backendErrors";
 import { onTransferProgress, type TransferProgress } from "@/services/sftp";
 import { clearStaged, stageContentFiles, type ContentFile } from "@/services/uploads";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
-import { localPathsFor, topLevel, type FileItem, type RemoteFile, type TrayItem, type WrittenPath } from "@/components/desktop/remoteFiles";
+import { autoFetch, localPathsFor, remoteList, type FileItem, type RemoteFile, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 import i18n from "@/i18n";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 import type { Connection } from "@/types";
 
 export type DesktopSecurity = "none" | "vnc_password" | "vencrypt_x509" | "ard" | "rdp_tls" | "rdp_nla";
@@ -49,7 +49,6 @@ export type DesktopEvent =
   | { kind: "resizeRejected" }
   | { kind: "fileCopySupported" }
   | { kind: "remoteFiles"; listId: number; files: RemoteFile[] }
-  | { kind: "offerSkipped"; transferId: string; skipped: number }
   | { kind: "closed"; reason: string | null; dropped: boolean };
 
 export interface DesktopSize { width: number; height: number }
@@ -68,7 +67,7 @@ export interface DesktopState extends DesktopSize {
   viewOnly: boolean;
   protocol: DesktopProtocol;
   fileCopy: boolean;
-  remoteFiles: { listId: number; files: RemoteFile[] } | null;
+  remoteFiles: RemoteList | null;
   fileItems: Record<number, FileItem>;
 }
 
@@ -157,7 +156,7 @@ export class DesktopSession {
   private requested: DesktopSize | null = null;
   private visible = true;
   private fetchCalls = 0;
-  private readonly skipped = new Map<string, number>();
+  private autoFetched = 0;
 
   constructor(readonly id: string, protocol: DesktopProtocol = "rdp") {
     this.state = {
@@ -246,11 +245,19 @@ export class DesktopSession {
     if (!this.visible) this.setVisible(false);
   }
 
+  autoFetchOnce() {
+    const list = this.state.remoteFiles;
+    if (!list || this.state.viewOnly || this.autoFetched === list.listId || !autoFetch(list.files)) return;
+    this.autoFetched = list.listId;
+    const idle = list.rows.filter((row) => (this.state.fileItems[row.index]?.status ?? "idle") === "idle");
+    if (idle.length) void this.fetchFiles(idle.flatMap((row) => row.indices)).catch(() => {});
+  }
+
   async fetchFiles(indices: number[], dest?: string): Promise<WrittenPath[]> {
     const list = this.state.remoteFiles;
-    if (!list) return [];
+    if (!list || indices.length === 0) return [];
     const { listId, files } = list;
-    const rows = topLevel(files).filter((row) => row.indices.some((index) => indices.includes(index)));
+    const rows = list.rows.filter((row) => row.indices.some((index) => indices.includes(index)));
     const label = rows.length === 1 ? rows[0].name : i18n.t("desktop.files.transferLabel", { count: rows.length });
     return this.rowTransfer(listId, rows, "fetching", !dest, label, (tid) =>
       invoke<WrittenPath[]>("desktop_files_fetch", { sessionId: this.id, transferId: tid, listId, indices, dest: dest ?? null }),
@@ -259,7 +266,7 @@ export class DesktopSession {
 
   zipFolder(listId: number, index: number): Promise<string> {
     const list = this.state.remoteFiles;
-    const rows = list?.listId === listId ? topLevel(list.files).filter((row) => row.index === index) : [];
+    const rows = list?.listId === listId ? list.rows.filter((row) => row.index === index) : [];
     const label = `${rows[0]?.name ?? index}.zip`;
     return this.rowTransfer(listId, rows, "zipping", false, label, (tid) =>
       invoke<string>("desktop_files_zip", { sessionId: this.id, transferId: tid, listId, index }),
@@ -282,7 +289,7 @@ export class DesktopSession {
       const fileItems = { ...this.state.fileItems };
       for (const row of rows) {
         const current = fileItems[row.index];
-        const takes = claim ? claimAll || !current || current.status === "idle" || current.status === "error" : current?.owner === call;
+        const takes = claim ? claimAll || !current || current.status === "idle" : current?.owner === call;
         if (takes) fileItems[row.index] = { ...change(row), owner: call };
       }
       this.setState({ fileItems });
@@ -341,12 +348,14 @@ export class DesktopSession {
   ): Promise<void> {
     if (names.length === 0) return;
     const label = names.length === 1 ? names[0] : i18n.t("fileTransfer.common.itemsCount", { count: names.length });
-    let skipped = 0;
+    let row = "";
     let unpasted = pasteAt;
-    await useTransferQueueStore.getState().runTransfer(
+    const queue = useTransferQueueStore.getState;
+    await queue().runTransfer(
       label,
       "→",
       async (tid, progress) => {
+        row = tid;
         const at = unpasted;
         unpasted = undefined;
         try {
@@ -356,14 +365,14 @@ export class DesktopSession {
           if (text != null) this.clipboard = text;
           await invoke("desktop_files_offer", { sessionId: this.id, transferId: tid, paths, pasteAt: at ? [at.x, at.y] : null });
         } finally {
-          skipped = this.skipped.get(tid) ?? 0;
-          this.skipped.delete(tid);
           await release?.(tid);
         }
       },
-      () => skipped
-        ? appToast("warning", i18n.t("desktop.files.pastedLeftOut", { count: skipped }))
-        : appToast("success", i18n.t("desktop.files.pasted", { count: names.length })),
+      () => {
+        const skipped = queue().transfers.find((t) => t.id === row)?.skipped?.length ?? 0;
+        if (skipped) appToast("warning", i18n.t("desktop.files.pastedLeftOut", { count: skipped }));
+        else appToast("success", i18n.t("desktop.files.pasted", { count: names.length }));
+      },
       undefined,
       undefined,
       release ? { detached: true, once: true } : { detached: true },
@@ -480,12 +489,9 @@ export class DesktopSession {
         break;
       case "remoteFiles":
         this.setState({
-          remoteFiles: { listId: event.listId, files: event.files },
+          remoteFiles: remoteList(event.listId, event.files),
           ...(this.state.remoteFiles?.listId !== event.listId && { fileItems: {} }),
         });
-        break;
-      case "offerSkipped":
-        this.skipped.set(event.transferId, event.skipped);
         break;
       case "closed":
         this.closed(event.reason, event.dropped);

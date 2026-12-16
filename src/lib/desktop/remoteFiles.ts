@@ -7,6 +7,8 @@ export interface WrittenPath { index: number; path: string }
 
 export interface TrayItem { index: number; indices: number[]; name: string; isDir: boolean; fileCount: number; bytes: number | null }
 
+export interface RemoteList { listId: number; files: RemoteFile[]; rows: TrayItem[] }
+
 export type FileItemStatus = "idle" | "fetching" | "zipping" | "ready" | "error";
 
 export interface FileItem {
@@ -41,6 +43,10 @@ export function topLevel(files: RemoteFile[]): TrayItem[] {
     item.bytes = item.bytes === null || file.size === null ? null : item.bytes + file.size;
   }
   return [...items.values()];
+}
+
+export function remoteList(listId: number, files: RemoteFile[]): RemoteList {
+  return { listId, files, rows: topLevel(files) };
 }
 
 export function autoFetch(files: RemoteFile[]): boolean {

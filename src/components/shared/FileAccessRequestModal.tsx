@@ -7,7 +7,7 @@ import { useDeviceFilesStore, type FileAnswer } from "@/stores/deviceFilesStore"
 import { answerFileRequest } from "@/services/deviceFiles";
 import { routeLabel } from "@/services/myDevices";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 import { logFailure } from "@/lib/logger";
 import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 

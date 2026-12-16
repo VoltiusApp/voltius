@@ -3,6 +3,7 @@ import { clientVersion } from "@/services/clientHeaders";
 import { getSecret } from "@/services/vault";
 import { ensurePublicKey } from "@/services/publicKeyStore";
 import type { Connection, Folder, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
+import { EXPORT_SCHEMA_VERSION } from "./formats";
 import type { ExportBundle, FolderExport } from "./formats";
 import type { ExportCtx, ImportCtx, ImportTally, ReloadFns, SecretGate, SelectionProps, StoreSlices } from "./context";
 import { dupeItems, dupesOf, hasSelection, namedList } from "./context";
@@ -184,7 +185,7 @@ export async function buildBundle(
 
   // 5. Build bundle — handlers run in registry order so eid maps are ready for deps
   const bundle: ExportBundle = {
-    version: 1,
+    version: EXPORT_SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
     ...await appVersionField(),
     folders: [

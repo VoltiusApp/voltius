@@ -8,7 +8,7 @@ import { statusSurface } from "@/components/shared/statusSurface";
 import { describeError } from "@/services/backendErrors";
 import { fsOwners, fsSetAttrs, sftpOwners, sftpSetAttrs, type AttrChange, type OwnerInfo } from "@/services/sftp";
 import type { FileEntry } from "./SFTPTypes";
-import { parentDir } from "./moveTargetCore";
+import { parentDir } from "@/lib/paths";
 import {
   commonValue, cycleBit, modeChange, nameChange, parseOctal, symbolicMode, toOctal, triBits,
   type Tri,

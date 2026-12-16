@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 import { getProxmoxApi, useProxmoxT } from "../runtime";
 import type { LxcSnapshot } from "../types";
 
@@ -100,7 +101,7 @@ export function SnapshotList({
           <button
             onClick={create}
             disabled={creating || !snapshotInput.trim()}
-            title={t("createSnapshot")}
+            {...reasonTitle(!snapshotInput.trim() && t("snapshotNameRequired"), t("createSnapshot"))}
             className="px-2 py-0.5 rounded-sm border border-(--t-border) text-3xs text-(--t-text-muted) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             {creating ? <Icon icon="lucide:loader-circle" width={11} className="animate-spin" /> : "+"}

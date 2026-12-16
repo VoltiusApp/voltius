@@ -150,9 +150,26 @@ error_codes! {
     DbDesignChanged,
     DbDesignBlocked,
     // Remote desktops. Params: `reason` for DesktopSignInRefused, `needed` and `free` for
-    // DesktopNotEnoughSpace.
+    // DesktopNotEnoughSpace, `name` for DesktopRemoteUnreadable, `error` for the ones that
+    // wrap a local failure.
     DesktopSignInRefused,
     DesktopNotEnoughSpace,
+    DesktopFilesGone,
+    DesktopRemoteClipboardChanged,
+    DesktopFilesRefused,
+    DesktopRemoteUnreadable,
+    DesktopSaveFailed,
+    DesktopNoFileCopy,
+    DesktopFilesNotAccepted,
+    DesktopFilesReplaced,
+    DesktopFilesNewerOffer,
+    DesktopFilesLocalCopy,
+    DesktopFilesRemoteCopy,
+    DesktopFilesUnreadable,
+    DesktopSessionEnded,
+    DesktopFilesUnavailable,
+    DesktopZipFailed,
+    DesktopNotFetched,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -451,6 +468,35 @@ impl From<voltius_desktop::DesktopError> for AppError {
     }
 }
 
+impl From<voltius_desktop::TransferError> for AppError {
+    fn from(e: voltius_desktop::TransferError) -> Self {
+        use voltius_desktop::TransferError as T;
+        use ErrorCode as C;
+        let message = e.to_string();
+        let (code, param) = match &e {
+            T::Cancelled | T::Protocol(_) => return AppError::Msg(message),
+            T::Gone => (C::DesktopFilesGone, None),
+            T::RemoteChanged => (C::DesktopRemoteClipboardChanged, None),
+            T::Refused => (C::DesktopFilesRefused, None),
+            T::RemoteUnreadable(name) => (C::DesktopRemoteUnreadable, Some(("name", name))),
+            T::Save(error) => (C::DesktopSaveFailed, Some(("error", error))),
+            T::NoFileCopy => (C::DesktopNoFileCopy, None),
+            T::NotAccepted => (C::DesktopFilesNotAccepted, None),
+            T::Replaced => (C::DesktopFilesReplaced, None),
+            T::NewerOffer => (C::DesktopFilesNewerOffer, None),
+            T::LocalCopy => (C::DesktopFilesLocalCopy, None),
+            T::RemoteCopy => (C::DesktopFilesRemoteCopy, None),
+            T::Unreadable(error) => (C::DesktopFilesUnreadable, Some(("error", error))),
+            T::SessionEnded => (C::DesktopSessionEnded, None),
+        };
+        let coded = AppError::coded(code, message);
+        match param {
+            Some((key, value)) => coded.with_param(key, value),
+            None => coded,
+        }
+    }
+}
+
 impl From<String> for AppError {
     fn from(s: String) -> Self {
         AppError::Msg(s)
@@ -668,6 +714,22 @@ mod tests {
         assert_eq!(e.to_string(), "Authentication failed: bad password");
         let ended = AppError::from(voltius_desktop::DesktopError::Ended("bye".into()));
         assert_eq!(ended.code(), None);
+    }
+
+    #[test]
+    fn file_copy_failures_are_coded_but_a_cancel_stays_plain() {
+        use voltius_desktop::TransferError as T;
+        let json = |e: T| serde_json::to_value(AppError::from(e)).unwrap();
+        assert_eq!(json(T::Cancelled), "Cancelled");
+        let gone = json(T::Gone);
+        assert_eq!(gone["code"], "desktop-files-gone");
+        assert_eq!(gone["message"], T::Gone.to_string());
+        let unreadable = json(T::RemoteUnreadable("a.txt".into()));
+        assert_eq!(unreadable["code"], "desktop-remote-unreadable");
+        assert_eq!(unreadable["params"]["name"], "a.txt");
+        let save = json(T::Save("disk full".into()));
+        assert_eq!(save["params"]["error"], "disk full");
+        assert_eq!(json(T::LocalCopy)["code"], "desktop-files-local-copy");
     }
 
     /// Every code the backend can send has an English translation; the locale

@@ -6,7 +6,7 @@ import { reasonTitle } from "@/components/shared/greyed";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { ShareConfirmSheet } from "@/components/mobile/sheets/ShareConfirmSheet";
 import { formatSize } from "@/components/filetransfer/SFTPTypes";
-import { baseName, parentDir } from "@/components/filetransfer/moveTargetCore";
+import { baseName, parentDir } from "@/lib/paths";
 import { pickLocalPath } from "@/services/sftp";
 import { downloadTempPath } from "@/services/downloads";
 import { SHARE_CONFIRM_BYTES, shareStaged, shareStageId } from "@/services/share";
@@ -14,12 +14,12 @@ import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
-import { FILES_ANCHOR, autoFetch, localPathsFor, totalBytes, topLevel, type FileItem, type FileItemStatus, type RemoteFile, type TrayItem, type WrittenPath } from "./remoteFiles";
+import { FILES_ANCHOR, autoFetch, localPathsFor, totalBytes, type FileItem, type FileItemStatus, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 
 interface TrayProps {
-  listId: number;
-  files: RemoteFile[];
+  list: RemoteList;
   items: Record<number, FileItem>;
+  autoFetchOnce: () => void;
   fetchFiles: (indices: number[], dest?: string) => Promise<WrittenPath[]>;
   zipFolder: (listId: number, index: number) => Promise<string>;
   cancelTransfer: (transferId: string) => void;
@@ -107,7 +107,7 @@ function FileRow({ item, state, phone, draggable, onFetch, onSave, onCancel, onD
   );
 }
 
-export function FilesTray({ listId, files, items, fetchFiles, zipFolder, cancelTransfer, dragOut: startDrag, onSend, onClose }: TrayProps) {
+export function FilesTray({ list, items, autoFetchOnce, fetchFiles, zipFolder, cancelTransfer, dragOut: startDrag, onSend, onClose }: TrayProps) {
   const { t } = useTranslation();
   const doc = useWindowDocument();
   const platform = usePlatform();
@@ -115,15 +115,13 @@ export function FilesTray({ listId, files, items, fetchFiles, zipFolder, cancelT
   const draggable = platform !== null && !phone;
   const rootRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<TrayItem[] | null>(null);
-  const rows = useMemo(() => topLevel(files), [files]);
+  const { listId, files, rows } = list;
   const small = useMemo(() => autoFetch(files), [files]);
   const stateOf = (index: number): FileItem => items[index] ?? { status: "idle" };
   const run = (indices: number[], dest?: string) => void fetchFiles(indices, dest).catch(() => {});
 
   useEffect(() => {
-    if (!small || phone) return;
-    const idle = rows.filter((row) => stateOf(row.index).status === "idle").flatMap((row) => row.indices);
-    if (idle.length) run(idle);
+    if (!phone) autoFetchOnce();
   }, [listId]);
 
   useEffect(() => {

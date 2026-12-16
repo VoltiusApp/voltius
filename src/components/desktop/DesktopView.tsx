@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   desktopClose, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
@@ -13,14 +13,14 @@ import { ToolbarButton } from "@/components/shared/ToolbarButton";
 import { DesktopToolbar } from "./DesktopToolbar";
 import { DesktopDropOverlay } from "./DesktopDropOverlay";
 import { FilesTray } from "./FilesTray";
-import { filesDisabledReason, topLevel, type RemoteFile } from "./remoteFiles";
+import { filesDisabledReason, type RemoteList } from "@/lib/desktop/remoteFiles";
 import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
 import { desktopDropSource, sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
 import { useSoftKeyboard } from "./useSoftKeyboard";
 
-const NO_FILES: RemoteFile[] = [];
+const NO_FILES: RemoteList = { listId: 0, files: [], rows: [] };
 
 interface ViewProps { sessionId: string; visible: boolean; active: boolean; compact?: boolean }
 
@@ -123,8 +123,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   };
   const closeFiles = useCallback(() => setFilesOpen(false), []);
   const filesReason = filesDisabledReason(state.protocol, state.fileCopy, state.viewOnly, t);
-  const copied = state.remoteFiles;
-  const fileRows = useMemo(() => (copied ? topLevel(copied.files) : []), [copied]);
+  const copied = state.remoteFiles ?? NO_FILES;
   const dpr = windowOf(doc).devicePixelRatio || 1;
   const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible ? desktopDropSource(platform, compact) : null, filesReason);
 
@@ -146,12 +145,12 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
         compact={compact}
         superKey={!compact || hwKeyboard}
         files={{
-          count: fileRows.length,
+          count: copied.rows.length,
           reason: filesReason,
           open: filesOpen && !filesReason,
           onToggle: () => setFilesOpen((open) => !open),
           tray: (
-            <FilesTray listId={copied?.listId ?? 0} files={copied?.files ?? NO_FILES} items={state.fileItems} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} zipFolder={(listId, index) => desk.zipFolder(listId, index)} cancelTransfer={(id) => void useTransferQueueStore.getState().cancelTransfer(id)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={(folder) => void sendLocalFiles(desk, folder)} onClose={closeFiles} />
+            <FilesTray list={copied} items={state.fileItems} autoFetchOnce={() => desk.autoFetchOnce()} fetchFiles={(indices, dest) => desk.fetchFiles(indices, dest)} zipFolder={(listId, index) => desk.zipFolder(listId, index)} cancelTransfer={(id) => void useTransferQueueStore.getState().cancelTransfer(id)} dragOut={(index, paths) => desk.dragOut(index, paths)} onSend={(folder) => void sendLocalFiles(desk, folder)} onClose={closeFiles} />
           ),
         }}
         scale={scale}
