@@ -11,6 +11,7 @@ import { PickerSectionLabel } from "./pickerParts";
 import { RecentHostsGroup } from "./HostPickerTree";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
 import type { Connection } from "@/types";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
 
 interface Props {
   mode: "insert" | "execute";
@@ -47,9 +48,7 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
         <div className="flex items-center gap-2 px-3 py-3 shrink-0 bg-(--t-bg-card) border-b border-(--t-bg-terminal)">
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim) ${ICON_HOVER}`}
           >
             <Icon icon="lucide:x" width={14} />
           </button>

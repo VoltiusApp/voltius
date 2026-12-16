@@ -98,9 +98,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             <button
               onClick={onCancelAll}
               title={t("fileTransfer.queue.cancelAll")}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-status-error)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-status-error) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-status-error)"
             >
               <Icon icon="lucide:circle-x" width={13} />
             </button>
@@ -108,9 +106,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
           <button
             onClick={onClear}
             title={t("fileTransfer.queue.clearFinished")}
-            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-text-primary)"
           >
             <Icon icon="lucide:list-x" width={13} />
           </button>

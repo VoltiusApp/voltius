@@ -58,6 +58,7 @@ export function Pills<T extends string>({
   return (
     <div
       ref={containerRef}
+      role="group"
       className="relative isolate flex gap-0.5 p-0.5 rounded-lg bg-(--t-bg-base) border border-(--t-border)"
     >
       <div
@@ -77,6 +78,8 @@ export function Pills<T extends string>({
           key={opt.value}
           type="button"
           aria-disabled={opt.disabled || undefined}
+          aria-pressed={value === opt.value}
+          aria-label={opt.icon && !labelled ? opt.label : undefined}
           {...(opt.disabled ? reasonTitle(opt.title) : { title: opt.title })}
           onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"

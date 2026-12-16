@@ -785,6 +785,14 @@ button svg *,
 }
 
 .form-input:disabled { opacity: 0.6; }
+
+/* !important: the field's border colour is an inline style. */
+.form-input[aria-invalid="true"] {
+  border-color: var(--t-status-error) !important;
+}
+.form-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-status-error) 24%, transparent);
+}
 fieldset:disabled :is(input, textarea, button) { cursor: default; }
 
 @keyframes voltius-kill-drain { from { width: 100%; } to { width: 0%; } }
@@ -1110,4 +1118,40 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] {
 }
 html[data-android] [data-mobile-edit-form] [data-chip-input] input {
   min-height: 48px;
+}
+
+@layer base {
+  :where(a[href], button, summary, select, [role="button"], [role="tab"], [role="menuitem"],
+    [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
+    [role="checkbox"], [role="radio"], [role="link"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--t-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .surface-glass,
+  .surface-glass-modal,
+  .surface-glass-solid,
+  .surface-modal-solid,
+  .surface-float,
+  .btn {
+    border: 1px solid CanvasText;
+  }
+  .btn:disabled {
+    border-color: GrayText;
+  }
 }

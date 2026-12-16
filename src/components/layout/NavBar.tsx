@@ -83,8 +83,10 @@ function NavTabButton({
   const { createRipple, rippleEls } = useRipple();
   return (
     <button
+      type="button"
       onClick={onClick}
       title={item.lockedReason}
+      aria-current={isActive ? "page" : undefined}
       onPointerDown={createRipple}
       className="relative flex items-center gap-2 px-3.5 h-full text-sm font-medium shrink-0 transition-colors overflow-hidden"
       style={{

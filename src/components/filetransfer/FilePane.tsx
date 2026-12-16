@@ -44,6 +44,7 @@ import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { getShortcutHint, matchShortcut } from "@/stores/shortcutStore";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { reasonTitle } from "@/components/shared/greyed";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
 
 // ── SelectionActionsCtx ───────────────────────────────────────────────────────
 
@@ -71,17 +72,16 @@ type SelectionActionsCtx = {
 
 // ── IconBtn ───────────────────────────────────────────────────────────────────
 
-export function IconBtn({ icon, title, onClick, reason, disabled = !!reason }: { icon: string; title: string; onClick: () => void; reason?: string | null; disabled?: boolean }) {
+export function IconBtn({ icon, title, onClick, reason, disabled = !!reason, width = 13, ref }: { icon: string; title: string; onClick: () => void; reason?: string | null; disabled?: boolean; width?: number; ref?: React.Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={ref}
       onClick={onClick}
       {...reasonTitle(reason, title)}
       disabled={disabled}
-      className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35"
-      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+      className={`flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35 ${ICON_HOVER}`}
     >
-      <Icon icon={icon} width={13} />
+      <Icon icon={icon} width={width} />
     </button>
   );
 }
@@ -534,10 +534,7 @@ export function FilePane({
             )}
           </span>
           <button
-            className="ml-auto text-xs text-(--t-text-dim) transition-colors px-1.5 py-0.5 rounded-sm"
-            style={{ background: "transparent" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-secondary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className="ml-auto text-xs text-(--t-text-dim) transition-colors px-1.5 py-0.5 rounded-sm hover:bg-(--t-bg-card-hover) hover:text-(--t-text-secondary) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-text-secondary)"
             onClick={() => setSelection([])}
           >
             {t("fileTransfer.pane.selection.clear")}
