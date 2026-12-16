@@ -1,12 +1,6 @@
 #!/usr/bin/env node
-// Writes src/services/import-export/fixtures/<tag>*.json for each release tag given,
-// using that release's own exporter. See docs/import-export-compatibility.md.
-//
-//   pnpm gen:export-fixtures v0.43.0 v0.95.0
-//   pnpm gen:export-fixtures --drop-unchanged $(git tag --list 'v*' --sort=v:refname)
-//
-// --drop-unchanged deletes a tag's files again when its plain exports are identical
-// to the previous tag's, so only releases that changed the format keep a fixture.
+// Usage: pnpm gen:export-fixtures [--drop-unchanged] <tag>... (docs/import-export-compatibility.md)
+// --drop-unchanged keeps only tags whose plain exports differ from the previous tag's.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";

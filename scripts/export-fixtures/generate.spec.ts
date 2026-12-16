@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-// Runs a released build's own exporter over the fixture vault and writes the files
-// that build would have produced. Not part of the normal suite: generate.mjs
-// extracts the release's `src/` and points `@` at it before running this file.
+// Not part of the normal suite: generate.mjs points `@` at a release's extracted `src/` first.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, vi } from "vitest";

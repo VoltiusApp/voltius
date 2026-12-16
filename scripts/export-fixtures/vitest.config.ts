@@ -3,9 +3,7 @@ import path from "path";
 import svgr from "vite-plugin-svgr";
 import { iconSubsets } from "../../vite-plugin-icon-subsets.ts";
 
-// Points `@` at a released build's extracted `src/` (see generate.mjs), so the
-// spec below runs that release's exporter with today's tooling. The rest mirrors
-// the root vitest.config.ts, in case a release's exporter pulls in UI modules.
+// `@` is a release's extracted `src/`; the rest mirrors the root config in case its exporter pulls in UI modules.
 const releaseSrc = process.env.EXPORT_FIXTURE_SRC;
 if (!releaseSrc) throw new Error("EXPORT_FIXTURE_SRC is not set; run scripts/export-fixtures/generate.mjs");
 const src = path.resolve(releaseSrc);

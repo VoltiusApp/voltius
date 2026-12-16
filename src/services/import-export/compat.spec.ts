@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-// Every file in fixtures/ is what a released build's own exporter wrote for the
-// fixture vault (scripts/export-fixtures, docs/import-export-compatibility.md).
-// Today's import has to restore each of them: every field the file carries comes
-// back, and a link that can't be restored is reported as lost, never dropped quietly.
+// fixtures/ holds what each release's own exporter wrote (docs/import-export-compatibility.md).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { compareVersions } from "@/plugins/version";
 import { CONNECTION_SECRET_FIELDS, CONNECTION_SECRET_KEYS, identityTotpKey } from "@/services/teamVaultSecretKeys";
@@ -28,9 +25,8 @@ const between = (tag: string, from: string, until: string) => atLeast(tag, from)
 const fixtures = Object.keys(files).map(fileName).sort((a, b) => compareVersions(tagOf(a).slice(1), tagOf(b).slice(1)) || a.localeCompare(b));
 const releases = [...new Set(fixtures.map(tagOf))];
 
-// What the releases' files can't carry, for the full export of the fixture vault.
-// v0.9.0 to v0.15.x wrote a snippet's call to another snippet as the source vault's
-// raw id. The import refuses that snippet rather than save it without the call.
+// v0.9.0 to v0.15.x wrote snippet calls as raw ids; the import refuses such a snippet
+// rather than save it without the call, which could run half of what it should.
 const rejectedSnippets = (tag: string) => (between(tag, "v0.9.0", "v0.16.0") ? ["release"] : []);
 // v0.16.0 to v0.42.x wrote pre/post-connect snippets as raw ids, which can't be mapped.
 const lostLinks = (tag: string): UnresolvedLink[] =>
@@ -150,9 +146,7 @@ for (const name of fixtures) describe(`a backup written by ${name}`, () => {
   });
 });
 
-// The fields today's exporter writes. When this snapshot changes, the export format
-// changed: keep the fixtures above importing, and once the release that ships the
-// change is out, add its fixture (docs/import-export-compatibility.md).
+// A change to this snapshot is a format change: the release that ships it needs a fixture.
 it("writes the export shape the fixtures were last checked against", async () => {
   const shapes = await Promise.all(Object.entries(FIXTURE_EXPORTS).map(async ([suffix, options]) => {
     const bundle = JSON.parse(toJSON(await exportFixture(buildBundle, options) as never)) as Record<string, unknown>;

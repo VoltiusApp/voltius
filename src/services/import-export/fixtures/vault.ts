@@ -1,6 +1,4 @@
-// The vault every release fixture in this folder was exported from. Shared by the
-// generator (scripts/export-fixtures), which runs a release's own exporter over it,
-// and by compat.spec.ts. No imports, so it loads against any release's source.
+// No imports, so it loads against any release's source.
 
 export const FIXTURE_EXPORTED_AT = "2026-01-01T00:00:00.000Z";
 export const FIXTURE_PASSWORD = "fixture-password";
@@ -24,11 +22,7 @@ export const FIXTURE_SECRETS: Record<string, string> = {
 /** Whether the release being exported knows `field` on `type` (an interface name, or "SnippetStep" with a step kind). */
 export type FieldCheck = (type: string, field: string) => boolean;
 
-/**
- * Store slices with one of everything, all linked to each other. Each field goes
- * in only if the release knows it: connections pass unknown fields straight into
- * the export, and a value a release never had would make its fixture a fake.
- */
+// A field goes in only if the release knows it: connections pass unknown fields into the export.
 export function fixtureVault(has: FieldCheck = () => true) {
   const at = FIXTURE_EXPORTED_AT;
   const base = { vault_id: "personal", created_at: at, updated_at: at, clocks: {} };
@@ -95,10 +89,7 @@ export interface FixtureExport {
   includeRelatedCredentials: boolean;
 }
 
-/**
- * The exports written per release, by file suffix: everything, and the hosts
- * alone with their keys and identities left out (written as refs from v0.43.0).
- */
+// By file suffix: everything, and the hosts alone without their keys and identities.
 export const FIXTURE_EXPORTS: Record<string, FixtureExport> = {
   "": { enabled: { keys: true, identities: true, connections: true, snippets: true, portForwardingRules: true }, includeRelatedCredentials: true },
   "-hosts": { enabled: { keys: false, identities: false, connections: true, snippets: false, portForwardingRules: false }, includeRelatedCredentials: false },
