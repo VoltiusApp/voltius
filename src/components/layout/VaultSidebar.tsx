@@ -507,7 +507,7 @@ function VaultButton({
           background: isActive
             ? "linear-gradient(145deg, color-mix(in srgb, var(--t-accent) 80%, #ffffff 20%) 0%, var(--t-accent) 60%, color-mix(in srgb, var(--t-accent) 85%, #000000 15%) 100%)"
             : "var(--t-bg-elevated)",
-          color: isActive ? "var(--t-on-accent)" : "var(--t-text-secondary)",
+          color: isActive ? "#fff" : "var(--t-text-secondary)",
           borderRadius: isActive ? "0.75rem" : "1.375rem",
           boxShadow: isActive
             ? "var(--t-ring), 0 6px 14px -6px color-mix(in srgb, var(--t-accent) 55%, transparent), var(--t-highlight)"
@@ -518,7 +518,7 @@ function VaultButton({
           if (!isActive) {
             (e.currentTarget as HTMLButtonElement).style.borderRadius = "0.75rem";
             (e.currentTarget as HTMLButtonElement).style.background = "var(--t-accent)";
-            (e.currentTarget as HTMLButtonElement).style.color = "var(--t-on-accent)";
+            (e.currentTarget as HTMLButtonElement).style.color = "#fff";
           }
         }}
         onMouseLeave={(e) => {

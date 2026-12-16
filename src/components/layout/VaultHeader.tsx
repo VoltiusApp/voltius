@@ -257,11 +257,10 @@ export default function VaultHeader() {
       {/* Left zone: icon + vault info */}
       <div className="flex items-center gap-4 min-w-0">
         <div
-          className="flex items-center justify-center shrink-0 rounded-xl text-base font-bold"
+          className="flex items-center justify-center shrink-0 rounded-xl text-base font-bold text-white"
           style={{
             width: 40,
             height: 40,
-            color: "var(--t-on-accent)",
             background: "linear-gradient(145deg, color-mix(in srgb, var(--t-accent) 78%, #ffffff 22%) 0%, var(--t-accent) 55%, color-mix(in srgb, var(--t-accent) 82%, #000000 18%) 100%)",
             boxShadow: "var(--t-ring), 0 6px 14px -6px color-mix(in srgb, var(--t-accent) 55%, transparent), var(--t-highlight)",
           }}
