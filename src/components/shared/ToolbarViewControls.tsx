@@ -14,7 +14,6 @@ import { onDocumentMouseDown } from "@/lib/documentPress";
 import { useWindowView } from "@/stores/workspaceWindowScope";
 import type { SortMode } from "@/utils/sortMode";
 import type { TFunction } from "i18next";
-import { hoverTone } from "@/utils/hoverTone";
 
 /** Focus a search/filter input when the user presses the `filter` shortcut (Ctrl+F). */
 export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
@@ -542,16 +541,14 @@ function TagRow({
               <button
                 onClick={(e) => { e.stopPropagation(); onStartEdit(); }}
                 title={t("shared.tagFilter.renameTagTitle")}
-                className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                {...hoverTone({ background: "var(--t-bg-card)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
+                className="p-1 rounded-sm transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card) hover:text-(--t-text-primary) focus-visible:bg-(--t-bg-card) focus-visible:text-(--t-text-primary)"
               >
                 <Icon icon="lucide:pencil" width={13} />
               </button>
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete(); }}
                 title={t("shared.tagFilter.deleteTagButtonTitle")}
-                className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                {...hoverTone({ background: "#3D1515", color: "#F87171" }, { background: "transparent", color: "var(--t-text-dim)" })}
+                className="p-1 rounded-sm transition-colors text-(--t-text-dim) hover:bg-[#3D1515] hover:text-[#F87171] focus-visible:bg-[#3D1515] focus-visible:text-[#F87171]"
               >
                 <Icon icon="lucide:trash-2" width={13} />
               </button>

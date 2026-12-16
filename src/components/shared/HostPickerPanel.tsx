@@ -19,7 +19,7 @@ import { HostPickerTree } from "./HostPickerTree";
 import { HostRow } from "./HostRow";
 import { MyDevicesGroup } from "./MyDevicesGroup";
 import type { MyDevice } from "@/services/myDevices";
-import { hoverTone } from "@/utils/hoverTone";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
 
 export type HostChoice =
   | { kind: "local"; wslDistro?: string }
@@ -63,8 +63,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
         >
           <button
             onClick={onBack}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim) ${ICON_HOVER}`}
           >
             <span className="[&_path]:stroke-3">
               <Icon icon="lucide:arrow-left" width={16} />

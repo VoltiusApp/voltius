@@ -7,7 +7,6 @@ import { AcceleratedBadge } from "./AcceleratedBadge";
 import { PerFileBadge } from "./PerFileBadge";
 import { ResumedBadge } from "./ResumedBadge";
 import { McpMark, mcpOwnerTitle, mcpTint } from "@/components/shared/McpMark";
-import { hoverTone } from "@/utils/hoverTone";
 
 export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRetry, collapsible = false }: {
   transfers: Transfer[];
@@ -99,8 +98,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             <button
               onClick={onCancelAll}
               title={t("fileTransfer.queue.cancelAll")}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              {...hoverTone({ background: "var(--t-bg-card-hover)", color: "var(--t-status-error)" }, { background: "transparent", color: "var(--t-text-dim)" })}
+              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-status-error) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-status-error)"
             >
               <Icon icon="lucide:circle-x" width={13} />
             </button>
@@ -108,8 +106,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
           <button
             onClick={onClear}
             title={t("fileTransfer.queue.clearFinished")}
-            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-            {...hoverTone({ background: "var(--t-bg-card-hover)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
+            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-text-primary)"
           >
             <Icon icon="lucide:list-x" width={13} />
           </button>
