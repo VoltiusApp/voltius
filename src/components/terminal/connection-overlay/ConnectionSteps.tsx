@@ -6,12 +6,12 @@ export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authProm
   // The 12rem floor lives on the track, where `100%` is the container; on the rows it would resolve
   // against the column they size.
   return (
-    <div className="grid w-full grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr] gap-y-1 text-left">
+    <div className="grid w-full grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr] gap-y-2.5 text-left">
       {steps.map((step) => (
         <Fragment key={step.id}>
           <div
             aria-current={step.status === "active" ? "step" : undefined}
-            className={`col-start-2 flex items-center gap-3 min-h-10 max-w-[22rem] transition-opacity duration-200 ${
+            className={`col-start-2 flex items-center gap-3 max-w-[22rem] transition-opacity duration-200 ${
               step.status === "pending" ? "opacity-25" : "opacity-100"
             }`}
           >
