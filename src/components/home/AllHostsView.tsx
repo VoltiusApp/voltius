@@ -21,7 +21,7 @@ export function AllHostsView({ onBack }: Props) {
 
   return (
     <div className="h-full overflow-y-auto chrome-canvas focus-ring-scope">
-      <div className="px-8 py-8">
+      <div className="max-w-4xl mx-auto px-8 py-8">
         <div className="flex items-center gap-3 mb-8">
           <button
             className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors bg-(--t-bg-card) text-(--t-text-dim) hover:text-(--t-text-primary)"

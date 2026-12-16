@@ -16,16 +16,16 @@ function useSshConfigHostCount(): number {
   return count;
 }
 
-export function ActionButton({ icon, label, onClick, large }: { icon: string; label: string; onClick: () => void; /** Matches the 44px connect field it sits beside. */ large?: boolean }) {
+function ActionButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={`btn btn-secondary flex items-center gap-2 text-sm ${large ? "h-11 px-4 rounded-xl" : "h-9 px-3.5 rounded-xl"}`}>
+    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-9 px-3.5 rounded-xl text-sm">
       <Icon icon={icon} width={15} className="text-(--t-text-dim)" />
       {label}
     </button>
   );
 }
 
-function TextLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+export function TextLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="focus-ring flex items-center gap-1.5 text-xs text-(--t-text-secondary) hover:text-(--t-accent) transition-colors">
       <Icon icon={icon} width={13} />

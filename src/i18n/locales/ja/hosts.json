@@ -49,6 +49,7 @@
       "inUseBy": "{{name}} が使用中",
       "inUseByOverflow_one": "{{name}} ほか {{count}} 人が使用中",
       "inUseByOverflow_other": "{{name}} ほか {{count}} 人が使用中",
+      "filesSuffix": "ファイル",
       "knockProtected": "ノック保護あり。Voltius がノックした後にのみ確認されます。",
       "knockWindowOpen": "ノック時間枠が開いています",
       "knockProtectedShort": "ノック保護あり"

@@ -16,7 +16,7 @@ vi.mock("@/stores/teamSessionStore", () => ({
 }));
 vi.mock("./FirstRunPanel", () => ({
   FirstRunPanel: () => <div>first-run</div>,
-  ActionButton: ({ label }: { label: string }) => <button>{label}</button>,
+  TextLink: ({ label }: { label: string }) => <button>{label}</button>,
 }));
 vi.mock("./ConnectPrompt", () => ({ ConnectPrompt: () => <div>connect-prompt</div>, useNewHost: () => () => {} }));
 vi.mock("./RecentHostsSection", () => ({ RecentHostsSection: () => null }));

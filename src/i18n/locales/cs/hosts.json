@@ -51,6 +51,7 @@
       "inUseByOverflow_few": "Používá {{name}} a {{count}} další",
       "inUseByOverflow_many": "Používá {{name}} a {{count}} dalšího",
       "inUseByOverflow_other": "Používá {{name}} a {{count}} dalších",
+      "filesSuffix": "soubory",
       "knockProtected": "Chráněno klepáním na porty. Dostupnost se ověřuje jen poté, co Voltius odešle sekvenci klepání.",
       "knockWindowOpen": "Přístup po klepnutí na porty je otevřený",
       "knockProtectedShort": "chráněno klepáním na porty"
