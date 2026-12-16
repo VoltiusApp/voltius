@@ -22,7 +22,7 @@ function VaultCard({ name, hosts, totalHosts, onConnect, onOpen }: VaultCardProp
   const { t } = useTranslation();
   const hidden = totalHosts - hosts.length;
   return (
-    <div className="surface-glass flex flex-col rounded-2xl p-4 gap-3">
+    <div className="flex flex-col rounded-xl p-4 gap-3 bg-(--t-bg-card) border border-(--t-border)">
       <button onClick={onOpen} className="group flex items-center gap-2 text-left">
         <Icon icon="lucide:vault" width={13} style={{ color: "var(--t-text-dim)" }} />
         <span className="text-sm font-semibold text-(--t-text-primary) group-hover:underline">
@@ -92,10 +92,7 @@ export function VaultsOverview() {
 
   return (
     <div className="mb-8">
-      <h2
-        className="text-xs font-semibold mb-4"
-        style={{ color: "var(--t-text-dim)" }}
-      >
+      <h2 className="text-sm font-semibold mb-3 text-(--t-text-secondary)">
         {t("common.entity.vaults")}
       </h2>
       <div {...cardGridProps("grid", "wide", "items-start")}>

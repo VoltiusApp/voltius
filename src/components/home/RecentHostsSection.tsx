@@ -39,15 +39,12 @@ export function RecentHostsSection({ onSeeAll }: Props) {
 
   return (
     <div className="mb-8">
-      <div className="flex items-center justify-between mb-4">
-        <h2
-          className="text-xs font-semibold"
-          style={{ color: "var(--t-text-dim)" }}
-        >
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm font-semibold text-(--t-text-secondary)">
           {t("home.recentHosts.title")}
         </h2>
         <button
-          className="text-xs transition-colors text-(--t-text-dim) hover:text-(--t-accent)"
+          className="text-sm transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)"
           onClick={onSeeAll}
         >
           {t("home.recentHosts.seeAll")}

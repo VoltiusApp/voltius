@@ -16,10 +16,10 @@ function useSshConfigHostCount(): number {
   return count;
 }
 
-function ActionButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+export function ActionButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-9 px-3.5 rounded-xl text-sm">
-      <Icon icon={icon} width={15} className="text-(--t-text-dim)" />
+    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-8 px-3 rounded-lg text-sm border border-(--t-border)">
+      <Icon icon={icon} width={16} className="text-(--t-text-secondary)" />
       {label}
     </button>
   );
@@ -27,7 +27,7 @@ function ActionButton({ icon, label, onClick }: { icon: string; label: string; o
 
 export function TextLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="focus-ring flex items-center gap-1.5 text-xs text-(--t-text-secondary) hover:text-(--t-accent) transition-colors">
+    <button type="button" onClick={onClick} className="focus-ring flex items-center gap-1.5 text-sm text-(--t-text-secondary) hover:text-(--t-text-primary) transition-colors">
       <Icon icon={icon} width={13} />
       {label}
     </button>

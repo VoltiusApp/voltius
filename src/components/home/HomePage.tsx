@@ -4,7 +4,7 @@ import { RecentHostsSection } from "./RecentHostsSection";
 import { VaultsOverview } from "./VaultsOverview";
 import { TeamSessions } from "@/components/hosts/TeamSessions";
 import { AllHostsView } from "./AllHostsView";
-import { FirstRunPanel, TextLink } from "./FirstRunPanel";
+import { ActionButton, FirstRunPanel } from "./FirstRunPanel";
 import { ConnectPrompt, useNewHost } from "./ConnectPrompt";
 import { useUIStore } from "@/stores/uiStore";
 import { useTeamStore } from "@/stores/teamStore";
@@ -29,18 +29,18 @@ function LauncherBar() {
   return (
     <section aria-label={t("home.connect.label")} className="mb-8">
       <ConnectPrompt placeholder={t("home.connect.placeholder")} searchFallback />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-1">
-        <TextLink icon="lucide:plus" label={t("hosts.toolbar.newHost")} onClick={newHost} />
-        <TextLink icon="lucide:download" label={t("home.quickActions.import")} onClick={() => openImportExport("import")} />
-        <TextLink icon="lucide:upload" label={t("home.quickActions.export")} onClick={() => openImportExport("export")} />
+      <div className="flex flex-wrap items-center gap-2 mt-3">
+        <ActionButton icon="lucide:plus" label={t("hosts.toolbar.newHost")} onClick={newHost} />
+        <ActionButton icon="lucide:download" label={t("home.quickActions.import")} onClick={() => openImportExport("import")} />
+        <ActionButton icon="lucide:upload" label={t("home.quickActions.export")} onClick={() => openImportExport("export")} />
         {omniHint && (
           <button
             type="button"
             onClick={() => setOmniOpen(true)}
-            className="ml-auto flex items-center gap-1.5 text-xs text-(--t-text-dim) hover:text-(--t-accent) transition-colors"
+            className="ml-auto flex items-center gap-2 text-sm text-(--t-text-secondary) hover:text-(--t-text-primary) transition-colors"
           >
             {t("home.connect.searchEverything")}
-            <kbd className="font-mono text-xs px-1.5 py-0.5 rounded-sm bg-(--t-bg-elevated) border border-(--t-border)">{omniHint}</kbd>
+            <kbd className="font-mono text-2xs px-1.5 py-0.5 rounded-sm bg-(--t-bg-elevated) border border-(--t-border)">{omniHint}</kbd>
           </button>
         )}
       </div>

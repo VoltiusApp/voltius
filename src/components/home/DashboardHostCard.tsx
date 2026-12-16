@@ -47,7 +47,7 @@ export function DashboardHostCard({ connection, onConnect }: Props) {
       <button
         type="button"
         disabled={!canConnect}
-        className="surface-glass surface-glass-interactive flex flex-col items-center gap-2 w-full px-2 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+        className="surface-glass surface-glass-interactive flex flex-col items-center gap-2 w-full px-2 py-3 rounded-xl border border-(--t-border) cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
         {...reasonTitle(!canConnect && t("common.error.connectNotAllowed"))}
         onClick={() => onConnect(connection)}
       >
