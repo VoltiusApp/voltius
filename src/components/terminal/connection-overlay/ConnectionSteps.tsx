@@ -3,15 +3,16 @@ import type { Step, StepStatus } from "./types";
 import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
-  // One shared middle column, as wide as the widest row (12rem to 22rem): every icon lines up and the group stays
-  // centred. An auth prompt spans all three columns, so it keeps the full width of the overlay.
+  // One shared middle column, as wide as the widest row (rows are capped at 22rem). The 12rem floor is on the
+  // track, where `100%` is the container: on the rows it would resolve against the column they size. Every icon
+  // lines up and the group stays centred. An auth prompt spans all three columns, so it keeps the full width.
   return (
-    <div className="grid w-full grid-cols-[1fr_fit-content(22rem)_1fr] gap-y-1 text-left">
+    <div className="grid w-full grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr] gap-y-1 text-left">
       {steps.map((step) => (
         <Fragment key={step.id}>
           <div
             aria-current={step.status === "active" ? "step" : undefined}
-            className={`col-start-2 flex items-center gap-3 min-h-10 min-w-[min(12rem,100%)] transition-opacity duration-200 ${
+            className={`col-start-2 flex items-center gap-3 min-h-10 max-w-[22rem] transition-opacity duration-200 ${
               step.status === "pending" ? "opacity-25" : "opacity-100"
             }`}
           >
@@ -19,7 +20,7 @@ export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authProm
             <div className="min-w-0">
               <span className={`text-sm ${getStepTextClass(step.status)}`}>{step.label}</span>
               {step.detail && step.status !== "pending" && (
-                <p className="text-text-muted text-xs truncate">{step.detail}</p>
+                <p className="text-text-muted text-xs truncate tabular-nums">{step.detail}</p>
               )}
             </div>
           </div>

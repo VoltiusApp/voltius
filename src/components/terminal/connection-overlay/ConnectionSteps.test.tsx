@@ -21,7 +21,10 @@ test("every step sits in the same column, so the icons line up whatever the labe
     expect(r).not.toBeNull();
     expect(r.parentElement).toBe(rows[0].parentElement);
   }
-  expect(rows[0].parentElement!.className).toContain("grid-cols-[1fr_fit-content(22rem)_1fr]");
+  const grid = rows[0].parentElement!;
+  // The 12rem floor sits on the middle track (where 100% is the container), the cap on the rows.
+  expect(grid.className).toContain("grid-cols-[1fr_minmax(min(12rem,100%),max-content)_1fr]");
+  for (const r of rows) expect(r.className).toContain("max-w-[22rem]");
 });
 
 test("an auth prompt spans the full width, outside the step column", () => {
@@ -38,4 +41,16 @@ test("no prompt, no wrapper; and only one prompt is rendered", () => {
   expect(container.querySelector(".col-span-full")).toBeNull();
   rerender(<ConnectionSteps steps={steps} authPrompt={<div data-testid="prompt" />} />);
   expect(screen.getAllByTestId("prompt")).toHaveLength(1);
+});
+
+test("rows never position themselves: the shared column does the centring", () => {
+  // The regression this guards against is a row that centres itself (its own box, its own offset), which makes
+  // the icons drift apart. The test can only look at classes: the real alignment needs a browser to measure.
+  render(<ConnectionSteps steps={steps} />);
+  for (const s of steps) {
+    const r = row(s.label);
+    for (const cls of ["w-fit", "mx-auto", "justify-self-center", "justify-self-end", "ml-auto", "mr-auto"]) {
+      expect(r.className.split(/\s+/), `${s.label} must not carry ${cls}`).not.toContain(cls);
+    }
+  }
 });
