@@ -87,9 +87,7 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   jump_hosts?: JumpHostExport[];
 }
 
-// Raw source-vault ids that builds before v0.43.0 wrote on connections: the key
-// (v0.1.50 on, next to `_key_eid`) and the pre/post-connect snippets (v0.16.0
-// on, with no `_eid`). Never written today.
+// Raw source-vault ids pre-v0.43.0 builds wrote on connections; never written today.
 export interface LegacyConnectionIds {
   key_id?: string;
   pre_snippet_id?: string;

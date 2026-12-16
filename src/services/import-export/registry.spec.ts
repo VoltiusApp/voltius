@@ -4,7 +4,7 @@ import type { Connection, Folder, FolderFormData, Identity, PortForwardingRule, 
 import type { ExportBundle } from "./formats";
 import { fromJSON } from "./formats";
 import type { ImportStores, StoreSlices } from "./context";
-import { newImportCtx, removeReplaced } from "./context";
+import { namedList, newImportCtx, removeReplaced } from "./context";
 import { buildBundle, importableFolders, runImport } from "./registry";
 import { getSecret } from "@/services/vault";
 
@@ -442,9 +442,7 @@ function importCtxByName({ existingSnippets = [], skipDupes = false }: { existin
   return { ctx, saved };
 }
 
-// Builds before v0.43.0 wrote the source vault's raw ids where today's bundles
-// carry `_eid` refs. Those ids mean nothing in another vault, so the link is
-// lost; the import has to say so instead of reporting a clean restore.
+// Pre-v0.43.0 builds wrote raw source-vault ids where today's bundles carry `_eid` refs.
 describe("runImport — bundles written by older builds", () => {
   const importOld = async (bundle: object) => {
     const { ctx, saved } = importCtxByName();
@@ -567,6 +565,13 @@ describe("runImport — what an overwrite may replace", () => {
     });
     expect(await runImport(withKey, ctx)).toEqual({ imported: 0, errors: 1 });
     expect(ctx.unresolved).toEqual([]);
+  });
+});
+
+describe("namedList", () => {
+  it("names five and counts the rest", () => {
+    expect(namedList(["a", "b"])).toBe("a, b");
+    expect(namedList(["a", "b", "c", "d", "e", "f", "g"])).toBe("a, b, c, d, e (+2)");
   });
 });
 

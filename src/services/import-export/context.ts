@@ -166,13 +166,8 @@ export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
   };
 }
 
-// The vault id an export ref points at. A ref that resolves to nothing is
-// recorded against `item`, which is then saved without that link.
-//
-// `rawId` is the source vault's own id that builds before v0.43.0 wrote for a
-// host's key (next to `_key_eid`, which is missing when the key was left out)
-// and its hook snippets (alone). It can't be mapped to anything here, so
-// without a resolvable `_eid` it counts as a lost link.
+// A ref that resolves to nothing is recorded against `item`. `rawId` (pre-v0.43.0
+// source-vault id) never maps here, so without a resolvable `_eid` it is a lost link.
 export function linkTo(
   ctx: ImportCtx,
   eidMap: ReadonlyMap<string, string>,
@@ -197,9 +192,8 @@ export function linker(ctx: ImportCtx, item: string | undefined) {
     linkTo(ctx, eidMap, eid, item, kind, rawId);
 }
 
-// Saves one bundle item: a throw counts as an error, a clean run as imported.
-// Only an item that kept all its links is `saved`, so an overwrite never trades
-// a working original for a copy missing one. A failed save reports no links.
+// Only an item that kept all its links is `saved`, so an overwrite never trades a
+// working original for a copy missing one. A failed save reports no links.
 export async function importItem(ctx: ImportCtx, tally: ImportTally, item: object, save: () => Promise<void>): Promise<void> {
   const before = ctx.unresolved.length;
   try {
@@ -210,6 +204,13 @@ export async function importItem(ctx: ImportCtx, tally: ImportTally, item: objec
     ctx.unresolved.length = before;
     tally.errors++;
   }
+}
+
+const MAX_NAMED = 5;
+
+export function namedList(names: string[]): string {
+  const shown = names.slice(0, MAX_NAMED).join(", ");
+  return names.length > MAX_NAMED ? `${shown} (+${names.length - MAX_NAMED})` : shown;
 }
 
 export interface Replacement {

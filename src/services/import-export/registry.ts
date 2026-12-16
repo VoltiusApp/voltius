@@ -5,7 +5,7 @@ import { ensurePublicKey } from "@/services/publicKeyStore";
 import type { Connection, Folder, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
 import type { ExportBundle, FolderExport } from "./formats";
 import type { ExportCtx, ImportCtx, ImportTally, ReloadFns, SecretGate, SelectionProps, StoreSlices } from "./context";
-import { dupeItems, dupesOf, hasSelection } from "./context";
+import { dupeItems, dupesOf, hasSelection, namedList } from "./context";
 import type { DataTypeHandler } from "./handler";
 import { keysHandler } from "./handlers/keys";
 import { identitiesHandler } from "./handlers/identities";
@@ -81,9 +81,6 @@ function toFolderExports(all: Folder[], eidMap: Map<string, string>): FolderExpo
 }
 
 // ─── Export orchestrator ──────────────────────────────────────────────────────
-
-// How many unreadable objects the export error names before it only counts the rest.
-const MAX_NAMED = 5;
 
 async function appVersionField(): Promise<{ app_version?: string }> {
   const version = await clientVersion();
@@ -211,8 +208,7 @@ export async function buildBundle(
       const o = named.find((n) => n.id === id);
       return o?.name || o?.username || id;
     });
-    const shown = names.length > MAX_NAMED ? `${names.slice(0, MAX_NAMED).join(", ")} (+${names.length - MAX_NAMED})` : names.join(", ");
-    throw new Error(i18n.t("common.error.exportSecretsUnreadable", { names: shown }));
+    throw new Error(i18n.t("common.error.exportSecretsUnreadable", { names: namedList(names) }));
   }
 
   return bundle;
