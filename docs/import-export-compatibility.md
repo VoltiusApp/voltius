@@ -63,7 +63,7 @@ The generator runs a release's source with today's dependencies. That is safe fo
 
 - Raise it when a change alters or removes what an existing field or link means. Adding a field or a collection doesn't raise it: older builds ignore what they don't know.
 - A newer build reads every older version, as checked by the fixtures.
-- An older build imports a file with a higher version. What it knows arrives, and the review screen and the MCP import result warn that the backup comes from a newer Voltius and what that version added may be missing.
+- An older build imports a file with a higher version. What it knows arrives, and the review screen and the MCP import result warn that the backup comes from a newer Voltius and what that version added may be missing. The same warning shows for a file with the same version whose `app_version` is newer than the running build, since added fields don't raise the version.
 - When an older build would import the new file wrongly rather than incompletely, the exporter also writes `min_reader_version` with the new version. Builds below it refuse the file and ask to update Voltius.
 
 Builds released before this policy refuse anything but `version: 1`. Leave a few releases between shipping it and the first bump, so most installs read the new files.

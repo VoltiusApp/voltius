@@ -12,6 +12,7 @@ import { isPuttyExport } from "./parsers/putty";
 import { isOpensshConfig } from "./parsers/openssh";
 import { isRdpFile } from "./parsers/rdpfile";
 import { isRemminaProfile } from "./parsers/remmina";
+import { compareVersions } from "@/plugins/version";
 
 // ─── Shared types ─────────────────────────────────────────────────────────────
 // _eid fields are export-scoped IDs used only within a bundle for cross-referencing.
@@ -167,6 +168,11 @@ export interface LockedImport {
 export type ImportOutcome = ExportBundle | LockedImport;
 
 export const isLocked = (o: ImportOutcome): o is LockedImport => "unlock" in o;
+
+// A newer build may add fields without raising the schema version, so its app_version counts too.
+export function madeByNewerVoltius(bundle: ExportBundle, running: string | null): boolean {
+  return !!bundle.newer_schema || (!!bundle.app_version && !!running && compareVersions(bundle.app_version, running) > 0);
+}
 
 export function importedBundle(parts: Partial<Omit<ExportBundle, "version" | "exported_at">>): ExportBundle {
   return { version: EXPORT_SCHEMA_VERSION, exported_at: "", folders: [], connections: [], identities: [], keys: [], snippets: [], portForwardingRules: [], ...parts };

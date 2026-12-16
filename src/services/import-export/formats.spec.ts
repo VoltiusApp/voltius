@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { detectFormat, fromJSON } from "./formats";
+import { detectFormat, fromJSON, madeByNewerVoltius } from "./formats";
 
 describe("fromJSON", () => {
   it("rejects a collection that is there but is not a list", () => {
@@ -39,6 +39,22 @@ describe("fromJSON", () => {
       expect(() => fromJSON(JSON.stringify({ version }))).toThrow(/Not a Voltius export bundle/);
     }
     expect(() => fromJSON(JSON.stringify([{ version: 1 }]))).toThrow(/Not a Voltius export bundle/);
+  });
+});
+
+describe("madeByNewerVoltius", () => {
+  const made = (file: object, running: string | null) => madeByNewerVoltius(fromJSON(JSON.stringify({ version: 1, ...file })), running);
+
+  it("flags a same-schema file written by a newer app", () => {
+    expect(made({ app_version: "0.96.0" }, "0.95.0")).toBe(true);
+    expect(made({ app_version: "0.95.0" }, "0.95.0")).toBe(false);
+    expect(made({ app_version: "0.94.2" }, "0.95.0")).toBe(false);
+  });
+
+  it("flags a newer schema even when versions are unknown", () => {
+    expect(made({ version: 2 }, null)).toBe(true);
+    expect(made({}, "0.95.0")).toBe(false);
+    expect(made({ app_version: "0.96.0" }, null)).toBe(false);
   });
 });
 

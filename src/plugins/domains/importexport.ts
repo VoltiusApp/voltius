@@ -1,6 +1,7 @@
 import { HANDLERS, buildBundle, reloadAll } from "@/services/import-export/registry";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
-import { toJSON, encryptText, isLocked, secretBearingTypes } from "@/services/import-export/formats";
+import { toJSON, encryptText, isLocked, madeByNewerVoltius, secretBearingTypes } from "@/services/import-export/formats";
+import { clientVersion } from "@/services/clientHeaders";
 import { parseImport } from "@/services/import-export/importers";
 import { connectionsToCSV } from "@/services/import-export/parsers/csv";
 import type { ExportBundle } from "@/services/import-export/formats";
@@ -139,7 +140,7 @@ export async function importObjects(opts: {
   }
 
   const counts = bundleCounts(bundle);
-  const newer = bundle.newer_schema
+  const newer = madeByNewerVoltius(bundle, await clientVersion())
     ? { newerSchemaWarning: "this file was written by a newer Voltius; anything that version added and this one doesn't know is left out" }
     : {};
   if (opts.dryRun) return { ok: true, result: { imported: 0, errors: 0, counts, dryRun: true, ...newer } };
