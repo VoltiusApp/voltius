@@ -171,7 +171,7 @@ export function FormSection({ label, children, className }: { label: string; chi
       className={`rounded-[var(--r-md)] overflow-hidden bg-(--t-bg-card) ${className ?? ""}`}
       style={{ boxShadow: "var(--t-ring)" }}
     >
-      <div data-form-section-title className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-(--t-text-dim) border-b border-b-(--t-bg-card-hover)">
+      <div data-form-section-title className="px-4 py-2 text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) border-b border-b-(--t-bg-card-hover)">
         {label}
       </div>
       <div data-form-section-body className="px-4 py-3 space-y-3">{children}</div>

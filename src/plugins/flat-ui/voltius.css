@@ -1,0 +1,79 @@
+/* `:root:root` outranks globals.css's `:root[data-appearance="light"]` block. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────────────────── */
+:root:root {
+  /* A transparent zero shadow, not `none`: these tokens are used inside shadow lists. */
+  --t-highlight: 0 0 0 0 transparent;
+  --t-highlight-strong: 0 0 0 0 transparent;
+  --t-elev-1: 0 0 0 0 transparent;
+  --t-elev-1-hover: 0 0 0 0 transparent;
+  --t-card-shadow: 0 0 0 0 transparent;
+  --t-chrome-shadow: 0 0 0 0 transparent;
+  --t-chrome-highlight: 0 0 0 0 transparent;
+  --t-ring: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --t-ring-strong: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --t-elev-2: 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --t-elev-3: 0 20px 48px -12px rgba(0, 0, 0, 0.6);
+
+  /* Radius scale. */
+  --r-sm: 0.5rem;
+  --r-md: 0.8rem;
+  --r-lg: 1.05rem;
+
+  /* One gutter for the vault header, section tabs, toolbars and page content. */
+  --page-gutter: 1.6rem;
+  --bar-gutter: 1.6rem;
+
+  /* 12px floor for badges, counters and meta text (10px and 11px by default). */
+  --text-3xs: 0.8rem;
+  --text-2xs: 0.8rem;
+
+  /* Bold becomes semibold everywhere, `hover:font-bold` and friends included (Tailwind's own weight token). */
+  --font-weight-bold: 600;
+}
+
+:root:root[data-appearance="light"] {
+  --t-ring: 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --t-ring-strong: 0 0 0 1px rgba(15, 23, 42, 0.13);
+  --t-elev-2: 0 12px 32px -10px rgba(15, 23, 42, 0.18);
+  --t-elev-3: 0 24px 64px -16px rgba(15, 23, 42, 0.22);
+}
+
+/* ── Surfaces: solid fills instead of gradient and blur ─────────────────────────────── */
+.surface-glass,
+.surface-glass-modal,
+.surface-glass-solid {
+  background: var(--t-bg-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.surface-glass {
+  box-shadow: var(--t-ring);
+}
+.surface-glass-modal,
+.surface-glass-solid {
+  box-shadow: var(--t-ring-strong), var(--t-elev-3);
+}
+.surface-glass-interactive:hover:not(:disabled) {
+  background: var(--t-bg-card-hover);
+  box-shadow: var(--t-ring-strong);
+}
+.surface-glass-interactive[data-card-quiet]:hover:not(:disabled) {
+  box-shadow: var(--t-ring);
+}
+
+.chrome-canvas {
+  background: var(--t-bg-base);
+}
+.chrome-toolbar {
+  background: var(--t-bg-base);
+  box-shadow: none;
+}
+
+/* ── Type ───────────────────────────────────────────────────────────────────────────── */
+/* Section labels read as headings, not as tracked small caps. */
+.section-label {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+}

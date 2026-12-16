@@ -35,7 +35,7 @@ export interface MemberDetailPanelProps {
 }
 
 const PRIMARY_OWNER_LOOK = {
-  desktop: { note: "text-xs", hint: "text-[11px]", button: "px-3 py-2 rounded-lg text-xs", icon: 13 },
+  desktop: { note: "text-xs", hint: "text-2xs", button: "px-3 py-2 rounded-lg text-xs", icon: 13 },
   touch: { note: "text-sm", hint: "text-xs", button: "min-h-12 px-4 rounded-xl text-sm", icon: 16 },
 };
 
@@ -146,7 +146,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
           {!overrides.lockedEmpty && (
             <>
             {readOnlyReason && (
-              <p className="text-[10px] text-(--t-text-dim) mb-1">{readOnlyReason}</p>
+              <p className="text-3xs text-(--t-text-dim) mb-1">{readOnlyReason}</p>
             )}
             {overrides.rows.length > 6 && (
               <div className="relative mb-2">
@@ -197,7 +197,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
         </FormSection>
 
         {remove.leaveBlocked && (
-          <p className="text-[11px] px-1 text-(--t-text-secondary)">{t("members.ownership.leaveBlocked")}</p>
+          <p className="text-2xs px-1 text-(--t-text-secondary)">{t("members.ownership.leaveBlocked")}</p>
         )}
 
         {/* Danger zone */}

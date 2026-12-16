@@ -439,13 +439,13 @@ export function PortForwardingPage() {
           onDeleteSelected={[...selectedIdSet].some((id) => filteredRuleIdSet.has(id)) ? () => setConfirmDeleteIds([...selectedIdSet].filter((id) => filteredRuleIdSet.has(id))) : undefined}
         />
 
-        <TeamVaultNotes secrets={false} className="mx-5 mt-3" />
+        <TeamVaultNotes secrets={false} className="mx-(--bar-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
           onClick={() => {
             if (!showForm && !editingFolder) return;
             closeForm();

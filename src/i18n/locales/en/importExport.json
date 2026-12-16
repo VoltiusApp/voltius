@@ -104,6 +104,7 @@
       "groupNotImported": "Not imported",
       "viaJump": "via {{hosts}}",
       "teamKeysWarning": "These private keys will be shared with every member of {{team}}.",
+      "newerBackup": "This backup was made by a newer version of Voltius. Anything this version doesn't know about is left out. Update Voltius to import all of it.",
       "notice": {
         "pattern": "Pattern: applied to matching hosts, not imported on its own",
         "match": "Match block: not supported, ignored",

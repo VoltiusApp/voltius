@@ -1,6 +1,7 @@
 import { HANDLERS, buildBundle, reloadAll } from "@/services/import-export/registry";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
-import { toJSON, encryptText, isLocked, secretBearingTypes } from "@/services/import-export/formats";
+import { toJSON, encryptText, isLocked, madeByNewerVoltius, secretBearingTypes } from "@/services/import-export/formats";
+import { clientVersion } from "@/services/clientHeaders";
 import { parseImport } from "@/services/import-export/importers";
 import { connectionsToCSV } from "@/services/import-export/parsers/csv";
 import type { ExportBundle } from "@/services/import-export/formats";
@@ -39,6 +40,8 @@ export interface ImportResult {
   unresolved?: UnresolvedLink[];
   /** Set when the import itself succeeded but the post-import store reload failed partway. */
   reloadWarning?: string;
+  /** Set when the file comes from a newer Voltius: what that version added may be missing. */
+  newerSchemaWarning?: string;
 }
 
 function bundleCounts(bundle: ExportBundle): Record<string, number> {
@@ -137,7 +140,10 @@ export async function importObjects(opts: {
   }
 
   const counts = bundleCounts(bundle);
-  if (opts.dryRun) return { ok: true, result: { imported: 0, errors: 0, counts, dryRun: true } };
+  const newer = madeByNewerVoltius(bundle, await clientVersion())
+    ? { newerSchemaWarning: "this file was written by a newer Voltius; anything that version added and this one doesn't know is left out" }
+    : {};
+  if (opts.dryRun) return { ok: true, result: { imported: 0, errors: 0, counts, dryRun: true, ...newer } };
 
   // Same staleness risk as export: a stale duplicate-detection list would
   // re-import an object that already exists over MCP as a "duplicate" and
@@ -162,17 +168,17 @@ export async function importObjects(opts: {
   // The items are already written at this point — a reload failure (e.g. a
   // network hiccup re-fetching team data) must not turn a successful import
   // into a reported failure. Surface it as a warning alongside the real counts.
-  const lost = unresolved.length > 0 ? { unresolved } : {};
+  const notes = { ...newer, ...(unresolved.length > 0 ? { unresolved } : {}) };
   try {
     await reloadAll(reloadFnsOf());
   } catch (e) {
     return {
       ok: true,
       result: {
-        imported, errors, counts, dryRun: false, ...lost,
+        imported, errors, counts, dryRun: false, ...notes,
         reloadWarning: `import succeeded but reloading stores afterward failed: ${e instanceof Error ? e.message : String(e)}`,
       },
     };
   }
-  return { ok: true, result: { imported, errors, counts, dryRun: false, ...lost } };
+  return { ok: true, result: { imported, errors, counts, dryRun: false, ...notes } };
 }

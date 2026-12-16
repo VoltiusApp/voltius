@@ -14,7 +14,7 @@ function Section({ label, count, children }: { label: string; count: number; chi
   return (
     <div className="mb-5">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
           {label}
           <span className="ml-2 font-normal normal-case tracking-normal">{count}</span>
         </p>

@@ -25,8 +25,8 @@ const STYLES = {
     row: "gap-2",
     rowIcon: 13,
     name: "text-xs",
-    detail: "text-[10px]",
-    note: "text-[10px]",
+    detail: "text-3xs",
+    note: "text-3xs",
   },
   sheet: {
     section: "px-3 pt-2 pb-1 space-y-1.5",

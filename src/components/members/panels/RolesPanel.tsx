@@ -90,7 +90,7 @@ export function PermissionGrid({
     <div className="space-y-4">
       {PERMISSION_GROUPS.map((group) => (
         <div key={group.key}>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-1 px-3" style={{ color: "var(--t-text-dim)" }}>
+          <p className="text-3xs font-bold uppercase section-label tracking-widest mb-1 px-3" style={{ color: "var(--t-text-dim)" }}>
             {t(`settings.vaults.rolesPanel.permGroup.${GROUP_LABEL_KEY[group.key]}`)}
           </p>
           <div className="grid grid-cols-1 gap-0.5">
@@ -159,7 +159,7 @@ export function RoleModal({
     >
       {/* Name */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
           {t("settings.vaults.rolesPanel.roleName")}
         </label>
         <input
@@ -176,13 +176,13 @@ export function RoleModal({
 
       {/* Color */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
           {t("settings.vaults.rolesPanel.colorLabel")}
         </label>
         <ColorSwatches value={color} onChange={setColor} clearLabel={t("settings.vaults.rolesPanel.clearColor")} />
         {color && (
           <div className="mt-2 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
+            <span className="inline-flex items-center gap-1 text-3xs font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
               {name || t("settings.vaults.rolesPanel.preview")}
             </span>
             <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{color}</span>
@@ -192,7 +192,7 @@ export function RoleModal({
 
       {/* Permissions */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
           {t("settings.vaults.rolesPanel.permissionsLabel")}
         </label>
         <p className="text-xs text-(--t-text-dim) px-3 mb-2">{t("settings.vaults.rolesPanel.objectOverrideNote")}</p>
@@ -241,7 +241,7 @@ function BuiltinRoleCard({ teamId, roleId, name, permissions }: { teamId: string
         <button className={ROLE_NAME_BUTTON} onClick={() => setExpanded((v) => !v)}>
           <Icon icon="lucide:lock" width={13} className="shrink-0" style={{ color: "var(--t-text-dim)" }} />
           <span className={ROLE_NAME} style={{ color: "var(--t-text-primary)" }}>{roleLabel(t, name)}</span>
-          <span className="shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-sm" style={{ background: "var(--t-bg-card)", color: "var(--t-text-dim)" }}>{t("settings.vaults.rolesPanel.builtinBadge")}</span>
+          <span className="shrink-0 whitespace-nowrap text-3xs px-2 py-0.5 rounded-sm" style={{ background: "var(--t-bg-card)", color: "var(--t-text-dim)" }}>{t("settings.vaults.rolesPanel.builtinBadge")}</span>
         </button>
         <PreviewAsRoleButton teamId={teamId} roleId={roleId} compact />
         <button onClick={() => setExpanded((v) => !v)}>
@@ -442,7 +442,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
 
       {/* Built-in roles */}
       <div>
-        <h4 className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "var(--t-text-dim)" }}>
+        <h4 className="text-3xs font-bold uppercase section-label tracking-widest mb-3" style={{ color: "var(--t-text-dim)" }}>
           {t("settings.vaults.rolesPanel.builtinRoles")}
         </h4>
         <div className="space-y-2">
@@ -455,7 +455,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
       {/* Custom roles */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "var(--t-text-dim)" }}>
+          <h4 className="text-3xs font-bold uppercase section-label tracking-widest" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.vaults.rolesPanel.customRoles")}
           </h4>
           {!locked && (

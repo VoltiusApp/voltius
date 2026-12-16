@@ -3,6 +3,7 @@ import { openExternal } from "./openExternal";
 import React, { useEffect, useRef, useState } from "react";
 import { useAutosave, useCopiedFlash, useT, Icon, InfoTooltip, StatusDot } from "@voltius/ui";
 import type { PluginAPI } from "@/plugins/api";
+import { reasonTitle } from "@/components/shared/greyed";
 import {
   setupNewGist,
   linkExistingGist,
@@ -140,6 +141,7 @@ function RolePill({
   label,
   active,
   disabled,
+  reason,
   title,
   onClick,
 }: {
@@ -147,6 +149,7 @@ function RolePill({
   label: string;
   active: boolean;
   disabled?: boolean;
+  reason?: string | false;
   title: string;
   onClick: () => void;
 }) {
@@ -155,7 +158,7 @@ function RolePill({
       type="button"
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className={[
         "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors",
         active
@@ -264,7 +267,8 @@ function GistRow({
           label={t("roleExport")}
           active={isExportDest}
           disabled={isLastExport}
-          title={isLastExport ? t("roleExportLastTitle") : t("roleExportTitle")}
+          reason={isLastExport && t("roleExportLastTitle")}
+          title={t("roleExportTitle")}
           onClick={() => onToggleExportDest(!isExportDest)}
         />
       </div>
@@ -623,7 +627,7 @@ export function createSettingsPage(api: PluginAPI): React.FC {
 
         {/* Credentials */}
         <div className="flex flex-col gap-3 p-4 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
-          <p className="text-xs font-semibold text-(--t-text-muted) uppercase tracking-wide">
+          <p className="text-xs font-semibold text-(--t-text-muted) uppercase section-label tracking-wide">
             {t("credentials")}
           </p>
           <SecretInput
@@ -664,11 +668,11 @@ export function createSettingsPage(api: PluginAPI): React.FC {
         {/* Registered Gists */}
         <div className="flex flex-col gap-3 p-4 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-(--t-text-muted) uppercase tracking-wide">
+            <p className="text-xs font-semibold text-(--t-text-muted) uppercase section-label tracking-wide">
               {t("gists")} {gists.length > 0 && `(${gists.length})`}
             </p>
             {gists.length > 0 && (
-              <p className="text-[10px] text-(--t-text-dim)">
+              <p className="text-3xs text-(--t-text-dim)">
                 <Rich
                   text={t("rolesHint")}
                   nodes={{
@@ -806,7 +810,7 @@ export function createSettingsPage(api: PluginAPI): React.FC {
         {/* Sync */}
         {configured && (
           <div className="flex flex-col gap-3 p-4 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
-            <p className="text-xs font-semibold text-(--t-text-muted) uppercase tracking-wide">
+            <p className="text-xs font-semibold text-(--t-text-muted) uppercase section-label tracking-wide">
               {t("sync")}
             </p>
             <Row label={t("status")}>
@@ -847,7 +851,7 @@ export function createSettingsPage(api: PluginAPI): React.FC {
         {/* Devices (import source gist only) */}
         {configured && sourceManifest && sourceManifest.devices.length > 0 && (
           <div className="flex flex-col gap-3 p-4 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
-            <p className="text-xs font-semibold text-(--t-text-muted) uppercase tracking-wide">
+            <p className="text-xs font-semibold text-(--t-text-muted) uppercase section-label tracking-wide">
               {t("devicesTitle", { count: sourceManifest.devices.length })}
             </p>
             <div className="flex flex-col gap-1">

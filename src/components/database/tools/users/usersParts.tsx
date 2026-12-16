@@ -41,7 +41,7 @@ export function PrincipalBadges({ principal }: { principal: DbPrincipal }) {
         <span
           key={key}
           data-users-badge={key}
-          className={`shrink-0 px-1 rounded text-[0.6875rem] font-semibold whitespace-nowrap ${key === "you" || key === "superuser"
+          className={`shrink-0 px-1 rounded text-3xs font-semibold whitespace-nowrap ${key === "you" || key === "superuser"
             ? "text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_14%,transparent)]"
             : "text-(--t-text-secondary) bg-(--t-bg-input)"}`}
         >

@@ -1,0 +1,10 @@
+{
+  "id": "plugin-flat-ui",
+  "name": "Flat UI",
+  "version": "1.0.0",
+  "minAppVersion": "0.96.0",
+  "description": "A flatter, calmer look: solid surfaces instead of glass on cards, bars and the sidebar (folder cards stay as they are), a 12px floor for small text, sentence-case section labels and one shared page gutter.",
+  "icon": "lucide:layers",
+  "permissions": [],
+  "defaultEnabled": false
+}

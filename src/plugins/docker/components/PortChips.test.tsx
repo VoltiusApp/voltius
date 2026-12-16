@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { tapGreyedReasons } from "@/test/touchTap";
 import { PortChips } from "./PortChips";
 import { initTestDockerRuntime } from "../testRuntime";
 import type { PortMapping } from "../types";
@@ -46,6 +47,11 @@ describe("PortChips", () => {
     expect(chip.disabled).toBe(true);
     await userEvent.click(chip);
     expect(reach).not.toHaveBeenCalled();
+  });
+
+  test("a tap on an inert chip shows why it is greyed", () => {
+    render(<PortChips ports={[p({ protocol: "udp", container_port: 53, host_port: 53 })]} sessionId="s1" isRemote />);
+    expect(tapGreyedReasons(screen.getByRole("button", { name: /53\/udp/ }))).toEqual(["UDP ports can't be opened from here"]);
   });
 
   test("ports past the limit collapse into an overflow button", async () => {

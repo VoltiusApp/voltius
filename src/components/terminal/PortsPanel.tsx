@@ -213,7 +213,7 @@ export function PortsPanel() {
 
       {/* Saved rules */}
       {rules.length > 0 && (
-        <div className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-(--t-text-dim)">
+        <div className="px-3 pt-2 pb-1 text-3xs font-semibold tracking-wide text-(--t-text-dim)">
           {t("terminal.ports.sectionSaved")}
         </div>
       )}
@@ -253,7 +253,7 @@ export function PortsPanel() {
       {(visibleUnclaimed.length > 0 || suppressedRows.length > 0) && (
         <>
           {visibleUnclaimed.length > 0 && (
-            <div className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-(--t-text-dim)">
+            <div className="px-3 pt-2 pb-1 text-3xs font-semibold tracking-wide text-(--t-text-dim)">
               {t("terminal.ports.sectionActive")}
             </div>
           )}
@@ -288,7 +288,7 @@ export function PortsPanel() {
           })}
 
           {suppressedRows.length > 0 && (
-            <div className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-(--t-text-dim)">
+            <div className="px-3 pt-2 pb-1 text-3xs font-semibold tracking-wide text-(--t-text-dim)">
               {t("terminal.ports.sectionSuppressed")}
             </div>
           )}

@@ -58,7 +58,7 @@ function Cluster({ api, session, t }: { api: PluginAPI; session: PluginSession; 
     <div className="flex flex-col h-full overflow-y-auto">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-(--t-border) shrink-0">
         <Icon icon="devicon-plain:kubernetes" width={13} className="text-(--t-text-muted) shrink-0" />
-        <span className="flex-1 min-w-0 truncate text-[11px] text-(--t-text-muted)" title={context ?? undefined}>
+        <span className="flex-1 min-w-0 truncate text-2xs text-(--t-text-muted)" title={context ?? undefined}>
           {context ? t("context", { name: context }) : t("noContext")}
         </span>
         <button
@@ -81,8 +81,8 @@ function Cluster({ api, session, t }: { api: PluginAPI; session: PluginSession; 
               onChange={setNamespace}
             />
           )}
-          {scope === "context" && <p className="text-[10px] text-(--t-text-muted)">{t("contextNamespaceOnly")}</p>}
-          {notice && <p role="status" className="text-[10px] text-(--t-text-muted)">{notice}</p>}
+          {scope === "context" && <p className="text-3xs text-(--t-text-muted)">{t("contextNamespaceOnly")}</p>}
+          {notice && <p role="status" className="text-3xs text-(--t-text-muted)">{notice}</p>}
         </div>
       )}
 
@@ -90,7 +90,7 @@ function Cluster({ api, session, t }: { api: PluginAPI; session: PluginSession; 
 
       {groups.map((n) => (
         <div key={n}>
-          <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-(--t-text-muted)">{n}</p>
+          <p className="px-3 pt-2 pb-1 text-3xs font-semibold text-(--t-text-muted)">{n}</p>
           {pods
             .filter((p) => p.namespace === n)
             .map((pod) => (
@@ -138,15 +138,15 @@ function PodRow({ pod, now, open, onToggle, onDelete, handlers, t }: {
         className="flex items-center gap-2 px-3 py-1.5 hover:bg-(--t-bg-card-hover) cursor-pointer select-none"
       >
         <StatusDot tone={TONE[pod.tone]} size="sm" label={pod.status} />
-        <span className="flex-1 min-w-0 truncate text-[11px] font-medium text-(--t-text-primary)">{pod.name}</span>
+        <span className="flex-1 min-w-0 truncate text-2xs font-medium text-(--t-text-primary)">{pod.name}</span>
         {pod.tone !== "ok" && (
-          <span className={`shrink-0 text-[10px] ${pod.tone === "bad" ? "text-(--t-status-error)" : "text-(--t-text-muted)"}`}>{pod.status}</span>
+          <span className={`shrink-0 text-3xs ${pod.tone === "bad" ? "text-(--t-status-error)" : "text-(--t-text-muted)"}`}>{pod.status}</span>
         )}
-        <span title={t("ready")} className="shrink-0 text-[10px] tabular-nums text-(--t-text-muted)">{pod.ready}/{pod.total}</span>
+        <span title={t("ready")} className="shrink-0 text-3xs tabular-nums text-(--t-text-muted)">{pod.ready}/{pod.total}</span>
         {pod.restarts > 0 && (
-          <span title={t("restarts", { count: pod.restarts })} className="shrink-0 text-[10px] tabular-nums text-(--t-status-warning)">↻{pod.restarts}</span>
+          <span title={t("restarts", { count: pod.restarts })} className="shrink-0 text-3xs tabular-nums text-(--t-status-warning)">↻{pod.restarts}</span>
         )}
-        <span className="shrink-0 w-9 text-right text-[10px] tabular-nums text-(--t-text-muted)">{age(pod.createdAt, now)}</span>
+        <span className="shrink-0 w-9 text-right text-3xs tabular-nums text-(--t-text-muted)">{age(pod.createdAt, now)}</span>
         <Icon icon={open ? "lucide:chevron-up" : "lucide:chevron-down"} width={12} className="shrink-0 text-(--t-text-muted)" />
       </div>
       {open && (
@@ -154,7 +154,7 @@ function PodRow({ pod, now, open, onToggle, onDelete, handlers, t }: {
           {pod.containers.map((c) => (
             <div key={`${c.init}-${c.name}`} className="flex items-center gap-1 min-w-0">
               <Icon icon={c.init ? "lucide:hourglass" : "lucide:box"} width={11} className="shrink-0 text-(--t-text-muted)" />
-              <span className="flex-1 min-w-0 truncate text-[10px] text-(--t-text-primary)">
+              <span className="flex-1 min-w-0 truncate text-3xs text-(--t-text-primary)">
                 {c.name}
                 {c.init && <span className="text-(--t-text-muted)">{` · ${t("init")}`}</span>}
               </span>
@@ -163,7 +163,7 @@ function PodRow({ pod, now, open, onToggle, onDelete, handlers, t }: {
                   key={a.key}
                   onClick={a.run}
                   title={a.key === "previous" ? t("previousLogsHint") : a.label}
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] text-(--t-text-muted) hover:text-(--t-text-primary) hover:bg-(--t-bg-card-hover)"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-3xs text-(--t-text-muted) hover:text-(--t-text-primary) hover:bg-(--t-bg-card-hover)"
                 >
                   <Icon icon={a.icon} width={11} />
                   {a.label}
@@ -174,7 +174,7 @@ function PodRow({ pod, now, open, onToggle, onDelete, handlers, t }: {
           <div className="flex justify-end">
             <button
               onClick={onDelete}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] text-(--t-status-error) opacity-70 hover:opacity-100 hover:bg-(--t-bg-card-hover)"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-3xs text-(--t-status-error) opacity-70 hover:opacity-100 hover:bg-(--t-bg-card-hover)"
             >
               <Icon icon="lucide:trash-2" width={11} />
               {t("delete")}
@@ -187,5 +187,5 @@ function PodRow({ pod, now, open, onToggle, onDelete, handlers, t }: {
 }
 
 function Hint({ text, warn }: { text: string; warn?: boolean }) {
-  return <p className={`px-3 py-3 text-[11px] leading-relaxed ${warn ? "text-(--t-status-error)" : "text-(--t-text-muted)"}`}>{text}</p>;
+  return <p className={`px-3 py-3 text-2xs leading-relaxed ${warn ? "text-(--t-status-error)" : "text-(--t-text-muted)"}`}>{text}</p>;
 }

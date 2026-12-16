@@ -158,7 +158,7 @@ export function TeamSessions() {
   if (sessionsLock) {
     return (
       <div className="mb-6">
-        <h2 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h2 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("hosts.teamSessions.title")}
         </h2>
         <p className="flex items-center gap-1.5 text-xs opacity-60 text-(--t-text-dim)">
@@ -174,7 +174,7 @@ export function TeamSessions() {
     return (
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-3">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h2 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             {t("hosts.teamSessions.title")}
           </h2>
           <JoinByCodeButton onClick={() => setShowJoinModal(true)} disabledReason={joinGrey.title} />
@@ -242,7 +242,7 @@ export function TeamSessions() {
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+        <h2 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
           {t("hosts.teamSessions.title")}
         </h2>
         <span

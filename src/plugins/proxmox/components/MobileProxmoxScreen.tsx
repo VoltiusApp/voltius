@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
 import type { FC } from "react";
+import { reasonTitle } from "@/components/shared/greyed";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { useIsProxmoxHost } from "../useIsProxmoxHost";
 import { createProxmoxService } from "../services";
@@ -59,7 +60,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
                 {t("snapshotsTitle", { name: state.selectedVmName })}
               </span>
               {session?.connectionName && (
-                <span className="text-[11px] text-(--t-text-dim) leading-tight truncate">{session.connectionName}</span>
+                <span className="text-2xs text-(--t-text-dim) leading-tight truncate">{session.connectionName}</span>
               )}
             </span>
             <button onClick={() => void px.fetchSnapshots(vmid)} disabled={state.loading} className="p-2 text-(--t-text-dim) disabled:opacity-40">
@@ -83,6 +84,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
             <button
               data-mobile-proxmox-snap-create
               disabled={!state.snapshotInput.trim()}
+              {...reasonTitle(!state.snapshotInput.trim() && t("snapshotNameRequired"))}
               onClick={async () => {
                 const name = state.snapshotInput.trim();
                 if (!name) return;

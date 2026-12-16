@@ -176,7 +176,7 @@ function CellEditor({ value, nullable, onFinish }: { value: DbValue; nullable: b
         onBlur={() => finish(true)}
         {...formIdentifierProps}
       />
-      <NullToggle pressed={draft.isNull} nullable={nullable} onToggle={draft.toggleNull} className="h-6 px-1.5 text-[10px]" />
+      <NullToggle pressed={draft.isNull} nullable={nullable} onToggle={draft.toggleNull} className="h-6 px-1.5 text-3xs" />
     </div>
   );
 }

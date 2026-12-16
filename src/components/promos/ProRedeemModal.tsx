@@ -61,11 +61,11 @@ function SyncDemo() {
       className="m-0 relative h-[236px] flex items-center justify-center px-4 bg-(--t-bg-base) border-b border-(--t-border)"
     >
       <div className="w-[220px] min-w-0 h-[150px] rounded-[10px] bg-(--t-bg-elevated) ring-1 ring-(--t-border) p-2.5 flex flex-col gap-1.5">
-        <div className="text-[10px] font-semibold text-(--t-text-muted) mb-0.5">{t("shared.promos.pro.demo.laptop")}</div>
-        {HOSTS.map((host) => <div key={host} className={`${row} h-[26px] px-2 text-[11px]`}>{host}</div>)}
-        <div className={`${row} promo-add h-[26px] px-2 text-[11px] ring-1 ring-(--t-accent) text-(--t-text-bright)`}>
+        <div className="text-3xs font-semibold text-(--t-text-muted) mb-0.5">{t("shared.promos.pro.demo.laptop")}</div>
+        {HOSTS.map((host) => <div key={host} className={`${row} h-[26px] px-2 text-2xs`}>{host}</div>)}
+        <div className={`${row} promo-add h-[26px] px-2 text-2xs ring-1 ring-(--t-accent) text-(--t-text-bright)`}>
           homelab-pve
-          <span className="ml-auto text-[9px] text-(--t-accent)">{t("shared.promos.pro.demo.new")}</span>
+          <span className="ml-auto text-3xs text-(--t-accent)">{t("shared.promos.pro.demo.new")}</span>
         </div>
       </div>
 
@@ -74,19 +74,19 @@ function SyncDemo() {
         <span className="absolute left-1/2 -top-[19px] -ml-[19px] w-[38px] h-[38px] rounded-[10px] bg-(--t-bg-elevated) ring-1 ring-(--t-border) flex items-center justify-center z-1">
           <Icon icon="lucide:server" width={18} className="text-(--t-accent)" />
         </span>
-        <span className="absolute left-1/2 top-6 -translate-x-1/2 flex items-center gap-1 text-[10px] text-(--t-text-muted) whitespace-nowrap">
+        <span className="absolute left-1/2 top-6 -translate-x-1/2 flex items-center gap-1 text-3xs text-(--t-text-muted) whitespace-nowrap">
           <Icon icon="lucide:lock" width={10} />
           {t("shared.promos.pro.demo.encrypted")}
         </span>
       </div>
 
       <div className="w-[118px] shrink-0 h-[190px] rounded-[18px] bg-(--t-bg-elevated) ring-1 ring-(--t-border) px-2 py-3.5 flex flex-col gap-1.5">
-        <div className="text-[10px] font-semibold text-(--t-text-muted) mb-0.5 pl-0.5">{t("shared.promos.pro.demo.phone")}</div>
-        {HOSTS.map((host) => <div key={host} className={`${row} h-6 px-1.5 text-[10px]`}>{host}</div>)}
-        <div className={`${row} promo-arrive h-6 px-1.5 text-[10px] text-(--t-text-bright)`}>homelab-pve</div>
+        <div className="text-3xs font-semibold text-(--t-text-muted) mb-0.5 pl-0.5">{t("shared.promos.pro.demo.phone")}</div>
+        {HOSTS.map((host) => <div key={host} className={`${row} h-6 px-1.5 text-3xs`}>{host}</div>)}
+        <div className={`${row} promo-arrive h-6 px-1.5 text-3xs text-(--t-text-bright)`}>homelab-pve</div>
       </div>
 
-      <figcaption className="absolute bottom-3.5 inset-x-4 text-center text-[11px] text-(--t-text-muted)">
+      <figcaption className="absolute bottom-3.5 inset-x-4 text-center text-2xs text-(--t-text-muted)">
         {t("shared.promos.pro.demo.caption")}
       </figcaption>
     </figure>

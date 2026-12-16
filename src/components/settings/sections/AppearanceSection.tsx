@@ -62,7 +62,7 @@ export default function AppearanceSection() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-4 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-4 text-(--t-text-dim)">
           {t("settings.appearance.interface")}
         </h3>
         <ScaleSection />
@@ -88,7 +88,7 @@ export default function AppearanceSection() {
         const fmt = (d: Date) => formatTime(d, HOUR_MINUTE);
         return (
           <div className="mb-6">
-            <h3 className="text-xs font-bold uppercase tracking-widest mb-4 text-(--t-text-dim)">
+            <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-4 text-(--t-text-dim)">
               {t("settings.appearance.automation.title")}
             </h3>
             <div data-settings-card className={`${SETTINGS_SURFACE} p-4 space-y-4`}>
@@ -166,7 +166,7 @@ export default function AppearanceSection() {
 
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             <SettingMark id="theme.activeThemeId">{t("settings.appearance.colorTheme")}</SettingMark>
           </h3>
           <div className="flex gap-1">
@@ -216,7 +216,7 @@ export default function AppearanceSection() {
                   {theme.name}
                 </span>
                 {theme.id === DYNAMIC_THEME_ID && (
-                  <span data-theme-dynamic className="-mt-2 text-[11px] leading-tight text-(--t-text-dim)">
+                  <span data-theme-dynamic className="-mt-2 text-2xs leading-tight text-(--t-text-dim)">
                     {t("settings.appearance.dynamicThemeHint")}
                   </span>
                 )}
@@ -286,7 +286,7 @@ export default function AppearanceSection() {
         </div>
 
         <div className="flex items-center justify-between mt-6 mb-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             {t("settings.appearance.marketplace.available")}
           </h3>
           <BrowseMarketplaceThemesButton onClick={openMarketplaceThemes} className="vt-hit" />
@@ -312,14 +312,14 @@ export default function AppearanceSection() {
                     <span className="text-xs font-medium leading-tight truncate text-(--t-text-primary)">{item.entry.name}</span>
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0 bg-(--t-accent) text-(--t-bg-base) ${disabled ? "opacity-40" : ""}`}
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-medium shrink-0 bg-(--t-accent) text-(--t-bg-base) ${disabled ? "opacity-40" : ""}`}
                       >
                         <Icon icon={busy ? "lucide:loader" : "lucide:download"} width={11} className={busy ? "animate-spin" : undefined} />
                         {t("settings.appearance.marketplace.get")}
                       </span>
                       <MarketplaceSourceBadge sourceName={item.sourceName} />
                     </span>
-                    {item.disabledReason && <span className="text-[11px] leading-tight text-(--t-text-dim)">{item.disabledReason}</span>}
+                    {item.disabledReason && <span className="text-2xs leading-tight text-(--t-text-dim)">{item.disabledReason}</span>}
                   </span>
                 </button>
               );

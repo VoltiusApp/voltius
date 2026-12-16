@@ -39,14 +39,14 @@ export function DeletedItemRow({ item, vaultName, busy, onRecover, onErase }: {
       change={item}
       detail={changeDetail(t, item, vaultName)}
       note={note && (
-        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-(--t-accent) truncate">
+        <p className="mt-0.5 flex items-center gap-1 text-2xs text-(--t-accent) truncate">
           <Icon icon="lucide:link" width={11} className="shrink-0" />
           {note}
         </p>
       )}
       actions={(
         <>
-          <span className="text-[11px] text-(--t-text-dim) tabular-nums">{versionTime(item.deletedAt)}</span>
+          <span className="text-2xs text-(--t-text-dim) tabular-nums">{versionTime(item.deletedAt)}</span>
           <button
             type="button"
             className="vt-icon-btn p-1.5 rounded-md text-(--t-text-dim) hover:text-(--t-status-error) disabled:opacity-50"

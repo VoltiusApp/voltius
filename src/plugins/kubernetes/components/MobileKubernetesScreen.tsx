@@ -87,7 +87,7 @@ function Cluster({ api, session, onBack, t }: { api: PluginAPI; session: PluginS
           {pods.map((pod, i) => (
             <div key={podKey(pod)}>
               {!filter && pod.namespace !== pods[i - 1]?.namespace && (
-                <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-(--t-text-dim)">{pod.namespace}</p>
+                <p className="px-4 pt-3 pb-1 text-2xs font-semibold text-(--t-text-dim)">{pod.namespace}</p>
               )}
               <button
                 onClick={() => setSheetFor(pod)}
@@ -179,7 +179,7 @@ export function createMobileKubernetesLogsScreen(api: PluginAPI): FC<MobileScree
       <div className="absolute inset-0 z-40 flex flex-col bg-(--t-bg-base)">
         <MobileScreenHeader title={logsTitle(t, target, previous)} subtitle={session?.connectionName} onBack={onBack} />
         {ready ? (
-          <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-[11px] leading-4 px-3 py-2 pb-[env(safe-area-inset-bottom,0px)]" />
+          <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-2xs leading-4 px-3 py-2 pb-[env(safe-area-inset-bottom,0px)]" />
         ) : (
           <Empty text={t("notConnected")} />
         )}

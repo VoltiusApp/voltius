@@ -97,7 +97,7 @@ export const FALLBACK_META: ActionMeta = {
 function AuditBadge({ accent, title, children }: { accent?: boolean; title?: string; children: React.ReactNode }) {
   return (
     <span
-      className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+      className="text-3xs px-1.5 py-0.5 rounded-full font-medium"
       title={title}
       style={
         accent

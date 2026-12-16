@@ -163,13 +163,13 @@ function SnippetRow({
               <Icon icon="lucide:pin" width={10} style={{ color: "var(--t-accent)", flexShrink: 0 }} />
             )}
           </div>
-          <p className="text-[11px] font-mono truncate mt-0.5 leading-tight" style={{ color: "var(--t-text-muted)" }}>
+          <p className="text-2xs font-mono truncate mt-0.5 leading-tight" style={{ color: "var(--t-text-muted)" }}>
             <SnippetPreview snippet={snippet} />
           </p>
           {snippet.tags.length > 0 && (
             <div className="flex gap-1 mt-1 flex-wrap">
               {snippet.tags.map((tag) => (
-                <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-sm"
+                <span key={tag} className="text-3xs px-1.5 py-0.5 rounded-sm"
                   style={{ background: "var(--t-bg-input)", color: "var(--t-text-muted)" }}>
                   {tag}
                 </span>
@@ -506,10 +506,10 @@ export function SnippetsPanel() {
                   <Icon icon={isCollapsed ? "lucide:chevron-right" : "lucide:chevron-down"}
                     width={11} style={{ color: "var(--t-text-muted)" }} />
                   <FolderGlyph folder={folder} width={13} />
-                  <span className="text-[11px] font-medium" style={{ color: "var(--t-text-primary)" }}>
+                  <span className="text-2xs font-medium" style={{ color: "var(--t-text-primary)" }}>
                     {folder.name}
                   </span>
-                  <span className="text-[10px]" style={{ color: "var(--t-text-muted)" }}>
+                  <span className="text-3xs" style={{ color: "var(--t-text-muted)" }}>
                     {folderSnippets.length}
                   </span>
                 </button>

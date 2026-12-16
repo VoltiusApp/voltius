@@ -205,7 +205,7 @@ export default function ShortcutsSection() {
         ) : (
           grouped.map((group) => (
             <div key={group.id}>
-              <h3 className="text-[11px] font-bold uppercase tracking-widest mb-2 px-1 text-(--t-text-secondary)">
+              <h3 className="text-2xs font-bold uppercase section-label tracking-widest mb-2 px-1 text-(--t-text-secondary)">
                 {t(`settings.shortcuts.group.${group.id}`)}
               </h3>
               <div
@@ -249,7 +249,7 @@ export default function ShortcutsSection() {
                             setRecording(isRecording ? null : sc.id);
                             setConflict(null);
                           }}
-                          className={`rounded-md text-[11px] font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
+                          className={`rounded-md text-2xs font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
                           style={{
                             background: isRecording || isConflict
                               ? "transparent"
@@ -290,7 +290,7 @@ export default function ShortcutsSection() {
                           <span
                             key={formatShortcut(alias)}
                             title={t("settings.shortcuts.aliasTitle")}
-                            className="rounded-md text-[11px] font-mono leading-none text-(--t-text-muted)"
+                            className="rounded-md text-2xs font-mono leading-none text-(--t-text-muted)"
                             style={{
                               background: "var(--t-bg-base)",
                               border: "1px solid var(--t-border)",

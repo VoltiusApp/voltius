@@ -215,6 +215,7 @@
       "hostDidNotShareKey": "L'hôte n'a pas partagé la clé de session. Demandez-lui de partager à nouveau.",
       "invalidJson": "JSON invalide",
       "notVoltiusExportBundle": "Ce n'est pas un fichier d'export Voltius (attendu : { version: 1, ... })",
+      "exportBundleTooNew": "Cette sauvegarde nécessite une version plus récente de Voltius. Mettez Voltius à jour pour l'importer.",
       "malformedExportBundle": "Le fichier est endommagé : « {{collection}} » n'est pas une liste d'éléments.",
       "exportSecretsUnreadable": "Export interrompu : les secrets de {{names}} n'ont pas pu être lus. Réessayez, ou retirez ces éléments de l'export.",
       "invalidEncryptedFile": "Fichier chiffré invalide",

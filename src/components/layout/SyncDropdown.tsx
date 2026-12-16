@@ -62,7 +62,7 @@ function SyncSection({ provider, onAction }: { provider: SyncProviderView; onAct
       {status && (
         <>
           {status.reason && (
-            <p className="text-[10px] leading-relaxed break-words" style={{ color: status.color }}>
+            <p className="text-3xs leading-relaxed break-words" style={{ color: status.color }}>
               {status.reason}
             </p>
           )}
@@ -70,7 +70,7 @@ function SyncSection({ provider, onAction }: { provider: SyncProviderView; onAct
           {provider.state.blobSizeBytes !== null && (
             <div className="flex items-center gap-1" style={{ color: "var(--t-text-muted)" }}>
               <Icon icon="lucide:lock" width={10} />
-              <span className="text-[10px]">{t("layout.sync.encryptedBlob", { size: formatBytes(provider.state.blobSizeBytes) })}</span>
+              <span className="text-3xs">{t("layout.sync.encryptedBlob", { size: formatBytes(provider.state.blobSizeBytes) })}</span>
             </div>
           )}
         </>
@@ -86,7 +86,7 @@ function EntityCounts() {
     <ContentCounts
       counts={useVaultContents()}
       className="px-3 py-2 flex flex-wrap gap-1.5"
-      itemClassName="flex items-center gap-1 px-2 py-0.5 rounded-sm text-[10px]"
+      itemClassName="flex items-center gap-1 px-2 py-0.5 rounded-sm text-3xs"
       itemStyle={{ background: "var(--t-bg-elevated)", color: "var(--t-text-secondary)", border: "1px solid var(--t-border)" }}
       iconWidth={10}
     />
@@ -102,7 +102,7 @@ function MoreSyncProviders({ installer }: { installer: SyncInstaller }) {
 
   return (
     <div className="px-3 py-2.5 space-y-2" style={{ borderTop: "1px solid var(--t-border)" }}>
-      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "var(--t-text-dim)" }}>
+      <span className="text-3xs font-bold uppercase section-label tracking-widest" style={{ color: "var(--t-text-dim)" }}>
         {t("layout.sync.moreProviders")}
       </span>
       {available.map((plugin) => (

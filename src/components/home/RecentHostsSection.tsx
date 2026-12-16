@@ -41,7 +41,7 @@ export function RecentHostsSection({ onSeeAll }: Props) {
     <div className="mb-8">
       <div className="flex items-center justify-between mb-4">
         <h2
-          className="text-xs font-bold uppercase tracking-widest"
+          className="text-xs font-bold uppercase section-label tracking-widest"
           style={{ color: "var(--t-text-dim)" }}
         >
           {t("home.recentHosts.title")}

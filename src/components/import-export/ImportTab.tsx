@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import LogoSvg from "/logo.svg?react";
 import { useDefaultVaultId, resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
-import { isLocked } from "@/services/import-export/formats";
+import { isLocked, madeByNewerVoltius } from "@/services/import-export/formats";
+import { clientVersion } from "@/services/clientHeaders";
 import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, ImportNotice, ImportOutcome, KeyExport, LockedImport, PortForwardingRuleExport, SnippetExport } from "@/services/import-export/formats";
 import { runImport, reloadAll } from "@/services/import-export/registry";
 import { findDupes, namedList, newImportCtx, removeReplaced } from "@/services/import-export/context";
@@ -60,7 +61,7 @@ function ReadOnlySection({ label, rows }: { label: string; rows: { icon: string;
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim) mb-1">{label}</span>
+      <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) mb-1">{label}</span>
       {rows.map((r, i) => (
         <ItemRow key={i} icon={r.icon} title={r.title} sub={r.sub} readOnly isDupe={false} action="include" onToggle={() => {}} onActionChange={() => {}} />
       ))}
@@ -159,7 +160,7 @@ function GroupHeader({ label, icon, included, total, allSkipped, collapsed, onTo
       >
         <Icon icon={collapsed ? "lucide:chevron-right" : "lucide:chevron-down"} width={11} style={{ color: "var(--t-text-dim)" }} />
         <Icon icon={icon} width={12} style={{ color: "var(--t-text-dim)" }} />
-        <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{label}</span>
+        <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{label}</span>
         <span className="text-xs text-(--t-text-muted)">{included}/{total}</span>
       </button>
       {!collapsed && (
@@ -194,6 +195,16 @@ const RESULT_TONES = {
   warning: { color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "color-mix(in srgb, var(--t-status-warning) 25%, transparent)", icon: "lucide:triangle-alert" },
   error: { color: "var(--t-status-error)", background: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.25)", icon: "lucide:circle-alert" },
 } as const;
+
+function WarningNote({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`flex items-start gap-2 px-3 py-2 rounded-lg text-xs ${className}`}
+      style={{ color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--t-status-warning) 30%, transparent)" }}>
+      <Icon icon="lucide:triangle-alert" width={13} className="mt-0.5 shrink-0" />
+      {children}
+    </div>
+  );
+}
 
 function ResultBanner({ result }: { result: ImportResult | null }) {
   if (!result) return null;
@@ -250,6 +261,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
+  useEffect(() => { void clientVersion().then(setAppVersion); }, []);
 
   const writableVaults = useVaultList(true);
   const teams = useTeamStore((s) => s.teams);
@@ -663,6 +676,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
         {/* Item list */}
         <div className="flex-1 overflow-y-auto min-h-0 flex flex-col gap-4 pr-0.5">
+          {madeByNewerVoltius(bundle, appVersion) && <WarningNote>{t("importExport.import.newerBackup")}</WarningNote>}
           {groups.map(g => {
             const visibleRows = g.rows.filter(Boolean);
             if (g.meta.length === 0 || visibleRows.length === 0) return null;
@@ -670,11 +684,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
             return (
               <div key={g.type}>
                 {g.type === "keys" && teamTargets.map((team) => (
-                  <div key={team} className="flex items-start gap-2 px-3 py-2 mb-2 rounded-lg text-xs"
-                    style={{ color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--t-status-warning) 30%, transparent)" }}>
-                    <Icon icon="lucide:triangle-alert" width={13} className="mt-0.5 shrink-0" />
-                    {t("importExport.import.teamKeysWarning", { team })}
-                  </div>
+                  <WarningNote key={team} className="mb-2">{t("importExport.import.teamKeysWarning", { team })}</WarningNote>
                 ))}
                 <GroupHeader
                   label={g.label} icon={g.icon}
@@ -752,7 +762,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
         <div data-chip-group className="flex flex-wrap gap-1.5">
           {IMPORTERS.map(importer => (
             <SourceChip
@@ -782,7 +792,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
       {writableVaults.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
           <VaultChipSelect selectedIds={targetVaultIds} onChange={setTargetVaultIds} writableOnly />
         </div>
       )}

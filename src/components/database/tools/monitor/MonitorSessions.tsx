@@ -44,7 +44,7 @@ function OwnBadge({ row }: { row: DbServerSession }) {
     <span
       data-monitor-own={own}
       title={own === "monitor" ? t(`${M}.reason.ownConnection`) : t(`${M}.own.workspaceTip`, { database: workspaceDatabase(t, row) })}
-      className="shrink-0 px-1 rounded text-[0.6875rem] font-semibold text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_14%,transparent)]"
+      className="shrink-0 px-1 rounded text-3xs font-semibold text-(--t-accent) bg-[color-mix(in_srgb,var(--t-accent)_14%,transparent)]"
     >
       {t(`${M}.own.${own}`)}
     </span>

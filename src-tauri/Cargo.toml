@@ -104,8 +104,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 rustls-native-certs = "0.8"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-# crates.io drag 2.1.1 needs gtk 0.18; this rev (master, PR #110) uses gtk 0.19.
-drag = { git = "https://github.com/crabnebula-dev/drag-rs", rev = "7b5a0ee94d0e7da50287e6a46fd98b8db8b2d3c1" }
+drag = "2.2.0"
 tauri-plugin-updater = "2"
 minisign-verify = "0.3"
 tauri-plugin-single-instance = "2"

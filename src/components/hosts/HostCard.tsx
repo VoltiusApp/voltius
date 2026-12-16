@@ -179,7 +179,7 @@ function HostCardBody({
     <span className="flex items-center" title={presenceTitle}>
       <MiniAvatar name={presence.primary.avatar} size={18} />
       {presence.overflow > 0 && (
-        <span className="ml-1 text-[10px] font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
+        <span className="ml-1 text-3xs font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
           +{presence.overflow}
         </span>
       )}
@@ -272,7 +272,7 @@ function HostCardBody({
       {...connectTitle}
     >
       <Icon icon={openIcon(connection)} width={18} />
-      {viewOnly && !isList && <span className="ml-1.5 text-[10px] font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
+      {viewOnly && !isList && <span className="ml-1.5 text-3xs font-semibold text-(--t-text-secondary)">{t("members.viewAs.level.view")}</span>}
     </button>
   );
 
@@ -370,7 +370,7 @@ function HostCardBody({
           {/* Always 26px tall, so the actions line up across a row of tagged and untagged hosts. */}
           <div className="w-full min-h-[26px]">
             {connection.tags.length > 0 && (
-              <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" />
+              <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" />
             )}
           </div>
 

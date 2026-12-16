@@ -3,7 +3,7 @@ import { Icon } from "@iconify/react";
 import { hostKeyTypeLabel, isTlsPin } from "@/services/knownHosts";
 import type { KnownHost } from "@/types";
 
-const BADGE = "shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded text-[10px] font-semibold whitespace-nowrap";
+const BADGE = "shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded text-3xs font-semibold whitespace-nowrap";
 const NEUTRAL = `${BADGE} bg-(--t-bg-elevated) text-(--t-text-dim)`;
 
 export function KnownHostBadges({ host }: { host: KnownHost }) {

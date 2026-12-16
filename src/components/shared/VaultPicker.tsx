@@ -112,12 +112,12 @@ export function VaultPicker({
                     {v.name}
                   </span>
                   {!writable && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style={{ color: "var(--t-text-dim)", background: "var(--t-bg-elevated)" }}>
+                    <span className="text-3xs px-1.5 py-0.5 rounded-full shrink-0" style={{ color: "var(--t-text-dim)", background: "var(--t-bg-elevated)" }}>
                       {t("shared.vaultPicker.memberBadge")}
                     </span>
                   )}
                   {writable && role && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style={{ color: "var(--t-text-dim)", background: "var(--t-bg-elevated)" }}>
+                    <span className="text-3xs px-1.5 py-0.5 rounded-full shrink-0" style={{ color: "var(--t-text-dim)", background: "var(--t-bg-elevated)" }}>
                       {role}
                     </span>
                   )}

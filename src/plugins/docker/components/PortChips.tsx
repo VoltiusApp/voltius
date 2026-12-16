@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 import { getDockerApi, useDockerT } from "../runtime";
 import { classifyPorts, actionFor, type ClassifiedPort } from "../ports";
 import type { PortMapping } from "../types";
@@ -14,8 +15,8 @@ interface Props {
 }
 
 const SIZE = {
-  sm: "text-[10px] px-1 py-0 gap-0.5",
-  md: "text-[11px] px-2 py-1 gap-1",
+  sm: "text-3xs px-1 py-0 gap-0.5",
+  md: "text-2xs px-2 py-1 gap-1",
 } as const;
 
 export function PortChips({ ports, sessionId, isRemote, limit, size = "sm", onOverflow }: Props) {
@@ -63,7 +64,7 @@ export function PortChips({ ports, sessionId, isRemote, limit, size = "sm", onOv
           <button
             key={k}
             disabled={inert || busy === k}
-            title={c.inertReason ? t(c.inertReason) : t(c.kind === "http" ? "portOpenInBrowser" : "portForwardAndCopy", { port: c.full })}
+            {...reasonTitle(c.inertReason && t(c.inertReason), t(c.kind === "http" ? "portOpenInBrowser" : "portForwardAndCopy", { port: c.full }))}
             onClick={(e) => { e.stopPropagation(); void open(c); }}
             className={`flex items-center rounded-sm font-mono shrink-0 ${SIZE[size]} ${
               inert

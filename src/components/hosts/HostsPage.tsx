@@ -658,13 +658,13 @@ export default function HostsPage() {
 
         {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
-        <TeamVaultNotes className="mx-5 mt-3" />
+        <TeamVaultNotes className="mx-(--bar-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
           onClick={() => {
             if (!showForm && !showSerialForm && !editingFolder && !showSnippetPicker) return;
             formRef.current?.flush();
