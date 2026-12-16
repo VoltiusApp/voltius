@@ -20,6 +20,8 @@ use crate::sftp::SftpManager;
 
 pub const CACHE_AREA: &str = "desktop-files";
 const NOT_FETCHED: &str = "This folder is no longer available to share";
+#[cfg(desktop)]
+const NOT_COPIED: &str = "Only files copied from the remote desktop can be dragged out";
 
 #[derive(Clone)]
 pub(super) struct Cache {
@@ -318,12 +320,15 @@ fn fetched_folder(
         .ok_or_else(gone)?;
     let levels = entry.path.split('/').count();
     let folder = written.ancestors().nth(levels - 1).ok_or_else(gone)?;
-    let folder = dunce::canonicalize(folder).map_err(|_| gone())?;
-    let cache = dunce::canonicalize(cache).map_err(|_| gone())?;
-    if folder == cache || !folder.starts_with(&cache) || !folder.is_dir() {
-        return Err(gone());
-    }
-    Ok(folder)
+    inside(folder, cache)
+        .filter(|folder| folder.is_dir())
+        .ok_or_else(gone)
+}
+
+fn inside(path: &Path, root: &Path) -> Option<PathBuf> {
+    let path = dunce::canonicalize(path).ok()?;
+    let root = dunce::canonicalize(root).ok()?;
+    (path != root && path.starts_with(&root)).then_some(path)
 }
 
 struct Entry {
@@ -447,14 +452,20 @@ fn existing_paths(paths: Vec<String>, unavailable: &str) -> Result<Vec<PathBuf>,
 }
 
 #[cfg(desktop)]
-fn drag_paths(paths: Vec<String>) -> Result<Vec<PathBuf>, AppError> {
-    existing_paths(paths, "These files are no longer available to drag")
+fn drag_paths(paths: Vec<String>, cache: &Path) -> Result<Vec<PathBuf>, AppError> {
+    let paths = existing_paths(paths, "These files are no longer available to drag")?;
+    let copied: Option<Vec<_>> = paths.iter().map(|path| inside(path, cache)).collect();
+    copied.ok_or_else(|| AppError::from(NOT_COPIED))
 }
 
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn desktop_drag_out(window: WebviewWindow, paths: Vec<String>) -> Result<(), AppError> {
-    let paths = drag_paths(paths)?;
+pub async fn desktop_drag_out(
+    app: AppHandle,
+    window: WebviewWindow,
+    paths: Vec<String>,
+) -> Result<(), AppError> {
+    let paths = drag_paths(paths, &Cache::of(&app)?.root)?;
     let failed = |e: String| AppError::from(format!("Could not start the drag: {e}"));
     let (tx, rx) = std::sync::mpsc::channel();
     let target = window.clone();
@@ -727,5 +738,43 @@ mod tests {
         assert!(folder(0, cache.clone()).is_err());
         assert!(folder(1, cache.join("a")).is_err());
         assert!(folder(9, cache.join("l/d")).is_err());
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn only_paths_inside_the_desktop_cache_are_dragged_out() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = root.path().join(CACHE_AREA);
+        let list = cache.join("s").join("1");
+        let outside = root.path().join("outside");
+        std::fs::create_dir_all(list.join("d")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(list.join("a b#.txt"), b"x").unwrap();
+        std::fs::write(outside.join("secret"), b"x").unwrap();
+        let drag = |paths: &[PathBuf]| {
+            let paths = paths.iter().map(|p| p.to_string_lossy().into_owned());
+            drag_paths(paths.collect(), &cache)
+        };
+        let refused = |paths: &[PathBuf]| drag(paths).unwrap_err().to_string();
+        let real = |path: PathBuf| dunce::canonicalize(path).unwrap();
+
+        let (file, dir) = (list.join("a b#.txt"), list.join("d"));
+        let dragged = drag(&[file.clone(), dir.clone()]).unwrap();
+        assert_eq!(dragged, [real(file.clone()), real(dir)]);
+        assert_eq!(refused(&[outside.join("secret")]), NOT_COPIED);
+        assert_eq!(refused(&[file, outside.join("secret")]), NOT_COPIED);
+        let escape = list.join("..").join("..").join("..").join("outside");
+        assert_eq!(refused(&[escape.join("secret")]), NOT_COPIED);
+        assert_eq!(refused(std::slice::from_ref(&cache)), NOT_COPIED);
+        assert_ne!(refused(&[list.join("gone.txt")]), NOT_COPIED);
+        assert!(drag(&[]).is_err());
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(outside.join("secret"), list.join("link")).unwrap();
+            std::os::unix::fs::symlink(&outside, list.join("out")).unwrap();
+            assert_eq!(refused(&[list.join("link")]), NOT_COPIED);
+            assert_eq!(refused(&[list.join("out").join("secret")]), NOT_COPIED);
+        }
     }
 }
