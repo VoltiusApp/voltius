@@ -206,6 +206,16 @@ user plainly that the release is out — or which job is red:
 gh release view vX.Y.Z --json tagName,isDraft,publishedAt,assets -q '{tag:.tagName,draft:.isDraft,published:.publishedAt,assets:(.assets|length)}'
 ```
 
+### Step 10: Add the export fixture if the JSON format changed
+
+Once the release is published, check whether it writes a new JSON export shape:
+
+```bash
+git diff $LAST_TAG..vX.Y.Z --stat -- src/services/import-export/__snapshots__/compat.spec.ts.snap
+```
+
+If that file changed, add the release's fixture on `dev` with `pnpm gen:export-fixtures vX.Y.Z`, add its row to `docs/import-export-compatibility.md` and commit both. Backups from this release are only checked once that fixture exists.
+
 ## Edge cases
 
 - **Nothing to release**: if `git log $LAST_TAG..HEAD` returns nothing, tell the user there are no commits since `$LAST_TAG` and stop.

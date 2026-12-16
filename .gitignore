@@ -32,6 +32,8 @@ screenshots/
 disco.mjs
 /wd.mjs
 dist-plugin-types/
+# release sources extracted by scripts/export-fixtures/generate.mjs
+.export-fixtures/
 packages/plugin-types/index.d.ts
 
 # This project uses pnpm; an npm lockfile would silently diverge from CI.
