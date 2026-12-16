@@ -68,7 +68,11 @@ jobs:
               if ((Get-Item $p).Length -eq 0) { throw "empty $p" }
             }
           }
-          Write-Host "all six plugin bundles present"
+          # Flat UI is a stylesheet-only plugin: its voltius.css is the part that matters.
+          $css = "src-tauri/resources/plugins/flat-ui/voltius.css"
+          if (!(Test-Path $css)) { throw "missing $css" }
+          if ((Get-Item $css).Length -eq 0) { throw "empty $css" }
+          Write-Host "all seven plugin bundles present"
 
       - name: Install Rust (pinned by rust-toolchain.toml)
         run: rustup show

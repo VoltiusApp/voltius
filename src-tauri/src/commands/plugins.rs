@@ -398,8 +398,13 @@ mod tests {
     }
 
     #[test]
-    fn only_monitoring_ships_a_stylesheet() {
-        assert!(plugin_seeded_read("monitoring".to_string(), "voltius.css".to_string()).is_ok());
+    fn only_the_plugins_that_have_a_stylesheet_ship_one() {
+        for id in ["monitoring", "flat-ui"] {
+            assert!(
+                plugin_seeded_read(id.to_string(), "voltius.css".to_string()).is_ok(),
+                "{id}"
+            );
+        }
         assert!(plugin_seeded_read("proxmox".to_string(), "voltius.css".to_string()).is_err());
     }
 
