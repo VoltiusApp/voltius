@@ -12,6 +12,8 @@ import {
   useConnectivitySettingsStore,
   DETACHED_TTL_HOURS,
   GLOBAL_PROXY_MODES,
+  MAX_AUTH_TIMEOUT_SECS,
+  MIN_AUTH_TIMEOUT_SECS,
   type DetachedTtlHours,
   type GlobalProxy,
   type GlobalProxyMode,
@@ -29,6 +31,7 @@ interface AppSettingsData {
   plugins?: { overrides?: Record<string, boolean> };
   toggles?: Partial<Record<string, boolean>>;
   keepalivePreset?: KeepalivePreset;
+  authTimeoutSecs?: number;
   detachedTtlHours?: DetachedTtlHours;
   locale?: Locale;
   timeFormat?: TimeFormat;
@@ -102,6 +105,7 @@ export const appSettingsHandler: UserDataHandler = {
       plugins: { overrides: plugins.overrides },
       toggles: { ...values },
       keepalivePreset: useConnectivitySettingsStore.getState().keepalivePreset,
+      authTimeoutSecs: useConnectivitySettingsStore.getState().authTimeoutSecs,
       detachedTtlHours: useConnectivitySettingsStore.getState().detachedTtlHours,
       locale: useLocaleStore.getState().locale,
       timeFormat: useLocaleStore.getState().timeFormat,
@@ -137,6 +141,10 @@ export const appSettingsHandler: UserDataHandler = {
     }
     if (d.keepalivePreset && d.keepalivePreset in KEEPALIVE_PRESETS) {
       useConnectivitySettingsStore.setState({ keepalivePreset: d.keepalivePreset });
+    }
+    const authTimeout = d.authTimeoutSecs;
+    if (typeof authTimeout === "number" && Number.isInteger(authTimeout) && authTimeout >= MIN_AUTH_TIMEOUT_SECS && authTimeout <= MAX_AUTH_TIMEOUT_SECS) {
+      useConnectivitySettingsStore.setState({ authTimeoutSecs: authTimeout });
     }
     if (DETACHED_TTL_HOURS.includes(d.detachedTtlHours as DetachedTtlHours)) {
       useConnectivitySettingsStore.setState({ detachedTtlHours: d.detachedTtlHours });

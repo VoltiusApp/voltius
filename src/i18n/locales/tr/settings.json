@@ -1135,6 +1135,10 @@
         "title": "Bağlantıyı canlı tut",
         "desc": "Sunucu yanıt vermeyi bıraktığında oturumun ne kadar hızlı kesilmiş sayılacağını belirler. {{detail}}. Her sunucu için ayrı ayarlanabilir."
       },
+      "authTimeout": {
+        "title": "SSH kimlik doğrulama zaman aşımı",
+        "desc": "Sunucunun oturum açmayı kabul etmesi için ne kadar bekleneceği. TACACS+ veya RADIUS kullanan ağ cihazları için artırın. Her sunucu için Gelişmiş bölümünde ayrı ayarlanabilir."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Hızlı",

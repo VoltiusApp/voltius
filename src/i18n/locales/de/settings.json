@@ -1294,6 +1294,10 @@
         "title": "Keepalive",
         "desc": "Wie schnell eine Sitzung als verloren gilt, wenn der Server nicht mehr antwortet. {{detail}}. Lässt sich pro Host überschreiben."
       },
+      "authTimeout": {
+        "title": "SSH-Anmeldezeitlimit",
+        "desc": "Wie lange gewartet wird, bis der Server eine Anmeldung annimmt. Erhöhe den Wert für Netzwerkgeräte mit TACACS+ oder RADIUS. Hosts können ihn unter „Erweitert“ überschreiben."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Schnell",

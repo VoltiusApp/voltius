@@ -102,6 +102,11 @@ vi.mock("@/stores/connectivitySettingsStore", () => ({
   DETACHED_TTL_HOURS: [1, 6, 12, 24, 72, 168],
   GLOBAL_PROXY_MODES: ["none", "system", "socks5", "http", "https"],
   useGlobalKeepalivePreset: () => ["balanced", vi.fn()],
+  useGlobalAuthTimeoutSecs: () => [30, vi.fn()],
+  resolveHostAuthTimeout: (perHost?: number) => perHost ?? 30,
+  AUTH_TIMEOUT_POLICY_KEY: "appSettings.authTimeoutSecs",
+  MIN_AUTH_TIMEOUT_SECS: 5,
+  MAX_AUTH_TIMEOUT_SECS: 600,
   useGlobalProxy: () => [{ mode: "none" }, vi.fn()],
   HOST_PROXY_MODES: ["direct", "system", "socks5", "http", "https"],
 }));

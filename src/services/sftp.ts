@@ -4,6 +4,7 @@ import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { openSystemDialog as dialogOpen } from "@/services/systemDialog";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
+import type { JumpHostConnect } from "@/services/ssh";
 
 export interface RemoteFile {
   name: string;
@@ -31,10 +32,11 @@ export async function sftpConnect(params: {
   password?: string;
   privateKey?: string;
   passphrase?: string;
-  jumpHosts?: Array<{ host: string; port: number; username: string; password?: string; privateKey?: string; passphrase?: string }>;
+  jumpHosts?: JumpHostConnect[];
   keepaliveIntervalSecs: number;
   keepaliveMax: number;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
   /** A lost session's id to reconnect into, so its transfers resume. */
@@ -54,6 +56,7 @@ export async function sftpConnect(params: {
     keepaliveIntervalSecs: params.keepaliveIntervalSecs,
     keepaliveMax: params.keepaliveMax,
     legacyAlgorithms: params.legacyAlgorithms ?? false,
+    authTimeoutSecs: params.authTimeoutSecs ?? null,
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     relink: params.relink ?? null,

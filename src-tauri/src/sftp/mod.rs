@@ -324,6 +324,7 @@ impl SftpManager {
         keepalive_interval_secs: u64,
         keepalive_max: usize,
         legacy_algorithms: bool,
+        auth_timeout: Duration,
         route: HopRoute,
         relink: Option<&str>,
         prompts: Option<Arc<PendingPrompts>>,
@@ -406,6 +407,7 @@ impl SftpManager {
             final_link,
             None,
             asker.as_ref(),
+            auth_timeout,
         )
         .await?;
 

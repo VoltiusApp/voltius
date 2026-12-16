@@ -47,7 +47,7 @@
     "host-patterns-too-long": "The host patterns are too long.",
     "authority-key-invalid": "This is not an SSH public key in OpenSSH format.",
     "authority-key-unsupported": "{{algorithm}} keys can't be used as a host certificate authority.",
-    "ssh-auth-timeout": "Authentication timed out after {{seconds}}s — the server accepted the connection but never answered. Some older SSH servers stall here; try the host's \"Legacy Algorithms\" option, or another authentication method.",
+    "ssh-auth-timeout": "Authentication timed out after {{seconds}}s — the server accepted the connection but never answered. Some older SSH servers stall here; try the host's \"Legacy Algorithms\" option, or another authentication method. Slow sign-in backends such as TACACS+ or RADIUS may need a longer authentication timeout under the host's Advanced settings.",
     "ssh-tailscale-check-denied": "Tailscale didn't approve this SSH session. Check your Tailscale SSH policy, or try again and approve the browser check.",
     "ssh-tailscale-check-timeout": "Tailscale SSH authentication did not finish within {{minutes}} minutes. Retry the connection.",
     "ssh-tailscale-check-required": "Tailscale SSH needs a browser check for this host. Open a terminal to it, approve the check, then try again.",

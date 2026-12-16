@@ -47,7 +47,7 @@
     "host-patterns-too-long": "Die Host-Muster sind zu lang.",
     "authority-key-invalid": "Das ist kein öffentlicher SSH-Schlüssel im OpenSSH-Format.",
     "authority-key-unsupported": "{{algorithm}}-Schlüssel können nicht als Zertifizierungsstelle für Hosts dienen.",
-    "ssh-auth-timeout": "Zeitüberschreitung bei der Anmeldung nach {{seconds}} s. Der Server hat die Verbindung angenommen, aber nie geantwortet. Manche älteren SSH-Server hängen hier; probiere die Option „Legacy-Algorithmen“ des Hosts oder eine andere Anmeldemethode.",
+    "ssh-auth-timeout": "Zeitüberschreitung bei der Anmeldung nach {{seconds}} s. Der Server hat die Verbindung angenommen, aber nie geantwortet. Manche älteren SSH-Server hängen hier; probiere die Option „Legacy-Algorithmen“ des Hosts oder eine andere Anmeldemethode. Langsame Anmeldedienste wie TACACS+ oder RADIUS brauchen eventuell ein längeres Anmeldezeitlimit unter „Erweitert“ beim Host.",
     "ssh-tailscale-check-denied": "Tailscale hat diese SSH-Sitzung nicht freigegeben. Prüfe deine Tailscale-SSH-Richtlinie oder versuche es erneut und bestätige die Browserprüfung.",
     "ssh-tailscale-check-timeout": "Die Tailscale-SSH-Anmeldung wurde nicht innerhalb von {{minutes}} Minuten abgeschlossen. Versuche die Verbindung erneut.",
     "ssh-tailscale-check-required": "Tailscale SSH braucht für diesen Host eine Browserprüfung. Öffne ein Terminal zu ihm, bestätige die Prüfung und versuche es dann erneut.",

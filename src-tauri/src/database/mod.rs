@@ -2004,6 +2004,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         }
     }
 
@@ -2355,6 +2356,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         };
         let known_hosts = Arc::new(KnownHostsStore::pinned(&[(
             "127.0.0.1",

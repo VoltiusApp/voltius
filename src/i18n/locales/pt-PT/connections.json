@@ -72,6 +72,9 @@
       "shellIntegration": "Integração de Shell",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Herdar ({{label}})",
+      "authTimeout": "Tempo limite de autenticação",
+      "authTimeoutHint": "Quanto tempo esperar até o servidor aceitar o início de sessão. Vazio usa a definição global.",
+      "authTimeoutInherit": "Predefinição ({{seconds}} s)",
       "persistentSession": "Sessão persistente",
       "mux": {
         "unknown": "Ainda não verificado. Ligue-se primeiro a este anfitrião para ver o que tem.",

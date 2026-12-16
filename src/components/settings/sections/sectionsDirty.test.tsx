@@ -55,6 +55,7 @@ const OTHER: Record<string, unknown> = {
   "hosts.pollIntervalMs": 120_000,
   "hosts.activePollIntervalMs": 10_000,
   "connectivity.keepalivePreset": "fast",
+  "connectivity.authTimeoutSecs": 90,
   "connectivity.proxy": { mode: "system" },
   "connectivity.detachedTtlHours": "72",
   "appearance.uiScale": 1.25,
@@ -79,7 +80,7 @@ const ROWS: [string, ComponentType, string[]][] = [
   ["portForwarding", PortForwardingSection, ["toggles.auto-forward", "toggles.forwarding-notifications"]],
   ["hosts", HostsSection, [
     "toggles.reachability", "hosts.pollIntervalMs", "hosts.activePollIntervalMs", "connectivity.keepalivePreset",
-    "connectivity.proxy", "toggles.persistent-sessions", "toggles.detached-session-ttl", "connectivity.detachedTtlHours",
+    "connectivity.authTimeoutSecs", "connectivity.proxy", "toggles.persistent-sessions", "toggles.detached-session-ttl", "connectivity.detachedTtlHours",
     "toggles.shell-integration", "toggles.team-presence",
   ]],
   ["appearance", AppearanceSection, [

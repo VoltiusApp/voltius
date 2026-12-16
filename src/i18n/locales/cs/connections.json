@@ -72,6 +72,9 @@
       "shellIntegration": "Integrace shellu",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Zdědit ({{label}})",
+      "authTimeout": "Časový limit ověření",
+      "authTimeoutHint": "Jak dlouho čekat, než server přijme přihlášení. Prázdné pole použije globální nastavení.",
+      "authTimeoutInherit": "Výchozí ({{seconds}} s)",
       "persistentSession": "Trvalá relace",
       "mux": {
         "unknown": "Zatím nezkontrolováno. Nejdřív se k tomuto hostiteli připojte, abyste zjistili, co má.",

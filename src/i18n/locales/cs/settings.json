@@ -1543,6 +1543,10 @@
         "title": "Keepalive",
         "desc": "Jak rychle se relace prohlásí za ztracenou, když server přestane odpovídat. {{detail}}. Lze přepsat u jednotlivých hostů."
       },
+      "authTimeout": {
+        "title": "Časový limit ověření SSH",
+        "desc": "Jak dlouho čekat, než server přijme přihlášení. Zvyšte ho pro síťová zařízení s TACACS+ nebo RADIUS. Jednotlivé hosty ho mohou přepsat v části Pokročilé."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Rychlý",

@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { describeError } from "@/services/backendErrors";
-import { toJumpHost } from "@/services/credentials";
+import { connectionJumpHost } from "@/services/credentials";
 import { dockerEngineFor } from "@/services/dockerEngine";
 import { emptyHostSecrets, saveHostFromForm } from "@/services/hostForm";
 import { prepareSshDial } from "@/services/sftpTarget";
@@ -21,7 +21,7 @@ export async function discoverDatabases(source: Connection, discoveryId: string,
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(source, `ssh-step-${discoveryId}`);
   return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () => invoke<DiscoveryResult>("docker_discover_databases", {
     discoveryId,
-    jumpHosts: [...jumpHosts, toJumpHost(source.host, source.port, creds, source.username)],
+    jumpHosts: [...jumpHosts, connectionJumpHost(source, creds)],
     proxy: proxy ?? null,
     knock: knock ?? null,
     engine,

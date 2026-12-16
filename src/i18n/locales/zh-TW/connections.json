@@ -72,6 +72,9 @@
       "shellIntegration": "Shell 整合",
       "keepalive": "保持連線",
       "inheritKeepalive": "繼承（{{label}}）",
+      "authTimeout": "驗證逾時",
+      "authTimeoutHint": "等待伺服器接受登入的時間。留空則使用全域設定。",
+      "authTimeoutInherit": "預設（{{seconds}} 秒）",
       "persistentSession": "持續性工作階段",
       "mux": {
         "unknown": "尚未檢查。請先連線至此主機以檢視其環境。",

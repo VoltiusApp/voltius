@@ -46,6 +46,7 @@ pub async fn ssh_connect(
     cols: Option<u32>,
     rows: Option<u32>,
     legacy_algorithms: Option<bool>,
+    auth_timeout_secs: Option<u64>,
     initial_cwd: Option<String>,
     proxy: Option<ProxySpec>,
     terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
@@ -69,6 +70,7 @@ pub async fn ssh_connect(
         jump_hosts: jump_hosts.unwrap_or_default(),
         route: HopRoute { proxy, knock },
         legacy_algorithms: legacy_algorithms.unwrap_or(false),
+        auth_timeout: client::auth_timeout(auth_timeout_secs),
     };
     let cid = connection_id.as_deref().unwrap_or("");
     // A container tab opens the container's shell, not the host's: it never shares.
@@ -307,6 +309,8 @@ pub struct OneShotTarget {
     passphrase: Option<String>,
     #[serde(default)]
     legacy_algorithms: bool,
+    #[serde(default)]
+    auth_timeout_secs: Option<u64>,
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
 }
@@ -329,6 +333,7 @@ impl OneShotTarget {
                 proxy: self.proxy,
                 knock: self.knock,
             },
+            client::auth_timeout(self.auth_timeout_secs),
         ))
         .await
     }

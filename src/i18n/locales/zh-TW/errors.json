@@ -47,7 +47,7 @@
     "host-patterns-too-long": "主機模式過長。",
     "authority-key-invalid": "這不是 OpenSSH 格式的 SSH 公鑰。",
     "authority-key-unsupported": "{{algorithm}} 金鑰無法作為主機憑證授權單位。",
-    "ssh-auth-timeout": "驗證在 {{seconds}} 秒後逾時：伺服器已接受連線但未回應。部分較舊的 SSH 伺服器會在此停滯，請嘗試此主機的「舊版演算法」選項或其他驗證方式。",
+    "ssh-auth-timeout": "驗證在 {{seconds}} 秒後逾時：伺服器已接受連線但未回應。部分較舊的 SSH 伺服器會在此停滯，請嘗試此主機的「舊版演算法」選項或其他驗證方式。TACACS+ 或 RADIUS 等較慢的登入後端，可能需要在主機的「進階」設定中調高驗證逾時。",
     "ssh-tailscale-check-denied": "Tailscale 未核准此 SSH 工作階段。請檢查您的 Tailscale SSH 原則，或重試並在瀏覽器中核准檢查。",
     "ssh-tailscale-check-timeout": "Tailscale SSH 驗證未在 {{minutes}} 分鐘內完成，請重新嘗試連線。",
     "ssh-tailscale-check-required": "此主機的 Tailscale SSH 需於瀏覽器中進行檢查。請先對其開啟終端機並核准檢查，然後再試一次。",

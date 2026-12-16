@@ -101,7 +101,7 @@ test("a jump host snapshot with an identity resolves that identity's secrets", a
   const withJump = conn({ jump_hosts: [{ connection_id: "c-gone", host: "jh", port: 22, identity_id: "i1" }] } as Partial<Connection>);
 
   await expect(resolveJumpHosts(withJump)).resolves.toEqual([
-    { host: "jh", port: 22, username: "jump", password: undefined, privateKey: "PRIV", passphrase: "PASS" },
+    { host: "jh", port: 22, username: "jump", password: undefined, privateKey: "PRIV", passphrase: "PASS", authTimeoutSecs: 30 },
   ]);
 });
 
@@ -111,7 +111,15 @@ test("jump hosts still resolve when their secrets are merely absent", async () =
   } as Partial<Connection>);
 
   await expect(resolveJumpHosts(withJump)).resolves.toEqual([
-    { host: "jh", port: 2222, username: "ju", password: undefined, privateKey: undefined },
+    { host: "jh", port: 2222, username: "ju", password: undefined, privateKey: undefined, authTimeoutSecs: 30 },
+  ]);
+});
+
+test("a jump host carries its own connection's authentication timeout", async () => {
+  h.connections = [conn({ id: "jump", host: "bastion", auth_timeout_secs: 120 })];
+
+  await expect(resolveJumpHosts(conn({ jump_hosts: [{ id: "j1", connection_id: "jump" }] }))).resolves.toMatchObject([
+    { host: "bastion", authTimeoutSecs: 120 },
   ]);
 });
 
