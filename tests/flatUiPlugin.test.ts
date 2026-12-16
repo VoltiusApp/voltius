@@ -23,16 +23,24 @@ describe("Flat UI plugin", () => {
     expect(() => register({} as never)).not.toThrow();
   });
 
-  test("only overrides tokens the app defines", () => {
+  test("only overrides tokens the app defines, or Tailwind's own weight token", () => {
+    const tailwind = new Set(["--font-weight-bold"]);
     const tokens = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
     expect(tokens.size).toBeGreaterThan(0);
-    for (const token of tokens) expect(globals, `${token} is not defined in globals.css`).toContain(`${token}:`);
+    for (const token of tokens) {
+      if (tailwind.has(token)) continue;
+      expect(globals, `${token} is not defined in globals.css`).toContain(`${token}:`);
+    }
   });
 
   test("only targets classes that exist", () => {
     const everything = globals + sources(path.join(import.meta.dirname, "../src")).join("\n");
     const classes = new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-    for (const cls of classes) expect(everything, `.${cls} is not used by the app`).toContain(cls);
+    for (const cls of classes) {
+      // Whole class names only: `surface-glass` must not be satisfied by `surface-glass-modal`.
+      const whole = new RegExp(`(?<![a-z0-9-])${cls}(?![a-z0-9-])`);
+      expect(everything, `.${cls} is not used by the app`).toMatch(whole);
+    }
   });
 
   test("never puts `none` in a shadow token (they are used inside shadow lists)", () => {

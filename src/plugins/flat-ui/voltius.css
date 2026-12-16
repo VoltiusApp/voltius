@@ -34,6 +34,9 @@
   /* 12px floor for badges, counters and meta text (10px and 11px by default). */
   --text-3xs: 0.8rem;
   --text-2xs: 0.8rem;
+
+  /* Bold becomes semibold everywhere, `hover:font-bold` and friends included (Tailwind's own weight token). */
+  --font-weight-bold: 600;
 }
 
 :root:root[data-appearance="light"] {
@@ -79,9 +82,5 @@
 .section-label {
   text-transform: none;
   letter-spacing: normal;
-  font-weight: 600;
-}
-/* Bold becomes semibold everywhere. */
-.font-bold {
   font-weight: 600;
 }
