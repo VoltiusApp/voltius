@@ -16,9 +16,9 @@ function useSshConfigHostCount(): number {
   return count;
 }
 
-export function ActionButton({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+export function ActionButton({ icon, label, onClick, large }: { icon: string; label: string; onClick: () => void; /** Matches the 44px connect field it sits beside. */ large?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="btn btn-secondary flex items-center gap-2 h-8 px-3 rounded-lg text-sm border border-(--t-border)">
+    <button type="button" onClick={onClick} className={`btn btn-secondary flex items-center gap-2 text-sm border border-(--t-border) ${large ? "h-11 px-4 rounded-xl" : "h-8 px-3 rounded-lg"}`}>
       <Icon icon={icon} width={16} className="text-(--t-text-secondary)" />
       {label}
     </button>

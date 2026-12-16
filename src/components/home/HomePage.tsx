@@ -19,30 +19,38 @@ function greetingKey(): string {
   return "home.greeting.evening";
 }
 
+function SearchEverything() {
+  const { t } = useTranslation();
+  const setOmniOpen = useUIStore((s) => s.setOmniOpen);
+  const omniHint = useShortcutHint("omni");
+  if (!omniHint) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => setOmniOpen(true)}
+      className="flex items-center gap-2 text-sm text-(--t-text-secondary) hover:text-(--t-text-primary) transition-colors"
+    >
+      {t("home.connect.searchEverything")}
+      <kbd className="font-mono text-2xs px-1.5 py-0.5 rounded-sm bg-(--t-bg-elevated) border border-(--t-border)">{omniHint}</kbd>
+    </button>
+  );
+}
+
+/** One row: the connect field takes the free width, the quick actions sit beside it (they wrap below on a narrow window). */
 function LauncherBar() {
   const { t } = useTranslation();
   const openImportExport = useUIStore((s) => s.openImportExport);
-  const setOmniOpen = useUIStore((s) => s.setOmniOpen);
-  const omniHint = useShortcutHint("omni");
   const newHost = useNewHost();
 
   return (
-    <section aria-label={t("home.connect.label")} className="mb-8">
-      <ConnectPrompt placeholder={t("home.connect.placeholder")} searchFallback />
-      <div className="flex flex-wrap items-center gap-2 mt-3">
-        <ActionButton icon="lucide:plus" label={t("hosts.toolbar.newHost")} onClick={newHost} />
-        <ActionButton icon="lucide:download" label={t("home.quickActions.import")} onClick={() => openImportExport("import")} />
-        <ActionButton icon="lucide:upload" label={t("home.quickActions.export")} onClick={() => openImportExport("export")} />
-        {omniHint && (
-          <button
-            type="button"
-            onClick={() => setOmniOpen(true)}
-            className="ml-auto flex items-center gap-2 text-sm text-(--t-text-secondary) hover:text-(--t-text-primary) transition-colors"
-          >
-            {t("home.connect.searchEverything")}
-            <kbd className="font-mono text-2xs px-1.5 py-0.5 rounded-sm bg-(--t-bg-elevated) border border-(--t-border)">{omniHint}</kbd>
-          </button>
-        )}
+    <section aria-label={t("home.connect.label")} className="mb-8 flex flex-wrap items-start gap-x-3 gap-y-3">
+      <div className="flex-1 min-w-[24rem]">
+        <ConnectPrompt placeholder={t("home.connect.placeholder")} searchFallback />
+      </div>
+      <div className="flex items-center gap-2">
+        <ActionButton large icon="lucide:plus" label={t("hosts.toolbar.newHost")} onClick={newHost} />
+        <ActionButton large icon="lucide:download" label={t("home.quickActions.import")} onClick={() => openImportExport("import")} />
+        <ActionButton large icon="lucide:upload" label={t("home.quickActions.export")} onClick={() => openImportExport("export")} />
       </div>
     </section>
   );
@@ -62,7 +70,10 @@ export default function HomePage() {
   return (
     <div className="h-full overflow-y-auto chrome-canvas focus-ring-scope">
       <div className="px-(--page-gutter) pt-5 pb-8">
-        <h1 className="text-2xl font-semibold mb-6 text-(--t-text-primary)">{t(greetingKey())}</h1>
+        <div className="flex items-baseline justify-between gap-4 mb-6">
+          <h1 className="text-2xl font-semibold text-(--t-text-primary)">{t(greetingKey())}</h1>
+          {!firstRun && <SearchEverything />}
+        </div>
         {firstRun ? <FirstRunPanel /> : <LauncherBar />}
         {(inTeam || hasLiveSessions) && <TeamSessions />}
         <RecentHostsSection onSeeAll={() => setSubView("all-hosts")} />
