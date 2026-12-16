@@ -121,14 +121,15 @@ export default function KnownHostsPage() {
         selectionAreaRef={selectionAreaRef}
         onMouseDown={handleSelectionAreaMouseDown}
         dragBox={dragBox}
-        className="flex-1 overflow-y-auto"
+        className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
         onClick={() => { /* deselect handled by useDragSelection */ }}
       >
-        <div className="px-9 pt-5 pb-9">
+        <div className="flex-1 flex flex-col">
           {filtered.length === 0 ? (
             <EmptyState
               icon={q ? "lucide:search-x" : "lucide:fingerprint-pattern"}
-              title={q ? t("knownHosts.page.noSearchResults") : t("knownHosts.page.emptyState")}
+              title={q ? t("knownHosts.page.noSearchResults") : t("knownHosts.page.emptyTitle")}
+              body={q ? undefined : t("knownHosts.page.emptyBody")}
             />
           ) : (
             <>
@@ -153,7 +154,7 @@ export default function KnownHostsPage() {
             </>
           )}
           <HostAuthoritiesSection
-            className="mt-8"
+            className="mt-8 p-4 rounded-xl bg-(--t-bg-card) border border-(--t-border)"
             canEdit
             filter={(a) => match(a.patterns, a.comment)}
           />
