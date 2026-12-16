@@ -785,6 +785,16 @@ button svg *,
 }
 
 .form-input:disabled { opacity: 0.6; }
+
+/* Invalid fields get an error edge on desktop too, not only in the Android edit forms.
+   !important: the field's border colour is an inline style. The cue is the border plus the
+   FieldError text under it, never colour alone. */
+.form-input[aria-invalid="true"] {
+  border-color: var(--t-status-error) !important;
+}
+.form-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-status-error) 24%, transparent);
+}
 fieldset:disabled :is(input, textarea, button) { cursor: default; }
 
 @keyframes voltius-kill-drain { from { width: 100%; } to { width: 0%; } }
@@ -1110,4 +1120,49 @@ html[data-android] [data-mobile-edit-form] [data-chip-input] {
 }
 html[data-android] [data-mobile-edit-form] [data-chip-input] input {
   min-height: 48px;
+}
+
+/* ── Accessibility baseline ───────────────────────────────────────────────────────────
+   1. One keyboard focus ring for every interactive element. `:where` keeps specificity at
+      zero, so a component's own ring (form fields, cards with an inset ring) still wins.
+   2. Reduced motion: transitions and animations collapse to an instant change. Spinners keep
+      turning (a frozen spinner reads as a hang) and the terminal is untouched.
+   3. Forced colors (Windows High Contrast): focus uses the system colour, and the surfaces whose
+      edge is a translucent ring get a real border. */
+@layer base {
+  :where(a[href], button, summary, select, [role="button"], [role="tab"], [role="menuitem"],
+    [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
+    [role="checkbox"], [role="radio"], [role="link"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--t-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin):not(.xterm *),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .surface-glass,
+  .surface-glass-modal,
+  .surface-glass-solid,
+  .surface-modal-solid,
+  .surface-float,
+  .btn {
+    border: 1px solid CanvasText;
+  }
+  .btn:disabled {
+    border-color: GrayText;
+  }
 }
