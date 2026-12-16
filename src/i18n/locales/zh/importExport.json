@@ -99,6 +99,7 @@
       "groupNotImported": "未导入",
       "viaJump": "经由 {{hosts}}",
       "teamKeysWarning": "这些私钥将与 {{team}} 的所有成员共享。",
+      "newerBackup": "此备份由较新版本的 Voltius 创建。此版本无法识别的内容将被跳过。请更新 Voltius 以导入全部内容。",
       "notice": {
         "pattern": "模式：应用于匹配的主机，本身不会导入",
         "match": "Match 块：不支持，已忽略",
