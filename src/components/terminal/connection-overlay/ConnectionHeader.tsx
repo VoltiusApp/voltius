@@ -32,11 +32,10 @@ export function ConnectionHeader({
               rx="16"
               ry="16"
               fill="none"
-              stroke="var(--t-accent)"
               strokeWidth="1.5"
               strokeDasharray="48 145"
               strokeLinecap="round"
-              style={{ animation: "border-trace 0.8s linear infinite" }}
+              style={{ stroke: "var(--t-accent)", animation: "border-trace 0.8s linear infinite" }}
             />
           </svg>
         )}

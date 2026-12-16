@@ -9,27 +9,22 @@
 
 @theme {
   /* The static palette follows the active theme: these are aliases of the runtime `--t-*` tokens, so a
-     utility such as `bg-accent` or `text-text-muted`, the scrollbars and the selection colour all change
-     with the theme instead of staying on one fixed palette. */
-  --color-surface-0: var(--t-bg-terminal);
-  --color-surface-1: var(--t-bg-base);
-  --color-surface-2: var(--t-bg-card);
-  --color-surface-3: var(--t-bg-elevated);
+     utility such as `bg-accent` or `text-text-muted` and the selection colour change with the theme instead of
+     staying on one fixed palette. The fallback after each token is the colour this palette used to be, so the
+     first paint (before a theme has been applied) looks as it always did. Only the colours the app uses are
+     listed: add an alias here when a utility needs one. */
+  --color-surface-0: var(--t-bg-terminal, #0a0a0f);
 
-  --color-accent: var(--t-accent);
-  --color-accent-hover: var(--t-accent-hover);
-  --color-accent-muted: var(--t-accent);
+  --color-accent: var(--t-accent, #6366f1);
 
-  --color-text-primary: var(--t-text-primary);
-  --color-text-secondary: var(--t-text-secondary);
-  --color-text-muted: var(--t-text-muted);
+  --color-text-primary: var(--t-text-primary, #e2e8f0);
+  --color-text-secondary: var(--t-text-secondary, #94a3b8);
+  --color-text-muted: var(--t-text-muted, #64748b);
 
-  --color-border: var(--t-border);
-  --color-border-hover: var(--t-border-hover);
+  --color-border: var(--t-border, #1e293b);
 
-  --color-status-online: var(--t-status-connected);
-  --color-status-offline: var(--t-text-muted);
-  --color-status-error: var(--t-status-error);
+  --color-status-online: var(--t-status-connected, #22c55e);
+  --color-status-error: var(--t-status-error, #ef4444);
 
   --font-weight-medium-bold: 530;
 
