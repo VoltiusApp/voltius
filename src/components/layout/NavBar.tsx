@@ -49,7 +49,7 @@ export default function NavBar() {
 
   return (
     <div
-      className="flex items-center shrink-0 px-[calc(var(--bar-gutter)-0.625rem)] border-b gap-0.5"
+      className="flex items-center shrink-0 px-[calc(var(--bar-gutter)-var(--spacing)*2.5)] border-b gap-0.5"
       style={{
         height: "2.75rem",
         background: "transparent",

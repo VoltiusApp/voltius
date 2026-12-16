@@ -236,9 +236,10 @@
   --t-elev-1-hover: 0 10px 28px -6px rgba(0, 0, 0, 0.65);
   --t-elev-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
   --t-elev-3: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
-  /* Horizontal gutters: page content, and the bars above it (vault header, section tabs, toolbars). */
-  --page-gutter: 2.25rem;
-  --bar-gutter: 1.25rem;
+  /* Horizontal gutters: page content, and the bars above it (vault header, section tabs, toolbars, banners).
+     Built from the spacing unit (0.25rem; 4px on Android), so they equal the former `px-9` / `px-5` everywhere. */
+  --page-gutter: calc(var(--spacing) * 9);
+  --bar-gutter: calc(var(--spacing) * 5);
   --r-sm: 0.625rem;
   --r-md: 0.875rem;
   --r-lg: 1.125rem;
@@ -404,8 +405,6 @@
 }
 
 @layer utilities {
-  /* `.section-label` marks small uppercase section labels. It carries no style of its own: a stylesheet
-     (a theme, a plugin) targets it to restyle every such label at once. */
   @keyframes border-trace {
     to {
       stroke-dashoffset: -193;
@@ -426,9 +425,14 @@
     box-shadow: var(--t-ring), var(--t-elev-1), var(--t-highlight);
   }
 
-  /* Mirrors BaseCard's GLASS_*_HOVER inline styles so plain buttons get the hover without JS. */
+  /* `.section-label` marks small uppercase section labels. It carries no style of its own: a stylesheet
+     (a theme, a plugin) targets it to restyle every such label at once. */
+
+  /* The hover of `.surface-glass` (BaseCard's glass cards use both classes). Opacity is in the transition so a
+     dimmed card (`opacity-50`) still fades. FolderCard and the mobile remote-device card set the same glass
+     recipe inline from the GLASS_* constants in BaseCard.tsx, which this class does not reach. */
   .surface-glass-interactive {
-    transition: background 150ms, box-shadow 150ms;
+    transition: background 150ms, box-shadow 150ms, opacity 150ms;
   }
   .surface-glass-interactive:hover:not(:disabled) {
     background:
@@ -860,8 +864,6 @@ fieldset:disabled :is(input, textarea, button) { cursor: default; }
    on purpose so it wins over Tailwind's layers. Desktop never gets the attribute. */
 html[data-android] {
   --vt-fs: var(--vt-font-scale, 1);
-  --text-3xs: calc(0.667rem * var(--vt-fs));
-  --text-2xs: calc(0.733rem * var(--vt-fs));
   --text-xs: calc(0.867rem * var(--vt-fs));
   --text-xs--line-height: calc(1.333rem * var(--vt-fs));
   --text-sm: calc(1rem * var(--vt-fs));
