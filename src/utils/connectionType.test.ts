@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DESKTOP_DEFAULT_PORT, databaseSubtitle, endpointLabel, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
@@ -175,33 +175,17 @@ describe("webUrl", () => {
 });
 
 describe("database host summaries", () => {
+  it("preview the database at its host, or a SQLite file by name", () => {
+    expect(databasePreview({ host: "db-main.internal", database: { engine: "postgres", database: "orders" } })).toEqual({ user: "orders", target: "db-main.internal" });
+    expect(databasePreview({ host: "sql01", database: { engine: "mssql" } })).toEqual({ user: "", target: "sql01" });
+    expect(databasePreview({ host: "", database: { engine: "sqlite", sqlite_path: "~/projects/shop/cache.db" } })).toEqual({ user: "", target: "cache.db" });
+    expect(databasePreview({ host: "", database: { engine: "sqlite", sqlite_path: "C:\\data\\app.db" } })).toEqual({ user: "", target: "app.db" });
+  });
+
   it("subtitle the engine with the database, the SQLite path, or the host", () => {
     expect(databaseSubtitle({ host: "db-main.internal", database: { engine: "postgres", database: "orders" } })).toBe("PostgreSQL · orders");
     expect(databaseSubtitle({ host: "sql01.corp.lan", database: { engine: "mssql" } })).toBe("SQL Server · sql01.corp.lan");
     expect(databaseSubtitle({ host: "", database: { engine: "sqlite", sqlite_path: "~/projects/shop/cache.db" } })).toBe("SQLite · ~/projects/shop/cache.db");
     expect(databaseSubtitle({ host: "h" })).toBe("h");
-  });
-});
-
-describe("endpointLabel", () => {
-  const t = ((k: string, o?: { rate?: number }) => (o?.rate ? `${k}:${o.rate}` : k)) as never;
-
-  it("writes an SSH host as user@host:port", () => {
-    expect(endpointLabel({ host: "h", port: 2222, connection_type: "ssh" }, "root", t)).toBe("root@h:2222");
-    expect(endpointLabel({ host: "h", port: 22, connection_type: "ssh" }, undefined, t)).toBe("h:22");
-  });
-
-  it("keeps the serial port for a serial host, falling back to the type when there is none", () => {
-    expect(endpointLabel({ host: "", port: 0, connection_type: "serial", serial_port: "/dev/ttyUSB0", serial_baud: 9600 }, undefined, t)).toBe("/dev/ttyUSB0 · home.hostCard.baud:9600");
-    expect(endpointLabel({ host: "", port: 0, connection_type: "serial" }, undefined, t)).toBe("home.hostCard.serial · home.hostCard.baud:115200");
-  });
-
-  it("describes a database by its engine and database", () => {
-    expect(endpointLabel({ host: "db", port: 5432, connection_type: "database", database: { engine: "postgres", database: "orders" } }, "x", t)).toBe("PostgreSQL · orders");
-  });
-
-  it("writes a web or desktop host like any other host", () => {
-    expect(endpointLabel({ host: "intranet", port: 8443, connection_type: "web" }, undefined, t)).toBe("intranet:8443");
-    expect(endpointLabel({ host: "pc", port: 3389, connection_type: "rdp" }, "me", t)).toBe("me@pc:3389");
   });
 });

@@ -49,6 +49,7 @@
       "inUseBy": "Verwendet von {{name}}",
       "inUseByOverflow_one": "Verwendet von {{name}} + {{count}} weiterer Person",
       "inUseByOverflow_other": "Verwendet von {{name}} + {{count}} weiteren Personen",
+      "filesSuffix": "Dateien",
       "knockProtected": "Durch Port-Knocking geschützt. Wird erst geprüft, nachdem Voltius angeklopft hat.",
       "knockWindowOpen": "Knock-Fenster offen",
       "knockProtectedShort": "Knock-geschützt"
