@@ -4,7 +4,7 @@ import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
   return (
-    <div className="w-64 max-w-full mx-auto space-y-1 text-left">
+    <div className="w-48 max-w-full mx-auto space-y-1 text-left">
       {steps.map((step) => (
         <div key={step.id}>
           <div
