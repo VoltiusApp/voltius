@@ -248,7 +248,7 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
             <p className="text-xs font-semibold mb-1" style={{ color: "var(--t-text-primary)" }}>
               {t("terminal.share.signInToShare")}
             </p>
-            <p className="text-[11px] leading-relaxed" style={{ color: "var(--t-text-secondary)" }}>
+            <p className="text-2xs leading-relaxed" style={{ color: "var(--t-text-secondary)" }}>
               {t("terminal.share.signInDescription")}
             </p>
           </div>
@@ -281,13 +281,13 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
             <p className="text-xs font-semibold mb-1" style={{ color: "var(--t-text-primary)" }}>
               {t("terminal.share.proRequired")}
             </p>
-            <p className="text-[11px] leading-relaxed" style={{ color: "var(--t-text-secondary)" }}>
+            <p className="text-2xs leading-relaxed" style={{ color: "var(--t-text-secondary)" }}>
               {t("terminal.share.proRequiredDescription")}
             </p>
           </div>
           <div className="w-full flex flex-col gap-1 text-left">
             {(t("terminal.share.features", { returnObjects: true }) as string[]).map((feat) => (
-              <div key={feat} className="flex items-start gap-2 text-[11px]" style={{ color: "var(--t-text-secondary)" }}>
+              <div key={feat} className="flex items-start gap-2 text-2xs" style={{ color: "var(--t-text-secondary)" }}>
                 <Icon icon="lucide:check" width={11} className="mt-0.5 shrink-0" style={{ color: "var(--t-accent)" }} />
                 <span>{feat}</span>
               </div>
@@ -366,7 +366,7 @@ export function ShareMenu({ anchorRef, open, onClose, activeSessionId, connectio
           )}
 
           {error && (
-            <div className="mx-3 mb-2 px-2 py-1.5 rounded-sm text-[11px]" style={{ background: "color-mix(in srgb, var(--t-status-error) 12%, transparent)", color: "var(--t-status-error)", border: "1px solid color-mix(in srgb, var(--t-status-error) 25%, transparent)" }}>
+            <div className="mx-3 mb-2 px-2 py-1.5 rounded-sm text-2xs" style={{ background: "color-mix(in srgb, var(--t-status-error) 12%, transparent)", color: "var(--t-status-error)", border: "1px solid color-mix(in srgb, var(--t-status-error) 25%, transparent)" }}>
               {error}
             </div>
           )}
@@ -458,7 +458,7 @@ function ActiveSharingView({
         <span className="text-xs font-semibold flex-1 truncate" style={{ color: "var(--t-text-primary)" }}>
           {connectionName}
         </span>
-        <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--t-accent) 15%, transparent)", color: "var(--t-accent)" }}>
+        <span className="text-3xs px-1.5 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--t-accent) 15%, transparent)", color: "var(--t-accent)" }}>
           {t("terminal.share.live")}
         </span>
       </div>
@@ -484,7 +484,7 @@ function ActiveSharingView({
                 className="rounded-full"
               >
                 <div
-                  className="flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full text-[10px]"
+                  className="flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full text-3xs"
                   style={{
                     background: p.user_id === activeMp.controlHolder
                       ? "color-mix(in srgb, var(--t-accent) 15%, transparent)"
@@ -503,7 +503,7 @@ function ActiveSharingView({
       )}
 
       {participantCount === 0 && (
-        <p className="text-[11px] mb-3" style={{ color: "var(--t-text-dim)" }}>
+        <p className="text-2xs mb-3" style={{ color: "var(--t-text-dim)" }}>
           {t("terminal.share.waitingForGuests")}
         </p>
       )}
@@ -599,7 +599,7 @@ function TeamTab({
                       return (
                         <button
                           key={role}
-                          className={`text-[10px] px-1.5 py-0.5 rounded-full transition-colors${choiceHover(active)}`}
+                          className={`text-3xs px-1.5 py-0.5 rounded-full transition-colors${choiceHover(active)}`}
                           style={{
                             background: active
                               ? "color-mix(in srgb, var(--t-accent) 18%, transparent)"
@@ -613,7 +613,7 @@ function TeamTab({
                         </button>
                       );
                     })}
-                    <span className="text-[10px] self-center" style={{ color: "var(--t-text-dim)" }}>
+                    <span className="text-3xs self-center" style={{ color: "var(--t-text-dim)" }}>
                       {activeRoles.size === 0 ? t("terminal.share.allRoles") : ""}
                     </span>
                   </div>
@@ -674,7 +674,7 @@ function InviteLinkTab({
     <div className="px-3 pb-3">
       {inviteLinkToken ? (
         <>
-          <p className="text-[11px] mb-2" style={{ color: "var(--t-text-secondary)" }}>
+          <p className="text-2xs mb-2" style={{ color: "var(--t-text-secondary)" }}>
             {t("terminal.share.shareCodeDescription")}
           </p>
           <InviteCodeField code={buildInviteLink(sessionId, inviteLinkToken)} autoCopied={autoCopied} />
@@ -684,7 +684,7 @@ function InviteLinkTab({
         </>
       ) : (
         <>
-          <p className="text-[11px] mb-2" style={{ color: "var(--t-text-secondary)" }}>
+          <p className="text-2xs mb-2" style={{ color: "var(--t-text-secondary)" }}>
             {t("terminal.share.generateLinkDescription")}
           </p>
           <button
@@ -702,12 +702,12 @@ function InviteLinkTab({
               : <Icon icon="lucide:link" width={12} />}
             {t("terminal.share.generateInviteLink")}
           </button>
-          <p className="text-[10px] mt-1.5 text-center" style={{ color: "var(--t-text-dim)" }}>
+          <p className="text-3xs mt-1.5 text-center" style={{ color: "var(--t-text-dim)" }}>
             {t("terminal.share.upToParticipants", { count: guestCap })}
           </p>
           {tier === "pro" && onUpgrade && (
             <button
-              className="w-full text-[10px] mt-0.5 text-center underline"
+              className="w-full text-3xs mt-0.5 text-center underline"
               style={{ color: "var(--t-text-dim)", background: "none", border: "none", cursor: "pointer" }}
               onClick={onUpgrade}
             >

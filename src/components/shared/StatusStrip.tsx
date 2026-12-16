@@ -15,7 +15,7 @@ export function StatusStrip({ borderTopColor = "var(--t-border)", className = ""
 export const STATUS_STRIP_ITEM = "h-full rounded-none transition-colors hover:bg-(--t-bg-card-hover)";
 
 export function StatusStripBadge({ children }: { children: ReactNode }) {
-  return <span className="px-1.5 text-[10px] font-semibold text-(--t-text-dim)">{children}</span>;
+  return <span className="px-1.5 text-3xs font-semibold text-(--t-text-dim)">{children}</span>;
 }
 
 /** `menuOpen` set marks a menu trigger: a chevron, `aria-haspopup` and `aria-expanded`. */

@@ -127,7 +127,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
         <p className="text-xs leading-5 line-clamp-2 text-(--t-text-secondary)">{entry.message}</p>
         <span className="flex items-center gap-3 min-w-0">
           <NotificationSourceLabel source={entry.source} host={entry.host} className="min-w-0" />
-          <span className="text-[11.5px] shrink-0 ml-auto text-(--t-text-dim)">{formatRelative(entry.dismissedAt)}</span>
+          <span className="text-2xs shrink-0 ml-auto text-(--t-text-dim)">{formatRelative(entry.dismissedAt)}</span>
         </span>
       </div>
     </div>

@@ -90,7 +90,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.additionalSeats")}
           </label>
           <div className="flex items-center gap-3">
@@ -126,7 +126,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
               {t("settings.account.buySeats.totalPerMonth", { amount: monthlyCost })}
             </span>
           </div>
-          <p className="text-[11px]" style={{ color: "var(--t-text-dim)" }}>
+          <p className="text-2xs" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.proratedNote")}
           </p>
         </div>

@@ -21,7 +21,7 @@ export function VaultCompareTable({ change, thenLabel, thenSecrets, nowSecrets }
 
   return (
     <div className="mt-2 rounded-lg border border-(--t-border) overflow-hidden">
-      <div className="grid grid-cols-[110px_1fr_1fr] gap-x-4 text-[11px] text-(--t-text-dim) bg-(--t-bg-elevated) px-3 py-1.5">
+      <div className="grid grid-cols-[110px_1fr_1fr] gap-x-4 text-2xs text-(--t-text-dim) bg-(--t-bg-elevated) px-3 py-1.5">
         <span />
         <span>{thenLabel}</span>
         <span>{t("shared.vaultHistory.today")}</span>

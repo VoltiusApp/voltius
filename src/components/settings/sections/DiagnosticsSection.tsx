@@ -58,7 +58,7 @@ export default function DiagnosticsSection() {
 
       {/* Troubleshooting */}
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.diagnostics.troubleshootingTitle")}
         </h3>
         <div data-settings-card className={`${SETTINGS_SURFACE} px-4 py-3 space-y-3`}>
@@ -85,7 +85,7 @@ export default function DiagnosticsSection() {
 
       {/* Bug report */}
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.diagnostics.reportTitle")}
         </h3>
         <div data-settings-card className={`${SETTINGS_SURFACE} px-4 py-3 space-y-3`}>

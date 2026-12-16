@@ -87,7 +87,7 @@ function DesktopVaultHistory() {
 
           <div className="flex items-center gap-3 px-5 py-3 border-t border-(--t-border) bg-(--t-bg-elevated)">
             <Icon icon="lucide:shield-check" width={14} className="text-(--t-text-dim) shrink-0" />
-            <p className="text-[11px] text-(--t-text-dim) flex-1">{t("shared.vaultHistory.footer")}</p>
+            <p className="text-2xs text-(--t-text-dim) flex-1">{t("shared.vaultHistory.footer")}</p>
             <DialogButton tone="primary" compact disabled={!s.canRestoreAll} onClick={() => void s.askRestoreAll()}>
               {t("shared.vaultHistory.restoreAll")}
             </DialogButton>

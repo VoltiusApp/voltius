@@ -62,7 +62,7 @@ export function NotificationSourceLabel({ source, host, className = "" }: Origin
   if (!name) return null;
   return (
     <span
-      className={`truncate text-[11.5px] text-(--t-text-dim) ${host ? "font-mono" : ""} ${className}`}
+      className={`truncate text-2xs text-(--t-text-dim) ${host ? "font-mono" : ""} ${className}`}
       title={name}
     >
       {name}

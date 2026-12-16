@@ -101,11 +101,11 @@ export default function MobilePortForwardingScreen() {
               <button className="flex-1 min-w-0 text-left" onClick={() => setSheetRule(rule)}>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-(--t-text-primary) truncate">{rule.name}</span>
-                  <span lang="en" className="shrink-0 rounded-sm px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-(--t-text-dim)" style={{ background: "var(--t-bg-card)" }}>{rule.tunnel_type}</span>
+                  <span lang="en" className="shrink-0 rounded-sm px-1 py-0.5 text-3xs font-medium uppercase tracking-wide text-(--t-text-dim)" style={{ background: "var(--t-bg-card)" }}>{rule.tunnel_type}</span>
                 </div>
-                <div className={`text-[11px] truncate ${st.status === "error" ? "text-red-400" : "text-(--t-text-dim)"}`}>{st.statusLabel}</div>
+                <div className={`text-2xs truncate ${st.status === "error" ? "text-red-400" : "text-(--t-text-dim)"}`}>{st.statusLabel}</div>
                 <PreviewSubtitle type="port_forwarding_rule" id={rule.id}>
-                  <div className="text-[11px] font-mono text-(--t-text-dim) truncate">{rule.local_port} &rarr; {tunnelTarget(rule.remote_host, rule.remote_port)}</div>
+                  <div className="text-2xs font-mono text-(--t-text-dim) truncate">{rule.local_port} &rarr; {tunnelTarget(rule.remote_host, rule.remote_port)}</div>
                 </PreviewSubtitle>
               </button>
               <button data-pf-toggle className="shrink-0 p-2 text-(--t-text-primary)" onClick={(e) => { e.stopPropagation(); whenWritableOn(ruleTarget(rule.id), () => { if (st.status === "active") void stopRule(rule); else void startRule(rule); })(); }}>

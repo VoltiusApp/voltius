@@ -59,7 +59,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
                 {t("snapshotsTitle", { name: state.selectedVmName })}
               </span>
               {session?.connectionName && (
-                <span className="text-[11px] text-(--t-text-dim) leading-tight truncate">{session.connectionName}</span>
+                <span className="text-2xs text-(--t-text-dim) leading-tight truncate">{session.connectionName}</span>
               )}
             </span>
             <button onClick={() => void px.fetchSnapshots(vmid)} disabled={state.loading} className="p-2 text-(--t-text-dim) disabled:opacity-40">

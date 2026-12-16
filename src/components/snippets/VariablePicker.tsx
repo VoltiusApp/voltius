@@ -77,7 +77,7 @@ export function VariableButton({ onInsert, sudoBlocked, large }: { onInsert: (to
             />
             {groups.map(({ group, vars }) => (
               <div key={group} className="flex flex-col">
-                <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-(--t-text-dim)">{t(`snippets.variable.groups.${group}`)}</div>
+                <div className="px-3 pt-2 pb-1 text-2xs font-semibold text-(--t-text-dim)">{t(`snippets.variable.groups.${group}`)}</div>
                 {vars.map((v) => {
                   const blocked = v.scope === "sudo" && sudoBlocked;
                   return (

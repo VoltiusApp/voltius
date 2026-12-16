@@ -49,7 +49,7 @@ export function createMetricsPanel(api: PluginAPI, hub: HostMetricsHub): FC {
     if (localUnsupported) {
       return (
         <div className="flex h-full items-center justify-center px-6 text-center">
-          <p className="max-w-[240px] text-[11px] leading-4 text-(--t-text-muted)">
+          <p className="max-w-[240px] text-2xs leading-4 text-(--t-text-muted)">
             {t("androidUnavailable")}
           </p>
         </div>
@@ -61,13 +61,13 @@ export function createMetricsPanel(api: PluginAPI, hub: HostMetricsHub): FC {
         {/* Host badge */}
         <div className="flex items-center gap-2 px-4 py-2 border-b border-(--t-border) shrink-0">
           <StatusDot tone="connected" size="sm" />
-          <span className="text-[11px] text-(--t-text-muted) truncate">
+          <span className="text-2xs text-(--t-text-muted) truncate">
             {activeSession.connectionName}
           </span>
         </div>
 
         {activeSession.type === "serial" ? (
-          <div className="px-4 py-3 border-b border-(--t-border) text-[11px] text-(--t-text-dim)">
+          <div className="px-4 py-3 border-b border-(--t-border) text-2xs text-(--t-text-dim)">
             {t("serialUnavailable")}
           </div>
         ) : (

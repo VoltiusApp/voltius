@@ -43,7 +43,7 @@ export function VaultTimeline({ versions, selectedId, onSelect }: {
           );
         })}
       </div>
-      <div className="flex justify-between mt-1.5 text-[11px] text-(--t-text-dim)">
+      <div className="flex justify-between mt-1.5 text-2xs text-(--t-text-dim)">
         <span>{versionDay(days[0].date)}</span>
         <span>{t("shared.vaultHistory.today")}</span>
       </div>
@@ -64,7 +64,7 @@ export function VaultTimeline({ versions, selectedId, onSelect }: {
               >
                 {versionTime(v.capturedAt)}
                 {v.reason === "pre_restore" && (
-                  <span className="ml-1.5 text-[10px] opacity-80">{t("shared.vaultHistory.beforeRestore")}</span>
+                  <span className="ml-1.5 text-3xs opacity-80">{t("shared.vaultHistory.beforeRestore")}</span>
                 )}
               </button>
             );

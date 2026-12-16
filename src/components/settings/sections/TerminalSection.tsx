@@ -51,7 +51,7 @@ export default function TerminalSection() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-4 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-4 text-(--t-text-dim)">
           {t("settings.terminal.heading")}
         </h3>
         <Setting id="terminal.scrollbackLines" variant="card" />

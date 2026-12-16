@@ -121,7 +121,7 @@ export default function KnownHostsPage() {
         selectionAreaRef={selectionAreaRef}
         onMouseDown={handleSelectionAreaMouseDown}
         dragBox={dragBox}
-        className="flex-1 flex flex-col overflow-y-auto px-9 pt-5 pb-9"
+        className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
         onClick={() => { /* deselect handled by useDragSelection */ }}
       >
         <div className="flex-1 flex flex-col">

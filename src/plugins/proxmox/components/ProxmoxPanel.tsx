@@ -93,7 +93,7 @@ export function ProxmoxPanel() {
 
       {/* Error state */}
       {state.error && state.view === "containers" && (
-        <div className="px-3 py-2 text-[10px] text-(--t-text-muted)">
+        <div className="px-3 py-2 text-3xs text-(--t-text-muted)">
           <p className="break-all">{state.error}</p>
         </div>
       )}

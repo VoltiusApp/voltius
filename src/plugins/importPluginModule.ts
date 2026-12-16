@@ -45,12 +45,7 @@ function pluginStyleElementId(pluginId: string): string {
 }
 
 /** Turn a plugin bundle's source into a live module with its host imports resolved. */
-export async function importPluginModule(
-  jsText: string,
-  css?: string,
-  pluginId?: string,
-): Promise<unknown> {
-  if (css && pluginId) injectPluginStyle(pluginId, css);
+export async function importPluginModule(jsText: string): Promise<unknown> {
   const url = URL.createObjectURL(
     new Blob([await resolveHostSpecifiers(jsText)], { type: "text/javascript" }),
   );

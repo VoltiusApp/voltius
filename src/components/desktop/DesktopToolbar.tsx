@@ -81,7 +81,7 @@ export function DesktopToolbar({
           onClick={files.onToggle}
         >
           {files.count > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none bg-(--t-accent) text-(--t-on-accent)">
+            <span className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-3xs font-bold tabular-nums leading-none bg-(--t-accent) text-(--t-on-accent)">
               {files.count}
             </span>
           )}

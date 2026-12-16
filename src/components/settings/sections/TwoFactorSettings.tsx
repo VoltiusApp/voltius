@@ -231,7 +231,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
             type="button"
             title={t("settings.account.twoFactor.copyKey")}
             onClick={() => void writeClipboard(view.setup.secret).then(() => flashKey()).catch(() => {})}
-            className="w-full flex items-center justify-center gap-1.5 font-mono text-[11px] break-all text-(--t-text-muted) hover:text-(--t-text-primary) select-text"
+            className="w-full flex items-center justify-center gap-1.5 font-mono text-2xs break-all text-(--t-text-muted) hover:text-(--t-text-primary) select-text"
           >
             {view.setup.secret}
             <Icon icon={keyCopied ? "lucide:check" : "lucide:copy"} width={11} className="shrink-0" />

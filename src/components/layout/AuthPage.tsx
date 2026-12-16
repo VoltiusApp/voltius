@@ -323,7 +323,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
 
         {savedAccounts.length > 0 && (
           <>
-            <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wide text-(--t-text-dim)">
+            <p className="px-1 pb-1.5 text-3xs font-semibold uppercase section-label tracking-wide text-(--t-text-dim)">
               {t("layout.auth.savedAccounts")}
             </p>
             <div className="p-1 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">

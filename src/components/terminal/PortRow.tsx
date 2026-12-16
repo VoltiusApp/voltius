@@ -113,7 +113,7 @@ export function PortRow({
             </span>
           )}
           {badge && (
-            <span className={`text-[10px] px-1 py-0.5 rounded font-medium shrink-0 leading-none ${
+            <span className={`text-3xs px-1 py-0.5 rounded font-medium shrink-0 leading-none ${
               badge === "auto"
                 ? "bg-purple-500/20 text-purple-400"
                 : "bg-(--t-bg-elevated) text-(--t-text-muted)"
@@ -124,14 +124,14 @@ export function PortRow({
         </div>
         <div className="flex items-center gap-1.5">
           {error ? (
-            <span title={error} className="text-[10px] text-red-400 truncate leading-tight">{error}</span>
+            <span title={error} className="text-3xs text-red-400 truncate leading-tight">{error}</span>
           ) : (
-            <span className="text-[10px] font-mono text-(--t-text-muted) truncate leading-tight">
+            <span className="text-3xs font-mono text-(--t-text-muted) truncate leading-tight">
               {portInfo}
             </span>
           )}
           {bytes && (
-            <span className="text-[10px] text-(--t-text-dim) shrink-0 leading-tight">
+            <span className="text-3xs text-(--t-text-dim) shrink-0 leading-tight">
               {bytes}
             </span>
           )}

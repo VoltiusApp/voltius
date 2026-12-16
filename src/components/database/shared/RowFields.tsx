@@ -9,7 +9,7 @@ import type { ResultEditing } from "./useResultEditing";
 
 const SIZE = {
   touch: { field: { fontSize: 16, minHeight: 48, paddingTop: 12, paddingBottom: 12 }, toggle: "h-12 px-3 text-xs" },
-  desktop: { field: { minHeight: 32 }, toggle: "h-8 px-2 text-[10px]" },
+  desktop: { field: { minHeight: 32 }, toggle: "h-8 px-2 text-3xs" },
 } as const;
 const MAX_LINES = 8;
 

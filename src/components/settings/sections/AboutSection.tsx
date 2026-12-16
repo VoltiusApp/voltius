@@ -58,7 +58,7 @@ export default function AboutSection() {
     <div className="p-6 space-y-6">
       {/* App version */}
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.about.versionTitle")}
         </h3>
         <div
@@ -77,7 +77,7 @@ export default function AboutSection() {
 
       {!isMobile && (
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
             {t("settings.about.updatesTitle")}
           </h3>
           <div
@@ -196,7 +196,7 @@ export default function AboutSection() {
       )}
       {/* Links */}
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.about.linksTitle")}
         </h3>
         <div className={isMobile ? undefined : "space-y-2"}>

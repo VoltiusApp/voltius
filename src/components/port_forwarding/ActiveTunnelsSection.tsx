@@ -18,13 +18,13 @@ import type { ActiveTunnel } from "@/types";
 export function TunnelTypeBadge({ tunnelType }: { tunnelType: ActiveTunnel["tunnel_type"] }) {
   const { t } = useTranslation();
   if ((tunnelType ?? "local") === "local") {
-    return <span className="text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-blue-500/15 text-blue-400">{t("portForwarding.activeTunnels.local")}</span>;
+    return <span className="text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-blue-500/15 text-blue-400">{t("portForwarding.activeTunnels.local")}</span>;
   }
   if (tunnelType === "remote") {
-    return <span className="text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-amber-500/15 text-amber-400">{t("portForwarding.activeTunnels.remote")}</span>;
+    return <span className="text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-amber-500/15 text-amber-400">{t("portForwarding.activeTunnels.remote")}</span>;
   }
   if (tunnelType === "dynamic") {
-    return <span className="text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-purple-500/20 text-purple-400">{t("portForwarding.activeTunnels.socks5")}</span>;
+    return <span className="text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-purple-500/20 text-purple-400">{t("portForwarding.activeTunnels.socks5")}</span>;
   }
   return null;
 }
@@ -80,13 +80,13 @@ export function ActiveTunnelsSection() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="rounded-md bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border) px-2 py-1 text-[10px] font-semibold uppercase tracking-wider">
+                  <span className="rounded-md bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border) px-2 py-1 text-3xs font-semibold uppercase tracking-wider">
                     {t("portForwarding.activeTunnels.forwardCount", { count: totalForwards })}
                   </span>
                   {errorCount > 0 ? (
-                    <span className="text-[10px] font-medium text-(--t-status-error)">{t("portForwarding.activeTunnels.errorCount", { count: errorCount })}</span>
+                    <span className="text-3xs font-medium text-(--t-status-error)">{t("portForwarding.activeTunnels.errorCount", { count: errorCount })}</span>
                   ) : (
-                    <span className="text-[10px] font-medium text-(--t-status-connected)">{t("portForwarding.activeTunnels.activeCountLabel", { count: activeCount })}</span>
+                    <span className="text-3xs font-medium text-(--t-status-connected)">{t("portForwarding.activeTunnels.activeCountLabel", { count: activeCount })}</span>
                   )}
                 </div>
               </div>
@@ -119,7 +119,7 @@ export function ActiveTunnelsSection() {
                               ? t("portForwarding.activeTunnels.socksPortLabel", { port: tunnel.local_port })
                               : t("portForwarding.activeTunnels.portLabel", { port: tunnel.remote_port })}
                           </p>
-                          <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${isAuto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
+                          <span className={`text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${isAuto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
                             {isAuto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
                           </span>
                           <TunnelTypeBadge tunnelType={tunnel.tunnel_type} />
@@ -175,7 +175,7 @@ export function ActiveTunnelsSection() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <p className="truncate text-sm font-semibold text-(--t-text-bright)">{t("portForwarding.activeTunnels.portLabel", { port })}</p>
-                          <span className="text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-purple-500/20 text-purple-400">{t("portForwarding.activeTunnels.auto")}</span>
+                          <span className="text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-purple-500/20 text-purple-400">{t("portForwarding.activeTunnels.auto")}</span>
                         </div>
                         <p className="truncate text-xs font-mono text-(--t-text-secondary)">{port} → 127.0.0.1:{port}</p>
                       </div>

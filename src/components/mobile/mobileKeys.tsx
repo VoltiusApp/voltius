@@ -145,7 +145,7 @@ export function TapKey({ k, target, className, attr = "data-mobile-drawer-key" }
   return (
     <button {...{ [attr]: k.label }} {...tapHandlers} className={`${className} flex-col gap-0.5`} style={KEY_STYLE}>
       <span className="text-sm font-semibold leading-none">{k.label}</span>
-      <span className="max-w-full overflow-hidden text-ellipsis text-[9px] leading-none whitespace-nowrap" style={{ color: "var(--t-text-secondary)" }}>
+      <span className="max-w-full overflow-hidden text-ellipsis text-3xs leading-none whitespace-nowrap" style={{ color: "var(--t-text-secondary)" }}>
         {t(`mobile.keysDrawer.captions.${k.caption}`)}
       </span>
     </button>

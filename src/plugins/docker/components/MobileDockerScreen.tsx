@@ -125,7 +125,7 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
                   <span className="text-xs text-(--t-text-dim) truncate">{c.image}</span>
                   <PortChips ports={c.ports} sessionId={sessionId} isRemote size="md" />
                 </span>
-                <span className="shrink-0 text-[11px] text-(--t-text-dim) truncate max-w-[40%]">{c.status}</span>
+                <span className="shrink-0 text-2xs text-(--t-text-dim) truncate max-w-[40%]">{c.status}</span>
               </div>
             );
           })}

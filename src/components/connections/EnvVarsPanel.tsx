@@ -169,7 +169,7 @@ function RawEditor({ envVars, onChange }: Omit<Props, "onBack">) {
             {t("connections.envVarsPanel.skippedLines", { count: skipped.length })}
           </span>
           {skipped.slice(0, SHOWN_SKIPPED).map((line, i) => (
-            <code key={i} className="text-[11px] font-mono text-(--t-text-dim) truncate">{line}</code>
+            <code key={i} className="text-2xs font-mono text-(--t-text-dim) truncate">{line}</code>
           ))}
         </div>
       )}

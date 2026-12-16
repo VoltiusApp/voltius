@@ -976,7 +976,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
               {groups.map((g, gi) => (
                 <Fragment key={`${g.section}-${g.start}`}>
                   {gi > 0 && <div role="presentation" className="border-t border-t-(--t-border) my-1.5" />}
-                  <p role="presentation" aria-hidden="true" className="px-4 pt-1 pb-1.5 text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+                  <p role="presentation" aria-hidden="true" className="px-4 pt-1 pb-1.5 text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
                     {t(`omni.sections.${g.section}`)}
                   </p>
                   {g.items.map((item, j) => renderItem(item, g.start + j))}

@@ -55,7 +55,7 @@ export function DropdownMenuItem({ icon, label, onClick, checked, iconSize = 20,
         : icon && <Icon icon={icon} width={iconSize} className="shrink-0" />}
       <span className="flex-1 min-w-0 text-left">
         <span className="block truncate text-(--t-text-primary)">{label}</span>
-        {sublabel && <span className="block truncate text-[10px] text-(--t-text-dim)">{sublabel}</span>}
+        {sublabel && <span className="block truncate text-3xs text-(--t-text-dim)">{sublabel}</span>}
       </span>
       {checked && (
         <span className="[&_path]:stroke-[2.5]">

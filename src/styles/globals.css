@@ -7,6 +7,9 @@
 
 @import 'tailwindcss';
 
+/* Plugin bundles ship no Tailwind CSS and older or third-party ones still use these sizes. */
+@source inline("text-[9px] text-[10px] text-[11px]");
+
 @theme {
   /* Aliases of the runtime --t-* tokens; the hex fallback is the first paint before a theme is applied. */
   --color-surface-0: var(--t-bg-terminal, #0a0a0f);
@@ -24,6 +27,9 @@
 
   --font-weight-medium-bold: 530;
 
+  /* Two sizes below `xs` for badges, counters and meta text. */
+  --text-3xs: 10px;
+  --text-2xs: 11px;
   --text-xs: 0.867rem;
   --text-xs--line-height: 1.333rem;
   --text-sm: 1rem;
@@ -226,6 +232,10 @@
   --t-elev-1-hover: 0 10px 28px -6px rgba(0, 0, 0, 0.65);
   --t-elev-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
   --t-elev-3: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+  /* Horizontal gutters: page content, and the bars above it (vault header, section tabs, toolbars, banners).
+     Built from the spacing unit (0.25rem; 4px on Android), so they equal the former `px-9` / `px-5` everywhere. */
+  --page-gutter: calc(var(--spacing) * 9);
+  --bar-gutter: calc(var(--spacing) * 5);
   --r-sm: 0.625rem;
   --r-md: 0.875rem;
   --r-lg: 1.125rem;
@@ -411,15 +421,20 @@
     box-shadow: var(--t-ring), var(--t-elev-1), var(--t-highlight);
   }
 
-  /* Mirrors BaseCard's GLASS_*_HOVER inline styles so plain buttons get the hover without JS. */
+  /* Opacity is in the transition so a dimmed card (`opacity-50`) still fades. */
   .surface-glass-interactive {
-    transition: background 150ms, box-shadow 150ms;
+    transition: background 150ms, box-shadow 150ms, opacity 150ms;
   }
   .surface-glass-interactive:hover:not(:disabled) {
     background:
       linear-gradient(140deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 100%),
       color-mix(in srgb, var(--t-bg-card) 80%, transparent);
     box-shadow: var(--t-ring-strong), var(--t-elev-1-hover), var(--t-highlight-strong);
+  }
+
+  /* Selected / editing / active / focused cards keep their resting edge on hover (only the fill lightens). */
+  .surface-glass-interactive[data-card-quiet]:hover:not(:disabled) {
+    box-shadow: var(--t-ring), var(--t-elev-1), var(--t-highlight);
   }
 
   .surface-glass-modal {

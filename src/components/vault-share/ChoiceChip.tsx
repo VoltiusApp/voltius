@@ -6,7 +6,7 @@ export function ChoiceChip({
   selected,
   onClick,
   disabledReason,
-  className = "px-2.5 py-1 text-[11px] rounded-lg",
+  className = "px-2.5 py-1 text-2xs rounded-lg",
   restBackground,
 }: {
   label: string;

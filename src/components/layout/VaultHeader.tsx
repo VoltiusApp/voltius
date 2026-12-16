@@ -248,7 +248,7 @@ export default function VaultHeader() {
 
   return (
     <div
-      className="grid grid-cols-[1fr_auto_1fr] items-center shrink-0 px-5 gap-5"
+      className="grid grid-cols-[1fr_auto_1fr] items-center shrink-0 px-(--bar-gutter) gap-5"
       style={{
         height: "4.25rem",
         background: "transparent",
