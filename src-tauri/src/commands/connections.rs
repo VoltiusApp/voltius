@@ -870,6 +870,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 47);
+        assert_eq!(seeded.len(), 48);
     }
 }

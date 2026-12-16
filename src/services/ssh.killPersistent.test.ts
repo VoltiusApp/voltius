@@ -18,7 +18,7 @@ describe("sshKillPersistent", () => {
       target: {
         host: "h", port: 22, username: "u",
         password: "p", privateKey: null, passphrase: null,
-        legacyAlgorithms: false, proxy: null, knock: null,
+        legacyAlgorithms: false, authTimeoutSecs: null, proxy: null, knock: null,
       },
       sessionId: "s1",
     });
