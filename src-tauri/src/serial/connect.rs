@@ -3,7 +3,7 @@ use serialport;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter};
 pub(super) struct SerialSession {
     generation: u64,
     port: Box<dyn serialport::SerialPort>,
+    writer: Option<mpsc::Sender<Vec<u8>>>,
     pub(super) lines: SerialLines,
 }
 
@@ -76,6 +77,7 @@ impl SerialSessionManager {
             SerialSession {
                 generation,
                 port,
+                writer: None,
                 lines,
             },
         );
@@ -255,8 +257,10 @@ pub fn serial_connect(
         .map_err(|e| e.to_string())?;
 
     let read_port = serial.try_clone().map_err(|e| e.to_string())?;
+    let write_port = serial.try_clone().map_err(|e| e.to_string())?;
     let lines = SerialLines::on_open(cfg!(windows), flow_control_val);
     let generation = state.insert(&session_id, serial, lines);
+    spawn_writer(&state.sessions, &session_id, generation, write_port);
 
     // Spawn read loop thread
     let app_clone = app.clone();
@@ -293,6 +297,56 @@ pub fn serial_connect(
     Ok(lines)
 }
 
+// The port's 10 ms timeout fires once the driver's TX buffer is full, so a large paste at a
+// low baud rate has to keep retrying instead of failing on the first TimedOut.
+pub(super) fn write_all_retrying(
+    port: &mut dyn Write,
+    mut data: &[u8],
+    keep_going: impl Fn() -> bool,
+) -> std::io::Result<()> {
+    while !data.is_empty() {
+        match port.write(data) {
+            Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
+            Ok(n) => data = &data[n..],
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                if !keep_going() {
+                    return Err(e);
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+fn spawn_writer(
+    sessions: &Arc<Mutex<SessionMap>>,
+    session_id: &str,
+    generation: u64,
+    mut port: Box<dyn serialport::SerialPort>,
+) {
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    let _ = with_session(sessions, session_id, |session| {
+        session.writer = Some(tx);
+        Ok(())
+    });
+    let sessions = Arc::clone(sessions);
+    let sid = session_id.to_string();
+    thread::spawn(move || {
+        while let Ok(data) = rx.recv() {
+            let current = || generation_is_current(&sessions, &sid, generation);
+            if write_all_retrying(&mut port, &data, current).is_err() {
+                break;
+            }
+        }
+    });
+}
+
 #[tauri::command]
 pub fn serial_write(
     state: tauri::State<'_, SerialSessionManager>,
@@ -300,7 +354,12 @@ pub fn serial_write(
     data: Vec<u8>,
 ) -> Result<(), String> {
     with_session(&state.sessions, &session_id, |session| {
-        session.port.write_all(&data).map_err(|e| e.to_string())
+        session
+            .writer
+            .as_ref()
+            .ok_or("Serial session not writable")?
+            .send(data)
+            .map_err(|e| e.to_string())
     })
 }
 

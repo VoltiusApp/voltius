@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "exported_at": "2026-01-01T00:00:00.000Z",
+  "folders": [
+    {
+      "_eid": "f0",
+      "name": "Servers",
+      "object_type": "connection",
+      "color": "#22c55e",
+      "icon": "lucide:server"
+    },
+    {
+      "_eid": "f1",
+      "name": "Prod",
+      "object_type": "connection",
+      "parent_folder_eid": "f0",
+      "color": "#22c55e",
+      "icon": "lucide:server"
+    },
+    {
+      "_eid": "f2",
+      "name": "Scripts",
+      "object_type": "snippet",
+      "color": "#22c55e",
+      "icon": "lucide:server"
+    }
+  ],
+  "connections": [
+    {
+      "name": "bastion",
+      "host": "bastion.example.com",
+      "port": 22,
+      "username": "ops",
+      "auth_type": "key",
+      "tags": [
+        "prod"
+      ],
+      "icon": "lucide:shield",
+      "notes": "jump host",
+      "agent_forwarding": true,
+      "legacy_algorithms": false,
+      "_eid": "c0",
+      "_key_eid": "kr0",
+      "_folder_eid": "f0"
+    },
+    {
+      "name": "app",
+      "host": "10.0.0.5",
+      "port": 2222,
+      "username": "deploy",
+      "auth_type": "password",
+      "tags": [
+        "prod"
+      ],
+      "pre_command": "uptime",
+      "post_command": "whoami",
+      "terminal_encoding": "utf-8",
+      "env_vars": [
+        {
+          "id": "e-1",
+          "key": "APP_ENV",
+          "value": "production"
+        }
+      ],
+      "persist_session": true,
+      "shell_integration": true,
+      "connection_type": "ssh",
+      "proxy": {
+        "mode": "socks5",
+        "host": "proxy.example.com",
+        "port": 1080,
+        "username": "proxy"
+      },
+      "port_knock": {
+        "enabled": true,
+        "delay_ms": 100
+      },
+      "_eid": "c1",
+      "password": "fake-password-app",
+      "proxy_password": "fake-proxy-password",
+      "knock_sequence": "7000,8000,9000",
+      "_identity_eid": "ir0",
+      "_folder_eid": "f1",
+      "_pre_snippet_eid": "s0",
+      "_post_snippet_eid": "s1",
+      "jump_hosts": [
+        {
+          "id": "j-1",
+          "host": "bastion.example.com",
+          "port": 22,
+          "username": "ops",
+          "_connection_eid": "c0"
+        }
+      ]
+    },
+    {
+      "name": "legacy",
+      "host": "192.0.2.10",
+      "port": 22,
+      "username": "root",
+      "auth_type": "key",
+      "tags": [],
+      "_eid": "c2",
+      "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nfake-inline-key\n-----END OPENSSH PRIVATE KEY-----",
+      "passphrase": "fake-inline-passphrase"
+    }
+  ],
+  "identities": [],
+  "keys": [],
+  "snippets": [
+    {
+      "_eid": "s0",
+      "name": "hello",
+      "steps": [
+        {
+          "kind": "script",
+          "content": "echo hello"
+        }
+      ],
+      "description": "says hello",
+      "tags": [
+        "demo"
+      ],
+      "favorite": true,
+      "only_for_connection_tags": [
+        "prod"
+      ],
+      "only_for_distros": [
+        "debian"
+      ],
+      "_folder_eid": "f2"
+    },
+    {
+      "_eid": "s1",
+      "name": "release",
+      "steps": [
+        {
+          "kind": "script",
+          "content": "echo hello"
+        },
+        {
+          "kind": "snippet",
+          "_eid": "s0"
+        }
+      ],
+      "tags": [],
+      "favorite": false,
+      "only_for_connection_tags": [],
+      "only_for_distros": []
+    }
+  ],
+  "portForwardingRules": [],
+  "keyRefs": [
+    {
+      "_eid": "kr0",
+      "name": "deploy",
+      "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeDeployKey ops@example"
+    }
+  ],
+  "identityRefs": [
+    {
+      "_eid": "ir0",
+      "name": "ops",
+      "username": "ops"
+    }
+  ]
+}

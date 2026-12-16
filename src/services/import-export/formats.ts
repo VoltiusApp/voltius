@@ -68,7 +68,7 @@ export interface JumpHostExport {
   host: string;
   port: number;
   username: string;
-  identity_id?: string;     // kept for reading old exports that lack _identity_eid
+  identity_id?: string;     // raw source-vault id; no released build writes it, the import reports it as a lost link
   _identity_eid?: string;   // → IdentityExport._eid in the same bundle
   _connection_eid?: string; // → ConnectionExport._eid in the same bundle
 }
@@ -85,6 +85,13 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   _pre_snippet_eid?: string;  // → SnippetExport._eid in the same bundle
   _post_snippet_eid?: string;
   jump_hosts?: JumpHostExport[];
+}
+
+// Raw source-vault ids pre-v0.43.0 builds wrote on connections; never written today.
+export interface LegacyConnectionIds {
+  key_id?: string;
+  pre_snippet_id?: string;
+  post_snippet_id?: string;
 }
 
 export function secretBearingTypes(bundle: ExportBundle): string[] {
@@ -132,6 +139,8 @@ export interface ImportNotice {
 export interface ExportBundle {
   version: 1;
   exported_at: string;
+  /** The Voltius version that wrote the file; absent in files from before it was recorded. */
+  app_version?: string;
   folders: FolderExport[];
   connections: ConnectionExport[];
   identities: IdentityExport[];
@@ -163,6 +172,8 @@ export function toJSON(bundle: ExportBundle): string {
   return JSON.stringify(bundle, null, 2);
 }
 
+const BUNDLE_COLLECTIONS = ["folders", "connections", "identities", "keys", "snippets", "portForwardingRules", "keyRefs", "identityRefs"] as const;
+
 export function fromJSON(text: string): ExportBundle {
   let parsed: unknown;
   try {
@@ -173,18 +184,29 @@ export function fromJSON(text: string): ExportBundle {
   if (typeof parsed !== "object" || parsed === null || (parsed as ExportBundle).version !== 1) {
     throw new Error(i18n.t("common.error.notVoltiusExportBundle"));
   }
-  const b = parsed as ExportBundle;
+  const b = parsed as Record<string, unknown>;
+  // A collection may be missing, but one that is there and is not a list means
+  // the file is damaged; reading it as empty would drop its records unnoticed.
+  const list = <T,>(key: (typeof BUNDLE_COLLECTIONS)[number]): T[] => {
+    const value = b[key];
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.some((v) => typeof v !== "object" || v === null)) {
+      throw new Error(i18n.t("common.error.malformedExportBundle", { collection: key }));
+    }
+    return value as T[];
+  };
   return {
     version: 1,
-    exported_at: b.exported_at ?? new Date().toISOString(),
-    folders: Array.isArray(b.folders) ? b.folders : [],
-    connections: Array.isArray(b.connections) ? b.connections : [],
-    identities: Array.isArray(b.identities) ? b.identities : [],
-    keys: Array.isArray(b.keys) ? b.keys : [],
-    snippets: Array.isArray(b.snippets) ? b.snippets : [],
-    portForwardingRules: Array.isArray(b.portForwardingRules) ? b.portForwardingRules : [],
-    keyRefs: Array.isArray(b.keyRefs) ? b.keyRefs : [],
-    identityRefs: Array.isArray(b.identityRefs) ? b.identityRefs : [],
+    exported_at: typeof b.exported_at === "string" ? b.exported_at : new Date().toISOString(),
+    ...(typeof b.app_version === "string" ? { app_version: b.app_version } : {}),
+    folders: list("folders"),
+    connections: list("connections"),
+    identities: list("identities"),
+    keys: list("keys"),
+    snippets: list("snippets"),
+    portForwardingRules: list("portForwardingRules"),
+    keyRefs: list("keyRefs"),
+    identityRefs: list("identityRefs"),
   };
 }
 
@@ -242,6 +264,16 @@ export async function decryptText(text: string, password: string): Promise<strin
 
 // ─── Format detection ──────────────────────────────────────────────────────────
 
+// The top-level `type` of a JSON object, wherever it sits in the file.
+function jsonType(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? (parsed as { type?: unknown }).type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const isSecureCrtXml = (text: string) => /^(<\?xml[^>]*>\s*)?<VanDyke\b/.test(text);
 
 export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "rdpfile" | "remmina" | "voltius-encrypted" | null {
@@ -252,7 +284,7 @@ export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "term
   if (isRemminaProfile(t)) return "remmina";
   if (isRdpFile(t)) return "rdpfile";
   if (t.startsWith("{")) {
-    if (/"type"\s*:\s*"voltius-encrypted"/.test(t.slice(0, 120))) return "voltius-encrypted";
+    if (jsonType(t) === "voltius-encrypted") return "voltius-encrypted";
     if (/"records"\s*:/.test(t.slice(0, 300)) && /"version"\s*:\s*[12]/.test(t.slice(0, 300))) return "termius";
     return "json";
   }

@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "Aramanızla eşleşen bilinen sunucu yok",
-      "emptyState": "Henüz bilinen sunucu yok — bir sunucuya bağlandığınızda burada görünürler",
+      "emptyTitle": "Henüz bilinen ana bilgisayar yok",
+      "emptyBody": "Bir sunucuya bağlandığınızda görünürler.",
       "confirmDelete": {
         "title_one": "Bilinen sunucu silinsin mi?",
         "title_other": "{{count}} bilinen sunucu silinsin mi?",

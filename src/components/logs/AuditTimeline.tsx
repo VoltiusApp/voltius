@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import type { AuditLog } from "@/services/auditService";
 import { AuditEventRow } from "./AuditEventRow";
@@ -35,16 +34,7 @@ interface Props {
 }
 
 export function AuditTimeline({ logs }: Props) {
-  const { t } = useTranslation();
   const groups = groupByDay(logs);
-
-  if (groups.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-(--t-text-dim) py-12">
-        {t("logs.emptyState")}
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-1 px-2 py-2">

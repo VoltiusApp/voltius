@@ -1,11 +1,11 @@
 import { storeSecret } from "@/services/vault";
 import type { Connection, JumpHost } from "@/types";
 import type { DataTypeHandler } from "../handler";
-import type { ConnectionExport, JumpHostExport, ExportBundle } from "../formats";
-import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
-import { dupesOf, selectionMethods, skipItem } from "../context";
+import type { ConnectionExport, JumpHostExport, ExportBundle, LegacyConnectionIds } from "../formats";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
+import { dupesOf, importItem, linker, selectionMethods, skipItem } from "../context";
 import { reportUploadFailure } from "@/services/secretRouting";
-import { omitSecrets, fetchConnectionSecrets, storeConnectionSecrets, resolveConnectionKeyEid, resolveConnectionKeyId } from "../secretsLogic";
+import { omitSecrets, fetchConnectionSecrets, storeConnectionSecrets, resolveConnectionKeyEid } from "../secretsLogic";
 
 export const connectionsHandler: DataTypeHandler = {
   key: "connections",
@@ -50,7 +50,7 @@ export const connectionsHandler: DataTypeHandler = {
   },
 
   async importItems(bundle: ExportBundle, ctx: ImportCtx) {
-    let imported = 0; let errors = 0;
+    const tally: ImportTally = { imported: 0, errors: 0 };
 
     // Topological sort: connections whose jump host deps are already resolved come first.
     const pending = [...bundle.connections];
@@ -73,32 +73,33 @@ export const connectionsHandler: DataTypeHandler = {
         break;
       }
     }
-    return { imported, errors };
+    return tally;
 
     async function importOne(conn: ConnectionExport) {
       if (skipItem(ctx, conn, dupesOf(ctx).connection(conn), ctx.connectionEidMap)) return;
-      try {
+      const link = linker(ctx, conn.name);
+      await importItem(ctx, tally, conn, async () => {
+        // key_id and the snippet ids only appear in bundles from older builds.
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid, tags, jump_hosts, ...rest } = conn;
+        const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid,
+          key_id, pre_snippet_id, post_snippet_id, tags, jump_hosts, ...rest } = conn as ConnectionExport & LegacyConnectionIds;
         const passthrough = omitSecrets(rest);
         const resolvedJumpHosts: JumpHost[] | undefined = jump_hosts?.map(jh => ({
           id: crypto.randomUUID(),
-          connection_id: jh._connection_eid ? (ctx.connectionEidMap.get(jh._connection_eid) ?? "") : "",
+          connection_id: link(ctx.connectionEidMap, jh._connection_eid, "connection") ?? "",
           host: jh.host,
           port: jh.port,
           username: jh.username,
-          identity_id: jh._identity_eid
-            ? ctx.identityEidMap.get(jh._identity_eid)
-            : jh.identity_id,
+          identity_id: link(ctx.identityEidMap, jh._identity_eid, "identity", jh.identity_id),
         }));
         const saved = await ctx.stores.saveConnection({
           ...passthrough,
           tags: ctx.tag ? [...tags, ctx.tag] : tags,
-          identity_id: _identity_eid ? ctx.identityEidMap.get(_identity_eid) : undefined,
-          key_id: resolveConnectionKeyId(_key_eid, ctx.keyEidMap),
-          folder_id: _folder_eid ? ctx.folderEidMap.get(_folder_eid) : undefined,
-          pre_snippet_id: _pre_snippet_eid ? ctx.snippetEidMap.get(_pre_snippet_eid) : undefined,
-          post_snippet_id: _post_snippet_eid ? ctx.snippetEidMap.get(_post_snippet_eid) : undefined,
+          identity_id: link(ctx.identityEidMap, _identity_eid, "identity"),
+          key_id: link(ctx.keyEidMap, _key_eid, "key", key_id),
+          folder_id: link(ctx.folderEidMap, _folder_eid, "folder"),
+          pre_snippet_id: link(ctx.snippetEidMap, _pre_snippet_eid, "snippet", pre_snippet_id),
+          post_snippet_id: link(ctx.snippetEidMap, _post_snippet_eid, "snippet", post_snippet_id),
           vault_id: ctx.vault_id,
           jump_hosts: resolvedJumpHosts?.length ? resolvedJumpHosts : undefined,
         });
@@ -106,8 +107,7 @@ export const connectionsHandler: DataTypeHandler = {
         await storeConnectionSecrets(conn, saved.id, (key, value) =>
           storeSecret(key, value).catch(reportUploadFailure("import")),
         );
-        imported++;
-      } catch { errors++; }
+      });
     }
   },
 

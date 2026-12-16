@@ -27,6 +27,7 @@ function fakeCtx(over: Partial<ImportCtx> = {}) {
     existingSnippets: [], existingPfRules: [], existingFolders: [],
     folderEidMap: new Map(), snippetFolderEidMap: new Map(), keyEidMap: new Map(),
     identityEidMap: new Map(), connectionEidMap: new Map(), snippetEidMap: new Map(),
+    unresolved: [], saved: new Set(),
     stores: {
       createSnippet: async (data: SnippetFormData) => {
         const s = { ...data, id: `new-${n++}`, vault_id: data.vault_id ?? "personal" } as Snippet;

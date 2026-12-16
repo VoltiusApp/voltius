@@ -31,10 +31,11 @@ interface Props {
   /** Narrows the list, e.g. to the page's search. */
   filter?: (authority: HostAuthority) => boolean;
   className?: string;
+  rowSurface?: string;
 }
 
 /** Certificate authorities trusted to vouch for host keys, like OpenSSH's `@cert-authority`. */
-export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
+export function HostAuthoritiesSection({ canEdit, filter, className, rowSurface = "bg-(--t-bg-card)" }: Props) {
   const { t } = useTranslation();
   const [authorities, setAuthorities] = useState<HostAuthority[]>([]);
   const [adding, setAdding] = useState(false);
@@ -163,7 +164,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
 
       {adding && (
         <form
-          className="flex flex-col gap-3 mb-4 p-4 rounded-xl bg-(--t-bg-card)"
+          className={`flex flex-col gap-3 mb-4 p-4 rounded-xl ${rowSurface}`}
           onSubmit={(e) => { e.preventDefault(); void submit(); }}
         >
           <div className="flex gap-3">
@@ -227,7 +228,7 @@ export function HostAuthoritiesSection({ canEdit, filter, className }: Props) {
       ) : (
         <ul className="flex flex-col gap-1">
           {visible.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-(--t-bg-card)" data-host-authority>
+            <li key={a.id} className={`flex items-center gap-3 px-3 py-2 rounded-lg ${rowSurface}`} data-host-authority>
               <Icon icon="lucide:shield-check" width={16} className="text-(--t-text-dim) shrink-0" />
               <span className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-medium text-(--t-text-primary) truncate font-mono">

@@ -6,7 +6,7 @@ import { translateSingleOrCount } from "@/i18n/translate";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { type HostChoice, type SidePhase, type FileEntry } from "./SFTPTypes";
 import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
-import { FilePane } from "./FilePane";
+import { FilePane, IconBtn } from "./FilePane";
 import ConnectionOverlay, { getDeviceSteps, getSftpSteps } from "@/components/terminal/connection-overlay";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { StatusDot } from "@/components/shared/StatusDot";
@@ -240,26 +240,20 @@ export function SidePane({
                 onClick={() => onDownloadFiles(selected)}
               />
             )}
-            <button
+            <IconBtn
               ref={viewBtnRef}
+              icon="lucide:layout-list"
+              width={14}
               title={t("fileTransfer.side.viewOptions")}
               onClick={() => viewBtnRef.current && viewMenuOpener?.(viewBtnRef.current)}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
-            >
-              <Icon icon="lucide:layout-list" width={14} />
-            </button>
-            <button
+            />
+            <IconBtn
               ref={menuBtnRef}
+              icon="lucide:ellipsis-vertical"
+              width={14}
               title={t("fileTransfer.side.moreOptions")}
               onClick={() => menuBtnRef.current && menuOpener?.(menuBtnRef.current)}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
-            >
-              <Icon icon="lucide:ellipsis-vertical" width={14} />
-            </button>
+            />
           </div>
         )}
       </div>

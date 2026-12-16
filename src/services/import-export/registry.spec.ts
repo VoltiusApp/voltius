@@ -2,9 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Connection, Folder, FolderFormData, Identity, PortForwardingRule, Snippet, SshKey } from "@/types";
 import type { ExportBundle } from "./formats";
+import { fromJSON } from "./formats";
 import type { ImportStores, StoreSlices } from "./context";
-import { newImportCtx } from "./context";
+import { namedList, newImportCtx, removeReplaced } from "./context";
 import { buildBundle, importableFolders, runImport } from "./registry";
+import { getSecret } from "@/services/vault";
 
 const PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKey";
 vi.mock("@/services/vault", () => ({
@@ -150,6 +152,14 @@ describe("runImport — empty folders", () => {
     });
     return { ctx, saved };
   }
+
+  it("counts a folder whose parent is not in the file as an error", async () => {
+    const { ctx, saved } = ctxOf(false);
+    const orphan = { ...bundle, folders: [{ _eid: "f1", name: "Child", object_type: "connection", parent_folder_eid: "gone" }] };
+    const result = await runImport(orphan, ctx);
+    expect(saved).toEqual([]);
+    expect(result).toEqual({ imported: 0, errors: 1 });
+  });
 
   it("recreates folders no imported item lives in", async () => {
     const { ctx, saved } = ctxOf(false);
@@ -326,13 +336,15 @@ describe("runImport — refs to credentials left out of the export", () => {
     const result = await runImport(bundleOf(`${PUB} me@a`), ctx);
     expect(result).toEqual({ imported: 1, errors: 0 });
     expect(saved).toEqual([expect.objectContaining({ name: "web", key_id: "have-key", identity_id: "have-identity" })]);
+    expect(ctx.unresolved).toEqual([]);
   });
 
-  it("creates nothing for a ref the vault has no match for", async () => {
+  it("creates nothing for a ref the vault has no match for, and reports the lost link", async () => {
     const { ctx, saved } = ctxOf();
     await runImport(bundleOf("ssh-ed25519 AAAAOtherKey"), ctx);
     expect(saved.map((d) => d.name)).toEqual(["web"]);
     expect(saved[0].key_id).toBeUndefined();
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
   });
 });
 
@@ -391,17 +403,7 @@ describe("connection pre/post-connect snippets", () => {
     expect(bundle.connections[0]).not.toHaveProperty("post_snippet_id");
   });
 
-  function importCtx(existingSnippets: Snippet[]) {
-    type Saved = { name: string; pre_snippet_id?: string; post_snippet_id?: string; key_id?: string };
-    const saved = new Map<string, Saved>();
-    const save = async (d: Saved) => { saved.set(d.name, d); return { id: `new-${d.name}` }; };
-    const ctx = newImportCtx({
-      vault_id: "personal", tag: "", skipDupes: true,
-      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets, existingPfRules: [], existingFolders: [],
-      stores: { saveConnection: save, createSnippet: save } as unknown as ImportStores,
-    });
-    return { ctx, saved };
-  }
+  const importCtx = (existingSnippets: Snippet[]) => importCtxByName({ existingSnippets, skipDupes: true });
   const bundleOf = (web: object, snippets: object[] = [{ _eid: "s0", name: "hook", steps: [], tags: [], only_for_connection_tags: [], only_for_distros: [] }]) => ({
     version: 1, exported_at: "", folders: [], keys: [], identities: [], portForwardingRules: [], snippets, connections: [web],
   }) as unknown as ExportBundle;
@@ -427,6 +429,78 @@ describe("connection pre/post-connect snippets", () => {
   });
 });
 
+// One import context for the connection tests below; saved items are kept by name.
+function importCtxByName({ existingSnippets = [], skipDupes = false }: { existingSnippets?: Snippet[]; skipDupes?: boolean } = {}) {
+  type Saved = { name: string; pre_snippet_id?: string; post_snippet_id?: string; key_id?: string; jump_hosts?: unknown[] };
+  const saved = new Map<string, Saved>();
+  const save = async (d: Saved) => { saved.set(d.name, d); return { id: `new-${d.name}` }; };
+  const ctx = newImportCtx({
+    vault_id: "personal", tag: "", skipDupes,
+    existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets, existingPfRules: [], existingFolders: [],
+    stores: { saveKey: save, saveIdentity: save, saveConnection: save, createSnippet: save } as unknown as ImportStores,
+  });
+  return { ctx, saved };
+}
+
+// Pre-v0.43.0 builds wrote raw source-vault ids where today's bundles carry `_eid` refs.
+describe("runImport — bundles written by older builds", () => {
+  const importOld = async (bundle: object) => {
+    const { ctx, saved } = importCtxByName();
+    const result = await runImport(fromJSON(JSON.stringify({ version: 1, exported_at: "", ...bundle })), ctx);
+    return { ctx, saved, result };
+  };
+  const work = { _eid: "k0", name: "work", key_type: "ed25519", private_key: "PRIV", public_key: "PUB" };
+  const web = { _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "key", tags: [] };
+
+  it("v0.1.50 to v0.42: reports a raw key_id whose key was left out of the export", async () => {
+    const { ctx, saved, result } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key" }] });
+    expect(saved.get("web")!.key_id).toBeUndefined();
+    expect(result.imported).toBe(2);
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "key" }]);
+    // An overwrite keeps the original of a host that lost its key.
+    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["work"]);
+  });
+
+  it("v0.1.50 to v0.42: links through _key_eid and ignores the raw key_id next to it", async () => {
+    const { ctx, saved } = await importOld({ keys: [work], connections: [{ ...web, key_id: "old-machine-key", _key_eid: "k0" }] });
+    expect(saved.get("web")!.key_id).toBe("new-work");
+    expect(ctx.unresolved).toEqual([]);
+  });
+
+  it("v0.16 to v0.42: reports the pre/post-connect snippets a host linked by raw id", async () => {
+    const { ctx, saved } = await importOld({
+      connections: [{ _eid: "c0", name: "web", host: "web", port: 22, username: "root", auth_type: "password", tags: [], pre_snippet_id: "old-pre", post_snippet_id: "old-post" }],
+    });
+    expect(saved.get("web")).toMatchObject({ pre_snippet_id: undefined, post_snippet_id: undefined });
+    expect(ctx.unresolved).toEqual([{ item: "web", kind: "snippet" }, { item: "web", kind: "snippet" }]);
+  });
+
+  it("drops and reports a jump host identity given only as a raw id", async () => {
+    const { ctx, saved } = await importOld({
+      connections: [
+        { _eid: "c0", name: "bastion", host: "b", port: 22, username: "u", auth_type: "password", tags: [] },
+        { _eid: "c1", name: "inner", host: "i", port: 22, username: "u", auth_type: "password", tags: [],
+          jump_hosts: [{ _connection_eid: "c0", host: "b", port: 22, username: "u", identity_id: "old-machine-identity" }] },
+      ],
+    });
+    expect(saved.get("inner")!.jump_hosts).toEqual([expect.objectContaining({ connection_id: "new-bastion", identity_id: undefined })]);
+    expect(ctx.unresolved).toEqual([{ item: "inner", kind: "identity" }]);
+  });
+
+  it("prefers the _eid ref when a bundle carries both", async () => {
+    const { ctx, saved } = await importOld({
+      identities: [{ _eid: "i0", name: "me", username: "root", tags: [] }],
+      connections: [
+        { _eid: "c0", name: "bastion", host: "b", port: 22, username: "u", auth_type: "password", tags: [] },
+        { _eid: "c1", name: "inner", host: "i", port: 22, username: "u", auth_type: "password", tags: [],
+          jump_hosts: [{ _connection_eid: "c0", host: "b", port: 22, username: "u", _identity_eid: "i0", identity_id: "old-machine-identity" }] },
+      ],
+    });
+    expect(saved.get("inner")!.jump_hosts).toEqual([expect.objectContaining({ identity_id: "new-me" })]);
+    expect(ctx.unresolved).toEqual([]);
+  });
+});
+
 describe("buildBundle — per-object secret gate", () => {
   it("exports only what each object's own rules allow", async () => {
     const gate = (o: { id: string }) => o.id !== "locked";
@@ -437,5 +511,82 @@ describe("buildBundle — per-object secret gate", () => {
     const byId = Object.fromEntries(bundle.connections.map((c) => [c.name, c]));
     expect(byId.locked.password).toBeUndefined();
     expect(byId.open.password).toBe("pw-open");
+  });
+});
+
+describe("buildBundle — unreadable secrets", () => {
+  it("stops the export and names the object whose secret failed to read", async () => {
+    vi.mocked(getSecret).mockRejectedValueOnce(new Error("keychain locked"));
+    const stores = storesOf({ connections: [conn({ id: "c1", name: "prod-db" })] });
+    await expect(buildBundle(onlyConnections, stores, ["personal"], {}, () => true)).rejects.toThrow(/prod-db/);
+  });
+
+  it("still exports when the gate holds a secret back on purpose", async () => {
+    vi.mocked(getSecret).mockRejectedValueOnce(new Error("keychain locked"));
+    const bundle = await buildBundle(onlyConnections, storesOf(), ["personal"], {}, () => false);
+    expect(bundle.connections).toHaveLength(1);
+    vi.mocked(getSecret).mockReset();
+  });
+});
+
+describe("runImport — what an overwrite may replace", () => {
+  const bundle = {
+    version: 1, exported_at: "", folders: [], keys: [], identities: [], snippets: [],
+    connections: [
+      { _eid: "c0", name: "ok", host: "a", port: 22, username: "root", tags: [] },
+      { _eid: "c1", name: "broken", host: "b", port: 22, username: "root", tags: [] },
+    ],
+    portForwardingRules: [{ _eid: "p0", name: "tunnel", local_port: 1, remote_port: 2, remote_host: "x", _connection_eids: ["c0", "c9"] }],
+  } as unknown as ExportBundle;
+
+  it("marks only items saved with every link, and reports links to items that never arrived", async () => {
+    const saveConnection = async (d: { name: string }) => {
+      if (d.name === "broken") throw new Error("save failed");
+      return { id: `new-${d.name}` };
+    };
+    const createPfRule = async () => ({ id: "new-pf" });
+    const ctx = newImportCtx({
+      vault_id: "personal", tag: "", skipDupes: false, skipped: new Set(),
+      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets: [], existingPfRules: [], existingFolders: [],
+      stores: { saveConnection, createPfRule } as unknown as ImportStores,
+    });
+    const result = await runImport(bundle, ctx);
+    expect(result).toEqual({ imported: 2, errors: 1 });
+    expect([...ctx.saved].map((i) => (i as { name: string }).name)).toEqual(["ok"]);
+    expect(ctx.unresolved).toEqual([{ item: "tunnel", kind: "connection" }]);
+  });
+
+  it("reports no lost links for an item that failed to save at all", async () => {
+    const withKey = { ...bundle, portForwardingRules: [], connections: [{ ...bundle.connections[1], _key_eid: "k-gone" }] } as unknown as ExportBundle;
+    const ctx = newImportCtx({
+      vault_id: "personal", tag: "", skipDupes: false, skipped: new Set(),
+      existingConnections: [], existingKeys: [], existingIdentities: [], existingSnippets: [], existingPfRules: [], existingFolders: [],
+      stores: { saveConnection: async () => { throw new Error("save failed"); } } as unknown as ImportStores,
+    });
+    expect(await runImport(withKey, ctx)).toEqual({ imported: 0, errors: 1 });
+    expect(ctx.unresolved).toEqual([]);
+  });
+});
+
+describe("namedList", () => {
+  it("names five and counts the rest", () => {
+    expect(namedList(["a", "b"])).toBe("a, b");
+    expect(namedList(["a", "b", "c", "d", "e", "f", "g"])).toBe("a, b, c, d, e (+2)");
+  });
+});
+
+describe("removeReplaced", () => {
+  it("deletes an original only when its copy was saved, once per original, and counts failed deletes", async () => {
+    const [a, b, c, d] = [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }];
+    const removed: string[] = [];
+    const remove = async (id: string) => { removed.push(id); if (id === "orig-d") throw new Error("delete failed"); };
+    const failures = await removeReplaced([
+      { item: a, originalId: "orig-a", remove },
+      { item: b, originalId: "orig-a", remove },
+      { item: c, originalId: "orig-c", remove },
+      { item: d, originalId: "orig-d", remove },
+    ], new Set<object>([a, b, d]));
+    expect(removed).toEqual(["orig-a", "orig-d"]);
+    expect(failures).toEqual({ failed: 1, kept: 1 });
   });
 });

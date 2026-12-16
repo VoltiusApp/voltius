@@ -123,6 +123,13 @@ describe("import/export domain", () => {
     expect(res.counts.identities).toBe(0);
   });
 
+  it("reads no secrets for a CSV export, so one that fails to read can't block it", async () => {
+    const { buildBundle } = await import("@/services/import-export/registry");
+    await exportObjects({ vaultIds: ["personal"], types: ["connections"], format: "csv" });
+    const gate = vi.mocked(buildBundle).mock.calls[0][4];
+    expect(gate({ id: "any" })).toBe(false);
+  });
+
   it("refreshes the key store before export reads it, so a key written over MCP is not silently omitted", async () => {
     expect(keyState.keys).toEqual([]); // not yet loaded, like a fresh MCP session
     const { buildBundle } = await import("@/services/import-export/registry");

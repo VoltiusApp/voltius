@@ -25,6 +25,7 @@ vi.mock("./FilePane", () => ({
     h.pane = p;
     return null;
   },
+  IconBtn: () => null,
 }));
 vi.mock("@/stores/hostPingStore", () => ({ useHostPingStore: () => undefined }));
 vi.mock("@/stores/toggleSettingsStore", () => ({ useToggle: () => [false] }));

@@ -37,14 +37,6 @@ function AuditTableRow({ log }: { log: AuditLog }) {
 export function AuditList({ logs }: Props) {
   const { t } = useTranslation();
 
-  if (logs.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-(--t-text-dim) py-12">
-        {t("logs.emptyState")}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col divide-y divide-(--t-border)">
       <div

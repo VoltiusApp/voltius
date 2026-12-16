@@ -147,14 +147,6 @@ export function AuditHorizontalTimeline({ logs }: Props) {
   const scale = buildTimelineScale(logs);
   const events = buildTimelineEvents(logs, scale);
 
-  if (logs.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-(--t-text-dim) py-12">
-        {t("logs.emptyState")}
-      </div>
-    );
-  }
-
   return (
     <div className="h-full overflow-x-auto overflow-y-hidden px-5 py-6">
       <div className="relative min-w-4xl h-104 rounded-2xl border border-(--t-border) bg-(--t-bg-card) overflow-hidden">

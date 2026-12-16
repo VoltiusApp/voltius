@@ -421,10 +421,28 @@ test("an empty folder shows the shared folder-empty state with both add buttons,
   expect(container.querySelector("[data-test-identities]")).toBeNull();
 });
 
-test("at the root the per-type sections keep their own empty states", () => {
+test("at the root an empty vault shows one combined empty state, not two stacked sections", () => {
   const { queryByText, container } = render(<KeychainPage />);
 
   expect(queryByText("folders.empty")).toBeNull();
+  expect(queryByText("keychain.page.emptyState.title")).not.toBeNull();
+  expect(container.querySelector("[data-test-keys]")).toBeNull();
+  expect(container.querySelector("[data-test-identities]")).toBeNull();
+});
+
+test("a tag filter that matches nothing does not look like an empty keychain", async () => {
+  h.keys = [key("k1")];
+  const { queryByText } = render(<KeychainPage />);
+  await act(async () => { (h.toolbarProps.onTagFilterChange as (tags: string[]) => void)(["nothing-has-this-tag"]); });
+
+  expect(queryByText("keychain.page.emptyState.title")).toBeNull();
+});
+
+test("at the root the per-type sections keep their own empty states once the vault holds something", () => {
+  h.keys = [key("k1")];
+  const { queryByText, container } = render(<KeychainPage />);
+
+  expect(queryByText("keychain.page.emptyState.title")).toBeNull();
   expect(container.querySelector("[data-test-keys]")).not.toBeNull();
   expect(container.querySelector("[data-test-identities]")).not.toBeNull();
 });
