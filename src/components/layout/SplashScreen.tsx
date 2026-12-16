@@ -274,7 +274,7 @@ export default function SplashScreen({ onReady }: Props) {
         <p className="text-xs mt-1 text-(--t-text-secondary)">{t("layout.splash.sshClient")}</p>
       </div>
 
-      <div className="w-44 space-y-2.5">
+      <div className="w-fit min-w-44 max-w-full space-y-2.5">
         {steps.map((step) => <StepRow key={step.id} step={step} />)}
       </div>
       {keychainHint && (

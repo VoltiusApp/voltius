@@ -4,12 +4,13 @@ import { getStepTextClass } from "./utils";
 
 export function ConnectionSteps({ steps, authPrompt }: { steps: Step[]; authPrompt?: ReactNode }) {
   return (
-    <div className="w-48 max-w-full mx-auto space-y-1 text-left">
+    <div className="w-full space-y-1 text-left">
       {steps.map((step) => (
         <div key={step.id}>
+          {/* Rows form a centred box that grows with its text (up to a cap); an auth prompt below keeps the full width. */}
           <div
             aria-current={step.status === "active" ? "step" : undefined}
-            className={`flex items-center gap-3 min-h-10 transition-opacity duration-200 ${
+            className={`flex items-center gap-3 min-h-10 w-fit min-w-48 max-w-[22rem] mx-auto transition-opacity duration-200 ${
               step.status === "pending" ? "opacity-25" : "opacity-100"
             }`}
           >
