@@ -1,0 +1,24 @@
+name: rust-env
+description: Rust pinned by rust-toolchain.toml with its build cache, saved only from dev so PR caches never evict it.
+
+inputs:
+  target:
+    description: Extra target to install; also keys the cache.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust (pinned by rust-toolchain.toml)
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        rustup show
+        if [ -n "$TARGET" ]; then rustup target add "$TARGET"; fi
+
+    - uses: swatinem/rust-cache@v2
+      with:
+        key: ${{ inputs.target }}
+        workspaces: '. -> target'
+        save-if: ${{ github.ref == 'refs/heads/dev' }}

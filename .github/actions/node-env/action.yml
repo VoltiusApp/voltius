@@ -1,0 +1,15 @@
+name: node-env
+description: pnpm and Node LTS with the pnpm store cache, then the workspace dependencies installed.
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+        cache: 'pnpm'
+
+    - shell: bash
+      run: pnpm install

@@ -4,13 +4,7 @@ description: Rust pinned by rust-toolchain.toml with its build cache, plus the s
 runs:
   using: composite
   steps:
-    - name: Install Rust (pinned by rust-toolchain.toml)
-      shell: bash
-      run: rustup show
-
-    - uses: swatinem/rust-cache@v2
-      with:
-        workspaces: '. -> target'
+    - uses: ./.github/actions/rust-env
 
     - name: Install system libraries
       shell: bash

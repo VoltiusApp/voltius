@@ -7,7 +7,46 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Debug info only feeds debuggers here; it doubles link time and cache size.
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
 jobs:
+  # Pull requests that touch only the frontend skip the Rust jobs; pushes always run everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      # Plugin bundles and en/errors.json are compiled into the app crate.
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          rust=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            rust=false
+            while IFS= read -r f; do
+              case "$f" in
+                src/plugins/*|src/i18n/locales/en/errors.json) rust=true ;;
+                src/*|public/*|docs/*|screenshots/*|*.md|index.html|tsconfig.json|postcss.config.js) ;;
+                vite.config.ts|vite-plugin-icon-subsets.ts|vitest.config.ts|vitest.setup.ts|tests/*.test.ts) ;;
+                *) rust=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+
   # Pre-flight for the hash guard in publish-plugins.yml, which is the last line
   # of defence and stays where it is. That guard compares built bytes against
   # published bytes, so it needs a build and only runs deep inside a release —
@@ -32,6 +71,7 @@ jobs:
   # Release builds on these OSes compile cfg(target_os) code that the Linux jobs never see,
   # and `pnpm build` spawns plugin builds differently on Windows; break here, not after the tag.
   platform-build:
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -45,14 +85,7 @@ jobs:
         if: runner.os == 'macOS'
         run: bash scripts/test-check-cli-in-bundle.sh
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: 'pnpm'
-
-      - run: pnpm install
+      - uses: ./.github/actions/node-env
 
       - run: pnpm build
 
@@ -74,19 +107,16 @@ jobs:
           if ((Get-Item $css).Length -eq 0) { throw "empty $css" }
           Write-Host "all seven plugin bundles present"
 
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
+      - uses: ./.github/actions/rust-env
+        if: needs.changes.outputs.rust == 'true'
 
       - name: Cargo check
+        if: needs.changes.outputs.rust == 'true'
         run: cargo check --workspace
 
       # These modules have cfg(windows) tests that only a Windows run executes.
       - name: Windows-only tests
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.changes.outputs.rust == 'true'
         shell: bash
         run: |
           filters=(device_files policy::acl_windows mcp::transport::windows win_security system_auth::windows)
@@ -97,17 +127,19 @@ jobs:
           cargo test -p voltius --lib -- "${filters[@]}"
 
       - name: Turn on Remote Desktop with NLA on this Windows runner
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.changes.outputs.rust == 'true'
         shell: pwsh
         run: tests/remote-desktop/windows-rdp.ps1
 
       - name: Live RDP with NLA against this Windows runner
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.changes.outputs.rust == 'true'
         run: cargo test -p voltius --lib remote_desktop::live::live_rdp_server -- --ignored --nocapture
 
   # cfg(target_os = "android"/"ios") code and mobile-only dependency breaks otherwise
   # only surface in the release's store builds.
   mobile-check:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -120,24 +152,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: ./.github/actions/node-env
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/rust-env
         with:
-          node-version: lts/*
-          cache: 'pnpm'
-
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: |
-          rustup show
-          rustup target add ${{ matrix.target }}
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-          workspaces: '. -> target'
-
-      - run: pnpm install
+          target: ${{ matrix.target }}
 
       - run: pnpm build
 
@@ -157,41 +176,36 @@ jobs:
 
   # Otherwise first built by publish-crypto-wasm on the push to main.
   wasm-check:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: |
-          rustup show
-          rustup target add wasm32-unknown-unknown
-
-      - uses: swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-env
         with:
-          key: wasm32-unknown-unknown
-          workspaces: '. -> target'
+          target: wasm32-unknown-unknown
 
       - name: Cargo check
         run: cargo check -p crypto-wasm --target wasm32-unknown-unknown
 
   frontend-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: ./.github/actions/node-env
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: 'pnpm'
-
-      - run: pnpm install
-
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.shard }}/3
 
   # Live round-trips against real servers; locally the network tests skip when their URL is unset.
   db-live:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -238,17 +252,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
+      - uses: ./.github/actions/rust-env
 
       - name: Live database tests
         run: cargo test -p voltius-db
 
   desktop-live:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -283,6 +294,8 @@ jobs:
   # The app's own SSH client against real OpenSSH and dropbear servers in Docker, so an
   # SSH dependency bump that breaks interop fails here instead of in users' hands.
   ssh-interop:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -295,42 +308,59 @@ jobs:
       - name: SSH interop
         run: cargo test -p voltius --lib ssh::interop -- --ignored --nocapture
 
-  build:
+  lint:
+    needs: changes
     runs-on: ubuntu-24.04
     steps:
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/local/share/dotnet /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL
-          df -h
-
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: 'pnpm'
+      - uses: ./.github/actions/node-env
 
       - uses: ./.github/actions/linux-rust-env
+        if: needs.changes.outputs.rust == 'true'
 
-      - run: pnpm install
+      - run: pnpm build
+
+      - name: Rustfmt
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/node-env
+
+      - uses: ./.github/actions/linux-rust-env
 
       # Build the frontend first so `dist/` exists for the Tauri build script.
       - run: pnpm build
 
-      - name: Rustfmt
-        run: cargo fmt --all --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
       - name: Tests
         run: cargo test --workspace
 
-      # Informational coverage on the modules under refactor — never blocks CI.
-      - name: Coverage (informational)
-        continue-on-error: true
+  # Informational coverage on the modules under refactor — never blocks CI, so it stays off pull requests.
+  coverage:
+    if: github.event_name == 'push'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/node-env
+
+      - uses: ./.github/actions/linux-rust-env
+
+      - run: pnpm build
+
+      - name: Coverage
         run: |
           rustup component add llvm-tools-preview
           curl -LsSf https://github.com/taiki-e/cargo-llvm-cov/releases/latest/download/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz | tar xzf - -C "$HOME/.cargo/bin"

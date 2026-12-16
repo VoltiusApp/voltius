@@ -11,6 +11,10 @@ on:
       - Cargo.lock
   workflow_dispatch:
 
+concurrency:
+  group: desktop-bench-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # Release optimizations in the dev profile, which needs no built plugins: debug decoders cost
 # several times the CPU users see.
 env:
@@ -58,12 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Rust (pinned by rust-toolchain.toml)
-        run: rustup show
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: '. -> target'
+      - uses: ./.github/actions/rust-env
 
       - run: mkdir dist
 
