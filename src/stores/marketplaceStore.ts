@@ -3,7 +3,7 @@ import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { getVersion } from "@tauri-apps/api/app";
 import { loadPlugin, unloadPlugin, getLoadedPlugins } from "@/plugins/runtime";
-import { importPluginModule, pluginRegisterOf, injectPluginStyle, type PluginModule } from "@/plugins/importPluginModule";
+import { importPluginModule, pluginRegisterOf, type PluginModule } from "@/plugins/importPluginModule";
 import type { PluginManifest } from "@/plugins/api";
 import { installAllowed, installsBlocked, policyInstallList, usePluginRegistryStore } from "@/stores/pluginRegistryStore";
 import { appFetch } from "@/services/http";
@@ -137,8 +137,7 @@ async function loadFromDisk(id: string): Promise<PluginManifest> {
   const jsText = await invoke<string>("plugin_read_file", { id, filename: "index.js" });
   const css = await readLocalCss(id);
   const active = externalPluginActive(manifest.id);
-  // Inject the stylesheet only for an active plugin (loadPlugin keeps it for when the plugin is switched on).
-  const mod = (await importPluginModule(jsText, active ? css : undefined, id)) as PluginModule;
+  const mod = (await importPluginModule(jsText)) as PluginModule;
   loadPlugin(manifest, pluginRegisterOf(mod), active, false, css);
   return manifest;
 }
@@ -173,7 +172,7 @@ async function installFromSeededFloor(id: string): Promise<PluginManifest> {
   const active = usePluginRegistryStore
     .getState()
     .isEnabled(manifest.id, manifest.defaultEnabled ?? true);
-  const mod = (await importPluginModule(jsText, active ? cssText : undefined, manifest.id)) as PluginModule;
+  const mod = (await importPluginModule(jsText)) as PluginModule;
   // trusted=true, matching loadSeededPlugins: a floor reinstall of a built-in must
   // not silently downgrade its pre-granted gated permissions.
   loadPlugin(manifest, pluginRegisterOf(mod), active, true, cssText);
@@ -347,8 +346,7 @@ async function writeAndLoad(id: string, manifest: PluginManifest, { manifestText
   // Honour a stored enable/disable override: reinstalling — or restoring on
   // another device — must not silently re-enable something the user turned off.
   const active = externalPluginActive(manifest.id);
-  // Inject the stylesheet only for an active plugin, so a disabled one never flashes its styles.
-  const mod = (await importPluginModule(jsText, active ? cssText : undefined, id)) as PluginModule;
+  const mod = (await importPluginModule(jsText)) as PluginModule;
   // An update over an id that's still registered must tear down the OLD code
   // first — loadPlugin silently no-ops on an id it already has, which would
   // leave the previous version running for the rest of the session while the
@@ -356,22 +354,10 @@ async function writeAndLoad(id: string, manifest: PluginManifest, { manifestText
   // are verified and the new files are on disk, so a failed install above
   // never reaches this point and the running plugin is left untouched.
   // unloadPlugin also clears the old stylesheet, so an update with no cssHash
-  // doesn't leave the previous one injected.
+  // doesn't leave the previous one injected; loadPlugin then injects the new one.
   const wasLoaded = getLoadedPlugins().some((m) => m.id === id);
   if (wasLoaded) unloadPlugin(id);
   loadPlugin(manifest, pluginRegisterOf(mod), active, false, cssText);
-  if (wasLoaded && active) {
-    // importPluginModule (above) already injected the NEW stylesheet, but the
-    // unloadPlugin above removed it again (it clears whatever is currently
-    // injected under this id, which by now is the new one, not the old one).
-    // loadPlugin itself never injects (see its own doc comment) — re-inject
-    // here so an update doesn't leave the plugin with no stylesheet at all
-    // until a reload. Only needed on this branch: a fresh install (wasLoaded
-    // false) never had its injection torn down, so it's already correct.
-    // Skipped when inactive: loadPlugin's own disabled-load teardown has
-    // already removed the stylesheet, and re-injecting would put it back.
-    if (cssText !== undefined) injectPluginStyle(id, cssText);
-  }
 }
 
 async function commitInstall(meta: InstalledPluginMeta): Promise<void> {

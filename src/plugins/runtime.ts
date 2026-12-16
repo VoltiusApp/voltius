@@ -2428,10 +2428,9 @@ const _registry = new Map<string, PluginEntry>();
 const _loading = new Set<string>();
 
 /**
- * @param css The plugin's stylesheet, if any. The caller (seeded/marketplace loader)
- * already injected it via `importPluginModule`/`injectPluginStyle` before calling this —
- * passing it here only lets the registry re-inject on reactivation and remove it on
- * every teardown path, so a disabled or unloaded plugin's CSS doesn't outlive it.
+ * @param css The plugin's stylesheet, if any. It is injected here, before register() runs, only while the plugin
+ * is active; the registry keeps it to re-inject on reactivation and removes it on every teardown path, so a
+ * disabled or unloaded plugin's CSS never outlives it (and never flashes while loading).
  */
 export function loadPlugin(
   manifest: PluginManifest,
@@ -2461,6 +2460,7 @@ export function loadPlugin(
   // for exactly that window, so nothing can observe it as a loaded plugin.
   _registry.set(manifest.id, entry);
   _loading.add(manifest.id);
+  if (active && css) injectPluginStyle(manifest.id, css);
   try {
     entry.cleanup = register(api);
   } catch (e) {

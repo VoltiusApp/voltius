@@ -62,21 +62,12 @@ describe("loadSeededPlugins", () => {
       return "export default () => {}";
     });
 
-    test("has its stylesheet injected only while it is active", async () => {
-      h.enabled = true;
+    // The stylesheet reaches loadPlugin with the plugin's active flag; loadPlugin injects it only while active.
+    test.each([[true], [false]])("hands the stylesheet and the active flag (%s) to loadPlugin", async (enabled) => {
+      h.enabled = enabled;
       seed();
-      vi.mocked(importPluginModule).mockClear();
       await loadSeededPlugins();
-      expect(importPluginModule).toHaveBeenCalledWith(expect.any(String), ".x{}", "plugin-flat-ui");
-    });
-
-    test("a disabled one never injects it at load, but keeps it for when it is switched on", async () => {
-      h.enabled = false;
-      seed();
-      vi.mocked(importPluginModule).mockClear();
-      await loadSeededPlugins();
-      expect(importPluginModule).toHaveBeenCalledWith(expect.any(String), undefined, "plugin-flat-ui");
-      expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: "plugin-flat-ui" }), expect.any(Function), false, true, ".x{}");
+      expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: "plugin-flat-ui" }), expect.any(Function), enabled, true, ".x{}");
     });
   });
 
