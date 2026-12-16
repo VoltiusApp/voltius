@@ -44,6 +44,7 @@ import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { getShortcutHint, matchShortcut } from "@/stores/shortcutStore";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { reasonTitle } from "@/components/shared/greyed";
+import { hoverTone } from "@/utils/hoverTone";
 
 // ── SelectionActionsCtx ───────────────────────────────────────────────────────
 
@@ -78,8 +79,7 @@ export function IconBtn({ icon, title, onClick, reason, disabled = !!reason }: {
       {...reasonTitle(reason, title)}
       disabled={disabled}
       className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35"
-      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+      {...hoverTone({ background: "var(--t-bg-elevated)", color: "var(--t-text-primary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
     >
       <Icon icon={icon} width={13} />
     </button>
@@ -536,8 +536,7 @@ export function FilePane({
           <button
             className="ml-auto text-xs text-(--t-text-dim) transition-colors px-1.5 py-0.5 rounded-sm"
             style={{ background: "transparent" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-secondary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            {...hoverTone({ background: "var(--t-bg-card-hover)", color: "var(--t-text-secondary)" }, { background: "transparent", color: "var(--t-text-dim)" })}
             onClick={() => setSelection([])}
           >
             {t("fileTransfer.pane.selection.clear")}
