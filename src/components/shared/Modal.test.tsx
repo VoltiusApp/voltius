@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { Modal } from "@/components/shared/Modal";
 
 afterEach(cleanup);
@@ -75,6 +76,34 @@ test("Tab and Shift+Tab wrap inside the dialog", () => {
     expect(document.activeElement).toBe(first);
     fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(last);
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
+  }
+});
+
+test("the dialog name follows its heading when the content swaps", async () => {
+  function Sections() {
+    const [section, setSection] = useState("Interface");
+    return <Modal onClose={() => {}}><h2>{section}</h2><button onClick={() => setSection("Terminal")}>next</button></Modal>;
+  }
+  render(<Sections />);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.getAttribute("aria-labelledby")).toBe(screen.getByText("Interface").id);
+  await act(async () => { fireEvent.click(screen.getByText("next")); });
+  expect(screen.queryByText("Interface")).toBeNull();
+  expect(dialog.getAttribute("aria-labelledby")).toBe(screen.getByText("Terminal").id);
+});
+
+test("the Tab trap treats editable regions as focusable", () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return document.body; } });
+  try {
+    render(<Modal onClose={() => {}}><button>first</button><div contentEditable tabIndex={0} data-testid="editor" /></Modal>);
+    const editor = screen.getByTestId("editor");
+    editor.focus();
+    fireEvent.keyDown(editor, { key: "Tab" });
+    expect(document.activeElement).toBe(screen.getByText("first"));
   } finally {
     if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original);
     else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;

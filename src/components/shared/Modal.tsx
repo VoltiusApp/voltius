@@ -1,5 +1,5 @@
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 
 interface Props {
@@ -16,12 +16,13 @@ const open: { doc: Document }[] = [];
 
 export const hasOpenModal = (doc: Document) => open.some((m) => m.doc === doc);
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,iframe,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"])';
 
 export function Modal({ onClose, onEnter, children, blur = true, label }: Props) {
   const doc = useWindowDocument();
   const dialogRef = useRef<HTMLDivElement>(null);
   const self = useRef({ doc });
+  const headingId = useId();
 
   useEffect(() => {
     const me = self.current;
@@ -38,15 +39,22 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
     };
   }, []);
 
-  // Name the dialog after its first heading when no explicit label was given.
+  // Without an explicit label, the dialog is named after its first heading. The content can change under
+  // the dialog (Settings swaps sections), so the name follows it instead of being set once on mount.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || label) return;
-    const heading = dialog.querySelector<HTMLElement>("h1,h2,h3");
-    if (!heading) return;
-    heading.id ||= `modal-title-${Math.random().toString(36).slice(2, 8)}`;
-    dialog.setAttribute("aria-labelledby", heading.id);
-  }, [label]);
+    const name = () => {
+      const heading = dialog.querySelector<HTMLElement>("h1,h2,h3");
+      if (!heading) { dialog.removeAttribute("aria-labelledby"); return; }
+      heading.id ||= `${headingId}-title`;
+      dialog.setAttribute("aria-labelledby", heading.id);
+    };
+    name();
+    const observer = new MutationObserver(name);
+    observer.observe(dialog, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [label, headingId]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
