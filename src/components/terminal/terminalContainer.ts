@@ -10,6 +10,7 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
+import { loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -84,9 +85,34 @@ export function activateTerminal(entry: CachedTerminal): void {
   entry.terminal.focus();
 }
 
+const normalizeFamily = (name: string) => name.trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+
+function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () => void {
+  const { terminal } = entry;
+  const doc = container.ownerDocument;
+  const fonts = doc.fonts;
+  const refit = () => fitOrDefer(entry);
+  let alive = true;
+  const schedule = () => scheduleTerminalFontRefresh(terminal, refit, () => alive);
+  const onLoadingDone = (e: Event) => {
+    const names = new Set((terminal.options?.fontFamily ?? "").split(",").map(normalizeFamily).filter(Boolean));
+    const faces = (e as FontFaceSetLoadEvent).fontfaces;
+    if (faces?.some((f) => names.has(normalizeFamily(f.family)))) schedule();
+  };
+  const disposeRefit = setTerminalRefit(terminal, refit);
+  fonts?.addEventListener("loadingdone", onLoadingDone);
+  loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, schedule);
+  return () => {
+    alive = false;
+    disposeRefit();
+    fonts?.removeEventListener("loadingdone", onLoadingDone);
+  };
+}
+
 function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement, clipOptions?: TerminalClipboardOptions): () => void {
   const { terminal } = entry;
   installTerminalMouseScale(terminal);
+  const disposeFonts = watchTerminalFonts(entry, container);
   const disposeImeGuard = attachTerminalImeGuard(terminal, container);
   const clip = attachTerminalClipboard(terminal, container, clipOptions);
   entry.clip = clip;
@@ -103,6 +129,7 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   resizeObserver.observe(container);
 
   return () => {
+    disposeFonts();
     disposeImeGuard();
     clip.dispose();
     if (entry.clip === clip) entry.clip = null;

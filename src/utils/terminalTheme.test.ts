@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Terminal } from "@xterm/xterm";
 import type { AppTheme } from "@/themes/types";
 import { BUILT_IN_THEMES } from "@/themes/presets";
@@ -8,9 +8,15 @@ import {
   subscribeTerminalCursor,
   applyTerminalTheme,
   clampTerminalLineHeight,
+  loadTerminalFont,
+  scheduleTerminalFontRefresh,
+  setTerminalRefit,
   DEFAULT_TERMINAL_LINE_HEIGHT,
   MAX_TERMINAL_LINE_HEIGHT,
 } from "./terminalTheme";
+
+const pooled = vi.hoisted(() => [] as Terminal[]);
+vi.mock("@/utils/webglAddon", () => ({ webglTerminals: () => pooled }));
 
 function fakeTerminal() {
   let fits = 0;
@@ -57,6 +63,60 @@ describe("applyTerminalTheme", () => {
     expect(fits()).toBe(1);
     applyTerminalTheme(term, fit as never, themeWith(1.8));
     expect(fits()).toBe(2);
+    applyTerminalTheme(term, fit as never, { ...themeWith(1.8), terminalFontFamily: "'JetBrains Mono', monospace" });
+    expect(fits()).toBe(3);
+  });
+});
+
+describe("loadTerminalFont", () => {
+  test("requests only unloaded regular and bold faces and invokes onLoaded when faces load", async () => {
+    const load = vi.fn(async () => [{} as FontFace]);
+    const check = vi.fn((spec: string) => spec.startsWith("bold "));
+    const onLoaded = vi.fn();
+    const doc = { fonts: { load, check } } as unknown as Document;
+    loadTerminalFont(doc, "'JetBrains Mono', monospace", 14, onLoaded);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith("14px 'JetBrains Mono', monospace");
+    await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("scheduleTerminalFontRefresh", () => {
+  const fontTerminal = () =>
+    ({ options: { fontFamily: "'JetBrains Mono', monospace" }, clearTextureAtlas: vi.fn() }) as unknown as Terminal;
+
+  afterEach(() => {
+    pooled.length = 0;
+  });
+
+  test("clears the atlas of unbound pooled terminals in the same tick", async () => {
+    const term = fontTerminal();
+    const unbound = fontTerminal();
+    pooled.push(term, unbound);
+    const refit = vi.fn();
+    scheduleTerminalFontRefresh(term, refit, () => true);
+    scheduleTerminalFontRefresh(term, refit, () => true);
+    await Promise.resolve();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(unbound.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(unbound.options.fontFamily).toBe("'JetBrains Mono', monospace");
+    expect(refit).toHaveBeenCalledTimes(1);
+  });
+
+  test("an older binding's cleanup keeps the newer refitter", async () => {
+    const term = fontTerminal();
+    const older = vi.fn();
+    const newer = vi.fn();
+    const fallback = vi.fn();
+    const disposeOlder = setTerminalRefit(term, older);
+    const disposeNewer = setTerminalRefit(term, newer);
+    disposeOlder();
+    scheduleTerminalFontRefresh(term, fallback, () => true);
+    await Promise.resolve();
+    expect(newer).toHaveBeenCalledTimes(1);
+    expect(older).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    disposeNewer();
   });
 });
 
