@@ -636,10 +636,7 @@
   box-shadow: inset 1.5px 0 0 rgba(255, 255, 255, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* The ruler is only on for its 4px scrollbar width. xterm.js sets this canvas's
-   display inline on every buffer switch (none for the alternate screen, block
-   when a program leaves it), so without !important its 1px left border shows
-   up as a line at the right edge. */
+/* xterm.js sets display inline on buffer switch; !important keeps its 1px border hidden. */
 .xterm-decoration-overview-ruler {
   display: none !important;
 }
