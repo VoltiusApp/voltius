@@ -221,6 +221,41 @@ describe("terminal font loading sync", () => {
     }
   });
 
+  it("re-measures on the next bind when the font finished loading while unbound", async () => {
+    vi.useRealTimers();
+    const stub = stubDocumentFonts();
+    const resolvers: ((faces: FontFace[]) => void)[] = [];
+    stub.load.mockImplementation(() => new Promise((r) => { resolvers.push(r); }));
+    let loaded = false;
+    Object.assign(stub.fonts, { check: () => loaded });
+    try {
+      const { entry, assigned, fit } = fontEntry("'Source Code Pro', monospace", 14);
+      const first = renderHook(() => useTerminalMount(() => entry, undefined, []));
+      first.result.current(document.createElement("div"));
+      first.unmount();
+
+      loaded = true;
+      resolvers.forEach((r) => r([{} as FontFace]));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(assigned).toEqual([]);
+
+      const second = renderHook(() => useTerminalMount(() => entry, undefined, []));
+      second.result.current(document.createElement("div"));
+      await Promise.resolve();
+      expect(assigned).toEqual(["monospace", "'Source Code Pro', monospace"]);
+      expect(fit).toHaveBeenCalledTimes(1);
+      second.unmount();
+
+      const third = renderHook(() => useTerminalMount(() => entry, undefined, []));
+      third.result.current(document.createElement("div"));
+      await Promise.resolve();
+      expect(assigned).toHaveLength(2);
+      third.unmount();
+    } finally {
+      stub.restore();
+    }
+  });
+
   it("re-measures _charSizeService through fontFamily toggle on a real xterm Terminal", async () => {
     vi.useRealTimers();
     const stub = stubDocumentFonts();
