@@ -239,7 +239,23 @@ fn signature_valid(bytes: &[u8], signature: &str, pubkey: &str) -> bool {
 }
 
 #[cfg(desktop)]
+const CHECK_KEY: &str = "updates.check";
+
+#[cfg(desktop)]
+fn checks_allowed(doc: &crate::policy::PolicyDoc) -> bool {
+    doc.locked_bool(CHECK_KEY) != Some(false)
+}
+
+#[cfg(desktop)]
+fn machine_allows_checks() -> bool {
+    checks_allowed(&crate::policy::load_machine().doc)
+}
+
+#[cfg(desktop)]
 async fn check_for_update(handle: &AppHandle, download: bool) {
+    if !machine_allows_checks() {
+        return;
+    }
     let state = handle.state::<UpdaterState>();
     if state
         .busy
@@ -353,6 +369,10 @@ async fn run_check(handle: &AppHandle, state: &UpdaterState, download: bool) -> 
 
 #[cfg(all(desktop, not(debug_assertions)))]
 pub fn spawn_background_checks(handle: AppHandle) {
+    if !machine_allows_checks() {
+        log::info!("[updater] {CHECK_KEY} is off by policy; no background checks");
+        return;
+    }
     tauri::async_runtime::spawn(async move {
         // Short delay so the window is visible before we start network I/O
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
@@ -427,8 +447,39 @@ pub fn updater_get_state() -> UpdaterEvent {
 
 #[cfg(all(test, desktop))]
 mod tests {
-    use super::{classify_install, read_cache, write_cache, InstallKind, Os};
+    use super::{checks_allowed, classify_install, read_cache, write_cache, InstallKind, Os};
+    use crate::policy::{parse, PolicyDoc};
     use std::path::Path;
+
+    fn machine(policy: &str) -> PolicyDoc {
+        let (doc, issues) = parse(&format!(r#"{{"version":1,"policy":{policy}}}"#));
+        assert!(issues.is_empty(), "{issues:?}");
+        doc
+    }
+
+    #[test]
+    fn checks_run_when_no_policy_mentions_them() {
+        assert!(checks_allowed(&PolicyDoc::default()));
+        assert!(checks_allowed(&machine(
+            r#"{"updates.autoDownload":false}"#
+        )));
+    }
+
+    #[test]
+    fn manual_check_is_refused_when_policy_turns_checks_off() {
+        assert!(!checks_allowed(&machine(r#"{"updates.check":false}"#)));
+    }
+
+    #[test]
+    fn periodic_checks_are_not_scheduled_when_policy_turns_checks_off() {
+        let off = machine(r#"{"updates.check":false,"updates.autoDownload":true}"#);
+        assert!(!checks_allowed(&off));
+    }
+
+    #[test]
+    fn checks_locked_on_still_run() {
+        assert!(checks_allowed(&machine(r#"{"updates.check":true}"#)));
+    }
 
     const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU3OUE4NjIxNjAyMUU2QTYKUldTbTVpRmdJWWFhVjlac1NqT3VEUUcvb2lLQUF2Nnl2MHEzR2dRMVdpRStKWWJFTjZFWVkybE0K";
     const PAYLOAD: &[u8] = b"voltius-update-payload";

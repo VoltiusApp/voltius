@@ -199,6 +199,11 @@ export function usePolicyLock(key: string): PolicyLock {
   return lockedValue(key);
 }
 
+export function useLockedBool(key: string): boolean | undefined {
+  usePolicyLock(key);
+  return lockedBool(key);
+}
+
 export function usePolicyRange(key: string): PolicyRange | undefined {
   usePolicyStore(() => effectivePolicy().policy[key]);
   return policyRange(key);

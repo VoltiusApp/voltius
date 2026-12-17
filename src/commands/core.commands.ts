@@ -2,6 +2,7 @@ import type { OmniCommand } from "@/plugins/api";
 import { useUIStore } from "@/stores/uiStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { checkForUpdate } from "@/services/updater";
+import { updateChecksOff } from "@/services/updatePolicy";
 import { closeSessionTabs } from "@/services/closeSession";
 import { activeTabTarget, isPinnedKey, isSessionLocked, setTabLocked, tabTargetKey, tabTargetLocked } from "@/services/tabLock";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -115,6 +116,7 @@ export const commands: OmniCommand[] = [
     label: lazyT("omni.commands.checkForUpdate"),
     icon: "lucide:refresh-cw",
     keywords: ["update", "version", "upgrade", "release", "changelog"],
+    guard: () => (updateChecksOff() ? { message: i18n.t("common.policy.managed"), proceed: false } : undefined),
     execute: () => {
       checkForUpdate().catch(() => {});
       useUIStore.getState().openSettings("about");

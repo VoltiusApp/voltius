@@ -21,7 +21,8 @@ import {
   openDownloadPage,
 } from "@/services/updater";
 import { Toggle } from "@/components/shared/Toggle";
-import { Managed } from "@/components/shared/ManagedNote";
+import { Managed, ManagedWhen } from "@/components/shared/ManagedNote";
+import { useAutoDownloadPolicyKey, useUpdateChecksOff } from "@/services/updatePolicy";
 import { SETTINGS_SURFACE } from "./shared";
 import { useUpdaterPrefStore } from "@/stores/updaterPrefStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -34,6 +35,8 @@ export default function AboutSection() {
   const updater = useUpdaterStatus();
   const autoUpdate = useUpdaterPrefStore((s) => s.autoUpdate);
   const setAutoUpdate = useUpdaterPrefStore((s) => s.setAutoUpdate);
+  const checksOff = useUpdateChecksOff();
+  const autoDownloadPolicyKey = useAutoDownloadPolicyKey();
   const [changelogPopup, setChangelogPopup] = useToggle("changelog-popup");
   const isMobile = useIsMobile();
 
@@ -42,6 +45,7 @@ export default function AboutSection() {
   }, []);
 
   const busy = updater.status === "checking" || updater.status === "downloading";
+  const dim = busy || checksOff;
   const offered = updater.status === "available" || updater.status === "externalUpdate" ? updater : null;
   const action =
     updater.status === "ready"
@@ -134,19 +138,21 @@ export default function AboutSection() {
               </div>
 
               {updater.status !== "ready" && (
-                <button
-                  onClick={() => checkForUpdate()}
-                  disabled={busy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 bg-(--t-bg-input)"
-                  style={{
-                    color: busy ? "var(--t-text-dim)" : "var(--t-text-primary)",
-                    cursor: busy ? "default" : "pointer",
-                    opacity: busy ? 0.6 : 1,
-                  }}
-                >
-                  <Icon icon="lucide:refresh-cw" width={12} className={busy ? "animate-spin" : ""} />
-                  {t("settings.about.checkForUpdate")}
-                </button>
+                <ManagedWhen locked={checksOff}>
+                  <button
+                    onClick={() => checkForUpdate()}
+                    disabled={busy}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 bg-(--t-bg-input)"
+                    style={{
+                      color: dim ? "var(--t-text-dim)" : "var(--t-text-primary)",
+                      cursor: dim ? "default" : "pointer",
+                      opacity: dim ? 0.6 : 1,
+                    }}
+                  >
+                    <Icon icon="lucide:refresh-cw" width={12} className={busy ? "animate-spin" : ""} />
+                    {t("settings.about.checkForUpdate")}
+                  </button>
+                </ManagedWhen>
               )}
             </div>
 
@@ -178,7 +184,7 @@ export default function AboutSection() {
                   {t("settings.about.autoDownload.desc")}
                 </p>
               </div>
-              <Toggle checked={autoUpdate} onChange={setAutoUpdate} />
+              <Managed policyKey={autoDownloadPolicyKey} note={!checksOff}><Toggle checked={autoUpdate} onChange={setAutoUpdate} /></Managed>
             </div>
 
             {/* What's new popup toggle */}

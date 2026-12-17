@@ -6,6 +6,9 @@ import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Modal, ModalCard } from "@/components/shared/Modal";
 import { Toggle } from "@/components/shared/Toggle";
+import { ManagedWhen } from "@/components/shared/ManagedNote";
+import { usePolicyLock } from "@/stores/policyStore";
+import { useAutoDownloadPolicyKey } from "@/services/updatePolicy";
 import { useUIStore } from "@/stores/uiStore";
 import { useUpdaterPrefStore } from "@/stores/updaterPrefStore";
 import { useIsMobile } from "@/utils/platform";
@@ -52,6 +55,7 @@ function WhatsNewInner() {
   const isMobile = useIsMobile();
   const autoUpdate = useUpdaterPrefStore((s) => s.autoUpdate);
   const setAutoUpdate = useUpdaterPrefStore((s) => s.setAutoUpdate);
+  const autoDownloadLocked = usePolicyLock(useAutoDownloadPolicyKey()).locked;
 
   useEffect(() => {
     let alive = true;
@@ -85,14 +89,16 @@ function WhatsNewInner() {
           {!isMobile && (
             <div
               className="flex items-center gap-2 ml-3 pl-3 border-l border-(--t-border)"
-              title={t("settings.about.autoDownload.desc")}
+              title={autoDownloadLocked ? t("common.policy.managed") : t("settings.about.autoDownload.desc")}
             >
               <span className="text-xs text-(--t-text-dim)">{t("changelog.autoDownload")}</span>
-              <Toggle
-                checked={autoUpdate}
-                onChange={setAutoUpdate}
-                aria-label={t("settings.about.autoDownload.title")}
-              />
+              <ManagedWhen locked={autoDownloadLocked} note={false}>
+                <Toggle
+                  checked={autoUpdate}
+                  onChange={setAutoUpdate}
+                  aria-label={t("settings.about.autoDownload.title")}
+                />
+              </ManagedWhen>
             </div>
           )}
           <div className="ml-auto flex items-center gap-1">

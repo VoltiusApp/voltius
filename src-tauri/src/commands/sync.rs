@@ -493,14 +493,32 @@ struct UpdaterPrefs {
     auto: bool,
 }
 
-/// Whether updates download without asking. Missing/unreadable file ⇒ enabled.
-pub fn updater_auto_enabled() -> bool {
+const AUTO_DOWNLOAD_KEY: &str = "updates.autoDownload";
+
+/// Missing/unreadable file ⇒ enabled.
+fn stored_auto() -> bool {
     match fs::read_to_string(config_dir().join("updater.json")) {
         Ok(s) => serde_json::from_str::<UpdaterPrefs>(&s)
             .map(|p| p.auto)
             .unwrap_or(true),
         Err(_) => true,
     }
+}
+
+fn auto_download(doc: &crate::policy::PolicyDoc, stored: impl FnOnce() -> bool) -> bool {
+    doc.locked_bool(AUTO_DOWNLOAD_KEY).unwrap_or_else(stored)
+}
+
+fn refuse_locked_auto(doc: &crate::policy::PolicyDoc) -> Result<(), String> {
+    if crate::policy::blocks_user_write(doc, AUTO_DOWNLOAD_KEY) {
+        return Err(crate::policy::locked_message(AUTO_DOWNLOAD_KEY));
+    }
+    Ok(())
+}
+
+/// Whether updates download without asking.
+pub fn updater_auto_enabled() -> bool {
+    auto_download(&crate::policy::load_machine().doc, stored_auto)
 }
 
 #[tauri::command]
@@ -510,6 +528,7 @@ pub fn updater_get_auto() -> bool {
 
 #[tauri::command]
 pub fn updater_set_auto(enabled: bool) -> Result<(), String> {
+    refuse_locked_auto(&crate::policy::load_machine().doc)?;
     let body = serde_json::to_string(&UpdaterPrefs { auto: enabled }).map_err(|e| e.to_string())?;
     fs::write(config_dir().join("updater.json"), body)
         .map_err(|e| format!("updater_set_auto failed: {e}"))
@@ -519,6 +538,33 @@ pub fn updater_set_auto(enabled: bool) -> Result<(), String> {
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
+
+    fn policy_doc(policy: serde_json::Value) -> crate::policy::PolicyDoc {
+        let text = serde_json::json!({"version": 1, "policy": policy}).to_string();
+        let (doc, issues) = crate::policy::parse(&text);
+        assert!(issues.is_empty(), "{issues:?}");
+        doc
+    }
+
+    #[test]
+    fn auto_download_follows_the_stored_choice_without_a_lock() {
+        let doc = policy_doc(serde_json::json!({}));
+        assert!(!auto_download(&doc, || false));
+        assert!(auto_download(&doc, || true));
+        assert!(refuse_locked_auto(&doc).is_ok());
+    }
+
+    #[test]
+    fn auto_download_lock_overrides_and_refuses_the_toggle() {
+        for locked in [true, false] {
+            let doc = policy_doc(serde_json::json!({"updates.autoDownload": locked}));
+            assert_eq!(auto_download(&doc, || !locked), locked);
+            assert_eq!(
+                refuse_locked_auto(&doc).unwrap_err(),
+                "updates.autoDownload is locked by your organization's policy"
+            );
+        }
+    }
 
     #[test]
     fn lan_group_is_an_entity_file() {
