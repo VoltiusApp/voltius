@@ -149,14 +149,20 @@ describe("terminal font loading sync", () => {
       set fontFamily(v: string) { fontFamily = v; assigned.push(v); },
     };
     const fit = vi.fn();
-    const entry = { terminal: { element: null, options } as unknown as Terminal, fitAddon: { fit } as unknown as FitAddon, clip: null };
-    return { entry, assigned, fit };
+    const clearTextureAtlas = vi.fn();
+    const entry = {
+      terminal: { element: null, options, clearTextureAtlas } as unknown as Terminal,
+      fitAddon: { fit } as unknown as FitAddon,
+      clip: null,
+    };
+    return { entry, assigned, fit, clearTextureAtlas };
   }
 
-  it("loads configured terminal fonts on mount and refreshes matching faces on loadingdone", () => {
+  it("loads configured terminal fonts on mount and refreshes exact matching faces once per microtask on loadingdone", async () => {
+    vi.useRealTimers();
     const stub = stubDocumentFonts();
     try {
-      const { entry, assigned, fit } = fontEntry("'JetBrains Mono', monospace", 13);
+      const { entry, assigned, fit, clearTextureAtlas } = fontEntry("'JetBrains Mono', monospace", 13);
       const { result, unmount } = renderHook(() => useTerminalMount(() => entry, undefined, []));
       result.current(document.createElement("div"));
 
@@ -164,17 +170,23 @@ describe("terminal font loading sync", () => {
       expect(stub.load).toHaveBeenCalledWith("bold 13px 'JetBrains Mono', monospace");
 
       stub.fonts.dispatchEvent(Object.assign(new Event("loadingdone"), { fontfaces: [] }));
-      stub.fonts.dispatchEvent(Object.assign(new Event("loadingdone"), { fontfaces: [{ family: "" }, { family: "Inter Variable" }] }));
+      stub.fonts.dispatchEvent(Object.assign(new Event("loadingdone"), { fontfaces: [{ family: "" }, { family: "Mono" }, { family: "Inter Variable" }] }));
+      await Promise.resolve();
       expect(assigned).toEqual([]);
+      expect(clearTextureAtlas).not.toHaveBeenCalled();
       expect(fit).not.toHaveBeenCalled();
 
       const loaded = Object.assign(new Event("loadingdone"), { fontfaces: [{ family: '"JetBrains Mono"' }] });
       stub.fonts.dispatchEvent(loaded);
+      stub.fonts.dispatchEvent(loaded);
+      await Promise.resolve();
       expect(assigned).toEqual(["monospace", "'JetBrains Mono', monospace"]);
+      expect(clearTextureAtlas).toHaveBeenCalledTimes(1);
       expect(fit).toHaveBeenCalledTimes(1);
 
       unmount();
       stub.fonts.dispatchEvent(loaded);
+      await Promise.resolve();
       expect(fit).toHaveBeenCalledTimes(1);
     } finally {
       stub.restore();
@@ -209,7 +221,8 @@ describe("terminal font loading sync", () => {
     }
   });
 
-  it("re-measures _charSizeService through fontFamily toggle on a real xterm Terminal", () => {
+  it("re-measures _charSizeService through fontFamily toggle on a real xterm Terminal", async () => {
+    vi.useRealTimers();
     const stub = stubDocumentFonts();
     vi.stubGlobal("matchMedia", () => ({
       matches: false,
@@ -231,6 +244,7 @@ describe("terminal font loading sync", () => {
     try {
       result.current(container);
       stub.fonts.dispatchEvent(Object.assign(new Event("loadingdone"), { fontfaces: [{ family: "JetBrains Mono" }] }));
+      await Promise.resolve();
       expect(measure).toHaveBeenCalled();
       expect(term.options.fontFamily).toBe("'JetBrains Mono', monospace");
     } finally {

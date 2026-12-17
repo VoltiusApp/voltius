@@ -10,7 +10,7 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
-import { loadTerminalFont, refreshTerminalFont } from "@/utils/terminalTheme";
+import { loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -85,26 +85,26 @@ export function activateTerminal(entry: CachedTerminal): void {
   entry.terminal.focus();
 }
 
+const normalizeFamily = (name: string) => name.trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+
 function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () => void {
   const { terminal } = entry;
   const doc = container.ownerDocument;
   const fonts = doc.fonts;
+  const refit = () => fitOrDefer(entry);
   let alive = true;
-  const refresh = () => {
-    if (alive) refreshTerminalFont(terminal, () => fitOrDefer(entry));
-  };
+  const schedule = () => scheduleTerminalFontRefresh(terminal, refit, () => alive);
   const onLoadingDone = (e: Event) => {
-    const stack = terminal.options?.fontFamily?.toLowerCase() ?? "";
+    const names = new Set((terminal.options?.fontFamily ?? "").split(",").map(normalizeFamily).filter(Boolean));
     const faces = (e as FontFaceSetLoadEvent).fontfaces;
-    if (faces?.some((f) => {
-      const name = f.family.replace(/^['"]|['"]$/g, "").toLowerCase();
-      return name !== "" && stack.includes(name);
-    })) refresh();
+    if (faces?.some((f) => names.has(normalizeFamily(f.family)))) schedule();
   };
+  setTerminalRefit(terminal, refit);
   fonts?.addEventListener("loadingdone", onLoadingDone);
-  loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, refresh);
+  loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, schedule);
   return () => {
     alive = false;
+    setTerminalRefit(terminal, null);
     fonts?.removeEventListener("loadingdone", onLoadingDone);
   };
 }

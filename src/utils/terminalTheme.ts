@@ -34,8 +34,16 @@ export function terminalOptionsFor(theme: AppTheme): ITerminalOptions {
   };
 }
 
+const pendingFontRefresh = new WeakSet<Terminal>();
+const terminalRefitters = new WeakMap<Terminal, () => void>();
+
+export function setTerminalRefit(term: Terminal, refit: (() => void) | null): void {
+  if (refit) terminalRefitters.set(term, refit);
+  else terminalRefitters.delete(term);
+}
+
 // Canvas/WebGL draws do not trigger lazy @font-face downloads on WebKit, and
-// FontFaceSet.load() resolves without firing loadingdone in WebKitGTK.
+// FontFaceSet.load() resolves without firing loadingdone in WebKitGTK (default text loads the latin subset).
 export function loadTerminalFont(
   doc: Document | null | undefined,
   fontFamily: string | undefined,
@@ -54,13 +62,25 @@ export function loadTerminalFont(
   });
 }
 
-// Toggle fontFamily through the public API so xterm re-measures cell metrics and clears its atlas.
-export function refreshTerminalFont(term: Terminal, refit: () => void): void {
-  const family = term.options?.fontFamily;
-  if (!family) return;
-  term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
-  term.options.fontFamily = family;
-  refit();
+// Toggle fontFamily so xterm re-measures metrics, and clear the shared WebGL atlas
+// in case another terminal keeps the old atlas alive with identical cell dimensions.
+export function scheduleTerminalFontRefresh(
+  term: Terminal,
+  fallbackRefit: () => void,
+  isAlive: () => boolean = () => !!term.element?.isConnected,
+): void {
+  if (pendingFontRefresh.has(term)) return;
+  pendingFontRefresh.add(term);
+  queueMicrotask(() => {
+    pendingFontRefresh.delete(term);
+    if (!isAlive()) return;
+    const family = term.options?.fontFamily;
+    if (!family) return;
+    term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
+    term.options.fontFamily = family;
+    term.clearTextureAtlas?.();
+    (terminalRefitters.get(term) ?? fallbackRefit)();
+  });
 }
 
 /** Applies a theme to a live terminal, refitting only when cell metrics change. */
@@ -79,9 +99,7 @@ export function applyTerminalTheme(term: Terminal, fit: FitAddon | null | undefi
     fit?.fit();
   }
   loadTerminalFont(term.element?.ownerDocument, fontFamily, theme.terminalFontSize, () => {
-    if (term.element?.isConnected && term.options.fontFamily === fontFamily) {
-      refreshTerminalFont(term, () => fit?.fit());
-    }
+    if (term.options.fontFamily === fontFamily) scheduleTerminalFontRefresh(term, () => fit?.fit());
   });
 }
 
