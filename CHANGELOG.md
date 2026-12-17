@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-17
+
+### Added
+
+- Organisations can turn off update checks and automatic update downloads for every machine with a policy (`updates.check`, `updates.autoDownload`). The settings show as managed and greyed out (#1206).
+- Release files now come with signed build provenance you can check with `gh attestation verify`, and each release publishes CycloneDX SBOMs for the Rust and frontend dependencies (#1205).
+
+### Fixed
+
+- Bundled terminal fonts such as JetBrains Mono now load on macOS and Linux when the app opens straight into a terminal, instead of staying on the system fallback font, and terminals in hidden tabs pick up the font once shown (#1203, #1204).
+- A stray line no longer appears at the right edge of the terminal after quitting a full-screen program such as vim (#1202).
+
 ## [0.96.1] - 2026-12-16
 
 ### Added
