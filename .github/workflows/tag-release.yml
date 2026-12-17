@@ -86,6 +86,8 @@ jobs:
     if: needs.tag.outputs.created == 'true'
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}
