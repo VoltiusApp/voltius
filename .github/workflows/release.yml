@@ -285,6 +285,25 @@ jobs:
       version: ${{ inputs.tag }}
     secrets: inherit
 
+  sbom:
+    needs: create-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: ./.github/actions/sbom
+
+      - name: Upload the SBOMs to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" sbom/*.cdx.json -R "$REPO" --clobber
+
   checksums:
     # attach-plugin-catalog is in here so its asset is hashed with the rest, and
     # so that publish-release — which needs checksums — cannot make the release
@@ -292,7 +311,7 @@ jobs:
     # are siblings: a single pass happens to attach first, but a rerun does not,
     # and 0.22.0 lost plugin-catalog.json to `HTTP 422: Cannot upload assets to
     # an immutable release`.
-    needs: [publish-tauri, publish-android, attach-plugin-catalog]
+    needs: [publish-tauri, publish-android, attach-plugin-catalog, sbom]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -314,8 +333,30 @@ jobs:
           cat *.sha256
           gh release upload "${{ inputs.tag }}" *.sha256 -R "${{ github.repository }}" --clobber
 
-  publish-release:
+  attest:
     needs: [checksums, updater-manifest]
+    runs-on: ubuntu-latest
+    permissions:
+      # write: a read-only token cannot see a draft release.
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the draft's assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" -R "$REPO" -D assets
+          rm -f assets/*.sha256 assets/*.sig
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: assets/*
+
+  publish-release:
+    needs: [checksums, updater-manifest, attest]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -13,6 +13,7 @@
     <img src="https://img.shields.io/badge/Security-E2EE-green" alt="E2EE" />
     <a href="https://docs.voltius.app"><img src="https://img.shields.io/badge/docs-docs.voltius.app-3b82f6" alt="Docs" /></a>
     <img src="https://img.shields.io/github/license/VoltiusApp/voltius" alt="License" />
+    <a href="https://scorecard.dev/viewer/?uri=github.com/VoltiusApp/voltius"><img src="https://api.scorecard.dev/projects/github.com/VoltiusApp/voltius/badge" alt="OpenSSF Scorecard" /></a>
   </p>
 
   <img width="960" height="540" alt="demo" src="https://github.com/user-attachments/assets/cbe743be-47d2-4565-9ead-b38c619db019" />
