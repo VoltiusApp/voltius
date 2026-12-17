@@ -37,6 +37,10 @@ export function terminalOptionsFor(theme: AppTheme): ITerminalOptions {
 
 const pendingFontRefresh = new Map<Terminal, { refit: () => void; isAlive: () => boolean }>();
 const terminalRefitters = new WeakMap<Terminal, () => void>();
+// Unbound when their font loaded; on the next bind fonts.check() already passes, so nothing else re-measures them.
+const missedFontRefreshes = new WeakSet<Terminal>();
+
+export const hasMissedFontRefresh = (term: Terminal): boolean => missedFontRefreshes.has(term);
 
 export function setTerminalRefit(term: Terminal, refit: () => void): () => void {
   terminalRefitters.set(term, refit);
@@ -65,19 +69,26 @@ export function loadTerminalFont(
   });
 }
 
-// Atlases are shared and a clear only resets the caller's glyph model, so every pooled
-// terminal (bound or not) clears in the same tick, after all toggles rejoin their atlas.
+// A clear only resets the caller's glyph model, so every pooled atlas clears in one tick after the toggles:
+// up to 14 re-rasters per load, and loadingdone also fires for each later unicode-range subset.
 function flushFontRefresh(): void {
-  const batch = [...pendingFontRefresh].filter(([term, { isAlive }]) => isAlive() && term.options?.fontFamily);
+  const batch: [Terminal, () => void][] = [];
+  for (const [term, { refit, isAlive }] of pendingFontRefresh) {
+    if (!term.options?.fontFamily) continue;
+    // A refitter means some binding holds the terminal now, even if the queued entry's is gone.
+    if (isAlive() || terminalRefitters.has(term)) batch.push([term, refit]);
+    else missedFontRefreshes.add(term);
+  }
   pendingFontRefresh.clear();
   if (batch.length === 0) return;
   for (const [term] of batch) {
+    missedFontRefreshes.delete(term);
     const family = term.options.fontFamily!;
     term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
     term.options.fontFamily = family;
   }
   for (const term of new Set([...batch.map(([term]) => term), ...webglTerminals()])) term.clearTextureAtlas?.();
-  for (const [term, { refit }] of batch) (terminalRefitters.get(term) ?? refit)();
+  for (const [term, refit] of batch) (terminalRefitters.get(term) ?? refit)();
 }
 
 export function scheduleTerminalFontRefresh(

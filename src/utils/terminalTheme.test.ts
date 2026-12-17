@@ -9,6 +9,7 @@ import {
   applyTerminalTheme,
   clampTerminalLineHeight,
   loadTerminalFont,
+  hasMissedFontRefresh,
   scheduleTerminalFontRefresh,
   setTerminalRefit,
   DEFAULT_TERMINAL_LINE_HEIGHT,
@@ -18,9 +19,9 @@ import {
 const pooled = vi.hoisted(() => [] as Terminal[]);
 vi.mock("@/utils/webglAddon", () => ({ webglTerminals: () => pooled }));
 
-function fakeTerminal() {
+function fakeTerminal(options: Partial<Terminal["options"]> = {}) {
   let fits = 0;
-  const term = { options: {} as Terminal["options"] } as Terminal;
+  const term = { options: { ...options }, clearTextureAtlas: vi.fn() } as unknown as Terminal;
   return { term, fit: { fit: () => { fits += 1; } }, fits: () => fits };
 }
 
@@ -82,8 +83,7 @@ describe("loadTerminalFont", () => {
 });
 
 describe("scheduleTerminalFontRefresh", () => {
-  const fontTerminal = () =>
-    ({ options: { fontFamily: "'JetBrains Mono', monospace" }, clearTextureAtlas: vi.fn() }) as unknown as Terminal;
+  const fontTerminal = () => fakeTerminal({ fontFamily: "'JetBrains Mono', monospace" }).term;
 
   afterEach(() => {
     pooled.length = 0;
@@ -117,6 +117,35 @@ describe("scheduleTerminalFontRefresh", () => {
     expect(older).not.toHaveBeenCalled();
     expect(fallback).not.toHaveBeenCalled();
     disposeNewer();
+  });
+
+  test("a terminal that was unbound when its font loaded stays flagged until a refresh reaches it", async () => {
+    const term = fontTerminal();
+    scheduleTerminalFontRefresh(term, vi.fn(), () => false);
+    await Promise.resolve();
+    expect(term.clearTextureAtlas).not.toHaveBeenCalled();
+    expect(hasMissedFontRefresh(term)).toBe(true);
+    const refit = vi.fn();
+    scheduleTerminalFontRefresh(term, refit, () => true);
+    await Promise.resolve();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(refit).toHaveBeenCalledTimes(1);
+    expect(hasMissedFontRefresh(term)).toBe(false);
+  });
+
+  test("a terminal bound again refreshes even when an old binding's entry was queued first", async () => {
+    const term = fontTerminal();
+    const old = vi.fn();
+    const current = vi.fn();
+    const dispose = setTerminalRefit(term, current);
+    scheduleTerminalFontRefresh(term, old, () => false);
+    scheduleTerminalFontRefresh(term, current, () => true);
+    await Promise.resolve();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(current).toHaveBeenCalledTimes(1);
+    expect(old).not.toHaveBeenCalled();
+    expect(hasMissedFontRefresh(term)).toBe(false);
+    dispose();
   });
 });
 

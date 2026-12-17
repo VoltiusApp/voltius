@@ -10,7 +10,7 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
-import { loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
+import { hasMissedFontRefresh, loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -102,6 +102,7 @@ function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () =
   const disposeRefit = setTerminalRefit(terminal, refit);
   fonts?.addEventListener("loadingdone", onLoadingDone);
   loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, schedule);
+  if (hasMissedFontRefresh(terminal)) schedule();
   return () => {
     alive = false;
     disposeRefit();
