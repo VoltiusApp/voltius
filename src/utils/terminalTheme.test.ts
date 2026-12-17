@@ -19,9 +19,9 @@ import {
 const pooled = vi.hoisted(() => [] as Terminal[]);
 vi.mock("@/utils/webglAddon", () => ({ webglTerminals: () => pooled }));
 
-function fakeTerminal() {
+function fakeTerminal(options: Partial<Terminal["options"]> = {}) {
   let fits = 0;
-  const term = { options: {} as Terminal["options"] } as Terminal;
+  const term = { options: { ...options }, clearTextureAtlas: vi.fn() } as unknown as Terminal;
   return { term, fit: { fit: () => { fits += 1; } }, fits: () => fits };
 }
 
@@ -83,8 +83,7 @@ describe("loadTerminalFont", () => {
 });
 
 describe("scheduleTerminalFontRefresh", () => {
-  const fontTerminal = () =>
-    ({ options: { fontFamily: "'JetBrains Mono', monospace" }, clearTextureAtlas: vi.fn() }) as unknown as Terminal;
+  const fontTerminal = () => fakeTerminal({ fontFamily: "'JetBrains Mono', monospace" }).term;
 
   afterEach(() => {
     pooled.length = 0;

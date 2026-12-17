@@ -37,9 +37,7 @@ export function terminalOptionsFor(theme: AppTheme): ITerminalOptions {
 
 const pendingFontRefresh = new Map<Terminal, { refit: () => void; isAlive: () => boolean }>();
 const terminalRefitters = new WeakMap<Terminal, () => void>();
-// Terminals whose refresh was dropped because they were unbound or detached when the font
-// loaded. They keep the fallback metrics, and on the next bind the font already passes
-// `fonts.check()`, so nothing else would re-measure them.
+// Unbound when their font loaded; on the next bind fonts.check() already passes, so nothing else re-measures them.
 const missedFontRefreshes = new WeakSet<Terminal>();
 
 export const hasMissedFontRefresh = (term: Terminal): boolean => missedFontRefreshes.has(term);
@@ -71,8 +69,8 @@ export function loadTerminalFont(
   });
 }
 
-// Atlases are shared and a clear only resets the caller's glyph model, so every pooled
-// terminal (bound or not) clears in the same tick, after all toggles rejoin their atlas.
+// A clear only resets the caller's glyph model, so every pooled atlas clears in one tick after the toggles:
+// up to 14 re-rasters per load, and loadingdone also fires for each later unicode-range subset.
 function flushFontRefresh(): void {
   const batch: [Terminal, () => void][] = [];
   for (const [term, { refit, isAlive }] of pendingFontRefresh) {
