@@ -46,6 +46,7 @@ import { DYNAMIC_THEME_ID, DYNAMIC_THEME_NAME } from "@/themes/dynamic";
 import { localeSetting, timeFormatSetting, useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS } from "@/stores/localeStore";
 import { lockActionSetting, sessionTimeoutSetting, useSecurityStore, type LockAction } from "@/stores/securityStore";
 import { useUpdaterPrefStore } from "@/stores/updaterPrefStore";
+import { UPDATES_AUTO_DOWNLOAD_KEY } from "@/services/updatePolicy";
 import { MAX_TERMINAL_FONT_SIZE, MAX_UI_SCALE, MIN_TERMINAL_FONT_SIZE, MIN_UI_SCALE, useUIStore } from "@/stores/uiStore";
 import { locationSetting } from "@/stores/themeStore";
 import { DEFAULT_ACTIVE_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS, MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
@@ -506,6 +507,7 @@ function explicitDefs(): SettingDef[] {
       keywords: ["update", "auto", "automatic", "background", "download", "version", "upgrade"], writable: true,
       platform: "desktop",
       consequence: GUARDED["updater.autoUpdate"],
+      policyKey: UPDATES_AUTO_DOWNLOAD_KEY,
       control: toggleControl,
       get: () => useUpdaterPrefStore.getState().autoUpdate,
       use: () => useUpdaterPrefStore((st) => st.autoUpdate),

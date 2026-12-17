@@ -70,6 +70,14 @@ test("enrollment token is a policy-only enforced string", () => {
   expect(isDefaultApplied("enrollment.token")).toBe(false);
 });
 
+test("update keys are enforced bools without applied defaults", () => {
+  for (const k of ["updates.check", "updates.autoDownload"]) {
+    expect(policyKeyDef(k)?.type).toBe("bool");
+    expect(isPolicyEnforced(k)).toBe(true);
+    expect(isDefaultApplied(k)).toBe(false);
+  }
+});
+
 test("system auth TPM requirement is an enforced bool", () => {
   expect(policyKeyDef("security.systemAuthRequireTpm")?.type).toBe("bool");
   expect(isPolicyEnforced("security.systemAuthRequireTpm")).toBe(true);

@@ -223,7 +223,7 @@ fn user_refusal(action: PluginAction, id: &str, doc: &PolicyDoc, dir: &Path) -> 
     let locked = |keys: &[&str]| keys.iter().any(|k| listed(&doc.policy, k, id));
     let refused = match action {
         PluginAction::Install => {
-            let turned_off = doc.policy.get("plugins.allowInstall") == Some(&Value::Bool(false));
+            let turned_off = doc.locked_bool("plugins.allowInstall") == Some(false);
             if turned_off
                 && !locked(&[INSTALL])
                 && !listed(&doc.defaults, INSTALL, id)

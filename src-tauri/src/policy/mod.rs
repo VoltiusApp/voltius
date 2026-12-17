@@ -146,6 +146,16 @@ pub struct PolicyDoc {
     pub defaults: BTreeMap<String, Value>,
 }
 
+impl PolicyDoc {
+    pub fn locked_bool(&self, key: &str) -> Option<bool> {
+        self.policy.get(key).and_then(Value::as_bool)
+    }
+}
+
+pub fn locked_message(what: &str) -> String {
+    format!("{what} is locked by your organization's policy")
+}
+
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Layer {
@@ -876,12 +886,14 @@ pub fn parse(text: &str) -> (PolicyDoc, Vec<Issue>) {
     )
 }
 
-pub const TEAM_REFUSED_KEYS: [&str; 5] = [
+pub const TEAM_REFUSED_KEYS: [&str; 7] = [
     "server.url",
     "server.allowOther",
     "server.previousUrls",
     "enrollment.token",
     "plugins.install",
+    "updates.check",
+    "updates.autoDownload",
 ];
 
 pub fn check_team_doc(text: &str) -> (PolicyDoc, Vec<Issue>) {
@@ -2155,6 +2167,26 @@ mod tests {
         assert!(doc.defaults.is_empty());
         assert_eq!(issues.len(), 4);
         assert!(issues.iter().all(|i| i.kind == IssueKind::NotForTeam));
+    }
+
+    #[test]
+    fn update_keys_are_machine_only_bools() {
+        let text = r#"{"version":1,"policy":{"updates.check":false,"updates.autoDownload":true}}"#;
+        let (doc, issues) = parse(text);
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(doc.locked_bool("updates.check"), Some(false));
+        assert_eq!(doc.locked_bool("updates.autoDownload"), Some(true));
+        assert!(is_enforced("updates.check") && is_enforced("updates.autoDownload"));
+        assert!(!is_default_applied("updates.check"));
+        let (_, wrong) = parse(r#"{"policy":{"updates.check":"off"}}"#);
+        assert_eq!(
+            wrong.iter().map(|i| i.kind).collect::<Vec<_>>(),
+            [IssueKind::Type]
+        );
+        let (team, dropped) = check_team_doc(text);
+        assert!(team.policy.is_empty());
+        assert!(dropped.iter().all(|i| i.kind == IssueKind::NotForTeam));
+        assert_eq!(dropped.len(), 2);
     }
 
     #[test]

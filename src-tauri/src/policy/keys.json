@@ -98,6 +98,18 @@
     "defaultApplied": false
   },
   {
+    "id": "updates.check",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "updates.autoDownload",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.domains.themes",
     "type": "bool",
     "enforced": true,
