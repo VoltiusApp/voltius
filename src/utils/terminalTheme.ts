@@ -34,16 +34,55 @@ export function terminalOptionsFor(theme: AppTheme): ITerminalOptions {
   };
 }
 
+// Canvas/WebGL draws do not trigger lazy @font-face downloads on WebKit, and
+// FontFaceSet.load() resolves without firing loadingdone in WebKitGTK.
+export function loadTerminalFont(
+  doc: Document | null | undefined,
+  fontFamily: string | undefined,
+  fontSize: number | undefined,
+  onLoaded?: () => void,
+): void {
+  const fonts = doc?.fonts;
+  if (!fonts?.load || !fontFamily) return;
+  const size = fontSize ?? 14;
+  const pending = ["", "bold "]
+    .map((prefix) => `${prefix}${size}px ${fontFamily}`)
+    .filter((spec) => !fonts.check?.(spec));
+  if (pending.length === 0) return;
+  void Promise.all(pending.map((spec) => fonts.load(spec).catch(() => []))).then((results) => {
+    if (results.some((faces) => faces.length > 0)) onLoaded?.();
+  });
+}
+
+// Toggle fontFamily through the public API so xterm re-measures cell metrics and clears its atlas.
+export function refreshTerminalFont(term: Terminal, refit: () => void): void {
+  const family = term.options?.fontFamily;
+  if (!family) return;
+  term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
+  term.options.fontFamily = family;
+  refit();
+}
+
 /** Applies a theme to a live terminal, refitting only when cell metrics change. */
 export function applyTerminalTheme(term: Terminal, fit: FitAddon | null | undefined, theme: AppTheme): void {
   term.options.theme = theme.terminal;
-  term.options.fontFamily = terminalFontStack(theme.terminalFontFamily);
+  const fontFamily = terminalFontStack(theme.terminalFontFamily);
   const lineHeight = clampTerminalLineHeight(theme.terminalLineHeight);
-  if (term.options.fontSize !== theme.terminalFontSize || term.options.lineHeight !== lineHeight) {
+  const metricsChanged =
+    term.options.fontFamily !== fontFamily ||
+    term.options.fontSize !== theme.terminalFontSize ||
+    term.options.lineHeight !== lineHeight;
+  term.options.fontFamily = fontFamily;
+  if (metricsChanged) {
     term.options.fontSize = theme.terminalFontSize;
     term.options.lineHeight = lineHeight;
     fit?.fit();
   }
+  loadTerminalFont(term.element?.ownerDocument, fontFamily, theme.terminalFontSize, () => {
+    if (term.element?.isConnected && term.options.fontFamily === fontFamily) {
+      refreshTerminalFont(term, () => fit?.fit());
+    }
+  });
 }
 
 /** Keeps a live terminal's theme in sync. Two stores feed it: the theme itself,

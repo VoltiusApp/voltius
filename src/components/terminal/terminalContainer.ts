@@ -10,6 +10,7 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
+import { loadTerminalFont, refreshTerminalFont } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -84,9 +85,34 @@ export function activateTerminal(entry: CachedTerminal): void {
   entry.terminal.focus();
 }
 
+function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () => void {
+  const { terminal } = entry;
+  const doc = container.ownerDocument;
+  const fonts = doc.fonts;
+  let alive = true;
+  const refresh = () => {
+    if (alive) refreshTerminalFont(terminal, () => fitOrDefer(entry));
+  };
+  const onLoadingDone = (e: Event) => {
+    const stack = terminal.options?.fontFamily?.toLowerCase() ?? "";
+    const faces = (e as FontFaceSetLoadEvent).fontfaces;
+    if (faces?.some((f) => {
+      const name = f.family.replace(/^['"]|['"]$/g, "").toLowerCase();
+      return name !== "" && stack.includes(name);
+    })) refresh();
+  };
+  fonts?.addEventListener("loadingdone", onLoadingDone);
+  loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, refresh);
+  return () => {
+    alive = false;
+    fonts?.removeEventListener("loadingdone", onLoadingDone);
+  };
+}
+
 function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement, clipOptions?: TerminalClipboardOptions): () => void {
   const { terminal } = entry;
   installTerminalMouseScale(terminal);
+  const disposeFonts = watchTerminalFonts(entry, container);
   const disposeImeGuard = attachTerminalImeGuard(terminal, container);
   const clip = attachTerminalClipboard(terminal, container, clipOptions);
   entry.clip = clip;
@@ -103,6 +129,7 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   resizeObserver.observe(container);
 
   return () => {
+    disposeFonts();
     disposeImeGuard();
     clip.dispose();
     if (entry.clip === clip) entry.clip = null;
