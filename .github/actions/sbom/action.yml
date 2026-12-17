@@ -19,5 +19,6 @@ runs:
         mkdir -p sbom
         mv src-tauri/voltius.cdx.json "sbom/Voltius_${v}_rust-app.cdx.json"
         mv crates/voltius-cli/voltius-cli.cdx.json "sbom/Voltius_${v}_rust-cli.cdx.json"
-        pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.5 --sbom-type application --out "sbom/Voltius_${v}_frontend.cdx.json"
+        pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.5 --sbom-type application > "sbom/Voltius_${v}_frontend.cdx.json"
+        jq -s -e 'all(.[]; (.components | length) > 0)' sbom/*.cdx.json
         ls -l sbom
