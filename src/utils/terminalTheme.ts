@@ -7,6 +7,7 @@ import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore"
 import { useThemeStore } from "@/stores/themeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { onEffectiveChange } from "@/services/policy/effectiveCore";
+import { webglTerminals } from "@/utils/webglAddon";
 
 export const MIN_TERMINAL_LINE_HEIGHT = 1;
 export const MAX_TERMINAL_LINE_HEIGHT = 2;
@@ -34,12 +35,14 @@ export function terminalOptionsFor(theme: AppTheme): ITerminalOptions {
   };
 }
 
-const pendingFontRefresh = new WeakSet<Terminal>();
+const pendingFontRefresh = new Map<Terminal, { refit: () => void; isAlive: () => boolean }>();
 const terminalRefitters = new WeakMap<Terminal, () => void>();
 
-export function setTerminalRefit(term: Terminal, refit: (() => void) | null): void {
-  if (refit) terminalRefitters.set(term, refit);
-  else terminalRefitters.delete(term);
+export function setTerminalRefit(term: Terminal, refit: () => void): () => void {
+  terminalRefitters.set(term, refit);
+  return () => {
+    if (terminalRefitters.get(term) === refit) terminalRefitters.delete(term);
+  };
 }
 
 // Canvas/WebGL draws do not trigger lazy @font-face downloads on WebKit, and
@@ -62,25 +65,28 @@ export function loadTerminalFont(
   });
 }
 
-// Toggle fontFamily so xterm re-measures metrics, and clear the shared WebGL atlas
-// in case another terminal keeps the old atlas alive with identical cell dimensions.
+// Atlases are shared and a clear only resets the caller's glyph model, so every pooled
+// terminal (bound or not) clears in the same tick, after all toggles rejoin their atlas.
+function flushFontRefresh(): void {
+  const batch = [...pendingFontRefresh].filter(([term, { isAlive }]) => isAlive() && term.options?.fontFamily);
+  pendingFontRefresh.clear();
+  if (batch.length === 0) return;
+  for (const [term] of batch) {
+    const family = term.options.fontFamily!;
+    term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
+    term.options.fontFamily = family;
+  }
+  for (const term of new Set([...batch.map(([term]) => term), ...webglTerminals()])) term.clearTextureAtlas?.();
+  for (const [term, { refit }] of batch) (terminalRefitters.get(term) ?? refit)();
+}
+
 export function scheduleTerminalFontRefresh(
   term: Terminal,
   fallbackRefit: () => void,
   isAlive: () => boolean = () => !!term.element?.isConnected,
 ): void {
-  if (pendingFontRefresh.has(term)) return;
-  pendingFontRefresh.add(term);
-  queueMicrotask(() => {
-    pendingFontRefresh.delete(term);
-    if (!isAlive()) return;
-    const family = term.options?.fontFamily;
-    if (!family) return;
-    term.options.fontFamily = family === "monospace" ? "sans-serif" : "monospace";
-    term.options.fontFamily = family;
-    term.clearTextureAtlas?.();
-    (terminalRefitters.get(term) ?? fallbackRefit)();
-  });
+  if (pendingFontRefresh.size === 0) queueMicrotask(flushFontRefresh);
+  if (!pendingFontRefresh.has(term)) pendingFontRefresh.set(term, { refit: fallbackRefit, isAlive });
 }
 
 /** Applies a theme to a live terminal, refitting only when cell metrics change. */

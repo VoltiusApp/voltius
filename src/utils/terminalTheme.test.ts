@@ -9,9 +9,14 @@ import {
   applyTerminalTheme,
   clampTerminalLineHeight,
   loadTerminalFont,
+  scheduleTerminalFontRefresh,
+  setTerminalRefit,
   DEFAULT_TERMINAL_LINE_HEIGHT,
   MAX_TERMINAL_LINE_HEIGHT,
 } from "./terminalTheme";
+
+const pooled = vi.hoisted(() => [] as Terminal[]);
+vi.mock("@/utils/webglAddon", () => ({ webglTerminals: () => pooled }));
 
 function fakeTerminal() {
   let fits = 0;
@@ -73,6 +78,45 @@ describe("loadTerminalFont", () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(load).toHaveBeenCalledWith("14px 'JetBrains Mono', monospace");
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("scheduleTerminalFontRefresh", () => {
+  const fontTerminal = () =>
+    ({ options: { fontFamily: "'JetBrains Mono', monospace" }, clearTextureAtlas: vi.fn() }) as unknown as Terminal;
+
+  afterEach(() => {
+    pooled.length = 0;
+  });
+
+  test("clears the atlas of unbound pooled terminals in the same tick", async () => {
+    const term = fontTerminal();
+    const unbound = fontTerminal();
+    pooled.push(term, unbound);
+    const refit = vi.fn();
+    scheduleTerminalFontRefresh(term, refit, () => true);
+    scheduleTerminalFontRefresh(term, refit, () => true);
+    await Promise.resolve();
+    expect(term.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(unbound.clearTextureAtlas).toHaveBeenCalledTimes(1);
+    expect(unbound.options.fontFamily).toBe("'JetBrains Mono', monospace");
+    expect(refit).toHaveBeenCalledTimes(1);
+  });
+
+  test("an older binding's cleanup keeps the newer refitter", async () => {
+    const term = fontTerminal();
+    const older = vi.fn();
+    const newer = vi.fn();
+    const fallback = vi.fn();
+    const disposeOlder = setTerminalRefit(term, older);
+    const disposeNewer = setTerminalRefit(term, newer);
+    disposeOlder();
+    scheduleTerminalFontRefresh(term, fallback, () => true);
+    await Promise.resolve();
+    expect(newer).toHaveBeenCalledTimes(1);
+    expect(older).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    disposeNewer();
   });
 });
 

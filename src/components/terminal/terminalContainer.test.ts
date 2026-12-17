@@ -7,7 +7,7 @@ import { FitAddon } from "@xterm/addon-fit";
 vi.mock("@/components/terminal/terminalClipboard", () => ({
   attachTerminalClipboard: () => ({ dispose: () => {} }),
 }));
-vi.mock("@/utils/webglAddon", () => ({ claimWebglRenderer: () => {} }));
+vi.mock("@/utils/webglAddon", () => ({ claimWebglRenderer: () => {}, webglTerminals: () => [] }));
 
 import { holdTerminalFit, PaneFitAddon, setTerminalVisible, useTerminalMount, type CachedTerminal } from "./terminalContainer";
 

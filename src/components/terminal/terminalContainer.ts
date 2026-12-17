@@ -99,12 +99,12 @@ function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () =
     const faces = (e as FontFaceSetLoadEvent).fontfaces;
     if (faces?.some((f) => names.has(normalizeFamily(f.family)))) schedule();
   };
-  setTerminalRefit(terminal, refit);
+  const disposeRefit = setTerminalRefit(terminal, refit);
   fonts?.addEventListener("loadingdone", onLoadingDone);
   loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, schedule);
   return () => {
     alive = false;
-    setTerminalRefit(terminal, null);
+    disposeRefit();
     fonts?.removeEventListener("loadingdone", onLoadingDone);
   };
 }
