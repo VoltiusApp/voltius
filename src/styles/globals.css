@@ -636,8 +636,9 @@
   box-shadow: inset 1.5px 0 0 rgba(255, 255, 255, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.18);
 }
 
+/* xterm.js sets display inline on buffer switch; !important keeps its 1px border hidden. */
 .xterm-decoration-overview-ruler {
-  display: none;
+  display: none !important;
 }
 
 .terminal-minimap-enabled .xterm .xterm-viewport {
