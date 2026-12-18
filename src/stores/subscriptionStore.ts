@@ -122,6 +122,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set) => ({
               cancelled?: boolean;
               renews_at?: number | null;
               ends_at?: number | null;
+              has_paid_subscription?: boolean;
+              billing_provider?: string | null;
             };
             set({
               usedSeats: data.used_seats ?? null,

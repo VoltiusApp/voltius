@@ -44,6 +44,12 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
         body: JSON.stringify({ seats: newTotal, invoice_immediately: true }),
       });
       if (!res.ok) {
+        if (res.status === 422) {
+          const failure = await res.json().catch(() => null) as { error?: string; used?: number } | null;
+          if (failure?.error === "SEATS_BELOW_MEMBERS") {
+            throw new Error(t("settings.account.buySeats.errorSeatsBelowMembers", { used: failure.used ?? usedSeats ?? 0 }));
+          }
+        }
         if (res.status === 404) throw new Error(t("settings.account.buySeats.errorNoSubscription"));
         throw new Error(t("settings.account.buySeats.errorUpdateSeats", { status: res.status }));
       }
