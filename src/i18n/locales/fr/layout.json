@@ -181,7 +181,8 @@
       "steps": {
         "init": "Initialisation de l'application",
         "vault": "Vérification du coffre",
-        "connections": "Chargement des connexions"
+        "connections": "Chargement des connexions",
+        "restore": "Restauration de vos données"
       },
       "vaultLocked": "Coffre verrouillé",
       "firstLaunch": "Premier lancement",

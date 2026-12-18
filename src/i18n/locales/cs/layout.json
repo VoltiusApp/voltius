@@ -181,7 +181,8 @@
       "steps": {
         "init": "Inicializace aplikace",
         "vault": "Kontrola trezoru",
-        "connections": "Načítání připojení"
+        "connections": "Načítání připojení",
+        "restore": "Obnovování vašich dat"
       },
       "vaultLocked": "Trezor zamčen",
       "firstLaunch": "První spuštění",

@@ -181,7 +181,8 @@
       "steps": {
         "init": "アプリを初期化しています",
         "vault": "保管庫を確認しています",
-        "connections": "接続を読み込んでいます"
+        "connections": "接続を読み込んでいます",
+        "restore": "データを復元中"
       },
       "vaultLocked": "保管庫はロックされています",
       "firstLaunch": "初回起動",

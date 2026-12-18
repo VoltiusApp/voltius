@@ -23,7 +23,7 @@ import { syncOnLaunch, syncOnLoginReplace } from "@/services/sync";
 import { startLanSyncInBackground, startSessionSync, stopLanSync } from "@/services/lanSync";
 import { startAuditOutbox } from "@/services/auditOutbox";
 import { logFailure } from "@/lib/logger";
-import { setLoginSyncPending, resolveLoginSync, whenLoginSyncSettled } from "@/services/loginSyncGate";
+import { setLoginSyncPending, resolveLoginSync, whenLoginSyncSettled, whenLoginSyncSettledWithin } from "@/services/loginSyncGate";
 import { purgeExpiredDeletions } from "@/services/vaultHistory/recentlyDeleted";
 import { isPersonalVaultId } from "@/components/vaultHistory/useVaultHistory";
 import { loadSeededPlugins } from "@/plugins/seeded";
@@ -51,6 +51,17 @@ interface Props { onReady: () => void; }
 
 const STEP_IDS = ["init", "vault", "connections"] as const;
 const KEYCHAIN_HINT_DELAY_MS = 3000;
+const FIRST_SYNC_WAIT_MS = 15_000;
+
+// A device that already holds the account opens on its cache; an empty one waits for the first pull.
+function hasLocalData(): boolean {
+  return [
+    useConnectionStore.getState().connections,
+    useKeyStore.getState().keys,
+    useIdentityStore.getState().identities,
+    useSnippetStore.getState().snippets,
+  ].some((list) => list.length > 0);
+}
 
 /**
  * Keep the quick switcher's copy of this account current. Nothing on the splash
@@ -184,7 +195,7 @@ export default function SplashScreen({ onReady }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
-  const finishLoading = async () => {
+  const finishLoading = async (signedIn = false) => {
     setStep("connections", "running");
     try {
       await Promise.all([
@@ -205,7 +216,9 @@ export default function SplashScreen({ onReady }: Props) {
     }
     useSubscriptionStore.getState().load().catch(() => {});
     void announceWithdrawnInvitations();
-    isServerMode().then((server) => {
+    let restored: Promise<void> = Promise.resolve();
+    const serverMode = isServerMode();
+    serverMode.then((server) => {
       if (!server) return startLanSyncInBackground();
       const useReplace = sessionStorage.getItem("voltius.replace-sync-on-login") === "1";
       if (useReplace) sessionStorage.removeItem("voltius.replace-sync-on-login");
@@ -218,6 +231,7 @@ export default function SplashScreen({ onReady }: Props) {
         .finally(() => resolveLoginSync());
       startSessionSync();
       startAuditOutbox();
+      if (signedIn && !hasLocalData()) restored = waitForFirstSync();
     })
       .then(whenLoginSyncSettled)
       .then(() => purgeExpiredDeletions(isPersonalVaultId))
@@ -247,16 +261,23 @@ export default function SplashScreen({ onReady }: Props) {
     markCliReady();
     void applyCliPending();
     await useAppLockStore.getState().hydrate();
+    await serverMode.catch(() => {});
+    await restored;
     setExiting(true);
     await delay(400);
     onReady();
+  };
+
+  const waitForFirstSync = () => {
+    setSteps((prev) => [...prev, { id: "restore", label: t("layout.splash.steps.restore"), status: "running" }]);
+    return whenLoginSyncSettledWithin(FIRST_SYNC_WAIT_MS).then(() => setStep("restore", "done"));
   };
 
   const handleAuthReady = async () => {
     await setAppLock(null);
     setPhase("finishing");
     keepSwitcherFresh();
-    await finishLoading();
+    await finishLoading(true);
   };
 
   if (phase === "auth-first-launch") return <AuthPage isLocked={false} enrollTarget={enrollTarget} onReady={handleAuthReady} />;

@@ -181,7 +181,8 @@
       "steps": {
         "init": "A inicializar aplicativo",
         "vault": "A verificar cofre",
-        "connections": "A carregar conexões"
+        "connections": "A carregar conexões",
+        "restore": "A restaurar os seus dados"
       },
       "vaultLocked": "Cofre trancado",
       "firstLaunch": "Primeira inicialização",
