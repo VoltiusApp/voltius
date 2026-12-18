@@ -96,11 +96,10 @@ cfb8 = "0.9"
 cbc = { version = "0.2", features = ["block-padding"] }
 des = "0.9"
 blowfish = { version = "0.10", features = ["bcrypt"] }
-# `ring` to match russh's existing TLS backend (avoid pulling in aws-lc-rs too).
-suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
+suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-aws-lc-rs"] }
 # suppaftp reports MDTM as a jiff civil time.
 jiff = { version = "1", default-features = false, features = ["std"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12", "logging"] }
 rustls-native-certs = "0.8"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -177,11 +176,9 @@ libz-sys = { version = "1", features = ["static"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
-# reqwest's default rustls path uses aws-lc-rs + rustls-platform-verifier, which hangs
-# the TLS handshake on Android (aws-lc-rs / uninitialised platform trust store). We hand
-# reqwest a preconfigured ring + bundled-webpki-roots ClientConfig instead (see commands/http.rs).
-# `ring` is already in the tree (russh); rustls is pinned to reqwest's 0.23 line.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# reqwest's rustls-platform-verifier trust store is uninitialised on Android and hangs the
+# handshake, so reqwest gets a preconfigured ClientConfig with bundled webpki roots (commands/http.rs).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 webpki-roots = "1"
 
 [dev-dependencies]
