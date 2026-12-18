@@ -51,7 +51,7 @@ pub(crate) async fn connect(
     transport: Transport,
     gate: Gate,
 ) -> Result<(Mysql, Canceller), DbError> {
-    tls::install_ring_provider();
+    tls::install_default_provider();
     let direct = matches!(transport, Transport::Tcp);
     let (host, port) = match transport {
         Transport::Tcp => (opts.host.clone(), opts.port),

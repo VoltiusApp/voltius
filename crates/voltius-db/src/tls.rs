@@ -1,25 +1,22 @@
 use crate::{DbError, TlsMode, TlsOptions};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{ring, verify_tls12_signature, verify_tls13_signature, CryptoProvider};
+use rustls::crypto::{aws_lc_rs, verify_tls12_signature, verify_tls13_signature, CryptoProvider};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use std::sync::Arc;
 
 // mysql_async builds its own ClientConfig from the process-wide default provider.
-pub(crate) fn install_ring_provider() {
-    let _ = ring_provider().install_default();
+pub(crate) fn install_default_provider() {
+    let _ = crypto_provider().install_default();
 }
 
-// Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
-// Move to the rustls-ring crate once rustls 0.24 is released.
-#[allow(deprecated)]
-fn ring_provider() -> CryptoProvider {
-    ring::default_provider()
+fn crypto_provider() -> CryptoProvider {
+    aws_lc_rs::default_provider()
 }
 
 pub(crate) fn client_config(opts: &TlsOptions) -> Result<ClientConfig, DbError> {
-    let provider = Arc::new(ring_provider());
+    let provider = Arc::new(crypto_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(DbError::tls)?;
@@ -138,7 +135,7 @@ mod tests {
 
     async fn handshake(pki: &Pki, opts: &TlsOptions) -> bool {
         let key = PrivatePkcs8KeyDer::from(pki.key.clone()).into();
-        let server = ServerConfig::builder_with_provider(Arc::new(ring_provider()))
+        let server = ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()
             .with_no_client_auth()

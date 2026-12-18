@@ -9,7 +9,7 @@ use tokio_rustls::rustls::client::danger::{
     HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
 };
 use tokio_rustls::rustls::client::WebPkiServerVerifier;
-use tokio_rustls::rustls::crypto::{ring, CryptoProvider};
+use tokio_rustls::rustls::crypto::{aws_lc_rs, CryptoProvider};
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{
     ClientConfig, ConfigBuilder, DigitallySignedStruct, Error as TlsError, RootCertStore,
@@ -19,21 +19,18 @@ use tokio_rustls::TlsConnector;
 
 pub const TLS_PIN_PREFIX: &str = "tls-sha256:";
 
-pub fn install_ring_provider() {
-    let _ = ring_provider().install_default();
+pub fn install_default_provider() {
+    let _ = crypto_provider().install_default();
 }
 
-// Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
-// Move to the rustls-ring crate once rustls 0.24 is released.
-#[allow(deprecated)]
-fn ring_provider() -> CryptoProvider {
-    ring::default_provider()
+// aws-lc-rs for X25519MLKEM768; ring has no post-quantum key exchange.
+fn crypto_provider() -> CryptoProvider {
+    aws_lc_rs::default_provider()
 }
 /// Known-hosts entry for a host whose certificate a CA vouched for; never a pin.
 pub const TLS_WEBPKI_MARKER: &str = "tls-webpki";
 
-/// rustls config trusting the OS root store, using the `ring` provider (matches
-/// the rest of the tree). Self-signed/invalid certs are rejected. On Android the
+/// rustls config trusting the OS root store. Self-signed/invalid certs are rejected. On Android the
 /// bundled webpki roots are added too, as reqwest does there (see commands/http.rs).
 /// Built once: reading the OS store is slow.
 pub fn client_config() -> Result<Arc<ClientConfig>, String> {
@@ -88,7 +85,7 @@ fn setup_failed(e: impl std::fmt::Display) -> String {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring_provider())
+    Arc::new(crypto_provider())
 }
 
 /// WebPKI first; a certificate it refuses passes only if its fingerprint is pinned.
