@@ -186,6 +186,13 @@ export interface RdpSettings {
   view_only?: boolean;
 }
 
+export interface RdpGateway {
+  /** host[:port], 443 when no port is given. */
+  host: string;
+  /** Signs in to the gateway instead of the host's own credentials. */
+  identity_id?: string;
+}
+
 export interface DatabaseContainer {
   name: string;
   runtime: ContainerEngine;
@@ -234,6 +241,7 @@ export interface Connection {
   database?: DatabaseSettings;
   vnc?: VncSettings;
   rdp?: RdpSettings;
+  rdp_gateway?: RdpGateway;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -290,6 +298,7 @@ export interface ConnectionFormData {
   database?: DatabaseSettings;
   vnc?: VncSettings;
   rdp?: RdpSettings;
+  rdp_gateway?: RdpGateway;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;

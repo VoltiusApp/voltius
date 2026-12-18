@@ -111,8 +111,7 @@
         "include": "Include konnte nicht gelesen werden",
         "includeOutside": "Include außerhalb von ~/.ssh: nicht gelesen",
         "key": "IdentityFile-Pfad enthält Tokens, die nicht aufgelöst werden können",
-        "proxyCommand": "ProxyCommand wird noch nicht unterstützt",
-        "gateway": "RD-Gateway wird nicht unterstützt: der Host wurde ohne es importiert"
+        "proxyCommand": "ProxyCommand wird noch nicht unterstützt"
       }
     },
     "fileInput": {
@@ -211,7 +210,7 @@
       },
       "rdpfile": {
         "sub": "Remotedesktop .rdp",
-        "hint": "Öffne eine .rdp-Datei, die mit Remotedesktopverbindung gespeichert wurde. Das gespeicherte Passwort ist an das Windows-Konto gebunden, das sie geschrieben hat, und wird nicht importiert; ein RD-Gateway ebenfalls nicht.",
+        "hint": "Öffne eine .rdp-Datei, die mit Remotedesktopverbindung gespeichert wurde. Das gespeicherte Passwort ist an das Windows-Konto gebunden, das sie geschrieben hat, und wird nicht importiert.",
         "placeholder": "Lege hier eine .rdp-Datei ab oder füge ihren Inhalt ein…"
       }
     },

@@ -111,8 +111,7 @@
         "include": "Include を読み取れませんでした",
         "includeOutside": "~/.ssh の外の Include: 読み取りませんでした",
         "key": "IdentityFile のパスに解決できないトークンが含まれています",
-        "proxyCommand": "ProxyCommand にはまだ対応していません",
-        "gateway": "RD Gateway には対応していません: ホストは RD Gateway なしでインポートされました"
+        "proxyCommand": "ProxyCommand にはまだ対応していません"
       }
     },
     "fileInput": {
@@ -211,7 +210,7 @@
       },
       "rdpfile": {
         "sub": "リモートデスクトップ .rdp",
-        "hint": "リモートデスクトップ接続で保存された .rdp ファイルを開きます。保存されたパスワードは、書き出した Windows アカウントに紐づいているためインポートされません。RD Gateway もインポートされません。",
+        "hint": "リモートデスクトップ接続で保存された .rdp ファイルを開きます。保存されたパスワードは、書き出した Windows アカウントに紐づいているためインポートされません。",
         "placeholder": ".rdp ファイルをここにドロップするか、内容を貼り付け…"
       }
     },

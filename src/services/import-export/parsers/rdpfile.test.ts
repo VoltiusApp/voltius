@@ -17,7 +17,6 @@ describe(".rdp file import", () => {
     expect(bundle.connections).toEqual([
       { name: "Build server", host: "win.example.com", port: 3390, username: "alex", tags: [], connection_type: "rdp", rdp: { domain: "CORP" } },
     ]);
-    expect(bundle.notices).toEqual([]);
   });
 
   it("falls back to the host name, server port and the domain setting", () => {
@@ -33,12 +32,12 @@ describe(".rdp file import", () => {
     ]);
   });
 
-  it("imports the host and reports an RD Gateway it cannot use", () => {
-    const bundle = bundleFromRdpFile(rdp("full address:s:win.example.com", "gatewayhostname:s:gw.example.com", "gatewayusagemethod:i:1"));
-    expect(bundle.connections).toHaveLength(1);
-    expect(bundle.notices).toEqual([{ kind: "gateway", text: "gw.example.com" }]);
+  it("imports the RD Gateway the file uses, and none it turns off", () => {
+    const bundle = bundleFromRdpFile(rdp("full address:s:win.example.com", "gatewayhostname:s:gw.example.com:8443", "gatewayusagemethod:i:1"));
+    expect(bundle.connections[0].rdp_gateway).toEqual({ host: "gw.example.com:8443" });
+    expect(bundle.notices).toBeUndefined();
     const unused = bundleFromRdpFile(rdp("full address:s:win.example.com", "gatewayhostname:s:gw.example.com", "gatewayusagemethod:i:0"));
-    expect(unused.notices ?? []).toEqual([]);
+    expect(unused.connections[0].rdp_gateway).toBeUndefined();
   });
 
   it("routes pasted text with the file name to the RDP importer", async () => {

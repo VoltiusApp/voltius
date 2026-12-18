@@ -16,6 +16,8 @@ pub enum DesktopError {
     TimedOut,
     #[error("Cancelled")]
     Cancelled,
+    #[error("{0}")]
+    Gateway(#[from] crate::rdp::GatewayError),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

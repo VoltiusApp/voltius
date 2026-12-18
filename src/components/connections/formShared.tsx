@@ -198,6 +198,17 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
   );
 }
 
+/** Rows that don't apply right now: shown greyed, with one line saying why. */
+export function GreyedGroup({ reason, children }: { reason?: string; children: ReactNode }) {
+  if (!reason) return <>{children}</>;
+  return (
+    <div>
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0 opacity-50">{children}</fieldset>
+      <FormHint>{reason}</FormHint>
+    </div>
+  );
+}
+
 /** The pre/post command state both forms keep and submit. A vault change drops snippets left outside it. */
 export function useHostCommandFields(initial: Connection | undefined, formVaultId: string): HostCommandFieldsState {
   const vaultId = resolveVaultIdForSave(formVaultId);

@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "Estes arquivos não estão mais disponíveis para envio.",
     "desktop-zip-failed": "Não foi possível compactar a pasta: {{error}}",
     "desktop-not-fetched": "Esta pasta não está mais disponível para compartilhar. Busque-a novamente.",
+    "desktop-gateway-sign-in-refused": "O Gateway RD recusou o login. Verifique o nome de usuário e a senha que ele recebe nas configurações de Gateway RD do host.",
+    "desktop-gateway-not-allowed": "O Gateway RD não permite que esta conta acesse {{host}}.",
+    "desktop-gateway-unreached": "O Gateway RD não conseguiu alcançar {{host}}. Verifique o nome do computador como o gateway o vê.",
+    "desktop-gateway-failed": "A conexão com o Gateway RD falhou: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} fechou a conexão. Se for um Gateway RD, informe-o no campo Gateway RD do host e use como host o computador por trás dele.",
     "pair": {
       "ended": {
         "accountDevice": "O outro dispositivo está conectado a uma conta Voltius. Entre aqui com a mesma conta.",

@@ -125,11 +125,9 @@ export function buildTeamVaultTransferPlan(input: BuildTransferPlanInput): TeamV
   for (const conn of connections.values()) {
     addPermission(destinationPermissions, "EDIT_CONNECTIONS");
     if (input.operation === "move") addPermission(sourcePermissions, "EDIT_CONNECTIONS");
-    const primaryIdentity = conn.identity_id ? input.identities.find((i) => i.id === conn.identity_id) : undefined;
-    addIdentityDependencies(primaryIdentity, identities, keys, input.keys);
-    for (const jumpHost of conn.jump_hosts ?? []) {
-      const jumpIdentity = jumpHost.identity_id ? input.identities.find((i) => i.id === jumpHost.identity_id) : undefined;
-      addIdentityDependencies(jumpIdentity, identities, keys, input.keys);
+    const identityIds = [conn.identity_id, conn.rdp_gateway?.identity_id, ...(conn.jump_hosts ?? []).map((jh) => jh.identity_id)];
+    for (const id of identityIds) {
+      addIdentityDependencies(id ? input.identities.find((i) => i.id === id) : undefined, identities, keys, input.keys);
     }
   }
 

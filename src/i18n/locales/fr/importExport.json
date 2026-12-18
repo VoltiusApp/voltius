@@ -124,8 +124,7 @@
         "include": "Include illisible",
         "includeOutside": "Include hors de ~/.ssh : non lu",
         "key": "Le chemin IdentityFile contient des jetons impossibles à résoudre",
-        "proxyCommand": "ProxyCommand n'est pas encore pris en charge",
-        "gateway": "Passerelle RD Gateway non prise en charge : l'hôte a été importé sans elle"
+        "proxyCommand": "ProxyCommand n'est pas encore pris en charge"
       }
     },
     "fileInput": {
@@ -232,7 +231,7 @@
       },
       "rdpfile": {
         "sub": "Bureau à distance .rdp",
-        "hint": "Ouvrez un fichier .rdp enregistré par Connexion Bureau à distance. Le mot de passe enregistré est lié au compte Windows qui l'a écrit et n'est pas importé ; une passerelle RD Gateway non plus.",
+        "hint": "Ouvrez un fichier .rdp enregistré par Connexion Bureau à distance. Le mot de passe enregistré est lié au compte Windows qui l'a écrit et n'est pas importé.",
         "placeholder": "Déposez un fichier .rdp ici, ou collez son contenu…"
       }
     },

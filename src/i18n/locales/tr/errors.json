@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "Bu dosyalar artık gönderilemiyor.",
     "desktop-zip-failed": "Klasör ZIP olarak sıkıştırılamadı: {{error}}",
     "desktop-not-fetched": "Bu klasör artık paylaşılamıyor. Yeniden alın.",
+    "desktop-gateway-sign-in-refused": "RD Ağ Geçidi oturum açmayı reddetti. Sunucunun RD Ağ Geçidi ayarlarında verilen kullanıcı adını ve parolayı kontrol edin.",
+    "desktop-gateway-not-allowed": "RD Ağ Geçidi bu hesabın {{host}} adresine erişmesine izin vermiyor.",
+    "desktop-gateway-unreached": "RD Ağ Geçidi {{host}} adresine ulaşamadı. Bilgisayarın adını ağ geçidinin gördüğü şekliyle kontrol edin.",
+    "desktop-gateway-failed": "RD Ağ Geçidi bağlantısı başarısız oldu: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} bağlantıyı kapattı. Bu bir RD Ağ Geçidi ise, sunucunun RD Ağ Geçidi alanına girin ve arkasındaki bilgisayarı sunucu olarak kullanın.",
     "pair": {
       "ended": {
         "accountDevice": "Diğer cihaz bir Voltius hesabına giriş yapmış. Burada aynı hesapla giriş yapın.",

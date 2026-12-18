@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "Ces fichiers ne sont plus disponibles pour l'envoi.",
     "desktop-zip-failed": "Impossible de compresser le dossier : {{error}}",
     "desktop-not-fetched": "Ce dossier n'est plus disponible pour le partage. Récupérez-le à nouveau.",
+    "desktop-gateway-sign-in-refused": "La passerelle RD a refusé la connexion. Vérifiez le nom d'utilisateur et le mot de passe qu'elle reçoit dans les réglages Passerelle RD de l'hôte.",
+    "desktop-gateway-not-allowed": "La passerelle RD n'autorise pas ce compte à joindre {{host}}.",
+    "desktop-gateway-unreached": "La passerelle RD n'a pas pu joindre {{host}}. Vérifiez le nom de l'ordinateur tel que la passerelle le voit.",
+    "desktop-gateway-failed": "La connexion à la passerelle RD a échoué : {{reason}}",
+    "desktop-maybe-gateway": "{{address}} a fermé la connexion. S'il s'agit d'une passerelle RD, saisissez-la dans le champ Passerelle RD de l'hôte et indiquez comme hôte l'ordinateur derrière elle.",
     "pair": {
       "ended": {
         "accountDevice": "L'autre appareil est connecté à un compte Voltius. Connectez-vous plutôt ici avec le même compte.",

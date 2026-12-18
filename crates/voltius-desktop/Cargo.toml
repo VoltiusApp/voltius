@@ -18,8 +18,10 @@ ironrdp-displaycontrol = "0.10"
 ironrdp-dvc = "0.10"
 ironrdp-egfx = "0.5"
 ironrdp-graphics = "0.11"
+ironrdp-mstsgu = { version = "0.1", features = ["rustls"] }
 ironrdp-pdu = "0.11"
 ironrdp-session = "0.13"
+ironrdp-tls = "0.3"
 ironrdp-tokio = { version = "0.12", default-features = false }
 md-5 = "0.11"
 num-bigint = "0.4"

@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "These files are no longer available to send.",
     "desktop-zip-failed": "Could not zip the folder: {{error}}",
     "desktop-not-fetched": "This folder is no longer available to share. Fetch it again.",
+    "desktop-gateway-sign-in-refused": "The RD Gateway refused the sign-in. Check the username and password it gets in the host's RD Gateway settings.",
+    "desktop-gateway-not-allowed": "The RD Gateway does not let this account reach {{host}}.",
+    "desktop-gateway-unreached": "The RD Gateway could not reach {{host}}. Check the computer's name as the gateway sees it.",
+    "desktop-gateway-failed": "The RD Gateway connection failed: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} closed the connection. If it is an RD Gateway, enter it in the host's RD Gateway field and use the computer behind it as the host.",
     "pair": {
       "ended": {
         "accountDevice": "The other device is signed in to a Voltius account. Sign in here with the same account instead.",

@@ -76,7 +76,12 @@ export interface JumpHostExport {
 
 // Local ids are replaced by _eid cross-refs; everything else passes through.
 type ConnectionPassthrough = Omit<ConnectionFormData,
-  "identity_id" | "key_id" | "folder_id" | "vault_id" | "jump_hosts" | "pre_snippet_id" | "post_snippet_id">;
+  "identity_id" | "key_id" | "folder_id" | "vault_id" | "jump_hosts" | "pre_snippet_id" | "post_snippet_id" | "rdp_gateway">;
+
+export interface RdpGatewayExport {
+  host: string;
+  _identity_eid?: string; // → IdentityExport._eid in the same bundle
+}
 
 export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecrets {
   _eid?: string;        // → referenced by PortForwardingRuleExport._connection_eids
@@ -86,6 +91,7 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   _pre_snippet_eid?: string;  // → SnippetExport._eid in the same bundle
   _post_snippet_eid?: string;
   jump_hosts?: JumpHostExport[];
+  rdp_gateway?: RdpGatewayExport;
 }
 
 // Raw source-vault ids pre-v0.43.0 builds wrote on connections; never written today.
@@ -133,7 +139,7 @@ export interface PortForwardingRuleExport {
 }
 
 export interface ImportNotice {
-  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "gateway";
+  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand";
   text: string;
 }
 

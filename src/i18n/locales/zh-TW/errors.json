@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "這些檔案已無法傳送。",
     "desktop-zip-failed": "無法壓縮該資料夾：{{error}}",
     "desktop-not-fetched": "此資料夾已無法分享。請重新取得。",
+    "desktop-gateway-sign-in-refused": "RD 閘道拒絕了登入。請檢查主機的 RD 閘道設定中提供給它的使用者名稱和密碼。",
+    "desktop-gateway-not-allowed": "RD 閘道不允許此帳戶連線到 {{host}}。",
+    "desktop-gateway-unreached": "RD 閘道無法連線到 {{host}}。請檢查閘道所看到的電腦名稱。",
+    "desktop-gateway-failed": "連線到 RD 閘道失敗：{{reason}}",
+    "desktop-maybe-gateway": "{{address}} 關閉了連線。如果它是 RD 閘道，請在主機的「RD 閘道」欄位填入它，並將其後方的電腦作為主機。",
     "pair": {
       "ended": {
         "accountDevice": "另一臺裝置已登入 Voltius 帳號，請改在此處使用相同帳號登入。",
