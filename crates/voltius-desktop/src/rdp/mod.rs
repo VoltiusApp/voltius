@@ -1,5 +1,6 @@
 mod clipboard;
 mod files;
+mod gateway;
 mod graphics;
 mod input;
 mod kerberos;
@@ -13,6 +14,7 @@ use crate::{
 use clipboard::Clipboard;
 pub use files::{remove_unfinished, selected};
 use futures_util::future::BoxFuture;
+pub use gateway::{tunnel, Gateway};
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_connector::connection_activation::{

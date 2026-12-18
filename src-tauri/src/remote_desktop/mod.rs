@@ -15,7 +15,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
-use voltius_desktop::rdp::{Image, Kerberos, Login, Rdp, Route};
+use voltius_desktop::rdp::{Gateway, Image, Kerberos, Login, Rdp, Route};
 use voltius_desktop::vnc::{Auth, Vnc};
 use voltius_desktop::{
     AsyncStream, Command, ConnectInfo, DesktopError, FrameSink, Framebuffer, Input, Prompt,
@@ -489,6 +489,17 @@ async fn connect(
             (Session::Vnc(vnc, framebuffer), info)
         }
         DesktopProtocol::Rdp => {
+            let stream = match std::env::var("VOLTIUS_RDP_GATEWAY") {
+                Ok(endpoint) => {
+                    let gateway = Gateway {
+                        endpoint,
+                        username: user.clone(),
+                        password: password.clone().unwrap_or_default(),
+                    };
+                    voltius_desktop::rdp::tunnel(gateway, &host, port).await?
+                }
+                Err(_) => stream,
+            };
             let login = Login {
                 username,
                 password,
