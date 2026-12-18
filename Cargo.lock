@@ -2787,6 +2787,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6544c0fd153728df3d9b4e9ff0137db211bd2922dc42fa818b86b19960ef12f"
+dependencies = [
+ "cfg-if",
+ "getrandom 0.4.3",
+]
+
+[[package]]
 name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6473,6 +6483,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustls-graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79daba81c4eb8e5ff0cd7288a6b04ea571a5a8ecbc04e2f5d3361955b0293893"
+dependencies = [
+ "graviola",
+ "rustls 0.23.48",
+]
+
+[[package]]
 name = "rustls-native-certs"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8942,6 +8962,7 @@ dependencies = [
  "russh",
  "russh-sftp",
  "rustls 0.23.48",
+ "rustls-graviola",
  "rustls-native-certs 0.8.5",
  "rusty-leveldb",
  "ruzstd",

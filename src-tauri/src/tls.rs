@@ -20,7 +20,35 @@ use tokio_rustls::TlsConnector;
 pub const TLS_PIN_PREFIX: &str = "tls-sha256:";
 
 pub fn install_ring_provider() {
-    let _ = ring_provider().install_default();
+    let _ = chosen_provider().install_default();
+}
+
+fn chosen_provider() -> CryptoProvider {
+    match graviola_supported() {
+        true => rustls_graviola::default_provider(),
+        false => ring_provider(),
+    }
+}
+
+// graviola panics on CPUs without these features instead of falling back.
+fn graviola_supported() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::is_x86_feature_detected as has;
+        has!("aes")
+            && has!("pclmulqdq")
+            && has!("bmi1")
+            && has!("adx")
+            && has!("avx")
+            && has!("avx2")
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        use std::arch::is_aarch64_feature_detected as has;
+        has!("neon") && has!("aes") && has!("pmull") && has!("sha2")
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    false
 }
 
 // Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
@@ -88,7 +116,7 @@ fn setup_failed(e: impl std::fmt::Display) -> String {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring_provider())
+    Arc::new(chosen_provider())
 }
 
 /// WebPKI first; a certificate it refuses passes only if its fingerprint is pinned.
