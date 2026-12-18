@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "これらのファイルはもう送信できません。",
     "desktop-zip-failed": "フォルダーを ZIP にできませんでした: {{error}}",
     "desktop-not-fetched": "このフォルダーはもう共有できません。もう一度取得してください。",
+    "desktop-gateway-sign-in-refused": "RD ゲートウェイがサインインを拒否しました。ホストの RD ゲートウェイ設定で渡しているユーザー名とパスワードを確認してください。",
+    "desktop-gateway-not-allowed": "RD ゲートウェイはこのアカウントに {{host}} への接続を許可していません。",
+    "desktop-gateway-unreached": "RD ゲートウェイが {{host}} に到達できませんでした。ゲートウェイから見たコンピューター名を確認してください。",
+    "desktop-gateway-failed": "RD ゲートウェイへの接続に失敗しました: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} が接続を閉じました。RD ゲートウェイの場合は、ホストの「RD ゲートウェイ」欄に入力し、その背後のコンピューターをホストにしてください。",
     "pair": {
       "ended": {
         "accountDevice": "もう一方のデバイスは Voltius アカウントにサインインしています。こちらでも同じアカウントでサインインしてください。",

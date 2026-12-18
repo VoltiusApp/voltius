@@ -136,6 +136,7 @@ export async function buildBundle(
   const linkedIdentities = notSelected(stores.identities, selectedByKey["identities"] as Identity[], [
     ...connItems.map(c => c.identity_id),
     ...connItems.flatMap(c => (c.jump_hosts ?? []).map(jh => jh.identity_id)),
+    ...connItems.map(c => c.rdp_gateway?.identity_id),
   ]);
   if (includeRelatedCredentials) selectedByKey["identities"] = [...selectedByKey["identities"], ...linkedIdentities];
   const keyUsers: { key_id?: string }[] = [...(selectedByKey["identities"] as Identity[]), ...connItems];

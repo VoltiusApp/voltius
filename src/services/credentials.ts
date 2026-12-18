@@ -45,15 +45,24 @@ export function connectionJumpHost(conn: Connection, creds: ResolvedCredentials)
 
 export const findConnection = findAnyConnection;
 
+async function credentialsOfIdentity(id: string): Promise<ResolvedCredentials | undefined> {
+  const identity = await findIdentity(id);
+  return identity ? identityCredentials({ ...identity, id }, getSecret, keyCertificate) : undefined;
+}
+
+/** The RD Gateway's own sign-in, or undefined when it takes the host's credentials. */
+export async function resolveGatewayCredentials(conn: Connection): Promise<ResolvedCredentials | undefined> {
+  const id = conn.rdp_gateway?.identity_id;
+  return id ? credentialsOfIdentity(id) : undefined;
+}
+
 // Referenced connection not loaded (deleted or imported with no managed connection).
 async function snapshotJumpHost(jh: JumpHost): Promise<ResolvedJumpHost> {
   if (jh.host == null || jh.port == null) {
     return { host: jh.host ?? "", port: jh.port ?? 22, username: jh.username ?? "" };
   }
-  if (jh.identity_id) {
-    const identity = await findIdentity(jh.identity_id);
-    if (identity) return toJumpHost(jh.host, jh.port, await identityCredentials({ ...identity, id: jh.identity_id }, getSecret, keyCertificate));
-  }
+  const identity = jh.identity_id ? await credentialsOfIdentity(jh.identity_id) : undefined;
+  if (identity) return toJumpHost(jh.host, jh.port, identity);
   const pwd = (await getSecret(`password:${jh.connection_id}`)) ?? undefined;
   const pk = (await getSecret(`key:${jh.connection_id}`)) ?? undefined;
   return { host: jh.host, port: jh.port, username: jh.username ?? "", password: pwd, privateKey: pk };

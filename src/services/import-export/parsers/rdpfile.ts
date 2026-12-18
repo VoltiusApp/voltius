@@ -1,5 +1,5 @@
 import { importedBundle } from "../formats";
-import type { ExportBundle, ImportNotice } from "../formats";
+import type { ExportBundle } from "../formats";
 import { desktopConnection, splitHostPort } from "./common";
 
 export const isRdpFile = (text: string) => /^full address:s:/im.test(text);
@@ -19,13 +19,13 @@ export function bundleFromRdpFile(text: string, fileName?: string): ExportBundle
   const { host, port } = splitHostPort(s.get("full address") ?? "");
   if (!host) return importedBundle({});
   const gateway = ["0", "4"].includes(s.get("gatewayusagemethod") ?? "") ? undefined : s.get("gatewayhostname");
-  const notices: ImportNotice[] = gateway ? [{ kind: "gateway", text: gateway }] : [];
   const connection = desktopConnection("rdp", {
     name: fileName?.replace(/\.rdp$/i, "") || host,
     host,
     port: port ?? (Number(s.get("server port")) || undefined),
     username: s.get("username"),
     domain: s.get("domain"),
+    gateway,
   });
-  return importedBundle({ connections: [connection], notices });
+  return importedBundle({ connections: [connection] });
 }

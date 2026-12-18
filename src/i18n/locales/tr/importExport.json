@@ -111,8 +111,7 @@
         "include": "Include okunamadı",
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
-        "proxyCommand": "ProxyCommand henüz desteklenmiyor",
-        "gateway": "RD Gateway desteklenmiyor: ana bilgisayar onsuz içe aktarıldı"
+        "proxyCommand": "ProxyCommand henüz desteklenmiyor"
       }
     },
     "fileInput": {
@@ -225,7 +224,7 @@
       },
       "rdpfile": {
         "sub": "Uzak Masaüstü .rdp",
-        "hint": "Uzak Masaüstü Bağlantısı ile kaydedilmiş bir .rdp dosyası açın. Kayıtlı parola, onu yazan Windows hesabına bağlıdır ve içe aktarılmaz; RD Gateway de içe aktarılmaz.",
+        "hint": "Uzak Masaüstü Bağlantısı ile kaydedilmiş bir .rdp dosyası açın. Kayıtlı parola, onu yazan Windows hesabına bağlıdır ve içe aktarılmaz.",
         "placeholder": "Bir .rdp dosyasını buraya bırakın veya içeriğini yapıştırın…"
       }
     },

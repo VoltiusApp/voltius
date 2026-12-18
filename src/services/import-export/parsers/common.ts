@@ -42,6 +42,7 @@ interface DesktopSource {
   username?: string;
   domain?: string;
   password?: string;
+  gateway?: string;
 }
 
 function splitDomainUser(user: string): { username: string; domain?: string } {
@@ -60,6 +61,7 @@ export function desktopConnection(type: DesktopProtocol, s: DesktopSource): Conn
     tags: [],
     connection_type: type,
     ...(type === "rdp" && domain && { rdp: { domain } }),
+    ...(type === "rdp" && s.gateway && { rdp_gateway: { host: s.gateway } }),
     ...(s.password && { password: s.password }),
   };
 }

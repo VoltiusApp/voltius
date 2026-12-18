@@ -1,7 +1,7 @@
 use crate::error::{AppError, ErrorCode};
 use crate::host_authorities::{self, verify_host_certificate};
 use crate::knock::{self, KnockError, KnockSpec};
-use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
+use crate::known_hosts::{ConflictPrompt, FirstSight, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
 use crate::proxy::{self, ProxyError, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
@@ -266,7 +266,11 @@ impl client::Handler for SshClient {
                 self.port,
                 fp.to_string(),
                 self.conflict_prompt.as_ref(),
-                certificate_expected,
+                if certificate_expected {
+                    FirstSight::CaExpected
+                } else {
+                    FirstSight::Pin
+                },
             )
             .await
             .map_err(HopError::HostKey)?;

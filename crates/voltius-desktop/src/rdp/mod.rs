@@ -1,5 +1,6 @@
 mod clipboard;
 mod files;
+mod gateway;
 mod graphics;
 mod input;
 mod kerberos;
@@ -13,6 +14,7 @@ use crate::{
 use clipboard::Clipboard;
 pub use files::{remove_unfinished, selected};
 use futures_util::future::BoxFuture;
+pub use gateway::{tunnel, Gateway, GatewayError, TrustCertificate};
 use input::Inputs;
 use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_connector::connection_activation::{
@@ -171,7 +173,9 @@ impl Rdp {
         let begun = bounded(timeout, async {
             let begin: BoxFuture<'_, _> =
                 Box::pin(ironrdp_tokio::connect_begin(&mut framed, &mut connector));
-            begin.await.map_err(refused)
+            begin
+                .await
+                .map_err(|e| hung_up(&e).unwrap_or_else(|| refused(e)))
         })
         .await?;
         let nla = matches!(
@@ -684,6 +688,23 @@ fn refused(e: ConnectorError) -> DesktopError {
         }
         _ => protocol(e.report()),
     }
+}
+
+/// The server hung up before negotiating, as an RD Gateway does when sent plain RDP.
+fn hung_up(e: &ConnectorError) -> Option<DesktopError> {
+    use std::io::ErrorKind::{ConnectionAborted, ConnectionReset, UnexpectedEof};
+    let mut cause = std::error::Error::source(e);
+    while let Some(source) = cause {
+        if let Some(io) = source.downcast_ref::<std::io::Error>() {
+            let closed = matches!(
+                io.kind(),
+                ConnectionReset | ConnectionAborted | UnexpectedEof
+            );
+            return closed.then_some(DesktopError::Io(io.kind().into()));
+        }
+        cause = source.source();
+    }
+    None
 }
 
 fn session(e: SessionError) -> DesktopError {

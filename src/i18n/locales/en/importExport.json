@@ -111,8 +111,7 @@
         "include": "Include could not be read",
         "includeOutside": "Include outside ~/.ssh: not read",
         "key": "IdentityFile path uses tokens that cannot be resolved",
-        "proxyCommand": "ProxyCommand is not supported yet",
-        "gateway": "RD Gateway is not supported: the host was imported without it"
+        "proxyCommand": "ProxyCommand is not supported yet"
       }
     },
     "fileInput": {
@@ -211,7 +210,7 @@
       },
       "rdpfile": {
         "sub": "Remote Desktop .rdp",
-        "hint": "Open a .rdp file saved by Remote Desktop Connection. Its saved password is tied to the Windows account that wrote it and is not imported; an RD Gateway is not imported either.",
+        "hint": "Open a .rdp file saved by Remote Desktop Connection. Its saved password is tied to the Windows account that wrote it and is not imported.",
         "placeholder": "Drop a .rdp file here, or paste its contents…"
       }
     },

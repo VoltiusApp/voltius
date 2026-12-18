@@ -20,7 +20,7 @@ export const connectionsHandler: DataTypeHandler = {
     connections.forEach((c, i) => ctx.connectionEidMap.set(c.id, `c${i}`));
     bundle.connections = await Promise.all(connections.map(async (c, i): Promise<ConnectionExport> => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, identity_id, key_id, folder_id, vault_id, pre_snippet_id, post_snippet_id, created_at, last_used_at, updated_at, deleted_at, clocks, distro, jump_hosts, ...passthrough } = c;
+      const { id, identity_id, key_id, folder_id, vault_id, pre_snippet_id, post_snippet_id, created_at, last_used_at, updated_at, deleted_at, clocks, distro, jump_hosts, rdp_gateway, ...passthrough } = c;
       const secrets = await fetchConnectionSecrets(c.id, ctx.readSecret(c));
       return {
         ...passthrough,
@@ -31,6 +31,10 @@ export const connectionsHandler: DataTypeHandler = {
         _folder_eid: c.folder_id ? ctx.folderEidMap.get(c.folder_id) : undefined,
         _pre_snippet_eid: pre_snippet_id ? ctx.snippetEidMap.get(pre_snippet_id) : undefined,
         _post_snippet_eid: post_snippet_id ? ctx.snippetEidMap.get(post_snippet_id) : undefined,
+        rdp_gateway: rdp_gateway && {
+          host: rdp_gateway.host,
+          _identity_eid: rdp_gateway.identity_id ? ctx.identityEidMap.get(rdp_gateway.identity_id) : undefined,
+        },
         jump_hosts: jump_hosts?.map((jh): JumpHostExport => {
           // Jump hosts are live references; materialize the referenced
           // connection's address into the export so other formats / cross-vault
@@ -82,7 +86,7 @@ export const connectionsHandler: DataTypeHandler = {
         // key_id and the snippet ids only appear in bundles from older builds.
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid,
-          key_id, pre_snippet_id, post_snippet_id, tags, jump_hosts, ...rest } = conn as ConnectionExport & LegacyConnectionIds;
+          key_id, pre_snippet_id, post_snippet_id, tags, jump_hosts, rdp_gateway, ...rest } = conn as ConnectionExport & LegacyConnectionIds;
         const passthrough = omitSecrets(rest);
         const resolvedJumpHosts: JumpHost[] | undefined = jump_hosts?.map(jh => ({
           id: crypto.randomUUID(),
@@ -102,6 +106,7 @@ export const connectionsHandler: DataTypeHandler = {
           post_snippet_id: link(ctx.snippetEidMap, _post_snippet_eid, "snippet", post_snippet_id),
           vault_id: ctx.vault_id,
           jump_hosts: resolvedJumpHosts?.length ? resolvedJumpHosts : undefined,
+          rdp_gateway: rdp_gateway && { host: rdp_gateway.host, identity_id: link(ctx.identityEidMap, rdp_gateway._identity_eid, "identity") },
         });
         if (conn._eid) ctx.connectionEidMap.set(conn._eid, saved.id);
         await storeConnectionSecrets(conn, saved.id, (key, value) =>

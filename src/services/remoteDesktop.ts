@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@/lib/invoke";
 import { prepareSshDial } from "@/services/sftpTarget";
+import { resolveGatewayCredentials, type ResolvedCredentials } from "@/services/credentials";
 import { withConnectPrompts } from "@/services/authPrompt";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
 import { appToast } from "@/services/appToast";
@@ -561,12 +562,21 @@ export function desktopClose(sessionId: string, reconnecting = false): Promise<v
   return invoke("desktop_close", { sessionId, reconnecting });
 }
 
+function desktopGateway(conn: Connection, own: ResolvedCredentials | undefined) {
+  const endpoint = conn.rdp_gateway?.host.trim();
+  if (!endpoint || desktopProtocol(conn) !== "rdp") return undefined;
+  return { endpoint, username: own?.username || undefined, password: own?.password || undefined };
+}
+
 /** `interactive`: the caller shows `sessionId`'s connection overlay (steps, sign-in questions, certificate prompts). */
 export async function openDesktop(
   conn: Connection,
   { sessionId = crypto.randomUUID(), interactive = false }: { sessionId?: string; interactive?: boolean } = {},
 ): Promise<string> {
-  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
+  const [[creds, jumpHosts, { proxy, knock }], gatewayCreds] = await Promise.all([
+    prepareSshDial(conn, `ssh-step-${sessionId}`),
+    resolveGatewayCredentials(conn),
+  ]);
   drop(sessionId);
   const desk = new DesktopSession(sessionId, desktopProtocol(conn) ?? "vnc");
   const settings = desktopSettings(conn);
@@ -586,6 +596,7 @@ export async function openDesktop(
         password: creds.password || undefined,
         domain: settings?.domain || undefined,
         kdc: settings?.kdc || undefined,
+        gateway: desktopGateway(conn, gatewayCreds),
       },
       jumpHosts: jumpHosts.length ? jumpHosts : null,
       proxy: proxy ?? null,

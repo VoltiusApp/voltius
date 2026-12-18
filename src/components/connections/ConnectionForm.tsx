@@ -107,6 +107,7 @@ import { reasonTitle } from "@/components/shared/greyed";
 import {
   AdvancedDisclosure,
   DrillInRow,
+  GreyedGroup,
   OverrideRow,
   SettingRow,
   HostCommandFields,
@@ -159,6 +160,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [viewOnly, setViewOnly] = useState(!!(initial && desktopSettings(initial)?.view_only));
   const [domain, setDomain] = useState(initial?.rdp?.domain ?? "");
   const [kdc, setKdc] = useState(initial?.rdp?.kdc ?? "");
+  const [gateway, setGateway] = useState(initial?.rdp_gateway?.host ?? "");
+  const [gatewayOwnSignIn, setGatewayOwnSignIn] = useState(!!initial?.rdp_gateway?.identity_id);
+  const [gatewayIdentityId, setGatewayIdentityId] = useState<string | null>(initial?.rdp_gateway?.identity_id ?? null);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
   const [showClientCert, setShowClientCert] = useState(false);
@@ -169,6 +173,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isDb = protocol === "database";
   const isVnc = protocol === "vnc";
   const desktop = desktopProtocol({ connection_type: protocol });
+  const viaGateway = desktop === "rdp" && !!gateway.trim();
   const isSqlite = isDb && db.engine === "sqlite";
   // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
   // its own state, so editing the path never flips the form to TCP.
@@ -376,7 +381,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       };
     }
     if (desktop) {
-      const settings = desktop === "rdp" ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly } } : { vnc: { view_only: viewOnly } };
+      const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: (gatewayOwnSignIn && gatewayIdentityId) || undefined } : undefined;
+      const settings = desktop === "rdp"
+        ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
+        : { vnc: { view_only: viewOnly } };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
@@ -466,7 +474,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayOwnSignIn, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -887,10 +895,34 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 <SettingRow icon="lucide:eye" label={t("connections.form.desktopViewOnly")} hint={t("connections.form.desktopViewOnlyHint")}>
                   <Toggle checked={viewOnly} onChange={(v) => { markDirty(); setViewOnly(v); }} />
                 </SettingRow>
-                {chainingRow}
-                {knockRow}
+                {desktop === "rdp" && (
+                  <>
+                    <OptionalField
+                      label={t("connections.form.rdpGateway")}
+                      hint={t("connections.form.rdpGatewayHint")}
+                      value={gateway}
+                      placeholder="gateway.corp.example.com"
+                      onChange={(v) => { markDirty(); setGateway(v); }}
+                    />
+                    <SettingRow icon="lucide:user-round-cog" label={t("connections.form.rdpGatewayOwnSignIn")} hint={t("connections.form.rdpGatewayOwnSignInHint")}>
+                      <Toggle checked={gatewayOwnSignIn} disabled={!viaGateway} onChange={(v) => { markDirty(); setGatewayOwnSignIn(v); }} />
+                    </SettingRow>
+                    {viaGateway && gatewayOwnSignIn && (
+                      <IdentitySelector
+                        value={gatewayIdentityId}
+                        identities={relevantIdentities}
+                        onChange={(id) => { markDirty(); setGatewayIdentityId(id); }}
+                        onGoToKeychain={() => setActiveNav("keychain")}
+                      />
+                    )}
+                  </>
+                )}
+                <GreyedGroup reason={viaGateway ? t("connections.form.rdpGatewayRouteOff") : undefined}>
+                  {chainingRow}
+                  {knockRow}
+                  {proxyFields}
+                </GreyedGroup>
                 {wakeOnLanRow}
-                {proxyFields}
               </>
             )}
             {isDb && !isSqlite && (

@@ -1,4 +1,5 @@
 mod files;
+mod gateway;
 #[cfg(test)]
 mod live;
 mod pinned;
@@ -24,13 +25,13 @@ use voltius_desktop::{
 
 use crate::commands::sftp::TransferProgress;
 use crate::connect_cancel::ConnectCancels;
-use crate::error::AppError;
+use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
 use crate::proxy::ProxySpec;
 use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
-use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
+use crate::ssh::client::{emit_step, hop_detail, HopRoute, JumpHostConnect, Progress, SshStep};
 use crate::ssh::target::{self, Hops, Target, TargetAt};
 pub use files::*;
 use files::{Cache, Fetches};
@@ -76,6 +77,8 @@ pub struct DesktopOpenOptions {
     pub domain: Option<String>,
     #[serde(default)]
     pub kdc: Option<String>,
+    #[serde(default)]
+    pub gateway: Option<gateway::GatewayOptions>,
 }
 
 #[derive(Debug, Serialize)]
@@ -344,6 +347,7 @@ impl Refusal {
 
 struct Via<'a> {
     redial: &'a target::Redial,
+    gateway: Option<&'a gateway::Dial<'a>>,
     server: &'static str,
     host: &'a str,
     port: u16,
@@ -352,6 +356,9 @@ struct Via<'a> {
 
 impl Via<'_> {
     async fn redial(&self) -> Result<Box<dyn AsyncStream>, AppError> {
+        if let Some(gateway) = self.gateway {
+            return gateway.open(self.host, self.port).await;
+        }
         let (stream, _) = self
             .redial
             .dial(self.server, self.host, self.port, self.user)
@@ -359,6 +366,15 @@ impl Via<'_> {
             .ok_or_else(|| unreached(self.server))?;
         Ok(Box::new(stream))
     }
+}
+
+fn maybe_gateway(host: &str, port: u16) -> AppError {
+    let address = format!("{host}:{port}");
+    let message = format!(
+        "{address} closed the connection. If it is an RD Gateway, enter it in the host's \
+         Gateway field and use the computer behind it as the host."
+    );
+    AppError::coded(ErrorCode::DesktopMaybeGateway, message).with_param("address", address)
 }
 
 fn unreached(server: &str) -> AppError {
@@ -440,27 +456,10 @@ async fn connect(
         password,
         domain,
         kdc,
+        gateway,
     } = options;
     let server = protocol.server();
     let user = username.clone().unwrap_or_default();
-    let to = Target {
-        label: server,
-        host: &host,
-        port,
-        user: &user,
-        at: TargetAt::Address,
-    };
-    let (stream, redial, hops) =
-        target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
-    let stream: Box<dyn AsyncStream> = Box::new(stream.ok_or_else(|| unreached(server))?);
-    let via = Via {
-        redial: &redial,
-        server,
-        host: &host,
-        port,
-        user: &user,
-    };
-    step(SshStep::Authenticating, format!("{host}:{port}"));
     let refusal = Refusal::default();
     let prompt = AskPassword {
         ask,
@@ -475,6 +474,58 @@ async fn connect(
         prompt: conflicts,
         refusal: &refusal,
     };
+    let mut password = password;
+    let gateway = match gateway.filter(|_| protocol == DesktopProtocol::Rdp) {
+        Some(options) => {
+            let own = options.username.as_deref().is_some_and(|u| !u.is_empty());
+            let mut creds = gateway::credentials(
+                options,
+                username.as_deref(),
+                password.as_deref(),
+                domain.as_deref(),
+            );
+            if creds.password.is_empty() {
+                creds.password = prompt.password().await.map_err(|e| refusal.or(e))?;
+                if !own {
+                    password = Some(creds.password.clone());
+                }
+            }
+            Some(gateway::Dial::new(creds, &known_hosts, tls.prompt.as_ref()))
+        }
+        None => None,
+    };
+    let (stream, redial, hops) = match &gateway {
+        Some(dial) => {
+            let stream = dial.open(&host, port).await?;
+            step(
+                SshStep::TcpConnected,
+                hop_detail(&host, port, "", Some(dial.endpoint())),
+            );
+            (stream, target::Redial::Direct, Vec::new())
+        }
+        None => {
+            let to = Target {
+                label: server,
+                host: &host,
+                port,
+                user: &user,
+                at: TargetAt::Address,
+            };
+            let (stream, redial, hops) =
+                target::open(&jumps, route, &known_hosts, &progress, to, false).await?;
+            let stream: Box<dyn AsyncStream> = Box::new(stream.ok_or_else(|| unreached(server))?);
+            (stream, redial, hops)
+        }
+    };
+    let via = Via {
+        redial: &redial,
+        gateway: gateway.as_ref(),
+        server,
+        host: &host,
+        port,
+        user: &user,
+    };
+    step(SshStep::Authenticating, format!("{host}:{port}"));
     let (session, info) = match protocol {
         DesktopProtocol::Vnc => {
             let auth = Auth {
@@ -500,7 +551,12 @@ async fn connect(
             let (rdp, image, info) =
                 Rdp::connect(stream, &host, login, RDP_SIZE, HANDSHAKE_TIMEOUT)
                     .await
-                    .map_err(|e| refusal.or(e))?;
+                    .map_err(|e| match e {
+                        DesktopError::Io(_) if gateway.is_none() && port == 443 => {
+                            maybe_gateway(&host, port)
+                        }
+                        e => refusal.or(e),
+                    })?;
             (Session::Rdp(Box::new(rdp), image), info)
         }
     };

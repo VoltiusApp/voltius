@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "这些文件已无法发送。",
     "desktop-zip-failed": "无法压缩该文件夹：{{error}}",
     "desktop-not-fetched": "此文件夹已无法分享。请重新获取。",
+    "desktop-gateway-sign-in-refused": "RD 网关拒绝了登录。请检查主机的 RD 网关设置中提供给它的用户名和密码。",
+    "desktop-gateway-not-allowed": "RD 网关不允许此账户访问 {{host}}。",
+    "desktop-gateway-unreached": "RD 网关无法访问 {{host}}。请检查网关所见的计算机名称。",
+    "desktop-gateway-failed": "连接 RD 网关失败：{{reason}}",
+    "desktop-maybe-gateway": "{{address}} 关闭了连接。如果它是 RD 网关，请在主机的“RD 网关”字段中填写它，并将其后面的计算机作为主机。",
     "pair": {
       "ended": {
         "accountDevice": "另一台设备已登录 Voltius 账号。请改在这里用同一账号登录。",

@@ -112,6 +112,15 @@ pub struct RdpSettings {
     pub view_only: bool,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RdpGateway {
+    /// host[:port], 443 when no port is given.
+    pub host: String,
+    /// Signs in to the gateway instead of the host's own credentials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DatabaseSettings {
     pub engine: voltius_db::Engine,
@@ -387,6 +396,8 @@ pub struct Connection {
     pub vnc: Option<VncSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rdp: Option<RdpSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp_gateway: Option<RdpGateway>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
@@ -498,6 +509,8 @@ pub struct ConnectionFormData {
     pub vnc: Option<VncSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rdp: Option<RdpSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp_gateway: Option<RdpGateway>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -1454,6 +1467,7 @@ mod tests {
             database: None,
             vnc: None,
             rdp: None,
+            rdp_gateway: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,

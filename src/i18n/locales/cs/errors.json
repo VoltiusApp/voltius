@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "Tyto soubory už nejsou k dispozici k odeslání.",
     "desktop-zip-failed": "Složku nelze zkomprimovat: {{error}}",
     "desktop-not-fetched": "Tato složka už není k dispozici ke sdílení. Načtěte ji znovu.",
+    "desktop-gateway-sign-in-refused": "Brána RD odmítla přihlášení. Zkontrolujte uživatelské jméno a heslo, které dostává v nastavení brány RD u hostitele.",
+    "desktop-gateway-not-allowed": "Brána RD tomuto účtu nepovoluje přístup k {{host}}.",
+    "desktop-gateway-unreached": "Brána RD se nemohla spojit s {{host}}. Zkontrolujte název počítače, jak ho vidí brána.",
+    "desktop-gateway-failed": "Připojení k bráně RD selhalo: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} ukončil spojení. Pokud jde o bránu RD, zadejte ji do pole Brána RD u hostitele a jako hostitele použijte počítač za ní.",
     "pair": {
       "ended": {
         "accountDevice": "Druhé zařízení je přihlášené k účtu Voltius. Přihlaste se tady raději stejným účtem.",

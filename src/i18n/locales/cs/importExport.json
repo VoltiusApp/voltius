@@ -137,8 +137,7 @@
         "include": "Include nelze načíst",
         "includeOutside": "Include mimo ~/.ssh: nenačteno",
         "key": "Cesta IdentityFile používá tokeny, které nelze vyhodnotit",
-        "proxyCommand": "ProxyCommand zatím není podporován",
-        "gateway": "RD Gateway není podporována: hostitel byl importován bez ní"
+        "proxyCommand": "ProxyCommand zatím není podporován"
       }
     },
     "fileInput": {
@@ -267,7 +266,7 @@
       },
       "rdpfile": {
         "sub": "Vzdálená plocha .rdp",
-        "hint": "Otevřete soubor .rdp uložený Připojením ke vzdálené ploše. Uložené heslo je vázané na účet Windows, který ho zapsal, a neimportuje se; RD Gateway se také neimportuje.",
+        "hint": "Otevřete soubor .rdp uložený Připojením ke vzdálené ploše. Uložené heslo je vázané na účet Windows, který ho zapsal, a neimportuje se.",
         "placeholder": "Sem přetáhněte soubor .rdp, nebo vložte jeho obsah…"
       }
     },

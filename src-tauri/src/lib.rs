@@ -160,6 +160,12 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     linux_gfx::apply_startup_workarounds();
 
+    // The RD Gateway's TLS reads OpenSSL-style roots, which Android keeps here.
+    #[cfg(target_os = "android")]
+    if std::env::var_os("SSL_CERT_DIR").is_none() {
+        std::env::set_var("SSL_CERT_DIR", "/system/etc/security/cacerts");
+    }
+
     // Tauri's default async runtime uses tokio's default worker-thread stack,
     // which on Windows is too small for process_kill's call chain (sysinfo
     // refresh / russh channel I/O) and overflows the stack

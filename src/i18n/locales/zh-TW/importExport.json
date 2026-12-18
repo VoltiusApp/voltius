@@ -98,8 +98,7 @@
         "include": "無法讀取 Include 檔案",
         "includeOutside": "位於 ~/.ssh 之外的 Include 檔案：未讀取",
         "key": "IdentityFile 路徑包含無法解析的權杖",
-        "proxyCommand": "目前尚未支援 ProxyCommand",
-        "gateway": "不支援 RD Gateway：已匯入該主機但不含閘道設定"
+        "proxyCommand": "目前尚未支援 ProxyCommand"
       }
     },
     "fileInput": {
@@ -190,7 +189,7 @@
       },
       "rdpfile": {
         "sub": "遠端桌面 .rdp",
-        "hint": "開啟由「遠端桌面連線」儲存的 .rdp 檔案。檔案內儲存的密碼與原建立者 Windows 帳號綁定，因此不會匯入；RD Gateway 亦不會匯入。",
+        "hint": "開啟由「遠端桌面連線」儲存的 .rdp 檔案。檔案內儲存的密碼與原建立者 Windows 帳號綁定，因此不會匯入。",
         "placeholder": "將 .rdp 檔案拖放至此，或貼上其內容……"
       }
     },

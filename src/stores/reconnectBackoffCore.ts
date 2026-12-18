@@ -50,6 +50,9 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "proxy-command-quit-early",
   "proxy-command-with-jump-hosts",
   "desktop-sign-in-refused",
+  "desktop-gateway-sign-in-refused",
+  "desktop-gateway-not-allowed",
+  "desktop-maybe-gateway",
 ]);
 
 /**

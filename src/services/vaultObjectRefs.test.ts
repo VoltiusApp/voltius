@@ -98,6 +98,12 @@ describe("planReferenceCascade", () => {
     expect(plan).toEqual([expect.objectContaining({ kind: "identity", id: "i" })]);
   });
 
+  it("carries the identity an RD Gateway signs in with", () => {
+    const c = cat({ connections: [conn("a", { rdp_gateway: { host: "gw", identity_id: "gwi" } })], identities: [identity("gwi")] });
+    const plan = planReferenceCascade(c, [{ kind: "connection", id: "a" }], "team", "copy");
+    expect(plan).toEqual([expect.objectContaining({ kind: "identity", id: "gwi" })]);
+  });
+
   it("terminates on a reference cycle", () => {
     const c = cat({
       connections: [conn("a", { jump_hosts: [jump("b")] }), conn("b", { jump_hosts: [jump("c")] }), conn("c", { jump_hosts: [jump("b")] })],
@@ -112,10 +118,11 @@ describe("relinkedFields", () => {
     const remap = new Map([
       ["key:k", "k2"], ["identity:i", "i2"], ["connection:b", "b2"], ["snippet:s", "s2"],
     ]);
-    const c = conn("a", { key_id: "k", identity_id: "i", jump_hosts: [jump("b")], pre_snippet_id: "s", post_snippet_id: "keep" });
+    const c = conn("a", { key_id: "k", identity_id: "i", jump_hosts: [jump("b")], pre_snippet_id: "s", post_snippet_id: "keep", rdp_gateway: { host: "gw", identity_id: "i" } });
     expect(relinkedFields("connection", c, remap)).toMatchObject({
       key_id: "k2", identity_id: "i2", pre_snippet_id: "s2", post_snippet_id: "keep",
       jump_hosts: [expect.objectContaining({ connection_id: "b2" })],
+      rdp_gateway: { host: "gw", identity_id: "i2" },
     });
   });
 

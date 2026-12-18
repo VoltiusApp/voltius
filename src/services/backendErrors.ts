@@ -115,6 +115,11 @@ export const BACKEND_ERROR_CODES = [
   "desktop-files-unavailable",
   "desktop-zip-failed",
   "desktop-not-fetched",
+  "desktop-gateway-sign-in-refused",
+  "desktop-gateway-not-allowed",
+  "desktop-gateway-unreached",
+  "desktop-gateway-failed",
+  "desktop-maybe-gateway",
 ] as const;
 
 export type BackendErrorCode = (typeof BACKEND_ERROR_CODES)[number];

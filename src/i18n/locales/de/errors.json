@@ -109,6 +109,11 @@
     "desktop-files-unavailable": "Diese Dateien sind zum Senden nicht mehr verfügbar.",
     "desktop-zip-failed": "Der Ordner konnte nicht gezippt werden: {{error}}",
     "desktop-not-fetched": "Dieser Ordner ist zum Teilen nicht mehr verfügbar. Rufen Sie ihn erneut ab.",
+    "desktop-gateway-sign-in-refused": "Das RD-Gateway hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort, die es in den RD-Gateway-Einstellungen des Hosts erhält.",
+    "desktop-gateway-not-allowed": "Das RD-Gateway erlaubt diesem Konto nicht, {{host}} zu erreichen.",
+    "desktop-gateway-unreached": "Das RD-Gateway konnte {{host}} nicht erreichen. Prüfe den Computernamen, wie das Gateway ihn sieht.",
+    "desktop-gateway-failed": "Die Verbindung zum RD-Gateway ist fehlgeschlagen: {{reason}}",
+    "desktop-maybe-gateway": "{{address}} hat die Verbindung geschlossen. Falls es ein RD-Gateway ist, trage es im Feld RD-Gateway des Hosts ein und nutze den Computer dahinter als Host.",
     "pair": {
       "ended": {
         "accountDevice": "Das andere Gerät ist mit einem Voltius-Konto angemeldet. Melde dich stattdessen hier mit demselben Konto an.",

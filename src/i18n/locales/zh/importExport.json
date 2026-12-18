@@ -106,8 +106,7 @@
         "include": "无法读取 Include",
         "includeOutside": "~/.ssh 之外的 Include：未读取",
         "key": "IdentityFile 路径包含无法解析的占位符",
-        "proxyCommand": "暂不支持 ProxyCommand",
-        "gateway": "不支持 RD 网关：主机已在没有网关的情况下导入"
+        "proxyCommand": "暂不支持 ProxyCommand"
       }
     },
     "fileInput": {
@@ -206,7 +205,7 @@
       },
       "rdpfile": {
         "sub": "远程桌面 .rdp",
-        "hint": "打开由“远程桌面连接”保存的 .rdp 文件。其中保存的密码绑定到写入它的 Windows 账户，不会被导入；RD 网关也不会导入。",
+        "hint": "打开由“远程桌面连接”保存的 .rdp 文件。其中保存的密码绑定到写入它的 Windows 账户，不会被导入。",
         "placeholder": "将 .rdp 文件拖到此处，或粘贴其内容…"
       }
     },

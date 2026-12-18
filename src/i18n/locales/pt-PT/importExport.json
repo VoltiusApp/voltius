@@ -124,8 +124,7 @@
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda",
-        "gateway": "RD Gateway não suportado: o anfitrião foi importado sem ele"
+        "proxyCommand": "ProxyCommand não suportado ainda"
       }
     },
     "fileInput": {
@@ -246,7 +245,7 @@
       },
       "rdpfile": {
         "sub": "Ambiente de Trabalho Remoto .rdp",
-        "hint": "Abra um ficheiro .rdp guardado pela Ligação ao Ambiente de Trabalho Remoto. A palavra-passe guardada está ligada à conta do Windows que a gravou e não é importada; um RD Gateway também não é importado.",
+        "hint": "Abra um ficheiro .rdp guardado pela Ligação ao Ambiente de Trabalho Remoto. A palavra-passe guardada está ligada à conta do Windows que a gravou e não é importada.",
         "placeholder": "Solte um ficheiro .rdp aqui, ou cole seu conteúdo…"
       }
     },

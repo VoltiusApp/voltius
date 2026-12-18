@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/invoke", () => ({ invoke: vi.fn(async () => undefined), Channel: class { onmessage = () => {}; } }));
 vi.mock("@/services/sftpTarget", () => ({ prepareSshDial: vi.fn() }));
+vi.mock("@/services/credentials", () => ({ resolveGatewayCredentials: vi.fn(async () => undefined) }));
 vi.mock("@/services/authPrompt", () => ({ withConnectPrompts: vi.fn() }));
 vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(), writeClipboard: vi.fn() }));
 const h = vi.hoisted(() => ({ markError: vi.fn(), sessionClosed: vi.fn() }));
@@ -46,6 +47,7 @@ import { invoke } from "@/lib/invoke";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
 import { appToast } from "@/services/appToast";
 import { prepareSshDial } from "@/services/sftpTarget";
+import { resolveGatewayCredentials } from "@/services/credentials";
 import { withConnectPrompts } from "@/services/authPrompt";
 import type { Connection } from "@/types";
 import { onTransferProgress } from "@/services/sftp";
@@ -329,7 +331,24 @@ describe("DesktopSession remote resize and view-only", () => {
     expect(calls("desktop_open")[0][1]).toMatchObject({
       options: { protocol: "rdp", host: "win", port: 3389, username: "alice", password: "pw", domain: "CORP" },
     });
+    expect((calls("desktop_open")[0][1] as { options: { gateway?: unknown } }).options.gateway).toBeUndefined();
     await desktopClose(id);
+  });
+
+  it("sends the RD Gateway with its own sign-in, or none for the host's", async () => {
+    vi.mocked(prepareSshDial).mockResolvedValue([{ username: "alice", password: "pw" }, [], {}] as never);
+    vi.mocked(withConnectPrompts).mockImplementation(((...args: unknown[]) => (args[4] as () => unknown)()) as never);
+    vi.mocked(invoke).mockImplementation((async (command: string) => (command === "desktop_open" ? info : undefined)) as never);
+    const conn = { id: "c", host: "pc.corp", port: 3389, connection_type: "rdp", rdp_gateway: { host: " gw.corp ", identity_id: "i1" } } as unknown as Connection;
+    vi.mocked(resolveGatewayCredentials).mockResolvedValueOnce({ username: "CORP\\gw", password: "gwpw" });
+    await desktopClose(await openDesktop(conn, { sessionId: "g1" }));
+    vi.mocked(resolveGatewayCredentials).mockResolvedValueOnce(undefined);
+    await desktopClose(await openDesktop({ ...conn, rdp_gateway: { host: "gw.corp" } }, { sessionId: "g2" }));
+    const sent = calls("desktop_open").map(([, args]) => (args as { options: { gateway?: unknown } }).options.gateway);
+    expect(sent).toEqual([
+      { endpoint: "gw.corp", username: "CORP\\gw", password: "gwpw" },
+      { endpoint: "gw.corp", username: undefined, password: undefined },
+    ]);
   });
 });
 

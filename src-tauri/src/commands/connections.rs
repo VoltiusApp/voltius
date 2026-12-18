@@ -88,6 +88,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         database,
         vnc: data.vnc,
         rdp: data.rdp,
+        rdp_gateway: data.rdp_gateway,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
@@ -150,7 +151,7 @@ connection_clocks! {
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, auth_timeout_secs, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
-        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database, vnc, rdp,
+        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
         notes, sort_key,
     ],
     by_id: [jump_hosts, env_vars],
@@ -238,6 +239,7 @@ fn build_connection(
         database,
         vnc: data.vnc,
         rdp: data.rdp,
+        rdp_gateway: data.rdp_gateway,
         notes: data.notes,
         clocks,
         sort_key: None,
@@ -342,8 +344,8 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
-        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, RdpSettings,
-        VncSettings, WakeOnLan,
+        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, RdpGateway,
+        RdpSettings, VncSettings, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -412,6 +414,7 @@ mod tests {
             database: None,
             vnc: None,
             rdp: None,
+            rdp_gateway: None,
             notes: Some("orig note".into()),
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
@@ -521,6 +524,10 @@ mod tests {
                 domain: Some("CORP".into()),
                 kdc: Some("dc1.corp.example.com".into()),
                 view_only: true,
+            }),
+            rdp_gateway: Some(RdpGateway {
+                host: "gw.corp.example.com".into(),
+                identity_id: Some("i-gw".into()),
             }),
             notes: Some("new note".into()),
         }
@@ -781,7 +788,7 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (48 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// changes (49 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
     /// `shell_integration`, `keepalive_preset`, `auth_timeout_secs`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
@@ -828,6 +835,7 @@ mod tests {
             "port_knock",
             "proxy",
             "rdp",
+            "rdp_gateway",
             "serial_auto_reconnect",
             "serial_baud",
             "serial_data_bits",
@@ -849,7 +857,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 48);
+        assert_eq!(keys.len(), 49);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -870,6 +878,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 48);
+        assert_eq!(seeded.len(), 49);
     }
 }

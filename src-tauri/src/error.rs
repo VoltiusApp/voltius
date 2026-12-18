@@ -170,6 +170,13 @@ error_codes! {
     DesktopFilesUnavailable,
     DesktopZipFailed,
     DesktopNotFetched,
+    // RD Gateway. Params: `host` for DesktopGatewayNotAllowed and DesktopGatewayUnreached,
+    // `reason` for DesktopGatewayFailed, `address` for DesktopMaybeGateway.
+    DesktopGatewaySignInRefused,
+    DesktopGatewayNotAllowed,
+    DesktopGatewayUnreached,
+    DesktopGatewayFailed,
+    DesktopMaybeGateway,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -463,6 +470,26 @@ impl From<voltius_desktop::DesktopError> for AppError {
                 AppError::coded(ErrorCode::DesktopSignInRefused, e.to_string())
                     .with_param("reason", reason)
             }
+            voltius_desktop::DesktopError::Gateway(ref gateway) => {
+                use voltius_desktop::rdp::GatewayError as G;
+                let (code, param) = match gateway {
+                    G::SignInRefused => (ErrorCode::DesktopGatewaySignInRefused, None),
+                    G::NotAllowed(host) => {
+                        (ErrorCode::DesktopGatewayNotAllowed, Some(("host", host)))
+                    }
+                    G::Unreached(host) => {
+                        (ErrorCode::DesktopGatewayUnreached, Some(("host", host)))
+                    }
+                    G::Failed(reason) => {
+                        (ErrorCode::DesktopGatewayFailed, Some(("reason", reason)))
+                    }
+                };
+                let coded = AppError::coded(code, e.to_string());
+                match param {
+                    Some((key, value)) => coded.with_param(key, value),
+                    None => coded,
+                }
+            }
             _ => AppError::Msg(e.to_string()),
         }
     }
@@ -703,6 +730,18 @@ mod tests {
             assert_eq!(status(code).error_code(), want, "{code:?}");
         }
         assert_eq!(Sftp::Timeout.error_code(), Some(ErrorCode::TimedOut));
+    }
+
+    #[test]
+    fn a_gateway_failure_is_coded_by_what_went_wrong() {
+        use voltius_desktop::rdp::GatewayError;
+        let coded = |e: GatewayError| AppError::from(voltius_desktop::DesktopError::from(e)).code();
+        let refused = coded(GatewayError::SignInRefused);
+        assert_eq!(refused, Some(ErrorCode::DesktopGatewaySignInRefused));
+        let denied = coded(GatewayError::NotAllowed("pc".into()));
+        assert_eq!(denied, Some(ErrorCode::DesktopGatewayNotAllowed));
+        let failed = coded(GatewayError::Failed("tls".into()));
+        assert_eq!(failed, Some(ErrorCode::DesktopGatewayFailed));
     }
 
     #[test]

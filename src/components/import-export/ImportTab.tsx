@@ -76,7 +76,6 @@ const NOTICE_ICONS: Record<ImportNotice["kind"], string> = {
   includeOutside: "lucide:folder-x",
   key: "lucide:key-round",
   proxyCommand: "lucide:terminal-square",
-  gateway: "lucide:waypoints",
 };
 
 function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: ItemAction) => void }) {
