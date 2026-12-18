@@ -64,6 +64,7 @@ import { useBlockedTeamVault } from "@/hooks/useBlockedTeamVault";
 import { refitSession } from "@/hooks/useTerminal";
 import { installRipples } from "@/lib/ripple";
 import { useLauncherShortcuts } from "./useLauncherShortcuts";
+import { useSingleVaultSelection } from "./useSingleVaultSelection";
 import { useHardwareKeyboard, useIsAndroid } from "@/utils/platform";
 
 export default function MobileShell() {
@@ -76,6 +77,7 @@ export default function MobileShell() {
   useEffect(() => (document.documentElement.hasAttribute("data-android") ? installRipples() : undefined), []);
   usePfToastBridge(openPortForwardingPage);
   useLauncherShortcuts();
+  useSingleVaultSelection();
   const navTab = useMobileNavStore((s) => s.tab);
   const stack = useMobileNavStore((s) => s.stack);
   const sheet = useMobileNavStore((s) => s.sheet);
