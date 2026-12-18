@@ -52,7 +52,8 @@ pub(crate) async fn connect(
         }
     }
     let stream = dial(&opts.host, opts.port, transport).await?;
-    let client = Client::connect(config, stream.compat_write()).await?;
+    // tiberius 0.13's connect future overflows a 2 MiB stack in debug builds.
+    let client = Box::pin(Client::connect(config, stream.compat_write())).await?;
     Ok((Mssql { client }, Canceller::closing(gate)))
 }
 
