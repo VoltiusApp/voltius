@@ -181,7 +181,8 @@
       "steps": {
         "init": "正在初始化应用",
         "vault": "正在检查保险库",
-        "connections": "正在加载连接"
+        "connections": "正在加载连接",
+        "restore": "正在恢复您的数据"
       },
       "vaultLocked": "保险库已锁定",
       "firstLaunch": "首次启动",

@@ -181,7 +181,8 @@
       "steps": {
         "init": "App wird initialisiert",
         "vault": "Tresor wird geprüft",
-        "connections": "Verbindungen werden geladen"
+        "connections": "Verbindungen werden geladen",
+        "restore": "Daten werden wiederhergestellt"
       },
       "vaultLocked": "Tresor gesperrt",
       "firstLaunch": "Erster Start",

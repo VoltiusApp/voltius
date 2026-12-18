@@ -181,7 +181,8 @@
       "steps": {
         "init": "Initializing app",
         "vault": "Checking vault",
-        "connections": "Loading connections"
+        "connections": "Loading connections",
+        "restore": "Restoring your data"
       },
       "vaultLocked": "Vault locked",
       "firstLaunch": "First launch",

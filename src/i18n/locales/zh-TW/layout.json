@@ -181,7 +181,8 @@
       "steps": {
         "init": "正在初始化應用程式",
         "vault": "正在檢查保險庫",
-        "connections": "正在載入連線"
+        "connections": "正在載入連線",
+        "restore": "正在還原您的資料"
       },
       "vaultLocked": "保險庫已鎖定",
       "firstLaunch": "首次啟動",

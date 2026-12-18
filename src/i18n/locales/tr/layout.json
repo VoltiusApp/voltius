@@ -181,7 +181,8 @@
       "steps": {
         "init": "Uygulama başlatılıyor",
         "vault": "Kasa denetleniyor",
-        "connections": "Bağlantılar yükleniyor"
+        "connections": "Bağlantılar yükleniyor",
+        "restore": "Verileriniz geri yükleniyor"
       },
       "vaultLocked": "Kasa kilitli",
       "firstLaunch": "İlk başlatma",
