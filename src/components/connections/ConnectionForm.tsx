@@ -161,7 +161,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [domain, setDomain] = useState(initial?.rdp?.domain ?? "");
   const [kdc, setKdc] = useState(initial?.rdp?.kdc ?? "");
   const [gateway, setGateway] = useState(initial?.rdp_gateway?.host ?? "");
-  const [gatewayOwnSignIn, setGatewayOwnSignIn] = useState(!!initial?.rdp_gateway?.identity_id);
   const [gatewayIdentityId, setGatewayIdentityId] = useState<string | null>(initial?.rdp_gateway?.identity_id ?? null);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
@@ -381,7 +380,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       };
     }
     if (desktop) {
-      const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: (gatewayOwnSignIn && gatewayIdentityId) || undefined } : undefined;
+      const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: gatewayIdentityId ?? undefined } : undefined;
       const settings = desktop === "rdp"
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
         : { vnc: { view_only: viewOnly } };
@@ -474,7 +473,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayOwnSignIn, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -904,16 +903,17 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                       placeholder="gateway.corp.example.com"
                       onChange={(v) => { markDirty(); setGateway(v); }}
                     />
-                    <SettingRow icon="lucide:user-round-cog" label={t("connections.form.rdpGatewayOwnSignIn")} hint={t("connections.form.rdpGatewayOwnSignInHint")}>
-                      <Toggle checked={gatewayOwnSignIn} disabled={!viaGateway} onChange={(v) => { markDirty(); setGatewayOwnSignIn(v); }} />
-                    </SettingRow>
-                    {viaGateway && gatewayOwnSignIn && (
-                      <IdentitySelector
-                        value={gatewayIdentityId}
-                        identities={relevantIdentities}
-                        onChange={(id) => { markDirty(); setGatewayIdentityId(id); }}
-                        onGoToKeychain={() => setActiveNav("keychain")}
-                      />
+                    {viaGateway && (
+                      <div>
+                        <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.rdpGatewaySignIn")}</label>
+                        <IdentitySelector
+                          value={gatewayIdentityId}
+                          identities={relevantIdentities}
+                          none={{ label: t("connections.form.rdpGatewaySameAsHost"), icon: "lucide:monitor" }}
+                          onChange={(id) => { markDirty(); setGatewayIdentityId(id); }}
+                          onGoToKeychain={() => setActiveNav("keychain")}
+                        />
+                      </div>
                     )}
                   </>
                 )}
