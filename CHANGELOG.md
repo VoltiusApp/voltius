@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-18
+
+### Added
+
+- Connect to RDP hosts through a Remote Desktop Gateway. The gateway signs in with the host's credentials by default, or with a keychain identity; a gateway certificate your system doesn't trust shows its fingerprint and is remembered once you accept it; `.rdp` files import their gateway. An RDP host on port 443 that drops the connection now suggests setting the gateway (#1207, #1218).
+- TLS connections to Voltius servers and SQL databases now use post-quantum key exchange (X25519MLKEM768) (#1213).
+
+### Changed
+
+- On the first sign-in on a new device, the app waits for your data to sync (up to 15 s) instead of opening on empty lists (#1216).
+- SQL Server connections use tiberius 0.13, which drops the last copy of rustls 0.21 and its security advisories (#1065, #1217).
+
+### Fixed
+
+- On phones, team folders and hosts no longer show under "Personal" after the first sync; one vault is shown at a time (#1215).
+- Android autofill and some keyboards no longer raise an error on every key press right after signing in (#1214).
+
 ## [0.97.0] - 2026-12-17
 
 ### Added
