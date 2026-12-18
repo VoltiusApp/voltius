@@ -9,7 +9,7 @@ use tokio_rustls::rustls::client::danger::{
     HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
 };
 use tokio_rustls::rustls::client::WebPkiServerVerifier;
-use tokio_rustls::rustls::crypto::{ring, CryptoProvider};
+use tokio_rustls::rustls::crypto::{aws_lc_rs, CryptoProvider};
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{
     ClientConfig, ConfigBuilder, DigitallySignedStruct, Error as TlsError, RootCertStore,
@@ -25,9 +25,8 @@ pub fn install_ring_provider() {
 
 // Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
 // Move to the rustls-ring crate once rustls 0.24 is released.
-#[allow(deprecated)]
 fn ring_provider() -> CryptoProvider {
-    ring::default_provider()
+    aws_lc_rs::default_provider()
 }
 /// Known-hosts entry for a host whose certificate a CA vouched for; never a pin.
 pub const TLS_WEBPKI_MARKER: &str = "tls-webpki";
