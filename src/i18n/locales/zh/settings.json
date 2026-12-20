@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "关键词高亮",
-        "desc": "为命令输出中的“error”“warning”等词语着色。仅在启用 Shell 集成的会话中生效。",
+        "desc": "为命令输出中的“error”“warning”等词语着色。",
         "addRule": "添加规则",
         "deleteRule": "删除规则",
         "ruleEnabled": "启用规则",

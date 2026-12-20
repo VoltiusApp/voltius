@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Zvýrazňování klíčových slov",
-        "desc": "Obarví slova jako „error“ nebo „warning“ ve výstupu příkazů. Funguje v relacích s integrací shellu.",
+        "desc": "Obarví slova jako „error“ nebo „warning“ ve výstupu příkazů.",
         "addRule": "Přidat pravidlo",
         "deleteRule": "Smazat pravidlo",
         "ruleEnabled": "Povolit pravidlo",

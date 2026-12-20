@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Stichwort-Hervorhebung",
-        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben. Funktioniert in Sitzungen mit Shell-Integration.",
+        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben.",
         "addRule": "Regel hinzufügen",
         "deleteRule": "Regel löschen",
         "ruleEnabled": "Regel aktivieren",

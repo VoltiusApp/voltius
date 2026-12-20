@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Mise en évidence de mots-clés",
-        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes. Fonctionne dans les sessions avec l'intégration du shell.",
+        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes.",
         "addRule": "Ajouter une règle",
         "deleteRule": "Supprimer la règle",
         "ruleEnabled": "Activer la règle",

@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Destaque de palavras-chave",
-        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos. Funciona em sessões com integração de shell.",
+        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos.",
         "addRule": "Adicionar regra",
         "deleteRule": "Eliminar regra",
         "ruleEnabled": "Ativar regra",

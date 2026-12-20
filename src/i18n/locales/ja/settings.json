@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "キーワードのハイライト",
-        "desc": "コマンド出力内の「error」や「warning」などの単語に色を付けます。シェル統合のあるセッションで動作します。",
+        "desc": "コマンド出力内の「error」や「warning」などの単語に色を付けます。",
         "addRule": "ルールを追加",
         "deleteRule": "ルールを削除",
         "ruleEnabled": "ルールを有効にする",
