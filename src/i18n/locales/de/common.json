@@ -107,6 +107,7 @@
       "connectionNotFound": "Verbindung nicht gefunden",
       "noConnectionsSelected": "Keine Verbindungen ausgewählt",
       "serialPortConfigNotFound": "Konfiguration des seriellen Ports nicht gefunden",
+      "telnetDisabled": "Telnet-Hosts sind ausgeschaltet. Du kannst sie in den Einstellungen unter Hosts einschalten.",
       "connectionConfigNotFound": "Verbindungskonfiguration nicht gefunden",
       "failedToFetchAuditLogs": "Audit-Protokolle konnten nicht abgerufen werden: {{status}}",
       "failedToExportAuditLogs": "Audit-Protokolle konnten nicht exportiert werden: {{status}}",

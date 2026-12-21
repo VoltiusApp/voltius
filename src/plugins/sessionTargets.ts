@@ -5,6 +5,12 @@ import type { PluginAPI, PluginSession } from "@/plugins/api";
  *  physical device. */
 const SHELL_SESSION_TYPES = new Set(["ssh", "local"]);
 
+/** Serial and Telnet sessions carry bytes to a device: no shell answers there, so no
+ *  metrics, process list or captured command output. */
+export function isRawTerminalSession(session: Pick<PluginSession, "type">): boolean {
+  return session.type === "serial" || session.type === "telnet";
+}
+
 export function requireOpenSession(api: PluginAPI, sessionId: string): PluginSession {
   const session = api.sessions.list().find((s) => s.id === sessionId);
   if (!session) throw new Error(`no open session with id "${sessionId}"`);

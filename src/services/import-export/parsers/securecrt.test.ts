@@ -54,17 +54,21 @@ describe("SecureCRT import", () => {
     expect(detectFormat("name,host,username\nweb,web.example.com,root")).toBe("csv");
   });
 
-  it("imports SSH and serial sessions from an export, skipping templates and other protocols", () => {
+  it("imports SSH, serial and telnet sessions from an export, skipping templates and other protocols", () => {
     const { bundle } = parseSecureCrt(exportXml);
-    expect(bundle.connections.map((c) => c.name)).toEqual(["console", "api-ü", "inner", "web", "deep.example.com", "hand-02", "jump", "v6"]);
+    expect(bundle.connections.map((c) => c.name)).toEqual(["console", "router-telnet", "api-ü", "inner", "web", "deep.example.com", "hand-02", "jump", "v6"]);
     expect(byName(bundle, "console")).toEqual({
       name: "console", tags: [], connection_type: "serial", serial_port: "/dev/ttyUSB0", serial_baud: 57600,
       serial_data_bits: 7, serial_parity: "even", serial_stop_bits: 2, serial_flow_control: "rts-cts",
       _eid: "sc0", _folder_eid: "sf0",
     });
+    expect(byName(bundle, "router-telnet")).toEqual({
+      name: "router-telnet", host: "192.168.1.1", port: 23, username: "", auth_type: "password", tags: [],
+      connection_type: "telnet", _eid: "sc1", _folder_eid: "sf0",
+    });
     expect(byName(bundle, "api-ü")).toEqual({
       name: "api-ü", host: "api.example.com", port: 2222, username: "deploy", auth_type: "key", tags: [],
-      connection_type: "ssh", _key_eid: "sk0", notes: "primary api\nsecond line", _eid: "sc1", _folder_eid: "sf2",
+      connection_type: "ssh", _key_eid: "sk0", notes: "primary api\nsecond line", _eid: "sc2", _folder_eid: "sf2",
     });
     expect(byName(bundle, "v6")).toMatchObject({ host: "2001:db8::1", connection_type: "ssh", auth_type: "password" });
   });
@@ -127,7 +131,7 @@ describe("SecureCRT import", () => {
 
     it("can import the sessions without their passwords", () => {
       const bundle = locked.withoutSecrets?.();
-      expect(bundle?.connections).toHaveLength(8);
+      expect(bundle?.connections).toHaveLength(9);
       expect(bundle?.connections.some((c) => c.password)).toBe(false);
     });
   });

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ConnectionType, ContainerEngine, KubernetesPodRef, SerialConnectParams } from "@/types";
+import type { ConnectionType, ContainerEngine, KubernetesPodRef, SerialConnectParams, TerminalTransport } from "@/types";
 import type { AppTheme } from "@/themes/types";
 import type { Locale } from "@/stores/localeStore";
 import type { PluginAuditAction } from "@/services/auditContext";
@@ -641,7 +641,7 @@ export type UIStatusBarSlot = "terminal.statusBar.right" | "titlebar.right";
 
 export interface TerminalStatusBarContributionContext {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   connectionId: string;
   connectionName?: string;
   sessionStatus: "connecting" | "connected" | "disconnected" | "error";

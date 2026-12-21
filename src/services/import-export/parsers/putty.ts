@@ -4,6 +4,8 @@ import { decodeLegacyText } from "@/utils/decodeLegacyText";
 import { importedBundle } from "../formats";
 import type { ConnectionExport, ExportBundle, FolderExport, JumpHostExport, PortForwardingRuleExport } from "../formats";
 import type { ProxyMode } from "@/types";
+import { telnetConnection } from "./common";
+import { TELNET_DEFAULT_PORT } from "@/utils/connectionType";
 
 interface Session {
   name: string;
@@ -164,9 +166,13 @@ function toConnection(s: Session): ConnectionExport | undefined {
   const name = s.name || undefined;
   const protocol = v.get("Protocol") ?? "ssh";
   if (protocol === "serial") return { name, tags: [], connection_type: "serial", ...serialFields(v) };
-  if (protocol !== "ssh") return undefined;
+  if (protocol !== "ssh" && protocol !== "telnet") return undefined;
   const { host, user } = splitHostName(v.get("HostName") ?? "");
   if (!host) return undefined;
+  if (protocol === "telnet") {
+    const username = user ?? v.get("UserName") ?? "";
+    return { ...telnetConnection({ name, host, port: num(v.get("PortNumber"), TELNET_DEFAULT_PORT), username }), ...proxyFields(v) };
+  }
   const envVars = parseMap(v.get("Environment")).map(([key, value]) => ({ id: crypto.randomUUID(), key, value }));
   return {
     name,
@@ -242,7 +248,7 @@ export function bundleFromPutty(text: string): ExportBundle {
   const byName = new Map(imported.filter(({ c }) => c.connection_type === "ssh").map(({ s, c }) => [s.name, c]));
   const { folders, folderEidOf } = kittyFolders(imported.map(({ s }) => s));
   const connections = imported.map(({ s, c }) => {
-    const jump = c.connection_type === "ssh" ? jumpHost(s.values, byName) : undefined;
+    const jump = c.connection_type === "ssh" || c.connection_type === "telnet" ? jumpHost(s.values, byName) : undefined;
     const folderEid = folderEidOf(s);
     return {
       ...c,

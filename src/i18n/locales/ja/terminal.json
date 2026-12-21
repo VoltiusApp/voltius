@@ -390,10 +390,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "シリアル",
+        "telnet": "TELNET",
         "local": "ローカル"
       },
       "localSystemFallback": "ローカルシステム",
       "serialFallback": "シリアル",
+      "telnetUnencrypted": "暗号化なし",
+      "telnetPlaintext": "Telnet はパスワードも含めてすべてを平文で送信します。踏み台ホスト経由で接続すると、この通信を他のネットワークに流さずに済みます。",
       "pingUp": "稼働中 · {{ms}}ms",
       "pingDown": "停止中",
       "pingUnknown": "不明",

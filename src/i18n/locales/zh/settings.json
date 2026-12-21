@@ -1407,6 +1407,10 @@
         "title": "Shell 集成",
         "desc": "挂钩远程/本地 shell 以报告其工作目录（OSC 7），用于 cwd 感知的文件面板。如果主机的欢迎横幅或提示符看起来不正确，请在那里禁用。可以在连接设置的“高级”中按主机覆盖。"
       },
+      "telnet": {
+        "title": "Telnet 主机",
+        "desc": "为没有 SSH 的交换机、OLT 等设备添加并打开 Telnet 主机。Telnet 不加密：用户名、密码以及屏幕上的所有内容都会以明文在网络上传输。"
+      },
       "teamPresenceTitle": "团队在线状态",
       "teamPresence": {
         "title": "共享您正在使用的团队保险库主机",
@@ -1505,6 +1509,9 @@
       "sftpTar": { "label": "SFTP Tar 加速" },
       "sftpAutoRefresh": { "label": "SFTP 自动刷新" },
       "reachability": { "label": "可达性检查" },
+      "telnet": {
+        "label": "Telnet 主机"
+      },
       "teamPresence": { "label": "团队在线状态" },
       "shellIntegration": { "label": "Shell 集成" },
       "persistentSessions": { "label": "持久会话" },

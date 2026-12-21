@@ -29,6 +29,12 @@ export function quickConnectLabel(
         subtitle: t("omni.quickConnect.remoteDesktop", { protocol: intent.protocol.toUpperCase() }),
         icon: DESKTOP_ICON,
       };
+    case "telnet":
+      return {
+        title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
+        subtitle: t("omni.quickConnect.telnetConnection"),
+        icon: "lucide:cable",
+      };
     case "serial":
       return {
         title: t("omni.quickConnect.serialConnection"),

@@ -107,6 +107,7 @@
       "connectionNotFound": "Připojení nenalezeno",
       "noConnectionsSelected": "Nejsou vybrána žádná připojení",
       "serialPortConfigNotFound": "Konfigurace sériového portu nenalezena",
+      "telnetDisabled": "Hosty Telnet jsou vypnuté. Zapnete je v nastavení v části Hosty.",
       "connectionConfigNotFound": "Konfigurace připojení nenalezena",
       "failedToFetchAuditLogs": "Auditní logy se nepodařilo načíst: {{status}}",
       "failedToExportAuditLogs": "Auditní logy se nepodařilo exportovat: {{status}}",

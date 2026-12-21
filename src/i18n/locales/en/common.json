@@ -107,6 +107,7 @@
       "connectionNotFound": "Connection not found",
       "noConnectionsSelected": "No connections selected",
       "serialPortConfigNotFound": "Serial port configuration not found",
+      "telnetDisabled": "Telnet hosts are turned off. Turn them on in the settings under Hosts.",
       "connectionConfigNotFound": "Connection config not found",
       "failedToFetchAuditLogs": "Failed to fetch audit logs: {{status}}",
       "failedToExportAuditLogs": "Failed to export audit logs: {{status}}",

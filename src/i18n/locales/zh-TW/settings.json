@@ -1605,6 +1605,10 @@
         "title": "Shell 整合",
         "desc": "掛鉤遠端／本機 Shell 以回報目前工作目錄（OSC 7），讓檔案面板能即時追蹤路徑。若某部主機的歡迎訊息或提示字元顯示異常，請在該主機設定中停用。可在個別主機連線設定的「進階」中覆寫。"
       },
+      "telnet": {
+        "title": "Telnet 主機",
+        "desc": "為沒有 SSH 的交換器、OLT 等設備新增並開啟 Telnet 主機。Telnet 不會加密：使用者名稱、密碼以及畫面上的所有內容都會以明文在網路上傳送。"
+      },
       "teamPresenceTitle": "團隊使用狀態",
       "teamPresence": {
         "title": "分享您正在使用的團隊保險庫主機",
@@ -1736,6 +1740,9 @@
       },
       "reachability": {
         "label": "可連線性檢查"
+      },
+      "telnet": {
+        "label": "Telnet 主機"
       },
       "teamPresence": {
         "label": "團隊使用狀態"

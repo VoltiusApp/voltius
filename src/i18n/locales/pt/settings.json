@@ -1382,6 +1382,10 @@
         "title": "Integração com o shell",
         "desc": "Conecta o shell remoto/local para informar seu diretório de trabalho (OSC 7) para painéis de arquivos cientes do diretório atual. Se a mensagem de boas-vindas ou o prompt de um host parecerem errados, desative-a nele. Pode ser substituído por host, em Avançado nas configurações da conexão."
       },
+      "telnet": {
+        "title": "Hosts Telnet",
+        "desc": "Adicione e abra hosts Telnet, para switches, OLTs e outros equipamentos sem SSH. O Telnet não é criptografado: nomes de usuário, senhas e tudo o que aparece na tela trafegam pela rede em texto claro."
+      },
       "teamPresenceTitle": "Presença da equipe",
       "teamPresence": {
         "title": "Compartilhar quais hosts do cofre de equipe você está usando",
@@ -1515,6 +1519,9 @@
       },
       "reachability": {
         "label": "Verificação de acessibilidade"
+      },
+      "telnet": {
+        "label": "Hosts Telnet"
       },
       "teamPresence": {
         "label": "Presença da equipe"

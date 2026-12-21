@@ -390,10 +390,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERİ",
+        "telnet": "TELNET",
         "local": "YEREL"
       },
       "localSystemFallback": "Yerel sistem",
       "serialFallback": "seri",
+      "telnetUnencrypted": "Şifrelenmemiş",
+      "telnetPlaintext": "Telnet, parolalar dahil her şeyi açık metin olarak gönderir. Bu trafiği ağın geri kalanından uzak tutmak için bir atlama sunucusu üzerinden bağlanın.",
       "pingUp": "Erişilebilir · {{ms}} ms",
       "pingDown": "Erişilemiyor",
       "pingUnknown": "Bilinmiyor",

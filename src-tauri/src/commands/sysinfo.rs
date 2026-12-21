@@ -179,8 +179,8 @@ pub async fn get_connected_system_info(
     match session_type.as_str() {
         "ssh" => get_remote_system_info(session_manager, &session_id).await,
         "local" => Ok(get_system_info()),
-        "serial" => Ok(SystemInfo {
-            host_name: session_name.unwrap_or_else(|| "Serial".to_string()),
+        "serial" | "telnet" => Ok(SystemInfo {
+            host_name: session_name.unwrap_or_else(|| session_type.to_uppercase()),
             ..SystemInfo::default()
         }),
         other => Err(format!("Unsupported session type: {other}")),

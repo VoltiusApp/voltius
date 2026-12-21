@@ -45,10 +45,11 @@ import { createOutputDecoder, encodeTerminalInput, type OutputDecoder } from "@/
 import i18n from "@/i18n";
 import { pasteClipboardImage } from "@/services/terminalImagePaste";
 import { isPlainSsh, tmuxOnConnect } from "@/services/tmuxOnConnect";
+import type { TerminalTransport } from "@/types";
 
 interface UseTerminalOptions {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   onClosed?: (remoteExit: boolean) => void;
   /** If provided, input is only sent to the process when this returns true. */
   inputGate?: React.RefObject<() => boolean>;
@@ -59,7 +60,7 @@ interface UseTerminalOptions {
 /** The interactive terminal must never reject on a dropped keystroke; the
  *  shared helper rejects, so the swallow lives here at the call site — logged,
  *  not silent, since a rejected transport write is a real symptom. */
-function sendSessionInput(sessionId: string, sessionType: "ssh" | "local" | "serial", data: Uint8Array) {
+function sendSessionInput(sessionId: string, sessionType: TerminalTransport, data: Uint8Array) {
   void sendSessionInputRaw(sessionId, sessionType, data).catch((err) => {
     log.debug(`terminal input write failed for ${sessionType} session ${sessionId}`, err);
   });
@@ -68,7 +69,7 @@ function sendSessionInput(sessionId: string, sessionType: "ssh" | "local" | "ser
 /** Same contract as `sendSessionInput` for the resize path: a resize aimed at a
  *  session the backend hasn't registered yet (the terminal mounts while the
  *  transport is still connecting) must not surface as an unhandled rejection. */
-function sendResize(sessionId: string, sessionType: "ssh" | "local" | "serial", cols: number, rows: number) {
+function sendResize(sessionId: string, sessionType: TerminalTransport, cols: number, rows: number) {
   void sendSessionResize(sessionId, sessionType, cols, rows).catch((err) => {
     log.debug(`terminal resize failed for ${sessionType} session ${sessionId}`, err);
   });
@@ -187,7 +188,7 @@ type CacheEntry = CachedTerminal & {
   commands: CommandTracker;
   highlighter: KeywordHighlighter | null;
   echoProbe: EchoProbe;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   connectedRef: { current: boolean };
   /** The session's terminal encoding (undefined = UTF-8), for input and output alike. */
   encoding: string | undefined;
@@ -1036,7 +1037,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
       const routeInput = (data: string) => {
         if (broadcastActiveForSession(sessionId)) {
           for (const target of broadcastTargets(sessionId)) {
-            sendSessionInput(target.id, target.type === "serial" ? "serial" : target.type as "ssh" | "local", encodeTerminalInput(data, target.encoding));
+            sendSessionInput(target.id, target.type as TerminalTransport, encodeTerminalInput(data, target.encoding));
           }
           return;
         }
@@ -1197,19 +1198,20 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         });
       };
 
-      if (sessionType === "local") {
-        const localListeners = [
+      // A telnet session's output is gated like a local shell's, on the same kind of stream.
+      if (sessionType === "local" || sessionType === "telnet") {
+        const gatedListeners = [
           onLocalOutput(sessionId, writeOutput),
           onLocalClosed(sessionId, (cleanExit) => {
             term.write(closedBanner("terminal.xterm.sessionClosed"));
             entry.onClosedRef.current?.(cleanExit);
           }),
         ];
-        unlistenPromises.push(...localListeners);
-        // The backend holds the shell's banner and first prompt until this ack.
-        void Promise.all(localListeners)
+        unlistenPromises.push(...gatedListeners);
+        // The backend holds the shell's (or telnet server's) banner and first prompt until this ack.
+        void Promise.all(gatedListeners)
           .then(() => localReady(sessionId))
-          .catch((err) => log.debug(`local session ${sessionId} readiness ack failed`, err));
+          .catch((err) => log.debug(`${sessionType} session ${sessionId} readiness ack failed`, err));
       } else if (sessionType === "serial") {
         unlistenPromises.push(
           onSerialOutput(sessionId, writeOutput),
@@ -1305,7 +1307,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
   }, [sessionId]);
 
   useEffect(() => {
-    if (sessionType === "local" || sessionType === "serial") return;
+    if (sessionType !== "ssh") return;
     let last = JSON.stringify(currentTerminalColors());
     return useThemeStore.subscribe(() => {
       const colors = currentTerminalColors();

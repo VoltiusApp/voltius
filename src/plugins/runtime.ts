@@ -53,7 +53,7 @@ import * as keyService from "@/services/keys";
 import * as identityService from "@/services/identities";
 import { addKeyToHost } from "@/services/keyExport";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
-import type { Connection, ConnectionFormData, TerminalSession } from "@/types";
+import type { Connection, ConnectionFormData, TerminalSession, TerminalTransport } from "@/types";
 import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, deleteLocalSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
@@ -914,7 +914,7 @@ function hostTargetOf(sessionId: string): HostSessionTarget {
 async function writeSessionBytes(sessionId: string, text: string): Promise<void> {
   const session = sessionOrThrow(sessionId);
   if (!hasInputControl(sessionId)) throw new Error(`Session "${sessionId}" is controlled by another participant`);
-  await sendSessionInput(sessionId, session.type as "ssh" | "local" | "serial", encodeTerminalInput(text, session.encoding));
+  await sendSessionInput(sessionId, session.type as TerminalTransport, encodeTerminalInput(text, session.encoding));
 }
 
 function createPluginAPI(manifest: PluginManifest): PluginAPI {

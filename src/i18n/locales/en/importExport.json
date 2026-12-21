@@ -195,12 +195,12 @@
       },
       "putty": {
         "sub": ".reg or session",
-        "hint": "Reads saved sessions from the registry on Windows, or from ~/.putty/sessions on Linux and macOS. You can also drop a .reg export or paste session files. SSH and serial sessions, proxies and tunnels are imported; key files are not.",
+        "hint": "Reads saved sessions from the registry on Windows, or from ~/.putty/sessions on Linux and macOS. You can also drop a .reg export or paste session files. SSH, serial and Telnet sessions, proxies and tunnels are imported; key files are not.",
         "placeholder": "Drop a PuTTY .reg export here, or paste session files…"
       },
       "securecrt": {
         "sub": "Session .ini · XML export",
-        "hint": "Auto-extract reads SecureCRT's local configuration. You can also drop a session .ini from Config/Sessions, or the XML file from File → Export Settings. SSH and serial sessions are imported with their saved passwords; Telnet, RLogin, Raw and other protocols are skipped.",
+        "hint": "Auto-extract reads SecureCRT's local configuration. You can also drop a session .ini from Config/Sessions, or the XML file from File → Export Settings. SSH and serial sessions are imported with their saved passwords, Telnet sessions without them; RLogin, Raw and other protocols are skipped.",
         "placeholder": "Drop a SecureCRT session .ini or an Export Settings .xml here, or paste its contents…"
       },
       "remmina": {

@@ -107,6 +107,7 @@
       "connectionNotFound": "Bağlantı bulunamadı",
       "noConnectionsSelected": "Hiçbir bağlantı seçilmedi",
       "serialPortConfigNotFound": "Seri port yapılandırması bulunamadı",
+      "telnetDisabled": "Telnet sunucuları kapalı. Ayarlarda Sunucular bölümünden açabilirsiniz.",
       "connectionConfigNotFound": "Bağlantı yapılandırması bulunamadı",
       "failedToFetchAuditLogs": "Denetim günlükleri alınamadı: {{status}}",
       "failedToExportAuditLogs": "Denetim günlükleri dışa aktarılamadı: {{status}}",

@@ -22,6 +22,7 @@ import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
 import type { Snippet, SnippetFormData, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
+import { isRawTerminalProtocol } from "@/utils/connectionType";
 
 interface PendingInject {
   snippet: Snippet;
@@ -84,7 +85,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
       for (const connId of connectionIds) {
         const conn = connections.find((c) => c.id === connId);
-        if (!conn || conn.connection_type === "serial") continue;
+        if (!conn || isRawTerminalProtocol(conn)) continue;
         const live = liveSshSession(sessions, connId);
         if (live) {
           toInject.push(live);
@@ -116,7 +117,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
     if (snippet.steps.some((s) => s.kind !== "script")) {
       const targets: RunTarget[] = connectionIds.flatMap((connId) => {
         const conn = connections.find((c) => c.id === connId);
-        if (!conn || conn.connection_type === "serial") return [];
+        if (!conn || isRawTerminalProtocol(conn)) return [];
         const live = liveSshSession(sessions, connId);
         return [live
           ? { kind: "session" as const, sessionId: live.id, sessionType: "ssh" }

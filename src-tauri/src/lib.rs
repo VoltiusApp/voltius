@@ -57,6 +57,7 @@ mod storage;
 mod sysinfo_support;
 mod system_auth;
 mod system_bars;
+mod telnet;
 mod terminal_kbd;
 mod terminal_output;
 #[cfg(desktop)]
@@ -282,6 +283,7 @@ pub fn run() {
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();
                 tauri::async_runtime::spawn(app.state::<database::DbSessions>().close_all());
                 app.state::<remote_desktop::DesktopSessions>().close_all();
+                app.state::<telnet::TelnetSessions>().close_all();
                 tauri::async_runtime::spawn(async move {
                     commands::device_files::close_sessions(
                         &devices.state::<SftpManager>(),
@@ -377,6 +379,7 @@ pub fn run() {
         .manage(SecretsStore::new())
         .manage(SftpManager::new())
         .manage(SerialSessionManager::new())
+        .manage(telnet::TelnetSessions::default())
         .manage(commands::lan_sync::LanSyncState::default())
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
@@ -832,6 +835,10 @@ pub fn run() {
             serial::connect::serial_set_line,
             serial::connect::serial_send_break,
             serial::connect::serial_disconnect,
+            telnet::telnet_connect,
+            telnet::telnet_write,
+            telnet::telnet_resize,
+            telnet::telnet_disconnect,
             commands::mcp::mcp_bridge_reply,
             commands::mcp::mcp_consumer_ready,
             commands::mcp::mcp_set_enabled,

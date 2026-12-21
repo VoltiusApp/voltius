@@ -20,7 +20,7 @@ export interface SnapshotSerialConfig {
   flowControl?: string;
 }
 
-const SNAPSHOT_TYPES = ["ssh", "local", "serial", "web", "desktop"] as const;
+const SNAPSHOT_TYPES = ["ssh", "local", "serial", "telnet", "web", "desktop"] as const;
 const isSnapshotType = (type: unknown): type is SnapshotSession["type"] => (SNAPSHOT_TYPES as readonly unknown[]).includes(type);
 
 export interface SnapshotSession {
@@ -82,7 +82,7 @@ export interface SessionInput {
   locked?: boolean;
 }
 
-/** A session can be restored when it's a plain ssh/local/serial/web/desktop tab.
+/** A session can be restored when it's a plain ssh/local/serial/telnet/web/desktop tab.
  * Multiplayer views, docker/lxc exec tabs (their parent session id would be
  * stale), and ephemeral serial tabs that never got a config are skipped. */
 export function isSnapshotable(s: SessionInput): boolean {

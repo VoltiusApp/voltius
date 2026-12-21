@@ -4,6 +4,7 @@ import type { TerminalSession } from "@/types";
 const BADGE_KEY = {
   ssh: "panes.badge.ssh",
   serial: "panes.badge.serial",
+  telnet: "panes.badge.telnet",
   multiplayer: "panes.badge.multiplayer",
   local: "panes.badge.local",
   web: "panes.badge.web",

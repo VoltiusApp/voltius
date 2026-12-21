@@ -129,6 +129,7 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "sftp-tar": { titleKey: "settings.sftp.transfers.tarAcceleration.title", descKey: "settings.sftp.transfers.tarAcceleration.desc" },
   "sftp-autorefresh": { titleKey: "settings.sftp.filePanel.autoRefresh.title", descKey: "settings.sftp.filePanel.autoRefresh.desc" },
   "reachability": { titleKey: "settings.hosts.reachability.title", descKey: "settings.hosts.reachability.desc" },
+  "telnet": { titleKey: "settings.hosts.telnet.title", descKey: "settings.hosts.telnet.desc" },
   "team-presence": { titleKey: "settings.hosts.teamPresence.title", descKey: "settings.hosts.teamPresence.desc" },
   "shell-integration": { titleKey: "settings.hosts.shellIntegration.title", descKey: "settings.hosts.shellIntegration.desc" },
   "persistent-sessions": { titleKey: "settings.hosts.persistentSessions.title", descKey: "settings.hosts.persistentSessions.desc" },

@@ -399,10 +399,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIAL",
+        "telnet": "TELNET",
         "local": "LOCAL"
       },
       "localSystemFallback": "Sistema local",
       "serialFallback": "serial",
+      "telnetUnencrypted": "Não encriptado",
+      "telnetPlaintext": "O Telnet envia tudo em texto claro, incluindo palavras-passe. Ligue através de um jump host para manter esse tráfego fora do resto da rede.",
       "pingUp": "Ativo · {{ms}}ms",
       "pingDown": "Inativo",
       "pingUnknown": "Desconhecido",

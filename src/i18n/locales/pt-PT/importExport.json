@@ -230,12 +230,12 @@
       },
       "putty": {
         "sub": ".reg ou sessão",
-        "hint": "Lê sessões guardadas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar ficheiros de sessão. Sessões SSH e serial, proxies e túneis são importados; ficheiros de chave não são.",
+        "hint": "Lê sessões guardadas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar ficheiros de sessão. Sessões SSH, serial e Telnet, proxies e túneis são importados; ficheiros de chave não são.",
         "placeholder": "Solte uma exportação .reg do PuTTY aqui, ou cole ficheiros de sessão…"
       },
       "securecrt": {
         "sub": "Sessão .ini · exportação XML",
-        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um ficheiro .ini de sessão de Config/Sessions, ou o ficheiro XML de Ficheiro → Exportar Configurações. Sessões SSH e serial são importadas com suas palavras-passe guardadas; Telnet, RLogin, Raw e outros protocolos são ignorados.",
+        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um ficheiro .ini de sessão de Config/Sessions, ou o ficheiro XML de Ficheiro → Exportar Configurações. Sessões SSH e serial são importadas com suas palavras-passe guardadas, sessões Telnet sem elas; RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um ficheiro .ini de sessão do SecureCRT ou um ficheiro .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
       },
       "remmina": {

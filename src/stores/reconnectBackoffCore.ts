@@ -121,7 +121,7 @@ export interface StrandableSession {
 }
 
 /** Session types that dial over the network, so going offline pauses their retries. */
-export const NETWORK_SESSION_TYPES: ReadonlySet<string> = new Set(["ssh", "desktop"]);
+export const NETWORK_SESSION_TYPES: ReadonlySet<string> = new Set(["ssh", "desktop", "telnet"]);
 
 const RECONNECTING_SESSION_TYPES: ReadonlySet<string> = new Set([...NETWORK_SESSION_TYPES, "serial"]);
 

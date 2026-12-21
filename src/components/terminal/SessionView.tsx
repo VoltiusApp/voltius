@@ -10,15 +10,16 @@ import { TerminalSearch } from "@/components/terminal/TerminalSearch";
 import { MultiplayerBar } from "@/components/terminal/MultiplayerBar";
 import { TerminalStatusBar } from "@/components/terminal/TerminalStatusBar";
 import { useMultiplayerHostBroadcast } from "@/hooks/useMultiplayerHostBroadcast";
-import ConnectionOverlay, { getDatabaseSteps, getSshSteps, getSerialSteps } from "@/components/terminal/connection-overlay";
+import ConnectionOverlay, { getDatabaseSteps, getSshSteps, getSerialSteps, getTelnetSteps } from "@/components/terminal/connection-overlay";
+import { isTerminalTransport } from "@/utils/sessionType";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
 import { getConnectionIcon } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
-import type { ConnectRetryOverride, TerminalSession } from "@/types";
+import type { ConnectRetryOverride, TerminalSession, TerminalTransport } from "@/types";
 import { EphemeralSerialConfigOverlay } from "@/components/connections/EphemeralSerialConfigOverlay";
 import { knocksOnConnect } from "@/services/portKnock";
-import { databaseSubtitle } from "@/utils/connectionType";
+import { databaseSubtitle, hostAndPort } from "@/utils/connectionType";
 import { needsConnectionOverlay, sshOverlaySubtitle } from "./sessionOverlay";
 import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
 import { closeSessionTabs } from "@/services/closeSession";
@@ -52,18 +53,16 @@ export function HostAwareTerminalView({
 
   const [dimensions, setDimensions] = useState<{ cols: number; rows: number } | undefined>();
 
-  // Map serial to local for terminal rendering (both use raw byte I/O from xterm)
-  const terminalType = session.type === "serial" ? "serial" : (session.type as "ssh" | "local");
+  const terminalType = session.type as TerminalTransport;
 
-  const showStatusBar =
-    statusBar && (session.type === "ssh" || session.type === "local" || session.type === "serial");
+  const showStatusBar = statusBar && isTerminalTransport(session.type);
 
   return (
     <div className="absolute inset-0 flex flex-col">
       <div className="flex-1 relative overflow-hidden">
         <TerminalView
           sessionId={session.id}
-          sessionType={terminalType as "ssh" | "local" | "serial"}
+          sessionType={terminalType}
           active={active}
           visible={visible}
           onClosed={onClosed}
@@ -78,7 +77,7 @@ export function HostAwareTerminalView({
       {showStatusBar && !compact && (
         <TerminalStatusBar
           sessionId={session.id}
-          sessionType={session.type as "ssh" | "local" | "serial"}
+          sessionType={terminalType}
           connectionId={session.connectionId}
           connectionName={session.connectionName}
           serialConfig={session.serialConfig}
@@ -105,14 +104,15 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const serial = session.type === "serial";
   const database = session.type === "database";
   const desktop = session.type === "desktop";
+  const telnet = session.type === "telnet";
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
   const container = !!connection?.database?.container;
   const socket = !container && isUnixSocketPath(connection?.host ?? "");
   // A new array resets the step listener. Rebuild only when its labels or steps change.
   const steps = useMemo(
-    () => serial ? getSerialSteps() : desktop ? getDatabaseSteps(knocks) : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
-    [serial, database, desktop, sqlite, knocks, container, socket, t],
+    () => serial ? getSerialSteps() : telnet ? getTelnetSteps(knocks) : desktop ? getDatabaseSteps(knocks) : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
+    [serial, telnet, database, desktop, sqlite, knocks, container, socket, t],
   );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);
@@ -169,7 +169,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
 
   const displayIcon = connection ? connectionIconKey(connection) : null;
   const icon = displayIcon ? (getConnectionIcon(displayIcon) ?? "lucide:monitor") : "lucide:monitor";
-  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : desktop ? `${connection.host}:${connection.port}` : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
+  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : desktop || telnet ? hostAndPort(connection) : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
   return (
     <ConnectionOverlay
       sessionId={session.id}

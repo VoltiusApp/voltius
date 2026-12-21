@@ -25,7 +25,7 @@ export function isSerialConn(c: Connection): boolean {
 export function hostDisplayName(c: Connection): string {
   if (c.name?.trim()) return c.name.trim();
   if (isSerialConn(c)) return c.serial_port ?? i18n.t("home.serialFallback");
-  return `${c.username}@${c.host}`;
+  return c.username ? `${c.username}@${c.host}` : c.host;
 }
 
 export function hostAddress(c: Connection): string {

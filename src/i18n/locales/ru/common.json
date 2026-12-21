@@ -107,6 +107,7 @@
       "connectionNotFound": "Подключение не найдено",
       "noConnectionsSelected": "Не выбрано ни одного подключения",
       "serialPortConfigNotFound": "Конфигурация последовательного порта не найдена",
+      "telnetDisabled": "Хосты Telnet отключены. Включите их в настройках, в разделе «Хосты».",
       "connectionConfigNotFound": "Конфигурация подключения не найдена",
       "failedToFetchAuditLogs": "Не удалось получить журнал аудита: {{status}}",
       "failedToExportAuditLogs": "Не удалось экспортировать журнал аудита: {{status}}",

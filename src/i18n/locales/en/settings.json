@@ -1370,6 +1370,10 @@
         "title": "Shell integration",
         "desc": "Hooks the remote/local shell to report its working directory (OSC 7) for cwd-aware file panels. If a host's welcome banner or prompt looks wrong, disable it there. Can be overridden per host, under Advanced in the connection's settings."
       },
+      "telnet": {
+        "title": "Telnet hosts",
+        "desc": "Add and open Telnet hosts, for switches, OLTs and other equipment without SSH. Telnet is not encrypted: user names, passwords and everything on screen cross the network in plain text."
+      },
       "teamPresenceTitle": "Team presence",
       "teamPresence": {
         "title": "Share which team-vault hosts you're using",
@@ -1502,6 +1506,9 @@
       },
       "reachability": {
         "label": "Reachability check"
+      },
+      "telnet": {
+        "label": "Telnet hosts"
       },
       "teamPresence": {
         "label": "Team presence"
