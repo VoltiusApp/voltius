@@ -431,20 +431,21 @@ run("lists what the extractor could not read as not imported", () => {
   const bundle = bundleFromTermius(JSON.stringify({
     version: 2,
     records: [snippet(1, "uptime", "uptime")],
-    unreadable: { snippets: 3, hosts: 1 },
+    unreadable: { snippets: 3, hosts: 1, settings: 2, snippets_packages: 1 },
   }));
 
   assertDeepEqual(bundle.notices, [
-    { kind: "unreadable", text: "snippets (3)" },
-    { kind: "unreadable", text: "hosts (1)" },
+    { kind: "unreadable", text: "Snippets (3)" },
+    { kind: "unreadable", text: "Connections (3)" },
+    { kind: "unreadable", text: "Folders (1)" },
   ]);
   const others = bundleFromTermius(JSON.stringify({
     version: 2,
     records: [snippet(1, "uptime", "uptime")],
-    unreadable: { known_hosts: 12, ssh_identities: 2 },
+    unreadable: { known_hosts: 12, tags: 4, host_snippets: 1, ssh_identities: 2 },
   }));
   // Stores the import never reads stay quiet.
-  assertDeepEqual(others.notices, [{ kind: "unreadable", text: "ssh identities (2)" }]);
+  assertDeepEqual(others.notices, [{ kind: "unreadable", text: "Identities (2)" }]);
   assertEqual(bundleFromTermius(snapshot([snippet(1, "a", "a")])).notices, undefined);
 });
 

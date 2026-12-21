@@ -546,10 +546,32 @@ function buildSnippets(idx: Indexed, folderEidByPackageId: Map<number, string>):
   });
 }
 
+const CONNECTIONS_LABEL = "importExport.import.groupConnections";
+const FOLDERS_LABEL = "hosts.page.folders";
+const IDENTITIES_LABEL = "importExport.import.groupIdentities";
+
+// Stores missing here (tags, tag_hosts, host_snippets) are indexed but never imported.
+const UNREADABLE_LABEL: Partial<Record<ImportedStore, string>> = {
+  hosts: CONNECTIONS_LABEL,
+  ssh_configs: CONNECTIONS_LABEL,
+  settings: CONNECTIONS_LABEL,
+  host_chains: CONNECTIONS_LABEL,
+  groups: FOLDERS_LABEL,
+  snippets_packages: FOLDERS_LABEL,
+  ssh_identities: IDENTITIES_LABEL,
+  ssh_config_identities: IDENTITIES_LABEL,
+  keys: "importExport.import.groupKeys",
+  pf_rules: "importExport.import.groupPortForwarding",
+  snippets: "common.entity.snippets",
+};
+
 function unreadableNotices(snapshot: TermiusSnapshot): ImportNotice[] {
-  return Object.entries(snapshot.unreadable ?? {})
-    .filter(([store, count]) => count > 0 && isImportedStore(store))
-    .map(([store, count]) => ({ kind: "unreadable", text: `${store.replaceAll("_", " ")} (${count})` }));
+  const countByLabel = new Map<string, number>();
+  for (const [store, count] of Object.entries(snapshot.unreadable ?? {})) {
+    const label = isImportedStore(store) ? UNREADABLE_LABEL[store] : undefined;
+    if (label && count > 0) countByLabel.set(label, (countByLabel.get(label) ?? 0) + count);
+  }
+  return [...countByLabel].map(([label, count]) => ({ kind: "unreadable", text: `${i18n.t(label)} (${count})` }));
 }
 
 function buildPortForwardingRules(
