@@ -107,6 +107,7 @@
       "connectionNotFound": "Conexão não encontrada",
       "noConnectionsSelected": "Nenhuma conexão selecionada",
       "serialPortConfigNotFound": "Configuração de porta serial não encontrada",
+      "telnetDisabled": "Os hosts Telnet estão desativados. Ative-os nas configurações, em Hosts.",
       "connectionConfigNotFound": "Configuração de conexão não encontrada",
       "failedToFetchAuditLogs": "Falha ao buscar registros de auditoria: {{status}}",
       "failedToExportAuditLogs": "Falha ao exportar registros de auditoria: {{status}}",

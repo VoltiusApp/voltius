@@ -252,12 +252,12 @@
       },
       "putty": {
         "sub": ".reg nebo relace",
-        "hint": "Načte uložené relace z registru ve Windows, nebo z ~/.putty/sessions v Linuxu a macOS. Můžete také přetáhnout export .reg nebo vložit soubory relací. Importují se relace SSH a sériové, proxy a tunely; soubory klíčů ne.",
+        "hint": "Načte uložené relace z registru ve Windows, nebo z ~/.putty/sessions v Linuxu a macOS. Můžete také přetáhnout export .reg nebo vložit soubory relací. Importují se relace SSH, sériové a Telnet, proxy a tunely; soubory klíčů ne.",
         "placeholder": "Sem přetáhněte export .reg z PuTTY, nebo vložte soubory relací…"
       },
       "securecrt": {
         "sub": "Relace .ini · export XML",
-        "hint": "Automatické načtení čte místní konfiguraci SecureCRT. Můžete také přetáhnout soubor relace .ini z Config/Sessions, nebo soubor XML z File → Export Settings. Relace SSH a sériové se importují i s uloženými hesly; Telnet, RLogin, Raw a další protokoly se přeskočí.",
+        "hint": "Automatické načtení čte místní konfiguraci SecureCRT. Můžete také přetáhnout soubor relace .ini z Config/Sessions, nebo soubor XML z File → Export Settings. Importují se relace SSH, sériové a Telnet, relace SSH a Telnet i s uloženými hesly; RLogin, Raw a další protokoly se přeskočí.",
         "placeholder": "Sem přetáhněte soubor relace SecureCRT .ini nebo .xml z Export Settings, nebo vložte jeho obsah…"
       },
       "remmina": {

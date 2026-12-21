@@ -368,6 +368,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.telnet",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.team-presence",
     "type": "bool",
     "enforced": true,
@@ -737,6 +743,12 @@
   },
   {
     "id": "appSettings.toggles.reachability",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.telnet",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true

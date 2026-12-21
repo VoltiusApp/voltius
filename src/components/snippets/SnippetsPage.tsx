@@ -59,7 +59,7 @@ import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
-import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
+import type { Snippet, Folder, SnippetFormData, Connection, TerminalTransport } from "@/types";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
@@ -602,7 +602,7 @@ export function SnippetsPage() {
       const targets: RecentTarget[] = targetSessions.map((s) => ({
         connectionId: s.connectionId,
         connectionName: s.connectionName,
-        sessionType: s.type as "ssh" | "local" | "serial",
+        sessionType: s.type as TerminalTransport,
         localShell: s.localShell,
       }));
       recordExecution(snippet, execute, targets);

@@ -1625,6 +1625,10 @@
         "title": "Integrace shellu",
         "desc": "Napojí se na vzdálený/lokální shell, aby hlásil pracovní adresář (OSC 7) pro panely souborů sledující aktuální adresář. Pokud uvítací zpráva nebo výzva hostu vypadá špatně, vypněte ji u něj. Lze přepsat u jednotlivých hostů v sekci Pokročilé v nastavení připojení."
       },
+      "telnet": {
+        "title": "Hosty Telnet",
+        "desc": "Přidávání a otevírání hostů Telnet, pro switche, OLT a další zařízení bez SSH. Telnet není šifrovaný: uživatelská jména, hesla i vše na obrazovce jdou po síti jako prostý text."
+      },
       "teamPresenceTitle": "Přítomnost v týmu",
       "teamPresence": {
         "title": "Sdílet, které hosty z týmového trezoru používáte",
@@ -1759,6 +1763,9 @@
       },
       "reachability": {
         "label": "Kontrola dostupnosti"
+      },
+      "telnet": {
+        "label": "Hosty Telnet"
       },
       "teamPresence": {
         "label": "Přítomnost v týmu"

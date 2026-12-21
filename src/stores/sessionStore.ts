@@ -12,6 +12,7 @@ import { normalizeTabTitle } from "@/utils/sessionLabel";
 import { resolveHostAuthTimeout, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
+import { telnetConnect, telnetDisconnect } from "@/services/telnet";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { identityCredentials, type ResolvedCredentials, keyMaterial } from "@/services/credentialLogic";
 import { connectionAuditMetadata } from "@/services/connectionAuditMetadata";
@@ -40,7 +41,7 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
@@ -500,6 +501,56 @@ async function connectSerialSession(
   }
 }
 
+function createTelnetSession(
+  set: SessionSetter,
+  connection: Connection,
+  sessionId: string,
+  options: OpenOptions = {},
+) {
+  addSession(set, {
+    id: sessionId,
+    connectionId: connection.id,
+    connectionName: connectionDisplayName(connection),
+    status: "connecting",
+    type: "telnet",
+    encoding: connection.terminal_encoding,
+  }, options);
+}
+
+/**
+ * Opens the stream; refused while Telnet is turned off. `redial` drops the session's old
+ * connection first, since devices often allow a single Telnet session. Host pre- and
+ * post-commands don't run here: the first thing a Telnet server reads is its login prompt.
+ */
+async function dialTelnet(connection: Connection, sessionId: string, redial = false) {
+  if (!getToggle("telnet")) throw new Error(i18n.t("common.error.telnetDisabled"));
+  if (redial) await telnetDisconnect(sessionId, true);
+  await telnetConnect(connection, sessionId);
+}
+
+async function connectTelnetSession(set: SessionSetter, connection: Connection, sessionId: string, redial = false) {
+  try {
+    await dialTelnet(connection, sessionId, redial);
+    patchSession(set, sessionId, { status: "connected", everConnected: true });
+    useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
+  } catch (err) {
+    markSessionError(set, sessionId, err);
+  }
+}
+
+/** Serial and Telnet hosts, which skip SSH entirely; null for every other host. Never rejects. */
+function startRawSession(
+  set: SessionSetter,
+  connection: Connection,
+  sessionId: string,
+  options: OpenOptions = {},
+): Promise<void> | null {
+  if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
+  if (!isTelnetProtocol(connection)) return null;
+  createTelnetSession(set, connection, sessionId, options);
+  return connectTelnetSession(set, connection, sessionId);
+}
+
 /**
  * Mark a session failed. `err` may be an Error or an already-built message.
  * `onlyIfConnecting` spares a session whose status something else has settled.
@@ -792,11 +843,7 @@ function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: 
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (connection.connection_type === "serial") {
-    const serialParams = createSerialSession(set, connection, sessionId);
-    void connectSerialSession(set, connection, sessionId, serialParams);
-    return sessionId;
-  }
+  if (startRawSession(set, connection, sessionId)) return sessionId;
 
   createSshSession(set, connection, sessionId);
   void resolveConnectionCredentials(connection)
@@ -821,8 +868,9 @@ async function connectConnection(
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (connection.connection_type === "serial") {
-    await startSerialSession(set, connection, sessionId, options);
+  const raw = startRawSession(set, connection, sessionId, options);
+  if (raw) {
+    await raw;
     return sessionId;
   }
 
@@ -903,7 +951,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const sessionId = crypto.randomUUID();
     ephemeralConnections.set(connection.id, connection);
     if (openWithoutTerminal(set as SessionSetter, connection, sessionId)) return;
-    await startSession(set as SessionSetter, connection, sessionId);
+    await (startRawSession(set as SessionSetter, connection, sessionId) ?? startSession(set as SessionSetter, connection, sessionId));
   },
 
   connectLocal: () => startLocalSession(set as SessionSetter),
@@ -1007,18 +1055,20 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const session = get().sessions.find((s) => s.id === sessionId);
     // Awaited below, after the session row is removed: the tab closes immediately
     // but disconnect() still resolves only once the port is genuinely released.
-    let serialTeardown: Promise<void> | null = null;
+    let rawTeardown: Promise<void> | null = null;
     if (session?.type === "local") {
       await localDisconnect(sessionId);
     } else if (session?.type === "serial") {
       const conn = session.connectionId ? findConnection(session.connectionId) : undefined;
-      serialTeardown = (async () => {
+      rawTeardown = (async () => {
         try {
           if (conn) await runHostCommand(conn, "post", sessionId, "serial");
         } finally {
           await serialDisconnect(sessionId).catch(() => {});
         }
       })();
+    } else if (session?.type === "telnet") {
+      rawTeardown = telnetDisconnect(sessionId).catch(() => {});
     } else if (!session || isTerminalSession(session)) {
       const connection = session?.connectionId ? findConnection(session.connectionId) : undefined;
       const persist = !!session?.persist;
@@ -1075,7 +1125,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     useLayoutStore.getState().removeSession(sessionId);
     useTerminalCwdStore.getState().clear(sessionId);
     usePanelSftpStore.getState().closeSession(sessionId);
-    if (serialTeardown) await serialTeardown;
+    if (rawTeardown) await rawTeardown;
   },
 
   setActive: (sessionId) => set({ activeSessionId: sessionId }),
@@ -1137,7 +1187,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial" && !isPaneSessionType(session.type))) return;
+    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
@@ -1162,6 +1212,12 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     if (isPaneSessionType(session.type)) {
       await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
       await dialPaneSession(set, sessionId, session.type, connection);
+      return;
+    }
+
+    if (session.type === "telnet") {
+      markSessionConnecting(set, sessionId);
+      await connectTelnetSession(set, connection, sessionId, true);
       return;
     }
 
@@ -1202,9 +1258,13 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         if (conn) void runHostCommand(conn, "pre", sessionId, "serial");
         return { ok: true };
       }
-      if (session.type !== "ssh" && !isPaneSessionType(session.type)) return { ok: false };
+      if (session.type !== "ssh" && session.type !== "telnet" && !isPaneSessionType(session.type)) return { ok: false };
       const connection = findConnection(session.connectionId);
       if (!connection) return { ok: false, errorMessage: i18n.t("common.error.connectionConfigNotFound") };
+      if (session.type === "telnet") {
+        await dialTelnet(connection, sessionId, true);
+        return { ok: true };
+      }
       if (isPaneSessionType(session.type)) {
         await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
         await PANE_SESSIONS[session.type].open(connection, sessionId, false);

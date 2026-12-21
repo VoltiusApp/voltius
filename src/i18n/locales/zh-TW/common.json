@@ -107,6 +107,7 @@
       "connectionNotFound": "找不到連線",
       "noConnectionsSelected": "未選取任何連線",
       "serialPortConfigNotFound": "找不到序列埠設定",
+      "telnetDisabled": "Telnet 主機已關閉。可在設定的「主機」中開啟。",
       "connectionConfigNotFound": "找不到連線設定",
       "failedToFetchAuditLogs": "無法取得稽核紀錄：{{status}}",
       "failedToExportAuditLogs": "無法匯出稽核紀錄：{{status}}",

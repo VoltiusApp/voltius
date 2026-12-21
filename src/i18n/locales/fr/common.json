@@ -107,6 +107,7 @@
       "connectionNotFound": "Connexion introuvable",
       "noConnectionsSelected": "Aucune connexion sélectionnée",
       "serialPortConfigNotFound": "Configuration du port série introuvable",
+      "telnetDisabled": "Les hôtes Telnet sont désactivés. Activez-les dans les réglages, sous Hôtes.",
       "connectionConfigNotFound": "Configuration de connexion introuvable",
       "failedToFetchAuditLogs": "Échec de la récupération des journaux d'audit : {{status}}",
       "failedToExportAuditLogs": "Échec de l'exportation des journaux d'audit : {{status}}",

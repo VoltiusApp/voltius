@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PluginSession } from "@/plugins/api";
 import type { ProcessesService } from "./services";
 import type { ProcessSnapshot, SortCol } from "./types";
+import { isRawTerminalSession } from "@/plugins/sessionTargets";
 
 /**
  * Shared process-list lifecycle: stream subscribe/teardown, filter+sort
@@ -39,7 +40,7 @@ export function useProcessList(
     if (
       !session ||
       session.status !== "connected" ||
-      session.type === "serial" ||
+      isRawTerminalSession(session) ||
       localUnsupported
     ) {
       stopStream();

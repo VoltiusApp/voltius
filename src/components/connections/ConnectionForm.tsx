@@ -3,6 +3,7 @@ import { createHostShortcut } from "@/services/hostLinks";
 import { keyCertificate } from "@/services/keyCertificate";
 import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
+import EncodingSelector from "./EncodingSelector";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
@@ -126,7 +127,7 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "" };
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "", telnet: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
 
@@ -171,6 +172,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
   const isVnc = protocol === "vnc";
+  const isTelnet = protocol === "telnet";
   const desktop = desktopProtocol({ connection_type: protocol });
   const viaGateway = desktop === "rdp" && !!gateway.trim();
   const isSqlite = isDb && db.engine === "sqlite";
@@ -185,8 +187,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setHost(nextHost);
   };
   const fileOnly = protocol !== "ssh";
-  const usesIdentity = !fileOnly || isDb || !!desktop;
-  const dialsRoute = !fileOnly || !!desktop;
+  const usesIdentity = !fileOnly || isDb || !!desktop || isTelnet;
+  const dialsRoute = !fileOnly || !!desktop || isTelnet;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [password, setPassword] = useState("");
@@ -222,6 +224,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const authTimeoutLock = usePolicyLock(AUTH_TIMEOUT_POLICY_KEY);
   const authTimeoutRange = usePolicyRange(AUTH_TIMEOUT_POLICY_KEY);
   const [globalPersist] = useToggle("persistent-sessions");
+  const [telnetOn] = useToggle("telnet");
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
@@ -379,13 +382,15 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         },
       };
     }
-    if (desktop) {
+    if (desktop || isTelnet) {
       const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: gatewayIdentityId ?? undefined } : undefined;
       const settings = desktop === "rdp"
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
-        : { vnc: { view_only: viewOnly } };
+        : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
+        // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined };
       return {
-        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop], ...settings } as ConnectionFormData,
+        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
@@ -691,7 +696,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       icon="lucide:waypoints"
       label={t("connections.common.hostsChaining")}
       count={jumpHosts.length}
-      value={isDb || desktop ? (bastionName ?? undefined) : undefined}
+      value={isDb || desktop || isTelnet ? (bastionName ?? undefined) : undefined}
       onClick={() => setShowChaining(true)}
       locked={locks("jump_hosts")}
       disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
@@ -768,6 +773,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   { value: "database", label: t("database.form.protocol") },
                   { value: "vnc", label: t("connections.form.protocolVnc") },
                   { value: "rdp", label: t("connections.form.protocolRdp") },
+                  // Opt-in: greyed out until Telnet hosts are turned on, but a host that already is one keeps it.
+                  {
+                    value: "telnet",
+                    label: t("connections.form.protocolTelnet"),
+                    ...(telnetOn || initial?.connection_type === "telnet" ? {} : { disabled: true, disabledTitle: t("common.error.telnetDisabled") }),
+                  },
                 ]}
                 onChange={(v) => {
                   markDirty();
@@ -925,6 +936,20 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 {wakeOnLanRow}
               </>
             )}
+            {isTelnet && (
+              <>
+                <p className="text-xs text-(--t-status-warning)" data-telnet-plaintext>{t("connections.form.telnetPlaintextWarning")}</p>
+                {!telnetOn && <p className="text-xs text-(--t-status-error)" data-telnet-off>{t("common.error.telnetDisabled")}</p>}
+                {chainingRow}
+                {knockRow}
+                {proxyFields}
+                {wakeOnLanRow}
+                <EncodingSelector
+                  value={hostCommands.terminalEncoding}
+                  onChange={(v) => { markDirty(); hostCommands.setTerminalEncoding(v); }}
+                />
+              </>
+            )}
             {isDb && !isSqlite && (
               <>
                 <DatabaseNameField value={db.database ?? ""} onChange={(v) => patchDb({ database: v })} />
@@ -1042,7 +1067,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             {(!usesIdentity || !identityId) && (
               <>
                 <LockedField
-                  label={isVnc ? <OptionalLabel label={t("connections.common.username")} optional={t("connections.form.optional")} /> : t("connections.common.username")}
+                  label={isVnc || isTelnet ? <OptionalLabel label={t("connections.common.username")} optional={t("connections.form.optional")} /> : t("connections.common.username")}
                   locked={locks("username")}
                 >
                   <input
@@ -1054,6 +1079,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     {...formIdentifierProps}
                   />
                   {isVnc && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.vncUsernameHint")}</p>}
+                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.telnetLoginHint")}</p>}
                 </LockedField>
 
                 {!secretsHidden && (

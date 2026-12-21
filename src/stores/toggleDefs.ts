@@ -150,6 +150,13 @@ export const TOGGLE_DEFS = {
     keywords: ["ping", "reachability", "status", "check", "connectivity", "dot", "latency"],
     default: true,
   },
+  "telnet": {
+    labelKey: "settings.toggleDefs.telnet.label",
+    icon: "lucide:cable",
+    section: "hosts",
+    keywords: ["telnet", "plaintext", "unencrypted", "legacy", "olt", "switch", "router", "network"],
+    default: false,
+  },
   "team-presence": {
     labelKey: "settings.toggleDefs.teamPresence.label",
     icon: "lucide:user-check",

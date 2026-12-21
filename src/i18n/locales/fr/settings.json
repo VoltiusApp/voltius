@@ -1382,6 +1382,10 @@
         "title": "Intégration du shell",
         "desc": "Accroche le shell distant/local pour signaler son répertoire de travail (OSC 7) pour les panneaux de fichiers sensibles au répertoire courant. Si la bannière d'accueil ou l'invite d'un hôte semble incorrecte, désactivez-la là-bas. Peut être remplacé par hôte, sous Avancé dans les paramètres de la connexion."
       },
+      "telnet": {
+        "title": "Hôtes Telnet",
+        "desc": "Ajouter et ouvrir des hôtes Telnet, pour les switchs, OLT et autres équipements sans SSH. Telnet n'est pas chiffré : noms d'utilisateur, mots de passe et tout ce qui s'affiche passent en clair sur le réseau."
+      },
       "teamPresenceTitle": "Présence d'équipe",
       "teamPresence": {
         "title": "Partager les hôtes du coffre-fort d'équipe que vous utilisez",
@@ -1515,6 +1519,9 @@
       },
       "reachability": {
         "label": "Vérification d'accessibilité"
+      },
+      "telnet": {
+        "label": "Hôtes Telnet"
       },
       "teamPresence": {
         "label": "Présence d'équipe"

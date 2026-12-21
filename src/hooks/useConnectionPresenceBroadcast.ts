@@ -86,7 +86,7 @@ function teamConnectionsInUse(sessions: TerminalSession[]): Set<string> {
   const connById = new Map([...connections, ...Object.values(teamConnections).flat()].map((c) => [c.id, c]));
   const wanted = new Set<string>();
   for (const sess of sessions) {
-    if (sess.type !== "ssh" && sess.type !== "serial") continue;
+    if (sess.type !== "ssh" && sess.type !== "serial" && sess.type !== "telnet") continue;
     if (sess.status !== "connected" && sess.status !== "connecting") continue;
     const conn = connById.get(sess.connectionId);
     if (conn?.vault_id && conn.vault_id !== "personal") wanted.add(conn.id);

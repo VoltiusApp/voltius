@@ -60,6 +60,32 @@ describe("parseQuickConnect: vnc", () => {
   });
 });
 
+describe("parseQuickConnect: telnet", () => {
+  it("reads 'telnet host', a telnet:// URL and a bracketed IPv6 host, on port 23 by default", () => {
+    expect(parseQuickConnect("telnet olt.lab")).toEqual({ kind: "telnet", host: "olt.lab", port: 23 });
+    expect(parseQuickConnect("telnet://10.0.0.5:2323")).toEqual({ kind: "telnet", host: "10.0.0.5", port: 2323 });
+    expect(parseQuickConnect("TELNET [fd00::5]")).toEqual({ kind: "telnet", host: "fd00::5", port: 23 });
+  });
+
+  it("reads the telnet command's own 'host port' form and a user for the login prompt", () => {
+    expect(parseQuickConnect("telnet 10.0.0.5 2323")).toEqual({ kind: "telnet", host: "10.0.0.5", port: 2323 });
+    expect(parseQuickConnect("telnet admin@olt.lab")).toEqual({ kind: "telnet", host: "olt.lab", port: 23, user: "admin" });
+    expect(parseQuickConnect("telnet://admin@olt.lab:2323/")).toEqual({ kind: "telnet", host: "olt.lab", port: 2323, user: "admin" });
+  });
+
+  it("rejects an invalid port", () => {
+    expect(parseQuickConnect("telnet olt.lab:0")).toEqual({ kind: "invalid-port", port: "0" });
+    expect(parseQuickConnect("telnet olt.lab port")).toEqual({ kind: "invalid-port", port: "port" });
+  });
+
+  it("builds an unsaved telnet connection named after its address", () => {
+    const c = buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 2323 });
+    expect(c).toMatchObject({ connection_type: "telnet", host: "olt.lab", port: 2323, username: "", name: "olt.lab:2323" });
+    expect(buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 23 }).name).toBe("olt.lab");
+    expect(buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 23, user: "admin" }).username).toBe("admin");
+  });
+});
+
 describe("parseQuickConnect: rdp", () => {
   it("reads 'rdp host', an rdp:// URL and a bracketed IPv6 host, on port 3389 by default", () => {
     expect(parseQuickConnect("rdp win.corp")).toEqual({ kind: "desktop", protocol: "rdp", host: "win.corp", port: 3389 });

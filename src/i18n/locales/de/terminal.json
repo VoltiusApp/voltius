@@ -390,10 +390,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIELL",
+        "telnet": "TELNET",
         "local": "LOKAL"
       },
       "localSystemFallback": "Lokales System",
       "serialFallback": "seriell",
+      "telnetUnencrypted": "Unverschlüsselt",
+      "telnetPlaintext": "Telnet sendet alles im Klartext, auch Passwörter. Verbinde dich über einen Jump-Host, damit dieser Verkehr nicht durch das übrige Netz läuft.",
       "pingUp": "Erreichbar · {{ms}} ms",
       "pingDown": "Nicht erreichbar",
       "pingUnknown": "Unbekannt",

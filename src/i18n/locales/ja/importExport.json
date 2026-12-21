@@ -196,12 +196,12 @@
       },
       "putty": {
         "sub": ".reg またはセッション",
-        "hint": "Windows ではレジストリから、Linux と macOS では ~/.putty/sessions から保存済みセッションを読み取ります。.reg エクスポートのドロップやセッションファイルの貼り付けも可能です。SSH とシリアルのセッション、プロキシ、トンネルがインポートされます。鍵ファイルはインポートされません。",
+        "hint": "Windows ではレジストリから、Linux と macOS では ~/.putty/sessions から保存済みセッションを読み取ります。.reg エクスポートのドロップやセッションファイルの貼り付けも可能です。SSH、シリアル、Telnet のセッション、プロキシ、トンネルがインポートされます。鍵ファイルはインポートされません。",
         "placeholder": "PuTTY の .reg エクスポートをここにドロップするか、セッションファイルを貼り付け…"
       },
       "securecrt": {
         "sub": "セッション .ini · XML エクスポート",
-        "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH とシリアルのセッションは保存済みパスワードとともにインポートされます。Telnet、RLogin、Raw などのプロトコルはスキップされます。",
+        "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH、シリアル、Telnet のセッションがインポートされ、SSH と Telnet のセッションは保存済みパスワードとともにインポートされます。RLogin、Raw などのプロトコルはスキップされます。",
         "placeholder": "SecureCRT のセッション .ini または Export Settings の .xml をここにドロップするか、内容を貼り付け…"
       },
       "remmina": {

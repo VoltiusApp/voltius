@@ -107,6 +107,7 @@
       "connectionNotFound": "接続が見つかりません",
       "noConnectionsSelected": "接続が選択されていません",
       "serialPortConfigNotFound": "シリアルポートの設定が見つかりません",
+      "telnetDisabled": "Telnet ホストはオフになっています。設定の「ホスト」でオンにしてください。",
       "connectionConfigNotFound": "接続設定が見つかりません",
       "failedToFetchAuditLogs": "監査ログを取得できませんでした: {{status}}",
       "failedToExportAuditLogs": "監査ログをエクスポートできませんでした: {{status}}",

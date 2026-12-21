@@ -47,6 +47,7 @@
       "portWeb": "{{protocol}} — Web ページ",
       "remoteDesktop": "{{protocol}} — リモートデスクトップ",
       "serialConnection": "シリアル接続",
+      "telnetConnection": "Telnet、暗号化なし",
       "configurePortAndBaud": "ポートとボーレートを設定",
       "localShellNamed": "ローカルシェル（{{shell}}）",
       "localShell": "ローカルシェル",

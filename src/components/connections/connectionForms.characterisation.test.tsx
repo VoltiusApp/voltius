@@ -799,6 +799,42 @@ test("vnc form saves a password host with its route and no ssh-only settings", a
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
 });
 
+test("telnet form saves its route, login and encoding, warns that it is plaintext, and has no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "olt.lab", port: 23, username: "admin" }),
+  });
+  fireEvent.click(document.querySelector("[data-encoding]")!);
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({
+    connection_type: "telnet", host: "olt.lab", port: 23, username: "admin", auth_type: "password", terminal_encoding: "utf-8",
+  });
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(document.querySelector("[data-telnet-plaintext]")).toBeTruthy();
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.form.telnetLoginHint")).toBeTruthy();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("with Telnet hosts turned off the picker greys Telnet out and says where to turn it on", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolTelnet");
+  const options = screen.getAllByText("connections.form.protocolTelnet");
+  const item = options[options.length - 1].closest("button")!;
+  expect(item.matches(":disabled")).toBe(true);
+  expect(item.getAttribute("title")).toBe("common.error.telnetDisabled");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  // The greyed entry ignores the click, so the form stays an unchanged SSH host.
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
 test("switching to vnc takes its default port", async () => {
   const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
   pickProtocol("protocolSsh", "protocolVnc");

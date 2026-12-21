@@ -1370,6 +1370,10 @@
         "title": "Shell-Integration",
         "desc": "Klinkt sich in die entfernte oder lokale Shell ein, damit sie ihr Arbeitsverzeichnis meldet (OSC 7), für Dateibereiche, die dem aktuellen Verzeichnis folgen. Sehen Begrüßungsbanner oder Prompt eines Hosts falsch aus, deaktiviere sie dort. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben."
       },
+      "telnet": {
+        "title": "Telnet-Hosts",
+        "desc": "Telnet-Hosts anlegen und öffnen, für Switches, OLTs und andere Geräte ohne SSH. Telnet ist unverschlüsselt: Benutzernamen, Passwörter und alles auf dem Bildschirm gehen im Klartext über das Netz."
+      },
       "teamPresenceTitle": "Team-Präsenz",
       "teamPresence": {
         "title": "Teilen, welche Hosts aus Team-Tresoren du nutzt",
@@ -1502,6 +1506,9 @@
       },
       "reachability": {
         "label": "Erreichbarkeitsprüfung"
+      },
+      "telnet": {
+        "label": "Telnet-Hosts"
       },
       "teamPresence": {
         "label": "Team-Präsenz"

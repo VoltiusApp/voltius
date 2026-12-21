@@ -1211,6 +1211,10 @@
         "title": "Kabuk entegrasyonu",
         "desc": "Çalışma dizinini izleyen dosya panelleri için uzak/yerel kabuğa, çalışma dizinini (OSC 7) bildiren kancalar ekler. Bir sunucunun karşılama mesajı veya istemi bozuk görünüyorsa orada devre dışı bırakın. Bağlantı ayarlarındaki Gelişmiş bölümünden her sunucu için ayrı ayarlanabilir."
       },
+      "telnet": {
+        "title": "Telnet sunucuları",
+        "desc": "SSH'si olmayan switch, OLT ve diğer cihazlar için Telnet sunucuları ekleyip açın. Telnet şifrelenmez: kullanıcı adları, parolalar ve ekrandaki her şey ağda açık metin olarak taşınır."
+      },
       "teamPresenceTitle": "Ekip çevrimiçi durumu",
       "teamPresence": {
         "title": "Kullandığınız ekip kasası sunucularını paylaş",
@@ -1343,6 +1347,9 @@
       },
       "reachability": {
         "label": "Erişilebilirlik Denetimi"
+      },
+      "telnet": {
+        "label": "Telnet sunucuları"
       },
       "teamPresence": {
         "label": "Ekip Çevrimiçi Durumu"

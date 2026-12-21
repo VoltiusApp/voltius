@@ -33,7 +33,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -91,7 +91,7 @@ function HostCardBody({
   const isWeb = isWebProtocol(connection);
   const isDb = isDatabaseProtocol(connection);
   const isDesktop = isDesktopProtocol(connection);
-  const hasShell = !isSerial && opensTerminal(connection);
+  const hasShell = !isRawTerminalProtocol(connection) && opensTerminal(connection);
   const protocol = protocolLabel(connection);
   const contributions = useUIContributions("connection.contextMenu", connection);
   const newerVersionReason = newerVersionReasonOf(connection, t);

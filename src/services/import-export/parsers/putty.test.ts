@@ -87,7 +87,7 @@ describe("bundleFromPutty", () => {
     ]);
   });
 
-  it("imports SSH and serial sessions and skips telnet", () => {
+  it("imports SSH, serial and telnet sessions", () => {
     const { connections } = bundleFromPutty(tailOutput);
     expect(connections.map(({ _eid, ...c }) => c)).toEqual([
       ssh({ name: "Café / lab", host: "2001:db8::5", username: "root" }),
@@ -95,6 +95,7 @@ describe("bundleFromPutty", () => {
         name: "Lab console", tags: [], connection_type: "serial", serial_port: "/dev/ttyUSB0", serial_baud: 115200,
         serial_data_bits: 7, serial_parity: "even", serial_stop_bits: 2, serial_flow_control: "rts-cts",
       },
+      { name: "Old switch", host: "10.0.0.2", port: 23, username: "", auth_type: "password", tags: [], connection_type: "telnet" },
       ssh({ name: "Prod API", host: "api.example.com", port: 2222, username: "deploy" }),
       ssh({
         name: "Web (proxied)", host: "web.example.com", username: "admin", auth_type: "key", agent_forwarding: true,
@@ -172,7 +173,7 @@ describe("bundleFromPutty", () => {
 
   it("auto-extracts the sessions the backend reads, and says so when there are none", async () => {
     vi.mocked(invoke).mockResolvedValueOnce(tailOutput);
-    expect((await extractPuttyBundle()).connections).toHaveLength(5);
+    expect((await extractPuttyBundle()).connections).toHaveLength(6);
     vi.mocked(invoke).mockResolvedValueOnce("");
     await expect(extractPuttyBundle()).rejects.toThrow();
   });

@@ -107,6 +107,7 @@
       "connectionNotFound": "未找到连接",
       "noConnectionsSelected": "未选择连接",
       "serialPortConfigNotFound": "未找到串口配置",
+      "telnetDisabled": "Telnet 主机已关闭。可在设置的“主机”中开启。",
       "connectionConfigNotFound": "未找到连接配置",
       "failedToFetchAuditLogs": "获取审计日志失败：{{status}}",
       "failedToExportAuditLogs": "导出审计日志失败：{{status}}",

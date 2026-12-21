@@ -41,6 +41,11 @@ export function getDatabaseSteps(knocks = false, container = false, socket = fal
   return [wakeStep(), ...knockSteps(knocks), tcpStep(), ...resolve, ...open, authStep()];
 }
 
+/** Telnet has no handshake or sign-in of its own: the server's prompts show in the terminal. */
+export function getTelnetSteps(knocks = false): StepConfig[] {
+  return [wakeStep(), ...knockSteps(knocks), tcpStep()];
+}
+
 export function getDeviceSteps(name: string): StepConfig[] {
   return [
     { id: "device_dialing", label: i18n.t("fileTransfer.connect.deviceDialing") },

@@ -7,6 +7,7 @@ import { useActiveSession, useT } from "@voltius/ui";
 import { createProcessesService } from "../services";
 import { useProcessList } from "../useProcessList";
 import type { ProcessEntry, SortCol } from "../types";
+import { isRawTerminalSession } from "@/plugins/sessionTargets";
 
 const ROW_H = 30;
 
@@ -204,7 +205,7 @@ export function createProcessPanel(api: PluginAPI): FC {
       [kill],
     );
 
-    if (!activeSession || activeSession.status !== "connected" || activeSession.type === "serial") {
+    if (!activeSession || activeSession.status !== "connected" || isRawTerminalSession(activeSession)) {
       return (
         <div className="flex items-center justify-center h-full opacity-40">
           <p className="text-sm text-(--t-text-muted)">{t("noActiveSession")}</p>
