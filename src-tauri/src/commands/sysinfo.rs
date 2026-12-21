@@ -179,11 +179,22 @@ pub async fn get_connected_system_info(
     match session_type.as_str() {
         "ssh" => get_remote_system_info(session_manager, &session_id).await,
         "local" => Ok(get_system_info()),
-        "serial" | "telnet" => Ok(SystemInfo {
-            host_name: session_name.unwrap_or_else(|| session_type.to_uppercase()),
-            ..SystemInfo::default()
-        }),
-        other => Err(format!("Unsupported session type: {other}")),
+        other => match raw_session_label(other) {
+            Some(label) => Ok(SystemInfo {
+                host_name: session_name.unwrap_or_else(|| label.to_string()),
+                ..SystemInfo::default()
+            }),
+            None => Err(format!("Unsupported session type: {other}")),
+        },
+    }
+}
+
+/// Fallback host name for sessions that have no remote shell to ask.
+fn raw_session_label(session_type: &str) -> Option<&'static str> {
+    match session_type {
+        "serial" => Some("Serial"),
+        "telnet" => Some("Telnet"),
+        _ => None,
     }
 }
 
@@ -249,6 +260,13 @@ fn trim_shell_value(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_sessions_keep_their_readable_label() {
+        assert_eq!(raw_session_label("serial"), Some("Serial"));
+        assert_eq!(raw_session_label("telnet"), Some("Telnet"));
+        assert_eq!(raw_session_label("rdp"), None);
+    }
 
     #[test]
     fn parses_remote_system_info_output() {

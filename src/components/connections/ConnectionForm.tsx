@@ -773,8 +773,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   { value: "database", label: t("database.form.protocol") },
                   { value: "vnc", label: t("connections.form.protocolVnc") },
                   { value: "rdp", label: t("connections.form.protocolRdp") },
-                  // Opt-in: hidden until Telnet hosts are turned on, but a host that already is one keeps it.
-                  ...(telnetOn || initial?.connection_type === "telnet" ? [{ value: "telnet", label: t("connections.form.protocolTelnet") }] : []),
+                  // Opt-in: greyed out until Telnet hosts are turned on, but a host that already is one keeps it.
+                  {
+                    value: "telnet",
+                    label: t("connections.form.protocolTelnet"),
+                    ...(telnetOn || initial?.connection_type === "telnet" ? {} : { disabled: true, disabledTitle: t("common.error.telnetDisabled") }),
+                  },
                 ]}
                 onChange={(v) => {
                   markDirty();

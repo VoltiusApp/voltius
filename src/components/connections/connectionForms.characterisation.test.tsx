@@ -821,6 +821,20 @@ test("telnet form saves its route, login and encoding, warns that it is plaintex
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
 });
 
+test("with Telnet hosts turned off the picker greys Telnet out and says where to turn it on", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolTelnet");
+  const options = screen.getAllByText("connections.form.protocolTelnet");
+  const item = options[options.length - 1].closest("button")!;
+  expect(item.matches(":disabled")).toBe(true);
+  expect(item.getAttribute("title")).toBe("common.error.telnetDisabled");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  // The greyed entry ignores the click, so the form stays an unchanged SSH host.
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
 test("switching to vnc takes its default port", async () => {
   const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
   pickProtocol("protocolSsh", "protocolVnc");

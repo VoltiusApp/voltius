@@ -65,7 +65,7 @@ impl Shared {
     fn encode(&mut self, outgoing: Outgoing) -> (Vec<u8>, Vec<u8>) {
         match outgoing {
             Outgoing::Input(data) => {
-                self.login.stop();
+                self.login.on_input(&data);
                 let shown = if self.telnet.echoes_locally() {
                     local_echo(&data)
                 } else {
