@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Keyword highlighting",
-        "desc": "Color words such as “error” or “warning” in command output. Works in sessions with shell integration.",
+        "desc": "Color words such as “error” or “warning” in command output.",
         "addRule": "Add rule",
         "deleteRule": "Delete rule",
         "ruleEnabled": "Enable rule",

@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "關鍵字醒目提示",
-        "desc": "在指令輸出中為「error」或「warning」等字詞標示色彩。適用於啟用 Shell 整合的工作階段。",
+        "desc": "在指令輸出中為「error」或「warning」等字詞標示色彩。",
         "addRule": "新增規則",
         "deleteRule": "刪除規則",
         "ruleEnabled": "啟用規則",

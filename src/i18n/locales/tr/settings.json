@@ -51,7 +51,7 @@
       },
       "keywordHighlight": {
         "title": "Anahtar kelime vurgulama",
-        "desc": "Komut çıktısındaki “error” veya “warning” gibi kelimeleri renklendirir. Kabuk entegrasyonu olan oturumlarda çalışır.",
+        "desc": "Komut çıktısındaki “error” veya “warning” gibi kelimeleri renklendirir.",
         "addRule": "Kural ekle",
         "deleteRule": "Kuralı sil",
         "ruleEnabled": "Kuralı etkinleştir",
