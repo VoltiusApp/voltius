@@ -98,7 +98,8 @@
         "include": "無法讀取 Include 檔案",
         "includeOutside": "位於 ~/.ssh 之外的 Include 檔案：未讀取",
         "key": "IdentityFile 路徑包含無法解析的權杖",
-        "proxyCommand": "目前尚未支援 ProxyCommand"
+        "proxyCommand": "目前尚未支援 ProxyCommand",
+        "unreadable": "無法讀取：Termius 沒有為這些記錄儲存 ID"
       }
     },
     "fileInput": {

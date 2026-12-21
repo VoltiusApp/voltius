@@ -111,7 +111,8 @@
         "include": "Include を読み取れませんでした",
         "includeOutside": "~/.ssh の外の Include: 読み取りませんでした",
         "key": "IdentityFile のパスに解決できないトークンが含まれています",
-        "proxyCommand": "ProxyCommand にはまだ対応していません"
+        "proxyCommand": "ProxyCommand にはまだ対応していません",
+        "unreadable": "読み取れません: Termius はこれらのレコードに ID を保存していません"
       }
     },
     "fileInput": {

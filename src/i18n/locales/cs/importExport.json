@@ -137,7 +137,8 @@
         "include": "Include nelze načíst",
         "includeOutside": "Include mimo ~/.ssh: nenačteno",
         "key": "Cesta IdentityFile používá tokeny, které nelze vyhodnotit",
-        "proxyCommand": "ProxyCommand zatím není podporován"
+        "proxyCommand": "ProxyCommand zatím není podporován",
+        "unreadable": "Nelze načíst: Termius pro tyto záznamy neuložil žádné ID"
       }
     },
     "fileInput": {

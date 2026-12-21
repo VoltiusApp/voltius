@@ -111,7 +111,8 @@
         "include": "Include okunamadı",
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
-        "proxyCommand": "ProxyCommand henüz desteklenmiyor"
+        "proxyCommand": "ProxyCommand henüz desteklenmiyor",
+        "unreadable": "Okunamadı: Termius bu kayıtlar için bir kimlik kaydetmemiş"
       }
     },
     "fileInput": {
