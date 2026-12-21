@@ -137,7 +137,8 @@
         "include": "Не удалось прочитать Include",
         "includeOutside": "Include вне ~/.ssh: не читается",
         "key": "Путь IdentityFile содержит нераспознаваемые подстановки",
-        "proxyCommand": "ProxyCommand пока не поддерживается"
+        "proxyCommand": "ProxyCommand пока не поддерживается",
+        "unreadable": "Не удалось прочитать: Termius не сохранил для этих записей идентификатор"
       }
     },
     "fileInput": {

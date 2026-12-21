@@ -124,7 +124,8 @@
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda"
+        "proxyCommand": "ProxyCommand não suportado ainda",
+        "unreadable": "Não foi possível ler: o Termius não guardou um ID para estes registos"
       }
     },
     "fileInput": {

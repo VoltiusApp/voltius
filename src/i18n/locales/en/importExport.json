@@ -111,7 +111,8 @@
         "include": "Include could not be read",
         "includeOutside": "Include outside ~/.ssh: not read",
         "key": "IdentityFile path uses tokens that cannot be resolved",
-        "proxyCommand": "ProxyCommand is not supported yet"
+        "proxyCommand": "ProxyCommand is not supported yet",
+        "unreadable": "Could not be read: Termius stored no id for these records"
       }
     },
     "fileInput": {

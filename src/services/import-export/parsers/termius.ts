@@ -3,7 +3,9 @@ import i18n from "@/i18n";
 import type {
   ConnectionExport,
   ExportBundle,
+  FolderExport,
   IdentityExport,
+  ImportNotice,
   JumpHostExport,
   KeyExport,
   PortForwardingRuleExport,
@@ -45,6 +47,8 @@ interface TermiusRecord {
 interface TermiusSnapshot {
   version: 2;
   records: TermiusRecord[];
+  /** Per store, the records the extractor left out because they had no `id` nor `local_id`. */
+  unreadable?: Record<string, number>;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -97,6 +101,7 @@ interface Indexed {
   hostChains: TermiusRecord[];
   pfRules: TermiusRecord[];
   snippets: TermiusRecord[];
+  snippetPackages: TermiusRecord[];
   hostSnippets: TermiusRecord[];
   tags: Map<number, TermiusRecord>;
   tagHosts: TermiusRecord[];
@@ -108,21 +113,90 @@ interface KeyBuildResult {
 }
 
 interface FolderBuildResult {
-  folders: ExportBundle["folders"];
-  folderEidByGroupId: Map<number, string>;
+  folders: FolderExport[];
+  folderEidById: Map<number, string>;
 }
 
 interface IdentityBuildResult {
   identities: IdentityExport[];
   identityBySshConfigId: Map<number, TermiusRecord>;
-  identityEidByTermiusId: Map<number, string>;
+  /** Keyed by `recordKey`: identities come from two stores, whose local ids can coincide. */
+  identityEidByRecord: Map<string, string>;
 }
 
 interface ConnectionBuildInput {
   keyEidByTermiusId: Map<number, string>;
   folderEidByGroupId: Map<number, string>;
   identityBySshConfigId: Map<number, TermiusRecord>;
-  identityEidByTermiusId: Map<number, string>;
+  identityEidByRecord: Map<string, string>;
+}
+
+// ─── Stores and references ───────────────────────────────────────────────────
+
+/** The stores the import reads. A record kept in any other store is never imported anyway. */
+const IMPORTED_STORES = [
+  "hosts", "ssh_configs", "settings", "groups", "ssh_identities", "ssh_config_identities", "keys",
+  "host_chains", "pf_rules", "snippets", "snippets_packages", "host_snippets", "tags", "tag_hosts",
+] as const;
+type ImportedStore = (typeof IMPORTED_STORES)[number];
+
+function isImportedStore(name: string): name is ImportedStore {
+  return (IMPORTED_STORES as readonly string[]).includes(name);
+}
+
+/** Which store a reference field points into. */
+const REFERENCE_TARGETS: Record<string, ImportedStore> = {
+  ssh_config: "ssh_configs",
+  group: "groups",
+  parent_group: "groups",
+  ssh_key: "keys",
+  identity: "ssh_identities",
+  host: "hosts",
+  hosts_chain: "hosts",
+};
+
+// The package reference's field name isn't pinned down ("package" in the snapshots seen so
+// far), so any field naming a package counts.
+function targetStore(field: string): ImportedStore | undefined {
+  return REFERENCE_TARGETS[field] ?? (field.includes("package") ? "snippets_packages" : undefined);
+}
+
+/** A record's identity across stores: the extractor's keys are unique only within one. */
+function recordKey(r: TermiusRecord): string {
+  return `${r.db_name}:${r.termius_id}`;
+}
+
+/** The number a label-less record is named by: its local id while it has no cloud id. */
+function shownId(r: TermiusRecord): number {
+  return r.termius_id < 0 ? (r.local_id ?? -r.termius_id) : r.termius_id;
+}
+
+/**
+ * A record Termius never synced points at its targets by negated local id. Once a target
+ * has synced it is keyed by its cloud id instead, so such a reference is moved over to it,
+ * looked up in the store the field points into (local ids repeat across stores).
+ */
+function withSyncedTargets(records: TermiusRecord[]): TermiusRecord[] {
+  const cloudIdByLocal = new Map<string, Map<number, number>>();
+  for (const r of records) {
+    if (r.termius_id <= 0 || r.local_id == null) continue;
+    const byLocal = cloudIdByLocal.get(r.db_name) ?? new Map<number, number>();
+    byLocal.set(-r.local_id, r.termius_id);
+    cloudIdByLocal.set(r.db_name, byLocal);
+  }
+  const resolve = (field: string, id: number) => {
+    const store = id < 0 ? targetStore(field) : undefined;
+    return (store && cloudIdByLocal.get(store)?.get(id)) ?? id;
+  };
+  return records.map((r) => ({
+    ...r,
+    foreign_keys: r.foreign_keys && Object.fromEntries(
+      Object.entries(r.foreign_keys).map(([field, id]) => [field, resolve(field, id)]),
+    ),
+    foreign_key_arrays: r.foreign_key_arrays && Object.fromEntries(
+      Object.entries(r.foreign_key_arrays).map(([field, ids]) => [field, ids.map((id) => resolve(field, id))]),
+    ),
+  }));
 }
 
 interface ConnectionBuildResult {
@@ -144,11 +218,13 @@ function indexRecords(records: TermiusRecord[]): Indexed {
     hostChains: [],
     pfRules: [],
     snippets: [],
+    snippetPackages: [],
     hostSnippets: [],
     tags: new Map(),
     tagHosts: [],
   };
   for (const r of records) {
+    if (!isImportedStore(r.db_name)) continue;
     switch (r.db_name) {
       case "hosts":
         out.hosts.set(r.termius_id, r);
@@ -156,9 +232,13 @@ function indexRecords(records: TermiusRecord[]): Indexed {
       case "ssh_configs":
         out.sshConfigs.set(r.termius_id, r);
         break;
-      case "settings":
-        out.sshConfigSettings.set(r.termius_id, r);
+      case "settings": {
+        // A synced settings row shares its ssh_config's id. A never-synced one counts local
+        // ids in its own store, so only a reference can tie it to its ssh_config.
+        const sshConfigId = r.foreign_keys?.ssh_config ?? (r.termius_id > 0 ? r.termius_id : undefined);
+        if (sshConfigId !== undefined) out.sshConfigSettings.set(sshConfigId, r);
         break;
+      }
       case "groups":
         out.groups.set(r.termius_id, r);
         break;
@@ -180,6 +260,9 @@ function indexRecords(records: TermiusRecord[]): Indexed {
       case "snippets":
         out.snippets.push(r);
         break;
+      case "snippets_packages":
+        out.snippetPackages.push(r);
+        break;
       case "host_snippets":
         out.hostSnippets.push(r);
         break;
@@ -189,6 +272,10 @@ function indexRecords(records: TermiusRecord[]): Indexed {
       case "tag_hosts":
         out.tagHosts.push(r);
         break;
+      default: {
+        const unhandled: never = r.db_name;
+        void unhandled;
+      }
     }
   }
   return out;
@@ -235,24 +322,22 @@ function buildKeys(idx: Indexed): KeyBuildResult {
   return { keys, keyEidByTermiusId };
 }
 
-function buildFolders(idx: Indexed): FolderBuildResult {
-  // Each group maps to a Voltius folder; folder hierarchy via group's
-  // `parent_group` foreign key.
-  const folderEidByGroupId = new Map<number, string>();
-  const folders = Array.from(idx.groups.values()).map((g, i) => {
-    const eid = `tf${i}`;
-    folderEidByGroupId.set(g.termius_id, eid);
-    return { eid, group: g };
-  }).map(({ eid, group }) => ({
-    _eid: eid,
-    name: str(group.decrypted.label) ?? `Group ${group.termius_id}`,
-    object_type: "connection",
-    parent_folder_eid: group.foreign_keys?.parent_group != null
-      ? folderEidByGroupId.get(group.foreign_keys.parent_group)
-      : undefined,
-  }));
-
-  return { folders, folderEidByGroupId };
+/** One Voltius folder per record: groups become host folders, snippet packages snippet folders. */
+function foldersFrom(
+  records: TermiusRecord[],
+  { prefix, objectType, fallback, parentField }: { prefix: string; objectType: string; fallback: string; parentField?: string },
+): FolderBuildResult {
+  const folderEidById = new Map(records.map((r, i) => [r.termius_id, `${prefix}${i}`]));
+  const folders = records.map((r, i) => {
+    const parentId = parentField ? r.foreign_keys?.[parentField] : undefined;
+    return {
+      _eid: `${prefix}${i}`,
+      name: str(r.decrypted.label) ?? `${fallback} ${shownId(r)}`,
+      object_type: objectType,
+      parent_folder_eid: parentId != null ? folderEidById.get(parentId) : undefined,
+    };
+  });
+  return { folders, folderEidById };
 }
 
 function buildIdentities(idx: Indexed, keyEidByTermiusId: Map<number, string>): IdentityBuildResult {
@@ -270,11 +355,11 @@ function buildIdentities(idx: Indexed, keyEidByTermiusId: Map<number, string>): 
 
   // Only visible identities become Voltius Identity rows.
   const identities: IdentityExport[] = [];
-  const identityEidByTermiusId = new Map<number, string>();
-  const pushIdentity = (termiusId: number, identity: Omit<IdentityExport, "_eid" | "tags"> & { tags?: string[] }) => {
-    if (identityEidByTermiusId.has(termiusId)) return;
+  const identityEidByRecord = new Map<string, string>();
+  const pushIdentity = (source: TermiusRecord, identity: Omit<IdentityExport, "_eid" | "tags"> & { tags?: string[] }) => {
+    if (identityEidByRecord.has(recordKey(source))) return;
     const eid = `ti${identities.length}`;
-    identityEidByTermiusId.set(termiusId, eid);
+    identityEidByRecord.set(recordKey(source), eid);
     identities.push({
       _eid: eid,
       tags: [],
@@ -287,7 +372,7 @@ function buildIdentities(idx: Indexed, keyEidByTermiusId: Map<number, string>): 
     const username = str(auth.decrypted.username) ?? "";
     const password = str(auth.decrypted.password);
     if (!username || !password) continue;
-    pushIdentity(auth.termius_id, {
+    pushIdentity(auth, {
       name: str(auth.decrypted.label) ?? username,
       username,
       password,
@@ -300,7 +385,7 @@ function buildIdentities(idx: Indexed, keyEidByTermiusId: Map<number, string>): 
     const username = str(identity.decrypted.username) ?? str(linkedAuth?.decrypted.username) ?? "";
     if (!username) continue;
     const keyId = linkedAuth && str(linkedAuth.decrypted.private_key) ? linkedAuth.termius_id : undefined;
-    pushIdentity(identity.termius_id, {
+    pushIdentity(identity, {
       name: str(identity.decrypted.label) ?? username,
       username,
       password: str(identity.decrypted.password) ?? str(linkedAuth?.decrypted.password),
@@ -308,7 +393,7 @@ function buildIdentities(idx: Indexed, keyEidByTermiusId: Map<number, string>): 
     });
   }
 
-  return { identities, identityBySshConfigId, identityEidByTermiusId };
+  return { identities, identityBySshConfigId, identityEidByRecord };
 }
 
 function buildChainBySshConfigId(idx: Indexed): Map<number, number[]> {
@@ -317,7 +402,8 @@ function buildChainBySshConfigId(idx: Indexed): Map<number, number[]> {
   const chainBySshConfigId = new Map<number, number[]>();
   for (const chain of idx.hostChains) {
     const sshConfigId = chain.foreign_keys?.ssh_config ?? num(chain.decrypted.ssh_config);
-    const hops = (chain.foreign_key_arrays?.hosts_chain ?? []).filter(id => id > 0);
+    // 0 is a placeholder; a negative id is a host Termius has not synced yet.
+    const hops = (chain.foreign_key_arrays?.hosts_chain ?? []).filter(id => id !== 0);
     if (sshConfigId != null && hops.length > 0) {
       chainBySshConfigId.set(sshConfigId, hops);
     }
@@ -381,7 +467,7 @@ function buildConnections(idx: Indexed, input: ConnectionBuildInput): Connection
           password = idPassword;
         }
         if (isVisible) {
-          identityEid = input.identityEidByTermiusId.get(identity.termius_id);
+          identityEid = input.identityEidByRecord.get(recordKey(identity));
         }
       }
     }
@@ -402,7 +488,7 @@ function buildConnections(idx: Indexed, input: ConnectionBuildInput): Connection
             username: str(hopIdentity?.decrypted.username) ?? "",
             _connection_eid: connectionEidByHostId.get(hopHostId),
             _identity_eid: hopIdentity && bool(hopIdentity.decrypted.is_visible)
-              ? input.identityEidByTermiusId.get(hopIdentity.termius_id)
+              ? input.identityEidByRecord.get(recordKey(hopIdentity))
               : undefined,
           };
         })
@@ -439,16 +525,31 @@ function buildConnections(idx: Indexed, input: ConnectionBuildInput): Connection
   return { connections, connectionEidByHostId };
 }
 
-function buildSnippets(idx: Indexed): SnippetExport[] {
-  return idx.snippets.map((s, i) => ({
-    _eid: `ts${i}`,
-    name: str(s.decrypted.label) ?? `Snippet ${s.termius_id}`,
-    content: str(s.decrypted.script) ?? "",
-    tags: [],
-    favorite: false,
-    only_for_connection_tags: [],
-    only_for_distros: [],
-  }));
+function packageOf(s: TermiusRecord): number | undefined {
+  return Object.entries(s.foreign_keys ?? {}).find(([field]) => targetStore(field) === "snippets_packages")?.[1];
+}
+
+function buildSnippets(idx: Indexed, folderEidByPackageId: Map<number, string>): SnippetExport[] {
+  return idx.snippets.map((s, i) => {
+    const packageId = packageOf(s);
+    const folderEid = packageId === undefined ? undefined : folderEidByPackageId.get(packageId);
+    return {
+      _eid: `ts${i}`,
+      name: str(s.decrypted.label) ?? `Snippet ${shownId(s)}`,
+      content: str(s.decrypted.script) ?? "",
+      tags: [],
+      favorite: false,
+      only_for_connection_tags: [],
+      only_for_distros: [],
+      ...(folderEid && { _folder_eid: folderEid }),
+    };
+  });
+}
+
+function unreadableNotices(snapshot: TermiusSnapshot): ImportNotice[] {
+  return Object.entries(snapshot.unreadable ?? {})
+    .filter(([store, count]) => count > 0 && isImportedStore(store))
+    .map(([store, count]) => ({ kind: "unreadable", text: `${store.replaceAll("_", " ")} (${count})` }));
 }
 
 function buildPortForwardingRules(
@@ -475,32 +576,39 @@ function buildPortForwardingRules(
 
 export function bundleFromTermius(text: string): ExportBundle {
   const snapshot = parseSnapshot(text);
-  const idx = indexRecords(snapshot.records);
+  const idx = indexRecords(withSyncedTargets(snapshot.records));
   const { keys: keysOut, keyEidByTermiusId } = buildKeys(idx);
-  const { folders: foldersOut, folderEidByGroupId } = buildFolders(idx);
+  const { folders: foldersOut, folderEidById: folderEidByGroupId } = foldersFrom([...idx.groups.values()], {
+    prefix: "tf", objectType: "connection", fallback: "Group", parentField: "parent_group",
+  });
   const {
     identities: identitiesOut,
     identityBySshConfigId,
-    identityEidByTermiusId,
+    identityEidByRecord,
   } = buildIdentities(idx, keyEidByTermiusId);
   const { connections: connectionsOut, connectionEidByHostId } = buildConnections(idx, {
     keyEidByTermiusId,
     folderEidByGroupId,
     identityBySshConfigId,
-    identityEidByTermiusId,
+    identityEidByRecord,
   });
-  const snippetsOut = buildSnippets(idx);
+  const { folders: snippetFolders, folderEidById: folderEidByPackageId } = foldersFrom(idx.snippetPackages, {
+    prefix: "tsp", objectType: "snippet", fallback: "Package",
+  });
+  const snippetsOut = buildSnippets(idx, folderEidByPackageId);
+  const notices = unreadableNotices(snapshot);
   const pfOut = buildPortForwardingRules(idx, connectionEidByHostId);
 
   return {
     version: 1,
     exported_at: new Date().toISOString(),
-    folders: foldersOut,
+    folders: [...foldersOut, ...snippetFolders],
     connections: connectionsOut,
     identities: identitiesOut,
     keys: keysOut,
     snippets: snippetsOut,
     portForwardingRules: pfOut,
+    ...(notices.length && { notices }),
   };
 }
 

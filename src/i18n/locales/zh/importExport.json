@@ -106,7 +106,8 @@
         "include": "无法读取 Include",
         "includeOutside": "~/.ssh 之外的 Include：未读取",
         "key": "IdentityFile 路径包含无法解析的占位符",
-        "proxyCommand": "暂不支持 ProxyCommand"
+        "proxyCommand": "暂不支持 ProxyCommand",
+        "unreadable": "无法读取：Termius 没有为这些记录保存 ID"
       }
     },
     "fileInput": {

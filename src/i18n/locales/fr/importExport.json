@@ -124,7 +124,8 @@
         "include": "Include illisible",
         "includeOutside": "Include hors de ~/.ssh : non lu",
         "key": "Le chemin IdentityFile contient des jetons impossibles à résoudre",
-        "proxyCommand": "ProxyCommand n'est pas encore pris en charge"
+        "proxyCommand": "ProxyCommand n'est pas encore pris en charge",
+        "unreadable": "Illisibles : Termius n'a enregistré aucun identifiant pour ces éléments"
       }
     },
     "fileInput": {
