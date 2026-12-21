@@ -3,7 +3,7 @@ import { invoke } from "@/lib/invoke";
 import { decodeLegacyText } from "@/utils/decodeLegacyText";
 import { importedBundle } from "../formats";
 import type { ConnectionExport, ExportBundle, FolderExport, JumpHostExport, PortForwardingRuleExport } from "../formats";
-import type { ProxyMode } from "@/types";
+import type { ProxyMode, TelnetLocalEcho } from "@/types";
 import { telnetConnection } from "./common";
 import { TELNET_DEFAULT_PORT } from "@/utils/connectionType";
 
@@ -161,6 +161,9 @@ function proxyFields(v: Map<string, string>): Partial<ConnectionExport> {
   };
 }
 
+// PuTTY's LocalEcho: 0 follows the server, 1 forces it on, 2 forces it off.
+const LOCAL_ECHO: Record<string, TelnetLocalEcho> = { "1": "on", "2": "off" };
+
 function toConnection(s: Session): ConnectionExport | undefined {
   const v = s.values;
   const name = s.name || undefined;
@@ -171,7 +174,12 @@ function toConnection(s: Session): ConnectionExport | undefined {
   if (!host) return undefined;
   if (protocol === "telnet") {
     const username = user ?? v.get("UserName") ?? "";
-    return { ...telnetConnection({ name, host, port: num(v.get("PortNumber"), TELNET_DEFAULT_PORT), username }), ...proxyFields(v) };
+    const localEcho = LOCAL_ECHO[v.get("LocalEcho") ?? ""];
+    return {
+      ...telnetConnection({ name, host, port: num(v.get("PortNumber"), TELNET_DEFAULT_PORT), username }),
+      ...(localEcho && { telnet_local_echo: localEcho }),
+      ...proxyFields(v),
+    };
   }
   const envVars = parseMap(v.get("Environment")).map(([key, value]) => ({ id: crypto.randomUUID(), key, value }));
   return {

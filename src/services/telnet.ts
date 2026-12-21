@@ -24,6 +24,7 @@ export async function telnetConnect(conn: Connection, sessionId: string): Promis
       port: conn.port,
       username: creds.username || undefined,
       password: creds.password || undefined,
+      localEcho: conn.telnet_local_echo,
       ...INITIAL_SIZE,
     },
     jumpHosts: jumpHosts.length ? jumpHosts : null,

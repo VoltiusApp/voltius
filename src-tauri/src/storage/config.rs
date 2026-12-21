@@ -386,6 +386,9 @@ pub struct Connection {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     /// FTP only: use explicit FTPS (AUTH TLS) instead of plain FTP.
     #[serde(default)]
     pub ftp_secure: bool,
@@ -501,6 +504,9 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     #[serde(default)]
     pub ftp_secure: bool,
     #[serde(default)]
@@ -1465,6 +1471,7 @@ mod tests {
             serial_stop_bits: Some(1),
             serial_flow_control: Some("none".into()),
             serial_auto_reconnect: Some(true),
+            telnet_local_echo: None,
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,

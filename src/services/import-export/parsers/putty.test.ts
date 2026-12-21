@@ -17,7 +17,7 @@ const unixSessions: [string, Record<string, string | number>][] = [
     HostName: "web.example.com", Protocol: "serial", PortNumber: 0, ProxyMethod: 2, ProxyHost: "socks.example.com", UserName: "admin",
     SerialLine: "/dev/ttyUSB0", SerialSpeed: 115200, SerialDataBits: 7, SerialStopHalfbits: 4, SerialParity: 2, SerialFlowControl: 2,
   }],
-  ["Old%20switch", { HostName: "10.0.0.2", Protocol: "telnet", PortNumber: 23, ...NO_PROXY, ...SERIAL_DEFAULTS }],
+  ["Old%20switch", { HostName: "10.0.0.2", Protocol: "telnet", PortNumber: 23, LocalEcho: 2, ...NO_PROXY, ...SERIAL_DEFAULTS }],
   ["Prod%20API", { HostName: "deploy@api.example.com", Protocol: "ssh", PortNumber: 2222, ...NO_PROXY, UserName: "", ...SERIAL_DEFAULTS }],
   ["Web%20%28proxied%29", {
     HostName: "web.example.com", Protocol: "ssh", PortNumber: 22, ProxyMethod: 2, ProxyHost: "socks.example.com", ProxyPort: 1080,
@@ -95,7 +95,7 @@ describe("bundleFromPutty", () => {
         name: "Lab console", tags: [], connection_type: "serial", serial_port: "/dev/ttyUSB0", serial_baud: 115200,
         serial_data_bits: 7, serial_parity: "even", serial_stop_bits: 2, serial_flow_control: "rts-cts",
       },
-      { name: "Old switch", host: "10.0.0.2", port: 23, username: "", auth_type: "password", tags: [], connection_type: "telnet" },
+      { name: "Old switch", host: "10.0.0.2", port: 23, username: "", auth_type: "password", tags: [], connection_type: "telnet", telnet_local_echo: "off" },
       ssh({ name: "Prod API", host: "api.example.com", port: 2222, username: "deploy" }),
       ssh({
         name: "Web (proxied)", host: "web.example.com", username: "admin", auth_type: "key", agent_forwarding: true,

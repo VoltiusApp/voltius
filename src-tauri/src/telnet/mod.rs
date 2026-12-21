@@ -43,6 +43,32 @@ pub struct TelnetOpenOptions {
     pub password: Option<String>,
     pub cols: u16,
     pub rows: u16,
+    #[serde(default)]
+    pub local_echo: LocalEcho,
+}
+
+/// Whether the client shows what the user types itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LocalEcho {
+    /// Always echo: for a device that claims to echo but does not.
+    On,
+    /// Never echo: for a raw console port that echoes by itself without negotiating.
+    Off,
+    /// Echo until the server says it echoes (RFC 857). Unknown values land here too.
+    #[default]
+    #[serde(other)]
+    Auto,
+}
+
+impl LocalEcho {
+    fn shows(self, negotiated: bool) -> bool {
+        match self {
+            Self::Auto => negotiated,
+            Self::On => true,
+            Self::Off => false,
+        }
+    }
 }
 
 enum Outgoing {
@@ -58,15 +84,29 @@ enum Outgoing {
 struct Shared {
     telnet: Telnet,
     login: AutoLogin,
+    local_echo: LocalEcho,
 }
 
 impl Shared {
+    fn new(
+        (cols, rows): (u16, u16),
+        username: Option<String>,
+        password: Option<String>,
+        local_echo: LocalEcho,
+    ) -> Self {
+        Self {
+            telnet: Telnet::new(cols, rows),
+            login: AutoLogin::new(username, password),
+            local_echo,
+        }
+    }
+
     /// What to send, and what to show in the terminal for it while the client echoes.
     fn encode(&mut self, outgoing: Outgoing) -> (Vec<u8>, Vec<u8>) {
         match outgoing {
             Outgoing::Input(data) => {
                 self.login.on_input(&data);
-                let shown = if self.telnet.echoes_locally() {
+                let shown = if self.local_echo.shows(self.telnet.echoes_locally()) {
                     local_echo(&data)
                 } else {
                     Vec::new()
@@ -209,6 +249,7 @@ pub async fn telnet_connect(
         password,
         cols,
         rows,
+        local_echo,
     } = options;
     let ask = AuthAsk::via_app(
         app.clone(),
@@ -243,10 +284,7 @@ pub async fn telnet_connect(
         )))
         .await?;
     let stream = stream.ok_or("Could not reach the Telnet server")?;
-    let mut shared = Shared {
-        telnet: Telnet::new(cols, rows),
-        login: AutoLogin::new(username, password),
-    };
+    let mut shared = Shared::new((cols, rows), username, password, local_echo);
     let (sender, receiver) = mpsc::unbounded_channel();
     if port == TELNET_PORT {
         let _ = sender.send(Outgoing::Encoded(shared.telnet.start()));
@@ -329,10 +367,12 @@ mod tests {
         mpsc::UnboundedSender<Outgoing>,
         mpsc::UnboundedReceiver<Outgoing>,
     ) {
-        let shared = Shared {
-            telnet: Telnet::new(80, 24),
-            login: AutoLogin::new(username.map(Into::into), password.map(Into::into)),
-        };
+        let shared = Shared::new(
+            (80, 24),
+            username.map(Into::into),
+            password.map(Into::into),
+            LocalEcho::Auto,
+        );
         let (sender, receiver) = mpsc::unbounded_channel();
         (shared, sender, receiver)
     }
@@ -441,6 +481,38 @@ mod tests {
         assert_eq!(&*seen.lock().unwrap(), b"ls\r\n", "the server echoes now");
         drop(server);
         run.await.unwrap();
+    }
+
+    fn shown_for(local_echo: LocalEcho, server_echoes: bool) -> Vec<u8> {
+        let mut shared = Shared::new((80, 24), None, None, local_echo);
+        if server_echoes {
+            shared.telnet.receive(&[protocol::IAC, 251, 1]);
+        }
+        shared.encode(Outgoing::Input(b"ls\r".to_vec())).1
+    }
+
+    #[test]
+    fn the_local_echo_setting_overrides_the_negotiation() {
+        assert_eq!(shown_for(LocalEcho::Auto, false), b"ls\r\n");
+        assert!(shown_for(LocalEcho::Auto, true).is_empty());
+        // A raw console that echoes by itself and never says so.
+        assert!(shown_for(LocalEcho::Off, false).is_empty());
+        // A device that claims to echo and does not.
+        assert_eq!(shown_for(LocalEcho::On, true), b"ls\r\n");
+    }
+
+    #[test]
+    fn the_local_echo_setting_reads_on_off_and_falls_back_to_auto() {
+        let read = |extra: &str| {
+            let json = format!(r#"{{"host":"h","port":23,"cols":80,"rows":24{extra}}}"#);
+            serde_json::from_str::<TelnetOpenOptions>(&json)
+                .unwrap()
+                .local_echo
+        };
+        assert_eq!(read(r#","localEcho":"on""#), LocalEcho::On);
+        assert_eq!(read(r#","localEcho":"off""#), LocalEcho::Off);
+        assert_eq!(read(""), LocalEcho::Auto);
+        assert_eq!(read(r#","localEcho":"sideways""#), LocalEcho::Auto);
     }
 
     #[tokio::test]

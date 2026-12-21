@@ -183,6 +183,14 @@ vi.mock("@/components/shared/PinButton", () => ({
 vi.mock("@/components/shared/PanelActionsMenu", () => ({
   PanelActionsMenu: ({ items }: { items: unknown[] }) => <div data-actions-menu data-count={items.length} />,
 }));
+vi.mock("./LocalEchoSelector", () => ({
+  default: ({ value, onChange }: { value?: string; onChange: (v: "on" | "off" | undefined) => void }) => (
+    <div data-local-echo={value ?? "auto"}>
+      <button data-echo-option="off" onClick={() => onChange("off")} />
+      <button data-echo-option="auto" onClick={() => onChange(undefined)} />
+    </div>
+  ),
+}));
 vi.mock("./EncodingSelector", () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <button data-encoding data-value={value} onClick={() => onChange("utf-8")} />
@@ -819,6 +827,22 @@ test("telnet form saves its route, login and encoding, warns that it is plaintex
   expect(screen.getByText("connections.form.telnetLoginHint")).toBeTruthy();
   expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("telnet form saves a local echo override and drops it again on automatic", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "console.lab", port: 2001, username: "admin", telnet_local_echo: "on" }),
+  });
+  expect(document.querySelector("[data-local-echo]")!.getAttribute("data-local-echo")).toBe("on");
+  const pick = async (key: string) => {
+    fireEvent.click(document.querySelector(`[data-echo-option="${key}"]`)!);
+    await act(async () => {
+      ref.current!.flush();
+    });
+    return onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0];
+  };
+  expect((await pick("off")).telnet_local_echo).toBe("off");
+  expect((await pick("auto")).telnet_local_echo).toBeUndefined();
 });
 
 test("with Telnet hosts turned off the picker greys Telnet out and says where to turn it on", async () => {
