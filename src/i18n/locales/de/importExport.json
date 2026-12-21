@@ -200,7 +200,7 @@
       },
       "securecrt": {
         "sub": "Sitzungs-.ini · XML-Export",
-        "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH- und serielle Sitzungen werden mit ihren gespeicherten Passwörtern importiert, Telnet-Sitzungen ohne; RLogin, Raw und andere Protokolle werden übersprungen.",
+        "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH-, serielle und Telnet-Sitzungen werden importiert, SSH- und Telnet-Sitzungen mit ihren gespeicherten Passwörtern; RLogin, Raw und andere Protokolle werden übersprungen.",
         "placeholder": "Lege hier eine SecureCRT-Sitzungs-.ini oder eine Export-Settings-.xml ab oder füge ihren Inhalt ein…"
       },
       "remmina": {

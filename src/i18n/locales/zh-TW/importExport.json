@@ -179,7 +179,7 @@
       },
       "securecrt": {
         "sub": "工作階段 .ini · XML 匯出",
-        "hint": "「自動擷取」會讀取 SecureCRT 的本機設定。您也可以拖放 Config/Sessions 中的工作階段 .ini，或由「檔案 → 匯出設定」產生的 XML 檔案。將匯入 SSH 與序列工作階段及其已儲存的密碼，Telnet 工作階段則不含密碼；RLogin、Raw 與其他通訊協定將略過。",
+        "hint": "「自動擷取」會讀取 SecureCRT 的本機設定。您也可以拖放 Config/Sessions 中的工作階段 .ini，或由「檔案 → 匯出設定」產生的 XML 檔案。將匯入 SSH、序列與 Telnet 工作階段，其中 SSH 與 Telnet 工作階段包含已儲存的密碼；RLogin、Raw 與其他通訊協定將略過。",
         "placeholder": "將 SecureCRT 工作階段 .ini 或匯出設定 .xml 拖放至此，或貼上其內容……"
       },
       "remmina": {

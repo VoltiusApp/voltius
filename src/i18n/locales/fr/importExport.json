@@ -221,7 +221,7 @@
       },
       "securecrt": {
         "sub": ".ini de session · export XML",
-        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH et série sont importées avec leurs mots de passe enregistrés, les sessions Telnet sans ; RLogin, Raw et les autres protocoles sont ignorés.",
+        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH, série et Telnet sont importées, les sessions SSH et Telnet avec leurs mots de passe enregistrés ; RLogin, Raw et les autres protocoles sont ignorés.",
         "placeholder": "Déposez ici le fichier .ini d'une session SecureCRT ou un export .xml, ou collez son contenu…"
       },
       "remmina": {

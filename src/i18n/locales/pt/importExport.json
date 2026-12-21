@@ -221,7 +221,7 @@
       },
       "securecrt": {
         "sub": "Sessão .ini · exportação XML",
-        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH e serial são importadas com suas senhas salvas, sessões Telnet sem elas; RLogin, Raw e outros protocolos são ignorados.",
+        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH, serial e Telnet são importadas, as SSH e Telnet com suas senhas salvas; RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um arquivo .ini de sessão do SecureCRT ou um arquivo .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
       },
       "remmina": {

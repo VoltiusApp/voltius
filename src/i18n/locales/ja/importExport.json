@@ -200,7 +200,7 @@
       },
       "securecrt": {
         "sub": "セッション .ini · XML エクスポート",
-        "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH とシリアルのセッションは保存済みパスワードとともに、Telnet のセッションはパスワードなしでインポートされます。RLogin、Raw などのプロトコルはスキップされます。",
+        "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH、シリアル、Telnet のセッションがインポートされ、SSH と Telnet のセッションは保存済みパスワードとともにインポートされます。RLogin、Raw などのプロトコルはスキップされます。",
         "placeholder": "SecureCRT のセッション .ini または Export Settings の .xml をここにドロップするか、内容を貼り付け…"
       },
       "remmina": {

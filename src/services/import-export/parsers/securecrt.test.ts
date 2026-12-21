@@ -146,6 +146,23 @@ describe("SecureCRT import", () => {
     }]);
   });
 
+  it("imports a Telnet session's saved password for the automatic sign-in", async () => {
+    mockDecrypt("");
+    const telnetIni = [
+      "\uFEFFS:\"Protocol Name\"=Telnet",
+      "D:\"Port\"=00000017",
+      "S:\"Hostname\"=olt.example.com",
+      "S:\"Username\"=admin",
+      "D:\"Session Password Saved\"=00000001",
+      `S:"Password V2"=${WEB}`,
+    ].join("\n");
+    const bundle = (await bundleFromSecureCrt(telnetIni)) as ExportBundle;
+    expect(bundle.connections).toEqual([{
+      name: "olt.example.com", host: "olt.example.com", port: 23, username: "admin", auth_type: "password", tags: [],
+      connection_type: "telnet", password: "Hunter2-é€", _eid: "sc0",
+    }]);
+  });
+
   it("reads a local config folder, using the global key for sessions that ask for it", async () => {
     vi.mocked(invoke).mockResolvedValueOnce({
       sessions: [

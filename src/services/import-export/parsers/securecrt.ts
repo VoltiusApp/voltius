@@ -168,15 +168,17 @@ function toConnection(s: Session, cfg: Config, keyEid: (path: string) => string 
   if (protocol !== "SSH2" && protocol !== "SSH1" && protocol !== "Telnet") return undefined;
   const host = str(o, "Hostname");
   if (!host) return undefined;
+  // SSH signs in with it, Telnet answers the server's password prompt with it.
+  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") || undefined : undefined;
   if (protocol === "Telnet") {
-    return { session: s, connection: telnetConnection({ name, host, port: num(o, "Port"), username: str(o, "Username"), notes }) };
+    const connection = telnetConnection({ name, host, port: num(o, "Port"), username: str(o, "Username"), notes });
+    return { session: s, password: encrypted, connection };
   }
   const identity = identityOf(o, cfg.globalIdentity);
   const keyRef = identity && keyEid(identity);
-  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") : undefined;
   return {
     session: s,
-    password: encrypted || undefined,
+    password: encrypted,
     connection: {
       name,
       host,

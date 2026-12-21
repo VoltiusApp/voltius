@@ -3,6 +3,7 @@ import { createHostShortcut } from "@/services/hostLinks";
 import { keyCertificate } from "@/services/keyCertificate";
 import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
+import EncodingSelector from "./EncodingSelector";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
@@ -385,7 +386,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: gatewayIdentityId ?? undefined } : undefined;
       const settings = desktop === "rdp"
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
-        : desktop === "vnc" ? { vnc: { view_only: viewOnly } } : {};
+        : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
+        // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
@@ -937,6 +940,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 {knockRow}
                 {proxyFields}
                 {wakeOnLanRow}
+                <EncodingSelector
+                  value={hostCommands.terminalEncoding}
+                  onChange={(v) => { markDirty(); hostCommands.setTerminalEncoding(v); }}
+                />
               </>
             )}
             {isDb && !isSqlite && (

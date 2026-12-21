@@ -214,7 +214,7 @@
       },
       "securecrt": {
         "sub": "Oturum .ini · XML dışa aktarımı",
-        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH ve seri oturumlar kayıtlı parolalarıyla, Telnet oturumları parolasız içe aktarılır; RLogin, Raw ve diğer protokoller atlanır.",
+        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH, seri ve Telnet oturumları içe aktarılır, SSH ve Telnet oturumları kayıtlı parolalarıyla birlikte; RLogin, Raw ve diğer protokoller atlanır.",
         "placeholder": "Bir SecureCRT oturum .ini dosyasını ya da .xml dışa aktarımını buraya bırakın veya içeriğini yapıştırın…"
       },
       "remmina": {
