@@ -12,6 +12,7 @@ import { useDragStore } from "@/stores/dragStore";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 import { DESKTOP_ICON, EDITOR_ICON } from "@/lib/conceptIcons";
+import type { TabStripOrientation } from "@/hooks/useTabStripScroll";
 
 export function sessionTabIcon(
   session: TerminalSession,
@@ -121,6 +122,7 @@ export function TitlebarTab({
   sessionIds = [],
   closeTitle = "",
   compact = false,
+  orientation = "horizontal",
 }: {
   itemKey: string;
   active: boolean;
@@ -146,12 +148,14 @@ export function TitlebarTab({
   sessionIds?: string[];
   closeTitle?: string;
   compact?: boolean;
+  orientation?: TabStripOrientation;
 }) {
+  const vertical = orientation === "vertical";
   if (renaming) {
     return (
       <div
         data-titlebar-key={itemKey}
-        className="relative flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 overflow-hidden"
+        className={`relative flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 overflow-hidden ${vertical ? "w-full min-w-0" : ""}`}
         style={tabSurfaceStyle(active)}
       >
         {icon}
@@ -177,7 +181,11 @@ export function TitlebarTab({
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
-      className={`group relative flex items-center h-9 rounded-xl text-base font-medium-bold shrink-0 transition-all ${compact ? "w-10 justify-center" : "gap-2 px-2 overflow-hidden"}`}
+      className={`group relative flex items-center h-9 rounded-xl text-base font-medium-bold shrink-0 transition-all ${
+        vertical
+          ? `w-full min-w-0 ${compact ? "justify-center" : "gap-2 px-2 overflow-hidden"}`
+          : `${compact ? "w-10 justify-center" : "gap-2 px-2 overflow-hidden"}`
+      }`}
       title={compact ? names.join("\n") : title}
       style={tabSurfaceStyle(active)}
       onMouseEnter={(e) => {
@@ -202,7 +210,7 @@ export function TitlebarTab({
           <TabCloseControl variant="badge" sessionIds={sessionIds} active={active} closeTitle={closeTitle} onClose={() => {}} />
         </span>
       ) : icon}
-      {!compact && <span className="max-w-[140px] truncate" onClick={onLabelClick}>
+      {!compact && <span className={`${vertical ? "flex-1 min-w-0 truncate text-left" : "max-w-[140px] truncate"}`} onClick={onLabelClick}>
         {label}
       </span>}
       {!compact && trailing}

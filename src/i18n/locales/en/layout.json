@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Collapse tab bar",
+      "expand": "Expand tab bar",
+      "resize": "Resize tab bar"
+    },
     "terminalWindows": {
       "move": "Move tab to window",
       "newWindow": "New window",

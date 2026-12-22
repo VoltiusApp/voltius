@@ -1,0 +1,103 @@
+import { useTranslation } from "react-i18next";
+import { Icon } from "@iconify/react";
+import { SIDE_TAB_RAIL_WIDTH, useUIStore } from "@/stores/uiStore";
+import { useToggle } from "@/stores/toggleSettingsStore";
+import { DragHandle } from "@/components/shared/DragHandle";
+import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { NewTabButton, TabStrip } from "@/components/layout/TabStrip";
+
+const COLLAPSED_WIDTH = 40;
+const KEYBOARD_STEP = 16;
+
+function RailIconButton({ icon, title, onClick }: { icon: string; title: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0 transition-colors"
+      style={{ color: "var(--t-text-dim)" }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.color = "var(--t-text-primary)";
+        e.currentTarget.style.background = "var(--t-bg-toolbar)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.color = "var(--t-text-dim)";
+        e.currentTarget.style.background = "transparent";
+      }}
+    >
+      <Icon icon={icon} width={16} />
+    </button>
+  );
+}
+
+/** Desktop side tab rail: the window's tabs shown vertically on the left,
+ * always visible across terminal/vault/SFTP views, resizable and collapsible. */
+export default function SideTabRail() {
+  const { t } = useTranslation();
+  const [sideTabs] = useToggle("side-tabs");
+  const width = useUIStore((s) => s.sideTabWidth);
+  const setWidth = useUIStore((s) => s.setSideTabWidth);
+  const collapsed = useUIStore((s) => s.sideTabCollapsed);
+  const setCollapsed = useUIStore((s) => s.setSideTabCollapsed);
+
+  const { dragging, handlers } = usePointerDrag({
+    cursor: "col-resize",
+    begin: (e) => ({ x: e.clientX, width }),
+    move: (e, start) => setWidth(start.width + (e.clientX - start.x)),
+  });
+
+  if (!sideTabs) return null;
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const direction = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!direction) return;
+    e.preventDefault();
+    setWidth(width + direction * KEYBOARD_STEP);
+  };
+
+  return (
+    <div
+      data-testid="side-tab-rail"
+      className="relative flex shrink-0 min-h-0 border-r border-r-(--t-border)"
+      style={{ width: collapsed ? COLLAPSED_WIDTH : width }}
+    >
+      <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
+        {collapsed ? (
+          <div className="flex flex-col items-center py-2 gap-1 shrink-0">
+            <RailIconButton
+              icon="lucide:panel-left-open"
+              title={t("layout.sideTabBar.expand")}
+              onClick={() => setCollapsed(false)}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-1 px-2 pt-2 pb-1 shrink-0">
+              <NewTabButton compact />
+              <RailIconButton
+                icon="lucide:panel-left-close"
+                title={t("layout.sideTabBar.collapse")}
+                onClick={() => setCollapsed(true)}
+              />
+            </div>
+            <TabStrip orientation="vertical" />
+          </>
+        )}
+      </div>
+      {!collapsed && (
+        <DragHandle
+          axis="x"
+          dragging={dragging}
+          data-testid="side-tab-rail-resize"
+          aria-label={t("layout.sideTabBar.resize")}
+          title={t("layout.sideTabBar.resize")}
+          className="absolute z-10 top-0 bottom-0 right-0 w-2"
+          onDoubleClick={() => setWidth(SIDE_TAB_RAIL_WIDTH.default)}
+          onKeyDown={onKeyDown}
+          {...handlers}
+        />
+      )}
+    </div>
+  );
+}

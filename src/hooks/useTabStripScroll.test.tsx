@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
-import { fadeMask, useTabStripScroll, wheelToHorizontal } from "./useTabStripScroll";
+import { fadeMask, useTabStripScroll, wheelToHorizontal, wheelToVertical } from "./useTabStripScroll";
 
 afterEach(cleanup);
 
@@ -50,5 +50,32 @@ describe("useTabStripScroll wheel", () => {
     overflowing(strip, 800, 800);
     expect(fireEvent.wheel(strip, { deltaY: 120 })).toBe(true);
     expect(strip.scrollLeft).toBe(0);
+  });
+});
+
+describe("vertical tab strip", () => {
+  it("turns a mouse wheel into vertical travel", () => {
+    expect(wheelToVertical({ deltaX: 0, deltaY: 100, deltaMode: 0 }, 500)).toBe(100);
+    expect(wheelToVertical({ deltaX: 0, deltaY: -3, deltaMode: 1 }, 500)).toBe(-48);
+    expect(wheelToVertical({ deltaX: 0, deltaY: 1, deltaMode: 2 }, 500)).toBe(500);
+  });
+
+  it("fades the top and bottom edges instead of the sides", () => {
+    expect(fadeMask({ start: false, end: true }, "vertical")?.maskImage).toMatch(/^linear-gradient\(to bottom, black 0.*transparent 100%\)$/);
+    expect(fadeMask({ start: true, end: false }, "vertical")?.maskImage).toMatch(/^linear-gradient\(to bottom, transparent 0.*black 100%\)$/);
+  });
+
+  it("scrolls an overflowing strip vertically and swallows the wheel", () => {
+    function VStrip() {
+      const { ref } = useTabStripScroll("a", "vertical");
+      return <div ref={ref} data-testid="vstrip" />;
+    }
+    const { getByTestId } = render(<VStrip />);
+    const strip = getByTestId("vstrip");
+    Object.defineProperty(strip, "clientHeight", { configurable: true, value: 200 });
+    Object.defineProperty(strip, "scrollHeight", { configurable: true, value: 800 });
+    const notCancelled = fireEvent.wheel(strip, { deltaY: 120 });
+    expect(strip.scrollTop).toBe(120);
+    expect(notCancelled).toBe(false);
   });
 });
