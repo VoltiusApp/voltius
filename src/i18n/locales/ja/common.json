@@ -93,6 +93,7 @@
       "identityPickUnavailable": "{{host}} 用の ID を利用できません",
       "failedToListIdentityPicks": "ID の選択を読み込めませんでした（{{status}}）",
       "failedToSaveIdentityPick": "ID の選択を保存できませんでした（{{status}}）",
+      "localDataKeptChanging": "ローカルデータが変更され続けたため、統合を完了できませんでした。もう一度お試しください。",
       "notConnectedToServer": "サーバーに接続されていません",
       "notAuthenticated": "認証されていません",
       "invalidSessionKey": "セッション鍵は 32 バイトである必要があります",

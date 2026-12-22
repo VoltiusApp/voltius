@@ -28,7 +28,7 @@ beforeEach(() => {
     if (cmd === "state_import") {
       h.secrets = { ...args!.secrets };
       h.clocks = { ...args!.secretClocks };
-      return null;
+      return true;
     }
     return cmd.endsWith("_list") ? [] : null;
   });

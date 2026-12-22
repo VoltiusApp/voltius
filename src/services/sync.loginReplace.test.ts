@@ -49,7 +49,7 @@ function serve() {
         return [];
       case "state_import":
         imports.push(args as (typeof imports)[number]);
-        return undefined;
+        return true;
       default:
         return cmd.endsWith("_list") ? [] : null;
     }
