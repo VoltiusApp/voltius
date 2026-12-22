@@ -48,7 +48,7 @@ export function useAutosave({
     pendingRef.current = false;
     setSaveState("saving");
     const result = onSaveRef.current();
-    if (result instanceof Promise) result.then(markSaved, markSaved);
+    if (result instanceof Promise) result.then(markSaved, () => setSaveState("dirty"));
     else markSaved();
   }, [markSaved]);
 

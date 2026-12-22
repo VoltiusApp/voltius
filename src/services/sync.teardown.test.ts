@@ -54,7 +54,7 @@ test("push without options uploads as before", async () => {
 test("a halted sync writes nothing local and uploads nothing", async () => {
   haltSync();
 
-  await expect(importMergedPayload({ files: {}, secrets: {} })).rejects.toThrow();
+  await expect(importMergedPayload({ files: {}, secrets: {} }, null)).rejects.toThrow();
   await expect(writeFilteredSettings()).rejects.toThrow();
   await expect(push()).rejects.toThrow();
 
@@ -67,7 +67,7 @@ test("a resumed sync writes again", async () => {
   haltSync();
   resumeSync();
 
-  await importMergedPayload({ files: {}, secrets: {} });
+  await importMergedPayload({ files: {}, secrets: {} }, null);
 
   expect(invoked("state_import")).toBe(true);
 });

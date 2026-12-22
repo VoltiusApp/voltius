@@ -2259,7 +2259,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
             if (failed.length === blobs.length) throw failed[0].error;
           }
 
-          await importMergedPayload(mergeRemotesInto(local, opened.map(({ remote }) => remote)).payload);
+          await importMergedPayload(mergeRemotesInto(local, opened.map(({ remote }) => remote)).payload, local);
           for (const { deviceId, remote } of opened) if (deviceId) notifyRemotePayloadMerged(deviceId, remote);
           return { failed, bestThemeRaw, bestThemeUpdatedAt };
         });

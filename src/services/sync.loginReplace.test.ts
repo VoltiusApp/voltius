@@ -29,7 +29,7 @@ const LOCAL_SECRETS = { [PROXY_KEY]: "proxy-pw", [LOCAL_HOST_KEY]: "old" };
 const LOCAL_CLOCKS = { [PROXY_KEY]: "2026-01-01T00:00:00.000Z", [LOCAL_HOST_KEY]: "2026-01-01T00:00:00.000Z" };
 
 function serve() {
-  const imports: Array<{ secrets: Record<string, string>; secretClocks: Record<string, string> }> = [];
+  const imports: Array<{ secrets: Record<string, string>; secretClocks: Record<string, string>; readSecretClocks: Record<string, string> | null }> = [];
   h.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
     switch (cmd) {
       case "keychain_get":
@@ -82,6 +82,7 @@ test("a replacing login keeps the device-only global proxy password and nothing 
   expect(imports).toHaveLength(1);
   expect(imports[0].secrets).toEqual({ [PROXY_KEY]: "proxy-pw", [REMOTE_HOST_KEY]: "new" });
   expect(imports[0].secretClocks[PROXY_KEY]).toBe(LOCAL_CLOCKS[PROXY_KEY]);
+  expect(imports[0].readSecretClocks).toBeNull();
 });
 
 test("once the proxy setting syncs, its password is the account's to restore, not the device's", async () => {

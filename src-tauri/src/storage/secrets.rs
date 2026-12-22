@@ -156,13 +156,29 @@ impl SecretsStore {
     /// Replace the store with a merged secrets+clocks set (from a sync merge or a
     /// full backup restore). Replacing rather than extending lets deletions apply:
     /// a key merged away (tombstoned) is removed from the live secret map.
+    /// `read_clocks` are the clocks the merge was computed from: a key written since
+    /// keeps that write unless the merge carries a newer one. None replaces outright.
     pub fn replace_all(
         &self,
-        secrets: HashMap<String, String>,
-        clocks: HashMap<String, String>,
+        mut secrets: HashMap<String, String>,
+        mut clocks: HashMap<String, String>,
+        read_clocks: Option<&HashMap<String, String>>,
     ) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;
+        if let Some(read) = read_clocks {
+            for (key, clock) in &inner.clocks {
+                let written_since = read.get(key) != Some(clock);
+                if !written_since || clocks.get(key).is_some_and(|c| c > clock) {
+                    continue;
+                }
+                clocks.insert(key.clone(), clock.clone());
+                match inner.secrets.get(key) {
+                    Some(value) => secrets.insert(key.clone(), value.clone()),
+                    None => secrets.remove(key),
+                };
+            }
+        }
         inner.secrets = secrets;
         inner.clocks = clocks;
         save(inner)
@@ -1164,6 +1180,87 @@ mod tests {
         store.lock();
         store.unlock(path, [7u8; 32]).unwrap();
         assert_eq!(store.get("password:a").unwrap(), None);
+    }
+
+    #[test]
+    fn an_import_keeps_a_delete_made_after_its_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        store.set("key:k:passphrase".into(), "pw".into()).unwrap();
+        let read = store.export_all().unwrap();
+        store.delete("key:k:passphrase").unwrap();
+        let tombstone = store.export_all().unwrap().clocks["key:k:passphrase"].clone();
+
+        store
+            .replace_all(read.secrets, read.clocks.clone(), Some(&read.clocks))
+            .unwrap();
+
+        assert_eq!(store.get("key:k:passphrase").unwrap(), None);
+        assert_eq!(
+            store.export_all().unwrap().clocks["key:k:passphrase"],
+            tombstone
+        );
+    }
+
+    #[test]
+    fn an_import_keeps_a_secret_set_after_its_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        let read = store.export_all().unwrap();
+        store.set("password:new".into(), "pw".into()).unwrap();
+
+        store
+            .replace_all(read.secrets, read.clocks.clone(), Some(&read.clocks))
+            .unwrap();
+
+        assert_eq!(store.get("password:new").unwrap().as_deref(), Some("pw"));
+    }
+
+    #[test]
+    fn an_import_still_applies_a_newer_merged_write_over_one_made_after_its_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        let read = store.export_all().unwrap();
+        store.set("password:a".into(), "local".into()).unwrap();
+        let clocks =
+            HashMap::from([("password:a".to_string(), "9999-01-01T00:00:00Z".to_string())]);
+        let secrets = HashMap::from([("password:a".to_string(), "remote".to_string())]);
+
+        store
+            .replace_all(secrets, clocks, Some(&read.clocks))
+            .unwrap();
+
+        assert_eq!(store.get("password:a").unwrap().as_deref(), Some("remote"));
+    }
+
+    #[test]
+    fn an_import_applies_merged_tombstones_to_keys_untouched_since_its_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        store.set("password:a".into(), "pw".into()).unwrap();
+        let read = store.export_all().unwrap();
+        let clocks =
+            HashMap::from([("password:a".to_string(), "9999-01-01T00:00:00Z".to_string())]);
+
+        store
+            .replace_all(HashMap::new(), clocks, Some(&read.clocks))
+            .unwrap();
+
+        assert_eq!(store.get("password:a").unwrap(), None);
+    }
+
+    #[test]
+    fn an_import_without_a_read_replaces_everything() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        store.set("password:a".into(), "pw".into()).unwrap();
+
+        store
+            .replace_all(HashMap::new(), HashMap::new(), None)
+            .unwrap();
+
+        assert_eq!(store.get("password:a").unwrap(), None);
+        assert!(store.export_all().unwrap().clocks.is_empty());
     }
 
     fn point_store_at(store: &SecretsStore, path: PathBuf) {

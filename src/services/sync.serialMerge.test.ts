@@ -36,6 +36,21 @@ test("overlapping merges both keep their entities", async () => {
   expect(ids).toEqual(["from-cloud", "from-lan"]);
 });
 
+test("the import is told which secret clocks the merge read", async () => {
+  await mergeRemotePayload("peer", payload([entity("p")]));
+  const [, args] = h.invoke.mock.calls.find(([cmd]) => cmd === "state_import")!;
+  expect(args.readSecretClocks).toEqual({});
+});
+
+test("a deletion from one device is stored, so an older blob from another can't bring the secret back", () => {
+  const empty = { files: {}, secrets: {}, secret_clocks: {} };
+  const deletion = { files: {}, secrets: {}, secret_clocks: { "key:k:passphrase": "2026-01-02T00:00:00.000Z" } };
+  const stale = { files: {}, secrets: { "key:k:passphrase": "pw" }, secret_clocks: { "key:k:passphrase": AT } };
+  const stored = mergeBlobPayload(empty, deletion);
+  expect(stored.changed).toBe(true);
+  expect(mergeBlobPayload(stored.payload, stale).payload.secrets).toEqual({});
+});
+
 test("a non-array remote file changes nothing", () => {
   const base = payload([entity("a")]);
   const { payload: merged, changed } = mergeBlobPayload(base, payload(null));

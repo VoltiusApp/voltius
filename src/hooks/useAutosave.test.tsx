@@ -7,16 +7,18 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 let setValue: (v: string) => void = () => {};
 let lastBlocked = false;
+let lastSaveState = "";
 
-function Harness({ onSave, flushOnUnmount }: { onSave: (v: string) => void; flushOnUnmount?: boolean }) {
+function Harness({ onSave, flushOnUnmount }: { onSave: (v: string) => void | Promise<void>; flushOnUnmount?: boolean }) {
   const [value, set] = useState("start");
-  const { schedule, markDirty, blocked } = useAutosave({
+  const { schedule, markDirty, blocked, saveState } = useAutosave({
     onSave: () => onSave(value),
     canSave: () => value.trim().length > 0,
     flushOnUnmount,
   });
   setValue = (v) => { markDirty(); set(v); };
   lastBlocked = blocked;
+  lastSaveState = saveState;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => schedule(), [value]);
   return null;
@@ -31,6 +33,14 @@ describe("useAutosave", () => {
     expect(lastBlocked).toBe(true);
     act(() => setValue("ok"));
     expect(lastBlocked).toBe(false);
+  });
+
+  test("a save that fails shows as unsaved, never saved", async () => {
+    vi.useFakeTimers();
+    render(<Harness onSave={() => Promise.reject(new Error("disk full"))} />);
+    act(() => setValue("typed"));
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(lastSaveState).toBe("dirty");
   });
 
   test("flushOnUnmount saves the edit still waiting on the debounce", () => {

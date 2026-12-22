@@ -149,7 +149,7 @@ async function writeGroup(
   await unlockVaultIfNeeded();
   await serialMerge(async () => {
     const local = await invoke<BlobPayload>("state_export_raw");
-    await importMergedPayload(mergeBlobPayload(local, patch).payload);
+    await importMergedPayload(mergeBlobPayload(local, patch).payload, local);
   });
   scheduleSync();
 }

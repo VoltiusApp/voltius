@@ -83,7 +83,7 @@ export async function mergeIntoLocal(next: BlobPayload): Promise<{ before: BlobP
   const result = await serialMerge(async () => {
     const before = await readLocalState();
     const after = mergeBlobPayload(before, next).payload;
-    await importMergedPayload(after);
+    await importMergedPayload(after, before);
     return { before, after };
   });
   await reloadAllStores();

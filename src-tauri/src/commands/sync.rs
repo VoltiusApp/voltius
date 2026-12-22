@@ -308,7 +308,7 @@ pub fn backup_import(
         write_atomic(&dest, content.as_bytes())
             .map_err(|e| format!("Failed to restore {filename}: {}", String::from(e)))?;
     }
-    state.replace_all(payload.secrets, payload.secret_clocks)?;
+    state.replace_all(payload.secrets, payload.secret_clocks, None)?;
 
     Ok(ImportResult {
         account_id: header.account_id,
@@ -369,6 +369,7 @@ pub fn state_import(
     files: HashMap<String, String>,
     secrets: HashMap<String, String>,
     secret_clocks: Option<HashMap<String, String>>,
+    read_secret_clocks: Option<HashMap<String, String>>,
 ) -> Result<(), String> {
     let dir = config_dir();
     for (filename, content) in &files {
@@ -377,7 +378,11 @@ pub fn state_import(
                 .map_err(|e| format!("Failed to write {filename}: {}", String::from(e)))?;
         }
     }
-    state.replace_all(secrets, secret_clocks.unwrap_or_default())?;
+    state.replace_all(
+        secrets,
+        secret_clocks.unwrap_or_default(),
+        read_secret_clocks.as_ref(),
+    )?;
     Ok(())
 }
 
