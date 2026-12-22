@@ -155,6 +155,9 @@ export interface ProxyOverride {
 
 export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet";
 
+/** A Telnet host's local echo override; unset follows the server. */
+export type TelnetLocalEcho = "on" | "off";
+
 /** The session types whose terminal talks to a transport of its own. */
 export type TerminalTransport = "ssh" | "local" | "serial" | "telnet";
 
@@ -256,6 +259,8 @@ export interface Connection {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
   updated_at: string;
   deleted_at?: string;
   sort_key?: string;
@@ -313,6 +318,8 @@ export interface ConnectionFormData {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
 }
 
 export interface KnownHost {

@@ -209,6 +209,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Eco local",
+      "options": {
+        "auto": "Eco local: automático",
+        "on": "Eco local: sempre ativo",
+        "off": "Eco local: sempre desativado"
+      },
+      "hints": {
+        "auto": "Faz eco até o servidor assumir o eco",
+        "on": "Para um equipamento que anuncia eco mas não o faz. As palavras-passe escritas também aparecem",
+        "off": "Para uma porta de consola que já faz eco sozinha"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Nenhuma variável de ambiente",
       "emptySubtitle": "As variáveis serão definidas ao conectar a este host",

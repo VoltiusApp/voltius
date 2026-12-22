@@ -209,6 +209,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Lokales Echo",
+      "options": {
+        "auto": "Lokales Echo: automatisch",
+        "on": "Lokales Echo: immer an",
+        "off": "Lokales Echo: immer aus"
+      },
+      "hints": {
+        "auto": "Echo, bis der Server selbst echot",
+        "on": "Für Geräte, die ein Echo ankündigen, aber keins senden. Getippte Passwörter sind dann sichtbar",
+        "off": "Für Konsolen-Ports, die selbst echoen"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Keine Umgebungsvariablen",
       "emptySubtitle": "Variablen werden beim Verbinden mit diesem Host gesetzt",

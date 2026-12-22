@@ -209,6 +209,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Místní echo",
+      "options": {
+        "auto": "Místní echo: automaticky",
+        "on": "Místní echo: vždy zapnuto",
+        "off": "Místní echo: vždy vypnuto"
+      },
+      "hints": {
+        "auto": "Echo, dokud ho nepřevezme server",
+        "on": "Pro zařízení, které echo ohlásí, ale neposílá. Zadaná hesla budou také vidět",
+        "off": "Pro konzolový port, který echo dělá sám"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Žádné proměnné prostředí",
       "emptySubtitle": "Proměnné se nastaví při připojení k tomuto hostu",
