@@ -17,6 +17,7 @@ import { STATUS_TONE_COLOR, pingStatusMotion, pingStatusTone } from "@/utils/sta
 import { MiniAvatar } from "@/components/shared/AvatarStack";
 import { useConnectionPresence } from "@/hooks/useConnectionPresence";
 import { useUIContributions } from "@/hooks/useUIContributions";
+import { pluginConnectionView } from "@/plugins/projection";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { buildConnectionMenuItems } from "@/utils/connectionMenuItems";
 import { useCanConnect } from "@/hooks/useCanConnect";
@@ -93,7 +94,7 @@ function HostCardBody({
   const isDesktop = isDesktopProtocol(connection);
   const hasShell = !isRawTerminalProtocol(connection) && opensTerminal(connection);
   const protocol = protocolLabel(connection);
-  const contributions = useUIContributions("connection.contextMenu", connection);
+  const contributions = useUIContributions("connection.contextMenu", pluginConnectionView(connection));
   const newerVersionReason = newerVersionReasonOf(connection, t);
   const canConnect = useCanConnect(connection) && !newerVersionReason;
   const canEditForm = canEdit && !newerVersionReason;

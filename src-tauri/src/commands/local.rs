@@ -1,6 +1,7 @@
 use crate::local::session::LocalSessionManager;
 use crate::terminal_output::TerminalOutputs;
 use serde::Serialize;
+use std::collections::HashMap;
 use tauri::AppHandle;
 
 #[derive(Serialize)]
@@ -231,6 +232,9 @@ pub async fn local_connect(
     shell: Option<String>,
     cwd: Option<String>,
     shell_integration: Option<bool>,
+    args: Option<Vec<String>>,
+    env: Option<HashMap<String, String>>,
+    key_content: Option<String>,
 ) -> Result<(), String> {
     state
         .spawn(
@@ -241,6 +245,9 @@ pub async fn local_connect(
             shell,
             cwd,
             shell_integration.unwrap_or(true),
+            args,
+            env,
+            key_content,
         )
         .await
 }

@@ -80,6 +80,11 @@ export interface PluginConnection extends PluginObjectPlacement {
    * imply it, since a personal connection can live in a local vault too.
    */
   team?: boolean;
+  /** `~/.ssh/config` alias when the connection is managed by ssh-config sync. */
+  sshConfigAlias?: string;
+  /** True when the connection routes through jump hosts or a non-direct proxy,
+   *  which a local CLI can only follow through its own ssh-config entry. */
+  customRoute?: boolean;
 }
 
 export interface PluginConnectionInput {
@@ -474,6 +479,26 @@ export interface PluginSession {
   title?: string;
   /** The user locked this tab: `sessions.close` rejects with `tab_locked`. */
   locked?: boolean;
+  /** True when this SSH session runs inside a container/pod (docker/lxc/k8s exec). */
+  containerExec?: boolean;
+}
+
+/** A local terminal tab running a fixed executable — e.g. a local sftp client.
+ *  Requires the gated "local:exec" permission. */
+export interface LocalCommandTabSpec {
+  /** Executable to run: an absolute path, or a bare name resolved via PATH. */
+  program: string;
+  args?: string[];
+  env?: Record<string, string>;
+  cwd?: string;
+  title?: string;
+  /** Insert the new tab immediately after this session's tab. */
+  afterSessionId?: string;
+  /** Resolve the connection's vault key material into a private (0600) temp
+   *  file, replace `{keyFile}` placeholders in `args` with its path, and delete
+   *  it when the session ends. Without key material the placeholder args are
+   *  dropped so the CLI can fall back to its own config or a prompt. */
+  keyFromConnectionId?: string;
 }
 
 // ─── Files (SFTP / FTP / local) ────────────────────────────────────────────
@@ -618,6 +643,8 @@ export interface ContributedAction {
   shortcut?: string;
   /** If provided, item is only shown when this returns true. Errors are treated as false. */
   when?: (context: unknown) => boolean;
+  /** Greys the item out and shows this as its tooltip. */
+  disabledReason?: string;
 }
 
 /** Named UI slots where plugins can inject actions. */
@@ -629,10 +656,18 @@ export type UISlot =
   | "identity.contextMenu"
   | "identity.panelActions"
   | "portForwardingRule.contextMenu"
+  | "session.contextMenu"
   | "home.bgContextMenu"
   | "keychain.bgContextMenu"
   | "home.toolbar.hostMenu"
   | "settings.vaults";
+
+export interface SessionContextMenuContext {
+  session: PluginSession;
+  connection: PluginConnection | null;
+  /** True when this session's tab is the active one. */
+  active: boolean;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type UIContributionFactory = (ctx: any) => ContributedAction[];
@@ -902,6 +937,8 @@ export interface PluginAPI {
   pluginId: string;
   /** Returns true if this plugin is currently enabled in the registry. */
   isActive(): boolean;
+  /** Host OS reported by the backend: "linux" | "macos" | "windows" | "android" | "ios". */
+  platform(): Promise<string>;
 
   // SSH keys (requires keys:*)
   keys: {
@@ -1314,6 +1351,13 @@ export interface PluginAPI {
     /** Open (connect) a saved connection by id. Resolves to the new sessionId. Requires sessions:write.
      *  `background: true` opens the tab without stealing the user's active one. */
     open(connectionId: string, options?: { background?: boolean }): Promise<string>;
+    /**
+     * Open a local terminal tab running a fixed executable (e.g. a local sftp
+     * client) and return the new session id. The tab is inserted right after
+     * `afterSessionId`'s tab when given and becomes active. Requires the gated
+     * `local:exec` permission.
+     */
+    openLocalCommand(spec: LocalCommandTabSpec): Promise<string>;
     /** Close (disconnect) a session by id. Requires sessions:write. Rejects with `tab_locked`, or with
      *  `transaction_open` while the user is asked to roll back a database session's open transaction. */
     close(sessionId: string): Promise<void>;

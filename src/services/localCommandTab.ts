@@ -1,0 +1,101 @@
+import i18n from "@/i18n";
+import { useSessionStore } from "@/stores/sessionStore";
+import { findSessionPane, useLayoutStore } from "@/stores/layoutStore";
+import { useUIStore } from "@/stores/uiStore";
+import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
+import { findAnyConnection } from "@/stores/connectionStore";
+import { resolveConnectionCredentials } from "@/services/credentials";
+import { fsExists } from "@/services/sftp";
+import type { LocalCommandTabSpec } from "@/plugins/api";
+
+/** Replaced in args with the path of the temporary key file the backend writes. */
+export const KEY_FILE_PLACEHOLDER = "{keyFile}";
+
+const looksLikePath = (program: string) => program.includes("/") || program.includes("\\");
+
+/** Drop `-i {keyFile}` when no key material was resolved, so the CLI can fall back to its own defaults. */
+function stripKeyPlaceholder(args: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const arg of args) {
+    if (arg === KEY_FILE_PLACEHOLDER) {
+      if (out[out.length - 1] === "-i") out.pop();
+      continue;
+    }
+    out.push(arg);
+  }
+  return out;
+}
+
+function validateSpec(spec: LocalCommandTabSpec): {
+  program: string; args: string[]; env: Record<string, string>; cwd?: string; title?: string;
+} {
+  const program = typeof spec.program === "string" ? spec.program.trim() : "";
+  if (!program) throw new Error("openLocalCommand: program must be a non-empty string");
+  if (spec.args !== undefined && (!Array.isArray(spec.args) || spec.args.some((a) => typeof a !== "string"))) {
+    throw new Error("openLocalCommand: args must be an array of strings");
+  }
+  if (spec.env !== undefined) {
+    if (typeof spec.env !== "object" || spec.env === null || Array.isArray(spec.env)
+      || Object.entries(spec.env).some(([k, v]) => !k || typeof v !== "string")) {
+      throw new Error("openLocalCommand: env must map strings to strings");
+    }
+  }
+  if (spec.cwd !== undefined && typeof spec.cwd !== "string") throw new Error("openLocalCommand: cwd must be a string");
+  if (spec.title !== undefined && typeof spec.title !== "string") throw new Error("openLocalCommand: title must be a string");
+  return {
+    program,
+    args: spec.args ? [...spec.args] : [],
+    env: spec.env ? { ...spec.env } : {},
+    cwd: spec.cwd?.trim() || undefined,
+    title: spec.title?.trim() || undefined,
+  };
+}
+
+/**
+ * Opens a local terminal tab running a fixed executable, placed after
+ * `afterSessionId`'s tab and activated. The shared implementation behind the
+ * plugin `sessions.openLocalCommand` API.
+ */
+export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<string> {
+  const scope = interactionWindow();
+  const { program, args, env, cwd, title } = validateSpec(spec);
+
+  if (looksLikePath(program) && !(await fsExists(program))) {
+    throw new Error(`Executable not found: ${program}`);
+  }
+
+  let privateKey: string | undefined;
+  if (spec.keyFromConnectionId) {
+    const connection = findAnyConnection(spec.keyFromConnectionId);
+    if (!connection) throw new Error(`Connection ${spec.keyFromConnectionId} not found`);
+    const creds = await resolveConnectionCredentials(connection);
+    privateKey = creds.privateKey;
+  }
+  const finalArgs = privateKey ? args : stripKeyPlaceholder(args);
+  const finalTitle = title || program.split(/[\\/]/).pop() || i18n.t("panes.badge.local");
+
+  let sessionId = "";
+  runInWindow(scope, () => {
+    const store = useSessionStore.getState();
+    const after = spec.afterSessionId ? store.sessions.find((s) => s.id === spec.afterSessionId) : undefined;
+    sessionId = store.beginLocalCommand({
+      command: program,
+      args: finalArgs,
+      env,
+      cwd,
+      title: finalTitle,
+      keyContent: privateKey,
+    });
+    const layout = useLayoutStore.getState();
+    if (after) {
+      const pane = findSessionPane(layout.splitTabs, after.id);
+      layout.placeTitlebarItem(`session:${sessionId}`, pane ? `split:${pane.tabId}` : `session:${after.id}`, "after");
+    }
+    layout.setSplitTabActive(false);
+    useSessionStore.getState().setActive(sessionId);
+    const ui = useUIStore.getState();
+    ui.setSftpPanelOpen(false);
+    ui.setActiveNav("terminal");
+  });
+  return sessionId;
+}
