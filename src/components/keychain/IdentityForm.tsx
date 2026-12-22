@@ -35,6 +35,7 @@ import { PinButton } from "@/components/shared/PinButton";
 import { useIdentityStore } from "@/stores/identityStore";
 import { KeyFileDropZone } from "./KeyForm";
 import { PublicKeyField, isPublicKeyInvalid } from "./PublicKeyField";
+import { isSecurityKeyFile } from "./keyDetection";
 import { useDerivedPublicKey } from "./useDerivedPublicKey";
 import type { Connection, Identity, IdentityFormData } from "@/types";
 import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
@@ -184,6 +185,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   };
 
   const isInline = keyId === "__inline__";
+  const inlineSecurityKey = isInline && isSecurityKeyFile(inlinePrivKey);
 
   useEffect(() => {
     void loadKeys();
@@ -212,11 +214,11 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
         totp.edited(),
       ));
     },
-    // Same rule as KeyForm: an inline public half that is not a key is never
-    // persisted, and the inline error under the field says why.
+    // Same rules as KeyForm: an inline public half that is not a key and a
+    // security key file are never persisted, and the inline error says why.
     canSave: () =>
       !!username.trim()
-      && (!isInline || (!!inlinePrivKey.trim() && !isPublicKeyInvalid(inlinePublicKey))),
+      && (!isInline || (!!inlinePrivKey.trim() && !inlineSecurityKey && !isPublicKeyInvalid(inlinePublicKey))),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -377,6 +379,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
                 {...inlineKeyField.fieldProps}
               />
               <FieldError show={inlineKeyField.invalid} />
+              <FieldError show={inlineSecurityKey}>{t("errors.ssh-security-key-unsupported")}</FieldError>
             </div>
             <PublicKeyField
               value={inlinePublicKey}

@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "公鑰驗證遭拒：金鑰的憑證屬於另一組金鑰或無法讀取",
     "ssh-key-certificate-expired": "公鑰驗證遭拒：金鑰的憑證已於 {{expired}} 過期",
     "ssh-key-certificate-rejected": "公鑰驗證遭拒：伺服器拒絕此金鑰的憑證（未受信任的 CA，或此使用者不在允許的主體名單中）",
+    "ssh-security-key-unsupported": "尚未支援 FIDO2 安全金鑰（例如 YubiKey）：此金鑰檔案僅指向硬體金鑰，Voltius 無法用它登入",
     "ssh-password-rejected": "密碼驗證遭拒，請檢查使用者名稱與密碼",
     "ssh-password-expired": "伺服器要求設定新密碼，請先從終端機登入一次並變更密碼",
     "ssh-prompt-unanswerable": "伺服器詢問「{{prompt}}」，無法自動回覆",

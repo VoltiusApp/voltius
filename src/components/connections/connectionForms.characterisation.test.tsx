@@ -1,4 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { SECURITY_KEY_FILE } from "@/components/keychain/__fixtures__/opensshKeyFile";
 import { render, cleanup, act, fireEvent, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { Connection } from "@/types";
@@ -460,6 +461,19 @@ test("a managed host whose key ~/.ssh/config owns offers no private key to paste
   useSshConfigStore.setState({ state: { managed: { c1: { alias: "web", at: 1, devices: {} } } } });
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/)).not.toBeNull();
+});
+
+test("ssh form refuses to save a security key file until it is taken out again", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+  const field = screen.getByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/);
+  fireEvent.change(field, { target: { value: SECURITY_KEY_FILE } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+  fireEvent.change(field, { target: { value: "" } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("errors.ssh-security-key-unsupported")).toBeNull();
 });
 
 test("a vault change drops the key ~/.ssh/config owns, for the sync to resolve in the new vault", async () => {

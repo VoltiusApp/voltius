@@ -13,6 +13,7 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "ssh-key-certificate-mismatch",
   "ssh-key-certificate-expired",
   "ssh-key-certificate-rejected",
+  "ssh-security-key-unsupported",
   "ssh-password-rejected",
   "ssh-password-expired",
   "ssh-prompt-unanswerable",
