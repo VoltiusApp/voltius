@@ -22,6 +22,53 @@ type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
 
 const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
 
+/// Replaced with the path of the temporary key file when a local command tab
+/// (e.g. a local sftp client) needs a vault-held key passed to an external executable.
+const KEY_FILE_PLACEHOLDER: &str = "{keyFile}";
+
+fn replace_key_placeholder(args: &mut [String], key_path: &str) {
+    for arg in args {
+        if arg.contains(KEY_FILE_PLACEHOLDER) {
+            *arg = arg.replace(KEY_FILE_PLACEHOLDER, key_path);
+        }
+    }
+}
+
+/// Writes vault-held key material to a private temp file passed to the local command.
+fn write_key_file(
+    dir: &std::path::Path,
+    session_id: &str,
+    content: &str,
+) -> Result<PathBuf, String> {
+    use std::io::Write;
+    let path = dir.join(format!("voltius-local-key-{session_id}"));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts
+        .open(&path)
+        .map_err(|e| format!("Failed to create key file: {e}"))?;
+    if let Err(e) = file.write_all(content.as_bytes()) {
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("Failed to write key file: {e}"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // The open-mode is filtered by umask; enforce the exact 0600 afterwards.
+        if let Err(e) = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)) {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("Failed to secure key file: {e}"));
+        }
+    }
+    Ok(path)
+}
+
 // The pty can hit EOF just before the child is reaped; an unknown status counts
 // as unclean so the tab stays open with whatever the shell printed.
 pub(crate) fn exited_cleanly(child: &SharedChild, wait: Duration) -> bool {
@@ -85,6 +132,9 @@ impl LocalSessionManager {
         shell: Option<String>,
         cwd: Option<String>,
         shell_integration_enabled: bool,
+        args: Option<Vec<String>>,
+        env_extra: Option<HashMap<String, String>>,
+        key_content: Option<String>,
     ) -> Result<(), String> {
         let pty_system = native_pty_system();
         let pair = pty_system
@@ -130,8 +180,10 @@ impl LocalSessionManager {
         }
 
         // Optional invisible OSC 7 injection via per-shell rcfile + custom
-        // args. Falls back silently if the rcfile can't be written.
-        let integration = if shell_integration_enabled {
+        // args. Falls back silently if the rcfile can't be written. A custom
+        // command (args given) is not a shell, so it is spawned as-is.
+        let command_mode = args.is_some();
+        let integration = if shell_integration_enabled && !command_mode {
             shell_integration::prepare_local(&shell, &session_id)
                 .ok()
                 .flatten()
@@ -139,11 +191,39 @@ impl LocalSessionManager {
             None
         };
 
-        let (program, args, mut env) = match integration {
-            Some(ref info) => (info.program.clone(), info.args.clone(), info.env.clone()),
-            None => (shell, Vec::new(), Vec::new()),
+        let mut tempfiles: Vec<PathBuf> = integration
+            .as_ref()
+            .map(|i| i.tempfiles.clone())
+            .unwrap_or_default();
+        let key_path = match key_content.filter(|c| !c.is_empty()) {
+            Some(content) => {
+                let dir = match flatpak::host_visible_temp_dir() {
+                    Some(dir) => dir,
+                    None => crate::scratch::app_scratch_dir(&app)
+                        .map_err(|e| format!("Failed to resolve the key temp dir: {e}"))?,
+                };
+                std::fs::create_dir_all(&dir)
+                    .map_err(|e| format!("Failed to create the key temp dir: {e}"))?;
+                let path = write_key_file(&dir, &session_id, &content)?;
+                tempfiles.push(path.clone());
+                Some(path.to_string_lossy().into_owned())
+            }
+            None => None,
         };
+
+        let (program, mut args, mut env) = match integration {
+            Some(ref info) => (info.program.clone(), info.args.clone(), info.env.clone()),
+            None => (shell, args.unwrap_or_default(), Vec::new()),
+        };
+        if let Some(key_path) = key_path {
+            replace_key_placeholder(&mut args, &key_path);
+        }
         env.push(("TERM".into(), "xterm-256color".into()));
+        if let Some(extra) = env_extra {
+            for (k, v) in extra {
+                env.push((k, v));
+            }
+        }
 
         let cmd = if flatpak::spawns_on_host() {
             flatpak::host_command(&program, &args, &env, cwd.as_deref())
@@ -161,10 +241,13 @@ impl LocalSessionManager {
             c
         };
 
-        let child = pair
-            .slave
-            .spawn_command(cmd)
-            .map_err(|e| format!("Failed to spawn shell: {e}"))?;
+        let child = match pair.slave.spawn_command(cmd) {
+            Ok(child) => child,
+            Err(e) => {
+                shell_integration::cleanup(&tempfiles);
+                return Err(format!("Failed to spawn shell: {e}"));
+            }
+        };
 
         // Drop slave in parent so EOF propagates when child exits
         drop(pair.slave);
@@ -217,7 +300,7 @@ impl LocalSessionManager {
             input_tx,
             master,
             child,
-            tempfiles: integration.map(|i| i.tempfiles).unwrap_or_default(),
+            tempfiles,
         };
         self.sessions.lock().await.insert(session_id, session);
         Ok(())
@@ -279,6 +362,39 @@ mod tests {
         cmd.args(["-c", script]);
         let child = pair.slave.spawn_command(cmd).expect("spawn sh");
         (pair.master, Arc::new(Mutex::new(child)))
+    }
+
+    #[test]
+    fn replaces_the_key_placeholder_in_args() {
+        let mut args = vec![
+            "-i".to_string(),
+            KEY_FILE_PLACEHOLDER.to_string(),
+            "host".to_string(),
+        ];
+        replace_key_placeholder(&mut args, "/tmp/key");
+        assert_eq!(
+            args,
+            vec!["-i", "/tmp/key", "host"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writes_the_key_file_private_and_removes_it_on_cleanup() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir();
+        let id = format!("test-{}", std::process::id());
+        let path = write_key_file(&dir, &id, "PRIVATE KEY").expect("key file");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "PRIVATE KEY");
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        shell_integration::cleanup(&[path.clone()]);
+        assert!(!path.exists());
     }
 
     #[test]

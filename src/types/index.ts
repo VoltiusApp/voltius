@@ -397,6 +397,9 @@ export interface TerminalSession {
   reconnectWait?: "offline" | "slow";
   encoding?: string;
   localShell?: string;
+  /** Local only: a non-shell command tab (e.g. the local sftp client). Never snapshot-restored. */
+  localCommand?: string;
+  localArgs?: string[];
   serialConfig?: SerialConnectParams;
   /** Serial only: DTR/RTS as last set on the currently open port. */
   serialLines?: SerialLines;

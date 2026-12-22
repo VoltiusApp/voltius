@@ -104,6 +104,10 @@
         "title": "Agrupar abas por host",
         "desc": "Sessões no mesmo host compartilham uma aba. Passe o mouse para alternar entre elas."
       },
+      "sideTabs": {
+        "title": "Barra lateral de abas",
+        "desc": "Mostra as abas numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
+      },
       "databaseCompactRows": {
         "title": "Linhas de tabela compactas",
         "desc": "As grades de resultados do banco de dados mostram mais linhas de uma vez, com menos espaço em volta de cada uma."
@@ -1141,6 +1145,10 @@
           "sftpRead": { "label": "Ler arquivos", "description": "Navegar e ler arquivos nos seus hosts SSH/FTP salvos e neste computador." },
           "sftpWrite": { "label": "Gravar e mover arquivos", "description": "Criar, renomear, substituir e excluir arquivos nos seus hosts SSH/FTP salvos e neste computador, e copiar arquivos entre eles. Isso pode destruir dados permanentemente." },
           "hostExec": { "label": "Executar qualquer comando nos seus hosts", "description": "Executar qualquer comando, como você, em qualquer host aberto e neste computador, e ler a saída. É acesso total ao shell: pode ler segredos, alterar configurações e destruir dados permanentemente." },
+          "localExec": {
+            "label": "Executar programas locais em separadores de terminal",
+            "description": "Abrir separadores de terminal que executam qualquer executável neste computador. Permite ao plugin iniciar programas locais como um cliente sftp com os argumentos que escolher."
+          },
           "audit": { "label": "Registrar eventos de auditoria", "description": "Adicionar entradas ao seu registro de auditoria descrevendo o que ele fez. Para um host em um cofre de equipe, essas entradas também são enviadas ao servidor dessa equipe." },
           "auditRead": { "label": "Ler o registro de atividades", "description": "Ler o registro de atividades deste dispositivo, incluindo quais hosts foram acessados, quais arquivos foram tocados e o que outros plugins fizeram. Quando uma equipe é indicada, também lê o log do lado do servidor dessa equipe — a atividade de todos os membros." },
           "mcpContribute": { "label": "Expor ferramentas a agentes de IA externos", "description": "Permite que este plugin adicione seus próprios comandos ao servidor MCP do Voltius, para que qualquer agente de IA externo que você tenha conectado possa executá-los — usando as próprias permissões deste plugin." },
@@ -1486,6 +1494,9 @@
       },
       "groupTabsByHost": {
         "label": "Agrupar abas por host"
+      },
+      "sideTabs": {
+        "label": "Barra lateral de abas"
       },
       "databaseCompactRows": {
         "label": "Linhas de tabela compactas"

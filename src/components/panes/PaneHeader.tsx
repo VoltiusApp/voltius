@@ -22,6 +22,7 @@ import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { closeSessionTabs } from "@/services/closeSession";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 import { sessionMenuItems } from "@/utils/sessionMenuItems";
+import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
 import { focusSession } from "@/hooks/useTerminal";
@@ -243,6 +244,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     onClose: handleClosePane,
     scope: "pane",
     onRename: () => setRenaming(true),
+    pluginItems: sessionPluginMenuItems(session, active),
     extras: [
       {
         label: t("panes.header.split"),

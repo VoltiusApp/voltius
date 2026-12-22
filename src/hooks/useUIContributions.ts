@@ -1,6 +1,30 @@
 import { useMemo } from "react";
 import { useUIContributionStore } from "@/stores/uiContributionStore";
-import type { ContributedAction, UISlot } from "@/plugins/api";
+import type { ContributedAction, UIContributionFactory, UISlot } from "@/plugins/api";
+
+/** Collect matching slot contributions (pure; shared by the hook and imperative menu builders). */
+export function collectUIContributions(
+  contributions: Map<string, UIContributionFactory>,
+  slot: UISlot,
+  ctx?: unknown,
+): ContributedAction[] {
+  const suffix = `::${slot}`;
+  const result: ContributedAction[] = [];
+  for (const [key, fn] of contributions) {
+    if (!key.endsWith(suffix)) continue;
+    for (const action of fn(ctx)) {
+      if (action.when) {
+        try {
+          if (!action.when(ctx)) continue;
+        } catch {
+          continue;
+        }
+      }
+      result.push(action);
+    }
+  }
+  return result;
+}
 
 /**
  * Returns all actions contributed by plugins to the given slot.
@@ -9,23 +33,9 @@ import type { ContributedAction, UISlot } from "@/plugins/api";
  */
 export function useUIContributions(slot: UISlot, ctx?: unknown): ContributedAction[] {
   const contributions = useUIContributionStore((s) => s.contributions);
-  return useMemo(() => {
-    const suffix = `::${slot}`;
-    const result: ContributedAction[] = [];
-    for (const [key, fn] of contributions) {
-      if (!key.endsWith(suffix)) continue;
-      for (const action of fn(ctx)) {
-        if (action.when) {
-          try {
-            if (!action.when(ctx)) continue;
-          } catch {
-            continue;
-          }
-        }
-        result.push(action);
-      }
-    }
-    return result;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contributions, slot, (ctx as any)?.id ?? ctx]);
+  return useMemo(
+    () => collectUIContributions(contributions, slot, ctx),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [contributions, slot, (ctx as any)?.id ?? ctx],
+  );
 }

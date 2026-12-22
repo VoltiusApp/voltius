@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
+
+const h = vi.hoisted(() => ({ openLocalCommandTab: vi.fn(async () => "local-1") }));
+vi.mock("@/services/localCommandTab", () => ({ openLocalCommandTab: h.openLocalCommandTab }));
+vi.mock("@/hooks/useTerminal", () => ({
+  readTerminalSnapshot: vi.fn(() => ""),
+  readTerminalSelection: vi.fn(() => ""),
+}));
+
+import { loadPlugin, unloadPlugin } from "./runtime";
+import type { PluginAPI, PluginManifest, PluginRegisterFn } from "./api";
+
+const manifest = (perms: string[]): PluginManifest => ({ id: "t", name: "T", version: "1", permissions: perms });
+let captured: PluginAPI;
+const register: PluginRegisterFn = (api) => { captured = api; };
+const spec = { program: "/usr/bin/sftp", args: ["-i", "{keyFile}", "host"], afterSessionId: "s1", keyFromConnectionId: "c1" };
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => { try { unloadPlugin("t"); } catch { /* noop */ } });
+
+describe("sessions.openLocalCommand", () => {
+  test("requires the gated local:exec permission", () => {
+    loadPlugin(manifest([]), register, true, false);
+    expect(() => captured.sessions.openLocalCommand(spec)).toThrow(/requires permission "local:exec"/);
+    expect(h.openLocalCommandTab).not.toHaveBeenCalled();
+  });
+
+  test("passes the spec through and resolves to the session id", async () => {
+    loadPlugin(manifest(["local:exec"]), register, true, false);
+    await expect(captured.sessions.openLocalCommand(spec)).resolves.toBe("local-1");
+    expect(h.openLocalCommandTab).toHaveBeenCalledWith(spec);
+  });
+});
