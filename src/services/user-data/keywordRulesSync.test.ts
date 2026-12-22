@@ -6,7 +6,7 @@ import type { UserDataBundle } from "./formats";
 import { useAppSettingsTimestampStore } from "@/stores/appSettingsTimestampStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
-import type { KeywordRule } from "@/utils/keywordMatcher";
+import { toggleRegex, type KeywordRule } from "@/utils/keywordMatcher";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 vi.mock("@/services/sync", () => ({ scheduleSync: vi.fn() }));
@@ -102,4 +102,58 @@ test("malformed rules from a peer do no harm", async () => {
   wire(remote).clocks = { "terminal.keywordRules": LATER, "terminal.keywordPatterns": LATER };
   await pull(remote);
   expect(rules()).toEqual([WORD, REGEX]);
+});
+
+test("a device upgraded from a version without clocks per setting claims nothing about regex rules", async () => {
+  const { migrate } = useAppSettingsTimestampStore.persist.getOptions();
+  const { clocks } = (await migrate!({ updatedAt: LATER }, 0)) as { clocks: Record<string, string> };
+  expect(clocks["terminal.keywordRules"]).toBe(LATER);
+  expect(clocks["terminal.keywordPatterns"]).toBeUndefined();
+});
+
+test("an edit moves the clock of the kind of rule it changed", () => {
+  const moved = () => Object.keys(useAppSettingsTimestampStore.getState().clocks);
+  setRules([WORD, LAST]);
+  expect(moved()).toEqual(["terminal.keywordRules"]);
+  resetDevice();
+  setRules([WORD, REGEX]);
+  expect(moved()).toEqual(["terminal.keywordPatterns"]);
+  resetDevice();
+  setRules([toggleRegex(WORD)]);
+  expect(moved()).toEqual(["terminal.keywordRules", "terminal.keywordPatterns"]);
+});
+
+test("keyword rules end up in the same order on every device", async () => {
+  const first = toggleRegex(WORD);
+  setRules([first, LAST]);
+  const before = upload();
+  resetDevice();
+  await pull(before);
+  expect(rules()).toEqual([first, LAST]);
+
+  useTerminalSettingsStore.setState({ keywordRules: [LAST, first] });
+  const after = structuredClone(before);
+  wire(after).terminal = { keywordRules: [WORD, LAST], keywordPatterns: [] };
+  wire(after).clocks = { "terminal.keywordRules": LATER, "terminal.keywordPatterns": LATER };
+  await pull(after);
+  expect(rules()).toEqual([WORD, LAST]);
+});
+
+test("rules added on an older version leave room for the regex rules, here and on a new device", async () => {
+  const many = (kind: KeywordRule, n: number) => Array.from({ length: n }, (_, i) => ({ ...kind, id: `${kind.id}${i}` }));
+  setRules([...many(WORD, 15), ...many(REGEX, 5)]);
+  await pull(olderVersion(upload(), (known) => [...known, ...many(LAST, 5)]));
+  const ids = rules().map((rule) => rule.id).sort();
+  expect(ids).toHaveLength(25);
+  const full = upload();
+  resetDevice();
+  await pull(full);
+  expect(rules().map((rule) => rule.id).sort()).toEqual(ids);
+});
+
+test("patterns kept aside survive an edit of another rule on an older version", async () => {
+  setRules([toggleRegex(REGEX), LAST]);
+  await pull(olderVersion(upload(), (known) => known.map((rule) => (rule.id === "last" ? { ...rule, words: ["fine"] } : rule))));
+  expect(rules()[1].words).toEqual(["fine"]);
+  expect(toggleRegex(rules()[0])).toEqual(REGEX);
 });

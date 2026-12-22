@@ -120,6 +120,16 @@ describe("keyword highlighting settings", () => {
     expect((screen.getByText(`${K}.addRule`).closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("offers no switch to a kind of rule that is full", () => {
+    useTerminalSettingsStore.getState().setKeywordRules([
+      ...Array.from({ length: MAX_KEYWORD_RULES }, (_, i) => ({ id: `r${i}`, color: "red" as const, words: [], enabled: true })),
+      { id: "regex", color: "blue", words: ["x"], enabled: true, regex: true },
+    ]);
+    render(<TerminalSection />);
+    const switches = screen.getAllByLabelText(`${K}.regex`) as HTMLButtonElement[];
+    expect(switches.map((button) => button.disabled)).toEqual([...Array(MAX_KEYWORD_RULES).fill(false), true]);
+  });
+
   it("resets the switch and the rules together", () => {
     useTerminalSettingsStore.getState().setKeywordRules([]);
     render(<TerminalSection />);

@@ -20,14 +20,14 @@ import {
 } from "@/stores/connectivitySettingsStore";
 import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type TimeFormat } from "@/stores/localeStore";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
-import { joinKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
+import { joinKeywordRules, splitKeywordRules, type KeywordRule, type SyncedPatternRule } from "@/utils/keywordMatcher";
 import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 import { keysForDomain, relPaths } from "../settingKeys";
 
 interface AppSettingsData {
   sftp?: { autoRefreshIntervalMs?: number };
-  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[]; keywordPatterns?: KeywordRule[]; extraKeys?: ExtraKeyEntry[] };
+  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[]; keywordPatterns?: SyncedPatternRule[]; extraKeys?: ExtraKeyEntry[] };
   plugins?: { overrides?: Record<string, boolean> };
   toggles?: Partial<Record<string, boolean>>;
   keepalivePreset?: KeepalivePreset;
@@ -115,9 +115,8 @@ export const appSettingsHandler: UserDataHandler = {
 
   toWire(data: unknown): AppSettingsData {
     const { terminal, ...rest } = data as AppSettingsData;
-    const rules = terminal?.keywordRules;
-    if (!rules) return data as AppSettingsData;
-    return { ...rest, terminal: { ...terminal, keywordRules: rules.filter((r) => !r.regex), keywordPatterns: rules.filter((r) => r.regex) } };
+    if (!terminal?.keywordRules) return data as AppSettingsData;
+    return { ...rest, terminal: { ...terminal, ...splitKeywordRules(terminal.keywordRules) } };
   },
 
   async import(data: unknown): Promise<void> {

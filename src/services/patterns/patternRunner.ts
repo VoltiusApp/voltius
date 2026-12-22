@@ -16,7 +16,8 @@ export interface PatternWorker {
   terminate(): void;
 }
 
-export type RunPatterns = (sources: string[], texts: string[]) => Promise<Range[][][]>;
+/** Null while no worker can start. */
+export type RunPatterns = (sources: string[], texts: string[]) => Promise<Range[][][] | null>;
 
 export const PATTERN_TIME_LIMIT_MS = 250;
 /** Few enough that a slow phone stays well inside the limit with an ordinary pattern. */
@@ -26,6 +27,8 @@ export const START_RETRY_MS = 60_000;
 
 /** Patterns that ran into the time limit. They stay unused until the app restarts. */
 export const useSlowPatterns = create<{ slow: ReadonlySet<string> }>(() => ({ slow: new Set() }));
+
+class NoWorker extends Error {}
 
 /**
  * Runs users' regular expressions off the UI thread. A pattern caught in
@@ -65,7 +68,7 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
     const current = await (worker ??= start());
     if (!current) {
       worker = null;
-      return request.sources.map(() => request.texts.map(() => []));
+      throw new NoWorker();
     }
     return new Promise((resolve) => {
       const giveUp = () => {
@@ -111,7 +114,10 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
   };
 
   return (sources, texts) => {
-    const result = queue.then(() => answerAll(sources, texts));
+    const result = queue.then(() => answerAll(sources, texts)).catch((e) => {
+      if (e instanceof NoWorker) return null;
+      throw e;
+    });
     queue = result.catch(() => {});
     return result;
   };

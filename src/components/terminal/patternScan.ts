@@ -22,7 +22,8 @@ export function createPatternScan(patterns: KeywordPattern[], onResults: () => v
     busy = false;
     // Lines asked for meanwhile may have scrolled away: the repaint asks again for those on screen.
     wanted.clear();
-    if (disposed) return;
+    // Without an answer nothing is remembered, and the next paint asks again.
+    if (disposed || !found) return;
     if (known.size + texts.length > MAX_REMEMBERED_LINES) known.clear();
     texts.forEach((text, t) =>
       known.set(text, patterns.flatMap(({ color }, p) => found[p][t].map(([start, end]) => ({ start, end, color })))));

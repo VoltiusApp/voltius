@@ -24,6 +24,18 @@ describe("createPatternScan", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again for a line that got no answer, once something repaints", async () => {
+    const run = vi.fn(async (sources: string[], texts: string[]) => (run.mock.calls.length > 1 ? findRanges(sources, texts) : null));
+    const onResults = vi.fn();
+    const scan = createPatternScan(PATTERNS, onResults, run);
+    scan.matches("1");
+    await settle();
+    expect(onResults).not.toHaveBeenCalled();
+    expect(scan.matches("1")).toBeNull();
+    await settle();
+    expect(scan.matches("1")).toEqual([{ start: 0, end: 1, color: "blue" }]);
+  });
+
   it("asks for one batch at a time and forgets lines asked for meanwhile", async () => {
     const pending: (() => void)[] = [];
     const run = vi.fn((sources: string[], texts: string[]) =>

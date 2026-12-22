@@ -87,13 +87,15 @@ export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
   if (!Array.isArray(value)) return DEFAULT_KEYWORD_RULES;
   const ids = new Set<string>();
   const rules: KeywordRule[] = [];
+  // Per kind: an older version fills up its keyword rules without seeing the regex rules.
+  const room = { keyword: MAX_KEYWORD_RULES, regex: MAX_KEYWORD_RULES };
   for (const raw of value) {
-    if (rules.length === MAX_KEYWORD_RULES) break;
     if (!raw || typeof raw !== "object") continue;
     const { id, color, words, enabled, regex: rawRegex, patterns: rawPatterns } = raw as Record<string, unknown>;
     if (typeof id !== "string" || !id || id.length > MAX_KEYWORD_LENGTH || ids.has(id)) continue;
     if (!ANSI_SLOTS.includes(color as AnsiSlot)) continue;
     const regex = rawRegex === true;
+    if (room[regex ? "regex" : "keyword"]-- <= 0) continue;
     const patterns = regex ? [] : normalizeKeywords(rawPatterns, true);
     ids.add(id);
     rules.push({
@@ -108,15 +110,29 @@ export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
   return rules;
 }
 
-/** One list again from the two that sync, in the order the rules have on this device. New ones come last. */
-export function joinKeywordRules(current: KeywordRule[], keywords: unknown, patterns: KeywordRule[]): KeywordRule[] {
-  const regexIds = new Set(patterns.map((rule) => rule?.id));
-  const rest = Array.isArray(keywords) ? (keywords as KeywordRule[]) : current.filter((rule) => !rule.regex);
-  const place = (rule: KeywordRule) => {
-    const at = current.findIndex((known) => known.id === rule?.id);
-    return at < 0 ? current.length : at;
+/** A regex rule as it syncs: `at` is its place among all the rules. */
+export type SyncedPatternRule = KeywordRule & { at?: number };
+
+/** The rules as they sync: regex rules apart, because an older version would turn them into keywords. */
+export function splitKeywordRules(rules: KeywordRule[]): { keywordRules: KeywordRule[]; keywordPatterns: SyncedPatternRule[] } {
+  return {
+    keywordRules: rules.filter((rule) => !rule.regex),
+    keywordPatterns: rules.flatMap((rule, at) => (rule.regex ? [{ ...rule, at }] : [])),
   };
-  return [...rest.filter((rule) => !regexIds.has(rule?.id)), ...patterns].sort((a, b) => place(a) - place(b));
+}
+
+/** One list again from the two that sync. `current` has what an older version may have left out. */
+export function joinKeywordRules(current: KeywordRule[], keywords: unknown, patterns: SyncedPatternRule[]): KeywordRule[] {
+  const withPatterns = (rule: KeywordRule) => {
+    const known = current.find(({ id }) => id === rule.id);
+    const lost = !rule.regex && !rule.patterns && known?.patterns && sameWords(known.words, rule.words);
+    return lost ? { ...rule, patterns: known.patterns } : rule;
+  };
+  const regexIds = new Set(patterns.map((rule) => rule?.id));
+  const joined = (Array.isArray(keywords) ? sanitizeKeywordRules(keywords).map(withPatterns) : splitKeywordRules(current).keywordRules)
+    .filter((rule) => !regexIds.has(rule.id));
+  for (const rule of patterns) joined.splice(rule?.at ?? joined.length, 0, rule);
+  return joined;
 }
 
 const WORD_CHAR = "[\\p{L}\\p{N}_]";

@@ -51,8 +51,9 @@ function WordChip({ rule, word, children }: { rule: KeywordRule; word: string; c
   );
 }
 
-function RuleRow({ rule, onChange, onDelete }: {
+function RuleRow({ rule, canSwitch, onChange, onDelete }: {
   rule: KeywordRule;
+  canSwitch: boolean;
   onChange: (next: KeywordRule) => void;
   onDelete: () => void;
 }) {
@@ -118,10 +119,11 @@ function RuleRow({ rule, onChange, onDelete }: {
         <button
           type="button"
           onClick={() => onChange(toggleRegex(rule))}
+          disabled={!canSwitch}
           aria-pressed={!!rule.regex}
           aria-label={t(`${K}.regex`)}
           title={t(`${K}.regex`)}
-          className={`p-1 rounded-md border transition-colors ${rule.regex ? "border-(--t-accent) text-(--t-accent)" : "border-transparent text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
+          className={`p-1 rounded-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${rule.regex ? "border-(--t-accent) text-(--t-accent)" : "border-transparent text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
         >
           <Icon icon="lucide:regex" width={14} />
         </button>
@@ -187,6 +189,7 @@ export function KeywordRulesEditor() {
         <RuleRow
           key={`user-${rule.id}`}
           rule={rule}
+          canSwitch={rules.filter((r) => !!r.regex !== !!rule.regex).length < MAX_KEYWORD_RULES}
           onChange={(next) => setRules(rules.map((r) => (r.id === next.id ? next : r)))}
           onDelete={() => setRules(rules.filter((r) => r.id !== rule.id))}
         />

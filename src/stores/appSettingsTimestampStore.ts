@@ -53,7 +53,8 @@ export const useAppSettingsTimestampStore = create<AppSettingsTimestampStore>()(
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as { updatedAt?: string; clocks?: Record<string, string> };
         if (version < 1 && state.updatedAt) {
-          state.clocks = Object.fromEntries(APP_SETTING_LEAVES().map((l) => [l, state.updatedAt!]));
+          // Not the `alsoAt` leaves: those versions had none.
+          state.clocks = Object.fromEntries(keysForDomain("appSettings").map((k) => [relPath(k.id), state.updatedAt!]));
         }
         return state as AppSettingsTimestampStore;
       },
@@ -76,11 +77,11 @@ export function withAdminDefaultWrite<T>(fn: () => T): T {
 }
 
 // Only a leaf this device syncs moves the clocks; unsynced leaves would republish stale values as newest.
-export function touchAppSetting(id: string): void {
+export function touchAppSetting(id: string, leaves = leavesOf(id)): void {
   if (adminWriteDepth > 0) return;
   const synced = settingKey(id) !== undefined && useSyncPrefsStore.getState().isSettingSynced(id);
   if (remoteApplyTimestamp() === null || synced) useAdminDefaultsStore.getState().clear(id);
-  if (synced || remoteApplyTimestamp() !== null) useAppSettingsTimestampStore.getState().touch(leavesOf(id));
+  if (synced || remoteApplyTimestamp() !== null) useAppSettingsTimestampStore.getState().touch(leaves);
 }
 
 export function writeAndTouch(id: string, write: () => void): void {

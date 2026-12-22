@@ -29,7 +29,7 @@ describe("findRanges", () => {
     const line = "PJSIP/100 10.0.0.1:5060 00:1A:2b:3C:4d:5E fe80::1 rtt 12.5ms";
     expect(found("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", line)).toEqual(["10.0.0.1"]);
     expect(found("\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", line)).toEqual(["00:1A:2b:3C:4d:5E"]);
-    expect(found("(?<=\\d:)\\d{2,5}\\b(?!:)", "10.0.0.1:5060")).toEqual(["5060"]);
+    expect(found("(?<=\\d{1,3}(?:\\.\\d{1,3}){3}:)\\d{1,5}\\b", `${line} 10:11:12 aa:bb:cc:dd:55:66`)).toEqual(["5060"]);
     expect(found("\\b\\d+\\.\\d+(?=ms)", line)).toEqual(["12.5"]);
   });
 

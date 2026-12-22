@@ -74,13 +74,13 @@ describe("createPatternRunner", () => {
     expect(useSlowPatterns.getState().slow.size).toBe(0);
   });
 
-  it.each(["error", "silent"] as const)("finds nothing while no worker starts (%s), and tries again later", async (start) => {
+  it.each(["error", "silent"] as const)("has no answer while no worker starts (%s), and tries again later", async (start) => {
     const { spawn, spawned, behaviour } = fakeWorkers({ start });
     const run = createPatternRunner(spawn);
     const first = run(["a"], ["ab"]);
     await vi.advanceTimersByTimeAsync(START_LIMIT_MS);
-    expect(await first).toEqual([NONE]);
-    expect(await run(["a"], ["ab"])).toEqual([NONE]);
+    expect(await first).toBeNull();
+    expect(await run(["a"], ["ab"])).toBeNull();
     expect(spawned.map((worker) => worker.terminated)).toEqual([true]);
     expect(useSlowPatterns.getState().slow.size).toBe(0);
 
