@@ -108,6 +108,17 @@ export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
   return rules;
 }
 
+/** One list again from the two that sync, in the order the rules have on this device. New ones come last. */
+export function joinKeywordRules(current: KeywordRule[], keywords: unknown, patterns: KeywordRule[]): KeywordRule[] {
+  const regexIds = new Set(patterns.map((rule) => rule?.id));
+  const rest = Array.isArray(keywords) ? (keywords as KeywordRule[]) : current.filter((rule) => !rule.regex);
+  const place = (rule: KeywordRule) => {
+    const at = current.findIndex((known) => known.id === rule?.id);
+    return at < 0 ? current.length : at;
+  };
+  return [...rest.filter((rule) => !regexIds.has(rule?.id)), ...patterns].sort((a, b) => place(a) - place(b));
+}
+
 const WORD_CHAR = "[\\p{L}\\p{N}_]";
 const UNSPACED = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}\\p{sc=Thai}";
 const startsBounded = new RegExp(`^(?![${UNSPACED}])${WORD_CHAR}`, "u");

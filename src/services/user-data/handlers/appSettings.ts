@@ -4,7 +4,7 @@ import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { CURSOR_STYLES, useTerminalSettingsStore, type TerminalCursorStyle } from "@/stores/terminalSettingsStore";
 import { usePluginRegistryStore } from "@/stores/pluginRegistryStore";
 import { useToggleSettingsStore, TOGGLE_DEFS, type ToggleId } from "@/stores/toggleSettingsStore";
-import { useAppSettingsTimestampStore } from "@/stores/appSettingsTimestampStore";
+import { leavesOf, useAppSettingsTimestampStore } from "@/stores/appSettingsTimestampStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { remoteApplyTimestamp } from "@/stores/remoteApplyGuard";
 import { getPath, hasPath, setPath } from "@/utils/dotPath";
@@ -20,14 +20,14 @@ import {
 } from "@/stores/connectivitySettingsStore";
 import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type TimeFormat } from "@/stores/localeStore";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
-import type { KeywordRule } from "@/utils/keywordMatcher";
+import { joinKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
 import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
-import { keysForDomain, relPath } from "../settingKeys";
+import { keysForDomain, relPaths } from "../settingKeys";
 
 interface AppSettingsData {
   sftp?: { autoRefreshIntervalMs?: number };
-  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[]; extraKeys?: ExtraKeyEntry[] };
+  terminal?: { preferredShell?: string | null; cursorStyle?: TerminalCursorStyle; keywordRules?: KeywordRule[]; keywordPatterns?: KeywordRule[]; extraKeys?: ExtraKeyEntry[] };
   plugins?: { overrides?: Record<string, boolean> };
   toggles?: Partial<Record<string, boolean>>;
   keepalivePreset?: KeepalivePreset;
@@ -55,8 +55,7 @@ const mergeAppSettings: UserDataHandler["merge"] = (local, remote, localTs, remo
   const { isSettingSynced } = useSyncPrefsStore.getState();
   let updated = false;
   let updatedAt = localTs;
-  for (const { id } of keysForDomain("appSettings")) {
-    const leaf = relPath(id);
+  for (const { id, leaf } of keysForDomain("appSettings").flatMap((key) => relPaths(key).map((leaf) => ({ id: key.id, leaf })))) {
     const localAt = leafClock(l, localTs, leaf);
     const remoteAt = leafClock(r, remoteTs, leaf);
     if (isSettingSynced(id) && hasPath(r, leaf) && remoteAt > localAt) {
@@ -114,6 +113,13 @@ export const appSettingsHandler: UserDataHandler = {
     };
   },
 
+  toWire(data: unknown): AppSettingsData {
+    const { terminal, ...rest } = data as AppSettingsData;
+    const rules = terminal?.keywordRules;
+    if (!rules) return data as AppSettingsData;
+    return { ...rest, terminal: { ...terminal, keywordRules: rules.filter((r) => !r.regex), keywordPatterns: rules.filter((r) => r.regex) } };
+  },
+
   async import(data: unknown): Promise<void> {
     const d = data as Partial<AppSettingsData>;
     if (d.sftp) {
@@ -128,7 +134,9 @@ export const appSettingsHandler: UserDataHandler = {
       if ("preferredShell" in d.terminal) s.setPreferredShell(d.terminal.preferredShell ?? null);
       const style = d.terminal.cursorStyle;
       if (style && CURSOR_STYLES.includes(style)) s.setCursorStyle(style);
-      if (Array.isArray(d.terminal.keywordRules)) s.setKeywordRules(d.terminal.keywordRules);
+      const { keywordRules, keywordPatterns } = d.terminal;
+      if (Array.isArray(keywordPatterns)) s.setKeywordRules(joinKeywordRules(s.keywordRules, keywordRules, keywordPatterns));
+      else if (Array.isArray(keywordRules)) s.setKeywordRules(keywordRules);
       if (Array.isArray(d.terminal.extraKeys)) s.setExtraKeys(d.terminal.extraKeys);
     }
     const overrides = d.plugins?.overrides;
@@ -170,7 +178,7 @@ export const appSettingsHandler: UserDataHandler = {
   },
 
   touch(path?: string): void {
-    useAppSettingsTimestampStore.getState().touch(path ? [relPath(path)] : undefined);
+    useAppSettingsTimestampStore.getState().touch(path ? leavesOf(path) : undefined);
   },
 
   describe(): string {

@@ -4,9 +4,15 @@ import { pushSettingsChange, remoteApplyTimestamp, settingsStamp } from "./remot
 import { useAdminDefaultsStore } from "./adminDefaultsStore";
 import { useSyncPrefsStore } from "./syncPrefsStore";
 import { writeUnlessLocked } from "./policyStore";
-import { keysForDomain, relPath, settingKey } from "@/services/user-data/settingKeys";
+import { keysForDomain, relPath, relPaths, settingKey } from "@/services/user-data/settingKeys";
 
-const APP_SETTING_LEAVES = () => keysForDomain("appSettings").map((k) => relPath(k.id));
+const APP_SETTING_LEAVES = () => keysForDomain("appSettings").flatMap(relPaths);
+
+/** The clocks an edit of the setting `id` moves. */
+export function leavesOf(id: string): string[] {
+  const key = settingKey(id);
+  return key ? relPaths(key) : [relPath(id)];
+}
 
 interface AppSettingsTimestampStore {
   // The section's clock, for peers that merge the section as a whole.
@@ -74,7 +80,7 @@ export function touchAppSetting(id: string): void {
   if (adminWriteDepth > 0) return;
   const synced = settingKey(id) !== undefined && useSyncPrefsStore.getState().isSettingSynced(id);
   if (remoteApplyTimestamp() === null || synced) useAdminDefaultsStore.getState().clear(id);
-  if (synced || remoteApplyTimestamp() !== null) useAppSettingsTimestampStore.getState().touch([relPath(id)]);
+  if (synced || remoteApplyTimestamp() !== null) useAppSettingsTimestampStore.getState().touch(leavesOf(id));
 }
 
 export function writeAndTouch(id: string, write: () => void): void {

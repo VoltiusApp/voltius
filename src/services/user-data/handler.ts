@@ -12,6 +12,9 @@ export interface UserDataHandler {
   // calls this on the absent-section path, outside of any explicit export flow.
   export(): unknown;
 
+  // Exported data as other devices get it, where that differs. `import` takes both forms.
+  toWire?(data: unknown): unknown;
+
   // Write exported state to stores, all before the first await: a remote
   // apply's guard only covers the synchronous part.
   import(data: unknown): Promise<void>;
