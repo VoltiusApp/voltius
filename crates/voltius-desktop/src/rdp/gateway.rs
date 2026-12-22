@@ -1,5 +1,5 @@
 use crate::{AsyncStream, DesktopError};
-use ironrdp_mstsgu::{gateway_code_label, GwClient, GwConnectTarget, GwErrorKind};
+use ironrdp_mstsgu::{gateway_code_label, GwClient, GwConnectTarget, GwErrorKind, GwSspiBackend};
 use ironrdp_tls::{CertificateValidation, CertificateValidationCallback};
 use std::sync::Arc;
 
@@ -35,6 +35,8 @@ pub async fn tunnel(
         gw_user: gateway.username.clone(),
         gw_pass: gateway.password.clone(),
         smart_card: None,
+        sspi_backend: GwSspiBackend::Sspi,
+        send_channel_binding: true,
         server: server.to_owned(),
     };
     let callback: CertificateValidationCallback =
