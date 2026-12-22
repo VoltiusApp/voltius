@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Sbalit lištu karet",
+      "expand": "Rozbalit lištu karet",
+      "resize": "Změnit šířku lišty karet"
+    },
     "terminalWindows": {
       "move": "Přesunout kartu do okna",
       "newWindow": "Nové okno",

@@ -57,6 +57,13 @@ export function clampRightPanelWidth(value: number): number {
   return Math.min(RIGHT_PANEL_WIDTH.max, Math.max(RIGHT_PANEL_WIDTH.min, width));
 }
 
+export const SIDE_TAB_RAIL_WIDTH = { default: 224, min: 150, max: 360 } as const;
+
+export function clampSideTabWidth(value: number): number {
+  const width = Number.isFinite(value) ? Math.round(value) : SIDE_TAB_RAIL_WIDTH.default;
+  return Math.min(SIDE_TAB_RAIL_WIDTH.max, Math.max(SIDE_TAB_RAIL_WIDTH.min, width));
+}
+
 export interface DatabaseLayout {
   explorerWidth: number;
   editorRatio: number;
@@ -152,6 +159,8 @@ interface UIStore {
   rightPanelOpen: boolean;
   rightPanelSection: RightPanelSection;
   rightPanelWidth: number;
+  sideTabWidth: number;
+  sideTabCollapsed: boolean;
   databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
@@ -216,6 +225,8 @@ interface UIStore {
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelSection: (section: RightPanelSection) => void;
   setRightPanelWidth: (width: number) => void;
+  setSideTabWidth: (width: number) => void;
+  setSideTabCollapsed: (collapsed: boolean) => void;
   setDatabaseLayout: (patch: Partial<DatabaseLayout>) => void;
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
@@ -302,6 +313,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         rightPanelOpen: false,
         rightPanelSection: "themes" as RightPanelSection,
         rightPanelWidth: RIGHT_PANEL_WIDTH.default,
+        sideTabWidth: SIDE_TAB_RAIL_WIDTH.default,
+        sideTabCollapsed: false,
         databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
@@ -378,6 +391,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setRightPanelOpen: (open) => set({ rightPanelOpen: open }),
         setRightPanelSection: (section) => set({ rightPanelSection: section }),
         setRightPanelWidth: (width) => set({ rightPanelWidth: clampRightPanelWidth(width) }),
+        setSideTabWidth: (width) => set({ sideTabWidth: clampSideTabWidth(width) }),
+        setSideTabCollapsed: (collapsed) => set({ sideTabCollapsed: collapsed }),
         setDatabaseLayout: (patch) => set((s) => ({ databaseLayout: { ...s.databaseLayout, ...patch } })),
         toggleRightPanel: (section) =>
           set((s) => ({
@@ -444,6 +459,8 @@ function sharedPreferences(state: UIStore) {
     snippetsSortMode: state.snippetsSortMode,
     knownHostsLayoutMode: state.knownHostsLayoutMode,
     databaseLayout: state.databaseLayout,
+    sideTabWidth: state.sideTabWidth,
+    sideTabCollapsed: state.sideTabCollapsed,
     prefsUpdatedAt: state.prefsUpdatedAt,
     lastSeenChangelogVersion: state.lastSeenChangelogVersion,
     imagePasteNoticeSeen: state.imagePasteNoticeSeen,

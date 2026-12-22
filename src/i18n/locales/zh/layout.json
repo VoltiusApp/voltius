@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "收起标签栏",
+      "expand": "展开标签栏",
+      "resize": "调整标签栏宽度"
+    },
     "terminalWindows": {
       "move": "将标签页移到窗口",
       "newWindow": "新建窗口",

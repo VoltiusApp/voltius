@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Réduire la barre d'onglets",
+      "expand": "Développer la barre d'onglets",
+      "resize": "Redimensionner la barre d'onglets"
+    },
     "terminalWindows": {
       "move": "Déplacer l’onglet vers une fenêtre",
       "newWindow": "Nouvelle fenêtre",

@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "タブバーを折りたたむ",
+      "expand": "タブバーを展開",
+      "resize": "タブバーの幅を調整"
+    },
     "terminalWindows": {
       "move": "タブをウィンドウに移動",
       "newWindow": "新しいウィンドウ",

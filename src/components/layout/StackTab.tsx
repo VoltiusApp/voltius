@@ -15,6 +15,7 @@ import { pinHostList } from "@/services/hostStack";
 import { newSessionOnHostItem, pinListExtra } from "@/utils/sessionMenuItems";
 import { stackHostName, stackMemberLabels, shownMember, worstStatus } from "@/utils/titlebarItems";
 import { sessionStatusTone } from "@/utils/statusTone";
+import type { TabStripOrientation } from "@/hooks/useTabStripScroll";
 
 interface StackTabProps {
   itemKey: string;
@@ -32,11 +33,12 @@ interface StackTabProps {
   mcpBar: ReactNode;
   title: string | undefined;
   buildHandlers: ReturnType<typeof buildSessionTabHandlers>;
+  orientation?: TabStripOrientation;
 }
 
 export function StackTab({
   itemKey, groupKey, members, sessions, connections, activeSessionId, activeNav, sftpPanelOpen, splitTabActive,
-  setHostPanelPinned, panelShowsThisHost, lastActiveByHost, mcpBar, title, buildHandlers,
+  setHostPanelPinned, panelShowsThisHost, lastActiveByHost, mcpBar, title, buildHandlers, orientation = "horizontal",
 }: StackTabProps) {
   const { t } = useTranslation();
   const [hold, setHold] = useState(false);
@@ -149,6 +151,7 @@ export function StackTab({
         title={title}
         mcpBar={mcpBar}
         trailing={trailing}
+        orientation={orientation}
         {...handlers}
         onClose={undefined}
         onPointerDown={(e) => {
