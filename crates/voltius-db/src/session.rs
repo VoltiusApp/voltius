@@ -1278,12 +1278,14 @@ impl<D: Driver> Conn<D> {
         let started = Instant::now();
         let mut out = Out::new(sink, opts);
         let sent = &mut out;
-        if self.read_only || opts.read_only {
-            driving!(self, guard, |driver, _engine| driver
-                .run_read_only(sql, sent))?;
-        } else {
-            driving!(self, guard, |driver, _engine| driver.run(sql, sent))?;
-        }
+        let read_only = self.read_only || opts.read_only;
+        driving!(self, guard, |driver, _engine| async {
+            if read_only {
+                driver.run_read_only(sql, sent).await
+            } else {
+                driver.run(sql, sent).await
+            }
+        })?;
         Ok(out.finish(started))
     }
 
