@@ -83,7 +83,7 @@ impl SecretsStore {
         };
         // Without a file, the next unlock has nothing to check a password against.
         if !existed {
-            if let Err(e) = save(&inner) {
+            if let Err(e) = write_data(&inner.path, &inner.enc_key, &inner.data()) {
                 log::warn!("could not write the empty vault: {e}");
             }
         }
@@ -104,51 +104,42 @@ impl SecretsStore {
     pub fn set(&self, key: String, value: String) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;
-        let clock = clock_after(inner.clocks.get(&key));
-        inner.clocks.insert(key.clone(), clock);
-        inner.secrets.insert(key, value);
-        save(inner)
+        let mut data = inner.data();
+        let clock = clock_after(data.clocks.get(&key));
+        data.clocks.insert(key.clone(), clock);
+        data.secrets.insert(key, value);
+        inner.commit(data)
     }
 
     pub fn delete(&self, key: &str) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;
-        inner.secrets.remove(key);
+        let mut data = inner.data();
+        data.secrets.remove(key);
         // Leave a tombstone (clock without value) so the deletion propagates on sync.
-        let clock = clock_after(inner.clocks.get(key));
-        inner.clocks.insert(key.to_string(), clock);
-        save(inner)
+        let clock = clock_after(data.clocks.get(key));
+        data.clocks.insert(key.to_string(), clock);
+        inner.commit(data)
     }
 
     /// Tombstones only keys that existed, and skips the write when none did.
-    /// A failed write restores the entries, so a retry still finds them to purge.
+    /// A failed write keeps the entries, so a retry still finds them to purge.
     pub fn purge(&self, keys: &[String]) -> Result<Vec<String>, AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;
-        let removed: Vec<(String, String, Option<String>)> = keys
-            .iter()
-            .filter_map(|k| {
-                let value = inner.secrets.remove(k.as_str())?;
-                Some((k.clone(), value, inner.clocks.get(k.as_str()).cloned()))
-            })
-            .collect();
-        if removed.is_empty() {
-            return Ok(Vec::new());
-        }
-        for (k, _, clock) in &removed {
-            inner.clocks.insert(k.clone(), clock_after(clock.as_ref()));
-        }
-        if let Err(e) = save(inner) {
-            for (k, value, clock) in removed {
-                match clock {
-                    Some(c) => inner.clocks.insert(k.clone(), c),
-                    None => inner.clocks.remove(&k),
-                };
-                inner.secrets.insert(k, value);
+        let mut data = inner.data();
+        let mut removed = Vec::new();
+        for key in keys {
+            if data.secrets.remove(key).is_some() {
+                let clock = clock_after(data.clocks.get(key));
+                data.clocks.insert(key.clone(), clock);
+                removed.push(key.clone());
             }
-            return Err(e);
         }
-        Ok(removed.into_iter().map(|(k, _, _)| k).collect())
+        if !removed.is_empty() {
+            inner.commit(data)?;
+        }
+        Ok(removed)
     }
 
     #[allow(dead_code)]
@@ -160,10 +151,7 @@ impl SecretsStore {
     pub fn export_all(&self) -> Result<SecretsData, AppError> {
         let guard = self.inner.lock().unwrap();
         let inner = guard.as_ref().ok_or_else(locked)?;
-        Ok(SecretsData {
-            secrets: inner.secrets.clone(),
-            clocks: inner.clocks.clone(),
-        })
+        Ok(inner.data())
     }
 
     /// Write a sync merge computed from an earlier [`Self::export_all`]. A secret set or
@@ -186,7 +174,7 @@ impl SecretsStore {
                 None => secrets.remove(key),
             };
         }
-        overwrite(inner, secrets, clocks)
+        inner.commit(SecretsData { secrets, clocks })
     }
 
     /// Replace the store with a secrets+clocks set (from a full backup restore or a
@@ -197,28 +185,69 @@ impl SecretsStore {
         clocks: HashMap<String, String>,
     ) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
-        overwrite(guard.as_mut().ok_or_else(locked)?, secrets, clocks)
+        let inner = guard.as_mut().ok_or_else(locked)?;
+        inner.commit(SecretsData { secrets, clocks })
+    }
+
+    /// Write the store under `new_key` and keep using that key.
+    fn reencrypt(&self, new_key: [u8; 32]) -> Result<(), AppError> {
+        let mut guard = self.inner.lock().unwrap();
+        let inner = guard.as_mut().ok_or_else(locked)?;
+        inner.commit_under(new_key, inner.data())
+    }
+
+    /// Like [`Self::reencrypt`], but starting from what `file` holds under `old_key`.
+    fn rekey(
+        &self,
+        file: &std::path::Path,
+        old_key: [u8; 32],
+        new_key: [u8; 32],
+    ) -> Result<(), AppError> {
+        let data = if file.exists() {
+            let bytes = std::fs::read(file).map_err(read_failed)?;
+            decrypt(&old_key, &bytes)?
+        } else {
+            SecretsData::default()
+        };
+
+        let mut guard = self.inner.lock().unwrap();
+        let inner = guard.as_mut().ok_or_else(locked)?;
+        inner.commit_under(new_key, data)
     }
 }
 
-fn overwrite(
-    inner: &mut StoreInner,
-    secrets: HashMap<String, String>,
-    clocks: HashMap<String, String>,
-) -> Result<(), AppError> {
-    inner.secrets = secrets;
-    inner.clocks = clocks;
-    save(inner)
+impl StoreInner {
+    fn data(&self) -> SecretsData {
+        SecretsData {
+            secrets: self.secrets.clone(),
+            clocks: self.clocks.clone(),
+        }
+    }
+
+    fn commit(&mut self, data: SecretsData) -> Result<(), AppError> {
+        self.commit_under(self.enc_key, data)
+    }
+
+    /// Make `data` and `enc_key` live once they are on disk. After a failed write memory
+    /// still matches the file: the next sync merge sees the difference and writes it
+    /// again, and no later write lands under a key the account never switched to.
+    fn commit_under(&mut self, enc_key: [u8; 32], data: SecretsData) -> Result<(), AppError> {
+        write_data(&self.path, &enc_key, &data)?;
+        self.enc_key = enc_key;
+        self.secrets = data.secrets;
+        self.clocks = data.clocks;
+        Ok(())
+    }
 }
 
-fn save(inner: &StoreInner) -> Result<(), AppError> {
-    let data = SecretsData {
-        secrets: inner.secrets.clone(),
-        clocks: inner.clocks.clone(),
-    };
-    let json = serde_json::to_vec(&data)?;
-    let encrypted = voltius_crypto::seal(&inner.enc_key, &json)?;
-    write_atomic(&inner.path, &encrypted)
+fn write_data(
+    path: &std::path::Path,
+    enc_key: &[u8; 32],
+    data: &SecretsData,
+) -> Result<(), AppError> {
+    let json = serde_json::to_vec(data)?;
+    let encrypted = voltius_crypto::seal(enc_key, &json)?;
+    write_atomic(path, &encrypted)
 }
 
 /// The directory and file name of `path`, the two parts every vault file operation
@@ -393,10 +422,7 @@ pub fn secrets_reencrypt(
     let new_key: [u8; 32] = new_enc_key
         .try_into()
         .map_err(|_| "new_enc_key must be 32 bytes")?;
-    let mut guard = state.inner.lock().unwrap();
-    let inner = guard.as_mut().ok_or_else(locked)?;
-    inner.enc_key = new_key;
-    save(inner)
+    state.reencrypt(new_key)
 }
 
 /// Re-key the secrets store: decrypt with old_key, re-encrypt with new_key.
@@ -415,20 +441,7 @@ pub fn secrets_rekey(
         .try_into()
         .map_err(|_| "new_enc_key must be 32 bytes")?;
 
-    let path = secrets_path(&app);
-    let data = if path.exists() {
-        let bytes = std::fs::read(&path).map_err(read_failed)?;
-        decrypt(&old_key, &bytes)?
-    } else {
-        SecretsData::default()
-    };
-
-    let mut guard = state.inner.lock().unwrap();
-    let inner = guard.as_mut().ok_or_else(locked)?;
-    inner.secrets = data.secrets;
-    inner.clocks = data.clocks;
-    inner.enc_key = new_key;
-    save(inner)
+    state.rekey(&secrets_path(&app), old_key, new_key)
 }
 
 #[tauri::command]
@@ -1322,6 +1335,78 @@ mod tests {
         store.lock();
         store.unlock(path, [7u8; 32]).unwrap();
         assert_eq!(store.get("password:a").unwrap(), None);
+    }
+
+    #[test]
+    fn a_change_that_cannot_write_leaves_the_store_as_it_was() {
+        type Change = fn(&SecretsStore) -> Result<(), AppError>;
+        let changes: [(&str, Change); 4] = [
+            ("set", |s| s.set("password:a".into(), "new".into())),
+            ("delete", |s| s.delete("password:a")),
+            ("apply_merge", |s| {
+                s.apply_merge(
+                    HashMap::new(),
+                    HashMap::from([("password:a".into(), "2999-01-01T00:00:00Z".into())]),
+                )
+            }),
+            ("replace_all", |s| {
+                s.replace_all(HashMap::new(), HashMap::new())
+            }),
+        ];
+        let mut changed = Vec::new();
+        for (name, change) in changes {
+            let dir = tempfile::tempdir().unwrap();
+            let (store, _) = unlocked_store(&dir);
+            store.set("password:a".into(), "old".into()).unwrap();
+            let before = store.export_all().unwrap();
+
+            point_store_at(&store, dir.path().join("missing").join("secrets.enc"));
+            assert!(change(&store).is_err(), "{name}");
+
+            let after = store.export_all().unwrap();
+            if after.secrets != before.secrets || after.clocks != before.clocks {
+                changed.push(name);
+            }
+        }
+        assert!(changed.is_empty(), "changed in memory only: {changed:?}");
+    }
+
+    #[test]
+    fn a_key_change_that_cannot_write_keeps_the_old_key_until_a_retry_works() {
+        const OLD: [u8; 32] = [7; 32];
+        const NEW: [u8; 32] = [8; 32];
+        type Change = fn(&SecretsStore, &std::path::Path) -> Result<(), AppError>;
+        let changes: [(&str, Change); 2] = [
+            ("reencrypt", |s, _| s.reencrypt(NEW)),
+            ("rekey", |s, file| s.rekey(file, OLD, NEW)),
+        ];
+        let mut unreadable = Vec::new();
+        for (name, change) in changes {
+            let dir = tempfile::tempdir().unwrap();
+            let (store, path) = unlocked_store(&dir);
+            store.set("password:a".into(), "pw".into()).unwrap();
+
+            point_store_at(&store, dir.path().join("missing").join("secrets.enc"));
+            assert!(change(&store, &path).is_err(), "{name}");
+
+            point_store_at(&store, path.clone());
+            store.set("password:b".into(), "later".into()).unwrap();
+            store.lock();
+            if store.unlock(path.clone(), OLD).is_err() {
+                unreadable.push(name);
+                continue;
+            }
+
+            change(&store, &path).unwrap();
+            store.lock();
+            store.unlock(path, NEW).unwrap();
+            assert_eq!(store.get("password:a").unwrap().as_deref(), Some("pw"));
+            assert_eq!(store.get("password:b").unwrap().as_deref(), Some("later"));
+        }
+        assert!(
+            unreadable.is_empty(),
+            "the old key no longer opens the vault after: {unreadable:?}"
+        );
     }
 }
 
