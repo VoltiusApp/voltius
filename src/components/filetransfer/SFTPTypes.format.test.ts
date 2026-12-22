@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { formatPermissions, formatSize, formatModified } from "./SFTPTypes.ts";
+import { formatPermissions, formatSize, formatExactSize, formatModified } from "./SFTPTypes.ts";
 import { test } from "vitest";
 
 test("SFTPTypes.format", async () => {
@@ -18,6 +18,7 @@ function assertEqual(actual: unknown, expected: unknown, msg: string) {
 {
   assertEqual(formatSize(512), "512 B", "size B");
   assertEqual(formatSize(2048), "2.0 KB", "size KB");
+  assertEqual(formatExactSize(5662310), "5,662,310 B", "exact size");
 }
 {
   // 14 days after epoch — stays "Jan 15, 1970" in any realistic TZ offset

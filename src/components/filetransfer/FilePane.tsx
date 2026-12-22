@@ -22,7 +22,7 @@ import { canEditPermissions } from "./permissionsModel";
 import {
   type FileEntry, type SortCol, type SortDir, type VisibleCols, type ColumnWidths, type FileColumn,
   DEFAULT_VISIBLE_COLS, COLUMN_MIN_WIDTHS, columnGrid, visibleDataColumns,
-  formatSize, formatPermissions, formatModified, formatModifiedFull,
+  formatSize, formatExactSize, formatPermissions, formatModified, formatModifiedFull,
 } from "./SFTPTypes";
 import { autoRefreshIntervalSetting, useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { looksLikeImage } from "./editor/tabIcon";
@@ -1159,7 +1159,7 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
       {/* Size reads as a number (right-aligned); date and mode read as text and sit under their header label. */}
       {dataColumns.map((col) => (
         <span key={col} className={`text-xs truncate font-mono min-w-0 px-2 ${col === "size" ? "text-right" : "text-left"}`} style={{ color: dimColor }}
-          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : undefined}>
+          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : col === "size" && !file.isDir ? formatExactSize(file.size) : undefined}>
           {col === "size" ? (!file.isDir ? formatSize(file.size) : "") : col === "modified" ? (file.modified != null ? formatModified(file.modified) : "") : (file.permissions != null ? formatPermissions(file.permissions) : "")}
         </span>
       ))}
