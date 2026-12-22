@@ -734,7 +734,7 @@ pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
 fn is_security_key(material: &str) -> bool {
     use russh::keys::Algorithm;
     let (key, _) = split_certificate(material);
-    russh::keys::PrivateKey::from_openssh(key).is_ok_and(|key| {
+    russh::keys::PrivateKey::from_openssh(key.trim()).is_ok_and(|key| {
         matches!(
             key.algorithm(),
             Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256
@@ -950,7 +950,7 @@ async fn authenticate_handle_inner<H: client::Handler>(
         return authenticate_keyboard_interactive(handle, username, password, ask).await;
     }
 
-    if security_key {
+    if security_key && remaining.contains(&MethodKind::PublicKey) {
         return Err(AppError::coded(
             ErrorCode::SshSecurityKeyUnsupported,
             SECURITY_KEY_UNSUPPORTED,
@@ -3221,7 +3221,9 @@ mod tests {
     async fn a_security_key_file_is_named_as_the_reason_but_leaves_the_password_usable() {
         const KEY: &[MethodKind] = &[PublicKey];
         const BOTH: &[MethodKind] = &[PublicKey, Password];
-        let key = security_key_file();
+        const PWD: &[MethodKind] = &[Password];
+        // As pasted into a form: blank lines after the end are kept.
+        let key = security_key_file() + "\n\n";
         let unsupported = || {
             Err((
                 Some(ErrorCode::SshSecurityKeyUnsupported),
@@ -3234,6 +3236,15 @@ mod tests {
             (KEY, true, Some(SECRET), unsupported()),
             (BOTH, true, None, unsupported()),
             (BOTH, true, Some(SECRET), Ok(())),
+            (
+                PWD,
+                true,
+                None,
+                Err((
+                    Some(ErrorCode::SshNoUsableAuthMethod),
+                    "No usable authentication method — the server only accepts: password.".into(),
+                )),
+            ),
         ];
         let mut got = Vec::new();
         for (methods, accept_key, password, _) in &cases {

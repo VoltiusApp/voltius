@@ -68,7 +68,7 @@ export function stopsRetrying(msg?: string, code?: BackendErrorCode): boolean {
 
 // Still matched as text for failures that arrive uncoded, e.g. wrapped by a jump host.
 function isAuthRejected(msg?: string): boolean {
-  return !!msg && /authentication rejected|No usable authentication method|can't be answered automatically|requires a new password|FTP login failed/.test(msg);
+  return !!msg && /authentication rejected|FIDO2 security key|No usable authentication method|can't be answered automatically|requires a new password|FTP login failed/.test(msg);
 }
 
 // Retrying would re-open the host-key prompt the user just turned down, or, where

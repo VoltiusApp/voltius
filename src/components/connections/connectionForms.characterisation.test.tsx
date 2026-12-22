@@ -476,6 +476,22 @@ test("ssh form refuses to save a security key file until it is taken out again",
   expect(screen.queryByText("errors.ssh-security-key-unsupported")).toBeNull();
 });
 
+test("a host stored with a security key before the check can still be edited", async () => {
+  const { getSecret } = await import("@/services/vault");
+  (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "key:c1" ? SECURITY_KEY_FILE : null));
+  try {
+    const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue("Web"), { target: { value: "Web 2" } });
+    await act(async () => { ref.current!.flush(); });
+    expect(lastSubmit(onSubmit)[0].name).toBe("Web 2");
+    expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
+  } finally {
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  }
+});
+
 test("a vault change drops the key ~/.ssh/config owns, for the sync to resolve in the new vault", async () => {
   const hash = fingerprint({ alias: "web", hostname: "h.example", port: 22, identityFile: "~/.ssh/id" });
   useSshConfigStore.setState({ state: { managed: { c1: { alias: "web", at: 1, devices: { d1: { present: true, hash, at: 1 } } } } } });

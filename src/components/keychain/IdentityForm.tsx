@@ -36,6 +36,7 @@ import { useIdentityStore } from "@/stores/identityStore";
 import { KeyFileDropZone } from "./KeyForm";
 import { PublicKeyField, isPublicKeyInvalid } from "./PublicKeyField";
 import { isSecurityKeyFile } from "./keyDetection";
+import { SecurityKeyError } from "./SecurityKeyError";
 import { useDerivedPublicKey } from "./useDerivedPublicKey";
 import type { Connection, Identity, IdentityFormData } from "@/types";
 import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
@@ -379,7 +380,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
                 {...inlineKeyField.fieldProps}
               />
               <FieldError show={inlineKeyField.invalid} />
-              <FieldError show={inlineSecurityKey}>{t("errors.ssh-security-key-unsupported")}</FieldError>
+              <SecurityKeyError privateKey={inlinePrivKey} />
             </div>
             <PublicKeyField
               value={inlinePublicKey}

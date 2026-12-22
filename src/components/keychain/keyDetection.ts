@@ -13,7 +13,8 @@ export const PUB_TYPE_MAP: Record<string, string> = {
 
 const OPENSSH_HEADER = "-----BEGIN OPENSSH PRIVATE KEY-----";
 const OPENSSH_FOOTER = "-----END OPENSSH PRIVATE KEY-----";
-const SECURITY_KEY_ERROR = "errors.ssh-security-key-unsupported";
+/** i18n key, shared with the sign-in error. */
+export const SECURITY_KEY_ERROR = "errors.ssh-security-key-unsupported";
 
 /** The algorithm a complete OpenSSH key file names in its unencrypted head; null when it can't be read. */
 function opensshKeyType(pk: string): string | null {

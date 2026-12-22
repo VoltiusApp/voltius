@@ -228,6 +228,7 @@ await (async () => {
 
 for (const errorMessage of [
   "Password authentication rejected — check the username and password.",
+  "Jump host failed: The key is a FIDO2 security key (such as a YubiKey), which Voltius can't sign in with yet.",
   "The server requires a new password — sign in once from a terminal and change it there.",
 ]) {
   const store = makeStore({
