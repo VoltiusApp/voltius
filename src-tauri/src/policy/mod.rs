@@ -75,6 +75,7 @@ pub struct Domain {
     pub max_rules: Option<usize>,
     pub max_words: Option<usize>,
     pub max_length: Option<usize>,
+    pub max_pattern_length: Option<usize>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -383,7 +384,11 @@ fn keyword_text_check(s: Option<&Value>, what: &str, max_len: usize) -> Check {
 fn keyword_rule_check(d: &Domain, rule: &Value, seen: &mut HashSet<String>) -> Check {
     let max_len = d.max_length.unwrap_or(usize::MAX);
     let max_words = d.max_words.unwrap_or(usize::MAX);
-    let o = object_with(rule, "a rule", &["id", "color", "words", "enabled"])?;
+    let o = object_with(
+        rule,
+        "a rule",
+        &["id", "color", "words", "enabled", "regex"],
+    )?;
     keyword_text_check(o.get("id"), "id", max_len)?;
     let id = o["id"].as_str().unwrap_or_default();
     if !seen.insert(id.to_string()) {
@@ -404,11 +409,17 @@ fn keyword_rule_check(d: &Domain, rule: &Value, seen: &mut HashSet<String>) -> C
     else {
         return fail(format!("words must be a list of 1 to {max_words} strings"));
     };
-    for w in words {
-        keyword_text_check(Some(w), "a word", max_len)?;
+    for flag in ["enabled", "regex"] {
+        if o.get(flag).is_some_and(|f| !f.is_boolean()) {
+            return fail(format!("{flag} must be a boolean"));
+        }
     }
-    if o.get("enabled").is_some_and(|e| !e.is_boolean()) {
-        return fail("enabled must be a boolean");
+    let (what, max_len) = match o.get("regex") {
+        Some(Value::Bool(true)) => ("a pattern", d.max_pattern_length.unwrap_or(usize::MAX)),
+        _ => ("a word", max_len),
+    };
+    for w in words {
+        keyword_text_check(Some(w), what, max_len)?;
     }
     Ok(())
 }
@@ -1675,6 +1686,15 @@ mod tests {
     }
 
     #[test]
+    fn parse_keeps_a_regex_rule_longer_than_a_keyword() {
+        let rule = json!([{"id":"a","color":"red","words":["\\d".repeat(100)],"regex":true}]);
+        let (doc, issues) =
+            parse(&json!({"policy":{"appSettings.terminal.keywordRules":rule}}).to_string());
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(doc.policy["appSettings.terminal.keywordRules"], rule);
+    }
+
+    #[test]
     fn parse_rejects_bad_entries() {
         let rules = |n: usize| {
             let r: Vec<Value> = (0..n)
@@ -1708,6 +1728,8 @@ mod tests {
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":{"max":"24"}}"#.into(), "min and max must be numbers and allowed a list"),
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":[1]}"#.into(), "a range must be an object"),
             ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["\u{1F600}".repeat(33)]}]).to_string(), "at most 64"),
+            ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["x"],"regex":1}]).to_string(), "regex must be a boolean"),
+            ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["x".repeat(257)],"regex":true}]).to_string(), "at most 256"),
             ("policy", "appSettings.proxy".into(), r#"{"mode":"none","extra":1}"#.into(), "unknown field extra"),
             ("policy", "appSettings.terminal.keywordRules".into(), rules(21), "at most 20"),
             ("policy", "appSettings.terminal.keywordRules".into(), dup, "duplicate"),

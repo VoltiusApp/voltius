@@ -4,6 +4,7 @@ import TerminalSection from "./TerminalSection";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { DEFAULT_KEYWORD_RULES, MAX_KEYWORD_RULES } from "@/utils/keywordMatcher";
+import { useSlowPatterns } from "@/services/patterns/patternRunner";
 import { usePolicyStore } from "@/stores/policyStore";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -57,6 +58,36 @@ describe("keyword highlighting settings", () => {
     render(<TerminalSection />);
     fireEvent.click(within(rows()[2]).getByRole("switch"));
     expect(rules().map((r) => r.enabled)).toEqual([true, true, false]);
+  });
+
+  it("takes patterns with their case and commas once a rule uses regex", () => {
+    render(<TerminalSection />);
+    fireEvent.click(screen.getByText(`${K}.addRule`));
+    fireEvent.click(within(rows()[3]).getByLabelText(`${K}.regex`));
+    expect(rules()[3].regex).toBe(true);
+    const input = within(rows()[3]).getByRole("textbox");
+    fireEvent.change(input, { target: { value: "\\D{2," } });
+    expect(rules()[3].words).toEqual([]);
+    fireEvent.change(input, { target: { value: "\\D{2,4}" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(rules()[3].words).toEqual(["\\D{2,4}"]);
+  });
+
+  it("gives patterns back unharmed when regex is switched off and on again", () => {
+    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words: ["\\S+"], enabled: true, regex: true }]);
+    render(<TerminalSection />);
+    fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
+    expect(rules()[0].words).toEqual(["\\s+"]);
+    fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
+    expect(rules()[0].words).toEqual(["\\S+"]);
+  });
+
+  it("marks a broken pattern and one that proved too slow", () => {
+    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words: ["(", "(a+)+$", "ok"], enabled: true, regex: true }]);
+    useSlowPatterns.setState({ slow: new Set(["(a+)+$"]) });
+    render(<TerminalSection />);
+    expect(screen.getAllByTitle(`${K}.invalidPattern`).map((chip) => chip.textContent)).toEqual(["("]);
+    expect(screen.getAllByTitle(`${K}.slowPattern`).map((chip) => chip.textContent)).toEqual(["(a+)+$"]);
   });
 
   it("changes a rule's colour", async () => {

@@ -7,6 +7,8 @@ import { Toggle } from "@/components/shared/Toggle";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useThemeStore } from "@/stores/themeStore";
 import { ANSI_SLOTS, MAX_KEYWORD_RULES, sanitizeKeywordRules, type AnsiSlot, type KeywordRule } from "@/utils/keywordMatcher";
+import { compilePattern } from "@/utils/keywordPatterns";
+import { useSlowPatterns } from "@/services/patterns/patternRunner";
 import { ManagedNote } from "@/components/shared/ManagedNote";
 import { usePolicyLock } from "@/stores/policyStore";
 import { SETTINGS_SURFACE } from "./shared";
@@ -20,11 +22,22 @@ function Swatch({ slot, className }: { slot: AnsiSlot; className: string }) {
   return <span className={className} style={{ background: useSlotColor(slot) }} />;
 }
 
-function WordChip({ slot, children }: { slot: AnsiSlot; children: ReactNode }) {
+/** The i18n key of what keeps a pattern from being used. */
+function usePatternProblem(rule: KeywordRule, word: string): string | null {
+  const slow = useSlowPatterns((s) => s.slow.has(word));
+  if (!rule.regex) return null;
+  if (!compilePattern(word)) return "invalidPattern";
+  return slow ? "slowPattern" : null;
+}
+
+function WordChip({ rule, word, children }: { rule: KeywordRule; word: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const problem = usePatternProblem(rule, word);
   return (
     <span
-      className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-(--t-border) bg-(--t-bg-terminal)"
-      style={{ color: useSlotColor(slot) }}
+      title={problem ? t(`${K}.${problem}`) : undefined}
+      className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border bg-(--t-bg-terminal) ${problem ? "border-(--t-status-error) line-through" : "border-(--t-border)"}${rule.regex ? " font-mono break-all" : ""}`}
+      style={{ color: useSlotColor(rule.color) }}
     >
       {children}
     </span>
@@ -40,6 +53,16 @@ function RuleRow({ rule, onChange, onDelete }: {
   const [input, setInput] = useState("");
   const [picking, setPicking] = useState(false);
   const swatchRef = useRef<HTMLButtonElement>(null);
+  const patterns = useRef<string[]>([]);
+
+  // Plain keywords are stored in lower case, which would turn \S into \s: a pattern switched back gets its own case.
+  const toggleRegex = () => {
+    if (rule.regex) patterns.current = rule.words;
+    const original = (word: string) => patterns.current.find((pattern) => pattern.toLowerCase() === word) ?? word;
+    onChange({ ...rule, regex: !rule.regex, words: rule.regex ? rule.words : rule.words.map(original) });
+  };
+
+  const placeholder = t(`${K}.${rule.regex ? "patternsPlaceholder" : "wordsPlaceholder"}`);
 
   return (
     <div data-testid="keyword-rule" className="flex items-start gap-2">
@@ -84,13 +107,24 @@ function RuleRow({ rule, onChange, onDelete }: {
             setInput("");
           }}
           onRemove={(word) => onChange({ ...rule, words: rule.words.filter((w) => w !== word) })}
-          renderChip={(word, children) => <WordChip key={word} slot={rule.color}>{children}</WordChip>}
+          renderChip={(word, children) => <WordChip key={word} rule={rule} word={word}>{children}</WordChip>}
+          addOnComma={!rule.regex}
           removeLabel={(word) => t(`${K}.removeWord`, { word })}
-          placeholder={t(`${K}.wordsPlaceholder`)}
-          ariaLabel={t(`${K}.wordsPlaceholder`)}
+          placeholder={placeholder}
+          ariaLabel={placeholder}
         />
       </div>
       <div className="flex items-center gap-2 shrink-0 mt-2">
+        <button
+          type="button"
+          onClick={toggleRegex}
+          aria-pressed={!!rule.regex}
+          aria-label={t(`${K}.regex`)}
+          title={t(`${K}.regex`)}
+          className={`p-1 rounded-md border transition-colors ${rule.regex ? "border-(--t-accent) text-(--t-accent)" : "border-transparent text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
+        >
+          <Icon icon="lucide:regex" width={14} />
+        </button>
         <Toggle checked={rule.enabled} onChange={(enabled) => onChange({ ...rule, enabled })} aria-label={t(`${K}.ruleEnabled`)} />
         <button
           type="button"
@@ -116,7 +150,7 @@ function AdminRuleRow({ rule }: { rule: KeywordRule }) {
         <RuleSwatch slot={rule.color} />
       </span>
       <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-lg min-h-[38px] border border-(--t-border) bg-(--t-bg-base)">
-        {rule.words.map((word) => <WordChip key={word} slot={rule.color}>{word}</WordChip>)}
+        {rule.words.map((word) => <WordChip key={word} rule={rule} word={word}>{word}</WordChip>)}
       </div>
     </div>
   );

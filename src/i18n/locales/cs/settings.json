@@ -57,7 +57,11 @@
         "ruleEnabled": "Povolit pravidlo",
         "color": "Barva",
         "wordsPlaceholder": "Přidat slovo…",
-        "removeWord": "Odebrat {{word}}"
+        "removeWord": "Odebrat {{word}}",
+        "regex": "Použít regulární výrazy",
+        "patternsPlaceholder": "Přidat regulární výraz, např. \\d+",
+        "invalidPattern": "Neplatný regulární výraz, nepoužije se",
+        "slowPattern": "Hledání trvalo příliš dlouho, do restartu Voltius se nepoužije"
       },
       "extraKeys": {
         "title": "Další klávesy",

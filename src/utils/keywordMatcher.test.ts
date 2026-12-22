@@ -4,7 +4,10 @@ import {
   MAX_KEYWORD_LENGTH,
   MAX_KEYWORD_RULES,
   MAX_KEYWORD_WORDS,
+  MAX_PATTERN_LENGTH,
   compileKeywordRules,
+  fillGaps,
+  keywordPatterns,
   sameKeywordRules,
   sanitizeKeywordRules,
   type KeywordRule,
@@ -89,7 +92,44 @@ describe("compileKeywordRules", () => {
   });
 });
 
+const regexRule = (color: KeywordRule["color"], words: string[], enabled = true): KeywordRule => ({ ...rule(color, words, enabled), regex: true });
+
+describe("regex rules", () => {
+  it("are left out of the keyword matcher", () => {
+    expect(compileKeywordRules([regexRule("red", ["err.*"])])).toBeNull();
+    expect(match("error err", [regexRule("red", ["error"]), rule("green", ["err"])])).toEqual([["err", "green"]]);
+  });
+
+  it("list their working patterns, each once in the first rule's colour", () => {
+    const rules = [
+      rule("green", ["ok"]),
+      regexRule("blue", ["\\d+", "("]),
+      regexRule("cyan", ["\\S+"], false),
+      regexRule("red", ["\\d+", "\\D+"]),
+    ];
+    expect(keywordPatterns(rules)).toEqual([{ source: "\\d+", color: "blue" }, { source: "\\D+", color: "red" }]);
+  });
+
+  it("keep a keyword's colour and fill the gaps around it, earlier patterns first", () => {
+    const words = [{ start: 0, end: 5, color: "red" as const }];
+    const patterns = [
+      { start: 3, end: 8, color: "blue" as const },
+      { start: 0, end: 10, color: "cyan" as const },
+    ];
+    expect(fillGaps(words, patterns)).toEqual([
+      { start: 0, end: 5, color: "red" },
+      { start: 5, end: 8, color: "blue" },
+      { start: 8, end: 10, color: "cyan" },
+    ]);
+  });
+});
+
 describe("sameKeywordRules", () => {
+  it("sees a rule switched to regex", () => {
+    expect(sameKeywordRules([rule("red", ["a"])], [regexRule("red", ["a"])])).toBe(false);
+    expect(sameKeywordRules([rule("red", ["a"])], [{ ...rule("red", ["a"]), regex: false }])).toBe(true);
+  });
+
   it("holds for the defaults after sanitising, whatever the key order", () => {
     expect(sameKeywordRules(sanitizeKeywordRules(JSON.parse(JSON.stringify(DEFAULT_KEYWORD_RULES))), DEFAULT_KEYWORD_RULES)).toBe(true);
   });
@@ -132,6 +172,12 @@ describe("sanitizeKeywordRules", () => {
   it("trims, lowercases and dedupes words and drops empty or non-string ones", () => {
     const [clean] = sanitizeKeywordRules([{ id: "a", color: "red", words: [" Error ", "error", "", 3, "OK"] }]);
     expect(clean.words).toEqual(["error", "ok"]);
+  });
+
+  it("keeps a pattern's case and allows it more room", () => {
+    const long = "x".repeat(MAX_PATTERN_LENGTH + 10);
+    const [clean] = sanitizeKeywordRules([{ id: "a", color: "red", regex: true, words: [" \\S+ ", "\\s+", long] }]);
+    expect(clean).toEqual({ id: "a", color: "red", regex: true, enabled: true, words: ["\\S+", "\\s+", long.slice(0, MAX_PATTERN_LENGTH)] });
   });
 
   it("treats a missing enabled flag as on and a missing word list as empty", () => {
