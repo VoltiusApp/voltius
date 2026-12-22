@@ -37,6 +37,18 @@ fn now_ts() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 
+/// The clock for a local write over `previous`. A device running ahead may have stamped
+/// `previous` in our future, and a write that sorted before it would lose the next merge.
+/// A whole second keeps the string order whichever way either side writes fractions.
+fn clock_after(previous: Option<&String>) -> String {
+    let now = now_ts();
+    previous
+        .filter(|p| **p >= now)
+        .and_then(|p| chrono::DateTime::parse_from_rfc3339(p).ok())
+        .and_then(|p| p.checked_add_signed(chrono::Duration::seconds(1)))
+        .map_or(now, |next| next.to_rfc3339())
+}
+
 pub const SECRETS_FILE: &str = "secrets.enc";
 
 fn secrets_path(app: &AppHandle) -> PathBuf {
@@ -92,7 +104,8 @@ impl SecretsStore {
     pub fn set(&self, key: String, value: String) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
         let inner = guard.as_mut().ok_or_else(locked)?;
-        inner.clocks.insert(key.clone(), now_ts());
+        let clock = clock_after(inner.clocks.get(&key));
+        inner.clocks.insert(key.clone(), clock);
         inner.secrets.insert(key, value);
         save(inner)
     }
@@ -102,7 +115,8 @@ impl SecretsStore {
         let inner = guard.as_mut().ok_or_else(locked)?;
         inner.secrets.remove(key);
         // Leave a tombstone (clock without value) so the deletion propagates on sync.
-        inner.clocks.insert(key.to_string(), now_ts());
+        let clock = clock_after(inner.clocks.get(key));
+        inner.clocks.insert(key.to_string(), clock);
         save(inner)
     }
 
@@ -121,9 +135,8 @@ impl SecretsStore {
         if removed.is_empty() {
             return Ok(Vec::new());
         }
-        let now = now_ts();
-        for (k, _, _) in &removed {
-            inner.clocks.insert(k.clone(), now.clone());
+        for (k, _, clock) in &removed {
+            inner.clocks.insert(k.clone(), clock_after(clock.as_ref()));
         }
         if let Err(e) = save(inner) {
             for (k, value, clock) in removed {
@@ -153,20 +166,49 @@ impl SecretsStore {
         })
     }
 
-    /// Replace the store with a merged secrets+clocks set (from a sync merge or a
-    /// full backup restore). Replacing rather than extending lets deletions apply:
-    /// a key merged away (tombstoned) is removed from the live secret map.
+    /// Write a sync merge computed from an earlier [`Self::export_all`]. A secret set or
+    /// deleted here since then has a newer clock than the merge and keeps its state;
+    /// clocks compare as strings, like `mergeSecrets` in crdt.ts.
+    pub fn apply_merge(
+        &self,
+        mut secrets: HashMap<String, String>,
+        mut clocks: HashMap<String, String>,
+    ) -> Result<(), AppError> {
+        let mut guard = self.inner.lock().unwrap();
+        let inner = guard.as_mut().ok_or_else(locked)?;
+        for (key, clock) in &inner.clocks {
+            if clocks.get(key).is_some_and(|merged| merged >= clock) {
+                continue;
+            }
+            clocks.insert(key.clone(), clock.clone());
+            match inner.secrets.get(key) {
+                Some(value) => secrets.insert(key.clone(), value.clone()),
+                None => secrets.remove(key),
+            };
+        }
+        overwrite(inner, secrets, clocks)
+    }
+
+    /// Replace the store with a secrets+clocks set (from a full backup restore or a
+    /// sign-in that discards local state). Nothing the set doesn't carry survives.
     pub fn replace_all(
         &self,
         secrets: HashMap<String, String>,
         clocks: HashMap<String, String>,
     ) -> Result<(), AppError> {
         let mut guard = self.inner.lock().unwrap();
-        let inner = guard.as_mut().ok_or_else(locked)?;
-        inner.secrets = secrets;
-        inner.clocks = clocks;
-        save(inner)
+        overwrite(guard.as_mut().ok_or_else(locked)?, secrets, clocks)
     }
+}
+
+fn overwrite(
+    inner: &mut StoreInner,
+    secrets: HashMap<String, String>,
+    clocks: HashMap<String, String>,
+) -> Result<(), AppError> {
+    inner.secrets = secrets;
+    inner.clocks = clocks;
+    save(inner)
 }
 
 fn save(inner: &StoreInner) -> Result<(), AppError> {
@@ -1164,6 +1206,93 @@ mod tests {
         store.lock();
         store.unlock(path, [7u8; 32]).unwrap();
         assert_eq!(store.get("password:a").unwrap(), None);
+    }
+
+    #[test]
+    fn a_merge_keeps_what_changed_since_its_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, path) = unlocked_store(&dir);
+        store.set("key:k:passphrase".into(), "old".into()).unwrap();
+        store.set("password:a".into(), "old".into()).unwrap();
+        let merged = store.export_all().unwrap();
+
+        store.delete("key:k:passphrase").unwrap();
+        store.set("password:a".into(), "new".into()).unwrap();
+        store.set("password:b".into(), "added".into()).unwrap();
+        let clocks = store.export_all().unwrap().clocks;
+        store.apply_merge(merged.secrets, merged.clocks).unwrap();
+
+        store.lock();
+        store.unlock(path, [7u8; 32]).unwrap();
+        assert_eq!(store.get("key:k:passphrase").unwrap(), None);
+        assert_eq!(store.get("password:a").unwrap().as_deref(), Some("new"));
+        assert_eq!(store.get("password:b").unwrap().as_deref(), Some("added"));
+        assert_eq!(store.export_all().unwrap().clocks, clocks);
+    }
+
+    #[test]
+    fn a_merge_applies_newer_remote_writes_and_deletions() {
+        const LATER: &str = "2999-01-01T00:00:00+00:00";
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        store.set("password:gone".into(), "pw".into()).unwrap();
+        store.set("password:a".into(), "old".into()).unwrap();
+
+        store
+            .apply_merge(
+                HashMap::from([("password:a".into(), "new".into())]),
+                HashMap::from([
+                    ("password:gone".into(), LATER.into()),
+                    ("password:a".into(), LATER.into()),
+                ]),
+            )
+            .unwrap();
+
+        assert_eq!(store.get("password:gone").unwrap(), None);
+        assert_eq!(store.get("password:a").unwrap().as_deref(), Some("new"));
+        assert_eq!(store.export_all().unwrap().clocks["password:gone"], LATER);
+    }
+
+    #[test]
+    fn a_local_change_outlasts_a_clock_written_by_a_device_running_ahead() {
+        type Change = fn(&SecretsStore) -> Result<(), AppError>;
+        let changes: [(Change, Option<&str>); 3] = [
+            (|s| s.set("password:a".into(), "new".into()), Some("new")),
+            (|s| s.delete("password:a"), None),
+            (|s| s.purge(&["password:a".into()]).map(|_| ()), None),
+        ];
+        for ahead in [
+            "2999-01-01T00:00:00Z",
+            "2999-01-01T00:00:00.123Z",
+            "2999-01-01T00:00:00.123456789+00:00",
+        ] {
+            let remote = || {
+                (
+                    HashMap::from([("password:a".to_string(), "old".to_string())]),
+                    HashMap::from([("password:a".to_string(), ahead.to_string())]),
+                )
+            };
+            for (change, expected) in changes {
+                let dir = tempfile::tempdir().unwrap();
+                let (store, _) = unlocked_store(&dir);
+                let (secrets, clocks) = remote();
+                store.apply_merge(secrets, clocks).unwrap();
+                change(&store).unwrap();
+                let (secrets, clocks) = remote();
+                store.apply_merge(secrets, clocks).unwrap();
+                assert_eq!(store.get("password:a").unwrap().as_deref(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn replacing_drops_what_the_new_set_does_not_carry() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, _) = unlocked_store(&dir);
+        store.set("password:a".into(), "pw".into()).unwrap();
+        store.replace_all(HashMap::new(), HashMap::new()).unwrap();
+        let data = store.export_all().unwrap();
+        assert!(data.secrets.is_empty() && data.clocks.is_empty());
     }
 
     fn point_store_at(store: &SecretsStore, path: PathBuf) {

@@ -360,15 +360,16 @@ pub fn state_export_raw(state: tauri::State<SecretsStore>) -> Result<BlobPayload
 /// Write CRDT-merged entity arrays to disk.
 /// `files` maps filename → merged JSON array string (including tombstones).
 /// Only filenames listed in ENTITY_FILES are written; others are ignored.
-/// `secrets`/`secret_clocks` are the fully-merged authoritative secret set and
-/// their per-secret clocks; the store is replaced with them so deletions
-/// (tombstones present in `secret_clocks` but absent from `secrets`) take effect.
+/// `secrets`/`secret_clocks` are the fully-merged secret set and its per-secret clocks,
+/// so deletions (tombstones present in `secret_clocks` but absent from `secrets`) take
+/// effect. Secrets changed since the merge read them are kept unless `replace_secrets`.
 #[tauri::command]
 pub fn state_import(
     state: tauri::State<SecretsStore>,
     files: HashMap<String, String>,
     secrets: HashMap<String, String>,
     secret_clocks: Option<HashMap<String, String>>,
+    replace_secrets: Option<bool>,
 ) -> Result<(), String> {
     let dir = config_dir();
     for (filename, content) in &files {
@@ -377,7 +378,12 @@ pub fn state_import(
                 .map_err(|e| format!("Failed to write {filename}: {}", String::from(e)))?;
         }
     }
-    state.replace_all(secrets, secret_clocks.unwrap_or_default())?;
+    let clocks = secret_clocks.unwrap_or_default();
+    if replace_secrets.unwrap_or(false) {
+        state.replace_all(secrets, clocks)?;
+    } else {
+        state.apply_merge(secrets, clocks)?;
+    }
     Ok(())
 }
 

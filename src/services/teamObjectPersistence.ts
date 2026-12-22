@@ -32,9 +32,10 @@ export const unlessMoveCancelled = (report: (message: string) => void) => (err: 
   if (!(err instanceof RuleSetMoveCancelled)) report(describeError(err, i18n.t));
 };
 
-export const passMoveCancelled = (report: (message: string) => void) => (err: unknown): void => {
-  if (err instanceof RuleSetMoveCancelled) throw err;
-  report(describeError(err, i18n.t));
+/** Reports like `unlessMoveCancelled` and rethrows, so the editor never shows a failed save as saved. */
+export const reportSaveFailure = (report: (message: string) => void) => (err: unknown): never => {
+  unlessMoveCancelled(report)(err);
+  throw err;
 };
 
 export const revertIfMoveCancelled = (revert: () => void) => (err: unknown): void => {

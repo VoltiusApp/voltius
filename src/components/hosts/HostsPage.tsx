@@ -70,7 +70,7 @@ import { useVaultOptions } from "@/hooks/useVaultOptions";
 import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
-import { passMoveCancelled } from "@/services/teamObjectPersistence";
+import { reportSaveFailure } from "@/services/teamObjectPersistence";
 import { describeError } from "@/services/backendErrors";
 import { connectionTarget, folderTarget, refuseWhilePreviewing, whenWritable } from "@/services/previewGuard";
 import { refuseUnsupportedHost } from "@/services/unsupportedHost";
@@ -109,7 +109,7 @@ export default function HostsPage() {
   const editing = editingId ? (connections.find((c) => c.id === editingId) ?? null) : null;
   const isEditingSerial = editing?.connection_type === "serial";
   const [error, setError] = useState<string | null>(null);
-  const reportSaveError = passMoveCancelled(setError);
+  const reportSaveError = reportSaveFailure(setError);
   const formRef = useRef<ConnectionFormHandle>(null);
   const serialFormRef = useRef<ConnectionFormHandle>(null);
   const hostFormSessionKeyRef = useRef<string>("new");
