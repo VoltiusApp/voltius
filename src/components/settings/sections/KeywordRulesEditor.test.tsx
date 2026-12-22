@@ -73,21 +73,23 @@ describe("keyword highlighting settings", () => {
     expect(rules()[3].words).toEqual(["\\D{2,4}"]);
   });
 
-  it("gives patterns back unharmed when regex is switched off and on again", () => {
-    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words: ["\\S+"], enabled: true, regex: true }]);
+  it("gives patterns back unharmed when regex is switched off and, after a visit elsewhere, on again", () => {
+    const words = ["\\S+", "\\s+", "\\D".repeat(60)];
+    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words, enabled: true, regex: true }]);
     render(<TerminalSection />);
     fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
-    expect(rules()[0].words).toEqual(["\\s+"]);
+    expect(rules()[0].words).toEqual(["\\s+", "\\d".repeat(32)]);
+    cleanup();
+    render(<TerminalSection />);
     fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
-    expect(rules()[0].words).toEqual(["\\S+"]);
+    expect(rules()[0]).toEqual({ id: "r", color: "red", words, enabled: true, regex: true });
   });
 
-  it("marks a broken pattern and one that proved too slow", () => {
+  it("says which pattern is broken and which proved too slow", () => {
     useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words: ["(", "(a+)+$", "ok"], enabled: true, regex: true }]);
     useSlowPatterns.setState({ slow: new Set(["(a+)+$"]) });
     render(<TerminalSection />);
-    expect(screen.getAllByTitle(`${K}.invalidPattern`).map((chip) => chip.textContent)).toEqual(["("]);
-    expect(screen.getAllByTitle(`${K}.slowPattern`).map((chip) => chip.textContent)).toEqual(["(a+)+$"]);
+    expect(screen.getAllByRole("alert").map((line) => line.textContent)).toEqual([`(: ${K}.invalidPattern`, `(a+)+$: ${K}.slowPattern`]);
   });
 
   it("changes a rule's colour", async () => {

@@ -316,6 +316,43 @@ describe("createKeywordHighlighter", () => {
     expect(spanCalls).not.toHaveBeenCalled();
   });
 
+  it("lets a pattern anchor to the end of the text, not of the row", async () => {
+    const { live, highlighter } = setup([{ text: "rtt 42" }]);
+    highlighter.setMatcher(null, [{ source: "\\d+$", color: "green" }]);
+    settle();
+    await scanned();
+    expect(live()).toEqual([[0, 4, 2, "#00ff00"]]);
+  });
+
+  it("colours a regex match around the part a program coloured itself", async () => {
+    const { live, highlighter } = setup([{ text: "at 12:30 peer lost", colored: [3, 8] }]);
+    highlighter.setMatcher(null, [{ source: "at.*lost", color: "green" }]);
+    settle();
+    await scanned();
+    expect(live()).toEqual([
+      [0, 0, 3, "#00ff00"],
+      [0, 8, 10, "#00ff00"],
+    ]);
+  });
+
+  it("paints no more often with patterns than without while output streams", async () => {
+    const { lines, highlighter, spanCalls, fire } = setup([{ text: "row" }]);
+    const paintsPerSecond = async () => {
+      settle();
+      spanCalls.mockClear();
+      for (let ms = 0; ms < 1000; ms += 4) {
+        lines[0] = { text: `row ${spanCalls.mock.calls.length} ${ms}` };
+        fire("write");
+        vi.advanceTimersByTime(4);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      }
+      return spanCalls.mock.calls.length;
+    };
+    const without = await paintsPerSecond();
+    highlighter.setMatcher(compileKeywordRules(DEFAULT_KEYWORD_RULES), [{ source: "\\d+", color: "green" }]);
+    expect(await paintsPerSecond()).toBeLessThanOrEqual(without + 1);
+  });
+
   it("adds regex matches once they are known, around the keywords", async () => {
     const { live, highlighter, registered, fire } = setup([{ text: "error 42 at 10.0.0.1" }], { cols: 24 });
     highlighter.setMatcher(compileKeywordRules(DEFAULT_KEYWORD_RULES), [{ source: "error \\d+", color: "yellow" }, { source: "[\\d.]{7,}", color: "green" }]);

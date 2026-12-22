@@ -7,7 +7,7 @@ import {
   MAX_PATTERN_LENGTH,
   compileKeywordRules,
   fillGaps,
-  keywordPatterns,
+  enabledPatterns,
   sameKeywordRules,
   sanitizeKeywordRules,
   type KeywordRule,
@@ -107,7 +107,7 @@ describe("regex rules", () => {
       regexRule("cyan", ["\\S+"], false),
       regexRule("red", ["\\d+", "\\D+"]),
     ];
-    expect(keywordPatterns(rules)).toEqual([{ source: "\\d+", color: "blue" }, { source: "\\D+", color: "red" }]);
+    expect(enabledPatterns(rules)).toEqual([{ source: "\\d+", color: "blue" }, { source: "\\D+", color: "red" }]);
   });
 
   it("keep a keyword's colour and fill the gaps around it, earlier patterns first", () => {

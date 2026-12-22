@@ -2,7 +2,7 @@ import type { IBufferCell, IDecoration, IMarker, ITheme, Terminal } from "@xterm
 import type { OutputSpan } from "./commandMarks";
 import { createPatternScan, type PatternScan } from "./patternScan";
 import type { RunPatterns } from "@/services/patterns/patternRunner";
-import { ANSI_SLOTS, compileKeywordRules, fillGaps, keywordPatterns, type AnsiSlot, type KeywordMatch, type KeywordMatcher, type KeywordPattern } from "@/utils/keywordMatcher";
+import { ANSI_SLOTS, compileKeywordRules, enabledPatterns, fillGaps, type AnsiSlot, type KeywordMatch, type KeywordMatcher, type KeywordPattern } from "@/utils/keywordMatcher";
 import { opaqueHex } from "@/utils/terminalColors";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { keywordRulesSetting, useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
@@ -66,7 +66,7 @@ function rowSegments(run: Cell[]): { row: number; col: number; width: number }[]
   const segments: { row: number; col: number; width: number }[] = [];
   for (const cell of run) {
     const last = segments[segments.length - 1];
-    if (last && last.row === cell.row) last.width = cell.col + cell.width - last.col;
+    if (last && last.row === cell.row && cell.col <= last.col + last.width) last.width = cell.col + cell.width - last.col;
     else segments.push({ row: cell.row, col: cell.col, width: cell.width });
   }
   return segments;
@@ -110,18 +110,20 @@ export function createKeywordHighlighter({ term, spans, isVisible, runPatterns }
   };
 
   const decorate = (first: number, rowCount: number, text: string, patterns: KeywordMatch[] | null, palette: Palette, cursorLine: number): PaintedLine | null => {
-    const matches = fillGaps(matcher?.(text) ?? [], patterns ?? []);
-    if (matches.length === 0) return null;
+    const words = matcher?.(text) ?? [];
+    if (words.length === 0 && !patterns?.length) return null;
     const cells = cellsOf(first, rowCount);
     if (cells.length !== text.length) return null;
+    // Text a program coloured itself stays: a keyword is coloured whole or not at all, a pattern around it.
+    const matches = fillGaps(words.filter(({ start, end }) => cells.slice(start, end).every((cell) => cell.plain)), patterns ?? []);
     const anchor = term.registerMarker(first - cursorLine);
     if (!anchor) return null;
     const line: PaintedLine = { anchor, text, cols: term.cols, partial: !patterns, markers: [anchor], decorations: [] };
     const rowMarkers = new Map<number, IMarker>([[0, anchor]]);
     for (const match of matches) {
       const color = palette[match.color];
-      const run = cells.slice(match.start, match.end);
-      if (!color || run.some((cell) => !cell.plain)) continue;
+      if (!color) continue;
+      const run = cells.slice(match.start, match.end).filter((cell) => cell.plain);
       for (const segment of rowSegments(run)) {
         let marker = rowMarkers.get(segment.row);
         if (!marker) {
@@ -180,7 +182,7 @@ export function createKeywordHighlighter({ term, spans, isVisible, runPatterns }
           let text = "";
           for (let row = 0; row < rowCount; row++) text += buf.getLine(first + row)?.translateToString(false) ?? "";
           const kept = known.get(first);
-          const patterns = scan ? scan.matches(text) : [];
+          const patterns = scan ? scan.matches(text.trimEnd()) : [];
           const current = kept && kept.text === text && kept.cols === term.cols && !(kept.partial && patterns);
           const line = current ? kept : decorate(first, rowCount, text, patterns, palette, cursorLine);
           if (line) next.push(line);
@@ -221,7 +223,7 @@ export function createKeywordHighlighter({ term, spans, isVisible, runPatterns }
     setMatcher(next: KeywordMatcher | null, patterns: KeywordPattern[] = []) {
       matcher = next;
       scan?.dispose();
-      scan = patterns.length > 0 ? createPatternScan(patterns, request, runPatterns) : null;
+      scan = patterns.length > 0 ? createPatternScan(patterns, requestThrottled, runPatterns) : null;
       clear();
       request();
     },
@@ -249,7 +251,7 @@ export function createKeywordHighlighter({ term, spans, isVisible, runPatterns }
 export function attachKeywordHighlighter(target: HighlightTarget): KeywordHighlighter {
   const highlighter = createKeywordHighlighter(target);
   const read = () => ({ enabled: getToggle("keyword-highlight"), rules: keywordRulesSetting.get() });
-  const follow = ({ enabled, rules }: ReturnType<typeof read>) => enabled ? highlighter.setMatcher(compileKeywordRules(rules), keywordPatterns(rules)) : highlighter.setMatcher(null);
+  const follow = ({ enabled, rules }: ReturnType<typeof read>) => enabled ? highlighter.setMatcher(compileKeywordRules(rules), enabledPatterns(rules)) : highlighter.setMatcher(null);
   follow(read());
 
   const unsubscribe = [

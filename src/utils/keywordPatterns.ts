@@ -3,10 +3,11 @@ export type Range = [start: number, end: number];
 
 /**
  * A user's regular expression, ignoring case like the keywords do. Unicode mode
- * refuses escapes other tools allow (`\-`, `\:`), so those compile without it.
+ * refuses escapes other tools allow (`\-`, `\:`), so those compile without it,
+ * unless `\p{…}` or `\u{…}` would then silently mean plain letters.
  */
 export function compilePattern(source: string): RegExp | null {
-  for (const flags of ["giu", "gi"]) {
+  for (const flags of /\\(?:[pP]|u)\{/.test(source) ? ["giu"] : ["giu", "gi"]) {
     try {
       return new RegExp(source, flags);
     } catch {

@@ -13,6 +13,11 @@ describe("compilePattern", () => {
     expect(found("[0-9a-f]{2}\\:[0-9a-f]{2}\\-x", "0a:1b-x")).toEqual(["0a:1b-x"]);
   });
 
+  it("refuses a Unicode class it could only read as plain letters", () => {
+    expect(compilePattern("\\p{L}+\\:")).toBeNull();
+    expect(compilePattern("\\u{1F600}\\:")).toBeNull();
+  });
+
   it("returns null for something that is not a pattern", () => {
     expect(compilePattern("(")).toBeNull();
     expect(compilePattern("[z-a]")).toBeNull();

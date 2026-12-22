@@ -14,6 +14,8 @@ export interface KeywordRule {
   enabled: boolean;
   /** `words` are regular expressions. */
   regex?: boolean;
+  /** With `regex` off: the patterns `words` was made from, for switching it on again. */
+  patterns?: string[];
 }
 
 export interface KeywordMatch {
@@ -45,25 +47,40 @@ export const DEFAULT_KEYWORD_RULES: KeywordRule[] = [
   { id: "success", color: "green", enabled: true, words: ["success", "successful", "succeeded", "ok", "done", "passed"] },
 ];
 
+const sameWords = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((word, i) => word === b[i]);
+
 export function sameKeywordRules(a: KeywordRule[], b: KeywordRule[]): boolean {
   return a.length === b.length && a.every((rule, i) => {
     const other = b[i];
     return rule.id === other.id && rule.color === other.color && rule.enabled === other.enabled && !!rule.regex === !!other.regex
-      && rule.words.length === other.words.length && rule.words.every((word, w) => word === other.words[w]);
+      && sameWords(rule.words, other.words) && sameWords(rule.patterns, other.patterns);
   });
 }
+
+const normalizeKeyword = (word: string, regex: boolean) =>
+  regex ? word.trim().slice(0, MAX_PATTERN_LENGTH) : word.trim().toLowerCase().slice(0, MAX_KEYWORD_LENGTH).trim();
 
 function normalizeKeywords(words: unknown, regex: boolean): string[] {
   if (!Array.isArray(words)) return [];
   const clean = new Set<string>();
   for (const word of words) {
     if (typeof word !== "string") continue;
-    const text = regex
-      ? word.trim().slice(0, MAX_PATTERN_LENGTH)
-      : word.trim().toLowerCase().slice(0, MAX_KEYWORD_LENGTH).trim();
+    const text = normalizeKeyword(word, regex);
     if (text) clean.add(text);
   }
   return [...clean].slice(0, MAX_KEYWORD_WORDS);
+}
+
+/** Keywords are stored short and in lower case, which would turn `\S` into `\s`: the rule keeps its patterns aside. */
+export function toggleRegex({ patterns = [], ...rule }: KeywordRule): KeywordRule {
+  const asKeyword = (pattern: string) => normalizeKeyword(pattern, false);
+  if (rule.regex) {
+    const changes = rule.words.some((pattern) => asKeyword(pattern) !== pattern);
+    return { ...rule, regex: false, ...(changes && { patterns: rule.words }) };
+  }
+  const kept = patterns.filter((pattern) => rule.words.includes(asKeyword(pattern)));
+  const added = rule.words.filter((word) => !patterns.some((pattern) => asKeyword(pattern) === word));
+  return { ...rule, regex: true, words: [...kept, ...added] };
 }
 
 export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
@@ -73,10 +90,11 @@ export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
   for (const raw of value) {
     if (rules.length === MAX_KEYWORD_RULES) break;
     if (!raw || typeof raw !== "object") continue;
-    const { id, color, words, enabled, regex: rawRegex } = raw as Record<string, unknown>;
+    const { id, color, words, enabled, regex: rawRegex, patterns: rawPatterns } = raw as Record<string, unknown>;
     if (typeof id !== "string" || !id || id.length > MAX_KEYWORD_LENGTH || ids.has(id)) continue;
     if (!ANSI_SLOTS.includes(color as AnsiSlot)) continue;
     const regex = rawRegex === true;
+    const patterns = regex ? [] : normalizeKeywords(rawPatterns, true);
     ids.add(id);
     rules.push({
       id,
@@ -84,6 +102,7 @@ export function sanitizeKeywordRules(value: unknown): KeywordRule[] {
       words: normalizeKeywords(words, regex),
       enabled: enabled !== false,
       ...(regex && { regex }),
+      ...(patterns.length > 0 && { patterns }),
     });
   }
   return rules;
@@ -129,7 +148,7 @@ export function compileKeywordRules(rules: KeywordRule[]): KeywordMatcher | null
 }
 
 /** The patterns of the enabled regex rules. One listed twice has the colour of the first rule. */
-export function keywordPatterns(rules: KeywordRule[]): KeywordPattern[] {
+export function enabledPatterns(rules: KeywordRule[]): KeywordPattern[] {
   const colors = new Map<string, AnsiSlot>();
   for (const rule of rules) {
     if (!rule.enabled || !rule.regex) continue;

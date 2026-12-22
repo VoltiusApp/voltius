@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findRanges } from "@/utils/keywordPatterns";
-import { PATTERN_TIME_LIMIT_MS, createPatternRunner, useSlowPatterns, type PatternWorker } from "./patternRunner";
+import { PATTERN_TIME_LIMIT_MS, START_LIMIT_MS, START_RETRY_MS, TEXTS_PER_RUN, createPatternRunner, useSlowPatterns, type PatternWorker } from "./patternRunner";
 
 /** A worker that never answers a request holding a pattern in `stuck`, like one caught in backtracking. */
-function fakeWorkers({ stuck = [] as string[], fails = false } = {}) {
+function fakeWorkers({ stuck = [] as string[], start = "ready" as "ready" | "error" | "silent" } = {}) {
   const spawned: { terminated: boolean; requests: string[][] }[] = [];
+  const behaviour = { start };
   const spawn = (): PatternWorker => {
     const state = { terminated: false, requests: [] as string[][] };
     spawned.push(state);
@@ -18,10 +19,13 @@ function fakeWorkers({ stuck = [] as string[], fails = false } = {}) {
         queueMicrotask(() => worker.onmessage?.({ data: findRanges(sources, texts) }));
       },
     };
-    queueMicrotask(() => (fails ? worker.onerror?.(new Event("error")) : worker.onmessage?.({ data: "ready" })));
+    queueMicrotask(() => {
+      if (behaviour.start === "ready") worker.onmessage?.({ data: "ready" });
+      if (behaviour.start === "error") worker.onerror?.(new Event("error"));
+    });
     return worker;
   };
-  return { spawn, spawned };
+  return { spawn, spawned, behaviour };
 }
 
 beforeEach(() => {
@@ -70,12 +74,25 @@ describe("createPatternRunner", () => {
     expect(useSlowPatterns.getState().slow.size).toBe(0);
   });
 
-  it("finds nothing where workers cannot start, without trying again", async () => {
-    const { spawn, spawned } = fakeWorkers({ fails: true });
+  it.each(["error", "silent"] as const)("finds nothing while no worker starts (%s), and tries again later", async (start) => {
+    const { spawn, spawned, behaviour } = fakeWorkers({ start });
     const run = createPatternRunner(spawn);
+    const first = run(["a"], ["ab"]);
+    await vi.advanceTimersByTimeAsync(START_LIMIT_MS);
+    expect(await first).toEqual([NONE]);
     expect(await run(["a"], ["ab"])).toEqual([NONE]);
-    expect(await run(["a"], ["ab"])).toEqual([NONE]);
-    expect(spawned).toHaveLength(1);
+    expect(spawned.map((worker) => worker.terminated)).toEqual([true]);
     expect(useSlowPatterns.getState().slow.size).toBe(0);
+
+    behaviour.start = "ready";
+    await vi.advanceTimersByTimeAsync(START_RETRY_MS);
+    expect(await run(["a"], ["ab"])).toEqual([A]);
+  });
+
+  it("measures the time over a few lines, not over a whole screen", async () => {
+    const { spawn, spawned } = fakeWorkers();
+    const texts = Array.from({ length: TEXTS_PER_RUN * 2 + 1 }, (_, i) => (i % 2 ? "b" : "a"));
+    expect(await createPatternRunner(spawn)(["a", "b"], texts)).toEqual(findRanges(["a", "b"], texts));
+    expect(spawned[0].requests).toHaveLength(3);
   });
 });

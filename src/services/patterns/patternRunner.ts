@@ -19,6 +19,10 @@ export interface PatternWorker {
 export type RunPatterns = (sources: string[], texts: string[]) => Promise<Range[][][]>;
 
 export const PATTERN_TIME_LIMIT_MS = 250;
+/** Few enough that a slow phone stays well inside the limit with an ordinary pattern. */
+export const TEXTS_PER_RUN = 20;
+export const START_LIMIT_MS = 10_000;
+export const START_RETRY_MS = 60_000;
 
 /** Patterns that ran into the time limit. They stay unused until the app restarts. */
 export const useSlowPatterns = create<{ slow: ReadonlySet<string> }>(() => ({ slow: new Set() }));
@@ -29,17 +33,27 @@ export const useSlowPatterns = create<{ slow: ReadonlySet<string> }>(() => ({ sl
  */
 export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
   let worker: Promise<PatternWorker | null> | null = null;
+  let retryAt = 0;
   let queue: Promise<unknown> = Promise.resolve();
 
   const start = () =>
     new Promise<PatternWorker | null>((resolve) => {
+      if (Date.now() < retryAt) return resolve(null);
+      let next: PatternWorker | null = null;
       const unavailable = (reason: unknown) => {
-        log.warn("keyword patterns are off, no worker could start", reason);
+        clearTimeout(timer);
+        next?.terminate();
+        retryAt = Date.now() + START_RETRY_MS;
+        log.warn("keyword patterns are off for now, no worker could start", reason);
         resolve(null);
       };
+      const timer = setTimeout(() => unavailable("no answer"), START_LIMIT_MS);
       try {
-        const next = spawn();
-        next.onmessage = () => resolve(next);
+        next = spawn();
+        next.onmessage = () => {
+          clearTimeout(timer);
+          resolve(next);
+        };
         next.onerror = unavailable;
       } catch (e) {
         unavailable(e);
@@ -49,7 +63,10 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
   /** Null when the time ran out. */
   const attempt = async (request: PatternRequest): Promise<Range[][][] | null> => {
     const current = await (worker ??= start());
-    if (!current) return request.sources.map(() => request.texts.map(() => []));
+    if (!current) {
+      worker = null;
+      return request.sources.map(() => request.texts.map(() => []));
+    }
     return new Promise((resolve) => {
       const giveUp = () => {
         current.terminate();
@@ -87,8 +104,14 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
     return sources.map((source) => found.get(source) ?? texts.map(() => []));
   };
 
+  const answerAll = async (sources: string[], texts: string[]) => {
+    const parts: Range[][][][] = [];
+    for (let i = 0; i < texts.length; i += TEXTS_PER_RUN) parts.push(await answer(sources, texts.slice(i, i + TEXTS_PER_RUN)));
+    return sources.map((_, s) => parts.flatMap((part) => part[s]));
+  };
+
   return (sources, texts) => {
-    const result = queue.then(() => answer(sources, texts));
+    const result = queue.then(() => answerAll(sources, texts));
     queue = result.catch(() => {});
     return result;
   };
