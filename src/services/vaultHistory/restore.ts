@@ -2,7 +2,6 @@ import i18n from "@/i18n";
 import { canonical, isAlive, stamped, tombstoned, unionKeys, type TimestampedEntity } from "@/services/crdt";
 import {
   ENTITY_FILES,
-  importMergedPayload,
   isSyncPaused,
   mergeBlobPayload,
   parseEntities,
@@ -12,8 +11,8 @@ import {
   reloadAllStores,
   runExclusiveSync,
   scheduleSync,
-  serialMerge,
   syncInBackground,
+  updateLocalState,
   type BlobPayload,
 } from "@/services/sync";
 import { secretObjectId } from "@/services/syncExclusion";
@@ -80,12 +79,7 @@ export function restoreAll(version: BlobPayload, current: BlobPayload, opts: Dif
 }
 
 export async function mergeIntoLocal(next: BlobPayload): Promise<{ before: BlobPayload; after: BlobPayload }> {
-  const result = await serialMerge(async () => {
-    const before = await readLocalState();
-    const after = mergeBlobPayload(before, next).payload;
-    await importMergedPayload(after);
-    return { before, after };
-  });
+  const result = await updateLocalState((local) => mergeBlobPayload(local, next));
   await reloadAllStores();
   return result;
 }

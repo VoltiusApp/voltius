@@ -1,7 +1,7 @@
 import { invoke } from "@/lib/invoke";
 import i18n from "@/i18n";
 import { logFailure } from "@/lib/logger";
-import { serialMerge } from "@/services/serialMerge";
+import { createSerialQueue } from "@/lib/serialQueue";
 import { forgetMergedRemoteBlobs, settledBlobs } from "@/services/settledBlobs";
 import { remoteSources, type RemoteSourceFailure } from "@/services/remoteSources";
 import { useSubscriptionStore, type LoadSource } from "@/stores/subscriptionStore";
@@ -631,8 +631,6 @@ async function completeTeamLoginSetup(): Promise<void> {
 
 type MergedPayload = Required<BlobPayload>;
 
-export { serialMerge };
-
 export function parseEntities(json: string | undefined): TimestampedEntity[] {
   try {
     const parsed: unknown = JSON.parse(json ?? "[]");
@@ -669,16 +667,50 @@ export function mergeBlobPayload(
   return { payload: { files, secrets, secret_clocks: clocks }, changed };
 }
 
-export const readLocalState = (): Promise<BlobPayload> => invoke<BlobPayload>("state_export_raw");
+/** `revision` names the entity files as they were read; `state_import` refuses to write over any other. */
+type LocalState = BlobPayload & { revision: string };
 
-/** Secrets written or deleted here since `merged` was read are kept, unless `replace` drops everything local. */
-export async function importMergedPayload(merged: BlobPayload, { replace = false } = {}): Promise<void> {
+const exportLocalState = (): Promise<LocalState> => invoke<LocalState>("state_export_raw");
+
+export const readLocalState: () => Promise<BlobPayload> = exportLocalState;
+
+/** False, with nothing written, if an edit landed since `basedOn` was read. Without it, everything local is replaced. */
+async function importState(payload: BlobPayload, basedOn?: LocalState): Promise<boolean> {
   assertNotHalted();
-  await invoke("state_import", {
-    files: merged.files,
-    secrets: merged.secrets,
-    secretClocks: merged.secret_clocks ?? {},
-    replaceSecrets: replace,
+  return invoke<boolean>("state_import", {
+    files: payload.files,
+    secrets: payload.secrets,
+    secretClocks: payload.secret_clocks ?? {},
+    replaceSecrets: !basedOn,
+    expectedRevision: basedOn?.revision ?? null,
+  });
+}
+
+// `state_import` rewrites whole files, so merges run one at a time.
+const serialMerge = createSerialQueue();
+
+// Long enough for a bulk import, which saves its objects one by one, to finish.
+const MERGE_DEADLINE_MS = 30_000;
+const MERGE_RETRY_STEP_MS = 50;
+const MERGE_RETRY_MAX_MS = 1_000;
+
+/**
+ * The read-merge-write of local state. Edits are saved without waiting for it, so when one
+ * lands in between, `merge` runs again on the new state: it must not have side effects.
+ */
+export function updateLocalState(
+  merge: (local: BlobPayload) => { payload: BlobPayload; changed: boolean },
+  { onlyIfChanged = false } = {},
+): Promise<{ before: BlobPayload; after: BlobPayload; changed: boolean }> {
+  return serialMerge(async () => {
+    const deadline = Date.now() + MERGE_DEADLINE_MS;
+    for (let wait = 0; Date.now() < deadline; wait = Math.min(wait + MERGE_RETRY_STEP_MS, MERGE_RETRY_MAX_MS)) {
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const before = await exportLocalState();
+      const { payload: after, changed } = merge(before);
+      if ((onlyIfChanged && !changed) || (await importState(after, before))) return { before, after, changed };
+    }
+    throw new Error(i18n.t("common.error.localDataKeptChanging"));
   });
 }
 
@@ -783,32 +815,26 @@ export function mergeRemotesInto(base: BlobPayload, remotes: BlobPayload[]): { p
   return mergeBlobPayload(base, folded);
 }
 
-/**
- * Merge every payload into `base` in one read-merge-write of local state. Returns true if the merge changed `base`.
- * With `replace` the result is written even when unchanged, and nothing local outside it survives.
- */
-async function mergePayloadsInto(
-  readBase: () => Promise<BlobPayload>,
+/** Hand every payload to `write`, with the settings and notifications around it that a pulled blob needs. */
+async function applyPulled<T>(
   pulled: Array<[string, BlobPayload]>,
-  { replace = false } = {},
-): Promise<boolean> {
+  write: (remotes: BlobPayload[]) => Promise<T>,
+): Promise<T> {
   for (const [deviceId, payload] of pulled) await applyRemoteExtras(deviceId, payload);
-  const changed = await serialMerge(async () => {
-    const { payload: merged, changed: anyChanged } = mergeRemotesInto(await readBase(), pulled.map(([, payload]) => payload));
-    if (anyChanged || replace) await importMergedPayload(merged, { replace });
-    return anyChanged;
-  });
+  const result = await write(pulled.map(([, payload]) => payload));
   for (const [deviceId, payload] of pulled) {
     await applyRemoteSshConfig(payload);
     notifyRemotePayloadMerged(deviceId, payload);
   }
-  return changed;
+  return result;
 }
 
 /** CRDT-merge decrypted remote payloads into local state. Returns true if local state changed. */
-export function mergeRemotePayloads(pulled: Array<[string, BlobPayload]>): Promise<boolean> {
-  if (pulled.length === 0) return Promise.resolve(false);
-  return mergePayloadsInto(readLocalState, pulled);
+export async function mergeRemotePayloads(pulled: Array<[string, BlobPayload]>): Promise<boolean> {
+  if (pulled.length === 0) return false;
+  const { changed } = await applyPulled(pulled, (remotes) =>
+    updateLocalState((local) => mergeRemotesInto(local, remotes), { onlyIfChanged: true }));
+  return changed;
 }
 
 export const mergeRemotePayload = (remoteDeviceId: string, remotePayload: BlobPayload): Promise<boolean> =>
@@ -956,7 +982,7 @@ export async function replaceWithPayloads(pulled: Array<[string, BlobPayload]>):
     files: Object.fromEntries(ENTITY_FILES.map((f) => [f, "[]"])),
     ...(await readDeviceSecrets()),
   };
-  await mergePayloadsInto(async () => empty, pulled, { replace: true });
+  await applyPulled(pulled, (remotes) => serialMerge(() => importState(mergeRemotesInto(empty, remotes).payload)));
   await reloadAllStores();
 }
 

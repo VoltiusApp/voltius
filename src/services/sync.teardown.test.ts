@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ invoke: vi.fn(), appFetch: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 
-import { push, haltSync, resumeSync, importMergedPayload, writeFilteredSettings } from "./sync";
+import { push, haltSync, resumeSync, updateLocalState, writeFilteredSettings } from "./sync";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { setVaultKey } from "@/services/vault";
 
@@ -25,6 +25,7 @@ beforeEach(() => {
       return null;
     }
     if (cmd === "backup_export") return [];
+    if (cmd === "state_import") return true;
     return null;
   });
   h.appFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
@@ -34,6 +35,7 @@ beforeEach(() => {
   resumeSync();
 });
 
+const writeLocalState = () => updateLocalState(() => ({ payload: { files: {}, secrets: {} }, changed: true }));
 const invoked = (cmd: string) => h.invoke.mock.calls.some(([c]) => c === cmd);
 
 test("push hands its abort signal to the upload", async () => {
@@ -54,7 +56,7 @@ test("push without options uploads as before", async () => {
 test("a halted sync writes nothing local and uploads nothing", async () => {
   haltSync();
 
-  await expect(importMergedPayload({ files: {}, secrets: {} })).rejects.toThrow();
+  await expect(writeLocalState()).rejects.toThrow();
   await expect(writeFilteredSettings()).rejects.toThrow();
   await expect(push()).rejects.toThrow();
 
@@ -67,7 +69,7 @@ test("a resumed sync writes again", async () => {
   haltSync();
   resumeSync();
 
-  await importMergedPayload({ files: {}, secrets: {} });
+  await writeLocalState();
 
   expect(invoked("state_import")).toBe(true);
 });

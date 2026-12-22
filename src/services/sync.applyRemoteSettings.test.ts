@@ -62,7 +62,7 @@ function serveRemoteDevice(
         return { files: { ...emptyEntityFiles(), ...localFiles }, secrets: {}, secret_clocks: {} };
       case "state_import":
         served.stateImports.push(args as { files: Record<string, string> });
-        return undefined;
+        return true;
       default:
         // The store reloads after a write list from disk.
         return cmd.endsWith("_list") ? [] : null;

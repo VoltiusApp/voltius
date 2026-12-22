@@ -93,6 +93,7 @@
       "identityPickUnavailable": "Deine Identität für {{host}} ist nicht verfügbar",
       "failedToListIdentityPicks": "Deine Identitätsauswahl konnte nicht geladen werden ({{status}})",
       "failedToSaveIdentityPick": "Deine Identitätsauswahl konnte nicht gespeichert werden ({{status}})",
+      "localDataKeptChanging": "Die lokalen Daten haben sich laufend geändert, daher konnte die Zusammenführung nicht abgeschlossen werden. Bitte versuche es erneut.",
       "notConnectedToServer": "Nicht mit dem Server verbunden",
       "notAuthenticated": "Nicht authentifiziert",
       "invalidSessionKey": "Der Sitzungsschlüssel muss 32 Bytes lang sein",

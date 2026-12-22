@@ -39,7 +39,7 @@ import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSyncedPluginStore } from "@/stores/syncedPluginStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useHostPingStore } from "@/stores/hostPingStore";
-import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeRemotesInto, importMergedPayload, serialMerge, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
+import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeRemotesInto, updateLocalState, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import type {
@@ -2229,40 +2229,36 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
 
       async importStates(encKey, blobs) {
         requirePerm(manifest, "sync:write");
-        const { failed, bestThemeRaw, bestThemeUpdatedAt } = await serialMerge(async () => {
-          const encKeyBytes = hexToBytes(encKey);
-          const local = await invoke<BlobPayload>("state_export_raw");
-          const opened: Array<{ deviceId: string | null; remote: BlobPayload }> = [];
+        const encKeyBytes = hexToBytes(encKey);
+        const opened: Array<{ deviceId: string | null; remote: BlobPayload }> = [];
 
-          let bestThemeRaw = null as string | null;
-          let bestThemeUpdatedAt = null as string | null;
-          const excludedIds = getExcludedObjectIds();
-          const failed = await forEachRemoteBlob(blobs.map((b64, i) => ({ b64, i })), ({ i }) => `gist blob ${i + 1}`, async ({ b64 }) => {
-            const bytes = base64ToByteArray(b64);
-            const remote = await openRemoteBlob([encKeyBytes], bytes, excludedIds);
-            opened.push({ deviceId: blobDeviceId(bytes), remote });
+        let bestThemeRaw = null as string | null;
+        let bestThemeUpdatedAt = null as string | null;
+        const excludedIds = getExcludedObjectIds();
+        const failed = await forEachRemoteBlob(blobs.map((b64, i) => ({ b64, i })), ({ i }) => `gist blob ${i + 1}`, async ({ b64 }) => {
+          const bytes = base64ToByteArray(b64);
+          const remote = await openRemoteBlob([encKeyBytes], bytes, excludedIds);
+          opened.push({ deviceId: blobDeviceId(bytes), remote });
 
-            const themeRaw = remote.files["theme.json"];
-            if (themeRaw) {
-              try {
-                const { updatedAt } = JSON.parse(themeRaw) as { updatedAt?: string };
-                if (updatedAt && (!bestThemeUpdatedAt || updatedAt > bestThemeUpdatedAt)) {
-                  bestThemeUpdatedAt = updatedAt;
-                  bestThemeRaw = themeRaw;
-                }
-              } catch {}
-            }
-          });
-          if (failed.length > 0) {
-            appLog.warn(`[plugin:${id}] sync.importStates: skipped ${failed.length} of ${blobs.length} device blob(s) that could not be read`);
-            // Nothing readable is most likely a wrong key: surface it rather than report success.
-            if (failed.length === blobs.length) throw failed[0].error;
+          const themeRaw = remote.files["theme.json"];
+          if (themeRaw) {
+            try {
+              const { updatedAt } = JSON.parse(themeRaw) as { updatedAt?: string };
+              if (updatedAt && (!bestThemeUpdatedAt || updatedAt > bestThemeUpdatedAt)) {
+                bestThemeUpdatedAt = updatedAt;
+                bestThemeRaw = themeRaw;
+              }
+            } catch {}
           }
-
-          await importMergedPayload(mergeRemotesInto(local, opened.map(({ remote }) => remote)).payload);
-          for (const { deviceId, remote } of opened) if (deviceId) notifyRemotePayloadMerged(deviceId, remote);
-          return { failed, bestThemeRaw, bestThemeUpdatedAt };
         });
+        if (failed.length > 0) {
+          appLog.warn(`[plugin:${id}] sync.importStates: skipped ${failed.length} of ${blobs.length} device blob(s) that could not be read`);
+          // Nothing readable is most likely a wrong key: surface it rather than report success.
+          if (failed.length === blobs.length) throw failed[0].error;
+        }
+
+        await updateLocalState((local) => mergeRemotesInto(local, opened.map(({ remote }) => remote)));
+        for (const { deviceId, remote } of opened) if (deviceId) notifyRemotePayloadMerged(deviceId, remote);
 
         // Inbound half of what getPluginSkippedSyncFiles enforces outbound: a
         // device that opted themes out of sync must not have them overwritten

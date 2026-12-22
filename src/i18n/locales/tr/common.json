@@ -93,6 +93,7 @@
       "identityPickUnavailable": "{{host}} için kimliğiniz kullanılamıyor",
       "failedToListIdentityPicks": "Kimlik seçimleriniz yüklenemedi ({{status}})",
       "failedToSaveIdentityPick": "Kimlik seçiminiz kaydedilemedi ({{status}})",
+      "localDataKeptChanging": "Yerel veriler sürekli değiştiği için birleştirme tamamlanamadı. Lütfen tekrar deneyin.",
       "notConnectedToServer": "Sunucuya bağlı değil",
       "notAuthenticated": "Kimlik doğrulanmadı",
       "invalidSessionKey": "Oturum anahtarı 32 bayt olmalıdır",
