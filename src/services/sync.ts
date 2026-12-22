@@ -657,21 +657,29 @@ export function mergeBlobPayload(
     files[file] = JSON.stringify(merged);
   }
   const baseSecrets = base.secrets ?? {};
+  const baseClocks = base.secret_clocks ?? {};
   const { secrets, clocks } = mergeSecrets(
     baseSecrets,
-    base.secret_clocks ?? {},
+    baseClocks,
     remote.secrets ?? {},
     remote.secret_clocks ?? {},
   );
-  changed ||= secretsDiffer(baseSecrets, secrets);
+  // A tombstone for a secret `base` doesn't hold shows only in the clocks.
+  changed ||= secretsDiffer(baseSecrets, secrets) || secretsDiffer(baseClocks, clocks);
   return { payload: { files, secrets, secret_clocks: clocks }, changed };
 }
 
 export const readLocalState = (): Promise<BlobPayload> => invoke<BlobPayload>("state_export_raw");
 
-export async function importMergedPayload(merged: BlobPayload): Promise<void> {
+/** Secrets written or deleted here since `merged` was read are kept, unless `replace` drops everything local. */
+export async function importMergedPayload(merged: BlobPayload, { replace = false } = {}): Promise<void> {
   assertNotHalted();
-  await invoke("state_import", { files: merged.files, secrets: merged.secrets, secretClocks: merged.secret_clocks ?? {} });
+  await invoke("state_import", {
+    files: merged.files,
+    secrets: merged.secrets,
+    secretClocks: merged.secret_clocks ?? {},
+    replaceSecrets: replace,
+  });
 }
 
 // Drops this device's sync-excluded objects, mirroring what backup_export strips on the way out.
@@ -775,16 +783,19 @@ export function mergeRemotesInto(base: BlobPayload, remotes: BlobPayload[]): { p
   return mergeBlobPayload(base, folded);
 }
 
-/** Merge every payload into `base` in one read-merge-write of local state. Returns true if the merge changed `base`. */
+/**
+ * Merge every payload into `base` in one read-merge-write of local state. Returns true if the merge changed `base`.
+ * With `replace` the result is written even when unchanged, and nothing local outside it survives.
+ */
 async function mergePayloadsInto(
   readBase: () => Promise<BlobPayload>,
   pulled: Array<[string, BlobPayload]>,
-  { alwaysWrite = false } = {},
+  { replace = false } = {},
 ): Promise<boolean> {
   for (const [deviceId, payload] of pulled) await applyRemoteExtras(deviceId, payload);
   const changed = await serialMerge(async () => {
     const { payload: merged, changed: anyChanged } = mergeRemotesInto(await readBase(), pulled.map(([, payload]) => payload));
-    if (anyChanged || alwaysWrite) await importMergedPayload(merged);
+    if (anyChanged || replace) await importMergedPayload(merged, { replace });
     return anyChanged;
   });
   for (const [deviceId, payload] of pulled) {
@@ -945,7 +956,7 @@ export async function replaceWithPayloads(pulled: Array<[string, BlobPayload]>):
     files: Object.fromEntries(ENTITY_FILES.map((f) => [f, "[]"])),
     ...(await readDeviceSecrets()),
   };
-  await mergePayloadsInto(async () => empty, pulled, { alwaysWrite: true });
+  await mergePayloadsInto(async () => empty, pulled, { replace: true });
   await reloadAllStores();
 }
 

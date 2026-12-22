@@ -150,7 +150,8 @@
       "saveState": {
         "dirty": "Editando...",
         "saving": "Salvando...",
-        "saved": "Salvo"
+        "saved": "Salvo",
+        "error": "Não salvo"
       }
     },
     "vaultPicker": {

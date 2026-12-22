@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Wird bearbeitet...",
         "saving": "Speichert...",
-        "saved": "Gespeichert"
+        "saved": "Gespeichert",
+        "error": "Nicht gespeichert"
       }
     },
     "vaultPicker": {

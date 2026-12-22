@@ -166,7 +166,8 @@
       "saveState": {
         "dirty": "Modification...",
         "saving": "Enregistrement...",
-        "saved": "Enregistré"
+        "saved": "Enregistré",
+        "error": "Non enregistré"
       }
     },
     "vaultPicker": {

@@ -225,7 +225,7 @@ export function mergeSecrets(
   return { secrets, clocks };
 }
 
-/** True if two secret maps differ in keys or values (used to detect sync changes). */
+/** True if two secret or clock maps differ in keys or values (used to detect sync changes). */
 export function secretsDiffer(
   a: Record<string, string>,
   b: Record<string, string>,

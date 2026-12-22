@@ -104,6 +104,7 @@ export function useMemberDetailModel({
     } catch (e) {
       setNameError(e instanceof Error ? e.message : String(e));
       setDraftName(member.member_name ?? "");
+      throw e;
     }
   };
 
@@ -336,7 +337,8 @@ export function useMemberDetailModel({
       setValue: (v) => { markDirty(); setDraftName(v); },
       commit: flush,
       revert: () => setDraftName(member.member_name ?? ""),
-      saveState,
+      // Putting the stored name back schedules a save of nothing, which would read as saved.
+      saveState: nameError ? "error" : saveState,
       readOnly: !canNameMembers || previewing,
       title: greyedUnless(canNameMembers).title,
       error: nameError,
