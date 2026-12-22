@@ -15,6 +15,9 @@ concurrency:
 env:
   CARGO_PROFILE_DEV_DEBUG: '0'
 
+permissions:
+  contents: read
+
 jobs:
   # Pull requests that touch only the frontend skip the Rust jobs; pushes always run everything.
   changes:
@@ -22,7 +25,7 @@ jobs:
     outputs:
       rust: ${{ steps.diff.outputs.rust }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
         with:
           fetch-depth: 2
@@ -58,15 +61,23 @@ jobs:
     steps:
       # fetch-depth: 0 — the check reads the plugin-*-v* release tags, and a
       # shallow checkout has none of them.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 
       - run: node scripts/check-plugin-versions.mjs
+
+  gradle-wrapper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
   # Release builds on these OSes compile cfg(target_os) code that the Linux jobs never see,
   # and `pnpm build` spawns plugin builds differently on Windows; break here, not after the tag.
@@ -81,7 +92,7 @@ jobs:
             mobile-target: aarch64-apple-ios
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # macOS ships bash 3.2, the oldest shell the release bundle check must run under.
       - name: Bundle check self-test
@@ -158,7 +169,7 @@ jobs:
             target: aarch64-linux-android
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/node-env
 
@@ -188,7 +199,7 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/rust-env
         with:
@@ -204,7 +215,7 @@ jobs:
         shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/node-env
 
@@ -258,7 +269,7 @@ jobs:
       VOLTIUS_DB_TEST_MARIADB: mysql://root:voltius@127.0.0.1:3307/voltius?tls=disable
       VOLTIUS_DB_TEST_MSSQL: mssql://sa:Voltius-Live-1@127.0.0.1:1433/master?tls=no_verify
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/rust-env
 
@@ -270,7 +281,7 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start TigerVNC and xrdp
         run: tests/remote-desktop/start-servers.sh
@@ -306,7 +317,7 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/linux-rust-env
 
@@ -320,7 +331,7 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/node-env
 
@@ -342,7 +353,7 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/node-env
 
@@ -360,7 +371,7 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/node-env
 

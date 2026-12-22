@@ -32,6 +32,9 @@ concurrency:
   group: verify-packaging-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # Proves the manifest installs, puts a working binary on disk, and uninstalls
   # cleanly. The install and uninstall scripts drive the NSIS installer with /S
@@ -41,7 +44,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The manifests are generated against a published release, not against this
       # commit — they reference release assets by sha256. Resolved rather than
@@ -117,7 +120,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Import the macOS signing certificate
         env:

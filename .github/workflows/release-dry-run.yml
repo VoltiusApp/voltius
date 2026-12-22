@@ -14,6 +14,8 @@ permissions:
 
 jobs:
   build:
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-desktop.yml
     secrets: inherit
     with:

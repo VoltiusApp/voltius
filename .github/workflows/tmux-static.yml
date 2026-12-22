@@ -81,7 +81,7 @@ jobs:
           docker run --rm -e TERM=xterm-256color -e BIN="/out/tmux-${TMUX_VERSION}-${{ matrix.arch }}" -v "$PWD/out:/out:ro" busybox \
             sh -c 'script -q -c "$BIN -L check new-session \"echo started; sleep 1\"" /dev/null </dev/null | grep -F started'
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tmux-${{ env.TMUX_VERSION }}-${{ matrix.arch }}
           path: out/tmux-${{ env.TMUX_VERSION }}-${{ matrix.arch }}
@@ -96,7 +96,7 @@ jobs:
       TMUX_VERSION: ${{ needs.version.outputs.version }}
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true

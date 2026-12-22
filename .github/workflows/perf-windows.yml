@@ -33,10 +33,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/perf
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: inputs.scenario != 'idle'
         with:
           node-version: 22
@@ -54,7 +54,7 @@ jobs:
           $c = $env:COMPETITORS -eq 'true'
           if ($env:SCENARIO -eq 'idle') { ./scripts/perf/windows/idle.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:$c }
           else { ./scripts/perf/windows/scenario.ps1 -VoltiusTag $env:TAG -IdleSeconds ([int]$env:IDLE) -Competitors:$c -Mode $env:SCENARIO -Only $env:ONLY -SettleSeconds ([int]$env:SETTLE) }
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: perf-windows

@@ -59,7 +59,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish:
@@ -70,12 +70,12 @@ jobs:
       catalog-artifact: plugin-catalog-${{ github.run_id }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # Pinned, not lts/*: the hash guard below compares this job's freshly built
       # bytes against what an existing release tag already carries. An unrelated
@@ -83,7 +83,7 @@ jobs:
       # previously-safe re-run of an already-released tag into a hard failure that
       # has nothing to do with the plugin's actual source.
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'pnpm'
@@ -123,7 +123,7 @@ jobs:
           node scripts/build-plugins.mjs $PLUGIN_IDS $catalog_flag --stage-assets=dist/plugin-release-assets
 
       - name: Upload catalogue fragment as a build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-catalog-${{ github.run_id }}
           path: dist/plugin-catalog.json
