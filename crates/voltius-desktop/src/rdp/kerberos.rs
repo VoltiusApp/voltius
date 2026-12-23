@@ -79,6 +79,18 @@ fn url(host: &str, port: u16) -> String {
 }
 
 async fn discover(realm: String) -> Vec<(String, u16)> {
+    let found = detect(realm.clone()).await;
+    #[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
+    let found = match found.is_empty() {
+        true => super::kdc_dns::find(&realm).await,
+        false => found,
+    };
+    found.into_iter().take(MAX_CANDIDATES).collect()
+}
+
+/// What sspi finds: its environment variables, the system's Kerberos settings and, on Windows and
+/// Apple, DNS.
+async fn detect(realm: String) -> Vec<(String, u16)> {
     tokio::task::spawn_blocking(move || sspi::detect_kdc_urls(&realm))
         .await
         .unwrap_or_default()
@@ -88,7 +100,6 @@ async fn discover(realm: String) -> Vec<(String, u16)> {
             let host = u.host_str()?.trim_matches(['[', ']']).to_owned();
             Some((host, u.port().unwrap_or(KDC_PORT)))
         })
-        .take(MAX_CANDIDATES)
         .collect()
 }
 

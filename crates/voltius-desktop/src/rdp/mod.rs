@@ -3,6 +3,8 @@ mod files;
 mod gateway;
 mod graphics;
 mod input;
+#[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
+mod kdc_dns;
 mod kerberos;
 #[cfg(test)]
 mod tests;
