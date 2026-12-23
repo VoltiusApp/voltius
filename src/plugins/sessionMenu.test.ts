@@ -61,6 +61,14 @@ describe("session.contextMenu contributions", () => {
     expect(sessionPluginMenuItems(session, true).map((i) => i.label)).toEqual(["kept"]);
   });
 
+  test("a null contribution entry is skipped instead of throwing on .when", () => {
+    useUIContributionStore.getState().registerContribution("p1", "session.contextMenu", () => [
+      null,
+      { label: "kept", onClick: vi.fn() },
+    ] as never);
+    expect(sessionPluginMenuItems(session, true).map((i) => i.label)).toEqual(["kept"]);
+  });
+
   test("sessionMenuItems places plugin entries before reconnect", () => {
     const items = sessionMenuItems({
       session,

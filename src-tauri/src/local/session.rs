@@ -53,7 +53,14 @@ fn write_key_file(
     let mut file = opts
         .open(&path)
         .map_err(|e| format!("Failed to create key file: {e}"))?;
-    if let Err(e) = file.write_all(content.as_bytes()) {
+    if let Err(e) = file.write_all(content.as_bytes()).and_then(|_| {
+        // OpenSSH rejects a key file without a trailing newline.
+        if content.ends_with('\n') {
+            Ok(())
+        } else {
+            file.write_all(b"\n")
+        }
+    }) {
         drop(file);
         let _ = std::fs::remove_file(&path);
         return Err(format!("Failed to write key file: {e}"));
@@ -227,25 +234,29 @@ impl LocalSessionManager {
             .as_ref()
             .map(|i| i.tempfiles.clone())
             .unwrap_or_default();
-        let key_path = match key_content.filter(|c| !c.is_empty()) {
-            Some(content) => {
-                let dir = match flatpak::host_visible_temp_dir() {
-                    Some(dir) => dir,
-                    None => crate::scratch::app_scratch_dir(&app)
-                        .map_err(|e| format!("Failed to resolve the key temp dir: {e}"))?,
-                };
-                std::fs::create_dir_all(&dir)
-                    .map_err(|e| format!("Failed to create the key temp dir: {e}"))?;
-                let path = write_key_file(&dir, &session_id, &content)?;
-                tempfiles.push(path.clone());
-                Some(path.to_string_lossy().into_owned())
-            }
-            None => None,
-        };
-
         let (program, mut args, mut env) = match integration {
             Some(ref info) => (info.program.clone(), info.args.clone(), info.env.clone()),
             None => (shell, args.unwrap_or_default(), Vec::new()),
+        };
+        let uses_key = args.iter().any(|a| a.contains(KEY_FILE_PLACEHOLDER));
+        let key_path = if uses_key {
+            match key_content.filter(|c| !c.is_empty()) {
+                Some(content) => {
+                    let dir = match flatpak::host_visible_temp_dir() {
+                        Some(dir) => dir,
+                        None => crate::scratch::app_scratch_dir(&app)
+                            .map_err(|e| format!("Failed to resolve the key temp dir: {e}"))?,
+                    };
+                    std::fs::create_dir_all(&dir)
+                        .map_err(|e| format!("Failed to create the key temp dir: {e}"))?;
+                    let path = write_key_file(&dir, &session_id, &content)?;
+                    tempfiles.push(path.clone());
+                    Some(path.to_string_lossy().into_owned())
+                }
+                None => None,
+            }
+        } else {
+            None
         };
         if let Some(key_path) = key_path {
             replace_key_placeholder(&mut args, &key_path);
@@ -432,13 +443,26 @@ mod tests {
         let dir = std::env::temp_dir();
         let id = format!("test-{}", std::process::id());
         let path = write_key_file(&dir, &id, "PRIVATE KEY").expect("key file");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "PRIVATE KEY");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "PRIVATE KEY\n");
         assert_eq!(
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
         shell_integration::cleanup(std::slice::from_ref(&path));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn key_file_gets_exactly_one_trailing_newline() {
+        #[allow(clippy::disallowed_methods)] // tests run on desktop
+        let dir = std::env::temp_dir().join(format!("voltius-key-nl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let added = write_key_file(&dir, "added", "KEY").unwrap();
+        let kept = write_key_file(&dir, "kept", "KEY\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&added).unwrap(), "KEY\n");
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "KEY\n");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

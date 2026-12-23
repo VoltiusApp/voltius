@@ -1137,7 +1137,7 @@
             "description": "Öffnet Terminal-Tabs, die beliebige Programme auf diesem Computer ausführen. Das Plugin kann so lokale Programme wie einen sftp-Client mit selbst gewählten Argumenten starten."
           },
           "localKey": {
-            "label": "Host-Private Schlüssel in lokalen Programmen verwenden",
+            "label": "Private Host-Schlüssel in lokalen Programmen verwenden",
             "description": "Schreibt den privaten Schlüssel einer gespeicherten Verbindung in eine temporäre Datei und übergibt deren Pfad an ein vom Plugin gestartetes lokales Programm. Das Programm kann den Schlüssel lesen und beliebig weitergeben."
           },
           "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },

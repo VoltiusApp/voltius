@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Connection } from "@/types";
+import type { Connection, Identity, SshKey } from "@/types";
 
 const h = vi.hoisted(() => ({
   connection: null as Connection | null,
   exists: ((_path: string) => true) as (path: string) => boolean,
-  creds: { username: "alice", privateKey: "KEY" } as { username: string; privateKey?: string },
+  creds: { username: "alice", privateKey: "KEY" } as { username: string; privateKey?: string; identityId?: string; keyId?: string },
   localConnect: vi.fn(async (..._a: unknown[]) => "/usr/bin/sftp"),
   can: ((_p: string, _v: string, _o?: string) => true) as (permission: string, vaultId: string, objectId?: string) => boolean,
 }));
@@ -14,15 +14,12 @@ vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/permissionsFromStores", () => ({
   canFromStoresAsync: async () => (p: string, v: string, o?: string) => h.can(p, v, o),
 }));
-vi.mock("@/services/sftp", async (orig) => ({
-  ...(await orig<typeof import("@/services/sftp")>()),
-  fsExists: async (path: string) => h.exists(path),
-}));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => h.creds }));
 vi.mock("@/stores/connectionStore", () => ({ findAnyConnection: (id: string) => (h.connection?.id === id ? h.connection : undefined) }));
 vi.mock("@/services/local", () => ({
   localConnect: (...a: unknown[]) => h.localConnect(...a),
   localDisconnect: vi.fn(async () => undefined),
+  localProgramExists: async (path: string) => h.exists(path),
   policyShell: async (s: string | undefined) => s,
 }));
 
@@ -30,6 +27,8 @@ import { KEY_FILE_PLACEHOLDER, openLocalCommandTab } from "./localCommandTab";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useIdentityStore } from "@/stores/identityStore";
+import { useKeyStore } from "@/stores/keyStore";
 
 const connection = (over: Partial<Connection> = {}): Connection => ({
   id: "c1", name: "prod", host: "example.com", port: 2222, username: "alice", auth_type: "key",
@@ -42,6 +41,8 @@ beforeEach(() => {
   h.creds = { username: "alice", privateKey: "KEY" };
   h.can = () => true;
   h.localConnect.mockClear();
+  useIdentityStore.setState({ identities: [], teamIdentities: {} });
+  useKeyStore.setState({ keys: [], teamKeys: {} });
   useSessionStore.setState({
     sessions: [{ id: "ssh1", connectionId: "c1", connectionName: "prod", status: "connected", type: "ssh" }],
     activeSessionId: "ssh1",
@@ -117,6 +118,48 @@ describe("openLocalCommandTab", () => {
     });
     const session = useSessionStore.getState().sessions.find((s) => s.id === id)!;
     expect(session.localArgs).toEqual(["host"]);
+  });
+
+  test("checks both secret rights on the identity and key in their own vaults", async () => {
+    h.creds = { username: "alice", privateKey: "KEY", identityId: "i1", keyId: "k1" };
+    useIdentityStore.setState({
+      identities: [{ id: "i1", username: "alice", key_id: "k1", vault_id: "team-i" } as unknown as Identity],
+      teamIdentities: {},
+    });
+    useKeyStore.setState({ keys: [{ id: "k1", vault_id: "team-k" } as unknown as SshKey], teamKeys: {} });
+    const asked: string[] = [];
+    h.can = (permission, vaultId, objectId) => {
+      asked.push(`${permission}:${vaultId}:${objectId}`);
+      return !(permission === "VIEW_SECRETS" && objectId === "k1");
+    };
+    await expect(openLocalCommandTab({
+      program: "/usr/bin/sftp", args: ["-i", KEY_FILE_PLACEHOLDER, "host"], keyFromConnectionId: "c1",
+    })).rejects.toThrow(/secrets/);
+    expect(asked).toContain("VIEW_SECRETS:team-i:i1");
+    expect(asked).toContain("COPY_SECRETS:team-i:i1");
+    expect(asked).toContain("VIEW_SECRETS:team-k:k1");
+    expect(h.localConnect).not.toHaveBeenCalled();
+  });
+
+  test("allows a member's own identity and key even when the connection's own rules deny secrets", async () => {
+    h.creds = { username: "alice", privateKey: "KEY", identityId: "i1", keyId: "k1" };
+    useIdentityStore.setState({
+      identities: [{ id: "i1", username: "alice", key_id: "k1", vault_id: "personal" } as unknown as Identity],
+      teamIdentities: {},
+    });
+    useKeyStore.setState({ keys: [{ id: "k1", vault_id: "personal" } as unknown as SshKey], teamKeys: {} });
+    h.can = (_permission, vaultId, objectId) => !(vaultId === "v1" && objectId === "c1");
+    const id = await openLocalCommandTab({
+      program: "/usr/bin/sftp", args: ["-i", KEY_FILE_PLACEHOLDER, "host"], keyFromConnectionId: "c1",
+    });
+    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", undefined, false, ["-i", KEY_FILE_PLACEHOLDER, "host"], {}, "KEY");
+  });
+
+  test("does not pass key material when no argument uses {keyFile}", async () => {
+    const id = await openLocalCommandTab({
+      program: "/usr/bin/sftp", args: ["host"], keyFromConnectionId: "c1",
+    });
+    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", undefined, false, ["host"], {}, undefined);
   });
 
   test("places the tab after a split tab's key when the source session is split", async () => {

@@ -20,6 +20,7 @@ export function collectUIContributions(
     }
     if (!Array.isArray(actions)) continue;
     for (const action of actions) {
+      if (!action || typeof action !== "object") continue;
       if (action.when) {
         try {
           if (!action.when(ctx)) continue;

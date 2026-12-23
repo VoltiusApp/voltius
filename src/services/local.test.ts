@@ -87,7 +87,21 @@ describe("shell policy", () => {
     await setPolicy({ $range: { allowed: ["zsh"] } });
     await expect(local.localConnect("s", 80, 24, "/bin/bash", undefined, false, ["-c", "id"]))
       .rejects.toThrow(/not allowed by the shell policy/);
+    await expect(local.localConnect("s", 80, 24, "/bin/sh", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    await expect(local.localConnect("s", 80, 24, "powershell.exe", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
     expect(invoke).not.toHaveBeenCalledWith("local_connect", expect.anything());
+  });
+
+  test("localConnect allows a shell whose detected entry the policy allows, via its bare cmd.exe name", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "local_list_shells"
+      ? [{ name: "Command Prompt", path: "C:\\Windows\\System32\\cmd.exe" }] : undefined));
+    await setPolicy({ $range: { allowed: ["Command Prompt"] } });
+    await local.localConnect("s", 80, 24, "cmd.exe", undefined, false, ["/c", "echo hi"]);
+    expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({
+      shell: "cmd.exe", args: ["/c", "echo hi"],
+    }));
   });
 
   test("localConnect allows a non-shell command program under the shell policy", async () => {

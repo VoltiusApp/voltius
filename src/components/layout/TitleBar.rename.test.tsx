@@ -4,6 +4,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useDragStore } from "@/stores/dragStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useUIContributionStore } from "@/stores/uiContributionStore";
 import TitleBar from "./TitleBar";
 
 vi.mock("@tauri-apps/api/window", () => ({
@@ -145,6 +146,18 @@ describe("renaming a session tab", () => {
 
     expect(titleOf("s1")).toBeUndefined();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("tab context menu plugin entries", () => {
+  it("shows a plugin's session.contextMenu action on a tab", () => {
+    const off = useUIContributionStore.getState().registerContribution("p1", "session.contextMenu", () => [
+      { label: "Plugin Action", onClick: vi.fn() },
+    ]);
+    render(<TitleBar />);
+    fireEvent.contextMenu(screen.getByText("s1"));
+    expect(screen.getByText("Plugin Action")).toBeTruthy();
+    off();
   });
 });
 

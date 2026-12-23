@@ -97,6 +97,7 @@ import type {
   PluginMobileNavEntry,
   GlobalPanelHandle,
   PluginAuditRow,
+  LocalCommandTabSpec,
 } from "./api";
 import { createStreamsAPI } from "./domains/streams";
 import { createMetricsAPI } from "./domains/metrics";
@@ -1824,9 +1825,16 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         return useSessionStore.getState().connect(connectionId, options);
       },
       openLocalCommand(spec) {
+        // Snapshot before checking permissions: anything awaited later must not
+        // let the plugin change the spec past the gated checks.
+        const copy: LocalCommandTabSpec = {
+          ...spec,
+          ...(spec.args ? { args: [...spec.args] } : {}),
+          ...(spec.env ? { env: { ...spec.env } } : {}),
+        };
         requireGated("local:exec");
-        if (spec.keyFromConnectionId) requireGated("local:key");
-        return openLocalCommandTabApi(spec);
+        if (copy.keyFromConnectionId) requireGated("local:key");
+        return openLocalCommandTabApi(copy);
       },
       async close(sessionId) {
         requirePerm(manifest, "sessions:write");

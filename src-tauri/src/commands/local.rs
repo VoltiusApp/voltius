@@ -66,6 +66,19 @@ pub async fn local_list_shells() -> Vec<ShellOption> {
     detected_shells().await
 }
 
+#[tauri::command]
+pub fn local_program_exists(program: String) -> bool {
+    if crate::local::flatpak::spawns_on_host() {
+        return std::process::Command::new("flatpak-spawn")
+            .args(["--host", "test", "-e", &program])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+    }
+    std::path::Path::new(&program).exists()
+}
+
 pub async fn detected_shells() -> Vec<ShellOption> {
     let mut shells: Vec<ShellOption> = Vec::new();
 

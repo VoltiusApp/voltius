@@ -71,17 +71,39 @@ export async function policyShell(requested: string | undefined): Promise<string
   return spawnShell(entries ? await listLocalShells() : [], requested, entries);
 }
 
+/** Whether an executable path exists where local commands actually run
+ * (on the host, not inside a Flatpak sandbox). */
+export function localProgramExists(program: string): Promise<boolean> {
+  return invoke<boolean>("local_program_exists", { program });
+}
+
 export function effectiveShell(requested: string | null): string | null {
   const entries = shellPolicyEntries();
   return entries && shellsDetected ? spawnShell(shellsDetected, requested ?? undefined, entries) ?? null : requested;
 }
 
+const KNOWN_SHELL_NAMES = new Set([
+  "sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh", "csh", "tcsh",
+  "pwsh", "powershell", "cmd", "nu", "elvish", "xonsh",
+]);
+
+function shellNameOf(value: string): string | null {
+  const file = value.split(/[\\/]/).pop() ?? value;
+  const stem = file.replace(/\.[^.]*$/, "").toLowerCase();
+  return KNOWN_SHELL_NAMES.has(stem) ? stem : null;
+}
+
 async function assertCommandAllowed(program: string | undefined): Promise<void> {
   const entries = shellPolicyEntries();
   if (!entries || !program) return;
+  const name = shellNameOf(program);
+  if (!name) return;
   const shells = await listLocalShells();
-  if (entries.some((e) => shellAllows(shells, e, program))) return;
-  if (shells.some((s) => matchesEntry(s, program))) {
+  const allowed = entries.some((entry) => {
+    const detected = shells.find((s) => matchesEntry(s, entry));
+    return shellNameOf(detected?.path ?? entry) === name;
+  });
+  if (!allowed) {
     throw new Error(`Shell "${program}" is not allowed by the shell policy`);
   }
 }

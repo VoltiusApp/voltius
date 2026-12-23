@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@/lib/invoke", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 
-import { useSessionStore } from "./sessionStore";
+import { spawnLocalSession, useSessionStore } from "./sessionStore";
 
 beforeEach(() => {
   invoke.mockReset();
@@ -42,4 +42,18 @@ test("closing a local command tab whose command failed still disconnects it", as
   const { closeSession } = await import("@/services/closeSession");
   await closeSession(id);
   expect(invoke).toHaveBeenCalledWith("local_disconnect", { sessionId: id });
+});
+
+test("a command tab closed while still starting is disconnected when the spawn resolves", async () => {
+  let finish: () => void = () => {};
+  invoke.mockImplementation((cmd: string) => {
+    if (cmd === "local_connect") return new Promise<void>((resolve) => { finish = resolve; });
+    return Promise.resolve(undefined);
+  });
+  const spawn = spawnLocalSession("starting", "/usr/bin/sftp", undefined, false, ["host"]);
+  await new Promise((r) => setTimeout(r, 0));
+  // The tab was removed before local_connect resolved.
+  finish();
+  await spawn;
+  expect(invoke).toHaveBeenCalledWith("local_disconnect", { sessionId: "starting" });
 });

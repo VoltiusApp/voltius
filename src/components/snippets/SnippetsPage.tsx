@@ -599,12 +599,16 @@ export function SnippetsPage() {
       .filter((v) => !v.dynamic)
       .every((v) => !needsUserInput(v));
     if (ran && noUserInputNeeded) {
-      const targets: RecentTarget[] = targetSessions.map((s) => ({
-        connectionId: s.connectionId,
-        connectionName: s.connectionName,
-        sessionType: s.type as TerminalTransport,
-        localShell: s.localShell,
-      }));
+      // A local command tab (e.g. sftp) is not a local shell; replaying its
+      // snippet would otherwise open a real shell and type into it.
+      const targets: RecentTarget[] = targetSessions
+        .filter((s) => !(s.type === "local" && s.localCommand))
+        .map((s) => ({
+          connectionId: s.connectionId,
+          connectionName: s.connectionName,
+          sessionType: s.type as TerminalTransport,
+          localShell: s.localShell,
+        }));
       recordExecution(snippet, execute, targets);
     }
   }

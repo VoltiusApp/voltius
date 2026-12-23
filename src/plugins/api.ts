@@ -485,7 +485,11 @@ export interface PluginSession {
 
 /** A local terminal tab running a fixed executable — e.g. a local sftp client.
  *  Requires the gated "local:exec" permission; setting `keyFromConnectionId`
- *  also requires the gated "local:key" permission. */
+ *  also requires the gated "local:key" permission.
+ *
+ *  The shell allowlist rejects known shell executables, but a program may still
+ *  be a wrapper such as `env bash`. Administrators who must prevent arbitrary
+ *  local program execution should block `local:exec` in their policy. */
 export interface LocalCommandTabSpec {
   /** Executable to run: an absolute path, or a bare name resolved via PATH. */
   program: string;
@@ -499,8 +503,9 @@ export interface LocalCommandTabSpec {
    *  file, replace `{keyFile}` placeholders in `args` with its path, and delete
    *  it when the session ends. Without key material the placeholder args are
    *  dropped so the CLI can fall back to its own config or a prompt. Requires
-   *  the gated "local:key" permission, and View + Copy Secrets on the
-   *  connection in a team vault. */
+   *  the gated "local:key" permission, and View + Copy Secrets on the identity
+   *  and key that supply the key material (each in its own vault), or on the
+   *  connection when its key is stored inline. */
   keyFromConnectionId?: string;
 }
 

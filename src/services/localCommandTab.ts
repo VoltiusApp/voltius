@@ -4,9 +4,11 @@ import { findSessionPane, useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { resolveConnectionCredentials } from "@/services/credentials";
+import { resolveConnectionCredentials, type ResolvedCredentials } from "@/services/credentials";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
-import { fsExists } from "@/services/sftp";
+import { findLoadedIdentity } from "@/services/loadedIdentities";
+import { findAnyKey } from "@/stores/keyStore";
+import { localProgramExists } from "@/services/local";
 import type { LocalCommandTabSpec } from "@/plugins/api";
 
 /** Replaced in args with the path of the temporary key file the backend writes. */
@@ -26,6 +28,30 @@ function stripKeyPlaceholder(args: readonly string[]): string[] {
     out.push(arg);
   }
   return out;
+}
+
+/** View + Copy Secrets must hold on every object whose secret is handed out:
+ * the identity and key that were actually used (each in its own vault), or the
+ * connection itself only when its key is stored inline on the connection. */
+async function assertMayUseKey(connection: { id: string; vault_id?: string }, creds: ResolvedCredentials): Promise<void> {
+  const can = await canFromStoresAsync();
+  const mayUse = (vaultId: string | undefined, id: string) =>
+    can("VIEW_SECRETS", vaultId ?? "personal", id) && can("COPY_SECRETS", vaultId ?? "personal", id);
+  if (creds.identityId) {
+    const identity = findLoadedIdentity(creds.identityId);
+    if (!identity || !mayUse(identity.vault_id, identity.id)) {
+      throw new Error("Not allowed to read or copy this connection's secrets");
+    }
+  }
+  if (creds.keyId) {
+    const key = findAnyKey(creds.keyId);
+    if (!key || !mayUse(key.vault_id, key.id)) {
+      throw new Error("Not allowed to read or copy this connection's secrets");
+    }
+  }
+  if (!creds.identityId && !creds.keyId && !mayUse(connection.vault_id, connection.id)) {
+    throw new Error("Not allowed to read or copy this connection's secrets");
+  }
 }
 
 function validateSpec(spec: LocalCommandTabSpec): {
@@ -59,39 +85,40 @@ function validateSpec(spec: LocalCommandTabSpec): {
  * plugin `sessions.openLocalCommand` API.
  */
 export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<string> {
+  // Snapshot before the first await so a caller cannot mutate the spec past
+  // the permission checks that already ran.
+  const keyFromConnectionId = spec.keyFromConnectionId;
+  const afterSessionId = spec.afterSessionId;
   const scope = interactionWindow();
   const { program, args, env, cwd, title } = validateSpec(spec);
 
-  if (looksLikePath(program) && !(await fsExists(program))) {
+  if (looksLikePath(program) && !(await localProgramExists(program))) {
     throw new Error(`Executable not found: ${program}`);
   }
 
   let privateKey: string | undefined;
-  if (spec.keyFromConnectionId) {
-    const connection = findAnyConnection(spec.keyFromConnectionId);
-    if (!connection) throw new Error(`Connection ${spec.keyFromConnectionId} not found`);
-    const can = await canFromStoresAsync();
-    const vaultId = connection.vault_id ?? "personal";
-    if (!can("VIEW_SECRETS", vaultId, connection.id) || !can("COPY_SECRETS", vaultId, connection.id)) {
-      throw new Error("Not allowed to read or copy this connection's secrets");
-    }
+  if (keyFromConnectionId) {
+    const connection = findAnyConnection(keyFromConnectionId);
+    if (!connection) throw new Error(`Connection ${keyFromConnectionId} not found`);
     const creds = await resolveConnectionCredentials(connection);
+    if (creds.privateKey) await assertMayUseKey(connection, creds);
     privateKey = creds.privateKey;
   }
   const finalArgs = privateKey ? args : stripKeyPlaceholder(args);
+  const hasPlaceholder = args.some((arg) => arg.includes(KEY_FILE_PLACEHOLDER));
   const finalTitle = title || program.split(/[\\/]/).pop() || i18n.t("panes.badge.local");
 
   let sessionId = "";
   runInWindow(scope, () => {
     const store = useSessionStore.getState();
-    const after = spec.afterSessionId ? store.sessions.find((s) => s.id === spec.afterSessionId) : undefined;
+    const after = afterSessionId ? store.sessions.find((s) => s.id === afterSessionId) : undefined;
     sessionId = store.beginLocalCommand({
       command: program,
       args: finalArgs,
       env,
       cwd,
       title: finalTitle,
-      keyContent: privateKey,
+      keyContent: hasPlaceholder ? privateKey : undefined,
     });
     const layout = useLayoutStore.getState();
     if (after) {
