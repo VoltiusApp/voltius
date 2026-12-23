@@ -63,6 +63,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -49,6 +49,7 @@ jobs:
   # One place resolves the tag for every channel below. It used to be repeated
   # per job, which meant each new channel copied the same three lines.
   tag:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -63,6 +64,7 @@ jobs:
   homebrew:
     needs: tag
     runs-on: macos-latest
+    environment: release
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +97,7 @@ jobs:
   winget:
     needs: tag
     runs-on: ubuntu-latest
+    environment: release
     steps:
       # komac branches the fork from upstream, and once kipavy/winget-pkgs falls
       # behind microsoft/winget-pkgs it fails with "kipavy does not have the
@@ -150,6 +153,7 @@ jobs:
   aur:
     needs: tag
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

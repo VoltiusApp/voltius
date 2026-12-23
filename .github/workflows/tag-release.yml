@@ -36,6 +36,7 @@ jobs:
   tag:
     needs: plugin-versions
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     outputs:

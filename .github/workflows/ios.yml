@@ -19,9 +19,6 @@ on:
       tag:
         required: true
         type: string
-  push:
-    branches: [ci/ios]
-    paths-ignore: ["scripts/asc/**", ".github/workflows/asc.yml", ".github/workflows/ios-e2e.yml", "scripts/ios-e2e/**"]
   workflow_dispatch:
     inputs:
       ref:
@@ -37,15 +34,11 @@ on:
 permissions:
   contents: read
 
-# A newer push replaces the build of the previous one; release and TestFlight
-# runs are never cancelled.
-concurrency:
-  group: ios-${{ inputs.tag || github.event_name }}-${{ github.event_name == 'push' && !inputs.tag && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' && !inputs.tag }}
-
 jobs:
   ipa:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
     runs-on: macos-latest
+    environment: release
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

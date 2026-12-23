@@ -60,6 +60,8 @@ jobs:
 
   build:
     needs: matrix
+    if: "!inputs.signed || github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'"
+    environment: ${{ inputs.signed && 'release' || '' }}
     permissions:
       contents: write
     strategy:
