@@ -44,20 +44,29 @@ describe("SideTabRail", () => {
   it("shows the tabs vertically with a resize handle", () => {
     render(<SideTabRail />);
     const rail = screen.getByTestId("side-tab-rail");
-    expect(rail.style.width).toBe(`${SIDE_TAB_RAIL_WIDTH.default}px`);
+    expect(rail.style.width).toBe(`min(${SIDE_TAB_RAIL_WIDTH.default}px, 50vw)`);
     expect(screen.getByTestId("titlebar-tab-strip")).toBeTruthy();
     expect(rail.querySelectorAll("[data-titlebar-key]").length).toBe(2);
     expect(screen.getByTestId("side-tab-rail-resize")).toBeTruthy();
   });
 
-  it("collapses and expands again", () => {
+  it("collapses to compact tabs and expands again", () => {
     render(<SideTabRail />);
     fireEvent.click(screen.getByTitle("layout.sideTabBar.collapse"));
     expect(useUIStore.getState().sideTabCollapsed).toBe(true);
-    expect(screen.queryByTestId("titlebar-tab-strip")).toBeNull();
+    expect(screen.getByTestId("titlebar-tab-strip")).toBeTruthy();
+    expect(screen.getByTestId("side-tab-rail").querySelectorAll("[data-titlebar-key]").length).toBe(2);
+    expect(screen.getByTitle("layout.titleBar.newSession")).toBeTruthy();
+    expect(useLayoutStore.getState().titlebarOrder).toEqual(["session:s1", "session:s2"]);
     fireEvent.click(screen.getByTitle("layout.sideTabBar.expand"));
     expect(useUIStore.getState().sideTabCollapsed).toBe(false);
     expect(screen.getByTestId("titlebar-tab-strip")).toBeTruthy();
+  });
+
+  it("keeps the label of a pinned tab in the expanded rail", () => {
+    useLayoutStore.setState({ pinnedKeys: ["session:s1"] });
+    render(<SideTabRail />);
+    expect(screen.getByText("s1")).toBeTruthy();
   });
 
   it("resets the width on double-clicking the resize handle", () => {

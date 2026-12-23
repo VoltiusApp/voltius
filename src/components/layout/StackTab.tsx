@@ -34,11 +34,12 @@ interface StackTabProps {
   title: string | undefined;
   buildHandlers: ReturnType<typeof buildSessionTabHandlers>;
   orientation?: TabStripOrientation;
+  compact?: boolean;
 }
 
 export function StackTab({
   itemKey, groupKey, members, sessions, connections, activeSessionId, activeNav, sftpPanelOpen, splitTabActive,
-  setHostPanelPinned, panelShowsThisHost, lastActiveByHost, mcpBar, title, buildHandlers, orientation = "horizontal",
+  setHostPanelPinned, panelShowsThisHost, lastActiveByHost, mcpBar, title, buildHandlers, orientation = "horizontal", compact = false,
 }: StackTabProps) {
   const { t } = useTranslation();
   const [hold, setHold] = useState(false);
@@ -152,6 +153,7 @@ export function StackTab({
         mcpBar={mcpBar}
         trailing={trailing}
         orientation={orientation}
+        compact={compact}
         {...handlers}
         onClose={undefined}
         onPointerDown={(e) => {
@@ -172,6 +174,7 @@ export function StackTab({
         onClose={closeList}
         hoverBind={hover.bind}
         onHoldChange={setHold}
+        orientation={orientation}
       />
     </>
   );

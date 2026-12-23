@@ -101,7 +101,7 @@ fn detect_gpus() -> Vec<String> {
             let text = String::from_utf8_lossy(&output.stdout);
             let gpus: Vec<String> = text
                 .lines()
-                .filter_map(|l| l.splitn(2, ':').nth(1))
+                .filter_map(|l| l.split_once(':').map(|(_, v)| v))
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect();

@@ -52,16 +52,19 @@ export function clampTerminalFontSize(value: number): number {
 
 export const RIGHT_PANEL_WIDTH = { default: 300, min: 300, max: 560 } as const;
 
+function clampWidth(value: number, range: { default: number; min: number; max: number }): number {
+  const width = Number.isFinite(value) ? Math.round(value) : range.default;
+  return Math.min(range.max, Math.max(range.min, width));
+}
+
 export function clampRightPanelWidth(value: number): number {
-  const width = Number.isFinite(value) ? Math.round(value) : RIGHT_PANEL_WIDTH.default;
-  return Math.min(RIGHT_PANEL_WIDTH.max, Math.max(RIGHT_PANEL_WIDTH.min, width));
+  return clampWidth(value, RIGHT_PANEL_WIDTH);
 }
 
 export const SIDE_TAB_RAIL_WIDTH = { default: 224, min: 150, max: 360 } as const;
 
 export function clampSideTabWidth(value: number): number {
-  const width = Number.isFinite(value) ? Math.round(value) : SIDE_TAB_RAIL_WIDTH.default;
-  return Math.min(SIDE_TAB_RAIL_WIDTH.max, Math.max(SIDE_TAB_RAIL_WIDTH.min, width));
+  return clampWidth(value, SIDE_TAB_RAIL_WIDTH);
 }
 
 export interface DatabaseLayout {
@@ -459,8 +462,6 @@ function sharedPreferences(state: UIStore) {
     snippetsSortMode: state.snippetsSortMode,
     knownHostsLayoutMode: state.knownHostsLayoutMode,
     databaseLayout: state.databaseLayout,
-    sideTabWidth: state.sideTabWidth,
-    sideTabCollapsed: state.sideTabCollapsed,
     prefsUpdatedAt: state.prefsUpdatedAt,
     lastSeenChangelogVersion: state.lastSeenChangelogVersion,
     imagePasteNoticeSeen: state.imagePasteNoticeSeen,
@@ -491,6 +492,8 @@ export const mainUIStore = create<UIStore>()(
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
+        sideTabWidth: state.sideTabWidth,
+        sideTabCollapsed: state.sideTabCollapsed,
         hostPanelPinned: state.hostPanelPinned,
       }),
     },

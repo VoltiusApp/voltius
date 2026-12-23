@@ -35,7 +35,6 @@ import { buildTitlebarItems, stackGroupKey, titlebarKeyGroupOf, visibleTitlebarK
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { titlebarDropSlot } from "@/utils/titlebarDrop";
-import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 
 /** A split tab's title, noting how many more sessions it holds. */
 function splitTitle(t: TFunction, label: string, more: number): string {
@@ -44,6 +43,8 @@ function splitTitle(t: TFunction, label: string, more: number): string {
 
 interface TabStripProps {
   orientation?: TabStripOrientation;
+  /** Render every tab as an icon-only tile (the collapsed side rail). */
+  dense?: boolean;
 }
 
 /**
@@ -51,7 +52,7 @@ interface TabStripProps {
  * renders inside the side tab rail. Both share the item model, menus, rename
  * state, drag/drop and scroll logic; only the axis and item surfaces differ.
  */
-export function TabStrip({ orientation = "horizontal" }: TabStripProps) {
+export function TabStrip({ orientation = "horizontal", dense = false }: TabStripProps) {
   const vertical = orientation === "vertical";
   const scope = useWorkspaceWindow();
   const { t } = useTranslation();
@@ -280,7 +281,7 @@ export function TabStrip({ orientation = "horizontal" }: TabStripProps) {
                     }}
                     sessionIds={tabSessionIds}
                     closeTitle={t("layout.titleBar.closeTab")}
-                    compact={isPinned(item.key)}
+                    compact={dense || (!vertical && isPinned(item.key))}
                     orientation={orientation}
                   />
                   {renderTitlebarDropCue(item.key, "after")}
@@ -299,6 +300,7 @@ export function TabStrip({ orientation = "horizontal" }: TabStripProps) {
                     mcpBar={renderMcpBar(item.key, item.members.map((m) => m.id))}
                     title={mcpTooltip(item.members.map((m) => m.id))}
                     panelShowsThisHost={pinnedHost === item.groupKey}
+                    compact={dense}
                     {...stackTabProps}
                   />
                   {renderTitlebarDropCue(item.key, "after")}
@@ -323,7 +325,7 @@ export function TabStrip({ orientation = "horizontal" }: TabStripProps) {
                   label={sessionLabel(session)}
                   title={mcpTooltip([session.id])}
                   mcpBar={renderMcpBar(session.id, [session.id])}
-                  compact={isPinned(item.key)}
+                  compact={dense || (!vertical && isPinned(item.key))}
                   orientation={orientation}
                   trailing={isProduction(connection) ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
                   {...sessionTabHandlers(session, item.key, isActive, [pinListExtra(t, panelShowsThisSession, () => (panelShowsThisSession ? setHostPanelPinned(false) : pinHostList(session.id)))])}
@@ -348,7 +350,6 @@ export function TabStrip({ orientation = "horizontal" }: TabStripProps) {
                 closeLabel: t("layout.titleBar.closeTab"),
                 onClose: () => closeTabById(menuSession.id),
                 onRename: () => setRenaming({ kind: "session", id: menuSession.id }),
-                pluginItems: sessionPluginMenuItems(menuSession, menuSession.id === activeSessionId && activeNav === "terminal" && !sftpPanelOpen && !splitTabActive),
                 extras: [...menuExtras, ...terminalWindowMenu(`session:${menuSession.id}`, scope?.id)],
               })
             : [...terminalWindowMenu(`split:${menuSplitTab!.id}`, scope?.id), ...splitTabMenuItems({

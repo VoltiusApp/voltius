@@ -9,19 +9,15 @@ const LINE_PX = 16;
 
 type Overflow = { start: boolean; end: boolean };
 
-export function wheelToHorizontal(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">, pageWidth: number): number {
+function wheelToAxis(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">, pageSize: number): number {
   const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : 0;
   if (e.deltaMode === 1) return delta * LINE_PX;
-  if (e.deltaMode === 2) return delta * pageWidth;
+  if (e.deltaMode === 2) return delta * pageSize;
   return delta;
 }
 
-export function wheelToVertical(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">, pageHeight: number): number {
-  const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : 0;
-  if (e.deltaMode === 1) return delta * LINE_PX;
-  if (e.deltaMode === 2) return delta * pageHeight;
-  return delta;
-}
+export const wheelToHorizontal = wheelToAxis;
+export const wheelToVertical = wheelToAxis;
 
 export function fadeMask({ start, end }: Overflow, orientation: TabStripOrientation = "horizontal"): CSSProperties | undefined {
   if (!start && !end) return undefined;

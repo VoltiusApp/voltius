@@ -15,7 +15,7 @@ type AnchorRef = { readonly current: HTMLElement | null };
  *  `anchorRef` (with below/above flip). Mobile: a BottomSheet. Open state + the trigger
  *  stay owned by the caller; this owns only the open surface + its dismiss. */
 export function PickerSurface({
-  open, onClose, anchorRef, title, children, width, minWidth, maxHeight = 320, align = "left", gap = 4, glass = false,
+  open, onClose, anchorRef, title, children, width, minWidth, maxHeight = 320, align = "left", gap = 4, glass = false, placement = "below",
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,6 +40,8 @@ export function PickerSurface({
   /** Vertical distance between anchor and surface. 0 keeps them touching, so a
    *  hover-opened surface has no gap for the pointer to fall through. */
   gap?: number;
+  /** `"right"` opens beside the anchor (a vertical tab rail) instead of below it. */
+  placement?: "below" | "right";
 }) {
   const view = useWindowView();
   const isMobile = useIsMobile();
@@ -57,6 +59,11 @@ export function PickerSurface({
       // A content-width surface has no width to subtract from the anchor's right
       // edge, so it is pinned by `right` instead of a computed `left`.
       const w = width === "content" ? undefined : (width ?? r.width);
+      if (placement === "right") {
+        const top = Math.max(8, r.top);
+        setPos({ top, left: r.right + gap, width: w, maxHeight: Math.min(maxHeight, view.innerHeight - top - 8) });
+        return;
+      }
       const edge = w === undefined
         ? (align === "right" ? { right: Math.max(8, view.innerWidth - r.right) } : { left: r.left })
         : { left: align === "right" ? Math.max(8, r.right - w) : r.left };
@@ -74,7 +81,7 @@ export function PickerSurface({
       view.removeEventListener("scroll", measure, true);
       view.removeEventListener("resize", measure);
     };
-  }, [open, isMobile, anchorRef, width, maxHeight, align, gap]);
+  }, [open, isMobile, anchorRef, width, maxHeight, align, gap, placement]);
 
   if (isMobile) {
     return open ? <BottomSheet title={title} onClose={onClose}>{children}</BottomSheet> : null;
