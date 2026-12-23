@@ -79,8 +79,8 @@ jobs:
           persist-credentials: false
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-  # Release builds on these OSes compile cfg(target_os) code that the Linux jobs never see,
-  # and `pnpm build` spawns plugin builds differently on Windows; break here, not after the tag.
+  # Release builds on these OSes compile cfg(target_os) code that the Linux jobs never see;
+  # break here, not after the tag.
   platform-build:
     needs: changes
     strategy:

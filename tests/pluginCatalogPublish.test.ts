@@ -4,9 +4,11 @@ import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, copyFileSy
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   FIRST_PARTY_PLUGIN_IDS,
   buildCatalogFragment,
+  buildPluginBundle,
   stageReleaseAssets,
   releaseRepoFor,
   releaseTagFor,
@@ -50,11 +52,7 @@ describe("plugin catalogue publish pipeline", () => {
       const manifestSrc = path.join(ROOT, "src/plugins", id, "manifest.json");
 
       if (REAL_BUILDS.includes(id)) {
-        execFileSync(
-          "pnpm",
-          ["vite", "build", "--config", "vite.plugins.config.ts", "--outDir", dir, "--emptyOutDir"],
-          { cwd: ROOT, stdio: "pipe", env: { ...process.env, VOLTIUS_PLUGIN_ID: id } },
-        );
+        buildPluginBundle(id, { outDir: dir, stdio: "pipe" });
       } else {
         writeFileSync(path.join(dir, "index.js"), `// stub for ${id}\n`);
       }
@@ -298,11 +296,11 @@ describe("CLI entry-point guard", () => {
   // plugins into src-tauri/resources/plugins/); only the probe, as the entry point, prints true.
   function writeProbe(dir: string): string {
     const probePath = path.join(dir, "probe.mjs");
-    const modulePath = path.join(ROOT, "scripts/build-plugins.mjs");
+    const moduleUrl = pathToFileURL(path.join(ROOT, "scripts/build-plugins.mjs")).href;
     writeFileSync(
       probePath,
       [
-        `import { isCliEntryPoint } from ${JSON.stringify(modulePath)};`,
+        `import { isCliEntryPoint } from ${JSON.stringify(moduleUrl)};`,
         `console.log(isCliEntryPoint(import.meta.filename, process.argv[1]));`,
       ].join("\n"),
     );
