@@ -286,7 +286,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
                     </>
                   ) : (
                     <>
-                      <Icon icon="lucide:circle-x" width={12} className="text-(--t-status-error)" />
+                      <Icon icon="lucide:circle-x" width={12} className="shrink-0 text-(--t-status-error)" />
                       <span className="text-xs text-(--t-status-error)">
                         {t(keyInfo.errorKey ?? "keychain.keyForm.invalidKey")}
                       </span>
