@@ -853,8 +853,8 @@ function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: nu
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
     // Seed from the on-screen width: the name column grows past its stored width to fill the pane.
-    begin: (e) => ({ x: e.clientX, width: toLayoutPx(e.currentTarget.parentElement!.getBoundingClientRect().width) }),
-    move: (e, start) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], start.width + toLayoutPx(e.clientX - start.x))),
+    begin: (e) => toLayoutPx(e.currentTarget.parentElement!.getBoundingClientRect().width),
+    move: (_e, startWidth, dx) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], startWidth + dx)),
   });
   const isActive = hovered || dragging;
 

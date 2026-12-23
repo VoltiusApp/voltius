@@ -1,16 +1,18 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { toLayoutPx } from "@/utils/layoutPx";
 
 type DragEvent = ReactPointerEvent<HTMLElement>;
 
 interface PointerDragOptions<T> {
   cursor: string;
   begin: (e: DragEvent) => T;
-  move: (e: DragEvent, origin: T) => void;
+  /** `dx` is the horizontal distance from the start, in layout pixels. */
+  move: (e: DragEvent, origin: T, dx: number) => void;
 }
 
 export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>) {
-  const originRef = useRef<{ value: T } | null>(null);
+  const originRef = useRef<{ value: T; x: number } | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const setBodyDragStyle = (doc: Document, active: boolean) => {
@@ -33,7 +35,7 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      originRef.current = { value: begin(e) };
+      originRef.current = { value: begin(e), x: e.clientX };
       setDragging(true);
       e.currentTarget.setPointerCapture?.(e.pointerId);
       setBodyDragStyle(e.currentTarget.ownerDocument, true);
@@ -42,7 +44,8 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
       if (!originRef.current) return;
       e.preventDefault();
       e.stopPropagation();
-      move(e, originRef.current.value);
+      const { value, x } = originRef.current;
+      move(e, value, toLayoutPx(e.clientX - x));
     },
     onPointerUp: finish,
     onPointerCancel: finish,

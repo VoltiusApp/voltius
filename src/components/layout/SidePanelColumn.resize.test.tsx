@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, cleanup, fireEvent, within } from "@testing-library/react";
 import { useStatusBarStore } from "@/stores/statusBarStore";
 import { clampRightPanelWidth, RIGHT_PANEL_WIDTH, useUIStore } from "@/stores/uiStore";
 import { SidePanelColumn, type SidePanelResize } from "./SidePanelColumn";
@@ -9,14 +9,24 @@ const CARD = 300;
 
 const setUiScale = (uiScale: number) => useUIStore.setState({ uiScale });
 
-function renderPanel(side: "left" | "right", onChange = vi.fn()) {
+function mockPanelRects(view: Window & typeof globalThis) {
+  vi.spyOn(view.HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const layoutWidth = this.dataset.testid === "panel" ? COLUMN : this.dataset.testid === "panel-card" ? CARD : 0;
+    // The UI scale's CSS transform grows rects, not layout widths.
+    const width = layoutWidth * useUIStore.getState().uiScale;
+    return { width, height: 0, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 0, toJSON: () => ({}) } as DOMRect;
+  });
+}
+
+function renderPanel(side: "left" | "right", onChange = vi.fn(), container?: HTMLElement) {
   const resize: SidePanelResize = { min: 300, max: 560, defaultWidth: 300, onChange, label: "Resize" };
   render(
     <SidePanelColumn open side={side} columnWidth={COLUMN} cardWidth={`${CARD}px`} resize={resize} testId="panel">
       <div />
     </SidePanelColumn>,
+    container && { container },
   );
-  return { onChange, handle: screen.getByTestId("panel-resize") };
+  return { onChange, handle: within(container ?? document.body).getByTestId("panel-resize") };
 }
 
 function drag(handle: HTMLElement, fromX: number, toX: number) {
@@ -28,12 +38,7 @@ function drag(handle: HTMLElement, fromX: number, toX: number) {
 beforeEach(() => {
   useStatusBarStore.setState({ mountedCount: 0 });
   vi.spyOn(window, "innerWidth", "get").mockReturnValue(1600);
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const layoutWidth = this.dataset.testid === "panel" ? COLUMN : this.dataset.testid === "panel-card" ? CARD : 0;
-    // The UI scale's CSS transform grows rects, not layout widths.
-    const width = layoutWidth * useUIStore.getState().uiScale;
-    return { width, height: 0, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 0, toJSON: () => ({}) } as DOMRect;
-  });
+  mockPanelRects(window);
 });
 
 afterEach(() => {
@@ -92,6 +97,18 @@ describe("SidePanelColumn resize", () => {
     const { onChange, handle } = renderPanel("right");
     drag(handle, 1000, 200);
     expect(onChange).toHaveBeenLastCalledWith(900 / 2 - (COLUMN - CARD));
+  });
+
+  it("clamps to half of the window the panel is shown in", () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const popup = frame.contentWindow as Window & typeof globalThis;
+    vi.spyOn(popup, "innerWidth", "get").mockReturnValue(900);
+    mockPanelRects(popup);
+    const { onChange, handle } = renderPanel("right", vi.fn(), popup.document.body);
+    drag(handle, 1000, 200);
+    expect(onChange).toHaveBeenLastCalledWith(900 / 2 - (COLUMN - CARD));
+    cleanup();
+    frame.remove();
   });
 
   it("ignores moves after the pointer is released and non-primary buttons", () => {
