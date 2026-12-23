@@ -44,8 +44,8 @@ describe("the username shown for an SSH session", () => {
   });
 
   test("the status bar shows the user the session authenticated as, else the host's", () => {
-    expect(sessionUserAtHost({ connectedUsername: "alice" }, host)).toBe("alice@web-01");
-    expect(sessionUserAtHost({}, host)).toBe("root@web-01");
-    expect(sessionUserAtHost(undefined, host)).toBe("root@web-01");
+    expect(sessionUserAtHost({ connectedUsername: "alice" }, host)).toBe("alice@web-01:2222");
+    expect(sessionUserAtHost({}, host)).toBe("root@web-01:2222");
+    expect(sessionUserAtHost(undefined, host)).toBe("root@web-01:2222");
   });
 });

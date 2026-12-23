@@ -30,10 +30,10 @@ afterEach(cleanup);
 
 test("a live session shows the user it connected as", () => {
   render(<PaneHeader paneId="p1" session={{ ...session, connectedUsername: "alice" }} active />);
-  expect(screen.getByText("alice@web-01")).toBeTruthy();
+  expect(screen.getByText("alice@web-01:22")).toBeTruthy();
 });
 
 test("a session with no recorded user shows the host's, as before", () => {
   render(<PaneHeader paneId="p1" session={session} active />);
-  expect(screen.getByText("root@web-01")).toBeTruthy();
+  expect(screen.getByText("root@web-01:22")).toBeTruthy();
 });

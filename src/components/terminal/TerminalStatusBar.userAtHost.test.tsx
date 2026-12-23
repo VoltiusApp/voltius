@@ -31,10 +31,10 @@ const renderFor = (session: Partial<TerminalSession>) => {
 
 test("the status bar shows the user the session authenticated as", () => {
   renderFor({ connectedUsername: "alice" });
-  expect(screen.getByText("alice@web-01")).toBeTruthy();
+  expect(screen.getByText("alice@web-01:22")).toBeTruthy();
 });
 
 test("a session with no recorded user shows the host's, as before", () => {
   renderFor({});
-  expect(screen.getByText("root@web-01")).toBeTruthy();
+  expect(screen.getByText("root@web-01:22")).toBeTruthy();
 });

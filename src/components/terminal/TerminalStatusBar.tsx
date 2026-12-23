@@ -644,7 +644,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   onClick={handleCopyHost}
                   className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                   style={{
-                    maxWidth: 160,
+                    maxWidth: 240,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",

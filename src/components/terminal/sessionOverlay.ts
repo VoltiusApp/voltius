@@ -7,10 +7,14 @@ export function needsConnectionOverlay(session: TerminalSession): boolean {
   return session.status === "connecting" || session.status === "error";
 }
 
-export function sshOverlaySubtitle(conn: Pick<Connection, "username" | "host" | "port">, plan: CredentialPlan, skipPick = false): string {
-  return `${effectiveUsername(conn, skipPick ? { kind: "host" } : plan)}@${conn.host}:${conn.port}`;
+function formatUserAtHost(username: string, conn: Pick<Connection, "host" | "port">): string {
+  return `${username}@${conn.host}:${conn.port}`;
 }
 
-export function sessionUserAtHost(session: Pick<TerminalSession, "connectedUsername"> | undefined, conn: Pick<Connection, "username" | "host">): string {
-  return `${session?.connectedUsername ?? conn.username}@${conn.host}`;
+export function sshOverlaySubtitle(conn: Pick<Connection, "username" | "host" | "port">, plan: CredentialPlan, skipPick = false): string {
+  return formatUserAtHost(effectiveUsername(conn, skipPick ? { kind: "host" } : plan), conn);
+}
+
+export function sessionUserAtHost(session: Pick<TerminalSession, "connectedUsername"> | undefined, conn: Pick<Connection, "username" | "host" | "port">): string {
+  return formatUserAtHost(session?.connectedUsername ?? conn.username, conn);
 }
