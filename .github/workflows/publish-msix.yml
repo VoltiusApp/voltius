@@ -153,7 +153,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: windows-latest
     environment: ${{ inputs.publish && 'release' || '' }}
     steps:

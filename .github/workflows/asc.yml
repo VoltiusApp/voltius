@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   run:
-    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     environment: release
     env:

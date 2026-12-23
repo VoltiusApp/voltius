@@ -49,7 +49,7 @@ jobs:
   # One place resolves the tag for every channel below. It used to be repeated
   # per job, which meant each new channel copied the same three lines.
   tag:
-    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}

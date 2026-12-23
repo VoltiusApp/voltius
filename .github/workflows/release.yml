@@ -21,9 +21,12 @@ on:
 permissions:
   contents: read
 
+# Others can write to the caches of dev and main.
+cache-mode: none
+
 jobs:
   changelog:
-    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy'
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     outputs:
       notes: ${{ steps.extract.outputs.notes }}
@@ -31,7 +34,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Extract release notes from CHANGELOG.md
         id: extract
@@ -72,7 +75,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Create or reuse the draft release
         id: create
@@ -105,7 +108,7 @@ jobs:
       contents: write
     uses: ./.github/workflows/build-desktop.yml
     with:
-      ref: ${{ inputs.tag }}
+      ref: refs/tags/${{ inputs.tag }}
       release-id: ${{ needs.create-release.outputs.id }}
     secrets: inherit
 
@@ -121,13 +124,15 @@ jobs:
     needs: create-release
     permissions:
       contents: write
+    # Rerunning failed jobs skips the check in changelog.
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     environment: release
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Android build environment
         uses: ./.github/actions/android-build-env
@@ -247,7 +252,7 @@ jobs:
       contents: write
     uses: ./.github/workflows/publish-plugins.yml
     with:
-      ref: ${{ inputs.tag }}
+      ref: refs/tags/${{ inputs.tag }}
       app_release: true
     secrets: inherit
 
@@ -280,7 +285,7 @@ jobs:
   publish-plugin-types:
     uses: ./.github/workflows/publish-plugin-types.yml
     with:
-      ref: ${{ inputs.tag }}
+      ref: refs/tags/${{ inputs.tag }}
       version: ${{ inputs.tag }}
     secrets: inherit
 
@@ -292,7 +297,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - uses: ./.github/actions/sbom
 
@@ -365,7 +370,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       # Last point at which a split is still fixable: a draft can be edited and
       # its assets moved, a published release is immutable. Fail here rather
