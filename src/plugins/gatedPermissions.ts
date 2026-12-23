@@ -26,6 +26,10 @@ export const GATED_PERMISSIONS = new Set<string>([
   "sftp:write",
   // Any command on any host the user can open: the shell access every other host verb narrows.
   "host:exec",
+  // Opening a local terminal tab running an arbitrary executable on this computer.
+  "local:exec",
+  // Handing a saved connection's private key to a local program as a temp file.
+  "local:key",
   "audit",
   "audit:read",
   "mcp:contribute",
@@ -151,6 +155,8 @@ const PERMISSION_COPY: Record<string, string> = {
   "sftp:read": "sftpRead",
   "sftp:write": "sftpWrite",
   "host:exec": "hostExec",
+  "local:exec": "localExec",
+  "local:key": "localKey",
   "audit": "audit",
   "audit:read": "auditRead",
   "mcp:contribute": "mcpContribute",

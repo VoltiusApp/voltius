@@ -1,6 +1,7 @@
 use crate::local::session::LocalSessionManager;
 use crate::terminal_output::TerminalOutputs;
 use serde::Serialize;
+use std::collections::HashMap;
 use tauri::AppHandle;
 
 #[derive(Serialize)]
@@ -63,6 +64,20 @@ fn push_shell(shells: &mut Vec<ShellOption>, name: &str, path: Option<String>) {
 #[tauri::command]
 pub async fn local_list_shells() -> Vec<ShellOption> {
     detected_shells().await
+}
+
+#[tauri::command]
+pub async fn local_program_exists(program: String) -> bool {
+    if crate::local::flatpak::spawns_on_host() {
+        return tokio::process::Command::new("flatpak-spawn")
+            .args(["--host", "test", "-e", &program])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .await
+            .is_ok_and(|s| s.success());
+    }
+    std::path::Path::new(&program).exists()
 }
 
 pub async fn detected_shells() -> Vec<ShellOption> {
@@ -231,6 +246,9 @@ pub async fn local_connect(
     shell: Option<String>,
     cwd: Option<String>,
     shell_integration: Option<bool>,
+    args: Option<Vec<String>>,
+    env: Option<HashMap<String, String>>,
+    key_content: Option<String>,
 ) -> Result<(), String> {
     state
         .spawn(
@@ -241,6 +259,9 @@ pub async fn local_connect(
             shell,
             cwd,
             shell_integration.unwrap_or(true),
+            args,
+            env,
+            key_content,
         )
         .await
 }

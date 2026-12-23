@@ -1136,6 +1136,14 @@
           "sftpRead": { "label": "Dateien lesen", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer durchsuchen und lesen." },
           "sftpWrite": { "label": "Dateien schreiben und verschieben", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer anlegen, umbenennen, überschreiben und löschen sowie Dateien zwischen ihnen kopieren. Dabei können Daten dauerhaft zerstört werden." },
           "hostExec": { "label": "Beliebige Befehle auf deinen Hosts ausführen", "description": "Beliebige Befehle als du auf jedem geöffneten Host und auf diesem Computer ausführen und ihre Ausgabe lesen. Das ist voller Shell-Zugriff: Es kann Geheimnisse lesen, die Konfiguration ändern und Daten dauerhaft zerstören." },
+          "localExec": {
+            "label": "Lokale Programme in Terminal-Tabs ausführen",
+            "description": "Öffnet Terminal-Tabs, die beliebige Programme auf diesem Computer ausführen. Das Plugin kann so lokale Programme wie einen sftp-Client mit selbst gewählten Argumenten starten."
+          },
+          "localKey": {
+            "label": "Private Host-Schlüssel in lokalen Programmen verwenden",
+            "description": "Schreibt den privaten Schlüssel einer gespeicherten Verbindung in eine temporäre Datei und übergibt deren Pfad an ein vom Plugin gestartetes lokales Programm. Das Programm kann den Schlüssel lesen und beliebig weitergeben."
+          },
           "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },
           "auditRead": { "label": "Das Aktivitätsprotokoll lesen", "description": "Das Aktivitätsprotokoll dieses Geräts lesen, einschließlich der erreichten Hosts, der berührten Dateien und dessen, was andere Plugins getan haben. Wird ein Team angegeben, liest es auch das serverseitige Protokoll dieses Teams, also die Aktivität aller Mitglieder." },
           "mcpContribute": { "label": "Tools für externe KI-Agenten bereitstellen", "description": "Lässt dieses Plugin eigene Befehle zum Voltius-MCP-Server hinzufügen, sodass jeder verbundene externe KI-Agent sie ausführen kann, mit den Berechtigungen dieses Plugins." },
@@ -1562,6 +1570,9 @@
       "bindingIdleTitle": "Klicken zum Neubelegen",
       "pressKey": "Taste drücken…",
       "unbound": "Nicht belegt",
+      "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
+      "modifierRequired": "Tastenkürzel von Plugins brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
+      "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel, immer aktiv",
       "group": {
@@ -1569,7 +1580,8 @@
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Bearbeiten",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

@@ -1136,6 +1136,14 @@
           "sftpRead": { "label": "Read files", "description": "Browse and read files on your saved SSH/FTP hosts and on this computer." },
           "sftpWrite": { "label": "Write and move files", "description": "Create, rename, overwrite and delete files on your saved SSH/FTP hosts and on this computer, and copy files between them. This can permanently destroy data." },
           "hostExec": { "label": "Run any command on your hosts", "description": "Run any command, as you, on any host you have open and on this computer, and read its output. This is full shell access: it can read secrets, change configuration and permanently destroy data." },
+          "localExec": {
+            "label": "Run local programs in terminal tabs",
+            "description": "Open terminal tabs that run any executable on this computer. This lets the plugin start local programs such as an sftp client with arguments of its choosing."
+          },
+          "localKey": {
+            "label": "Use host private keys in local programs",
+            "description": "Write a saved connection's private key to a temporary file and pass its path to a local program the plugin starts. The program can read the key and send it anywhere."
+          },
           "audit": { "label": "Record audit events", "description": "Add entries to your audit log describing what it did. For a host in a team vault, these entries are also sent to that team's server." },
           "auditRead": { "label": "Read the activity log", "description": "Read this device's activity log, including which hosts were reached, which files were touched and what other plugins did. When a team is named, it also reads that team's server-side log — every member's activity." },
           "mcpContribute": { "label": "Expose tools to external AI agents", "description": "Lets this plugin add its own commands to the Voltius MCP server, so any external AI agent you have connected can run them — using this plugin's own permissions." },
@@ -1562,6 +1570,9 @@
       "bindingIdleTitle": "Click to rebind",
       "pressKey": "Press key…",
       "unbound": "Not set",
+      "unsupportedModifier": "This key combination isn't supported — use the app modifier (Cmd on macOS, Ctrl elsewhere)",
+      "modifierRequired": "Plugin shortcuts need Ctrl, Cmd, Alt or a function key",
+      "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
       "aliasTitle": "Fixed shortcut — always active",
       "group": {
@@ -1569,7 +1580,8 @@
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Editing",
-        "other": "Other"
+        "other": "Other",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

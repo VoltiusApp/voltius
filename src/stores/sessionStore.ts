@@ -69,6 +69,15 @@ interface SessionStore {
   connectLocal: () => Promise<void>;
   connectLocalAt: (cwd: string) => Promise<void>;
   beginLocalSession: (shell?: string, cwd?: string) => string;
+  /** Local command tab (e.g. the local sftp client): a fixed executable, not a shell. */
+  beginLocalCommand: (spec: {
+    command: string;
+    args: string[];
+    env?: Record<string, string>;
+    cwd?: string;
+    title: string;
+    keyContent?: string;
+  }) => string;
   /** The editor pane of a terminal, added when it has none. Null when the terminal is gone. */
   beginEditorPane: (forSessionId: string) => string | null;
   connectAt: (connectionId: string, cwd: string) => Promise<void>;
@@ -250,14 +259,28 @@ export function localSessionDraft(id: string, shell: string | undefined, connect
   return { id, connectionId: "local", connectionName, status: "connecting", type: "local", localShell: shell };
 }
 
-export async function spawnLocalSession(sessionId: string, shell: string | undefined, cwd?: string, shellIntegration?: boolean): Promise<void> {
-  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration);
+export async function spawnLocalSession(
+  sessionId: string,
+  shell: string | undefined,
+  cwd?: string,
+  shellIntegration?: boolean,
+  args?: string[],
+  env?: Record<string, string>,
+  keyContent?: string,
+): Promise<void> {
+  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent);
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
-  if (!sess || sess.localShell === spawned) return;
+  // Closed while the backend was still starting: tear the now-running session down.
+  if (!sess) {
+    await localDisconnect(sessionId).catch(() => {});
+    return;
+  }
+  // A command tab is a fixed executable, not a shell; never record it as localShell.
+  if (args !== undefined || sess.localShell === spawned) return;
   const derivedName = sess.connectionName === formatLocalShellTitle(sess.localShell ?? null);
   patchSession(useSessionStore.setState as SessionSetter, sessionId, {
     localShell: spawned,
-    ...(derivedName && { connectionName: formatLocalShellTitle(spawned ?? null) }),
+    ...(derivedName && !sess.localCommand && { connectionName: formatLocalShellTitle(spawned ?? null) }),
   });
 }
 
@@ -963,6 +986,18 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const sessionId = crypto.randomUUID();
     addSession(set as SessionSetter, localSessionDraft(sessionId, shell));
     settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration"))).catch(() => {});
+    return sessionId;
+  },
+
+  beginLocalCommand: ({ command, args, env, cwd, title, keyContent }) => {
+    refuseOrThrow();
+    const sessionId = crypto.randomUUID();
+    addSession(set as SessionSetter, {
+      ...localSessionDraft(sessionId, undefined, title),
+      localCommand: command,
+      localArgs: args,
+    });
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, command, cwd, false, args, env, keyContent)).catch(() => {});
     return sessionId;
   },
 

@@ -76,6 +76,7 @@ export interface SessionInput {
   persist?: boolean;
   encoding?: string;
   localShell?: string;
+  localCommand?: unknown;
   serialConfig?: SnapshotSerialConfig;
   webUrl?: string;
   containerExec?: unknown;
@@ -88,6 +89,9 @@ export interface SessionInput {
 export function isSnapshotable(s: SessionInput): boolean {
   if (!isSnapshotType(s.type)) return false;
   if (s.containerExec) return false;
+  // A local command tab (local sftp) has no args to restore into; reopening it
+  // as a plain shell would be wrong.
+  if (s.localCommand) return false;
   if (s.type === "web" && !s.webUrl) return false;
   if (s.type === "serial" && !s.serialConfig) return false;
   return true;

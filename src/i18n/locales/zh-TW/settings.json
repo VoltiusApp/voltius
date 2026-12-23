@@ -1200,6 +1200,14 @@
             "label": "在主機上執行任意指令",
             "description": "以您的身分在任何已開啟主機及本機電腦上執行任意指令並讀取輸出。此為完整 Shell 權限，可讀取機密、變更設定並永久毀損資料。"
           },
+          "localExec": {
+            "label": "在終端機分頁中執行本機程式",
+            "description": "開啟終端機分頁並在此電腦上執行任意執行檔。這允許外掛以自選參數啟動本機程式（例如 sftp 用戶端）。"
+          },
+          "localKey": {
+            "label": "在本機程式中使用主機私鑰",
+            "description": "將已儲存連線的私鑰寫入暫存檔案，並將其路徑傳給外掛啟動的本機程式。該程式可以讀取該私鑰並將其傳送到任何地方。"
+          },
           "audit": {
             "label": "記錄稽核事件",
             "description": "在您的稽核紀錄中記錄外掛程式操作。若主機位於團隊保險庫中，這些紀錄也會傳送至該團隊伺服器。"
@@ -1795,6 +1803,9 @@
       "bindingIdleTitle": "點選以重新指派",
       "pressKey": "請按鍵……",
       "unbound": "尚未設定",
+      "unsupportedModifier": "不支援此組合鍵，請使用 Cmd（macOS）或 Ctrl 作為修飾鍵",
+      "modifierRequired": "外掛程式快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
+      "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
       "aliasTitle": "固定快速鍵——一律啟用",
       "group": {
@@ -1802,7 +1813,8 @@
         "tabs": "分頁",
         "navigation": "導覽",
         "editing": "編輯",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "外掛程式"
       },
       "items": {
         "omni": {
