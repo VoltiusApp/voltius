@@ -5,3 +5,9 @@ import { useUIStore } from "@/stores/uiStore";
 export function toLayoutPx(viewportPx: number): number {
   return viewportPx / useUIStore.getState().uiScale;
 }
+
+/** Where the pointer is inside `el`, in layout pixels. */
+export function toLayoutPoint(el: Element, { clientX, clientY }: { clientX: number; clientY: number }): { x: number; y: number } {
+  const { left, top } = el.getBoundingClientRect();
+  return { x: toLayoutPx(clientX - left), y: toLayoutPx(clientY - top) };
+}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findRanges } from "@/utils/keywordPatterns";
-import { PATTERN_TIME_LIMIT_MS, START_LIMIT_MS, START_RETRY_MS, TEXTS_PER_RUN, createPatternRunner, useSlowPatterns, type PatternWorker } from "./patternRunner";
+import { CHARS_PER_RUN, PATTERN_TIME_LIMIT_MS, START_LIMIT_MS, START_RETRY_MS, TEXTS_PER_RUN, createPatternRunner, useSlowPatterns, type PatternWorker } from "./patternRunner";
 
 /** A worker that never answers a request holding a pattern in `stuck`, like one caught in backtracking. */
 function fakeWorkers({ stuck = [] as string[], start = "ready" as "ready" | "error" | "silent" } = {}) {
@@ -94,5 +94,13 @@ describe("createPatternRunner", () => {
     const texts = Array.from({ length: TEXTS_PER_RUN * 2 + 1 }, (_, i) => (i % 2 ? "b" : "a"));
     expect(await createPatternRunner(spawn)(["a", "b"], texts)).toEqual(findRanges(["a", "b"], texts));
     expect(spawned[0].requests).toHaveLength(3);
+  });
+
+  it("puts fewer long lines in one run, and never splits or drops a line", async () => {
+    const { spawn, spawned } = fakeWorkers();
+    const half = "a".repeat(CHARS_PER_RUN / 2);
+    const texts = [half, half, "b", "a".repeat(CHARS_PER_RUN * 2), "a"];
+    expect(await createPatternRunner(spawn)(["a"], texts)).toEqual(findRanges(["a"], texts));
+    expect(spawned[0].requests).toHaveLength(4);
   });
 });
