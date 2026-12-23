@@ -8,6 +8,7 @@ vi.mock("@/services/appQuit", () => ({ addQuitHook: () => () => {} }));
 const { startWorkspaceSnapshotSync, useWorkspaceSnapshotStore } = await import("./workspaceSnapshotStore");
 const { useLayoutStore } = await import("./layoutStore");
 const { useSessionStore } = await import("./sessionStore");
+const { useUIStore } = await import("./uiStore");
 
 const saved = () => useWorkspaceSnapshotStore.getState().snapshot;
 
@@ -39,5 +40,17 @@ describe("workspace snapshot sync", () => {
     expect(saved()).toBeNull();
     vi.advanceTimersByTime(500);
     expect(saved()).not.toBeNull();
+  });
+
+  test("collapsing the side tab bar is captured for the next launch", () => {
+    useUIStore.getState().setSideTabCollapsed(true);
+    vi.advanceTimersByTime(500);
+    expect(saved()?.mainView?.sideTabCollapsed).toBe(true);
+  });
+
+  test("resizing the side tab bar is captured for the next launch", () => {
+    useUIStore.getState().setSideTabWidth(210);
+    vi.advanceTimersByTime(500);
+    expect(saved()?.mainView?.sideTabWidth).toBe(210);
   });
 });

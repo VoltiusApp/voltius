@@ -23,6 +23,8 @@ export interface WindowView {
   rightPanelOpen?: boolean;
   rightPanelSection?: RightPanelSection;
   rightPanelWidth?: number;
+  sideTabWidth?: number;
+  sideTabCollapsed?: boolean;
   hostPanelPinned?: boolean;
 }
 
@@ -36,6 +38,8 @@ export function readWindowView(raw: unknown): WindowView | undefined {
     ...(typeof v.rightPanelOpen === "boolean" && { rightPanelOpen: v.rightPanelOpen }),
     ...(typeof v.rightPanelSection === "string" && { rightPanelSection: v.rightPanelSection }),
     ...(Number.isFinite(v.rightPanelWidth) && { rightPanelWidth: v.rightPanelWidth }),
+    ...(Number.isFinite(v.sideTabWidth) && { sideTabWidth: v.sideTabWidth }),
+    ...(typeof v.sideTabCollapsed === "boolean" && { sideTabCollapsed: v.sideTabCollapsed }),
     ...(typeof v.hostPanelPinned === "boolean" && { hostPanelPinned: v.hostPanelPinned }) };
 }
 

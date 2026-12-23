@@ -2,6 +2,7 @@ import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { usePfToastBridge } from "@/hooks/usePfToastBridge";
 import { TerminalWindowHost } from "./TerminalWindowHost";
 import TitleBar from "@/components/layout/TitleBar";
+import SideTabRail from "@/components/layout/SideTabRail";
 import VaultSidebar from "@/components/layout/VaultSidebar";
 import VaultHeader from "@/components/layout/VaultHeader";
 import NavBar from "@/components/layout/NavBar";
@@ -49,6 +50,7 @@ export function DesktopWindow() {
       <TitleBar />
       <EmailVerificationBanner />
       <div className="flex flex-1 overflow-hidden" data-shell-body>
+        <SideTabRail />
         {showFrame && <VaultSidebar />}
         <div
           className={`flex flex-col flex-1 overflow-hidden bg-(--t-bg-terminal) relative z-10 ${showFrame ? "chrome-slab" : ""}`}

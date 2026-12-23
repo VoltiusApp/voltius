@@ -7,7 +7,12 @@ import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { toLayoutPx } from "@/utils/layoutPx";
 
 const KEYBOARD_STEP = 16;
-const MAX_VIEWPORT_SHARE = 0.5;
+export const MAX_VIEWPORT_SHARE = 0.5;
+
+/** Largest width a docked panel may take in a viewport, after `gutter` px. */
+export function maxPanelWidth(viewportWidth: number, gutter = 0): number {
+  return viewportWidth * MAX_VIEWPORT_SHARE - gutter;
+}
 
 export interface SidePanelResize {
   min: number;
@@ -100,7 +105,7 @@ function useSidePanelDrag(
   const measure = () => {
     const column = toLayoutPx(columnRef.current?.getBoundingClientRect().width ?? 0);
     const card = toLayoutPx(cardRef.current?.getBoundingClientRect().width ?? 0);
-    return { card, maxCard: windowOf(columnRef.current).innerWidth * MAX_VIEWPORT_SHARE - (column - card) };
+    return { card, maxCard: maxPanelWidth(windowOf(columnRef.current).innerWidth, column - card) };
   };
 
   const apply = (next: number, maxCard: number) => {

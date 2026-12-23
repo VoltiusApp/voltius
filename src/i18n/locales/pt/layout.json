@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Recolher barra de abas",
+      "expand": "Expandir barra de abas",
+      "resize": "Redimensionar barra de abas"
+    },
     "terminalWindows": {
       "move": "Mover separador para outra janela",
       "newWindow": "Nova janela",

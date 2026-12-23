@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Tableiste einklappen",
+      "expand": "Tableiste ausklappen",
+      "resize": "Breite der Tableiste ändern"
+    },
     "terminalWindows": {
       "move": "Tab in anderes Fenster verschieben",
       "newWindow": "Neues Fenster",

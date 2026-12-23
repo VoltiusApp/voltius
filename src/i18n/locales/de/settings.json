@@ -107,6 +107,10 @@
         "title": "Tabs nach Host gruppieren",
         "desc": "Sitzungen auf demselben Host teilen sich einen Tab. Fahre mit der Maus darüber, um zwischen ihnen zu wechseln."
       },
+      "sideTabs": {
+        "title": "Seitenleiste für Tabs",
+        "desc": "Tabs in einer vertikalen Leiste links anzeigen – in Terminal-, Tresor- und SFTP-Ansichten."
+      },
       "databaseCompactRows": {
         "title": "Kompakte Tabellenzeilen",
         "desc": "Ergebnisraster von Datenbanken zeigen mehr Zeilen auf einmal, mit weniger Abstand um jede Zeile."
@@ -1485,6 +1489,9 @@
       },
       "groupTabsByHost": {
         "label": "Tabs nach Host gruppieren"
+      },
+      "sideTabs": {
+        "label": "Seitenleiste für Tabs"
       },
       "databaseCompactRows": {
         "label": "Kompakte Tabellenzeilen"
