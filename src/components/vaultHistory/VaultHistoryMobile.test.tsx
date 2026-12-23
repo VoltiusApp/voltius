@@ -195,6 +195,26 @@ test("tapping_a_change_opens_the_sheet_with_masked_secret", async () => {
   await waitFor(() => expect(screen.queryByText("Revert to this version")).toBeNull());
 });
 
+test("back_the_moment_a_sheet_is_gone_leaves_the_page_below", async () => {
+  await openVersion("v-yesterday");
+  fireEvent.click(screen.getByText("prod-db-01"));
+  await screen.findByText("Recover");
+  // Runs right after the commit that removes the sheet, before React's passive effects.
+  const observer = new MutationObserver(() => {
+    if (screen.queryByText("Recover")) return;
+    observer.disconnect();
+    const { stack } = useBackStackStore.getState();
+    stack[stack.length - 1].close();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  try {
+    back();
+    await waitFor(() => expect(row("v-yesterday")).toBeTruthy());
+  } finally {
+    observer.disconnect();
+  }
+});
+
 test("back_returns_to_previous_page", async () => {
   await openVersion("v-yesterday");
   fireEvent.click(screen.getByText("prod-db-01"));
