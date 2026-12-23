@@ -7,14 +7,14 @@ import { isAlive, justAfter } from "@/services/crdt";
 import {
   ENTITY_FILES,
   getDeviceId,
-  importMergedPayload,
   mergeBlobPayload,
   mergeRemotePayload,
   parseEntities,
   reloadAllStores,
   replaceWithPayloads,
   scheduleSync,
-  serialMerge,
+  readLocalState,
+  updateLocalState,
   type BlobPayload,
 } from "@/services/sync";
 import { getVaultKey, unlockVaultIfNeeded } from "@/services/vault";
@@ -120,7 +120,7 @@ function groupIn(payload: BlobPayload, selfId: string): GroupState | null {
 
 async function currentGroup() {
   await unlockVaultIfNeeded();
-  const [payload, selfId] = await Promise.all([invoke<BlobPayload>("state_export_raw"), getDeviceId()]);
+  const [payload, selfId] = await Promise.all([readLocalState(), getDeviceId()]);
   return { payload, selfId, group: groupIn(payload, selfId) };
 }
 
@@ -147,10 +147,7 @@ async function writeGroup(
     secret_clocks: Object.fromEntries(Object.keys(secrets).map((name) => [name, secretClocks[name] ?? at])),
   };
   await unlockVaultIfNeeded();
-  await serialMerge(async () => {
-    const local = await invoke<BlobPayload>("state_export_raw");
-    await importMergedPayload(mergeBlobPayload(local, patch).payload);
-  });
+  await updateLocalState((local) => mergeBlobPayload(local, patch));
   scheduleSync();
 }
 

@@ -57,7 +57,11 @@
         "ruleEnabled": "Enable rule",
         "color": "Color",
         "wordsPlaceholder": "Add a word…",
-        "removeWord": "Remove {{word}}"
+        "removeWord": "Remove {{word}}",
+        "regex": "Use regular expressions",
+        "patternsPlaceholder": "Add a regular expression, e.g. \\d+",
+        "invalidPattern": "Not a valid regular expression, so it isn't used",
+        "slowPattern": "Took too long to match, so it isn't used until Voltius restarts"
       },
       "extraKeys": {
         "title": "Extra keys",

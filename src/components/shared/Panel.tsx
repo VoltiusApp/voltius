@@ -105,6 +105,7 @@ function getSaveStateConfig(t: (key: string) => string) {
     dirty:  { icon: "lucide:pencil",           label: t("shared.panel.saveState.dirty"),  color: "var(--t-text-dim)", spin: false },
     saving: { icon: "lucide:loader-circle",    label: t("shared.panel.saveState.saving"), color: "var(--t-text-dim)", spin: true  },
     saved:  { icon: "lucide:circle-check-big", label: t("shared.panel.saveState.saved"),  color: "var(--t-accent)",   spin: false },
+    error:  { icon: "lucide:circle-alert",     label: t("shared.panel.saveState.error"),  color: "var(--t-status-error)", spin: false },
   } as const;
 }
 

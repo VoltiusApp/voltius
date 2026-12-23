@@ -22,6 +22,7 @@ beforeEach(() => {
     if (cmd === "state_import") {
       await tick();
       h.files = { ...args!.files };
+      return true;
     }
     return null;
   });

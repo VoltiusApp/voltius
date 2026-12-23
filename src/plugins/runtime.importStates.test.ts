@@ -70,7 +70,7 @@ beforeEach(() => {
       }
       case "state_import":
         h.stateImports.push(args as { files: Record<string, string> });
-        return undefined;
+        return true;
       default:
         return cmd.endsWith("_list") ? [] : null;
     }
@@ -92,6 +92,25 @@ test("an unreadable device blob is skipped and the readable ones still merge", a
   expect(importedHosts().map((c) => c.id).sort()).toEqual(["local", "remote"]);
   expect(unreadable).toEqual([0]);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("skipped 1 of 2"));
+});
+
+test("a host saved while the blobs merge survives", async () => {
+  payloads.good = [host("remote", "Remote", "2030-01-02T00:00:00.000Z")];
+  let local = [host("local", "Local", "2030-01-01T00:00:00.000Z")];
+  const base = h.invoke.getMockImplementation()!;
+  h.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
+    if (cmd === "state_export_raw") {
+      const read = { files: payloadFiles(local), secrets: {}, secret_clocks: {}, revision: String(local.length) };
+      if (local.length === 1) local = [...local, host("added", "Added", "2030-01-03T00:00:00.000Z")];
+      return read;
+    }
+    if (cmd === "state_import" && args?.expectedRevision !== String(local.length)) return false;
+    return base(cmd, args);
+  });
+
+  await api.sync.importStates(KEY, [blob("good")]);
+
+  expect(importedHosts().map((c) => c.id).sort()).toEqual(["added", "local", "remote"]);
 });
 
 test("an object held back from sync on this device is not overwritten by a gist blob", async () => {

@@ -103,8 +103,8 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
 
   const explorerDrag = usePointerDrag({
     cursor: "col-resize",
-    begin: (e) => ({ x: e.clientX, width: layout.explorerWidth }),
-    move: (e, start) => setLayout({ explorerWidth: clamp(start.width + e.clientX - start.x, EXPLORER_WIDTH) }),
+    begin: () => layout.explorerWidth,
+    move: (_e, startWidth, dx) => setLayout({ explorerWidth: clamp(startWidth + dx, EXPLORER_WIDTH) }),
   });
   const editorDrag = usePointerDrag({
     cursor: "row-resize",

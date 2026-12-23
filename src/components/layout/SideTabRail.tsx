@@ -51,8 +51,8 @@ export default function SideTabRail() {
 
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
-    begin: (e) => ({ x: e.clientX, width: visibleWidth() }),
-    move: (e, start) => setWidth(Math.min(start.width + (e.clientX - start.x), maxWidthNow())),
+    begin: visibleWidth,
+    move: (_e, start, dx) => setWidth(Math.min(start + dx, maxWidthNow())),
   });
 
   if (!sideTabs) return null;

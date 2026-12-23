@@ -8,13 +8,9 @@ concurrency:
   group: tag-release
   cancel-in-progress: false
 
-# Set at the workflow level so the token isn't capped by the repo's
-# default_workflow_permissions. When that default is "read", per-job
-# permissions can't elevate a reusable-workflow token past it, so the
-# release job's create-release call fails with "Resource not accessible
-# by integration". An explicit top-level block overrides the repo default.
+# Write access is granted per job; a reusable-workflow caller job must list every scope its callee uses.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # ci runs this same check, but it triggers on the SAME push to main and nothing
@@ -26,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # fetch-depth: 0 — the check reads the plugin-*-v* release tags.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 
@@ -46,7 +42,7 @@ jobs:
       created: ${{ steps.tag.outputs.created }}
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 

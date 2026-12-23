@@ -50,15 +50,15 @@ jobs:
       VOLTIUS_SERVER_URL: http://127.0.0.1:8080
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # webdriverio 9.20 fails every request on Node 26 (UND_ERR_INVALID_ARG).
           node-version: 24
@@ -69,13 +69,13 @@ jobs:
         run: echo "channel=$(sed -nE "s/^channel[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           targets: aarch64-apple-ios-sim
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: aarch64-apple-ios-sim-devtools
           workspaces: ". -> target"
@@ -129,7 +129,7 @@ jobs:
 
       - name: Checkout the sync server
         if: inputs.video
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: VoltiusApp/server
           path: sync-server
@@ -204,7 +204,7 @@ jobs:
 
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-ios-e2e
           path: e2e-out/
@@ -212,7 +212,7 @@ jobs:
 
       - name: Upload the App Review recording
         if: always() && inputs.video
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-app-review-video
           path: e2e-out/app-review.mov
@@ -221,7 +221,7 @@ jobs:
 
       - name: Upload the store screenshots
         if: always() && inputs.store
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-ios-store-screenshots
           path: e2e-out/store/

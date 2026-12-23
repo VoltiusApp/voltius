@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Düzenleniyor...",
         "saving": "Kaydediliyor...",
-        "saved": "Kaydedildi"
+        "saved": "Kaydedildi",
+        "error": "Kaydedilemedi"
       }
     },
     "vaultPicker": {

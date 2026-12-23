@@ -209,6 +209,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Local echo",
+      "options": {
+        "auto": "Local echo: automatic",
+        "on": "Local echo: always on",
+        "off": "Local echo: always off"
+      },
+      "hints": {
+        "auto": "Echoes until the server says it echoes",
+        "on": "For a device that claims to echo but doesn't. Passwords you type show too",
+        "off": "For a console port that echoes by itself"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "No environment variables",
       "emptySubtitle": "Variables will be set when connecting to this host",

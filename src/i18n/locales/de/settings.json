@@ -57,7 +57,11 @@
         "ruleEnabled": "Regel aktivieren",
         "color": "Farbe",
         "wordsPlaceholder": "Wort hinzufügen…",
-        "removeWord": "{{word}} entfernen"
+        "removeWord": "{{word}} entfernen",
+        "regex": "Reguläre Ausdrücke verwenden",
+        "patternsPlaceholder": "Regulären Ausdruck hinzufügen, z. B. \\d+",
+        "invalidPattern": "Kein gültiger regulärer Ausdruck, wird nicht verwendet",
+        "slowPattern": "Die Suche dauerte zu lange, wird bis zum Neustart von Voltius nicht verwendet"
       },
       "extraKeys": {
         "title": "Zusatztasten",

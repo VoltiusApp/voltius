@@ -498,7 +498,8 @@
       ],
       "maxRules": 20,
       "maxWords": 50,
-      "maxLength": 64
+      "maxLength": 64,
+      "maxPatternLength": 256
     },
     "lock": "add",
     "implies": "appSettings.toggles.keyword-highlight",

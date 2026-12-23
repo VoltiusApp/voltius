@@ -4,6 +4,7 @@ import { keyCertificate } from "@/services/keyCertificate";
 import { keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import EncodingSelector from "./EncodingSelector";
+import LocalEchoSelector from "./LocalEchoSelector";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
@@ -225,6 +226,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const authTimeoutRange = usePolicyRange(AUTH_TIMEOUT_POLICY_KEY);
   const [globalPersist] = useToggle("persistent-sessions");
   const [telnetOn] = useToggle("telnet");
+  const [localEcho, setLocalEcho] = useState(initial?.telnet_local_echo);
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
@@ -388,7 +390,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
         : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
         // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
-        : { terminal_encoding: hostCommands.terminalEncoding || undefined };
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
@@ -478,7 +480,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, localEcho, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -948,6 +950,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   value={hostCommands.terminalEncoding}
                   onChange={(v) => { markDirty(); hostCommands.setTerminalEncoding(v); }}
                 />
+                <LocalEchoSelector value={localEcho} onChange={(v) => { markDirty(); setLocalEcho(v); }} />
               </>
             )}
             {isDb && !isSqlite && (

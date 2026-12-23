@@ -93,6 +93,7 @@
       "identityPickUnavailable": "Ваша личность для {{host}} недоступна",
       "failedToListIdentityPicks": "Не удалось загрузить выбор личностей ({{status}})",
       "failedToSaveIdentityPick": "Не удалось сохранить выбор личности ({{status}})",
+      "localDataKeptChanging": "Локальные данные постоянно менялись, поэтому завершить объединение не удалось. Повторите попытку.",
       "notConnectedToServer": "Нет подключения к серверу",
       "notAuthenticated": "Не выполнена аутентификация",
       "invalidSessionKey": "Ключ сессии должен быть длиной 32 байта",

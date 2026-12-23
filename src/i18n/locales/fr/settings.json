@@ -57,7 +57,11 @@
         "ruleEnabled": "Activer la règle",
         "color": "Couleur",
         "wordsPlaceholder": "Ajouter un mot…",
-        "removeWord": "Retirer {{word}}"
+        "removeWord": "Retirer {{word}}",
+        "regex": "Utiliser des expressions régulières",
+        "patternsPlaceholder": "Ajouter une expression régulière, p. ex. \\d+",
+        "invalidPattern": "Expression régulière non valide, elle n'est pas utilisée",
+        "slowPattern": "La recherche a pris trop de temps, elle n'est pas utilisée jusqu'au redémarrage de Voltius"
       },
       "extraKeys": {
         "title": "Touches supplémentaires",

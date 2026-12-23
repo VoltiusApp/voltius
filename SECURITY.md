@@ -24,7 +24,9 @@ If you are not sure whether something counts as a security problem, email anyway
 
 ## After you report
 
-Voltius is maintained in spare time, so there is no fixed response time. You'll get a reply once the report has been looked at, and you'll hear back when a fix is ready. Please keep the details to yourself until a fixed version is out. If you'd like to be named in the release notes, say so in your report.
+You'll get an acknowledgement within 7 days. Once the vulnerability is confirmed, the aim is to release a fix within 90 days, sooner for anything severe, and you'll hear back when it is ready.
+
+Disclosure is coordinated: please keep the details private until a fixed version is out, or until 90 days after your report, whichever comes first. Fixed vulnerabilities are listed in the release notes and, when they affect users, published as a GitHub security advisory. If you'd like to be named, say so in your report.
 
 ## Other repositories
 

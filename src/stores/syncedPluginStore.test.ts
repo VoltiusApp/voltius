@@ -26,7 +26,6 @@ vi.mock("@/stores/syncPrefsStore", () => ({
 
 import { useSyncedPluginStore, type SyncedPlugin, type SyncedPluginFields } from "./syncedPluginStore";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
-import { serialMerge } from "@/services/serialMerge";
 
 const store = () => useSyncedPluginStore.getState();
 const fields: SyncedPluginFields = {
@@ -94,20 +93,6 @@ describe("syncedPluginStore", () => {
     expect(syncAfterEdit).toHaveBeenCalledWith("plugin", "p1");
     expect(isAlive(mergeEntities([stale], [remote])[0])).toBe(false);
     expect(isAlive(mergeEntities([fresh], [remote])[0])).toBe(true);
-  });
-
-  test("a put waits for an in-flight merge before writing", async () => {
-    let release = () => {};
-    const merging = serialMerge(() => new Promise<void>((r) => (release = r)));
-
-    const recording = store().recordInstall("p1", fields);
-    for (let i = 0; i < 10; i++) await Promise.resolve();
-    expect(disk.items).toHaveLength(0);
-
-    release();
-    await merging;
-    await recording;
-    expect(disk.items).toHaveLength(1);
   });
 
   test("recordUninstall tombstones a live entry and is a no-op for excluded ids", async () => {

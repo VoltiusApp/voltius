@@ -223,7 +223,7 @@ on macOS and Windows after installation.
 | **Remote desktop (RDP / VNC)** | ✅ Native, desktop and mobile | ❌ | ✅ | ✅ Plugin, in the browser | ❌ |
 | **Audit logs** | ✅ | 🟡 Teams plan | ❌ | ✅ | ❌ |
 | **Custom Themes** | ✅ | ? | ✅ | ✅ | ✅ |
-| **Keyword highlighting** | ✅ Editable rules | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
+| **Keyword highlighting** | ✅ Editable rules, regex | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
 | **Folders &amp; Tags** | ✅ | ✅ | ✅ | ✅ | 🟡 Folders only |
 | **Auto-Updates** | ✅ | 🟡 Manual on desktop | ✅ | ✅ | ✅ |
 | **Modern UI/UX** | ✅ | ✅ | 🟡 | ✅ | 🟡 |

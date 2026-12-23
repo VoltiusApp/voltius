@@ -57,7 +57,11 @@
         "ruleEnabled": "啟用規則",
         "color": "色彩",
         "wordsPlaceholder": "新增字詞……",
-        "removeWord": "移除 {{word}}"
+        "removeWord": "移除 {{word}}",
+        "regex": "使用正規表示式",
+        "patternsPlaceholder": "新增正規表示式，例如 \\d+",
+        "invalidPattern": "不是有效的正規表示式，不會使用",
+        "slowPattern": "比對耗時過長，在重新啟動 Voltius 之前不會使用"
       },
       "extraKeys": {
         "title": "額外按鍵",

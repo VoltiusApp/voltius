@@ -170,7 +170,7 @@ describe("purgeExpiredDeletions", () => {
   beforeEach(() => {
     h.invoke.mockReset();
     h.scheduleSync.mockReset();
-    h.invoke.mockImplementation(async (cmd: string) => (cmd === "state_export_raw" ? h.state : undefined));
+    h.invoke.mockImplementation(async (cmd: string) => (cmd === "state_export_raw" ? h.state : cmd === "state_import" ? true : undefined));
   });
 
   it("writes nothing when nothing expired", async () => {

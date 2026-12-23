@@ -121,7 +121,7 @@ describe("plugin sync.importStates honours sync exclusions", () => {
     };
     invokeMock.mockReset();
     invokeMock.mockImplementation(async (cmd: string) =>
-      cmd === "state_export_raw" ? local : cmd === "backup_decrypt" ? remote : cmd.endsWith("_list") ? [] : null,
+      cmd === "state_export_raw" ? local : cmd === "state_import" ? true : cmd === "backup_decrypt" ? remote : cmd.endsWith("_list") ? [] : null,
     );
     const api = captureApi({ id: "s3-sync-test", name: "S3", version: "1.0.0", permissions: ["sync:write"] });
     try {

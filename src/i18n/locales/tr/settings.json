@@ -57,7 +57,11 @@
         "ruleEnabled": "Kuralı etkinleştir",
         "color": "Renk",
         "wordsPlaceholder": "Kelime ekle…",
-        "removeWord": "{{word}} kelimesini kaldır"
+        "removeWord": "{{word}} kelimesini kaldır",
+        "regex": "Düzenli ifadeler kullan",
+        "patternsPlaceholder": "Düzenli ifade ekle, örn. \\d+",
+        "invalidPattern": "Geçerli bir düzenli ifade değil, kullanılmıyor",
+        "slowPattern": "Eşleştirme çok uzun sürdü, Voltius yeniden başlatılana kadar kullanılmıyor"
       },
       "extraKeys": {
         "title": "Ek tuşlar",

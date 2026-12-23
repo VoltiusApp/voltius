@@ -59,7 +59,7 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
 import { useSearchMatcher } from "@/utils/search";
-import { passMoveCancelled } from "@/services/teamObjectPersistence";
+import { reportSaveFailure } from "@/services/teamObjectPersistence";
 import { describeError } from "@/services/backendErrors";
 import { folderTarget, identityTarget, keyTarget, refuseWhilePreviewing, whenWritable } from "@/services/previewGuard";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
@@ -94,7 +94,7 @@ export default function KeychainPage() {
   const identityFormVersion = useSyncedFormKey(editingIdentity?.updated_at, showIdentityForm, () => identityFormIsDirtyRef.current);
   const [exportingKey, setExportingKey] = useState<SshKey | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const reportSaveError = passMoveCancelled(setError);
+  const reportSaveError = reportSaveFailure(setError);
   const layoutMode = useUIStore((s) => s.keychainLayoutMode);
   const setLayoutMode = useUIStore((s) => s.setKeychainLayoutMode);
   const sortMode = useUIStore((s) => s.keychainSortMode);

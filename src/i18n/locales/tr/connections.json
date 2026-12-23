@@ -209,6 +209,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Yerel yankı",
+      "options": {
+        "auto": "Yerel yankı: otomatik",
+        "on": "Yerel yankı: her zaman açık",
+        "off": "Yerel yankı: her zaman kapalı"
+      },
+      "hints": {
+        "auto": "Sunucu yankıyı üstlenene kadar yankılar",
+        "on": "Yankı yapacağını bildirip yapmayan cihazlar için. Yazdığınız parolalar da görünür",
+        "off": "Kendisi yankı yapan konsol portları için"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Ortam değişkeni yok",
       "emptySubtitle": "Değişkenler bu sunucuya bağlanırken ayarlanır",

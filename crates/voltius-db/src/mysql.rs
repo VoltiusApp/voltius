@@ -19,8 +19,8 @@ const ER_UNSUPPORTED_PS: u16 = 1295;
 
 pub(crate) struct Mysql {
     conn: Conn,
-    // Read-only runs one server-verified statement per round trip.
-    single: Option<Engine>,
+    engine: Engine,
+    read_only: bool,
 }
 
 fn identity_from((cert, key): (&str, &str)) -> ClientIdentity {
@@ -81,8 +81,12 @@ pub(crate) async fn connect(
     let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
         kill_query(my_opts.clone(), id)
     });
-    let single = opts.read_only.then_some(opts.engine);
-    Ok((Mysql { conn, single }, canceller))
+    let mysql = Mysql {
+        conn,
+        engine: opts.engine,
+        read_only: opts.read_only,
+    };
+    Ok((mysql, canceller))
 }
 
 async fn kill_query(opts: Opts, id: u32) -> Result<(), mysql_async::Error> {
@@ -128,10 +132,15 @@ async fn drain<P: Protocol>(
 #[async_trait::async_trait]
 impl Driver for Mysql {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
-        let Some(engine) = self.single else {
-            return self.query(sql, out).await;
-        };
-        for range in split_statements(engine, sql) {
+        if self.read_only {
+            return self.run_read_only(sql, out).await;
+        }
+        self.query(sql, out).await
+    }
+
+    // One server-verified statement per round trip.
+    async fn run_read_only(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+        for range in split_statements(self.engine, sql) {
             self.prove_single(&sql[range.clone()]).await?;
             self.query(&sql[range], out).await?;
         }

@@ -142,6 +142,7 @@ describe("applyRestore / restoreWholeVault", () => {
       if (cmd === "state_export_raw") return structuredClone(local);
       if (cmd === "state_import") {
         local = { files: args!.files, secrets: args!.secrets, secret_clocks: args!.secretClocks } as BlobPayload;
+        return true;
       }
       return null;
     });
