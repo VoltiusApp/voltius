@@ -9,6 +9,7 @@ vi.mock("@/stores/sshConfigStore", () => ({ managedAliasOf: () => h.alias }));
 import { sessionPluginMenuItems } from "./sessionMenu";
 import { sessionMenuItems } from "@/utils/sessionMenuItems";
 import { useUIContributionStore } from "@/stores/uiContributionStore";
+import { useShortcutStore } from "@/stores/shortcutStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 
 const session: TerminalSession = { id: "s1", connectionId: "c1", connectionName: "prod", status: "connected", type: "ssh" };
@@ -67,6 +68,22 @@ describe("session.contextMenu contributions", () => {
       { label: "kept", onClick: vi.fn() },
     ] as never);
     expect(sessionPluginMenuItems(session, true).map((i) => i.label)).toEqual(["kept"]);
+  });
+
+  test("resolves a plugin shortcut's current binding as the menu hint", () => {
+    useShortcutStore.setState({
+      pluginShortcuts: [{
+        id: "p1:open-sftp", pluginId: "p1", label: () => "Open SFTP", description: () => "",
+        defaultAlias: { key: "", ctrl: false, shift: false, alt: false }, execute: vi.fn(),
+      }],
+      pluginBindings: { "p1:open-sftp": { key: "f", ctrl: true, shift: true, alt: false } },
+    });
+    const off = useUIContributionStore.getState().registerContribution("p1", "session.contextMenu", () => [
+      { label: "Open SFTP tab", shortcutId: "p1:open-sftp", onClick: vi.fn() },
+    ]);
+    expect(sessionPluginMenuItems(session, true)[0].shortcut).toBe("Ctrl+Shift+F");
+    off();
+    useShortcutStore.setState({ pluginShortcuts: [], pluginBindings: {} });
   });
 
   test("sessionMenuItems places plugin entries before reconnect", () => {

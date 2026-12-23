@@ -1573,7 +1573,8 @@
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Bearbeiten",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

@@ -6,13 +6,14 @@ import {
   formatShortcut,
   getAliases,
   getDefaultShortcut,
-  type Shortcut,
+  pluginShortcutAlias,
+  UNBOUND_ALIAS,
+  type ShortcutAlias,
 } from "@/stores/shortcutStore";
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { DirtyDot, ResetButton, SETTINGS_SURFACE } from "./shared";
 import { searchMatcher } from "@/utils/search";
 import { chordKey, primaryModifier, secondaryModifier } from "@/utils/primaryModifier";
-import type { Translate } from "@/i18n/translate";
 import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
@@ -26,50 +27,83 @@ const GROUPS: Group[] = [
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
 ];
 
-function displayLabel(sc: Shortcut, t: Translate): string {
-  return t(sc.labelKey);
-}
-function displayDescription(sc: Shortcut, t: Translate): string {
-  return t(sc.descriptionKey);
+interface Row {
+  id: string;
+  label: string;
+  description: string;
+  alias: ShortcutAlias;
+  defaultAlias: ShortcutAlias;
+  aliases: ShortcutAlias[];
 }
 
-function matchesSearch(sc: Shortcut, q: string, t: Translate): boolean {
+function matchesAlias(a: ShortcutAlias, key: string, ctrl: boolean, shift: boolean, alt: boolean): boolean {
+  return a.key !== "" && a.key === key && a.ctrl === ctrl && a.shift === shift && (a.alt ?? false) === alt;
+}
+
+function matchesSearch(row: Row, q: string): boolean {
   return searchMatcher(q)(
-    displayLabel(sc, t),
-    displayDescription(sc, t),
-    formatShortcut(sc),
-    ...(getAliases(sc.id)?.map(formatShortcut) ?? []),
+    row.label,
+    row.description,
+    formatShortcut(row.alias),
+    ...row.aliases.map(formatShortcut),
   );
 }
 
 export default function ShortcutsSection() {
   const view = useWindowView();
-  const { t } = useTranslation();
-  const { shortcuts, setKey, reset, resetAll } = useShortcutStore();
+  const { t, i18n } = useTranslation();
+  const { shortcuts, pluginShortcuts, pluginBindings, setKey, reset, resetAll } = useShortcutStore();
   const [query, setQuery] = useState("");
   const [recording, setRecording] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(searchRef);
 
+  const rows = useMemo<Row[]>(() => {
+    const core: Row[] = shortcuts.map((sc) => {
+      const def = getDefaultShortcut(sc.id);
+      return {
+        id: sc.id,
+        label: t(sc.labelKey),
+        description: t(sc.descriptionKey),
+        alias: sc,
+        defaultAlias: def
+          ? { key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt }
+          : sc,
+        aliases: getAliases(sc.id) ?? [],
+      };
+    });
+    const plugins: Row[] = pluginShortcuts.map((def) => ({
+      id: def.id,
+      label: def.label(),
+      description: def.description(),
+      alias: pluginShortcutAlias(def, pluginBindings),
+      defaultAlias: def.defaultAlias ?? UNBOUND_ALIAS,
+      aliases: [],
+    }));
+    return [...core, ...plugins];
+  }, [shortcuts, pluginShortcuts, pluginBindings, t, i18n.language]);
+
   const grouped = useMemo(() => {
-    const byId = new Map(shortcuts.map((sc) => [sc.id, sc]));
+    const byId = new Map(rows.map((row) => [row.id, row]));
     const known = new Set(GROUPS.flatMap((g) => g.ids));
     const extras = shortcuts.filter((sc) => !known.has(sc.id)).map((sc) => sc.id);
-    const groups: Group[] = extras.length
-      ? [...GROUPS, { id: "other", ids: extras }]
-      : GROUPS;
+    const groups: Group[] = [
+      ...GROUPS,
+      ...(extras.length ? [{ id: "other", ids: extras }] : []),
+      ...(pluginShortcuts.length ? [{ id: "plugins", ids: pluginShortcuts.map((p) => p.id) }] : []),
+    ];
 
     return groups
       .map((g) => ({
         ...g,
         items: g.ids
           .map((id) => byId.get(id))
-          .filter((sc): sc is Shortcut => !!sc)
-          .filter((sc) => matchesSearch(sc, query, t)),
+          .filter((row): row is Row => !!row)
+          .filter((row) => matchesSearch(row, query)),
       }))
       .filter((g) => g.items.length > 0);
-  }, [shortcuts, query, t]);
+  }, [rows, shortcuts, pluginShortcuts, query]);
 
   const totalMatches = grouped.reduce((n, g) => n + g.items.length, 0);
 
@@ -95,14 +129,10 @@ export default function ShortcutsSection() {
       const alt = e.altKey;
       const key = chordKey(e);
 
-      const existing = shortcuts.find((sc) => {
-        if (sc.id === recording) return false;
-        if (sc.key === key && sc.ctrl === ctrl && sc.shift === shift && (sc.alt ?? false) === alt) return true;
-        return (
-          getAliases(sc.id)?.some(
-            (a) => a.key === key && a.ctrl === ctrl && a.shift === shift && (a.alt ?? false) === alt,
-          ) ?? false
-        );
+      const existing = rows.find((row) => {
+        if (row.id === recording) return false;
+        return matchesAlias(row.alias, key, ctrl, shift, alt)
+          || row.aliases.some((a) => matchesAlias(a, key, ctrl, shift, alt));
       });
       if (existing) {
         setConflict(existing.id);
@@ -117,16 +147,16 @@ export default function ShortcutsSection() {
 
     view.addEventListener("keydown", handle, true);
     return () => view.removeEventListener("keydown", handle, true);
-  }, [recording, shortcuts, setKey, view]);
+  }, [recording, rows, setKey, view]);
 
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
 
-  const isShortcutModified = (sc: Shortcut): boolean => {
-    const def = getDefaultShortcut(sc.id);
-    if (!def) return false;
-    return sc.key !== def.defaultKey || sc.ctrl !== def.ctrl || sc.shift !== def.shift || (sc.alt ?? false) !== def.alt;
+  const isShortcutModified = (row: Row): boolean => {
+    const def = row.defaultAlias;
+    return row.alias.key !== def.key || row.alias.ctrl !== def.ctrl
+      || row.alias.shift !== def.shift || (row.alias.alt ?? false) !== (def.alt ?? false);
   };
 
   return (
@@ -211,14 +241,14 @@ export default function ShortcutsSection() {
               <div
                 className={`overflow-hidden ${SETTINGS_SURFACE}`}
               >
-                {group.items.map((sc, idx) => {
-                  const isRecording = recording === sc.id;
-                  const isConflict = conflict === sc.id;
-                  const modified = isShortcutModified(sc);
-                  const aliases = getAliases(sc.id) ?? [];
+                {group.items.map((row, idx) => {
+                  const isRecording = recording === row.id;
+                  const isConflict = conflict === row.id;
+                  const modified = isShortcutModified(row);
+                  const aliases = row.aliases;
                   return (
                     <div
-                      key={sc.id}
+                      key={row.id}
                       className="flex items-center gap-3 px-4 py-3 group transition-colors"
                       style={{
                         borderTop: idx === 0 ? undefined : "1px solid var(--t-bg-base)",
@@ -233,20 +263,20 @@ export default function ShortcutsSection() {
                     >
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-(--t-text-bright) truncate">
-                          {displayLabel(sc, t)}
+                          {row.label}
                         </p>
                         <p className="text-xs mt-0.5 text-(--t-text-muted) truncate">
-                          {displayDescription(sc, t)}
+                          {row.description}
                         </p>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {modified && <ResetButton onReset={() => reset(sc.id)} />}
+                        {modified && <ResetButton onReset={() => reset(row.id)} />}
                         {modified && <DirtyDot />}
 
                         <button
                           onClick={() => {
-                            setRecording(isRecording ? null : sc.id);
+                            setRecording(isRecording ? null : row.id);
                             setConflict(null);
                           }}
                           className={`rounded-md text-2xs font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
@@ -283,7 +313,7 @@ export default function ShortcutsSection() {
                           }}
                           title={isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
                         >
-                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(sc) || t("settings.shortcuts.unbound")}
+                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(row.alias) || t("settings.shortcuts.unbound")}
                         </button>
 
                         {aliases.map((alias) => (

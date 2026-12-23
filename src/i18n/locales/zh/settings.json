@@ -1561,7 +1561,8 @@
         "tabs": "标签页",
         "navigation": "导航",
         "editing": "编辑",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "插件"
       },
       "items": {
         "omni":           { "label": "全局搜索",      "desc": "从一个地方访问所有内容" },

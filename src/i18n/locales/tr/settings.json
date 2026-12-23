@@ -1406,7 +1406,8 @@
         "tabs": "Sekmeler",
         "navigation": "Gezinme",
         "editing": "Düzenleme",
-        "other": "Diğer"
+        "other": "Diğer",
+        "plugins": "Eklentiler"
       },
       "items": {
         "omni": {

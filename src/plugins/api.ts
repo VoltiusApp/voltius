@@ -388,6 +388,19 @@ export interface OmniCommand {
   execute: () => void | Promise<void>;
 }
 
+/** A keyboard shortcut contributed by a plugin. It appears in Settings → Shortcuts
+ *  under the plugin's own group, where the user binds or rebinds it. */
+export interface PluginShortcut {
+  /** Unique within the plugin; the host namespaces it as `<pluginId>:<id>`. */
+  id: string;
+  label: PluginLabel;
+  description?: PluginLabel;
+  /** Optional initial binding, format "ctrl+k", "ctrl+shift+f" ("ctrl" is the
+   *  primary modifier: Cmd on macOS, Ctrl elsewhere). Omit to start unbound. */
+  defaultKey?: string;
+  execute: () => void | Promise<void>;
+}
+
 /** A label that may be a function, re-resolved by the host on locale change.
  *  A plain string is frozen at registration time. */
 export type PluginLabel = string | (() => string);
@@ -649,6 +662,9 @@ export interface ContributedAction {
   danger?: boolean;
   /** Keyboard shortcut hint displayed on the right in context menus */
   shortcut?: string;
+  /** ID of a shortcut registered by this plugin through api.shortcuts.register;
+   *  the host resolves the current (rebindable) binding as the menu hint. */
+  shortcutId?: string;
   /** If provided, item is only shown when this returns true. Errors are treated as false. */
   when?: (context: unknown) => boolean;
   /** Greys the item out and shows this as its tooltip. */
@@ -1260,6 +1276,12 @@ export interface PluginAPI {
   omni: {
     register(command: OmniCommand): () => void;
     unregister(id: string): void;
+  };
+
+  // Plugin keyboard shortcuts — listed in Settings → Shortcuts (requires "ui-contributions")
+  shortcuts: {
+    /** Registers a shortcut and returns a cleanup function. */
+    register(shortcut: PluginShortcut): () => void;
   };
 
   // UI — extension points

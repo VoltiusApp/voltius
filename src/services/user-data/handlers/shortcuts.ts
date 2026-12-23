@@ -16,7 +16,13 @@ export const shortcutsHandler: UserDataHandler = {
   icon: "lucide:keyboard",
 
   export(): ShortcutOverride[] {
-    return useShortcutStore.getState().shortcuts.map(({ id, key, ctrl, shift, alt }) => ({ id, key, ctrl, shift, alt: alt ?? false }));
+    const { shortcuts, pluginBindings } = useShortcutStore.getState();
+    return [
+      ...shortcuts.map(({ id, key, ctrl, shift, alt }) => ({ id, key, ctrl, shift, alt: alt ?? false })),
+      ...Object.entries(pluginBindings).map(([id, alias]) => ({
+        id, key: alias.key, ctrl: alias.ctrl, shift: alias.shift, alt: alias.alt ?? false,
+      })),
+    ];
   },
 
   async import(data: unknown): Promise<void> {
@@ -39,11 +45,12 @@ export const shortcutsHandler: UserDataHandler = {
   },
 
   describe(): string {
-    const overrides = useShortcutStore.getState().shortcuts.filter(
+    const { shortcuts, pluginBindings } = useShortcutStore.getState();
+    const overrides = shortcuts.filter(
       (sc) => sc.key !== sc.defaultKey,
-    );
-    return overrides.length > 0
-      ? i18n.t("importExport.userData.describe.shortcutsOverrides", { count: overrides.length })
+    ).length + Object.keys(pluginBindings).length;
+    return overrides > 0
+      ? i18n.t("importExport.userData.describe.shortcutsOverrides", { count: overrides })
       : i18n.t("importExport.userData.describe.shortcutsDefaults");
   },
 };

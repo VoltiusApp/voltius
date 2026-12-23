@@ -44,6 +44,7 @@ import { useHostPingStore } from "@/stores/hostPingStore";
 import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeRemotesInto, importMergedPayload, serialMerge, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
+import { useShortcutStore, matchShortcutAlias, parseShortcutAlias, pluginShortcutAlias } from "@/stores/shortcutStore";
 import type {
   UISlot,
   ContributedAction,
@@ -371,6 +372,7 @@ function clearPluginKeybindings(pluginId: string): void {
   for (const [commandId, kb] of _pluginKeybindings) {
     if (kb.pluginId === pluginId) _pluginKeybindings.delete(commandId);
   }
+  useShortcutStore.getState().clearPluginShortcuts(pluginId);
 }
 
 let _keybindHandlerInstalled = false;
@@ -438,6 +440,14 @@ function runPluginKeybinding(e: KeyboardEvent, scope?: WindowScope) {
       runInWindow(scope, kb.execute);
       return;
     }
+  }
+  const { pluginShortcuts, pluginBindings } = useShortcutStore.getState();
+  for (const shortcut of pluginShortcuts) {
+    if (!matchShortcutAlias(pluginShortcutAlias(shortcut, pluginBindings), e)) continue;
+    e.preventDefault();
+    e.stopPropagation();
+    runInWindow(scope, () => { void shortcut.execute(); });
+    return;
   }
 }
 
@@ -1415,6 +1425,29 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
     },
 
+    shortcuts: {
+      register(shortcut) {
+        requirePerm(manifest, "ui-contributions");
+        if (!whileActive("shortcuts.register")) return () => {};
+        if (!shortcut.id) throw new Error(`Plugin "${id}" registered a shortcut without an id`);
+        const fullId = shortcut.id.startsWith(`${id}:`) ? shortcut.id : `${id}:${shortcut.id}`;
+        const resolve = (value: string | (() => string)) => typeof value === "function" ? value : () => value;
+        const off = useShortcutStore.getState().registerPluginShortcut({
+          id: fullId,
+          pluginId: id,
+          label: resolve(shortcut.label),
+          description: shortcut.description ? resolve(shortcut.description) : () => "",
+          defaultAlias: parseShortcutAlias(shortcut.defaultKey),
+          execute: () => {
+            if (whileActive("shortcuts.execute")) void shortcut.execute();
+          },
+        });
+        ensureKeybindHandler();
+        trackContribution(id, fullId);
+        return off;
+      },
+    },
+
     ui: {
       registerSettingsPage(page) {
         requirePerm(manifest, "settings-page");
@@ -1475,7 +1508,14 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       registerContribution(slot: UISlot, fn: (ctx: any) => ContributedAction[]) {
         requirePerm(manifest, "ui-contributions");
-        return useUIContributionStore.getState().registerContribution(id, slot, fn);
+        const namespaced = (ctx: unknown) => {
+          const actions = fn(ctx);
+          if (!Array.isArray(actions)) return actions;
+          return actions.map((action) => action?.shortcutId && !action.shortcutId.startsWith(`${id}:`)
+            ? { ...action, shortcutId: `${id}:${action.shortcutId}` }
+            : action);
+        };
+        return useUIContributionStore.getState().registerContribution(id, slot, namespaced);
       },
       registerStatusBarItem(slot: UIStatusBarSlot, fn: UIStatusBarContributionFactory) {
         requirePerm(manifest, "ui-contributions");

@@ -1587,7 +1587,8 @@
         "tabs": "Onglets",
         "navigation": "Navigation",
         "editing": "Édition",
-        "other": "Autre"
+        "other": "Autre",
+        "plugins": "Extensions"
       },
       "items": {
         "omni": {

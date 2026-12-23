@@ -1806,7 +1806,8 @@
         "tabs": "分頁",
         "navigation": "導覽",
         "editing": "編輯",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "外掛程式"
       },
       "items": {
         "omni": {
