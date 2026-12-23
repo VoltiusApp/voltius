@@ -25,6 +25,7 @@ import { MAX_PASTE_CELLS, holdsWholeResult, planPaste } from "@/lib/database/pas
 import { cellText } from "@/lib/database/values";
 import { readClipboard, writeClipboard } from "@/utils/clipboard";
 import { formatNumber } from "@/utils/localeFormat";
+import { toLayoutPx } from "@/utils/layoutPx";
 import { primaryModifierLabel } from "@/utils/primaryModifier";
 import { SchemaExplorer } from "./SchemaExplorer";
 import { DatabaseStatusStrip } from "./DatabaseStatusStrip";
@@ -104,7 +105,7 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
   const explorerDrag = usePointerDrag({
     cursor: "col-resize",
     begin: (e) => ({ x: e.clientX, width: layout.explorerWidth }),
-    move: (e, start) => setLayout({ explorerWidth: clamp(start.width + e.clientX - start.x, EXPLORER_WIDTH) }),
+    move: (e, start) => setLayout({ explorerWidth: clamp(start.width + toLayoutPx(e.clientX - start.x), EXPLORER_WIDTH) }),
   });
   const editorDrag = usePointerDrag({
     cursor: "row-resize",

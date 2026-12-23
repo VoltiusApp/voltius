@@ -3,6 +3,7 @@ import { useStatusBarMounted } from "@/stores/statusBarStore";
 import { panelTransition } from "@/components/shared/panelMotion";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { toLayoutPx } from "@/utils/layoutPx";
 
 const KEYBOARD_STEP = 16;
 const MAX_VIEWPORT_SHARE = 0.5;
@@ -96,8 +97,8 @@ function useSidePanelDrag(
   const grow = side === "right" ? -1 : 1;
 
   const measure = () => {
-    const column = columnRef.current?.getBoundingClientRect().width ?? 0;
-    const card = cardRef.current?.getBoundingClientRect().width ?? 0;
+    const column = toLayoutPx(columnRef.current?.getBoundingClientRect().width ?? 0);
+    const card = toLayoutPx(cardRef.current?.getBoundingClientRect().width ?? 0);
     return { card, maxCard: window.innerWidth * MAX_VIEWPORT_SHARE - (column - card) };
   };
 
@@ -109,7 +110,7 @@ function useSidePanelDrag(
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
     begin: (e) => ({ x: e.clientX, ...measure() }),
-    move: (e, start) => apply(start.card + grow * (e.clientX - start.x), start.maxCard),
+    move: (e, start) => apply(start.card + grow * toLayoutPx(e.clientX - start.x), start.maxCard),
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
