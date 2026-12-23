@@ -61,6 +61,18 @@ describe("plugin shortcuts", () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  test("holding the chord runs the action once", () => {
+    const execute = vi.fn();
+    loadPlugin(manifest("sftp", ["ui-contributions"]), (api) => {
+      api.shortcuts.register({ id: "open", label: "Open", defaultKey: "ctrl+shift+f", execute });
+    }, true, false);
+    pressCtrlShiftF();
+    const held = new KeyboardEvent("keydown", { key: "F", ctrlKey: true, shiftKey: true, repeat: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(held);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(held.defaultPrevented).toBe(true);
+  });
+
   test("unloadPlugin removes a shortcut even when the plugin did not wire cleanup", () => {
     const execute = vi.fn();
     loadPlugin(manifest("leaky", ["ui-contributions"]), (api) => {

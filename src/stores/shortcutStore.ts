@@ -80,6 +80,7 @@ export interface PluginShortcut {
   pluginId: string;
   label: () => string;
   description: () => string;
+  pluginName: string;
   /** Used until the user binds a chord in Settings → Shortcuts. */
   defaultAlias: ShortcutAlias;
   execute: () => void;
@@ -87,23 +88,64 @@ export interface PluginShortcut {
 
 export const UNBOUND_ALIAS: ShortcutAlias = { key: "", ctrl: false, shift: false, alt: false };
 
-/** Parse a PluginShortcut.defaultKey string ("ctrl+shift+f") into an alias. */
+export function sameChord(a: ShortcutAlias, b: ShortcutAlias): boolean {
+  return normalizeShortcutKey(a.key) === normalizeShortcutKey(b.key)
+    && a.ctrl === b.ctrl && a.shift === b.shift && (a.alt ?? false) === (b.alt ?? false);
+}
+
+/** Plugin shortcuts fire even while typing, so a chord that types text or edits it is refused. */
+export function isPluginChordAllowed(alias: ShortcutAlias): boolean {
+  return alias.ctrl || alias.alt || /^F\d{1,2}$/.test(alias.key);
+}
+
+const MODIFIER_TOKENS = new Set(["ctrl", "shift", "alt"]);
+const NAMED_KEYS = new Map<string, string>([
+  ["space", " "],
+  ...["Enter", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
+    .map((key) => [key.toLowerCase(), key] as const),
+]);
+
+function parseKeyToken(token: string): string {
+  if (token.length === 1) return token;
+  if (/^f([1-9]|1\d|2[0-4])$/.test(token)) return token.toUpperCase();
+  return NAMED_KEYS.get(token) ?? "";
+}
+
+/** Parse a PluginShortcut.defaultKey string ("ctrl+shift+f") into an alias; unbound when it is unusable. */
 export function parseShortcutAlias(raw: string | undefined): ShortcutAlias {
   if (!raw) return { ...UNBOUND_ALIAS };
   const parts = raw.split("+").map((p) => p.trim().toLowerCase());
-  const rawKey = parts.pop() ?? "";
-  const key = rawKey === "space" ? " " : rawKey;
-  return {
-    key: normalizeShortcutKey(key),
+  const alias: ShortcutAlias = {
+    key: parseKeyToken(parts.pop() ?? ""),
     ctrl: parts.includes("ctrl"),
     shift: parts.includes("shift"),
     alt: parts.includes("alt"),
   };
+  if (!alias.key || parts.some((p) => !MODIFIER_TOKENS.has(p)) || !isPluginChordAllowed(alias)) {
+    console.warn(`[shortcuts] Ignoring unsupported default shortcut "${raw}"`);
+    return { ...UNBOUND_ALIAS };
+  }
+  return alias;
+}
+
+type ShortcutBindings = Pick<ShortcutStore, "shortcuts" | "pluginShortcuts" | "pluginBindings">;
+
+/** The plugin's default chord, or unbound while something else holds it. */
+export function pluginDefaultAlias(state: ShortcutBindings, def: PluginShortcut): ShortcutAlias {
+  const holds = (alias: ShortcutAlias) => sameChord(alias, def.defaultAlias);
+  const index = state.pluginShortcuts.findIndex((p) => p.id === def.id);
+  const taken = state.shortcuts.some((sc) => holds(sc) || ALIASES[sc.id]?.some(holds))
+    || state.pluginShortcuts.some((p, i) => {
+      if (p.id === def.id) return false;
+      const binding = state.pluginBindings[p.id];
+      return binding ? holds(binding) : i < index && holds(p.defaultAlias);
+    });
+  return taken ? UNBOUND_ALIAS : def.defaultAlias;
 }
 
 /** The chord currently in effect for a plugin shortcut (user binding wins over the default). */
-export function pluginShortcutAlias(def: PluginShortcut, bindings: Record<string, ShortcutAlias>): ShortcutAlias {
-  return bindings[def.id] ?? def.defaultAlias;
+export function pluginShortcutAlias(state: ShortcutBindings, def: PluginShortcut): ShortcutAlias {
+  return state.pluginBindings[def.id] ?? pluginDefaultAlias(state, def);
 }
 
 function toShortcut(s: Omit<Shortcut, "key">): Shortcut {
@@ -115,8 +157,8 @@ interface ShortcutStore {
   shortcutsUpdatedAt: string;
   /** Runtime-only plugin shortcut definitions (plugins register them on load). */
   pluginShortcuts: PluginShortcut[];
-  /** Persisted user bindings for plugin shortcuts, keyed by prefixed id. */
-  pluginBindings: Record<string, ShortcutAlias>;
+  /** Persisted user bindings for plugin shortcuts, keyed by prefixed id; null records a reset so it syncs. */
+  pluginBindings: Record<string, ShortcutAlias | null>;
   registerPluginShortcut: (shortcut: PluginShortcut) => () => void;
   clearPluginShortcuts: (pluginId: string) => void;
   setKey: (id: string, key: string, ctrl: boolean, shift: boolean, alt: boolean) => void;
@@ -152,7 +194,7 @@ export const useShortcutStore = create<ShortcutStore>()(
       setKey: (id, key, ctrl, shift, alt) => {
         const alias: ShortcutAlias = { key: normalizeShortcutKey(key), ctrl, shift, alt };
         const isCore = get().shortcuts.some((sc) => sc.id === id);
-        if (!isCore && !id.includes(":")) return;
+        if (!isCore && (!id.includes(":") || (key && !isPluginChordAllowed(alias)))) return;
         set((s) => isCore
           ? { shortcutsUpdatedAt: settingsStamp(), shortcuts: s.shortcuts.map((sc) => sc.id === id ? { ...sc, ...alias } : sc) }
           : { shortcutsUpdatedAt: settingsStamp(), pluginBindings: { ...s.pluginBindings, [id]: alias } });
@@ -171,15 +213,17 @@ export const useShortcutStore = create<ShortcutStore>()(
               }),
             };
           }
-          const pluginBindings = { ...s.pluginBindings };
-          delete pluginBindings[id];
-          return { shortcutsUpdatedAt: settingsStamp(), pluginBindings };
+          return { shortcutsUpdatedAt: settingsStamp(), pluginBindings: { ...s.pluginBindings, [id]: null } };
         });
         pushSettingsChange();
       },
 
       resetAll: () => {
-        set({ shortcuts: DEFAULTS.map(toShortcut), shortcutsUpdatedAt: settingsStamp(), pluginBindings: {} });
+        set((s) => ({
+          shortcuts: DEFAULTS.map(toShortcut),
+          shortcutsUpdatedAt: settingsStamp(),
+          pluginBindings: Object.fromEntries(Object.keys(s.pluginBindings).map((id) => [id, null])),
+        }));
         pushSettingsChange();
       },
     }),
@@ -227,7 +271,7 @@ export function normalizeShortcutKey(k: string): string {
 type StoredShortcut = Record<string, unknown>;
 
 const holdsDefault = (sc: StoredShortcut, def: Omit<Shortcut, "key">) =>
-  normalizeShortcutKey(String(sc.key)) === normalizeShortcutKey(def.defaultKey) && sc.ctrl === def.ctrl && sc.shift === def.shift && (sc.alt ?? false) === def.alt;
+  sameChord({ ...(sc as unknown as ShortcutAlias), key: String(sc.key) }, { ...def, key: def.defaultKey });
 
 /** Notes used to own New window's chord: move it when it still does, and never take a chord the user gave to anything else. */
 function giveNewWindowItsChord(shortcuts: StoredShortcut[]) {
@@ -252,7 +296,7 @@ export function matchShortcutAlias(alias: ShortcutAlias, e: KeyboardEvent): bool
 export function matchShortcut(id: string, e: KeyboardEvent): boolean {
   const state = useShortcutStore.getState();
   const plugin = state.pluginShortcuts.find((p) => p.id === id);
-  if (plugin) return matchShortcutAlias(pluginShortcutAlias(plugin, state.pluginBindings), e);
+  if (plugin) return matchShortcutAlias(pluginShortcutAlias(state, plugin), e);
   const sc = state.shortcuts.find((s) => s.id === id);
   if (!sc || secondaryModifier(e)) return false;
   return matchShortcutAlias(sc, e) || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false);
@@ -279,7 +323,7 @@ export function runDesktopShortcut(id: string, e: KeyboardEvent, run: () => void
 
 function aliasOf(state: ShortcutStore, id: string): ShortcutAlias | undefined {
   const plugin = state.pluginShortcuts.find((p) => p.id === id);
-  if (plugin) return pluginShortcutAlias(plugin, state.pluginBindings);
+  if (plugin) return pluginShortcutAlias(state, plugin);
   return state.shortcuts.find((s) => s.id === id);
 }
 

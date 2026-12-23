@@ -427,6 +427,15 @@ function formatPluginKeybinding(kb: Omit<PluginKeybinding, "execute" | "pluginId
 }
 
 function runPluginKeybinding(e: KeyboardEvent, scope?: WindowScope) {
+  // Before omni keybindings: these are the chords Settings → Shortcuts shows as bound.
+  const shortcutState = useShortcutStore.getState();
+  const shortcut = shortcutState.pluginShortcuts.find((s) => matchShortcutAlias(pluginShortcutAlias(shortcutState, s), e));
+  if (shortcut) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) runInWindow(scope, () => { void shortcut.execute(); });
+    return;
+  }
   const primary = primaryOnly(e);
   for (const kb of _pluginKeybindings.values()) {
     const modsMatch = kb.ctrl ? primary : kb.meta ? e.metaKey : !e.ctrlKey && !e.metaKey;
@@ -440,14 +449,6 @@ function runPluginKeybinding(e: KeyboardEvent, scope?: WindowScope) {
       runInWindow(scope, kb.execute);
       return;
     }
-  }
-  const { pluginShortcuts, pluginBindings } = useShortcutStore.getState();
-  for (const shortcut of pluginShortcuts) {
-    if (!matchShortcutAlias(pluginShortcutAlias(shortcut, pluginBindings), e)) continue;
-    e.preventDefault();
-    e.stopPropagation();
-    runInWindow(scope, () => { void shortcut.execute(); });
-    return;
   }
 }
 
@@ -989,6 +990,8 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
   const historyApi = createHistoryAPI(historyPorts);
   const databasesApi = createDatabasesAPI(databasePorts);
 
+  const ownId = (raw: string) => raw.startsWith(`${id}:`) ? raw : `${id}:${raw}`;
+
   const api: PluginAPI = {
     pluginId: id,
     isActive: () => _registry.get(id)?.active ?? true,
@@ -1430,11 +1433,12 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "ui-contributions");
         if (!whileActive("shortcuts.register")) return () => {};
         if (!shortcut.id) throw new Error(`Plugin "${id}" registered a shortcut without an id`);
-        const fullId = shortcut.id.startsWith(`${id}:`) ? shortcut.id : `${id}:${shortcut.id}`;
+        const fullId = ownId(shortcut.id);
         const resolve = (value: string | (() => string)) => typeof value === "function" ? value : () => value;
         const off = useShortcutStore.getState().registerPluginShortcut({
           id: fullId,
           pluginId: id,
+          pluginName: manifest.name,
           label: resolve(shortcut.label),
           description: shortcut.description ? resolve(shortcut.description) : () => "",
           defaultAlias: parseShortcutAlias(shortcut.defaultKey),
@@ -1452,21 +1456,21 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       registerSettingsPage(page) {
         requirePerm(manifest, "settings-page");
         // Ensure page ID is prefixed with plugin ID so unregisterAll and store filters work correctly
-        const prefixed = { ...page, id: page.id.startsWith(`${id}:`) ? page.id : `${id}:${page.id}` };
+        const prefixed = { ...page, id: ownId(page.id) };
         store().registerSettingsPage(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterSettingsPage(prefixed.id);
       },
       registerRightPanelSection(section) {
         requirePerm(manifest, "right-panel");
-        const prefixed = { ...section, id: section.id.startsWith(`${id}:`) ? section.id : `${id}:${section.id}` };
+        const prefixed = { ...section, id: ownId(section.id) };
         store().registerRightPanelSection(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterRightPanelSection(prefixed.id);
       },
       registerGlobalPanel(panel) {
         requirePerm(manifest, "global-panel");
-        const prefixed = { ...panel, id: panel.id.startsWith(`${id}:`) ? panel.id : `${id}:${panel.id}` };
+        const prefixed = { ...panel, id: ownId(panel.id) };
         store().registerGlobalPanel(prefixed);
         trackContribution(id, prefixed.id);
 
@@ -1492,7 +1496,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       registerMobileScreen(screen) {
         requirePerm(manifest, "right-panel");
-        const prefixed = { ...screen, id: screen.id.startsWith(`${id}:`) ? screen.id : `${id}:${screen.id}` };
+        const prefixed = { ...screen, id: ownId(screen.id) };
         store().registerMobileScreen(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterMobileScreen(prefixed.id);
@@ -1511,9 +1515,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         const namespaced = (ctx: unknown) => {
           const actions = fn(ctx);
           if (!Array.isArray(actions)) return actions;
-          return actions.map((action) => action?.shortcutId && !action.shortcutId.startsWith(`${id}:`)
-            ? { ...action, shortcutId: `${id}:${action.shortcutId}` }
-            : action);
+          return actions.map((action) => action?.shortcutId ? { ...action, shortcutId: ownId(action.shortcutId) } : action);
         };
         return useUIContributionStore.getState().registerContribution(id, slot, namespaced);
       },

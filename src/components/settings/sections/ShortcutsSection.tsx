@@ -6,9 +6,11 @@ import {
   formatShortcut,
   getAliases,
   getDefaultShortcut,
+  isPluginChordAllowed,
   normalizeShortcutKey,
+  pluginDefaultAlias,
   pluginShortcutAlias,
-  UNBOUND_ALIAS,
+  sameChord,
   type ShortcutAlias,
 } from "@/stores/shortcutStore";
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
@@ -19,7 +21,7 @@ import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 
-type Group = { id: string; ids: string[] };
+type Group = { id: string; ids: string[]; pluginName?: string };
 
 const GROUPS: Group[] = [
   { id: "global",     ids: ["omni", "shortcuts", "themes", "new-window"] },
@@ -35,11 +37,6 @@ interface Row {
   alias: ShortcutAlias;
   defaultAlias: ShortcutAlias;
   aliases: ShortcutAlias[];
-}
-
-function matchesAlias(a: ShortcutAlias, key: string, ctrl: boolean, shift: boolean, alt: boolean): boolean {
-  return a.key !== "" && normalizeShortcutKey(a.key) === normalizeShortcutKey(key)
-    && a.ctrl === ctrl && a.shift === shift && (a.alt ?? false) === alt;
 }
 
 function matchesSearch(row: Row, q: string): boolean {
@@ -76,12 +73,13 @@ export default function ShortcutsSection() {
         aliases: getAliases(sc.id) ?? [],
       };
     });
+    const bindings = { shortcuts, pluginShortcuts, pluginBindings };
     const plugins: Row[] = pluginShortcuts.map((def) => ({
       id: def.id,
       label: def.label(),
       description: def.description(),
-      alias: pluginShortcutAlias(def, pluginBindings),
-      defaultAlias: def.defaultAlias ?? UNBOUND_ALIAS,
+      alias: pluginShortcutAlias(bindings, def),
+      defaultAlias: pluginDefaultAlias(bindings, def),
       aliases: [],
     }));
     return [...core, ...plugins];
@@ -94,7 +92,11 @@ export default function ShortcutsSection() {
     const groups: Group[] = [
       ...GROUPS,
       ...(extras.length ? [{ id: "other", ids: extras }] : []),
-      ...(pluginShortcuts.length ? [{ id: "plugins", ids: pluginShortcuts.map((p) => p.id) }] : []),
+      ...[...new Map(pluginShortcuts.map((p) => [p.pluginId, p.pluginName]))].map(([pluginId, pluginName]) => ({
+        id: `plugin:${pluginId}`,
+        ids: pluginShortcuts.filter((p) => p.pluginId === pluginId).map((p) => p.id),
+        pluginName,
+      })),
     ];
 
     return groups
@@ -128,30 +130,34 @@ export default function ShortcutsSection() {
       e.stopPropagation();
       setConflict(null);
       setConflictNote(null);
-      if (secondaryModifier(e)) {
+      // Keep recording and flag the row being edited; a conflicting row may be scrolled out of view.
+      const refuse = (note: string) => {
         setConflict(recording);
-        setConflictNote(t("settings.shortcuts.unsupportedModifier"));
+        setConflictNote(note);
+      };
+      if (secondaryModifier(e)) {
+        refuse(t("settings.shortcuts.unsupportedModifier"));
         return;
       }
 
-      const ctrl = primaryModifier(e);
-      const shift = e.shiftKey;
-      const alt = e.altKey;
-      const key = normalizeShortcutKey(chordKey(e));
+      const chord: ShortcutAlias = {
+        key: normalizeShortcutKey(chordKey(e)), ctrl: primaryModifier(e), shift: e.shiftKey, alt: e.altKey,
+      };
+      if (pluginShortcuts.some((p) => p.id === recording) && !isPluginChordAllowed(chord)) {
+        refuse(t("settings.shortcuts.modifierRequired"));
+        return;
+      }
 
       const existing = rows.find((row) => {
         if (row.id === recording) return false;
-        return matchesAlias(row.alias, key, ctrl, shift, alt)
-          || row.aliases.some((a) => matchesAlias(a, key, ctrl, shift, alt));
+        return sameChord(row.alias, chord) || row.aliases.some((a) => sameChord(a, chord));
       });
       if (existing) {
-        // Keep recording and flag the row being edited; the conflicting row may be scrolled out of view.
-        setConflict(recording);
-        setConflictNote(`${t("settings.shortcuts.conflict")}: ${existing.label}`);
+        refuse(`${t("settings.shortcuts.conflict")}: ${existing.label}`);
         return;
       }
 
-      setKey(recording, key, ctrl, shift, alt);
+      setKey(recording, chord.key, chord.ctrl, chord.shift, chord.alt);
       setRecording(null);
       setConflict(null);
       setConflictNote(null);
@@ -159,17 +165,11 @@ export default function ShortcutsSection() {
 
     view.addEventListener("keydown", handle, true);
     return () => view.removeEventListener("keydown", handle, true);
-  }, [recording, rows, setKey, view]);
+  }, [recording, rows, pluginShortcuts, setKey, view, t]);
 
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
-
-  const isShortcutModified = (row: Row): boolean => {
-    const def = row.defaultAlias;
-    return normalizeShortcutKey(row.alias.key) !== normalizeShortcutKey(def.key) || row.alias.ctrl !== def.ctrl
-      || row.alias.shift !== def.shift || (row.alias.alt ?? false) !== (def.alt ?? false);
-  };
 
   return (
     <div className="flex flex-col h-full">
@@ -254,7 +254,7 @@ export default function ShortcutsSection() {
           grouped.map((group) => (
             <div key={group.id}>
               <h3 className="text-2xs font-bold uppercase section-label tracking-widest mb-2 px-1 text-(--t-text-secondary)">
-                {t(`settings.shortcuts.group.${group.id}`)}
+                {group.pluginName !== undefined ? `${t("settings.shortcuts.group.plugins")} · ${group.pluginName}` : t(`settings.shortcuts.group.${group.id}`)}
               </h3>
               <div
                 className={`overflow-hidden ${SETTINGS_SURFACE}`}
@@ -262,7 +262,7 @@ export default function ShortcutsSection() {
                 {group.items.map((row, idx) => {
                   const isRecording = recording === row.id;
                   const isConflict = conflict === row.id;
-                  const modified = isShortcutModified(row);
+                  const modified = !sameChord(row.alias, row.defaultAlias);
                   const aliases = row.aliases;
                   return (
                     <div

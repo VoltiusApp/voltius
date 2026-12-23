@@ -1400,6 +1400,7 @@
       "pressKey": "Tuşa basın…",
       "unbound": "Atanmadı",
       "unsupportedModifier": "Bu tuş kombinasyonu desteklenmiyor — uygulama değiştiricisini kullanın (macOS'ta Cmd, diğerlerinde Ctrl)",
+      "modifierRequired": "Eklenti kısayolları Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
       "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",

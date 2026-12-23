@@ -1567,6 +1567,7 @@
       "pressKey": "Press key…",
       "unbound": "Not set",
       "unsupportedModifier": "This key combination isn't supported — use the app modifier (Cmd on macOS, Ctrl elsewhere)",
+      "modifierRequired": "Plugin shortcuts need Ctrl, Cmd, Alt or a function key",
       "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
       "aliasTitle": "Fixed shortcut — always active",

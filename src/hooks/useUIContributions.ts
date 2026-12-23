@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { getShortcutHint, useShortcutStore } from "@/stores/shortcutStore";
 import { useUIContributionStore } from "@/stores/uiContributionStore";
 import type { ContributedAction, UIContributionFactory, UISlot } from "@/plugins/api";
 
@@ -28,7 +29,9 @@ export function collectUIContributions(
           continue;
         }
       }
-      result.push(action);
+      result.push(action.shortcutId && !action.shortcut
+        ? { ...action, shortcut: getShortcutHint(action.shortcutId) || undefined }
+        : action);
     }
   }
   return result;
@@ -41,9 +44,12 @@ export function collectUIContributions(
  */
 export function useUIContributions(slot: UISlot, ctx?: unknown): ContributedAction[] {
   const contributions = useUIContributionStore((s) => s.contributions);
+  const shortcuts = useShortcutStore((s) => s.shortcuts);
+  const pluginShortcuts = useShortcutStore((s) => s.pluginShortcuts);
+  const pluginBindings = useShortcutStore((s) => s.pluginBindings);
   return useMemo(
     () => collectUIContributions(contributions, slot, ctx),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [contributions, slot, (ctx as any)?.id ?? ctx],
+    [contributions, slot, (ctx as any)?.id ?? ctx, shortcuts, pluginShortcuts, pluginBindings],
   );
 }

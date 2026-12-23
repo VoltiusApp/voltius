@@ -1555,6 +1555,7 @@
       "pressKey": "按键…",
       "unbound": "未设置",
       "unsupportedModifier": "不支持此组合键，请使用 Cmd（macOS）或 Ctrl 作为修饰键",
+      "modifierRequired": "插件快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
       "clearShortcut": "清除快捷键",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键——始终活跃",

@@ -1812,6 +1812,7 @@
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
       "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
+      "modifierRequired": "Os atalhos de plugins precisam de Ctrl, Cmd, Alt ou de uma tecla de função",
       "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",

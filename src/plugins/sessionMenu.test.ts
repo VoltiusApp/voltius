@@ -73,7 +73,7 @@ describe("session.contextMenu contributions", () => {
   test("resolves a plugin shortcut's current binding as the menu hint", () => {
     useShortcutStore.setState({
       pluginShortcuts: [{
-        id: "p1:open-sftp", pluginId: "p1", label: () => "Open SFTP", description: () => "",
+        id: "p1:open-sftp", pluginId: "p1", pluginName: "p1", label: () => "Open SFTP", description: () => "",
         defaultAlias: { key: "", ctrl: false, shift: false, alt: false }, execute: vi.fn(),
       }],
       pluginBindings: { "p1:open-sftp": { key: "f", ctrl: true, shift: true, alt: false } },

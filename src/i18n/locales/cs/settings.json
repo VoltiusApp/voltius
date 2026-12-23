@@ -1826,6 +1826,7 @@
       "pressKey": "Stiskněte klávesu…",
       "unbound": "Nenastaveno",
       "unsupportedModifier": "Tato kombinace kláves není podporována – použijte modifikační klávesu aplikace (Cmd na macOS, jinde Ctrl)",
+      "modifierRequired": "Zkratky pluginů vyžadují Ctrl, Cmd, Alt nebo funkční klávesu",
       "clearShortcut": "Vymazat zkratku",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka — vždy aktivní",

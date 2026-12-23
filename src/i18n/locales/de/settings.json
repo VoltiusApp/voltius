@@ -1567,6 +1567,7 @@
       "pressKey": "Taste drücken…",
       "unbound": "Nicht belegt",
       "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
+      "modifierRequired": "Tastenkürzel von Plugins brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
       "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel, immer aktiv",

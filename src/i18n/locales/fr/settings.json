@@ -1581,6 +1581,7 @@
       "pressKey": "Appuyez sur une touche…",
       "unbound": "Non défini",
       "unsupportedModifier": "Cette combinaison n'est pas prise en charge — utilisez la touche de modification de l'application (Cmd sur macOS, Ctrl ailleurs)",
+      "modifierRequired": "Les raccourcis d'extension nécessitent Ctrl, Cmd, Alt ou une touche de fonction",
       "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe — toujours actif",

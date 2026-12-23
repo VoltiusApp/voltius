@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   getShortcutHint, matchShortcut, parseShortcutAlias, UNBOUND_ALIAS, useShortcutStore, type PluginShortcut,
 } from "./shortcutStore";
@@ -9,6 +9,7 @@ const press = (key: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("
 const shortcut = (over: Partial<PluginShortcut> = {}): PluginShortcut => ({
   id: "p:open",
   pluginId: "p",
+  pluginName: "P",
   label: () => "Open",
   description: () => "Open it",
   defaultAlias: { ...UNBOUND_ALIAS },
@@ -38,7 +39,7 @@ describe("plugin shortcuts in the shortcut store", () => {
 
     useShortcutStore.getState().reset("p:open");
     expect(getShortcutHint("p:open")).toBe("");
-    expect(useShortcutStore.getState().pluginBindings["p:open"]).toBeUndefined();
+    expect(useShortcutStore.getState().pluginBindings["p:open"]).toBeNull();
 
     useShortcutStore.getState().setKey("p:open", "f", true, true, false);
     off();
@@ -79,6 +80,47 @@ describe("plugin shortcuts in the shortcut store", () => {
     useShortcutStore.getState().registerPluginShortcut(shortcut());
     useShortcutStore.getState().setKey("p:open", "g", true, false, false);
     useShortcutStore.getState().resetAll();
-    expect(useShortcutStore.getState().pluginBindings).toEqual({});
+    expect(useShortcutStore.getState().pluginBindings).toEqual({ "p:open": null });
+    expect(getShortcutHint("p:open")).toBe("");
+  });
+
+  test.each([
+    ["f5", { key: "F5" }],
+    ["ctrl+enter", { key: "Enter", ctrlKey: true }],
+    ["ctrl+arrowup", { key: "ArrowUp", ctrlKey: true }],
+  ])("a named defaultKey %s fires", (raw, init) => {
+    useShortcutStore.getState().registerPluginShortcut(shortcut({ defaultAlias: parseShortcutAlias(raw) }));
+    expect(matchShortcut("p:open", new KeyboardEvent("keydown", init))).toBe(true);
+  });
+
+  test.each(["meta+j", "g", "shift+g", "enter", "ctrl+", "ctrl+nope"])("defaultKey %s is refused with a warning", (raw) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(parseShortcutAlias(raw)).toEqual(UNBOUND_ALIAS);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  test("setKey refuses a plugin chord that would block typing", () => {
+    useShortcutStore.getState().registerPluginShortcut(shortcut());
+    useShortcutStore.getState().setKey("p:open", "g", false, false, false);
+    expect(getShortcutHint("p:open")).toBe("");
+  });
+
+  test.each(["ctrl+k", "ctrl+shift+p"])("a default never takes the core chord %s, an explicit binding can", (raw) => {
+    const alias = parseShortcutAlias(raw);
+    useShortcutStore.getState().registerPluginShortcut(shortcut({ defaultAlias: alias }));
+    expect(getShortcutHint("p:open")).toBe("");
+    useShortcutStore.getState().setKey("p:open", alias.key, alias.ctrl, alias.shift, alias.alt);
+    expect(getShortcutHint("p:open")).not.toBe("");
+  });
+
+  test("of two plugins with the same default, the first registered keeps it until it is rebound", () => {
+    const defaultAlias = parseShortcutAlias("ctrl+alt+j");
+    const { registerPluginShortcut, setKey } = useShortcutStore.getState();
+    registerPluginShortcut(shortcut({ id: "a:open", pluginId: "a", defaultAlias }));
+    registerPluginShortcut(shortcut({ id: "b:open", pluginId: "b", defaultAlias }));
+    expect([getShortcutHint("a:open"), getShortcutHint("b:open")]).toEqual(["Ctrl+Alt+J", ""]);
+    setKey("a:open", "u", true, false, true);
+    expect(getShortcutHint("b:open")).toBe("Ctrl+Alt+J");
   });
 });

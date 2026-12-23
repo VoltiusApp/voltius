@@ -395,8 +395,9 @@ export interface PluginShortcut {
   id: string;
   label: PluginLabel;
   description?: PluginLabel;
-  /** Optional initial binding, format "ctrl+k", "ctrl+shift+f" ("ctrl" is the
-   *  primary modifier: Cmd on macOS, Ctrl elsewhere). Omit to start unbound. */
+  /** Optional initial binding, format "ctrl+k", "ctrl+shift+arrowup", "f5" ("ctrl" is the
+   *  primary modifier: Cmd on macOS, Ctrl elsewhere). Needs ctrl, alt or a function key, and
+   *  applies only while no other shortcut holds the chord. Omit to start unbound. */
   defaultKey?: string;
   execute: () => void | Promise<void>;
 }

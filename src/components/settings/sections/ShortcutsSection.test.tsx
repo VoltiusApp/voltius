@@ -67,7 +67,7 @@ describe("ShortcutsSection", () => {
     useShortcutStore.setState({
       shortcuts: initialShortcuts,
       pluginShortcuts: [{
-        id: "sftp:open", pluginId: "sftp", label: () => "Open SFTP", description: () => "Open it",
+        id: "sftp:open", pluginId: "sftp", pluginName: "SFTP Tab", label: () => "Open SFTP", description: () => "Open it",
         defaultAlias: { key: "", ctrl: false, shift: false, alt: false }, execute: () => {},
       }],
       pluginBindings: {},
@@ -81,6 +81,25 @@ describe("ShortcutsSection", () => {
 
     expect(useShortcutStore.getState().pluginBindings["sftp:open"]).toMatchObject({ key: "g", ctrl: true, shift: true, alt: false });
     expect(screen.getByText("Cmd+Shift+G")).toBeTruthy();
+  });
+
+  test("groups plugin shortcuts by plugin and refuses a chord without a modifier", async () => {
+    await getPlatform();
+    useShortcutStore.setState({
+      shortcuts: initialShortcuts,
+      pluginShortcuts: [{
+        id: "sftp:open", pluginId: "sftp", pluginName: "SFTP Tab", label: () => "Open SFTP", description: () => "Open it",
+        defaultAlias: { key: "", ctrl: false, shift: false, alt: false }, execute: () => {},
+      }],
+      pluginBindings: {},
+    });
+    render(<ShortcutsSection />);
+    expect(screen.getByText("settings.shortcuts.group.plugins · SFTP Tab")).toBeTruthy();
+    fireEvent.click(bindingButton(screen.getByText("Open SFTP").closest("div.flex.items-center.gap-3") as HTMLElement));
+    fireEvent.keyDown(window, { key: "g", code: "KeyG" });
+
+    expect(useShortcutStore.getState().pluginBindings).toEqual({});
+    expect(screen.getByText("settings.shortcuts.modifierRequired")).toBeTruthy();
   });
 
   test("rejects a secondary-modifier chord instead of silently ignoring it", async () => {
