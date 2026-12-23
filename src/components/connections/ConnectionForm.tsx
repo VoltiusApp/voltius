@@ -102,6 +102,8 @@ import {
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
+import { isSecurityKeyFile } from "@/components/keychain/keyDetection";
+import { SecurityKeyError } from "@/components/keychain/SecurityKeyError";
 import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { SecretInput, TagsAndFolderFields, vaultPickHandler } from "@/components/shared/vaultObjectForm";
 import { normalizeNotes } from "@/components/notes/notesText";
@@ -466,9 +468,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     : dbSocket ? socketPathValid(host)
     : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
 
+  const usesSecurityKey = protocol === "ssh" && !identityId && !keyId && isSecurityKeyFile(privateKey);
+
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
-    canSave: () => readyToSave,
+    // A host saved with a security key before the check can still be edited.
+    canSave: () => readyToSave && !(usesSecurityKey && privateKeyDirty.current),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -1133,6 +1138,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                         placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
                         {...formIdentifierProps}
                       />
+                      <SecurityKeyError privateKey={privateKey} />
                       <div className="mt-2">
                         <label className={formLabelClass} style={formLabelStyle}>
                           <OptionalLabel label={t("connections.form.passphrase")} optional={t("connections.form.optional")} />

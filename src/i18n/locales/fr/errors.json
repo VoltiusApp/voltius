@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "Authentification par clé publique refusée — le certificat de la clé appartient à une autre clé ou est illisible",
     "ssh-key-certificate-expired": "Authentification par clé publique refusée — le certificat de la clé a expiré le {{expired}}",
     "ssh-key-certificate-rejected": "Authentification par clé publique refusée — le serveur a refusé le certificat de la clé (CA non approuvée, ou cet utilisateur ne figure pas parmi les principaux)",
+    "ssh-security-key-unsupported": "Les clés de sécurité FIDO2 (comme une YubiKey) ne sont pas encore prises en charge : ce fichier de clé ne fait que renvoyer à la clé matérielle, Voltius ne peut donc pas s'en servir pour se connecter",
     "ssh-password-rejected": "Authentification par mot de passe refusée — vérifiez le nom d'utilisateur et le mot de passe",
     "ssh-password-expired": "Le serveur exige un nouveau mot de passe — connectez-vous une fois depuis un terminal pour le changer",
     "ssh-prompt-unanswerable": "Le serveur a demandé « {{prompt}} », une question à laquelle il est impossible de répondre automatiquement",

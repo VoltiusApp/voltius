@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "Anmeldung mit öffentlichem Schlüssel abgelehnt: Das Zertifikat des Schlüssels gehört zu einem anderen Schlüssel oder ist nicht lesbar",
     "ssh-key-certificate-expired": "Anmeldung mit öffentlichem Schlüssel abgelehnt: Das Zertifikat des Schlüssels ist am {{expired}} abgelaufen",
     "ssh-key-certificate-rejected": "Anmeldung mit öffentlichem Schlüssel abgelehnt: Der Server hat das Zertifikat des Schlüssels nicht angenommen (CA nicht vertrauenswürdig oder dieser Benutzer steht nicht unter den Principals)",
+    "ssh-security-key-unsupported": "FIDO2-Sicherheitsschlüssel (etwa ein YubiKey) werden noch nicht unterstützt: Diese Schlüsseldatei verweist nur auf den Hardware-Schlüssel, Voltius kann sich damit nicht anmelden",
     "ssh-password-rejected": "Anmeldung mit Passwort abgelehnt. Prüfe Benutzername und Passwort",
     "ssh-password-expired": "Der Server verlangt ein neues Passwort. Melde dich einmal über ein Terminal an und ändere es dort",
     "ssh-prompt-unanswerable": "Der Server hat „{{prompt}}“ gefragt, das kann nicht automatisch beantwortet werden",

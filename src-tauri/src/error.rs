@@ -69,6 +69,7 @@ error_codes! {
     SshKeyCertificateMismatch,
     SshKeyCertificateExpired,
     SshKeyCertificateRejected,
+    SshSecurityKeyUnsupported,
     SshPasswordRejected,
     SshPasswordExpired,
     SshPromptUnanswerable,
