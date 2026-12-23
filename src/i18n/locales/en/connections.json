@@ -38,6 +38,21 @@
         "searchPlaceholder": "Search snippets…"
       }
     },
+    "loginScripts": {
+      "title": "Login scripts",
+      "inherit": "Inherit global ({{count}})",
+      "custom": "Custom",
+      "hint": "After SSH login, wait for terminal output matching the Expect regex (case-sensitive) before sending the command. Leave Expect empty to send immediately. Runs on every reconnect.",
+      "globalHint": "Default SSH login scripts for hosts that do not define their own.",
+      "expectPlaceholder": "Expect (regex, optional)",
+      "sendPlaceholder": "Send (command to run after login)",
+      "expectLabel": "Login script {{index}} expect",
+      "sendLabel": "Login script {{index}} send",
+      "add": "New item",
+      "remove": "Remove item",
+      "empty": "No login scripts",
+      "invalidRegex": "Invalid regular expression"
+    },
     "form": {
       "titleEdit": "Edit Host",
       "titleNew": "New Host",

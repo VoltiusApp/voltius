@@ -38,6 +38,21 @@
         "searchPlaceholder": "Hledat úryvky…"
       }
     },
+    "loginScripts": {
+      "title": "Přihlašovací skripty",
+      "inherit": "Zdědit globální ({{count}})",
+      "custom": "Vlastní",
+      "hint": "Po přihlášení SSH počká na výstup terminálu odpovídající regulárnímu výrazu Expect (s rozlišením velikosti písmen) a poté odešle příkaz. Prázdné Expect odešle příkaz hned po připojení. Spouští se při každém opětovném připojení.",
+      "globalHint": "Výchozí SSH přihlašovací skripty pro hostitele bez vlastního nastavení.",
+      "expectPlaceholder": "Expect (regex, volitelné)",
+      "sendPlaceholder": "Send (příkaz po přihlášení)",
+      "expectLabel": "Přihlašovací skript {{index}} Expect",
+      "sendLabel": "Přihlašovací skript {{index}} Send",
+      "add": "Nová položka",
+      "remove": "Odebrat položku",
+      "empty": "Žádné přihlašovací skripty",
+      "invalidRegex": "Neplatný regulární výraz"
+    },
     "form": {
       "titleEdit": "Upravit host",
       "titleNew": "Nový host",

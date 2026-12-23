@@ -100,6 +100,7 @@ import {
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
+import { LoginScriptsField, useLoginScriptField } from "./LoginScriptsEditor";
 import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { SecretInput, TagsAndFolderFields, vaultPickHandler } from "@/components/shared/vaultObjectForm";
 import { normalizeNotes } from "@/components/notes/notesText";
@@ -241,11 +242,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.login_scripts !== undefined || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
+  const loginScripts = useLoginScriptField(initial);
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
@@ -432,6 +434,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
         ask_vars_each_time: hostCommands.askVarsEachTime,
+        login_scripts: protocol === "ssh"
+          ? loginScripts.mode === "custom"
+            ? loginScripts.scripts.filter((s) => s.expect !== "" || s.send !== "")
+            : undefined
+          : initial?.login_scripts,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         distro: distro || undefined,
         ping_disabled: pingDisabled || undefined,
@@ -454,10 +461,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     };
   };
 
-  const readyToSave = isWebdav ? !!webdavTarget
+  const readyToSave = (isWebdav ? !!webdavTarget
     : isSqlite ? !!db.sqlite_path?.trim()
     : dbSocket ? socketPathValid(host)
-    : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
+    : !!host.trim() && (port === "" || (port >= 1 && port <= 65535)))
+    && (protocol !== "ssh" || loginScripts.valid);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
@@ -473,7 +481,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.mode, loginScripts.scripts, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -936,7 +944,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.mode === "custom" || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
                 {knockRow}
@@ -944,6 +952,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 {wakeOnLanRow}
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
+                {protocol === "ssh" && <LoginScriptsField field={loginScripts} markDirty={markDirty} />}
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
                   <Toggle checked={agentForwarding} onChange={(v) => { markDirty(); setAgentForwarding(v); }} />
                 </SettingRow>

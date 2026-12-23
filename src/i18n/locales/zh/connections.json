@@ -38,6 +38,21 @@
         "searchPlaceholder": "搜索代码片段…"
       }
     },
+    "loginScripts": {
+      "title": "登录脚本",
+      "inherit": "跟随全局（{{count}} 条）",
+      "custom": "自定义",
+      "hint": "SSH 登录成功后，等待终端输出匹配 Expect 正则（区分大小写）再发送命令；Expect 留空则连接后立即发送。每次重连都会执行。",
+      "globalHint": "未单独设置的 SSH 主机默认使用的登录脚本。",
+      "expectPlaceholder": "Expect（正则，可留空）",
+      "sendPlaceholder": "Send（登录后执行的命令）",
+      "expectLabel": "登录脚本 {{index}} Expect",
+      "sendLabel": "登录脚本 {{index}} Send",
+      "add": "新建项",
+      "remove": "删除此项",
+      "empty": "暂无登录脚本",
+      "invalidRegex": "无效的正则表达式"
+    },
     "form": {
       "titleEdit": "编辑主机",
       "titleNew": "新建主机",

@@ -38,6 +38,21 @@
         "searchPlaceholder": "スニペットを検索…"
       }
     },
+    "loginScripts": {
+      "title": "ログインスクリプト",
+      "inherit": "グローバルに従う（{{count}} 件）",
+      "custom": "カスタム",
+      "hint": "SSH ログイン後、ターミナル出力が Expect 正規表現（大文字小文字を区別）に一致してからコマンドを送信します。Expect を空にすると接続後すぐに送信します。再接続のたびに実行されます。",
+      "globalHint": "独自に設定していない SSH ホストに適用される既定のログインスクリプト。",
+      "expectPlaceholder": "Expect（正規表現、空欄可）",
+      "sendPlaceholder": "Send（ログイン後に実行するコマンド）",
+      "expectLabel": "ログインスクリプト {{index}} の Expect",
+      "sendLabel": "ログインスクリプト {{index}} の Send",
+      "add": "項目を追加",
+      "remove": "項目を削除",
+      "empty": "ログインスクリプトはありません",
+      "invalidRegex": "無効な正規表現です"
+    },
     "form": {
       "titleEdit": "ホストを編集",
       "titleNew": "新規ホスト",

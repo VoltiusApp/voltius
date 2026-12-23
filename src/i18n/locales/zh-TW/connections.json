@@ -38,6 +38,21 @@
         "searchPlaceholder": "搜尋指令片段……"
       }
     },
+    "loginScripts": {
+      "title": "登入指令碼",
+      "inherit": "跟隨全域（{{count}} 項）",
+      "custom": "自訂",
+      "hint": "SSH 登入成功後，等待終端機輸出符合 Expect 正規表示式（區分大小寫）再傳送指令；Expect 留空則連線後立即傳送。每次重新連線都會執行。",
+      "globalHint": "未個別設定的 SSH 主機預設使用的登入指令碼。",
+      "expectPlaceholder": "Expect（正規表示式，可留空）",
+      "sendPlaceholder": "Send（登入後執行的指令）",
+      "expectLabel": "登入指令碼 {{index}} Expect",
+      "sendLabel": "登入指令碼 {{index}} Send",
+      "add": "新增項目",
+      "remove": "移除項目",
+      "empty": "尚無登入指令碼",
+      "invalidRegex": "無效的正規表示式"
+    },
     "form": {
       "titleEdit": "編輯主機",
       "titleNew": "新增主機",

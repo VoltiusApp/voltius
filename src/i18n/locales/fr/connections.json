@@ -38,6 +38,21 @@
         "searchPlaceholder": "Rechercher un snippet…"
       }
     },
+    "loginScripts": {
+      "title": "Scripts de connexion",
+      "inherit": "Hériter global ({{count}})",
+      "custom": "Personnalisé",
+      "hint": "Après la connexion SSH, attend que la sortie du terminal corresponde à l'expression Expect (sensible à la casse) avant d'envoyer la commande. Un Expect vide l'envoie immédiatement après la connexion. S'exécute à chaque reconnexion.",
+      "globalHint": "Scripts de connexion SSH par défaut pour les hôtes sans réglage propre.",
+      "expectPlaceholder": "Expect (regex, facultatif)",
+      "sendPlaceholder": "Send (commande à exécuter après connexion)",
+      "expectLabel": "Script de connexion {{index}} Expect",
+      "sendLabel": "Script de connexion {{index}} Send",
+      "add": "Nouvel élément",
+      "remove": "Supprimer l'élément",
+      "empty": "Aucun script de connexion",
+      "invalidRegex": "Expression régulière invalide"
+    },
     "form": {
       "titleEdit": "Modifier l'hôte",
       "titleNew": "Nouvel hôte",

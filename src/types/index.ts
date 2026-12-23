@@ -199,6 +199,14 @@ export interface DatabaseContainer {
   port: number;
 }
 
+/** One Tabby-style SSH login script: wait for output matching `expect`, then send `send`. */
+export interface LoginScript {
+  id: string;
+  /** Case-sensitive regular expression; empty sends right after the connection opens. */
+  expect: string;
+  send: string;
+}
+
 export interface Connection {
   id: string;
   name?: string;
@@ -224,6 +232,8 @@ export interface Connection {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  /** None inherits the app default; an empty array disables login scripts for this host. */
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
@@ -279,6 +289,7 @@ export interface ConnectionFormData {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   distro?: string;
   icon?: string;

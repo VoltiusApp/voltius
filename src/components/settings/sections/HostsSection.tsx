@@ -25,6 +25,7 @@ import { useSettingState } from "@/components/settings/registry/useSettingState"
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
 import { ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
+import LoginScriptsGroup from "./LoginScriptsGroup";
 
 function SshLinkHandlerRow() {
   const { t } = useTranslation();
@@ -238,6 +239,8 @@ export default function HostsSection() {
         <Setting id="toggles.detached-session-ttl" />
         {detachedTtlOn && <Setting id="connectivity.detachedTtlHours" />}
       </SettingsGroup>
+
+      <LoginScriptsGroup />
 
       <SshLinkHandlerRow />
       <ProxyCommandTrustGroup />

@@ -60,6 +60,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         pre_snippet_id: data.pre_snippet_id,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
+        login_scripts: data.login_scripts,
         terminal_encoding: data.terminal_encoding,
         distro: data.distro.or_else(|| existing.distro.clone()),
         icon: data.icon.map_or_else(|| existing.icon.clone(), non_empty),
@@ -147,7 +148,7 @@ connection_clocks! {
     simple: [
         name, host, port, username, auth_type, tags, identity_id, key_id,
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
-        pre_snippet_id, post_snippet_id, ask_vars_each_time,
+        pre_snippet_id, post_snippet_id, ask_vars_each_time, login_scripts,
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, auth_timeout_secs, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
@@ -211,6 +212,7 @@ fn build_connection(
         pre_snippet_id: data.pre_snippet_id,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
+        login_scripts: data.login_scripts,
         terminal_encoding: data.terminal_encoding,
         updated_at: now,
         deleted_at: None,
@@ -344,8 +346,8 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
-        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, RdpGateway,
-        RdpSettings, VncSettings, WakeOnLan,
+        JumpHost, LoginScript, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride,
+        RdpGateway, RdpSettings, VncSettings, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -388,6 +390,11 @@ mod tests {
             pre_snippet_id: None,
             post_snippet_id: None,
             ask_vars_each_time: false,
+            login_scripts: Some(vec![LoginScript {
+                id: "ls-1".into(),
+                expect: "$ ".into(),
+                send: "orig".into(),
+            }]),
             terminal_encoding: Some("utf-8".into()),
             pinned: false,
             ping_disabled: false,
@@ -457,6 +464,11 @@ mod tests {
             pre_snippet_id: Some("snip-pre".into()),
             post_snippet_id: Some("snip-post".into()),
             ask_vars_each_time: true,
+            login_scripts: Some(vec![LoginScript {
+                id: "ls-2".into(),
+                expect: "# ".into(),
+                send: "new".into(),
+            }]),
             terminal_encoding: Some("latin-1".into()),
             distro: Some("debian".into()),
             icon: Some("laptop".into()),
@@ -822,6 +834,7 @@ mod tests {
             "keepalive_preset",
             "key_id",
             "legacy_algorithms",
+            "login_scripts",
             "name",
             "netbird",
             "notes",
@@ -857,7 +870,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 49);
+        assert_eq!(keys.len(), 50);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -878,6 +891,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 49);
+        assert_eq!(seeded.len(), 50);
     }
 }

@@ -288,6 +288,18 @@ pub struct FolderFormData {
     pub icon: Option<String>,
 }
 
+/// One Tabby-style SSH login script: wait for output matching `expect`, then send `send`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LoginScript {
+    #[serde(default)]
+    pub id: String,
+    /// Case-sensitive regular expression; empty sends right after the connection opens.
+    #[serde(default)]
+    pub expect: String,
+    #[serde(default)]
+    pub send: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Connection {
     pub id: String,
@@ -335,6 +347,9 @@ pub struct Connection {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
+    /// None inherits the app default; an empty list disables login scripts for this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -452,6 +467,9 @@ pub struct ConnectionFormData {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
+    /// None inherits the app default; an empty list disables login scripts for this host.
+    #[serde(default)]
+    pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -1441,6 +1459,7 @@ mod tests {
             pre_snippet_id: None,
             post_snippet_id: None,
             ask_vars_each_time: false,
+            login_scripts: None,
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,

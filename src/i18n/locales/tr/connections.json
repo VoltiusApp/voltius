@@ -38,6 +38,21 @@
         "searchPlaceholder": "Kod parçacıklarında ara…"
       }
     },
+    "loginScripts": {
+      "title": "Oturum açma betikleri",
+      "inherit": "Genel ayarları kullan ({{count}})",
+      "custom": "Özel",
+      "hint": "SSH oturumu açıldıktan sonra komutu göndermeden önce terminal çıktısının Expect düzenli ifadesiyle (büyük/küçük harfe duyarlı) eşleşmesini bekler. Expect boşsa bağlanır bağlanmaz gönderilir. Her yeniden bağlanmada çalışır.",
+      "globalHint": "Kendi ayarı olmayan SSH ana bilgisayarları için varsayılan giriş betikleri.",
+      "expectPlaceholder": "Expect (düzenli ifade, isteğe bağlı)",
+      "sendPlaceholder": "Send (oturum açtıktan sonra çalışacak komut)",
+      "expectLabel": "Giriş betiği {{index}} Expect",
+      "sendLabel": "Giriş betiği {{index}} Send",
+      "add": "Yeni öğe",
+      "remove": "Öğeyi kaldır",
+      "empty": "Giriş betiği yok",
+      "invalidRegex": "Geçersiz düzenli ifade"
+    },
     "form": {
       "titleEdit": "Sunucuyu düzenle",
       "titleNew": "Yeni sunucu",

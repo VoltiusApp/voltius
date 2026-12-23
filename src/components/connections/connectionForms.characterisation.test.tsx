@@ -109,6 +109,9 @@ vi.mock("@/stores/connectivitySettingsStore", () => ({
   MAX_AUTH_TIMEOUT_SECS: 600,
   useGlobalProxy: () => [{ mode: "none" }, vi.fn()],
   HOST_PROXY_MODES: ["direct", "system", "socks5", "http", "https"],
+  useGlobalLoginScripts: () => [[], vi.fn()],
+  getGlobalLoginScripts: () => [],
+  resolveHostLoginScripts: (perHost?: unknown[]) => perHost ?? [],
 }));
 vi.mock("@/stores/hostCommandVarsStore", () => ({ clearRememberedVars: vi.fn() }));
 vi.mock("@/hooks/useUIContributions", () => ({ useUIContributions: () => [] }));

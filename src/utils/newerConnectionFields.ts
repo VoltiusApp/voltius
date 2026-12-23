@@ -5,7 +5,7 @@ const KNOWN_FIELDS = new Set<string>(Object.keys({
   created_at: true, last_used_at: true, distro: true, icon: true, identity_id: true, key_id: true,
   folder_id: true, vault_id: true, jump_hosts: true, env_vars: true, agent_forwarding: true,
   legacy_algorithms: true, pre_command: true, post_command: true, pre_snippet_id: true,
-  post_snippet_id: true, ask_vars_each_time: true, terminal_encoding: true, pinned: true,
+  post_snippet_id: true, ask_vars_each_time: true, login_scripts: true, terminal_encoding: true, pinned: true,
   ping_disabled: true, share_connection: true, shell_integration: true, keepalive_preset: true,
   auth_timeout_secs: true, persist_session: true, proxy: true, connection_type: true, ftp_secure: true, webdav_url: true,
   web_secure: true, database: true, vnc: true, rdp: true, rdp_gateway: true, port_knock: true, netbird: true, wake_on_lan: true, notes: true,

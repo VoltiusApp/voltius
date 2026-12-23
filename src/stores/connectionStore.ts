@@ -45,6 +45,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     folder_id: c.folder_id, vault_id: c.vault_id, jump_hosts: c.jump_hosts, env_vars: c.env_vars,
     agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
     pre_snippet_id: c.pre_snippet_id, post_snippet_id: c.post_snippet_id, ask_vars_each_time: c.ask_vars_each_time,
+    login_scripts: c.login_scripts,
     terminal_encoding: c.terminal_encoding, distro: c.distro, icon: c.icon, pinned: c.pinned,
     ping_disabled: c.ping_disabled, share_connection: c.share_connection, shell_integration: c.shell_integration,
     keepalive_preset: c.keepalive_preset, auth_timeout_secs: c.auth_timeout_secs, persist_session: c.persist_session, proxy: c.proxy,

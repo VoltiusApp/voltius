@@ -38,6 +38,21 @@
         "searchPlaceholder": "Snippets durchsuchen…"
       }
     },
+    "loginScripts": {
+      "title": "Login-Skripte",
+      "inherit": "Global übernehmen ({{count}})",
+      "custom": "Benutzerdefiniert",
+      "hint": "Nach dem SSH-Login wartet Voltius auf eine Terminalausgabe, die dem Expect-Ausdruck (Groß-/Kleinschreibung beachten) entspricht, und sendet dann den Befehl. Leeres Expect sendet sofort nach dem Verbinden. Wird bei jedem Wiederverbinden ausgeführt.",
+      "globalHint": "Standardmäßige SSH-Login-Skripte für Hosts ohne eigene Einstellung.",
+      "expectPlaceholder": "Expect (Regex, optional)",
+      "sendPlaceholder": "Send (Befehl nach dem Login)",
+      "expectLabel": "Login-Skript {{index}} Expect",
+      "sendLabel": "Login-Skript {{index}} Send",
+      "add": "Neuer Eintrag",
+      "remove": "Eintrag entfernen",
+      "empty": "Keine Login-Skripte",
+      "invalidRegex": "Ungültiger regulärer Ausdruck"
+    },
     "form": {
       "titleEdit": "Host bearbeiten",
       "titleNew": "Neuer Host",
