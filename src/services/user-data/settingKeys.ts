@@ -6,6 +6,8 @@ export interface SettingKeyDef {
   labelKey: string;
   /** A property of the machine, not of the person: not synced unless the user opts in. */
   deviceScoped?: boolean;
+  /** A second path within the section that holds part of the value while it syncs, with its own clock. */
+  alsoAt?: string;
 }
 
 // Only leaves a user can plausibly want to pin to one device belong here.
@@ -18,7 +20,12 @@ const HAND_WRITTEN: SettingKeyDef[] = [
     deviceScoped: true,
   },
   { id: "appSettings.terminal.cursorStyle", labelKey: "settings.terminal.cursorStyle.title" },
-  { id: "appSettings.terminal.keywordRules", labelKey: "settings.terminal.keywordHighlight.title" },
+  {
+    id: "appSettings.terminal.keywordRules",
+    labelKey: "settings.terminal.keywordHighlight.title",
+    // Regex rules. Versions that don't know them would turn the patterns into lower-case keywords.
+    alsoAt: "terminal.keywordPatterns",
+  },
   { id: "appSettings.terminal.extraKeys", labelKey: "settings.terminal.extraKeys.title" },
   { id: "appSettings.sftp.autoRefreshIntervalMs", labelKey: "settings.sftp.filePanel.refreshInterval.title" },
   { id: "appSettings.plugins.overrides", labelKey: "settings.sync.settingKey.pluginOverrides" },
@@ -67,6 +74,11 @@ export function domainOf(id: string): string {
 /** The path within the section's data, i.e. the id minus its domain. */
 export function relPath(id: string): string {
   return id.slice(id.indexOf(".") + 1);
+}
+
+/** Every path within the section's data that holds a part of this setting. */
+export function relPaths({ id, alsoAt }: SettingKeyDef): string[] {
+  return alsoAt ? [relPath(id), alsoAt] : [relPath(id)];
 }
 
 export function keysForDomain(domain: string): SettingKeyDef[] {

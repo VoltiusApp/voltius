@@ -57,7 +57,11 @@
         "ruleEnabled": "启用规则",
         "color": "颜色",
         "wordsPlaceholder": "添加词语…",
-        "removeWord": "移除 {{word}}"
+        "removeWord": "移除 {{word}}",
+        "regex": "使用正则表达式",
+        "patternsPlaceholder": "添加正则表达式，例如 \\d+",
+        "invalidPattern": "不是有效的正则表达式，不会使用",
+        "slowPattern": "匹配耗时过长，在重启 Voltius 之前不会使用"
       },
       "extraKeys": {
         "title": "额外按键",

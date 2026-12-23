@@ -57,7 +57,11 @@
         "ruleEnabled": "ルールを有効にする",
         "color": "色",
         "wordsPlaceholder": "単語を追加…",
-        "removeWord": "{{word}} を削除"
+        "removeWord": "{{word}} を削除",
+        "regex": "正規表現を使う",
+        "patternsPlaceholder": "正規表現を追加（例: \\d+）",
+        "invalidPattern": "正規表現として正しくないため、使われません",
+        "slowPattern": "照合に時間がかかりすぎたため、Voltius を再起動するまで使われません"
       },
       "extraKeys": {
         "title": "追加キー",
