@@ -84,24 +84,33 @@ export function effectiveShell(requested: string | null): string | null {
 
 const KNOWN_SHELL_NAMES = new Set([
   "sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh", "csh", "tcsh",
-  "pwsh", "powershell", "cmd", "nu", "elvish", "xonsh",
+  "pwsh", "powershell", "cmd", "nu", "elvish", "xonsh", "wsl",
 ]);
 
+const executableStem = (value: string) =>
+  (value.split(/[\\/]/).pop() ?? value).replace(/\.[^.]*$/, "").toLowerCase();
+
 function shellNameOf(value: string): string | null {
-  const file = value.split(/[\\/]/).pop() ?? value;
-  const stem = file.replace(/\.[^.]*$/, "").toLowerCase();
+  const stem = executableStem(value);
   return KNOWN_SHELL_NAMES.has(stem) ? stem : null;
 }
 
 async function assertCommandAllowed(program: string | undefined): Promise<void> {
   const entries = shellPolicyEntries();
   if (!entries || !program) return;
+  const shells = await listLocalShells();
+  const detected = shells.find((s) => matchesEntry(s, program));
+  if (detected) {
+    if (!entries.some((e) => matchesEntry(detected, e))) {
+      throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+    }
+    return;
+  }
   const name = shellNameOf(program);
   if (!name) return;
-  const shells = await listLocalShells();
   const allowed = entries.some((entry) => {
-    const detected = shells.find((s) => matchesEntry(s, entry));
-    return shellNameOf(detected?.path ?? entry) === name;
+    const target = shells.find((s) => matchesEntry(s, entry));
+    return executableStem(target?.path ?? entry) === name;
   });
   if (!allowed) {
     throw new Error(`Shell "${program}" is not allowed by the shell policy`);

@@ -59,9 +59,10 @@ import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
-import type { Snippet, Folder, SnippetFormData, Connection, TerminalTransport } from "@/types";
+import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
+import { recordableRecentTargets } from "@/services/snippetRecentTargets";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
 import { foldersOutsideSubtree, itemsInFolderSubtree, folderItemCounter } from "@/utils/folderTree";
 import { exceptItems, folderAwareKeys, selectFollowing } from "@/utils/cardInteraction";
@@ -599,16 +600,7 @@ export function SnippetsPage() {
       .filter((v) => !v.dynamic)
       .every((v) => !needsUserInput(v));
     if (ran && noUserInputNeeded) {
-      // A local command tab (e.g. sftp) is not a local shell; replaying its
-      // snippet would otherwise open a real shell and type into it.
-      const targets: RecentTarget[] = targetSessions
-        .filter((s) => !(s.type === "local" && s.localCommand))
-        .map((s) => ({
-          connectionId: s.connectionId,
-          connectionName: s.connectionName,
-          sessionType: s.type as TerminalTransport,
-          localShell: s.localShell,
-        }));
+      const targets: RecentTarget[] = recordableRecentTargets(targetSessions);
       recordExecution(snippet, execute, targets);
     }
   }
