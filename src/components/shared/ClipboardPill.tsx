@@ -51,9 +51,7 @@ export function ClipboardPill({ navItem }: { navItem: NavItem }) {
         {isCut ? t("common.clipboard.cut", { count }) : t("common.clipboard.copied", { count })}
       </span>
       <span style={{ color: "var(--t-text-dim)" }}>
-        {isCut
-          ? t("common.clipboard.toMove", { shortcut: getShortcutHint("paste") ?? "Ctrl+V" })
-          : t("common.clipboard.toPaste", { shortcut: getShortcutHint("paste") ?? "Ctrl+V" })}
+        {t(isCut ? "common.clipboard.toMove" : "common.clipboard.toPaste", { shortcut: getShortcutHint("paste") || "Ctrl+V" })}
       </span>
       <button
         data-testid="clipboard-pill-clear"

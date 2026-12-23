@@ -160,6 +160,33 @@ test("compare_expands_fields_and_masks_secrets_until_eye", async () => {
   expect(screen.getByText("new-secret")).toBeTruthy();
 });
 
+test("compare_stays_open_when_clicked_the_moment_the_list_appears", async () => {
+  // Runs right after the commit, before React's passive effects.
+  const observer = new MutationObserver(() => {
+    const button = screen.queryByText("Compare");
+    if (!button) return;
+    observer.disconnect();
+    button.click();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  try {
+    await renderOpen();
+    expect(await screen.findByText("Port")).toBeTruthy();
+  } finally {
+    observer.disconnect();
+  }
+});
+
+test("selecting_another_version_closes_the_comparison", async () => {
+  await renderOpen();
+  fireEvent.click(screen.getByText("Compare"));
+  expect(screen.getByText("Port")).toBeTruthy();
+  fireEvent.click(document.querySelector('[data-version-id="v-morning"]')!);
+  await waitFor(() => expect(h.loadVersion).toHaveBeenLastCalledWith("v-morning"));
+  expect(await screen.findByText("Compare")).toBeTruthy();
+  expect(screen.queryByText("Port")).toBeNull();
+});
+
 test("recover_calls_applyRestore_with_restoreItems_result", async () => {
   await renderOpen();
   fireEvent.click(screen.getByText("Recover"));

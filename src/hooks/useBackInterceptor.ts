@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { create } from "zustand";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -53,7 +53,9 @@ export function useBackInterceptor(
   const previewRef = useRef(preview);
   previewRef.current = preview;
 
-  useEffect(() => {
+  // A layout effect, so the entry goes away together with the element: a passive cleanup runs
+  // later, and a back press in between would go to a sheet that is already gone.
+  useLayoutEffect(() => {
     if (!active) return;
     const id = nextId++;
     useBackStackStore.getState().push({

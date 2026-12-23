@@ -17,6 +17,8 @@ import { useConnectionStore, connectionToFormData, findAnyConnection } from "@/s
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { localSendInput } from "@/services/local";
+import { openLocalCommandTab as openLocalCommandTabApi } from "@/services/localCommandTab";
+import { toPluginSession, pluginConnectionView } from "./projection";
 import { onSessionOutput, sendSessionInput } from "@/services/sessionInput";
 import { readTerminalSnapshot, readTerminalSelection, getAppCursorMode } from "@/hooks/useTerminal";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -42,6 +44,7 @@ import { useHostPingStore } from "@/stores/hostPingStore";
 import { getSyncState, onSyncStateChange, getExcludedObjectIds, getPluginSkippedSyncFiles, writeFilteredSettings, openRemoteBlob, forEachRemoteBlob, mergeRemotesInto, updateLocalState, blobDeviceId, notifyRemotePayloadMerged, reconcilePluginsAfterMerge, type BlobPayload } from "@/services/sync";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
+import { useShortcutStore, matchShortcutAlias, parseShortcutAlias, pluginShortcutAlias } from "@/stores/shortcutStore";
 import type {
   UISlot,
   ContributedAction,
@@ -53,7 +56,7 @@ import * as keyService from "@/services/keys";
 import * as identityService from "@/services/identities";
 import { addKeyToHost } from "@/services/keyExport";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
-import type { Connection, ConnectionFormData, TerminalSession, TerminalTransport } from "@/types";
+import type { Connection, ConnectionFormData, TerminalTransport } from "@/types";
 import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, deleteLocalSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
@@ -95,6 +98,7 @@ import type {
   PluginMobileNavEntry,
   GlobalPanelHandle,
   PluginAuditRow,
+  LocalCommandTabSpec,
 } from "./api";
 import { createStreamsAPI } from "./domains/streams";
 import { createMetricsAPI } from "./domains/metrics";
@@ -151,7 +155,7 @@ import { hasInputControl } from "@/services/broadcast";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useTeamVaultStateStore } from "@/stores/teamVaultStateStore";
 import { highestOwnerTier, membersOfTeams } from "@/services/teamSharing";
-import { isMobileShell } from "@/utils/platform";
+import { getPlatform, isMobileShell } from "@/utils/platform";
 import { type Permission } from "@/services/permissions";
 import { canFromStores } from "@/services/permissionsFromStores";
 import { getMyUserId, getVaultKeyHolders } from "@/services/teamService";
@@ -233,10 +237,10 @@ function teamConnectionList() {
 async function listAllConnections(): Promise<PluginConnection[]> {
   const merged = new Map<string, PluginConnection>();
   for (const c of await connectionService.listConnections()) {
-    merged.set(c.id, c as PluginConnection);
+    merged.set(c.id, pluginConnectionView(c));
   }
   for (const c of teamConnectionList()) {
-    merged.set(c.id, { ...(c as PluginConnection), team: true });
+    merged.set(c.id, { ...pluginConnectionView(c), team: true });
   }
   return [...merged.values()];
 }
@@ -293,7 +297,7 @@ function ensureLifecycleSetup() {
       const prev = prevSessions.get(sid);
       if (snap.status === "connected" && prev?.status !== "connected") {
         const conn = findAnyConnection(snap.connectionId);
-        if (conn) _onConnectionEstablished.forEach((cb) => safeCall(cb, conn as PluginConnection));
+        if (conn) _onConnectionEstablished.forEach((cb) => safeCall(cb, pluginConnectionView(conn)));
         const session: PluginSession = { id: sid, ...snap };
         _onSessionConnected.forEach((cb) => safeCall(cb, session));
       }
@@ -304,7 +308,7 @@ function ensureLifecycleSetup() {
       const curr = currentMap.get(sid);
       if (!curr || curr.status === "disconnected") {
         const conn = findAnyConnection(snap.connectionId);
-        if (conn) _onConnectionClosed.forEach((cb) => safeCall(cb, conn as PluginConnection));
+        if (conn) _onConnectionClosed.forEach((cb) => safeCall(cb, pluginConnectionView(conn)));
         const session: PluginSession = { id: sid, ...snap };
         _onSessionDisconnected.forEach((cb) => safeCall(cb, session));
       }
@@ -368,6 +372,7 @@ function clearPluginKeybindings(pluginId: string): void {
   for (const [commandId, kb] of _pluginKeybindings) {
     if (kb.pluginId === pluginId) _pluginKeybindings.delete(commandId);
   }
+  useShortcutStore.getState().clearPluginShortcuts(pluginId);
 }
 
 let _keybindHandlerInstalled = false;
@@ -422,6 +427,15 @@ function formatPluginKeybinding(kb: Omit<PluginKeybinding, "execute" | "pluginId
 }
 
 function runPluginKeybinding(e: KeyboardEvent, scope?: WindowScope) {
+  // Before omni keybindings: these are the chords Settings → Shortcuts shows as bound.
+  const shortcutState = useShortcutStore.getState();
+  const shortcut = shortcutState.pluginShortcuts.find((s) => matchShortcutAlias(pluginShortcutAlias(shortcutState, s), e));
+  if (shortcut) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) runInWindow(scope, () => { void shortcut.execute(); });
+    return;
+  }
   const primary = primaryOnly(e);
   for (const kb of _pluginKeybindings.values()) {
     const modsMatch = kb.ctrl ? primary : kb.meta ? e.metaKey : !e.ctrlKey && !e.metaKey;
@@ -633,20 +647,6 @@ const historyPorts: HistoryPorts = {
   list: () => useCommandHistoryStore.getState().entries,
 };
 
-/** The session shape plugins see; `list` and `getActive` must not drift apart. */
-function toPluginSession(s: TerminalSession): PluginSession {
-  return {
-    id: s.id,
-    connectionId: s.connectionId,
-    connectionName: s.connectionName,
-    status: s.status,
-    type: s.type,
-    localShell: s.localShell,
-    title: s.title,
-    locked: s.locked,
-  };
-}
-
 // Mirrors the titlebar's own click handlers (TitleBar.tsx:130 and :162): a
 // focused pane that leaves the SFTP panel open or the nav on Vaults is focused
 // in the store and invisible on screen.
@@ -803,7 +803,7 @@ async function storageDelete(pluginId: string, key: string): Promise<void> {
   await invoke("plugin_storage_delete", { pluginId, key });
 }
 
-async function openLocalCommandTab(localShell: string | undefined, label: string, line: string): Promise<string> {
+async function openLocalShellLineTab(localShell: string | undefined, label: string, line: string): Promise<string> {
   const id = crypto.randomUUID();
   addSession(useSessionStore.setState, localSessionDraft(id, localShell, label));
   await settleLocalSpawn(
@@ -990,9 +990,12 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
   const historyApi = createHistoryAPI(historyPorts);
   const databasesApi = createDatabasesAPI(databasePorts);
 
+  const ownId = (raw: string) => raw.startsWith(`${id}:`) ? raw : `${id}:${raw}`;
+
   const api: PluginAPI = {
     pluginId: id,
     isActive: () => _registry.get(id)?.active ?? true,
+    platform: () => getPlatform(),
 
     keys: {
       async list() {
@@ -1057,7 +1060,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "connections:write");
         const conn = await connectionService.saveConnection(connectionInputToFormData(data));
         await useConnectionStore.getState().loadConnections();
-        return conn as PluginConnection;
+        return pluginConnectionView(conn);
       },
       async update(connId, data) {
         requirePerm(manifest, "connections:write");
@@ -1096,7 +1099,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         const results: PluginConnection[] = [];
         for (const item of items) {
           const conn = await connectionService.saveConnection(connectionInputToFormData(item));
-          results.push(conn as PluginConnection);
+          results.push(pluginConnectionView(conn));
         }
         await useConnectionStore.getState().loadConnections();
         return results;
@@ -1105,8 +1108,8 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "connections:read");
         return useConnectionStore.subscribe((s) => {
           const merged = new Map<string, PluginConnection>();
-          for (const c of s.connections) merged.set(c.id, c as PluginConnection);
-          for (const c of teamConnectionList()) merged.set(c.id, { ...(c as PluginConnection), team: true });
+          for (const c of s.connections) merged.set(c.id, pluginConnectionView(c));
+          for (const c of teamConnectionList()) merged.set(c.id, { ...pluginConnectionView(c), team: true });
           cb([...merged.values()]);
         });
       },
@@ -1425,25 +1428,49 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
     },
 
+    shortcuts: {
+      register(shortcut) {
+        requirePerm(manifest, "ui-contributions");
+        if (!whileActive("shortcuts.register")) return () => {};
+        if (!shortcut.id) throw new Error(`Plugin "${id}" registered a shortcut without an id`);
+        const fullId = ownId(shortcut.id);
+        const resolve = (value: string | (() => string)) => typeof value === "function" ? value : () => value;
+        const off = useShortcutStore.getState().registerPluginShortcut({
+          id: fullId,
+          pluginId: id,
+          pluginName: manifest.name,
+          label: resolve(shortcut.label),
+          description: shortcut.description ? resolve(shortcut.description) : () => "",
+          defaultAlias: parseShortcutAlias(shortcut.defaultKey),
+          execute: () => {
+            if (whileActive("shortcuts.execute")) void shortcut.execute();
+          },
+        });
+        ensureKeybindHandler();
+        trackContribution(id, fullId);
+        return off;
+      },
+    },
+
     ui: {
       registerSettingsPage(page) {
         requirePerm(manifest, "settings-page");
         // Ensure page ID is prefixed with plugin ID so unregisterAll and store filters work correctly
-        const prefixed = { ...page, id: page.id.startsWith(`${id}:`) ? page.id : `${id}:${page.id}` };
+        const prefixed = { ...page, id: ownId(page.id) };
         store().registerSettingsPage(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterSettingsPage(prefixed.id);
       },
       registerRightPanelSection(section) {
         requirePerm(manifest, "right-panel");
-        const prefixed = { ...section, id: section.id.startsWith(`${id}:`) ? section.id : `${id}:${section.id}` };
+        const prefixed = { ...section, id: ownId(section.id) };
         store().registerRightPanelSection(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterRightPanelSection(prefixed.id);
       },
       registerGlobalPanel(panel) {
         requirePerm(manifest, "global-panel");
-        const prefixed = { ...panel, id: panel.id.startsWith(`${id}:`) ? panel.id : `${id}:${panel.id}` };
+        const prefixed = { ...panel, id: ownId(panel.id) };
         store().registerGlobalPanel(prefixed);
         trackContribution(id, prefixed.id);
 
@@ -1469,7 +1496,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       registerMobileScreen(screen) {
         requirePerm(manifest, "right-panel");
-        const prefixed = { ...screen, id: screen.id.startsWith(`${id}:`) ? screen.id : `${id}:${screen.id}` };
+        const prefixed = { ...screen, id: ownId(screen.id) };
         store().registerMobileScreen(prefixed);
         trackContribution(id, prefixed.id);
         return () => store().unregisterMobileScreen(prefixed.id);
@@ -1485,7 +1512,12 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       registerContribution(slot: UISlot, fn: (ctx: any) => ContributedAction[]) {
         requirePerm(manifest, "ui-contributions");
-        return useUIContributionStore.getState().registerContribution(id, slot, fn);
+        const namespaced = (ctx: unknown) => {
+          const actions = fn(ctx);
+          if (!Array.isArray(actions)) return actions;
+          return actions.map((action) => action?.shortcutId ? { ...action, shortcutId: ownId(action.shortcutId) } : action);
+        };
+        return useUIContributionStore.getState().registerContribution(id, slot, namespaced);
       },
       registerStatusBarItem(slot: UIStatusBarSlot, fn: UIStatusBarContributionFactory) {
         requirePerm(manifest, "ui-contributions");
@@ -1834,6 +1866,19 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "sessions:write");
         return useSessionStore.getState().connect(connectionId, options);
       },
+      openLocalCommand(spec) {
+        // Snapshot before checking permissions: anything awaited later must not
+        // let the plugin change the spec past the gated checks.
+        const copy: LocalCommandTabSpec = {
+          ...spec,
+          ...(spec.args ? { args: [...spec.args] } : {}),
+          ...(spec.env ? { env: { ...spec.env } } : {}),
+        };
+        requireGated("local:exec");
+        if (copy.keyFromConnectionId) requireGated("local:key");
+        if (!whileActive("sessions.openLocalCommand")) throw new Error(inactiveError(id));
+        return openLocalCommandTabApi(copy);
+      },
       async close(sessionId) {
         requirePerm(manifest, "sessions:write");
         const result = closeSessionTabs([sessionId]);
@@ -2098,7 +2143,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         open: async (target, containerId, containerName) => {
           requireGated("docker:manage");
           if (target.isRemote) return dockerApi.exec.open(target, containerId, containerName);
-          return openLocalCommandTab(
+          return openLocalShellLineTab(
             target.localShell ?? undefined,
             dockerExecLabel(containerId, containerName),
             `docker exec -it ${containerId} sh`,
@@ -2114,7 +2159,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           const session = mainSessionStore.getState().sessions.find((s) => s.id === sessionId);
           if (session?.type === "ssh") return openKubernetesExec(sessionId, pod);
           if (session?.type !== "local") throw new Error(`session "${sessionId}" cannot run kubectl`);
-          return openLocalCommandTab(session.localShell, kubernetesExecLabel(pod), kubectlShellLine(pod));
+          return openLocalShellLineTab(session.localShell, kubernetesExecLabel(pod), kubectlShellLine(pod));
         },
       },
     },

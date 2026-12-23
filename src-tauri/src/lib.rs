@@ -348,6 +348,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_ctx::set_app(app.handle());
             commands::uploads::sweep_stale_copies(app.handle());
+            crate::local::session::sweep_stale_key_files(app.handle());
             app.manage(KnownHostsStore::load());
             app.manage(std::sync::Arc::new(
                 crate::ssh::auth_prompt::PendingPrompts::new(),
@@ -586,6 +587,7 @@ pub fn run() {
             commands::password_managers::pm_links_load,
             commands::password_managers::pm_links_save,
             commands::local::local_list_shells,
+            commands::local::local_program_exists,
             commands::local::local_connect,
             commands::local::local_ready,
             terminal_output::terminal_output_attach,
@@ -877,6 +879,7 @@ pub fn run() {
                 app.state::<SerialSessionManager>().release_all();
                 proxy::command::kill_all();
                 voltius_desktop::rdp::remove_unfinished();
+                crate::local::session::sweep_stale_key_files(app);
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

@@ -1022,6 +1022,14 @@
           "sftpRead": { "label": "读取文件", "description": "浏览并读取已保存的 SSH/FTP 主机以及本机上的文件。" },
           "sftpWrite": { "label": "写入和移动文件", "description": "在已保存的 SSH/FTP 主机和本机上创建、重命名、覆盖和删除文件，并在它们之间复制文件。这可能会永久销毁数据。" },
           "hostExec": { "label": "在你的主机上运行任意命令", "description": "以你的身份在任何已打开的主机和本机上运行任意命令并读取输出。这是完整的 shell 访问权限：可以读取机密、更改配置并永久删除数据。" },
+          "localExec": {
+            "label": "在终端标签中运行本地程序",
+            "description": "打开终端标签并在此电脑上运行任意可执行文件。这允许插件以自选参数启动本地程序（例如 sftp 客户端）。"
+          },
+          "localKey": {
+            "label": "在本地程序中使用主机私钥",
+            "description": "将已保存连接的私钥写入临时文件，并将其路径传给插件启动的本地程序。该程序可以读取该私钥并将其发送到任何地方。"
+          },
           "audit": {
             "label": "记录审计事件",
             "description": "在您的审计日志中添加描述其操作的条目。对于团队保险库中的主机，这些条目也会发送到该团队的服务器。"
@@ -1555,6 +1563,9 @@
       "bindingIdleTitle": "点击以重新绑定",
       "pressKey": "按键…",
       "unbound": "未设置",
+      "unsupportedModifier": "不支持此组合键，请使用 Cmd（macOS）或 Ctrl 作为修饰键",
+      "modifierRequired": "插件快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
+      "clearShortcut": "清除快捷键",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键——始终活跃",
       "group": {
@@ -1562,7 +1573,8 @@
         "tabs": "标签页",
         "navigation": "导航",
         "editing": "编辑",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "插件"
       },
       "items": {
         "omni":           { "label": "全局搜索",      "desc": "从一个地方访问所有内容" },

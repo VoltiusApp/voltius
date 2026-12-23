@@ -16,6 +16,7 @@ export function sessionMenuItems({
   onClose,
   onRename,
   extras = [],
+  pluginItems = [],
   scope = "tab",
 }: {
   session: TerminalSession;
@@ -27,6 +28,8 @@ export function sessionMenuItems({
   onRename: () => void;
   /** Caller-specific entries, inserted between reconnect and close. */
   extras?: ContextMenuItem[];
+  /** Actions contributed by plugins to the session context menu. */
+  pluginItems?: ContextMenuItem[];
   scope?: "tab" | "pane";
 }): ContextMenuItem[] {
   const items: ContextMenuItem[] = [
@@ -51,6 +54,7 @@ export function sessionMenuItems({
   }
 
   items.push(
+    ...pluginItems,
     {
       label: t("panes.header.reconnect"),
       icon: "lucide:rotate-cw",

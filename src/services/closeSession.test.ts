@@ -152,6 +152,15 @@ describe("quitting with an open transaction", () => {
   });
 });
 
+describe("closing a local command tab", () => {
+  test("disconnects even after the command failed and the session is in error state", () => {
+    const failed: TerminalSession = { id: "sftp", connectionId: "local", connectionName: "sftp", status: "error", type: "local", localCommand: "/usr/bin/sftp" };
+    setup([failed], {});
+    closeSessionTabs(["sftp"]);
+    expect(disconnect).toHaveBeenCalledWith("sftp");
+  });
+});
+
 describe("closing with unsaved edits in an editor pane", () => {
   const terminal: TerminalSession = { id: "term", connectionId: "web1", connectionName: "web1", status: "connected", type: "ssh" };
   const editor: TerminalSession = { id: "ed", connectionId: "web1", connectionName: "web1", status: "connected", type: "editor", editorFor: "term" };

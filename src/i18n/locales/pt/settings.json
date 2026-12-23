@@ -1149,6 +1149,14 @@
           "sftpRead": { "label": "Ler arquivos", "description": "Navegar e ler arquivos nos seus hosts SSH/FTP salvos e neste computador." },
           "sftpWrite": { "label": "Gravar e mover arquivos", "description": "Criar, renomear, substituir e excluir arquivos nos seus hosts SSH/FTP salvos e neste computador, e copiar arquivos entre eles. Isso pode destruir dados permanentemente." },
           "hostExec": { "label": "Executar qualquer comando nos seus hosts", "description": "Executar qualquer comando, como você, em qualquer host aberto e neste computador, e ler a saída. É acesso total ao shell: pode ler segredos, alterar configurações e destruir dados permanentemente." },
+          "localExec": {
+            "label": "Executar programas locais em separadores de terminal",
+            "description": "Abrir separadores de terminal que executam qualquer executável neste computador. Permite ao plugin iniciar programas locais como um cliente sftp com os argumentos que escolher."
+          },
+          "localKey": {
+            "label": "Usar chaves privadas de hosts em programas locais",
+            "description": "Gravar a chave privada de uma conexão salva em um arquivo temporário e passar seu caminho a um programa local iniciado pelo plugin. O programa pode ler a chave e enviá-la para onde quiser."
+          },
           "audit": { "label": "Registrar eventos de auditoria", "description": "Adicionar entradas ao seu registro de auditoria descrevendo o que ele fez. Para um host em um cofre de equipe, essas entradas também são enviadas ao servidor dessa equipe." },
           "auditRead": { "label": "Ler o registro de atividades", "description": "Ler o registro de atividades deste dispositivo, incluindo quais hosts foram acessados, quais arquivos foram tocados e o que outros plugins fizeram. Quando uma equipe é indicada, também lê o log do lado do servidor dessa equipe — a atividade de todos os membros." },
           "mcpContribute": { "label": "Expor ferramentas a agentes de IA externos", "description": "Permite que este plugin adicione seus próprios comandos ao servidor MCP do Voltius, para que qualquer agente de IA externo que você tenha conectado possa executá-los — usando as próprias permissões deste plugin." },
@@ -1583,6 +1591,9 @@
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
+      "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
+      "modifierRequired": "Atalhos de plugins precisam de Ctrl, Cmd, Alt ou uma tecla de função",
+      "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
       "group": {
@@ -1590,7 +1601,8 @@
         "tabs": "Abas",
         "navigation": "Navegação",
         "editing": "Edição",
-        "other": "Outros"
+        "other": "Outros",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

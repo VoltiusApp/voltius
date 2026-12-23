@@ -22,6 +22,7 @@ import { closeSessionTabs, closeSplitTabSessions } from "@/services/closeSession
 import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
 import { pinHostList } from "@/services/hostStack";
 import { sessionMenuItems, pinListExtra } from "@/utils/sessionMenuItems";
+import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { isProduction } from "@/lib/database/engines";
 import { sessionStatusTone } from "@/utils/statusTone";
@@ -360,6 +361,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                 closeLabel: t("layout.titleBar.closeTab"),
                 onClose: () => closeTabById(menuSession.id),
                 onRename: () => beginRename({ kind: "session", id: menuSession.id }),
+                pluginItems: sessionPluginMenuItems(menuSession, menuSession.id === activeSessionId && activeNav === "terminal" && !sftpPanelOpen && !splitTabActive),
                 extras: [...menuExtras, ...terminalWindowMenu(`session:${menuSession.id}`, scope?.id)],
               })
             : [...terminalWindowMenu(`split:${menuSplitTab!.id}`, scope?.id), ...splitTabMenuItems({
