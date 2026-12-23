@@ -6,6 +6,7 @@ import {
   formatShortcut,
   getAliases,
   getDefaultShortcut,
+  normalizeShortcutKey,
   pluginShortcutAlias,
   UNBOUND_ALIAS,
   type ShortcutAlias,
@@ -37,7 +38,8 @@ interface Row {
 }
 
 function matchesAlias(a: ShortcutAlias, key: string, ctrl: boolean, shift: boolean, alt: boolean): boolean {
-  return a.key !== "" && a.key === key && a.ctrl === ctrl && a.shift === shift && (a.alt ?? false) === alt;
+  return a.key !== "" && normalizeShortcutKey(a.key) === normalizeShortcutKey(key)
+    && a.ctrl === ctrl && a.shift === shift && (a.alt ?? false) === alt;
 }
 
 function matchesSearch(row: Row, q: string): boolean {
@@ -56,6 +58,7 @@ export default function ShortcutsSection() {
   const [query, setQuery] = useState("");
   const [recording, setRecording] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [conflictNote, setConflictNote] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(searchRef);
 
@@ -115,6 +118,7 @@ export default function ShortcutsSection() {
         e.stopPropagation();
         setRecording(null);
         setConflict(null);
+        setConflictNote(null);
         return;
       }
       if (BLOCKED_KEYS.has(e.key)) return;
@@ -122,12 +126,18 @@ export default function ShortcutsSection() {
 
       e.preventDefault();
       e.stopPropagation();
-      if (secondaryModifier(e)) return;
+      setConflict(null);
+      setConflictNote(null);
+      if (secondaryModifier(e)) {
+        setConflict(recording);
+        setConflictNote(t("settings.shortcuts.unsupportedModifier"));
+        return;
+      }
 
       const ctrl = primaryModifier(e);
       const shift = e.shiftKey;
       const alt = e.altKey;
-      const key = chordKey(e);
+      const key = normalizeShortcutKey(chordKey(e));
 
       const existing = rows.find((row) => {
         if (row.id === recording) return false;
@@ -135,14 +145,16 @@ export default function ShortcutsSection() {
           || row.aliases.some((a) => matchesAlias(a, key, ctrl, shift, alt));
       });
       if (existing) {
-        setConflict(existing.id);
-        setTimeout(() => setConflict(null), 1500);
+        // Keep recording and flag the row being edited; the conflicting row may be scrolled out of view.
+        setConflict(recording);
+        setConflictNote(`${t("settings.shortcuts.conflict")}: ${existing.label}`);
         return;
       }
 
       setKey(recording, key, ctrl, shift, alt);
       setRecording(null);
       setConflict(null);
+      setConflictNote(null);
     };
 
     view.addEventListener("keydown", handle, true);
@@ -155,7 +167,7 @@ export default function ShortcutsSection() {
 
   const isShortcutModified = (row: Row): boolean => {
     const def = row.defaultAlias;
-    return row.alias.key !== def.key || row.alias.ctrl !== def.ctrl
+    return normalizeShortcutKey(row.alias.key) !== normalizeShortcutKey(def.key) || row.alias.ctrl !== def.ctrl
       || row.alias.shift !== def.shift || (row.alias.alt ?? false) !== (def.alt ?? false);
   };
 
@@ -210,13 +222,19 @@ export default function ShortcutsSection() {
         <div className="mt-2.5 flex items-center justify-between text-xs">
           <span
             style={{
-              color: recording ? "var(--t-accent)" : "var(--t-text-muted)",
+              color: conflict
+                ? "var(--t-status-error)"
+                : recording
+                  ? "var(--t-accent)"
+                  : "var(--t-text-muted)",
               fontWeight: recording ? 500 : 400,
             }}
           >
-            {recording
-              ? t("settings.shortcuts.statusRecording")
-              : t("settings.shortcuts.statusIdle")}
+            {conflict
+              ? (conflictNote ?? t("settings.shortcuts.conflict"))
+              : recording
+                ? t("settings.shortcuts.statusRecording")
+                : t("settings.shortcuts.statusIdle")}
           </span>
           {query && (
             <span className="text-(--t-text-muted)">
@@ -271,6 +289,19 @@ export default function ShortcutsSection() {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
+                        {row.alias.key && !isRecording && (
+                          <button
+                            type="button"
+                            onClick={() => { setKey(row.id, "", false, false, false); setConflict(null); setConflictNote(null); }}
+                            className="p-1 rounded-sm transition-colors text-(--t-text-muted)"
+                            title={t("settings.shortcuts.clearShortcut")}
+                            aria-label={t("settings.shortcuts.clearShortcut")}
+                            onMouseEnter={(e) => { e.currentTarget.style.color = "var(--t-text-bright)"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = "var(--t-text-muted)"; }}
+                          >
+                            <Icon icon="lucide:x" width={11} />
+                          </button>
+                        )}
                         {modified && <ResetButton onReset={() => reset(row.id)} />}
                         {modified && <DirtyDot />}
 
@@ -278,6 +309,7 @@ export default function ShortcutsSection() {
                           onClick={() => {
                             setRecording(isRecording ? null : row.id);
                             setConflict(null);
+                            setConflictNote(null);
                           }}
                           className={`rounded-md text-2xs font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
                           style={{
@@ -285,16 +317,16 @@ export default function ShortcutsSection() {
                               ? "transparent"
                               : "var(--t-bg-base)",
                             border: `1px solid ${
-                              isRecording
-                                ? "var(--t-accent)"
-                                : isConflict
-                                  ? "var(--t-status-error)"
+                              isConflict
+                                ? "var(--t-status-error)"
+                                : isRecording
+                                  ? "var(--t-accent)"
                                   : "var(--t-border)"
                             }`,
-                            color: isRecording
-                              ? "var(--t-accent)"
-                              : isConflict
-                                ? "var(--t-status-error)"
+                            color: isConflict
+                              ? "var(--t-status-error)"
+                              : isRecording
+                                ? "var(--t-accent)"
                                 : "var(--t-text-primary)",
                             padding: "5px 9px",
                             minWidth: "92px",
@@ -311,9 +343,9 @@ export default function ShortcutsSection() {
                               e.currentTarget.style.color = "var(--t-text-primary)";
                             }
                           }}
-                          title={isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
+                          title={isConflict ? (conflictNote ?? t("settings.shortcuts.conflict")) : isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
                         >
-                          {isRecording ? t("settings.shortcuts.pressKey") : isConflict ? t("settings.shortcuts.conflict") : formatShortcut(row.alias) || t("settings.shortcuts.unbound")}
+                          {isConflict ? t("settings.shortcuts.conflict") : isRecording ? t("settings.shortcuts.pressKey") : formatShortcut(row.alias) || t("settings.shortcuts.unbound")}
                         </button>
 
                         {aliases.map((alias) => (

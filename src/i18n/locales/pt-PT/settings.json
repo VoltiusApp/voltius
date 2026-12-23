@@ -1811,6 +1811,8 @@
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
+      "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
+      "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
       "group": {

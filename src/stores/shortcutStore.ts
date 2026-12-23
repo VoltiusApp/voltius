@@ -94,7 +94,7 @@ export function parseShortcutAlias(raw: string | undefined): ShortcutAlias {
   const rawKey = parts.pop() ?? "";
   const key = rawKey === "space" ? " " : rawKey;
   return {
-    key: key.length === 1 ? key.toLowerCase() : key,
+    key: normalizeShortcutKey(key),
     ctrl: parts.includes("ctrl"),
     shift: parts.includes("shift"),
     alt: parts.includes("alt"),
@@ -150,7 +150,7 @@ export const useShortcutStore = create<ShortcutStore>()(
       },
 
       setKey: (id, key, ctrl, shift, alt) => {
-        const alias: ShortcutAlias = { key, ctrl, shift, alt };
+        const alias: ShortcutAlias = { key: normalizeShortcutKey(key), ctrl, shift, alt };
         const isCore = get().shortcuts.some((sc) => sc.id === id);
         if (!isCore && !id.includes(":")) return;
         set((s) => isCore
@@ -220,14 +220,14 @@ export const useShortcutStore = create<ShortcutStore>()(
 );
 
 // Single-char letter keys normalize case so Ctrl+Shift+H matches defaultKey "h"
-function normalizeKey(k: string): string {
+export function normalizeShortcutKey(k: string): string {
   return k.length === 1 ? k.toLowerCase() : k;
 }
 
 type StoredShortcut = Record<string, unknown>;
 
 const holdsDefault = (sc: StoredShortcut, def: Omit<Shortcut, "key">) =>
-  normalizeKey(String(sc.key)) === normalizeKey(def.defaultKey) && sc.ctrl === def.ctrl && sc.shift === def.shift && (sc.alt ?? false) === def.alt;
+  normalizeShortcutKey(String(sc.key)) === normalizeShortcutKey(def.defaultKey) && sc.ctrl === def.ctrl && sc.shift === def.shift && (sc.alt ?? false) === def.alt;
 
 /** Notes used to own New window's chord: move it when it still does, and never take a chord the user gave to anything else. */
 function giveNewWindowItsChord(shortcuts: StoredShortcut[]) {
@@ -245,8 +245,8 @@ function giveNewWindowItsChord(shortcuts: StoredShortcut[]) {
 export function matchShortcutAlias(alias: ShortcutAlias, e: KeyboardEvent): boolean {
   if (!alias.key || secondaryModifier(e)) return false;
   const ctrl = primaryModifier(e);
-  const key = normalizeKey(chordKey(e));
-  return ctrl === alias.ctrl && e.shiftKey === alias.shift && e.altKey === (alias.alt ?? false) && key === normalizeKey(alias.key);
+  const key = normalizeShortcutKey(chordKey(e));
+  return ctrl === alias.ctrl && e.shiftKey === alias.shift && e.altKey === (alias.alt ?? false) && key === normalizeShortcutKey(alias.key);
 }
 
 export function matchShortcut(id: string, e: KeyboardEvent): boolean {

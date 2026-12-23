@@ -55,6 +55,26 @@ describe("plugin shortcuts in the shortcut store", () => {
     expect(getShortcutHint("p:open")).toBe("Ctrl+G");
   });
 
+  test("clearing a plugin shortcut overrides its default until reset", () => {
+    useShortcutStore.getState().registerPluginShortcut(shortcut({
+      defaultAlias: { key: "f", ctrl: true, shift: true, alt: false },
+    }));
+    useShortcutStore.getState().setKey("p:open", "", false, false, false);
+    expect(getShortcutHint("p:open")).toBe("");
+    expect(matchShortcut("p:open", press("F", { ctrlKey: true, shiftKey: true }))).toBe(false);
+
+    useShortcutStore.getState().reset("p:open");
+    expect(getShortcutHint("p:open")).toBe("Ctrl+Shift+F");
+    expect(matchShortcut("p:open", press("F", { ctrlKey: true, shiftKey: true }))).toBe(true);
+  });
+
+  test("setKey normalizes single-character keys", () => {
+    useShortcutStore.getState().registerPluginShortcut(shortcut());
+    useShortcutStore.getState().setKey("p:open", "G", true, true, false);
+    expect(getShortcutHint("p:open")).toBe("Ctrl+Shift+G");
+    expect(matchShortcut("p:open", press("g", { ctrlKey: true, shiftKey: true }))).toBe(true);
+  });
+
   test("resetAll clears plugin bindings", () => {
     useShortcutStore.getState().registerPluginShortcut(shortcut());
     useShortcutStore.getState().setKey("p:open", "g", true, false, false);

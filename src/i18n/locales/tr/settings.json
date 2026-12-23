@@ -1399,6 +1399,8 @@
       "bindingIdleTitle": "Yeniden atamak için tıklayın",
       "pressKey": "Tuşa basın…",
       "unbound": "Atanmadı",
+      "unsupportedModifier": "Bu tuş kombinasyonu desteklenmiyor — uygulama değiştiricisini kullanın (macOS'ta Cmd, diğerlerinde Ctrl)",
+      "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",
       "group": {

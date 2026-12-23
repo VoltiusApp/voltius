@@ -1566,6 +1566,8 @@
       "bindingIdleTitle": "Klicken zum Neubelegen",
       "pressKey": "Taste drücken…",
       "unbound": "Nicht belegt",
+      "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
+      "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel, immer aktiv",
       "group": {

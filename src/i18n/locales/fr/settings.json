@@ -1580,6 +1580,8 @@
       "bindingIdleTitle": "Cliquer pour modifier",
       "pressKey": "Appuyez sur une touche…",
       "unbound": "Non défini",
+      "unsupportedModifier": "Cette combinaison n'est pas prise en charge — utilisez la touche de modification de l'application (Cmd sur macOS, Ctrl ailleurs)",
+      "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe — toujours actif",
       "group": {

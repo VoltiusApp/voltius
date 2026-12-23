@@ -1566,6 +1566,8 @@
       "bindingIdleTitle": "Click to rebind",
       "pressKey": "Press key…",
       "unbound": "Not set",
+      "unsupportedModifier": "This key combination isn't supported — use the app modifier (Cmd on macOS, Ctrl elsewhere)",
+      "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
       "aliasTitle": "Fixed shortcut — always active",
       "group": {

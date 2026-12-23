@@ -1825,6 +1825,8 @@
       "bindingIdleTitle": "Kliknutím změníte",
       "pressKey": "Stiskněte klávesu…",
       "unbound": "Nenastaveno",
+      "unsupportedModifier": "Tato kombinace kláves není podporována – použijte modifikační klávesu aplikace (Cmd na macOS, jinde Ctrl)",
+      "clearShortcut": "Vymazat zkratku",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka — vždy aktivní",
       "group": {
