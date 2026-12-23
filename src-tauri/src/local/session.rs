@@ -374,7 +374,7 @@ mod tests {
         replace_key_placeholder(&mut args, "/tmp/key");
         assert_eq!(
             args,
-            vec!["-i", "/tmp/key", "host"]
+            ["-i", "/tmp/key", "host"]
                 .iter()
                 .map(|s| s.to_string())
                 .collect::<Vec<_>>()
@@ -385,6 +385,7 @@ mod tests {
     #[test]
     fn writes_the_key_file_private_and_removes_it_on_cleanup() {
         use std::os::unix::fs::PermissionsExt;
+        #[allow(clippy::disallowed_methods)] // tests run on desktop
         let dir = std::env::temp_dir();
         let id = format!("test-{}", std::process::id());
         let path = write_key_file(&dir, &id, "PRIVATE KEY").expect("key file");
@@ -393,7 +394,7 @@ mod tests {
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
-        shell_integration::cleanup(&[path.clone()]);
+        shell_integration::cleanup(std::slice::from_ref(&path));
         assert!(!path.exists());
     }
 
