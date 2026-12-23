@@ -7,6 +7,8 @@ import { useUIStore } from "@/stores/uiStore";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { Pills } from "@/components/shared/Pills";
 import KeySelector from "@/components/connections/KeySelector";
+import { isSecurityKeyFile } from "@/components/keychain/keyDetection";
+import { SecurityKeyError } from "@/components/keychain/SecurityKeyError";
 import { DecisionPanel } from "./DecisionPanel";
 import { OverlayIdentityField } from "./OverlayIdentityField";
 import { identityOverride, repairSaveTarget, type SaveTarget } from "./saveTarget";
@@ -65,7 +67,7 @@ export function AuthPromptPanel({
 
   const hasAuth =
     mode === "password" ? !!password :
-    mode === "key" ? (!!keyId || !!privateKey.trim()) :
+    mode === "key" ? (!!keyId || (!!privateKey.trim() && !isSecurityKeyFile(privateKey))) :
     !!identityId;
 
   const buildOverride = (): ConnectRetryOverride => {
@@ -156,6 +158,7 @@ export function AuthPromptPanel({
                   spellCheck={false}
                   className="w-full px-3 py-2 rounded-lg font-mono text-xs h-24 resize-none outline-hidden bg-(--t-bg-base) border border-(--t-border) text-(--t-text-primary) focus:border-(--t-accent)"
                 />
+                <SecurityKeyError privateKey={privateKey} />
                 {privateKey.trim() && (
                   <div className="relative">
                     <input

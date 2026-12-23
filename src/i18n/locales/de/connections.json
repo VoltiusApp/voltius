@@ -56,10 +56,12 @@
       "protocolWeb": "Web (HTTP/HTTPS)",
       "protocolVnc": "VNC (Remote-Desktop)",
       "protocolRdp": "RDP (Remote-Desktop)",
+      "protocolTelnet": "Telnet (unverschlüsselt)",
       "webdavUrl": "Server-URL",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Gib eine http://- oder https://-Adresse ein, ohne Benutzername, Passwort, ? oder #",
       "webdavPlaintextWarning": "Nicht verschlüsselt: Dein Passwort wird im Klartext gesendet. Verwende https://, wenn der Server es unterstützt.",
+      "telnetPlaintextWarning": "Unverschlüsselt: Benutzername, Passwort und alles, was du tippst, gehen im Klartext über das Netz. Nutze Telnet nur in einem vertrauenswürdigen Verwaltungsnetz oder über einen Jump-Host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Legacy-Algorithmen",
@@ -100,6 +102,7 @@
       "desktopViewOnly": "Nur ansehen",
       "desktopViewOnlyHint": "Öffnet den Desktop, ohne Tastatur, Maus oder Zwischenablage zu senden; in der Symbolleiste des Tabs lässt es sich ausschalten.",
       "vncUsernameHint": "Auf einem Mac den Kontonamen verwenden, mit dem du dich anmeldest.",
+      "telnetLoginHint": "Wird gesendet, wenn der Server nach dem Login fragt, das Passwort, wenn er danach fragt. Lass beides leer, um es selbst einzugeben.",
       "rdpDomain": "Domäne",
       "rdpDomainHint": "Für ein Domänenkonto, z. B. CORP oder corp.example.com. Für ein lokales Konto leer lassen.",
       "rdpKdc": "Domänencontroller (KDC)",
@@ -204,6 +207,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "Lokales Echo",
+      "options": {
+        "auto": "Lokales Echo: automatisch",
+        "on": "Lokales Echo: immer an",
+        "off": "Lokales Echo: immer aus"
+      },
+      "hints": {
+        "auto": "Echo, bis der Server selbst echot",
+        "on": "Für Geräte, die ein Echo ankündigen, aber keins senden. Getippte Passwörter sind dann sichtbar",
+        "off": "Für Konsolen-Ports, die selbst echoen"
       }
     },
     "envVarsPanel": {

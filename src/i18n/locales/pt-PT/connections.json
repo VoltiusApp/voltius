@@ -56,10 +56,12 @@
       "protocolWeb": "Web (HTTP/HTTPS)",
       "protocolVnc": "VNC (ambiente de trabalho remoto)",
       "protocolRdp": "RDP (ambiente de trabalho remoto)",
+      "protocolTelnet": "Telnet (não encriptado)",
       "webdavUrl": "URL do Servidor",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Insira um endereço http:// ou https://, sem utilizador, palavra-passe, ? ou #",
       "webdavPlaintextWarning": "Não encriptado — sua palavra-passe é enviada em texto claro. Use https:// se o servidor suportar.",
+      "telnetPlaintextWarning": "Não encriptado: o nome de utilizador, a palavra-passe e tudo o que escreve são enviados em texto claro. Use o Telnet apenas numa rede de gestão de confiança, ou ligue através de um jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Algoritmos Legados",
@@ -100,6 +102,7 @@
       "desktopViewOnly": "Apenas visualização",
       "desktopViewOnlyHint": "Abre o ambiente de trabalho sem enviar teclado, rato ou área de transferência; a barra de ferramentas do separador permite desligá-lo.",
       "vncUsernameHint": "Num Mac, use o nome da conta com que inicia sessão.",
+      "telnetLoginHint": "Enviado quando o servidor pede o login, e a palavra-passe quando a pede. Deixe ambos vazios para os escrever você mesmo.",
       "rdpDomain": "Domínio",
       "rdpDomainHint": "Para uma conta de domínio, como CORP ou corp.example.com. Deixe vazio para uma conta local.",
       "rdpKdc": "Controlador de domínio (KDC)",
@@ -204,6 +207,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "Eco local",
+      "options": {
+        "auto": "Eco local: automático",
+        "on": "Eco local: sempre ativo",
+        "off": "Eco local: sempre desativado"
+      },
+      "hints": {
+        "auto": "Faz eco até o servidor assumir o eco",
+        "on": "Para um equipamento que anuncia eco mas não o faz. As palavras-passe escritas também aparecem",
+        "off": "Para uma porta de consola que já faz eco sozinha"
       }
     },
     "envVarsPanel": {

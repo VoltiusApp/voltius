@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "編集中...",
         "saving": "保存中...",
-        "saved": "保存しました"
+        "saved": "保存しました",
+        "error": "保存できませんでした"
       }
     },
     "vaultPicker": {

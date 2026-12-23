@@ -52,9 +52,19 @@ export function clampTerminalFontSize(value: number): number {
 
 export const RIGHT_PANEL_WIDTH = { default: 300, min: 300, max: 560 } as const;
 
+function clampWidth(value: number, range: { default: number; min: number; max: number }): number {
+  const width = Number.isFinite(value) ? Math.round(value) : range.default;
+  return Math.min(range.max, Math.max(range.min, width));
+}
+
 export function clampRightPanelWidth(value: number): number {
-  const width = Number.isFinite(value) ? Math.round(value) : RIGHT_PANEL_WIDTH.default;
-  return Math.min(RIGHT_PANEL_WIDTH.max, Math.max(RIGHT_PANEL_WIDTH.min, width));
+  return clampWidth(value, RIGHT_PANEL_WIDTH);
+}
+
+export const SIDE_TAB_RAIL_WIDTH = { default: 224, min: 150, max: 360 } as const;
+
+export function clampSideTabWidth(value: number): number {
+  return clampWidth(value, SIDE_TAB_RAIL_WIDTH);
 }
 
 export interface DatabaseLayout {
@@ -152,6 +162,8 @@ interface UIStore {
   rightPanelOpen: boolean;
   rightPanelSection: RightPanelSection;
   rightPanelWidth: number;
+  sideTabWidth: number;
+  sideTabCollapsed: boolean;
   databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
@@ -216,6 +228,8 @@ interface UIStore {
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelSection: (section: RightPanelSection) => void;
   setRightPanelWidth: (width: number) => void;
+  setSideTabWidth: (width: number) => void;
+  setSideTabCollapsed: (collapsed: boolean) => void;
   setDatabaseLayout: (patch: Partial<DatabaseLayout>) => void;
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
@@ -302,6 +316,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         rightPanelOpen: false,
         rightPanelSection: "themes" as RightPanelSection,
         rightPanelWidth: RIGHT_PANEL_WIDTH.default,
+        sideTabWidth: SIDE_TAB_RAIL_WIDTH.default,
+        sideTabCollapsed: false,
         databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
@@ -378,6 +394,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setRightPanelOpen: (open) => set({ rightPanelOpen: open }),
         setRightPanelSection: (section) => set({ rightPanelSection: section }),
         setRightPanelWidth: (width) => set({ rightPanelWidth: clampRightPanelWidth(width) }),
+        setSideTabWidth: (width) => set({ sideTabWidth: clampSideTabWidth(width) }),
+        setSideTabCollapsed: (collapsed) => set({ sideTabCollapsed: collapsed }),
         setDatabaseLayout: (patch) => set((s) => ({ databaseLayout: { ...s.databaseLayout, ...patch } })),
         toggleRightPanel: (section) =>
           set((s) => ({
@@ -474,6 +492,8 @@ export const mainUIStore = create<UIStore>()(
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
+        sideTabWidth: state.sideTabWidth,
+        sideTabCollapsed: state.sideTabCollapsed,
         hostPanelPinned: state.hostPanelPinned,
       }),
     },

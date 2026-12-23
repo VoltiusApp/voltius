@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "Stichwort-Hervorhebung",
-        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben. Funktioniert in Sitzungen mit Shell-Integration.",
+        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben.",
         "addRule": "Regel hinzufügen",
         "deleteRule": "Regel löschen",
         "ruleEnabled": "Regel aktivieren",
         "color": "Farbe",
         "wordsPlaceholder": "Wort hinzufügen…",
-        "removeWord": "{{word}} entfernen"
+        "removeWord": "{{word}} entfernen",
+        "regex": "Reguläre Ausdrücke verwenden",
+        "patternsPlaceholder": "Regulären Ausdruck hinzufügen, z. B. \\d+",
+        "invalidPattern": "Kein gültiger regulärer Ausdruck, wird nicht verwendet",
+        "slowPattern": "Die Suche dauerte zu lange, wird bis zum Neustart von Voltius nicht verwendet"
       },
       "extraKeys": {
         "title": "Zusatztasten",
@@ -102,6 +106,10 @@
       "groupTabsByHost": {
         "title": "Tabs nach Host gruppieren",
         "desc": "Sitzungen auf demselben Host teilen sich einen Tab. Fahre mit der Maus darüber, um zwischen ihnen zu wechseln."
+      },
+      "sideTabs": {
+        "title": "Seitenleiste für Tabs",
+        "desc": "Tabs in einer vertikalen Leiste links anzeigen – in Terminal-, Tresor- und SFTP-Ansichten."
       },
       "databaseCompactRows": {
         "title": "Kompakte Tabellenzeilen",
@@ -1132,6 +1140,14 @@
           "sftpRead": { "label": "Dateien lesen", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer durchsuchen und lesen." },
           "sftpWrite": { "label": "Dateien schreiben und verschieben", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer anlegen, umbenennen, überschreiben und löschen sowie Dateien zwischen ihnen kopieren. Dabei können Daten dauerhaft zerstört werden." },
           "hostExec": { "label": "Beliebige Befehle auf deinen Hosts ausführen", "description": "Beliebige Befehle als du auf jedem geöffneten Host und auf diesem Computer ausführen und ihre Ausgabe lesen. Das ist voller Shell-Zugriff: Es kann Geheimnisse lesen, die Konfiguration ändern und Daten dauerhaft zerstören." },
+          "localExec": {
+            "label": "Lokale Programme in Terminal-Tabs ausführen",
+            "description": "Öffnet Terminal-Tabs, die beliebige Programme auf diesem Computer ausführen. Das Plugin kann so lokale Programme wie einen sftp-Client mit selbst gewählten Argumenten starten."
+          },
+          "localKey": {
+            "label": "Private Host-Schlüssel in lokalen Programmen verwenden",
+            "description": "Schreibt den privaten Schlüssel einer gespeicherten Verbindung in eine temporäre Datei und übergibt deren Pfad an ein vom Plugin gestartetes lokales Programm. Das Programm kann den Schlüssel lesen und beliebig weitergeben."
+          },
           "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },
           "auditRead": { "label": "Das Aktivitätsprotokoll lesen", "description": "Das Aktivitätsprotokoll dieses Geräts lesen, einschließlich der erreichten Hosts, der berührten Dateien und dessen, was andere Plugins getan haben. Wird ein Team angegeben, liest es auch das serverseitige Protokoll dieses Teams, also die Aktivität aller Mitglieder." },
           "mcpContribute": { "label": "Tools für externe KI-Agenten bereitstellen", "description": "Lässt dieses Plugin eigene Befehle zum Voltius-MCP-Server hinzufügen, sodass jeder verbundene externe KI-Agent sie ausführen kann, mit den Berechtigungen dieses Plugins." },
@@ -1370,6 +1386,10 @@
         "title": "Shell-Integration",
         "desc": "Klinkt sich in die entfernte oder lokale Shell ein, damit sie ihr Arbeitsverzeichnis meldet (OSC 7), für Dateibereiche, die dem aktuellen Verzeichnis folgen. Sehen Begrüßungsbanner oder Prompt eines Hosts falsch aus, deaktiviere sie dort. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben."
       },
+      "telnet": {
+        "title": "Telnet-Hosts",
+        "desc": "Telnet-Hosts anlegen und öffnen, für Switches, OLTs und andere Geräte ohne SSH. Telnet ist unverschlüsselt: Benutzernamen, Passwörter und alles auf dem Bildschirm gehen im Klartext über das Netz."
+      },
       "teamPresenceTitle": "Team-Präsenz",
       "teamPresence": {
         "title": "Teilen, welche Hosts aus Team-Tresoren du nutzt",
@@ -1470,6 +1490,9 @@
       "groupTabsByHost": {
         "label": "Tabs nach Host gruppieren"
       },
+      "sideTabs": {
+        "label": "Seitenleiste für Tabs"
+      },
       "databaseCompactRows": {
         "label": "Kompakte Tabellenzeilen"
       },
@@ -1502,6 +1525,9 @@
       },
       "reachability": {
         "label": "Erreichbarkeitsprüfung"
+      },
+      "telnet": {
+        "label": "Telnet-Hosts"
       },
       "teamPresence": {
         "label": "Team-Präsenz"
@@ -1551,6 +1577,9 @@
       "bindingIdleTitle": "Klicken zum Neubelegen",
       "pressKey": "Taste drücken…",
       "unbound": "Nicht belegt",
+      "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
+      "modifierRequired": "Tastenkürzel von Plugins brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
+      "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel, immer aktiv",
       "group": {
@@ -1558,7 +1587,8 @@
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Bearbeiten",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

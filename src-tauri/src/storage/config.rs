@@ -46,12 +46,14 @@ pub enum ConnectionType {
     Database,
     Vnc,
     Rdp,
+    /// A plaintext Telnet terminal (RFC 854), for equipment without SSH.
+    Telnet,
     /// A type from a newer version, written back unchanged so a save never turns it into SSH.
     Other(String),
 }
 
 impl ConnectionType {
-    const KNOWN: [Self; 8] = [
+    const KNOWN: [Self; 9] = [
         Self::Ssh,
         Self::Serial,
         Self::Ftp,
@@ -60,6 +62,7 @@ impl ConnectionType {
         Self::Database,
         Self::Vnc,
         Self::Rdp,
+        Self::Telnet,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -72,6 +75,7 @@ impl ConnectionType {
             Self::Database => "database",
             Self::Vnc => "vnc",
             Self::Rdp => "rdp",
+            Self::Telnet => "telnet",
             Self::Other(s) => s,
         }
     }
@@ -382,6 +386,9 @@ pub struct Connection {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     /// FTP only: use explicit FTPS (AUTH TLS) instead of plain FTP.
     #[serde(default)]
     pub ftp_secure: bool,
@@ -497,6 +504,9 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     #[serde(default)]
     pub ftp_secure: bool,
     #[serde(default)]
@@ -1461,6 +1471,7 @@ mod tests {
             serial_stop_bits: Some(1),
             serial_flow_control: Some("none".into()),
             serial_auto_reconnect: Some(true),
+            telnet_local_echo: None,
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,

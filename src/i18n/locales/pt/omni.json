@@ -48,6 +48,7 @@
       "portWeb": "{{protocol}} — página web",
       "remoteDesktop": "{{protocol}} — área de trabalho remota",
       "serialConnection": "Conexão serial",
+      "telnetConnection": "Telnet, não criptografado",
       "configurePortAndBaud": "Configurar porta e baud",
       "localShellNamed": "Shell local ({{shell}})",
       "localShell": "Shell local",

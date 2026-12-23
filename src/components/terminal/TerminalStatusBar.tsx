@@ -26,16 +26,17 @@ import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/
 import { StatusDot } from "@/components/shared/StatusDot";
 import { STATUS_STRIP_ITEM, StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/shared/StatusStrip";
 import { latencyColor, latencyTone, pingStatusTone } from "@/utils/statusTone";
-import type { SerialConnectParams, SerialLine, SerialLines } from "@/types";
+import type { SerialConnectParams, SerialLine, SerialLines, TerminalTransport } from "@/types";
 import { serialSendBreak } from "@/services/serial";
 import type { TerminalStatusBarContributionContext } from "@/plugins/api";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 import { pluginPanelId } from "./terminalPanels";
+import { hostAndPort } from "@/utils/connectionType";
 
 
 interface Props {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   connectionId: string;
   connectionName?: string;
   serialConfig?: SerialConnectParams;
@@ -55,6 +56,7 @@ interface ConnectedSystemInfo {
 function sessionBadge(sessionType: Props["sessionType"], t: TFunction): string {
   if (sessionType === "ssh") return t("terminal.statusBar.badge.ssh");
   if (sessionType === "serial") return t("terminal.statusBar.badge.serial");
+  if (sessionType === "telnet") return t("terminal.statusBar.badge.telnet");
   return t("terminal.statusBar.badge.local");
 }
 
@@ -367,7 +369,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   const copyHostText = sessionType === "ssh" && connection
     ? userAtHost
-    : (serialConfig?.port ?? "");
+    : sessionType === "telnet" ? (connection ? hostAndPort(connection) : "") : (serialConfig?.port ?? "");
 
   const serialLabel = serialConfig
     ? t("panes.terminal.serialSubtitle", { port: serialConfig.port, baud: serialConfig.baud })
@@ -402,12 +404,13 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
         disconnectItem,
       ];
     }
-    if (sessionType === "serial" && serialConfig) {
+    // Serial copies its port, Telnet its address.
+    if ((sessionType === "serial" || sessionType === "telnet") && copyHostText) {
       return [
         {
-          label: t("terminal.statusBar.copyLabel", { text: serialConfig.port }),
+          label: t("terminal.statusBar.copyLabel", { text: copyHostText }),
           icon: "lucide:copy",
-          onClick: () => writeClipboard(serialConfig.port).catch(() => {}),
+          onClick: () => writeClipboard(copyHostText).catch(() => {}),
         },
         disconnectItem,
       ];
@@ -418,7 +421,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       ];
     }
     return [];
-  }, [sessionType, connection, userAtHost, serialConfig, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, t]);
+  }, [sessionType, connection, userAtHost, copyHostText, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, t]);
 
   const statusBarContributionContext = useMemo<TerminalStatusBarContributionContext>(() => ({
     sessionId,
@@ -722,6 +725,16 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 </div>
               )}
             </div>
+          )}
+          {sessionType === "telnet" && (
+            <span
+              title={t("terminal.statusBar.telnetPlaintext")}
+              className={`flex items-center gap-1 px-1 text-(--t-status-warning) ${STATUS_STRIP_ITEM}`}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              <Icon icon="lucide:shield-off" width={11} />
+              {t("terminal.statusBar.telnetUnencrypted")}
+            </span>
           )}
           {sessionType === "serial" && (
             <>

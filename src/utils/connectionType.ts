@@ -4,12 +4,17 @@ import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
-  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true,
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true,
 } satisfies Record<ConnectionType, true>));
 
-/** VNC is never probed: TigerVNC blacklists an address after a few connections that don't authenticate. */
+/** VNC is never probed: TigerVNC blacklists an address after a few connections that don't authenticate.
+ *  Nor is Telnet: each probe takes one of the few vty slots of a switch or OLT, and lands in its log. */
 export function probesReachability(c: Pick<Connection, "connection_type">): boolean {
-  return c.connection_type !== "serial" && c.connection_type !== "vnc";
+  return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet";
+}
+
+export function hostAndPort(c: { host?: string; port?: number }): string {
+  return `${c.host ?? ""}:${c.port ?? ""}`;
 }
 
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
@@ -33,6 +38,18 @@ export function isWebProtocol(c: Pick<Connection, "connection_type">): boolean {
 
 export function isDatabaseProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "database";
+}
+
+export const TELNET_DEFAULT_PORT = 23;
+
+export function isTelnetProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "telnet";
+}
+
+/** Serial and Telnet hosts carry bytes straight into a terminal: there is no shell to
+ *  run SFTP, metrics, process lists or discovery through. */
+export function isRawTerminalProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "serial" || isTelnetProtocol(c);
 }
 
 export const DESKTOP_DEFAULT_PORT = { vnc: 5900, rdp: 3389 } as const;
@@ -59,9 +76,9 @@ export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
   return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !opensOwnPane(c);
 }
 
-/** Serial hosts are ruled out by each caller, which tells them apart differently. */
+/** Telnet hosts have none. Serial hosts are ruled out by each caller, which tells them apart differently. */
 export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
-  return isSupportedConnectionType(c) && !opensOwnPane(c);
+  return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c);
 }
 
 export function openIcon(c: Pick<Connection, "connection_type">): string {

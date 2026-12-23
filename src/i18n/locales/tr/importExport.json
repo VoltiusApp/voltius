@@ -111,7 +111,8 @@
         "include": "Include okunamadı",
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
-        "proxyCommand": "ProxyCommand henüz desteklenmiyor"
+        "proxyCommand": "ProxyCommand henüz desteklenmiyor",
+        "unreadable": "Okunamadı: Termius bu kayıtlar için bir kimlik kaydetmemiş"
       }
     },
     "fileInput": {
@@ -209,12 +210,12 @@
       },
       "putty": {
         "sub": ".reg veya oturum",
-        "hint": "Kayıtlı oturumları Windows'ta kayıt defterinden, Linux ve macOS'ta ~/.putty/sessions konumundan okur. Bir .reg dışa aktarımını bırakabilir veya oturum dosyalarını yapıştırabilirsiniz. SSH ve seri oturumlar, proxy'ler ve tüneller içe aktarılır; anahtar dosyaları aktarılmaz.",
+        "hint": "Kayıtlı oturumları Windows'ta kayıt defterinden, Linux ve macOS'ta ~/.putty/sessions konumundan okur. Bir .reg dışa aktarımını bırakabilir veya oturum dosyalarını yapıştırabilirsiniz. SSH, seri ve Telnet oturumları, proxy'ler ve tüneller içe aktarılır; anahtar dosyaları aktarılmaz.",
         "placeholder": "PuTTY .reg dışa aktarımını buraya bırakın veya oturum dosyalarını yapıştırın…"
       },
       "securecrt": {
         "sub": "Oturum .ini · XML dışa aktarımı",
-        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH ve seri oturumlar kayıtlı parolalarıyla içe aktarılır; Telnet, RLogin, Raw ve diğer protokoller atlanır.",
+        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH, seri ve Telnet oturumları içe aktarılır, SSH ve Telnet oturumları kayıtlı parolalarıyla birlikte; RLogin, Raw ve diğer protokoller atlanır.",
         "placeholder": "Bir SecureCRT oturum .ini dosyasını ya da .xml dışa aktarımını buraya bırakın veya içeriğini yapıştırın…"
       },
       "remmina": {

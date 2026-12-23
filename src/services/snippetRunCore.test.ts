@@ -5,7 +5,7 @@ import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 vi.mock("@/hooks/useTerminal", () => ({ readTerminalSelection: (id: string) => `sel-${id}` }));
 vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(async () => "clip") }));
 
-import { resolveSnippetPayload, sharedInputsFor, snippetTextFor } from "./snippetRunCore.ts";
+import { resolveSnippetPayload, sharedInputsFor, snippetTextFor, targetContext } from "./snippetRunCore.ts";
 
 const ctx = { connectionHost: "h", connectionUsername: "u", connectionName: "n", clipboard: "clip" };
 const script = (content: string) => ({ id: "1", name: "s", steps: [{ kind: "script", content }] }) as Snippet;
@@ -65,6 +65,20 @@ describe("new built-in variables", () => {
     expect(textFor({ id: "none", type: "ssh", connectionId: "c1", connectionName: "a" })).toEqual({ unknown: ["terminal.cwd"] });
     expect(snippetTextFor("cat {{terminal.selection}}", { "terminal.selection": "" }, connections)({ type: "ssh", connectionId: "c1", connectionName: "a" }))
       .toEqual({ unknown: ["terminal.selection"] });
+  });
+
+  it.each([
+    "/tmp/$(id)", "/tmp/`id`", "/tmp/a;id", "/tmp/a&id", "/tmp/a|id", "/tmp/a\nid", "/tmp/a\rid", "/tmp/a\u001b[201~id",
+    "/tmp/a'b", '/tmp/a"b', "/tmp/a>b", "/tmp/%PATH%", "/tmp/a\u0085id",
+  ])("does not put a reported directory with shell syntax into a command: %j", (cwd) => {
+    useTerminalCwdStore.getState().setCwd("s3", cwd);
+    const textFor = snippetTextFor("cd {{terminal.cwd}}", {}, connections);
+    expect(textFor({ id: "s3", type: "ssh", connectionId: "c1", connectionName: "a" })).toEqual({ unknown: ["terminal.cwd"] });
+  });
+
+  it.each(["/srv/my app", "C:/Users/me/src", "/home/é/日本", "/opt/a-b_c.d+e@f:g,h=i~"])("keeps an ordinary directory: %s", (cwd) => {
+    useTerminalCwdStore.getState().setCwd("s4", cwd);
+    expect(targetContext({ id: "s4", type: "local", connectionId: "", connectionName: "" }, []).terminalCwd).toBe(cwd);
   });
 
   it("takes one uuid and time for the whole run", () => {

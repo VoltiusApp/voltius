@@ -124,7 +124,8 @@
         "include": "Include illisible",
         "includeOutside": "Include hors de ~/.ssh : non lu",
         "key": "Le chemin IdentityFile contient des jetons impossibles à résoudre",
-        "proxyCommand": "ProxyCommand n'est pas encore pris en charge"
+        "proxyCommand": "ProxyCommand n'est pas encore pris en charge",
+        "unreadable": "Illisibles : Termius n'a enregistré aucun identifiant pour ces éléments"
       }
     },
     "fileInput": {
@@ -216,12 +217,12 @@
       },
       "putty": {
         "sub": ".reg ou de session",
-        "hint": "Lit les sessions enregistrées dans le registre sous Windows, ou dans ~/.putty/sessions sous Linux et macOS. Vous pouvez aussi déposer un export .reg ou coller des fichiers de session. Les sessions SSH et série, les proxys et les tunnels sont importés ; les fichiers de clé ne le sont pas.",
+        "hint": "Lit les sessions enregistrées dans le registre sous Windows, ou dans ~/.putty/sessions sous Linux et macOS. Vous pouvez aussi déposer un export .reg ou coller des fichiers de session. Les sessions SSH, série et Telnet, les proxys et les tunnels sont importés ; les fichiers de clé ne le sont pas.",
         "placeholder": "Déposez un export .reg de PuTTY ici, ou collez des fichiers de session…"
       },
       "securecrt": {
         "sub": ".ini de session · export XML",
-        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH et série sont importées avec leurs mots de passe enregistrés ; Telnet, RLogin, Raw et les autres protocoles sont ignorés.",
+        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH, série et Telnet sont importées, les sessions SSH et Telnet avec leurs mots de passe enregistrés ; RLogin, Raw et les autres protocoles sont ignorés.",
         "placeholder": "Déposez ici le fichier .ini d'une session SecureCRT ou un export .xml, ou collez son contenu…"
       },
       "remmina": {

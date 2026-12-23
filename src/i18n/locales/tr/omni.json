@@ -47,6 +47,7 @@
       "portWeb": "{{protocol}} — web sayfası",
       "remoteDesktop": "{{protocol}} — uzak masaüstü",
       "serialConnection": "Seri bağlantı",
+      "telnetConnection": "Telnet, şifrelenmemiş",
       "configurePortAndBaud": "Port ve baud hızını yapılandır",
       "localShellNamed": "Yerel kabuk ({{shell}})",
       "localShell": "Yerel kabuk",

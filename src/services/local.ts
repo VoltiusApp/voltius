@@ -71,18 +71,81 @@ export async function policyShell(requested: string | undefined): Promise<string
   return spawnShell(entries ? await listLocalShells() : [], requested, entries);
 }
 
+/** Whether an executable path exists where local commands actually run
+ * (on the host, not inside a Flatpak sandbox). */
+export function localProgramExists(program: string): Promise<boolean> {
+  return invoke<boolean>("local_program_exists", { program });
+}
+
 export function effectiveShell(requested: string | null): string | null {
   const entries = shellPolicyEntries();
   return entries && shellsDetected ? spawnShell(shellsDetected, requested ?? undefined, entries) ?? null : requested;
 }
 
-export async function localConnect(sessionId: string, cols: number, rows: number, shell?: string, cwd?: string, shellIntegration?: boolean): Promise<string | undefined> {
-  const spawned = await policyShell(shell);
+const KNOWN_SHELL_NAMES = new Set([
+  "sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh", "csh", "tcsh",
+  "pwsh", "powershell", "cmd", "nu", "elvish", "xonsh", "wsl",
+]);
+
+const executableStem = (value: string) =>
+  (value.split(/[\\/]/).pop() ?? value).replace(/\.[^.]*$/, "").toLowerCase();
+
+function shellNameOf(value: string): string | null {
+  const stem = executableStem(value);
+  return KNOWN_SHELL_NAMES.has(stem) ? stem : null;
+}
+
+async function assertCommandAllowed(program: string | undefined): Promise<void> {
+  const entries = shellPolicyEntries();
+  if (!entries || !program) return;
+  const shells = await listLocalShells();
+  const detected = shells.find((s) => matchesEntry(s, program));
+  if (detected) {
+    if (!entries.some((e) => matchesEntry(detected, e))) {
+      throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+    }
+    return;
+  }
+  const name = shellNameOf(program);
+  if (!name) return;
+  const allowed = entries.some((entry) => {
+    const target = shells.find((s) => matchesEntry(s, entry));
+    return executableStem(target?.path ?? entry) === name;
+  });
+  if (!allowed) {
+    throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+  }
+}
+
+export async function localConnect(
+  sessionId: string,
+  cols: number,
+  rows: number,
+  shell?: string,
+  cwd?: string,
+  shellIntegration?: boolean,
+  args?: string[],
+  env?: Record<string, string>,
+  keyContent?: string,
+): Promise<string | undefined> {
+  // A command tab (args given) runs a fixed executable, not a user shell, so
+  // the shell-allowlist policy only rejects it when the program is a shell the
+  // policy forbids.
+  let spawned: string | undefined;
+  if (args === undefined) {
+    spawned = await policyShell(shell);
+  } else {
+    await assertCommandAllowed(shell);
+    spawned = shell;
+  }
   await invoke("local_connect", {
     sessionId, cols, rows,
     shell: spawned ?? null,
     cwd: cwd ?? null,
     shellIntegration: shellIntegration ?? null,
+    args: args ?? null,
+    env: env ?? null,
+    keyContent: keyContent ?? null,
   });
   return spawned;
 }

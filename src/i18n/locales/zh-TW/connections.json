@@ -56,10 +56,12 @@
       "protocolWeb": "網頁（HTTP/HTTPS）",
       "protocolVnc": "VNC（遠端桌面）",
       "protocolRdp": "RDP（遠端桌面）",
+      "protocolTelnet": "Telnet（未加密）",
       "webdavUrl": "伺服器網址",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "請輸入 http:// 或 https:// 網址，且不可包含使用者名稱、密碼、問號（?）或井字號（#）",
       "webdavPlaintextWarning": "未加密，您的密碼將以明文傳送。若伺服器支援，請改用 https://。",
+      "telnetPlaintextWarning": "未加密：使用者名稱、密碼以及您輸入的所有內容都會以明文傳送。請只在可信任的管理網路中使用 Telnet，或透過跳板主機連線。",
       "hostIp": "主機 / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "舊版演算法",
@@ -100,6 +102,7 @@
       "desktopViewOnly": "僅檢視",
       "desktopViewOnlyHint": "開啟遠端桌面但不傳送鍵盤、滑鼠或剪貼簿內容；您可在分頁工具列中關閉此模式。",
       "vncUsernameHint": "在 Mac 上請使用您登入系統的帳號名稱。",
+      "telnetLoginHint": "伺服器要求登入名稱時傳送使用者名稱，要求密碼時傳送密碼。兩者皆留空則由您自行輸入。",
       "rdpDomain": "網域",
       "rdpDomainHint": "適用於網域帳號，例如 CORP 或 corp.example.com。本機帳號請留空。",
       "rdpKdc": "網域控制站（KDC）",
@@ -204,6 +207,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "本機回顯",
+      "options": {
+        "auto": "本機回顯：自動",
+        "on": "本機回顯：一律開啟",
+        "off": "本機回顯：一律關閉"
+      },
+      "hints": {
+        "auto": "在伺服器接手回顯之前由本機回顯",
+        "on": "適用於宣稱會回顯但實際上不會的設備。輸入的密碼也會顯示",
+        "off": "適用於本身就會回顯的主控台連接埠"
       }
     },
     "envVarsPanel": {

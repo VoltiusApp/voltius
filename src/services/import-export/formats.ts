@@ -139,7 +139,7 @@ export interface PortForwardingRuleExport {
 }
 
 export interface ImportNotice {
-  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand";
+  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "unreadable";
   text: string;
 }
 

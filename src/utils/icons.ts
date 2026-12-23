@@ -248,6 +248,7 @@ export function getConnectionIcon(icon: string): string {
     grafana: "devicon-plain:grafana",
     vnc: DESKTOP_ICON,
     rdp: DESKTOP_ICON,
+    telnet: "lucide:cable",
   };
   return map[normalized] ?? getDistroIcon(normalized);
 }
@@ -295,6 +296,7 @@ export function getConnectionIconColor(icon: string): string {
     grafana: "#F46800",
     vnc: "var(--t-bg-card-avatar)",
     rdp: "var(--t-bg-card-avatar)",
+    telnet: "var(--t-bg-card-avatar)",
   };
   return map[normalized] ?? getDistroColor(normalized);
 }

@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Editing...",
         "saving": "Saving...",
-        "saved": "Saved"
+        "saved": "Saved",
+        "error": "Not saved"
       }
     },
     "vaultPicker": {

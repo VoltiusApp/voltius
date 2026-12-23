@@ -1,4 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { SECURITY_KEY_FILE } from "@/components/keychain/__fixtures__/opensshKeyFile";
 import { render, cleanup, act, fireEvent, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { Connection } from "@/types";
@@ -182,6 +183,14 @@ vi.mock("@/components/shared/PinButton", () => ({
 }));
 vi.mock("@/components/shared/PanelActionsMenu", () => ({
   PanelActionsMenu: ({ items }: { items: unknown[] }) => <div data-actions-menu data-count={items.length} />,
+}));
+vi.mock("./LocalEchoSelector", () => ({
+  default: ({ value, onChange }: { value?: string; onChange: (v: "on" | "off" | undefined) => void }) => (
+    <div data-local-echo={value ?? "auto"}>
+      <button data-echo-option="off" onClick={() => onChange("off")} />
+      <button data-echo-option="auto" onClick={() => onChange(undefined)} />
+    </div>
+  ),
 }));
 vi.mock("./EncodingSelector", () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -452,6 +461,35 @@ test("a managed host whose key ~/.ssh/config owns offers no private key to paste
   useSshConfigStore.setState({ state: { managed: { c1: { alias: "web", at: 1, devices: {} } } } });
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/)).not.toBeNull();
+});
+
+test("ssh form refuses to save a security key file until it is taken out again", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+  const field = screen.getByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/);
+  fireEvent.change(field, { target: { value: SECURITY_KEY_FILE } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+  fireEvent.change(field, { target: { value: "" } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("errors.ssh-security-key-unsupported")).toBeNull();
+});
+
+test("a host stored with a security key before the check can still be edited", async () => {
+  const { getSecret } = await import("@/services/vault");
+  (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "key:c1" ? SECURITY_KEY_FILE : null));
+  try {
+    const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue("Web"), { target: { value: "Web 2" } });
+    await act(async () => { ref.current!.flush(); });
+    expect(lastSubmit(onSubmit)[0].name).toBe("Web 2");
+    expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
+  } finally {
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  }
 });
 
 test("a vault change drops the key ~/.ssh/config owns, for the sync to resolve in the new vault", async () => {
@@ -797,6 +835,58 @@ test("vnc form saves a password host with its route and no ssh-only settings", a
   expect(screen.getByText("connections.form.optional").closest("label")!.textContent).toContain("connections.common.username");
   expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("telnet form saves its route, login and encoding, warns that it is plaintext, and has no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "olt.lab", port: 23, username: "admin" }),
+  });
+  fireEvent.click(document.querySelector("[data-encoding]")!);
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({
+    connection_type: "telnet", host: "olt.lab", port: 23, username: "admin", auth_type: "password", terminal_encoding: "utf-8",
+  });
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(document.querySelector("[data-telnet-plaintext]")).toBeTruthy();
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.form.telnetLoginHint")).toBeTruthy();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("telnet form saves a local echo override and drops it again on automatic", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "console.lab", port: 2001, username: "admin", telnet_local_echo: "on" }),
+  });
+  expect(document.querySelector("[data-local-echo]")!.getAttribute("data-local-echo")).toBe("on");
+  const pick = async (key: string) => {
+    fireEvent.click(document.querySelector(`[data-echo-option="${key}"]`)!);
+    await act(async () => {
+      ref.current!.flush();
+    });
+    return onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0];
+  };
+  expect((await pick("off")).telnet_local_echo).toBe("off");
+  expect((await pick("auto")).telnet_local_echo).toBeUndefined();
+});
+
+test("with Telnet hosts turned off the picker greys Telnet out and says where to turn it on", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolTelnet");
+  const options = screen.getAllByText("connections.form.protocolTelnet");
+  const item = options[options.length - 1].closest("button")!;
+  expect(item.matches(":disabled")).toBe(true);
+  expect(item.getAttribute("title")).toBe("common.error.telnetDisabled");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  // The greyed entry ignores the click, so the form stays an unchanged SSH host.
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 test("switching to vnc takes its default port", async () => {

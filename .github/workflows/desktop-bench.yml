@@ -23,11 +23,14 @@ env:
   CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'false'
   CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'false'
 
+permissions:
+  contents: read
+
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start TigerVNC and xrdp
         run: tests/remote-desktop/start-servers.sh
@@ -46,7 +49,7 @@ jobs:
           VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
         run: cargo test -p voltius --lib remote_desktop::live::bench_ -- --ignored --nocapture --test-threads=1
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: desktop-bench-linux
@@ -60,7 +63,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/rust-env
 
@@ -76,7 +79,7 @@ jobs:
           VOLTIUS_BENCH_SHOTS: ${{ runner.temp }}/desktop-bench
         run: cargo test -p voltius --lib remote_desktop::live::bench_rdp_server -- --ignored --nocapture
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: desktop-bench-windows

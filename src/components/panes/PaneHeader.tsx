@@ -17,11 +17,12 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { getConnectionIcon, getConnectionIconColor, getDistroColor, getDistroIcon, getDistroLabel } from "@/utils/icons";
-import { connectionIconKey } from "@/utils/iconOptions";
+import { sessionConnectionIconKey } from "@/utils/iconOptions";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { closeSessionTabs } from "@/services/closeSession";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 import { sessionMenuItems } from "@/utils/sessionMenuItems";
+import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
 import { focusSession } from "@/hooks/useTerminal";
@@ -34,6 +35,7 @@ import { acceptsTerminalInput } from "@/utils/sessionType";
 import { EDITOR_ICON } from "@/lib/conceptIcons";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
+import { hostAndPort } from "@/utils/connectionType";
 
 interface ConnectedSystemInfo {
   os_name: string;
@@ -127,7 +129,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
 
   const isMaximized = maximizedPaneId === paneId;
   const excludedFromBroadcast = broadcastActive && (!acceptsTerminalInput(session) || (!!mpState && mpState.controlHolder !== "" && mpState.controlHolder !== mpState.myUserId));
-  const connectionIcon = session.type === "ssh" && connection ? connectionIconKey(connection) : null;
+  const connectionIcon = sessionConnectionIconKey(session, connection);
   const displayConnectionIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const localOsName = localSystemInfo?.os_name ?? "linux";
   const showDistroPopover = !!connection?.distro || session.type === "local";
@@ -137,7 +139,9 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     ? `${session.serialConfig.port} · ${session.serialConfig.baud}`
     : session.type === "ssh" && connection
       ? sessionUserAtHost(session, connection)
-      : null;
+      : session.type === "telnet" && connection
+        ? hostAndPort(connection)
+        : null;
 
   // ── Latency history buffer ────────────────────────────────────────────────
 
@@ -240,6 +244,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     onClose: handleClosePane,
     scope: "pane",
     onRename: () => setRenaming(true),
+    pluginItems: sessionPluginMenuItems(session, active),
     extras: [
       {
         label: t("panes.header.split"),

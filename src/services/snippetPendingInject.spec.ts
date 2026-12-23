@@ -80,6 +80,25 @@ describe("injectPendingSnippet", () => {
     });
   });
 
+  it("does not record a local command tab as a local shell target", async () => {
+    sessions = [
+      mkSession({ id: "sftp", type: "local", connectionId: "local", connectionName: "sftp", localCommand: "/usr/bin/sftp", localArgs: ["host"] }),
+      mkSession({ id: "sess2", connectionId: "c2", connectionName: "db01" }),
+    ];
+    await injectPendingSnippet(mkPending({ sessionIds: ["sftp", "sess2"] }), values, true);
+    expect(addRecent.mock.calls[0][0].targets).toEqual([
+      { connectionId: "c2", connectionName: "db01", sessionType: "ssh", localShell: undefined },
+    ]);
+  });
+
+  it("records nothing when the only target is a local command tab", async () => {
+    sessions = [
+      mkSession({ id: "sftp", type: "local", connectionId: "local", connectionName: "sftp", localCommand: "/usr/bin/sftp", localArgs: ["host"] }),
+    ];
+    await injectPendingSnippet(mkPending({ sessionIds: ["sftp"] }), values, true);
+    expect(addRecent).not.toHaveBeenCalled();
+  });
+
   // The prompt can be answered after the page that opened it navigated to the
   // terminal, by which point the picked session may be gone.
   it("does nothing when no target session survives", async () => {

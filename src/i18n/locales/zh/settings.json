@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "关键词高亮",
-        "desc": "为命令输出中的“error”“warning”等词语着色。仅在启用 Shell 集成的会话中生效。",
+        "desc": "为命令输出中的“error”“warning”等词语着色。",
         "addRule": "添加规则",
         "deleteRule": "删除规则",
         "ruleEnabled": "启用规则",
         "color": "颜色",
         "wordsPlaceholder": "添加词语…",
-        "removeWord": "移除 {{word}}"
+        "removeWord": "移除 {{word}}",
+        "regex": "使用正则表达式",
+        "patternsPlaceholder": "添加正则表达式，例如 \\d+",
+        "invalidPattern": "不是有效的正则表达式，不会使用",
+        "slowPattern": "匹配耗时过长，在重启 Voltius 之前不会使用"
       },
       "extraKeys": {
         "title": "额外按键",
@@ -99,6 +103,10 @@
       "groupTabsByHost": {
         "title": "按主机分组标签页",
         "desc": "同一主机上的会话共用一个标签页。将鼠标悬停在上面即可切换。"
+      },
+      "sideTabs": {
+        "title": "侧边标签栏",
+        "desc": "在终端、保险库和 SFTP 页面的左侧以纵向栏显示标签页。"
       },
       "databaseCompactRows": {
         "title": "紧凑表格行",
@@ -1014,6 +1022,14 @@
           "sftpRead": { "label": "读取文件", "description": "浏览并读取已保存的 SSH/FTP 主机以及本机上的文件。" },
           "sftpWrite": { "label": "写入和移动文件", "description": "在已保存的 SSH/FTP 主机和本机上创建、重命名、覆盖和删除文件，并在它们之间复制文件。这可能会永久销毁数据。" },
           "hostExec": { "label": "在你的主机上运行任意命令", "description": "以你的身份在任何已打开的主机和本机上运行任意命令并读取输出。这是完整的 shell 访问权限：可以读取机密、更改配置并永久删除数据。" },
+          "localExec": {
+            "label": "在终端标签中运行本地程序",
+            "description": "打开终端标签并在此电脑上运行任意可执行文件。这允许插件以自选参数启动本地程序（例如 sftp 客户端）。"
+          },
+          "localKey": {
+            "label": "在本地程序中使用主机私钥",
+            "description": "将已保存连接的私钥写入临时文件，并将其路径传给插件启动的本地程序。该程序可以读取该私钥并将其发送到任何地方。"
+          },
           "audit": {
             "label": "记录审计事件",
             "description": "在您的审计日志中添加描述其操作的条目。对于团队保险库中的主机，这些条目也会发送到该团队的服务器。"
@@ -1407,6 +1423,10 @@
         "title": "Shell 集成",
         "desc": "挂钩远程/本地 shell 以报告其工作目录（OSC 7），用于 cwd 感知的文件面板。如果主机的欢迎横幅或提示符看起来不正确，请在那里禁用。可以在连接设置的“高级”中按主机覆盖。"
       },
+      "telnet": {
+        "title": "Telnet 主机",
+        "desc": "为没有 SSH 的交换机、OLT 等设备添加并打开 Telnet 主机。Telnet 不加密：用户名、密码以及屏幕上的所有内容都会以明文在网络上传输。"
+      },
       "teamPresenceTitle": "团队在线状态",
       "teamPresence": {
         "title": "共享您正在使用的团队保险库主机",
@@ -1496,6 +1516,7 @@
       "selectToCopy": { "label": "选择即复制" },
       "dragSelectsText": { "label": "拖动即选择文本" },
       "groupTabsByHost": { "label": "按主机分组标签页" },
+      "sideTabs": { "label": "侧边标签栏" },
       "ignoreBracketedPaste": { "label": "纯文本粘贴（无括号粘贴）" },
       "pasteImageAsPath": { "label": "以文件路径粘贴图片" },
       "volumeDownCtrl": { "label": "将音量减键用作 Ctrl" },
@@ -1505,6 +1526,9 @@
       "sftpTar": { "label": "SFTP Tar 加速" },
       "sftpAutoRefresh": { "label": "SFTP 自动刷新" },
       "reachability": { "label": "可达性检查" },
+      "telnet": {
+        "label": "Telnet 主机"
+      },
       "teamPresence": { "label": "团队在线状态" },
       "shellIntegration": { "label": "Shell 集成" },
       "persistentSessions": { "label": "持久会话" },
@@ -1539,6 +1563,9 @@
       "bindingIdleTitle": "点击以重新绑定",
       "pressKey": "按键…",
       "unbound": "未设置",
+      "unsupportedModifier": "不支持此组合键，请使用 Cmd（macOS）或 Ctrl 作为修饰键",
+      "modifierRequired": "插件快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
+      "clearShortcut": "清除快捷键",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键——始终活跃",
       "group": {
@@ -1546,7 +1573,8 @@
         "tabs": "标签页",
         "navigation": "导航",
         "editing": "编辑",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "插件"
       },
       "items": {
         "omni":           { "label": "全局搜索",      "desc": "从一个地方访问所有内容" },

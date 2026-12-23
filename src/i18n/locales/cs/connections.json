@@ -56,10 +56,12 @@
       "protocolWeb": "Web (HTTP/HTTPS)",
       "protocolVnc": "VNC (vzdálená plocha)",
       "protocolRdp": "RDP (vzdálená plocha)",
+      "protocolTelnet": "Telnet (nešifrovaný)",
       "webdavUrl": "URL serveru",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Zadejte adresu http:// nebo https:// bez uživatelského jména, hesla, ? a #",
       "webdavPlaintextWarning": "Nešifrováno — heslo se odesílá jako prostý text. Pokud to server podporuje, použijte https://.",
+      "telnetPlaintextWarning": "Nešifrováno: uživatelské jméno, heslo i vše, co napíšete, se odesílá jako prostý text. Telnet používejte jen v důvěryhodné správcovské síti, nebo se k hostu připojte přes jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Zastaralé algoritmy",
@@ -100,6 +102,7 @@
       "desktopViewOnly": "Pouze zobrazení",
       "desktopViewOnlyHint": "Otevře plochu bez odesílání klávesnice, myši a schránky; vypnout to lze na panelu nástrojů karty.",
       "vncUsernameHint": "Na Macu použijte název účtu, kterým se přihlašujete.",
+      "telnetLoginHint": "Odešle se, když server požádá o přihlašovací jméno, heslo pak, když o něj požádá. Ponechte obojí prázdné, chcete-li je zadat sami.",
       "rdpDomain": "Doména",
       "rdpDomainHint": "Pro doménový účet, například CORP nebo corp.example.com. Pro místní účet nechte prázdné.",
       "rdpKdc": "Řadič domény (KDC)",
@@ -204,6 +207,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "Místní echo",
+      "options": {
+        "auto": "Místní echo: automaticky",
+        "on": "Místní echo: vždy zapnuto",
+        "off": "Místní echo: vždy vypnuto"
+      },
+      "hints": {
+        "auto": "Echo, dokud ho nepřevezme server",
+        "on": "Pro zařízení, které echo ohlásí, ale neposílá. Zadaná hesla budou také vidět",
+        "off": "Pro konzolový port, který echo dělá sám"
       }
     },
     "envVarsPanel": {

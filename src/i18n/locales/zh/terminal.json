@@ -388,10 +388,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "串口",
+        "telnet": "TELNET",
         "local": "本地"
       },
       "localSystemFallback": "本地系统",
       "serialFallback": "串口",
+      "telnetUnencrypted": "未加密",
+      "telnetPlaintext": "Telnet 会以明文发送所有内容，包括密码。通过跳板主机连接，可避免这些流量经过网络的其他部分。",
       "pingUp": "上行 · {{ms}}ms",
       "pingDown": "下行",
       "pingUnknown": "未知",

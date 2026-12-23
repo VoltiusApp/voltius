@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "公開鍵認証が拒否されました — 鍵の証明書が別の鍵用か、読み取れません",
     "ssh-key-certificate-expired": "公開鍵認証が拒否されました — 鍵の証明書は {{expired}} に期限切れになりました",
     "ssh-key-certificate-rejected": "公開鍵認証が拒否されました — サーバーが鍵の証明書を拒否しました（信頼されていない CA、またはこのユーザーが登録済みのプリンシパルではありません）",
+    "ssh-security-key-unsupported": "FIDO2 セキュリティキー（YubiKey など）にはまだ対応していません。この鍵ファイルはハードウェアキーを参照しているだけなので、Voltius はこれを使ってサインインできません",
     "ssh-password-rejected": "パスワード認証が拒否されました — ユーザー名とパスワードを確認してください",
     "ssh-password-expired": "サーバーが新しいパスワードを要求しています — ターミナルから一度サインインして、そこでパスワードを変更してください",
     "ssh-prompt-unanswerable": "サーバーから「{{prompt}}」と尋ねられましたが、自動では応答できません",

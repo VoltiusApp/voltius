@@ -26,7 +26,7 @@ import {
 import { VaultPicker } from "@/components/shared/VaultPicker";
 import type { SshKey, SshKeyFormData } from "@/types";
 import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
-import { detectKeyInfo } from "./keyDetection";
+import { detectKeyInfo, isSecurityKeyFile } from "./keyDetection";
 import { KeyFileDropZone } from "./KeyFileDropZone";
 import { KeyGenFields } from "./KeyGenFields";
 import { PublicKeyField, isPublicKeyInvalid } from "./PublicKeyField";
@@ -144,8 +144,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
       passphraseDirty.current ? passphrase : null,
     )),
     // A public half that is not a key is never persisted: autosave holds until
-    // the field is emptied or corrected, and the inline error says why.
-    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
+    // the field is emptied or corrected, and the inline error says why. The same
+    // goes for a security key file, but one already stored can still be renamed.
+    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !(privateKeyDirty.current && isSecurityKeyFile(privateKey)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -285,7 +286,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
                     </>
                   ) : (
                     <>
-                      <Icon icon="lucide:circle-x" width={12} className="text-(--t-status-error)" />
+                      <Icon icon="lucide:circle-x" width={12} className="shrink-0 text-(--t-status-error)" />
                       <span className="text-xs text-(--t-status-error)">
                         {t(keyInfo.errorKey ?? "keychain.keyForm.invalidKey")}
                       </span>

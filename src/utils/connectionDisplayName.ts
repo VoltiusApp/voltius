@@ -1,5 +1,5 @@
 import { isUnixSocketPath } from "@/utils/tunnelFormat";
-import { isDesktopProtocol } from "@/utils/connectionType";
+import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
 import i18n from "@/i18n";
 
 export function connectionDisplayName(c: {
@@ -17,8 +17,8 @@ export function connectionDisplayName(c: {
   if (c.connection_type === "database" && c.database?.engine === "sqlite") {
     return c.name?.trim() || c.database.sqlite_path || "SQLite";
   }
-  if (c.connection_type === "web" || isDesktopProtocol(c)) {
-    return c.name?.trim() || `${c.host ?? ""}:${c.port ?? ""}`;
+  if (c.connection_type === "web" || c.connection_type === "telnet" || isDesktopProtocol(c)) {
+    return c.name?.trim() || hostAndPort(c);
   }
   const host = c.host ?? "";
   const address = isUnixSocketPath(host) ? host : `${host}:${c.port ?? ""}`;

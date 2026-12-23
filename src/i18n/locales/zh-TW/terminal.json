@@ -382,10 +382,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "序列埠",
+        "telnet": "TELNET",
         "local": "本機"
       },
       "localSystemFallback": "本機系統",
       "serialFallback": "序列埠",
+      "telnetUnencrypted": "未加密",
+      "telnetPlaintext": "Telnet 會以明文傳送所有內容，包括密碼。透過跳板主機連線，可避免這些流量經過網路的其他部分。",
       "pingUp": "連線正常 · {{ms}} ms",
       "pingDown": "無法連線",
       "pingUnknown": "未知",

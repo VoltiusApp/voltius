@@ -3,6 +3,7 @@
     "badge": {
       "ssh": "SSH",
       "serial": "序列埠",
+      "telnet": "TELNET",
       "multiplayer": "MPX",
       "local": "本機",
       "web": "WEB",

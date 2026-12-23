@@ -2,7 +2,7 @@ import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { importedBundle, isSecureCrtXml } from "../formats";
 import type { ConnectionExport, ExportBundle, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
-import { folderTree, looksLikePrivateKey, pruneUnusedFolders, serialConnection } from "./common";
+import { folderTree, looksLikePrivateKey, pruneUnusedFolders, serialConnection, telnetConnection } from "./common";
 import type { SerialSettings } from "./common";
 
 type Value = string | number | string[];
@@ -165,15 +165,20 @@ function toConnection(s: Session, cfg: Config, keyEid: (path: string) => string 
   const notes = Array.isArray(description) ? description.join("\n").trim() || undefined : undefined;
   const protocol = str(o, "Protocol Name");
   if (protocol === "Serial") return { connection: serialConnection(name, notes, serialSettings(o)), session: s };
-  if (protocol !== "SSH2" && protocol !== "SSH1") return undefined;
+  if (protocol !== "SSH2" && protocol !== "SSH1" && protocol !== "Telnet") return undefined;
   const host = str(o, "Hostname");
   if (!host) return undefined;
+  // SSH signs in with it, Telnet answers the server's password prompt with it.
+  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") || undefined : undefined;
+  if (protocol === "Telnet") {
+    const connection = telnetConnection({ name, host, port: num(o, "Port"), username: str(o, "Username"), notes });
+    return { session: s, password: encrypted, connection };
+  }
   const identity = identityOf(o, cfg.globalIdentity);
   const keyRef = identity && keyEid(identity);
-  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") : undefined;
   return {
     session: s,
-    password: encrypted || undefined,
+    password: encrypted,
     connection: {
       name,
       host,

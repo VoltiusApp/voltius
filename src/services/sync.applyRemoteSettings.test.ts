@@ -62,7 +62,7 @@ function serveRemoteDevice(
         return { files: { ...emptyEntityFiles(), ...localFiles }, secrets: {}, secret_clocks: {} };
       case "state_import":
         served.stateImports.push(args as { files: Record<string, string> });
-        return undefined;
+        return true;
       default:
         // The store reloads after a write list from disk.
         return cmd.endsWith("_list") ? [] : null;
@@ -114,7 +114,7 @@ test("a synced pull takes the remote's newer settings but never this device's he
 
   expect(served.settingsSaves).toHaveLength(1);
   const disk = JSON.parse(served.settingsSaves[0]);
-  expect(disk.sections.appSettings.data.terminal).toEqual({ cursorStyle: "underline", keywordRules: DEFAULT_KEYWORD_RULES, extraKeys: DEFAULT_EXTRA_KEYS });
+  expect(disk.sections.appSettings.data.terminal).toEqual({ cursorStyle: "underline", keywordRules: DEFAULT_KEYWORD_RULES, keywordPatterns: [], extraKeys: DEFAULT_EXTRA_KEYS });
 
   expect(useTerminalSettingsStore.getState()).toMatchObject({ preferredShell: "/usr/bin/fish", cursorStyle: "underline" });
 });

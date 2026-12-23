@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "Zvýrazňování klíčových slov",
-        "desc": "Obarví slova jako „error“ nebo „warning“ ve výstupu příkazů. Funguje v relacích s integrací shellu.",
+        "desc": "Obarví slova jako „error“ nebo „warning“ ve výstupu příkazů.",
         "addRule": "Přidat pravidlo",
         "deleteRule": "Smazat pravidlo",
         "ruleEnabled": "Povolit pravidlo",
         "color": "Barva",
         "wordsPlaceholder": "Přidat slovo…",
-        "removeWord": "Odebrat {{word}}"
+        "removeWord": "Odebrat {{word}}",
+        "regex": "Použít regulární výrazy",
+        "patternsPlaceholder": "Přidat regulární výraz, např. \\d+",
+        "invalidPattern": "Neplatný regulární výraz, nepoužije se",
+        "slowPattern": "Hledání trvalo příliš dlouho, do restartu Voltius se nepoužije"
       },
       "extraKeys": {
         "title": "Další klávesy",
@@ -104,6 +108,10 @@
       "groupTabsByHost": {
         "title": "Seskupit karty podle hostu",
         "desc": "Relace na stejném hostu sdílejí jednu kartu. Najetím na ni mezi nimi přepínáte."
+      },
+      "sideTabs": {
+        "title": "Postranní lišta karet",
+        "desc": "Zobrazit karty jako svislou lištu vlevo napříč terminálem, trezory a SFTP."
       },
       "databaseCompactRows": {
         "title": "Kompaktní řádky tabulek",
@@ -1213,6 +1221,14 @@
             "description": "Vytvářet, přejmenovávat, přepisovat a mazat soubory na uložených SSH/FTP hostech a na tomto počítači a kopírovat soubory mezi nimi. Může to trvale zničit data."
           },
           "hostExec": { "label": "Spouštět libovolné příkazy na vašich hostitelích", "description": "Spouštět vaším jménem libovolné příkazy na kterémkoli otevřeném hostiteli i na tomto počítači a číst jejich výstup. Jde o plný přístup k shellu: může číst tajné údaje, měnit konfiguraci a trvale zničit data." },
+          "localExec": {
+            "label": "Spouštět místní programy v kartách terminálu",
+            "description": "Otevřít karty terminálu spouštějící libovolný spustitelný soubor na tomto počítači. Plugin tak může spustit místní programy, například klienta sftp, s vlastními argumenty."
+          },
+          "localKey": {
+            "label": "Použít soukromé klíče hostitelů v místních programech",
+            "description": "Zapsat soukromý klíč uloženého připojení do dočasného souboru a předat jeho cestu místnímu programu spuštěnému pluginem. Program může klíč přečíst a odeslat kamkoli."
+          },
           "audit": {
             "label": "Zaznamenávat auditní události",
             "description": "Přidávat do auditního logu záznamy o tom, co udělal. U hostu v týmovém trezoru se tyto záznamy posílají také na server daného týmu."
@@ -1625,6 +1641,10 @@
         "title": "Integrace shellu",
         "desc": "Napojí se na vzdálený/lokální shell, aby hlásil pracovní adresář (OSC 7) pro panely souborů sledující aktuální adresář. Pokud uvítací zpráva nebo výzva hostu vypadá špatně, vypněte ji u něj. Lze přepsat u jednotlivých hostů v sekci Pokročilé v nastavení připojení."
       },
+      "telnet": {
+        "title": "Hosty Telnet",
+        "desc": "Přidávání a otevírání hostů Telnet, pro switche, OLT a další zařízení bez SSH. Telnet není šifrovaný: uživatelská jména, hesla i vše na obrazovce jdou po síti jako prostý text."
+      },
       "teamPresenceTitle": "Přítomnost v týmu",
       "teamPresence": {
         "title": "Sdílet, které hosty z týmového trezoru používáte",
@@ -1727,6 +1747,9 @@
       "groupTabsByHost": {
         "label": "Seskupit karty podle hostu"
       },
+      "sideTabs": {
+        "label": "Postranní lišta karet"
+      },
       "databaseCompactRows": {
         "label": "Kompaktní řádky tabulek"
       },
@@ -1759,6 +1782,9 @@
       },
       "reachability": {
         "label": "Kontrola dostupnosti"
+      },
+      "telnet": {
+        "label": "Hosty Telnet"
       },
       "teamPresence": {
         "label": "Přítomnost v týmu"
@@ -1810,6 +1836,9 @@
       "bindingIdleTitle": "Kliknutím změníte",
       "pressKey": "Stiskněte klávesu…",
       "unbound": "Nenastaveno",
+      "unsupportedModifier": "Tato kombinace kláves není podporována – použijte modifikační klávesu aplikace (Cmd na macOS, jinde Ctrl)",
+      "modifierRequired": "Zkratky pluginů vyžadují Ctrl, Cmd, Alt nebo funkční klávesu",
+      "clearShortcut": "Vymazat zkratku",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka — vždy aktivní",
       "group": {
@@ -1817,7 +1846,8 @@
         "tabs": "Karty",
         "navigation": "Navigace",
         "editing": "Úpravy",
-        "other": "Ostatní"
+        "other": "Ostatní",
+        "plugins": "Pluginy"
       },
       "items": {
         "omni": {

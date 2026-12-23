@@ -56,10 +56,12 @@
       "protocolWeb": "Web (HTTP/HTTPS)",
       "protocolVnc": "VNC (uzak masaüstü)",
       "protocolRdp": "RDP (uzak masaüstü)",
+      "protocolTelnet": "Telnet (şifrelenmemiş)",
       "webdavUrl": "Sunucu URL'si",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Kullanıcı adı, parola, ? veya # içermeyen bir http:// ya da https:// adresi girin",
       "webdavPlaintextWarning": "Şifrelenmemiş — parolanız açık metin olarak gönderilir. Sunucu destekliyorsa https:// kullanın.",
+      "telnetPlaintextWarning": "Şifrelenmemiş: kullanıcı adı, parola ve yazdığınız her şey açık metin olarak gönderilir. Telnet'i yalnızca güvenilir bir yönetim ağında kullanın veya sunucuya bir atlama sunucusu üzerinden bağlanın.",
       "hostIp": "Sunucu / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Eski algoritmalar",
@@ -100,6 +102,7 @@
       "desktopViewOnly": "Yalnızca görüntüle",
       "desktopViewOnlyHint": "Masaüstünü klavye, fare veya pano göndermeden açar; sekmenin araç çubuğundan kapatılabilir.",
       "vncUsernameHint": "Mac'te oturum açtığınız hesap adını kullanın.",
+      "telnetLoginHint": "Sunucu oturum açma adını sorduğunda kullanıcı adı, parolayı sorduğunda parola gönderilir. Kendiniz yazmak için ikisini de boş bırakın.",
       "rdpDomain": "Etki alanı",
       "rdpDomainHint": "Etki alanı hesabı için, örneğin CORP veya corp.example.com. Yerel hesap için boş bırakın.",
       "rdpKdc": "Etki alanı denetleyicisi (KDC)",
@@ -204,6 +207,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "Yerel yankı",
+      "options": {
+        "auto": "Yerel yankı: otomatik",
+        "on": "Yerel yankı: her zaman açık",
+        "off": "Yerel yankı: her zaman kapalı"
+      },
+      "hints": {
+        "auto": "Sunucu yankıyı üstlenene kadar yankılar",
+        "on": "Yankı yapacağını bildirip yapmayan cihazlar için. Yazdığınız parolalar da görünür",
+        "off": "Kendisi yankı yapan konsol portları için"
       }
     },
     "envVarsPanel": {

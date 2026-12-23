@@ -29,6 +29,8 @@ struct Lexer<'a> {
     backslash: bool,
     unterminated: bool,
     edge: bool,
+    // Saw a MySQL executable comment, whose body the server's version runs or skips.
+    conditional: bool,
 }
 
 pub(crate) fn is_mysql(engine: Engine) -> bool {
@@ -65,7 +67,22 @@ const POSTGRES_DENIED_CALLS: &[&str] = &[
     "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_rotate_logfile",
     "pg_switch_wal", "pg_create_restore_point", "nextval", "setval", "pg_advisory_lock",
     "pg_advisory_lock_shared", "pg_try_advisory_lock", "pg_try_advisory_lock_shared",
+    "pg_advisory_unlock", "pg_advisory_unlock_shared", "pg_advisory_unlock_all", "pg_promote",
+    "pg_wal_replay_pause", "pg_wal_replay_resume", "pg_logical_emit_message", "pg_file_write",
+    "pg_file_rename", "pg_file_unlink", "pg_create_physical_replication_slot",
+    "pg_create_logical_replication_slot", "pg_copy_physical_replication_slot",
+    "pg_copy_logical_replication_slot", "pg_drop_replication_slot", "pg_replication_slot_advance",
+    "pg_logical_slot_get_changes", "pg_logical_slot_get_binary_changes",
 ];
+
+// These run SQL held in a string, where no check here can see it.
+#[rustfmt::skip]
+const POSTGRES_SQL_RUNNERS: &[&str] = &[
+    "query_to_xml", "query_to_xmlschema", "query_to_xml_and_xmlschema", "ts_stat", "crosstab",
+    "crosstab2", "crosstab3", "crosstab4", "crosstabn", "connectby", "xpath_table",
+];
+
+const POSTGRES_DENIED_PREFIXES: &[&str] = &["dblink", "pg_stat_reset", "pg_replication_origin_"];
 
 // query_only does not stop pragmas that change connection flags, so only these pass.
 #[rustfmt::skip]
@@ -129,10 +146,13 @@ pub enum Risk {
 }
 
 fn postgres_denied_call(name: &str) -> bool {
+    let starts_with = |prefix: &&str| {
+        name.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
     is_any(name, POSTGRES_DENIED_CALLS)
-        || name
-            .get(..6)
-            .is_some_and(|p| p.eq_ignore_ascii_case("dblink"))
+        || is_any(name, POSTGRES_SQL_RUNNERS)
+        || POSTGRES_DENIED_PREFIXES.iter().any(starts_with)
 }
 
 // Server settings can flip string escaping, so a read-only check must hold under each.
@@ -158,6 +178,7 @@ impl<'a> Lexer<'a> {
             backslash,
             unterminated: false,
             edge: false,
+            conditional: false,
         }
     }
 
@@ -256,6 +277,7 @@ impl<'a> Lexer<'a> {
                         self.pos += marker;
                         self.exec_comments += 1;
                         self.edge = true;
+                        self.conditional = true;
                         while self.peek(0).is_some_and(|b| b.is_ascii_digit()) {
                             self.pos += 1;
                         }
@@ -368,6 +390,17 @@ impl Statement<'_> {
             .any(|t| self.call_name(engine, t).is_some_and(&denied))
     }
 
+    // `U&"pg_\005f..."` spells a name in escapes that `call_name` does not decode.
+    fn escaped_name(&self) -> bool {
+        self.tokens.windows(3).any(|w| {
+            let text = &self.sql[w[0].start..w[2].end];
+            w[0].kind == Kind::Word
+                && text
+                    .get(..3)
+                    .is_some_and(|t| t.eq_ignore_ascii_case("U&\""))
+        })
+    }
+
     fn has_phrase(&self, phrase: &[&str]) -> bool {
         let words: Vec<&str> = self.words().collect();
         words
@@ -423,7 +456,7 @@ impl Statement<'_> {
                     || self.has_phrase(NEXT_VALUE_FOR)
                     || self.calls(engine, |n| is_any(n, &["nextval", "setval"]))
             }
-            Engine::Postgres => self.calls(engine, postgres_denied_call),
+            Engine::Postgres => self.calls(engine, postgres_denied_call) || self.escaped_name(),
             Engine::Sqlite => false,
         };
         if denied {
@@ -1251,10 +1284,22 @@ pub(crate) fn controls_transaction(engine: Engine, sql: &str) -> bool {
     })
 }
 
+// A server that skips such a comment reads different statements than one that runs it, so a quote
+// inside can hide what follows from every check here.
+fn has_executable_comment(engine: Engine, sql: &str) -> bool {
+    is_mysql(engine)
+        && backslash_modes(engine).iter().any(|&backslash| {
+            let mut lexer = Lexer::new(engine, sql, backslash);
+            while lexer.next_token().is_some() {}
+            lexer.conditional
+        })
+}
+
 pub fn is_read_only_statement(engine: Engine, sql: &str) -> bool {
-    backslash_modes(engine)
-        .iter()
-        .all(|&backslash| all_statements(engine, backslash, sql, |s| s.read_only(engine)))
+    !has_executable_comment(engine, sql)
+        && backslash_modes(engine)
+            .iter()
+            .all(|&backslash| all_statements(engine, backslash, sql, |s| s.read_only(engine)))
 }
 
 fn sorted_unique(risks: impl Iterator<Item = Risk>) -> Vec<Risk> {
@@ -1305,6 +1350,9 @@ fn plannable(engine: Engine, backslash: bool, sql: &str) -> Option<(Range<usize>
 
 /// `None` unless `sql` is one plannable statement, the same under every escaping mode.
 pub(crate) fn explain_sql(engine: Engine, sql: &str) -> Option<Explain> {
+    if has_executable_comment(engine, sql) {
+        return None;
+    }
     let mut planned = backslash_modes(engine)
         .iter()
         .map(|&b| plannable(engine, b, sql));
@@ -1691,8 +1739,19 @@ mod tests {
             "SELECT \"set_config\"('transaction_read_only', 'off', false)",
             "WITH x AS (SELECT '\\''), d AS (DELETE FROM t RETURNING 1) SELECT 1 FROM d -- '",
             "SELECT E'\\'', 1; DELETE FROM t; -- '",
+            "SELECT U&\"pg_terminate\\005fbackend\"(42)",
+            "SELECT u&\"!0073et_config\" UESCAPE '!' ('a', 'b', false)",
+            "SELECT query_to_xml('SELECT pg_terminate_backend(42)', true, true, '')",
+            "SELECT * FROM ts_stat('SELECT pg_terminate_backend(42)')",
         ] {
             writes(Postgres, sql);
+        }
+        for sql in [
+            "SELECT U&'d\\0061t'",
+            "SELECT u & \"flags\" FROM t",
+            "SELECT pg_stat_get_numscans(1)",
+        ] {
+            assert!(is_read_only_statement(Postgres, sql), "{sql}");
         }
         assert!(is_read_only_statement(Postgres, "SELECT 'set_config'"));
     }
@@ -1715,6 +1774,11 @@ mod tests {
             "SELECT pg_create_restore_point('x')",
             "SELECT pg_advisory_lock(1)",
             "SELECT \"NEXTVAL\"('s')",
+            "SELECT pg_drop_replication_slot('s')",
+            "SELECT * FROM pg_logical_slot_get_changes('s', NULL, NULL)",
+            "SELECT pg_stat_reset(), pg_stat_reset_shared('bgwriter')",
+            "SELECT pg_advisory_unlock_all()",
+            "SELECT pg_promote()",
         ] {
             writes(Postgres, sql);
         }
@@ -1786,6 +1850,22 @@ mod tests {
         for engine in [Mysql, Mariadb] {
             writes(engine, mariadb);
             writes(engine, "SELECT 1 /*M!100100 ; DELETE FROM t */");
+            for skipped in [
+                "SELECT 1 /*!99999 ' */ ; COMMIT; DELETE FROM t; -- '",
+                "SELECT 1 /*!99999 \" */ ; COMMIT; DELETE FROM t; -- \"",
+                "SELECT 1 /*!99999 ` */ ; COMMIT; DELETE FROM t; -- `",
+                "SELECT 1 /*!99999 # */ ; DELETE FROM t",
+                "SELECT 1 /*M! ' */ ; COMMIT; DELETE FROM t; -- '",
+            ] {
+                writes(engine, skipped);
+                assert!(explain_sql(engine, skipped).is_none(), "{skipped}");
+            }
+            for reads in [
+                "SELECT /*+ NO_INDEX_MERGE(t) */ 1 /* ! */",
+                "SELECT '/*!99999 '",
+            ] {
+                assert!(is_read_only_statement(engine, reads), "{reads}");
+            }
             writes(engine, "SELECT 'a\\'; DELETE FROM t; -- '");
             writes(engine, "DESCRIBE ANALYZE DELETE FROM t");
         }

@@ -4,6 +4,7 @@ import type { Terminal } from "@xterm/xterm";
 import { attachKeywordHighlighter, createKeywordHighlighter, eraseRange } from "./keywordHighlighter";
 import type { OutputSpan } from "./commandMarks";
 import { DEFAULT_KEYWORD_RULES, compileKeywordRules } from "@/utils/keywordMatcher";
+import { findRanges } from "@/utils/keywordPatterns";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -111,6 +112,7 @@ function setup(lines: Row[], options: { cols?: number; rows?: number; spans?: Ou
     term: fake.term as unknown as Terminal,
     spans: spanCalls,
     isVisible: options.visible ?? (() => true),
+    runPatterns: async (sources, texts) => findRanges(sources, texts),
   });
   highlighter.setMatcher(compileKeywordRules(DEFAULT_KEYWORD_RULES));
   vi.advanceTimersByTime(100);
@@ -118,6 +120,10 @@ function setup(lines: Row[], options: { cols?: number; rows?: number; spans?: Ou
 }
 
 const settle = () => vi.advanceTimersByTime(100);
+const scanned = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  settle();
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "Date"] });
@@ -308,6 +314,68 @@ describe("createKeywordHighlighter", () => {
     fire("write");
     settle();
     expect(spanCalls).not.toHaveBeenCalled();
+  });
+
+  it("lets a pattern anchor to the end of the text, not of the row", async () => {
+    const { live, highlighter } = setup([{ text: "rtt 42" }]);
+    highlighter.setMatcher(null, [{ source: "\\d+$", color: "green" }]);
+    settle();
+    await scanned();
+    expect(live()).toEqual([[0, 4, 2, "#00ff00"]]);
+  });
+
+  it("colours a regex match around the part a program coloured itself", async () => {
+    const { live, highlighter } = setup([{ text: "at 12:30 peer lost", colored: [3, 8] }]);
+    highlighter.setMatcher(null, [{ source: "at.*lost", color: "green" }]);
+    settle();
+    await scanned();
+    expect(live()).toEqual([
+      [0, 0, 3, "#00ff00"],
+      [0, 8, 10, "#00ff00"],
+    ]);
+  });
+
+  it("paints no more often with patterns than without while output streams", async () => {
+    const { lines, highlighter, spanCalls, fire } = setup([{ text: "row" }]);
+    const paintsPerSecond = async () => {
+      settle();
+      spanCalls.mockClear();
+      for (let ms = 0; ms < 1000; ms += 4) {
+        lines[0] = { text: `row ${spanCalls.mock.calls.length} ${ms}` };
+        fire("write");
+        vi.advanceTimersByTime(4);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      }
+      return spanCalls.mock.calls.length;
+    };
+    const without = await paintsPerSecond();
+    highlighter.setMatcher(compileKeywordRules(DEFAULT_KEYWORD_RULES), [{ source: "\\d+", color: "green" }]);
+    expect(await paintsPerSecond()).toBeLessThanOrEqual(without + 1);
+  });
+
+  it("adds regex matches once they are known, around the keywords", async () => {
+    const { live, highlighter, registered, fire } = setup([{ text: "error 42 at 10.0.0.1" }], { cols: 24 });
+    highlighter.setMatcher(compileKeywordRules(DEFAULT_KEYWORD_RULES), [{ source: "error \\d+", color: "yellow" }, { source: "[\\d.]{7,}", color: "green" }]);
+    settle();
+    expect(live()).toEqual([[0, 0, 5, "#ff0000"]]);
+    await scanned();
+    expect(live()).toEqual([
+      [0, 0, 5, "#ff0000"],
+      [0, 5, 3, "#ffff00"],
+      [0, 12, 8, "#00ff00"],
+    ]);
+    const before = registered();
+    fire("write");
+    await scanned();
+    expect(registered()).toBe(before);
+  });
+
+  it("paints with regex rules alone and leaves text a program coloured itself", async () => {
+    const { live, highlighter } = setup([{ text: "id 7" }, { text: "id 8", colored: [3, 4] }]);
+    highlighter.setMatcher(null, [{ source: "\\d", color: "green" }]);
+    settle();
+    await scanned();
+    expect(live()).toEqual([[0, 3, 1, "#00ff00"]]);
   });
 
   it("clears everything on dispose", () => {

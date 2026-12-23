@@ -49,6 +49,7 @@
       "portWeb": "{{protocol}} — webová stránka",
       "remoteDesktop": "{{protocol}} — vzdálená plocha",
       "serialConnection": "Sériové připojení",
+      "telnetConnection": "Telnet, nešifrovaný",
       "configurePortAndBaud": "Nastavit port a rychlost",
       "localShellNamed": "Lokální shell ({{shell}})",
       "localShell": "Lokální shell",

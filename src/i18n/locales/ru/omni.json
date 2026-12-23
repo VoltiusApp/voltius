@@ -49,6 +49,7 @@
       "portWeb": "{{protocol}} — веб-страница",
       "remoteDesktop": "{{protocol}} — удалённый рабочий стол",
       "serialConnection": "Последовательное подключение",
+      "telnetConnection": "Telnet, без шифрования",
       "configurePortAndBaud": "Настроить порт и скорость",
       "localShellNamed": "Локальная оболочка ({{shell}})",
       "localShell": "Локальная оболочка",

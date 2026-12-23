@@ -408,10 +408,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIAL",
+        "telnet": "TELNET",
         "local": "LOCAL"
       },
       "localSystemFallback": "Локальная система",
       "serialFallback": "последовательный",
+      "telnetUnencrypted": "Без шифрования",
+      "telnetPlaintext": "Telnet передаёт всё открытым текстом, включая пароли. Подключайтесь через промежуточный хост, чтобы этот трафик не шёл через остальную сеть.",
       "pingUp": "Работает · {{ms}}мс",
       "pingDown": "Недоступно",
       "pingUnknown": "Неизвестно",

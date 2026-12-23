@@ -39,7 +39,7 @@ import { fetchTeamData } from "@/services/teamVaultSync";
 import { objectAccess, useTeamObjectAccessStore, type ObjectAccess, type TeamAccessEntries } from "@/stores/teamObjectAccessStore";
 import { PERM_BITS } from "./permissions";
 import {
-  RuleSetMoveCancelled, passMoveCancelled, removeTeamVaultObject, revertIfMoveCancelled, saveTeamVaultObject, setRuleSetMoveConfirmer,
+  RuleSetMoveCancelled, removeTeamVaultObject, reportSaveFailure, revertIfMoveCancelled, saveTeamVaultObject, setRuleSetMoveConfirmer,
 } from "./teamObjectPersistence";
 
 const MANAGE = PERM_BITS.VIEW | PERM_BITS.MANAGE_ROLES;
@@ -200,11 +200,11 @@ test("duplicating a synced object syncs the copy with its destination", async ()
   expect(sent()[0].rule_set_id).toBe("sB");
 });
 
-test("a save handler reports real failures but hands a cancelled move back to the editor", () => {
+test("a save handler reports real failures only, and hands every failure back to the editor", () => {
   const report = vi.fn();
-  passMoveCancelled(report)(new Error("boom"));
+  expect(() => reportSaveFailure(report)(new Error("boom"))).toThrow("boom");
   expect(report).toHaveBeenCalledTimes(1);
-  expect(() => passMoveCancelled(report)(new RuleSetMoveCancelled())).toThrow(RuleSetMoveCancelled);
+  expect(() => reportSaveFailure(report)(new RuleSetMoveCancelled())).toThrow(RuleSetMoveCancelled);
   expect(report).toHaveBeenCalledTimes(1);
 });
 
