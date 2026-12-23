@@ -14,6 +14,7 @@ import {
   type ShortcutAlias,
 } from "@/stores/shortcutStore";
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
+import { REVEAL } from "@/components/shared/CardActionButton";
 import { DirtyDot, ResetButton, SETTINGS_SURFACE } from "./shared";
 import { searchMatcher } from "@/utils/search";
 import { chordKey, primaryModifier, secondaryModifier } from "@/utils/primaryModifier";
@@ -293,7 +294,7 @@ export default function ShortcutsSection() {
                           <button
                             type="button"
                             onClick={() => { setKey(row.id, "", false, false, false); setConflict(null); setConflictNote(null); }}
-                            className="p-1 rounded-sm transition-colors text-(--t-text-muted)"
+                            className={`p-1 rounded-sm transition-opacity ${REVEAL} text-(--t-text-muted)`}
                             title={t("settings.shortcuts.clearShortcut")}
                             aria-label={t("settings.shortcuts.clearShortcut")}
                             onMouseEnter={(e) => { e.currentTarget.style.color = "var(--t-text-bright)"; }}

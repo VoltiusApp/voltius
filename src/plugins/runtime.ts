@@ -1876,6 +1876,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         };
         requireGated("local:exec");
         if (copy.keyFromConnectionId) requireGated("local:key");
+        if (!whileActive("sessions.openLocalCommand")) throw new Error(inactiveError(id));
         return openLocalCommandTabApi(copy);
       },
       async close(sessionId) {

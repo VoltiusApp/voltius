@@ -45,6 +45,13 @@ describe("sessions.openLocalCommand", () => {
     expect(h.openLocalCommandTab).toHaveBeenCalledWith(plain);
   });
 
+  test("refuses once the plugin is unloaded", () => {
+    loadPlugin(manifest(["local:exec"]), register, true, false);
+    unloadPlugin("t");
+    expect(() => captured.sessions.openLocalCommand({ program: "/usr/bin/sftp" })).toThrow(/disabled or unloaded/);
+    expect(h.openLocalCommandTab).not.toHaveBeenCalled();
+  });
+
   test("snapshots the spec before the gated checks", () => {
     loadPlugin(manifest(["local:exec"]), register, true, false);
     const live = { program: "/usr/bin/sftp", args: ["-i", "{keyFile}", "host"] } as Record<string, unknown>;

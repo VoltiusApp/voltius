@@ -503,7 +503,8 @@ export interface PluginSession {
  *
  *  The shell allowlist rejects known shell executables, but a program may still
  *  be a wrapper such as `env bash`. Administrators who must prevent arbitrary
- *  local program execution should block `local:exec` in their policy. */
+ *  local program execution should set `plugins.allowInstall` to false in their
+ *  policy, and list installed plugins they do not trust in `plugins.disabled`. */
 export interface LocalCommandTabSpec {
   /** Executable to run: an absolute path, or a bare name resolved via PATH. */
   program: string;
