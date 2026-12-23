@@ -1149,6 +1149,10 @@
             "label": "Exécuter des programmes locaux dans des onglets de terminal",
             "description": "Ouvrir des onglets de terminal exécutant n'importe quel exécutable sur cet ordinateur. Cela permet au plugin de lancer des programmes locaux comme un client sftp avec les arguments de son choix."
           },
+          "localKey": {
+            "label": "Utiliser les clés privées des hôtes dans des programmes locaux",
+            "description": "Écrire la clé privée d'une connexion enregistrée dans un fichier temporaire et transmettre son chemin à un programme local lancé par le plugin. Ce programme peut lire la clé et l'envoyer où il veut."
+          },
           "audit": { "label": "Enregistrer des événements d'audit", "description": "Ajouter à votre journal d'audit des entrées décrivant ses actions. Pour un hôte d'un coffre d'équipe, ces entrées sont également envoyées au serveur de cette équipe." },
           "auditRead": { "label": "Lire le journal d'activité", "description": "Lire le journal d'activité de cet appareil, y compris les hôtes contactés, les fichiers touchés et les actions des autres plugins. Lorsqu'une équipe est nommée, cela lit aussi le journal côté serveur de cette équipe — l'activité de chacun de ses membres." },
           "mcpContribute": { "label": "Exposer des outils aux agents IA externes", "description": "Permet à ce plugin d'ajouter ses propres commandes au serveur MCP de Voltius, afin que tout agent IA externe connecté puisse les exécuter — avec les autorisations de ce plugin." },

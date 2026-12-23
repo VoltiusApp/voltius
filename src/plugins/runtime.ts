@@ -1825,6 +1825,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       openLocalCommand(spec) {
         requireGated("local:exec");
+        if (spec.keyFromConnectionId) requireGated("local:key");
         return openLocalCommandTabApi(spec);
       },
       async close(sessionId) {

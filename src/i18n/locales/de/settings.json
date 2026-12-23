@@ -1140,6 +1140,10 @@
             "label": "Lokale Programme in Terminal-Tabs ausführen",
             "description": "Öffnet Terminal-Tabs, die beliebige Programme auf diesem Computer ausführen. Das Plugin kann so lokale Programme wie einen sftp-Client mit selbst gewählten Argumenten starten."
           },
+          "localKey": {
+            "label": "Host-Private Schlüssel in lokalen Programmen verwenden",
+            "description": "Schreibt den privaten Schlüssel einer gespeicherten Verbindung in eine temporäre Datei und übergibt deren Pfad an ein vom Plugin gestartetes lokales Programm. Das Programm kann den Schlüssel lesen und beliebig weitergeben."
+          },
           "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },
           "auditRead": { "label": "Das Aktivitätsprotokoll lesen", "description": "Das Aktivitätsprotokoll dieses Geräts lesen, einschließlich der erreichten Hosts, der berührten Dateien und dessen, was andere Plugins getan haben. Wird ein Team angegeben, liest es auch das serverseitige Protokoll dieses Teams, also die Aktivität aller Mitglieder." },
           "mcpContribute": { "label": "Tools für externe KI-Agenten bereitstellen", "description": "Lässt dieses Plugin eigene Befehle zum Voltius-MCP-Server hinzufügen, sodass jeder verbundene externe KI-Agent sie ausführen kann, mit den Berechtigungen dieses Plugins." },

@@ -1212,6 +1212,10 @@
             "label": "Executar programas locais em separadores de terminal",
             "description": "Abrir separadores de terminal que executam qualquer executável neste computador. Permite ao plugin iniciar programas locais como um cliente sftp com os argumentos que escolher."
           },
+          "localKey": {
+            "label": "Usar chaves privadas de anfitriões em programas locais",
+            "description": "Gravar a chave privada de uma ligação guardada num ficheiro temporário e passar o respetivo caminho a um programa local iniciado pelo plugin. O programa pode ler a chave e enviá-la para qualquer lugar."
+          },
           "audit": {
             "label": "Registrar eventos de auditoria",
             "description": "Adicionar entradas ao seu registro de auditoria descrevendo o que ele fez. Para um host em um cofre de equipe, essas entradas também são enviadas ao servidor dessa equipe."

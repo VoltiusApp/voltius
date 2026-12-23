@@ -25,6 +25,7 @@ const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
 /// Replaced with the path of the temporary key file when a local command tab
 /// (e.g. a local sftp client) needs a vault-held key passed to an external executable.
 const KEY_FILE_PLACEHOLDER: &str = "{keyFile}";
+const KEY_FILE_PREFIX: &str = "voltius-local-key-";
 
 fn replace_key_placeholder(args: &mut [String], key_path: &str) {
     for arg in args {
@@ -41,7 +42,7 @@ fn write_key_file(
     content: &str,
 ) -> Result<PathBuf, String> {
     use std::io::Write;
-    let path = dir.join(format!("voltius-local-key-{session_id}"));
+    let path = dir.join(format!("{KEY_FILE_PREFIX}{session_id}"));
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -67,6 +68,37 @@ fn write_key_file(
         }
     }
     Ok(path)
+}
+
+/// Removes any key files a previous run left behind (crash, force-quit).
+fn sweep_key_files_in(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(KEY_FILE_PREFIX)
+        {
+            continue;
+        }
+        let path = entry.path();
+        let _ = if path.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+    }
+}
+
+pub fn sweep_stale_key_files(app: &AppHandle) {
+    if let Some(dir) = flatpak::host_visible_temp_dir() {
+        sweep_key_files_in(&dir);
+    }
+    if let Ok(dir) = crate::scratch::app_scratch_dir(app) {
+        sweep_key_files_in(&dir);
+    }
 }
 
 // The pty can hit EOF just before the child is reaped; an unknown status counts
@@ -241,7 +273,7 @@ impl LocalSessionManager {
             c
         };
 
-        let child = match pair.slave.spawn_command(cmd) {
+        let mut child = match pair.slave.spawn_command(cmd) {
             Ok(child) => child,
             Err(e) => {
                 shell_integration::cleanup(&tempfiles);
@@ -252,15 +284,23 @@ impl LocalSessionManager {
         // Drop slave in parent so EOF propagates when child exits
         drop(pair.slave);
 
-        let mut reader = pair
-            .master
-            .try_clone_reader()
-            .map_err(|e| format!("Failed to clone PTY reader: {e}"))?;
+        let mut reader = match pair.master.try_clone_reader() {
+            Ok(reader) => reader,
+            Err(e) => {
+                let _ = child.kill();
+                shell_integration::cleanup(&tempfiles);
+                return Err(format!("Failed to clone PTY reader: {e}"));
+            }
+        };
 
-        let mut writer = pair
-            .master
-            .take_writer()
-            .map_err(|e| format!("Failed to take PTY writer: {e}"))?;
+        let mut writer = match pair.master.take_writer() {
+            Ok(writer) => writer,
+            Err(e) => {
+                let _ = child.kill();
+                shell_integration::cleanup(&tempfiles);
+                return Err(format!("Failed to take PTY writer: {e}"));
+            }
+        };
 
         let master = Arc::new(Mutex::new(Some(pair.master)));
         let child = Arc::new(Mutex::new(child));
@@ -274,12 +314,15 @@ impl LocalSessionManager {
         let app_r = app.clone();
         let id_r = session_id.clone();
         let child_r = Arc::clone(&child);
+        let cleanup_files = tempfiles.clone();
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 8192];
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => {
                         emit_closed(&app_r, &id_r, exited_cleanly(&child_r, EXIT_REAP_WAIT));
+                        // The child is gone: remove its key file even if the tab stays open.
+                        shell_integration::cleanup(&cleanup_files);
                         break;
                     }
                     Ok(n) => emit_output(&app_r, &id_r, &buf[..n]),
@@ -396,6 +439,21 @@ mod tests {
         );
         shell_integration::cleanup(std::slice::from_ref(&path));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn sweep_removes_stale_key_files_only() {
+        #[allow(clippy::disallowed_methods)] // tests run on desktop
+        let dir = std::env::temp_dir().join(format!("voltius-key-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let stale = write_key_file(&dir, "stale", "KEY").unwrap();
+        let other = dir.join("keep-me");
+        std::fs::write(&other, "x").unwrap();
+        sweep_key_files_in(&dir);
+        assert!(!stale.exists());
+        assert!(other.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

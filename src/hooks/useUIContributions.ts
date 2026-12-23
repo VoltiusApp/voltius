@@ -12,7 +12,14 @@ export function collectUIContributions(
   const result: ContributedAction[] = [];
   for (const [key, fn] of contributions) {
     if (!key.endsWith(suffix)) continue;
-    for (const action of fn(ctx)) {
+    let actions: ContributedAction[];
+    try {
+      actions = fn(ctx);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(actions)) continue;
+    for (const action of actions) {
       if (action.when) {
         try {
           if (!action.when(ctx)) continue;

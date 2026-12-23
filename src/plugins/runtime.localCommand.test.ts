@@ -26,9 +26,22 @@ describe("sessions.openLocalCommand", () => {
     expect(h.openLocalCommandTab).not.toHaveBeenCalled();
   });
 
-  test("passes the spec through and resolves to the session id", async () => {
+  test("requires the gated local:key permission when a connection key is requested", () => {
     loadPlugin(manifest(["local:exec"]), register, true, false);
+    expect(() => captured.sessions.openLocalCommand(spec)).toThrow(/requires permission "local:key"/);
+    expect(h.openLocalCommandTab).not.toHaveBeenCalled();
+  });
+
+  test("passes the spec through and resolves to the session id", async () => {
+    loadPlugin(manifest(["local:exec", "local:key"]), register, true, false);
     await expect(captured.sessions.openLocalCommand(spec)).resolves.toBe("local-1");
     expect(h.openLocalCommandTab).toHaveBeenCalledWith(spec);
+  });
+
+  test("opens a command without a key with only local:exec", async () => {
+    loadPlugin(manifest(["local:exec"]), register, true, false);
+    const plain = { program: "/usr/bin/sftp", args: ["host"] };
+    await expect(captured.sessions.openLocalCommand(plain)).resolves.toBe("local-1");
+    expect(h.openLocalCommandTab).toHaveBeenCalledWith(plain);
   });
 });

@@ -270,7 +270,13 @@ export async function spawnLocalSession(
 ): Promise<void> {
   const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent);
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
-  if (!sess || sess.localShell === spawned) return;
+  // Closed while the backend was still starting: tear the now-running session down.
+  if (!sess) {
+    await localDisconnect(sessionId).catch(() => {});
+    return;
+  }
+  // A command tab is a fixed executable, not a shell; never record it as localShell.
+  if (args !== undefined || sess.localShell === spawned) return;
   const derivedName = sess.connectionName === formatLocalShellTitle(sess.localShell ?? null);
   patchSession(useSessionStore.setState as SessionSetter, sessionId, {
     localShell: spawned,
@@ -987,7 +993,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     refuseOrThrow();
     const sessionId = crypto.randomUUID();
     addSession(set as SessionSetter, {
-      ...localSessionDraft(sessionId, command, title),
+      ...localSessionDraft(sessionId, undefined, title),
       localCommand: command,
       localArgs: args,
     });

@@ -18,6 +18,7 @@
   "known_hosts:read",
   "known_hosts:write",
   "local:exec",
+  "local:key",
   "mcp:contribute",
   "metrics:read",
   "plugins:manage",

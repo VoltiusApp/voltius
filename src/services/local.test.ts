@@ -83,6 +83,21 @@ describe("shell policy", () => {
     expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({ shell: "/bin/zsh" }));
   });
 
+  test("localConnect rejects a command program that is a shell the policy forbids", async () => {
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await expect(local.localConnect("s", 80, 24, "/bin/bash", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    expect(invoke).not.toHaveBeenCalledWith("local_connect", expect.anything());
+  });
+
+  test("localConnect allows a non-shell command program under the shell policy", async () => {
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await local.localConnect("s", 80, 24, "/usr/bin/sftp", undefined, false, ["host"]);
+    expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({
+      shell: "/usr/bin/sftp", args: ["host"],
+    }));
+  });
+
   test("detection is memoized", async () => {
     await local.listLocalShells();
     await local.listLocalShells();

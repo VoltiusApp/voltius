@@ -7,9 +7,13 @@ const h = vi.hoisted(() => ({
   exists: ((_path: string) => true) as (path: string) => boolean,
   creds: { username: "alice", privateKey: "KEY" } as { username: string; privateKey?: string },
   localConnect: vi.fn(async (..._a: unknown[]) => "/usr/bin/sftp"),
+  can: ((_p: string, _v: string, _o?: string) => true) as (permission: string, vaultId: string, objectId?: string) => boolean,
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
+vi.mock("@/services/permissionsFromStores", () => ({
+  canFromStoresAsync: async () => (p: string, v: string, o?: string) => h.can(p, v, o),
+}));
 vi.mock("@/services/sftp", async (orig) => ({
   ...(await orig<typeof import("@/services/sftp")>()),
   fsExists: async (path: string) => h.exists(path),
@@ -36,6 +40,7 @@ beforeEach(() => {
   h.connection = connection();
   h.exists = () => true;
   h.creds = { username: "alice", privateKey: "KEY" };
+  h.can = () => true;
   h.localConnect.mockClear();
   useSessionStore.setState({
     sessions: [{ id: "ssh1", connectionId: "c1", connectionName: "prod", status: "connected", type: "ssh" }],
@@ -56,6 +61,7 @@ describe("openLocalCommandTab", () => {
 
     const session = useSessionStore.getState().sessions.find((s) => s.id === id)!;
     expect(session).toMatchObject({ type: "local", connectionName: "sftp_prod", localCommand: "/usr/bin/sftp", localArgs: args });
+    expect(session.localShell).toBeUndefined();
     expect(useLayoutStore.getState().titlebarOrder).toEqual(["session:ssh1", `session:${id}`]);
     expect(useSessionStore.getState().activeSessionId).toBe(id);
     expect(useUIStore.getState().activeNav).toBe("terminal");
@@ -91,6 +97,26 @@ describe("openLocalCommandTab", () => {
     await expect(openLocalCommandTab({ program: "/bin/x", args: [1 as unknown as string] })).rejects.toThrow(/args/);
     await expect(openLocalCommandTab({ program: "/bin/x", env: { A: 1 as unknown as string } })).rejects.toThrow(/env/);
     await expect(openLocalCommandTab({ program: "/bin/x", keyFromConnectionId: "missing" })).rejects.toThrow(/Connection missing/);
+  });
+
+  test.each(["VIEW_SECRETS", "COPY_SECRETS"])("requires %s on the connection's vault for key material", async (missing) => {
+    h.can = (permission) => permission !== missing;
+    await expect(openLocalCommandTab({
+      program: "/usr/bin/sftp", args: ["-i", KEY_FILE_PLACEHOLDER, "host"], keyFromConnectionId: "c1",
+    })).rejects.toThrow(/secrets/);
+    expect(h.localConnect).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().sessions).toHaveLength(1);
+  });
+
+  test("drops any argument carrying {keyFile} when there is no key material", async () => {
+    h.creds = { username: "alice" };
+    const id = await openLocalCommandTab({
+      program: "/usr/bin/sftp",
+      args: ["-oIdentityFile=" + KEY_FILE_PLACEHOLDER, "-i", KEY_FILE_PLACEHOLDER, "host"],
+      keyFromConnectionId: "c1",
+    });
+    const session = useSessionStore.getState().sessions.find((s) => s.id === id)!;
+    expect(session.localArgs).toEqual(["host"]);
   });
 
   test("places the tab after a split tab's key when the source session is split", async () => {

@@ -76,6 +76,16 @@ export function effectiveShell(requested: string | null): string | null {
   return entries && shellsDetected ? spawnShell(shellsDetected, requested ?? undefined, entries) ?? null : requested;
 }
 
+async function assertCommandAllowed(program: string | undefined): Promise<void> {
+  const entries = shellPolicyEntries();
+  if (!entries || !program) return;
+  const shells = await listLocalShells();
+  if (entries.some((e) => shellAllows(shells, e, program))) return;
+  if (shells.some((s) => matchesEntry(s, program))) {
+    throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+  }
+}
+
 export async function localConnect(
   sessionId: string,
   cols: number,
@@ -88,8 +98,15 @@ export async function localConnect(
   keyContent?: string,
 ): Promise<string | undefined> {
   // A command tab (args given) runs a fixed executable, not a user shell, so
-  // the shell-allowlist policy does not apply to it.
-  const spawned = args === undefined ? await policyShell(shell) : shell;
+  // the shell-allowlist policy only rejects it when the program is a shell the
+  // policy forbids.
+  let spawned: string | undefined;
+  if (args === undefined) {
+    spawned = await policyShell(shell);
+  } else {
+    await assertCommandAllowed(shell);
+    spawned = shell;
+  }
   await invoke("local_connect", {
     sessionId, cols, rows,
     shell: spawned ?? null,

@@ -25,7 +25,7 @@ export function closeSession(sessionId: string): Promise<void> {
     else useTeamSessionStore.getState().leaveSession(sessionId);
   }
   // disconnect() is async; removeSession() drops it synchronously so it can't linger as an ungrouped tab
-  const disconnected = session?.type !== "multiplayer" && (session?.status === "connected" || session?.status === "connecting")
+  const disconnected = session?.type !== "multiplayer" && (session?.type === "local" || session?.status === "connected" || session?.status === "connecting")
     ? useSessionStore.getState().disconnect(sessionId)
     : Promise.resolve();
   useSessionStore.getState().removeSession(sessionId);

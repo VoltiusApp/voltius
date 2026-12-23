@@ -642,7 +642,7 @@ export function SnippetsPage() {
 
     for (const target of entry.targets) {
       if (target.sessionType === "local") {
-        const match = sessions.find((s) => s.type === "local" && s.status === "connected");
+        const match = sessions.find((s) => s.type === "local" && !s.localCommand && s.status === "connected");
         if (match) resolvedSessionIds.push(match.id);
         else localShellPath = target.localShell ?? "";
       } else if (target.connectionId) {

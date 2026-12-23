@@ -1699,6 +1699,10 @@
             "label": "Yerel programları terminal sekmelerinde çalıştır",
             "description": "Bu bilgisayarda herhangi bir çalıştırılabilir dosyayı çalıştıran terminal sekmeleri açar. Eklenti, seçtiği bağımsız değişkenlerle sftp istemcisi gibi yerel programları başlatabilir."
           },
+          "localKey": {
+            "label": "Yerel programlarda ana bilgisayar özel anahtarlarını kullan",
+            "description": "Kayıtlı bir bağlantının özel anahtarını geçici bir dosyaya yazar ve yolunu eklentinin başlattığı yerel programa iletir. Program anahtarı okuyabilir ve herhangi bir yere gönderebilir."
+          },
           "audit": {
             "label": "Denetim olayları kaydet",
             "description": "Denetim günlüğünüze, yaptığı işlemleri açıklayan kayıtlar ekler. Ekip kasasındaki bir sunucu için bu kayıtlar o ekibin sunucusuna da gönderilir."

@@ -5,6 +5,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { resolveConnectionCredentials } from "@/services/credentials";
+import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { fsExists } from "@/services/sftp";
 import type { LocalCommandTabSpec } from "@/plugins/api";
 
@@ -13,12 +14,13 @@ export const KEY_FILE_PLACEHOLDER = "{keyFile}";
 
 const looksLikePath = (program: string) => program.includes("/") || program.includes("\\");
 
-/** Drop `-i {keyFile}` when no key material was resolved, so the CLI can fall back to its own defaults. */
+/** Drop any argument using `{keyFile}` when no key material was resolved, so the
+ * CLI can fall back to its own defaults. `-i {keyFile}` drops the `-i` too. */
 function stripKeyPlaceholder(args: readonly string[]): string[] {
   const out: string[] = [];
   for (const arg of args) {
-    if (arg === KEY_FILE_PLACEHOLDER) {
-      if (out[out.length - 1] === "-i") out.pop();
+    if (arg.includes(KEY_FILE_PLACEHOLDER)) {
+      if (arg === KEY_FILE_PLACEHOLDER && out[out.length - 1] === "-i") out.pop();
       continue;
     }
     out.push(arg);
@@ -68,6 +70,11 @@ export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<st
   if (spec.keyFromConnectionId) {
     const connection = findAnyConnection(spec.keyFromConnectionId);
     if (!connection) throw new Error(`Connection ${spec.keyFromConnectionId} not found`);
+    const can = await canFromStoresAsync();
+    const vaultId = connection.vault_id ?? "personal";
+    if (!can("VIEW_SECRETS", vaultId, connection.id) || !can("COPY_SECRETS", vaultId, connection.id)) {
+      throw new Error("Not allowed to read or copy this connection's secrets");
+    }
     const creds = await resolveConnectionCredentials(connection);
     privateKey = creds.privateKey;
   }

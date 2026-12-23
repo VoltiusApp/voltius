@@ -51,6 +51,16 @@ describe("session.contextMenu contributions", () => {
     expect(sessionPluginMenuItems(session, false).map((i) => i.label)).toEqual(["shown"]);
   });
 
+  test("a plugin whose contribution factory throws cannot take down the menu", () => {
+    useUIContributionStore.getState().registerContribution("bad", "session.contextMenu", () => {
+      throw new Error("boom");
+    });
+    useUIContributionStore.getState().registerContribution("good", "session.contextMenu", () => [
+      { label: "kept", onClick: vi.fn() },
+    ]);
+    expect(sessionPluginMenuItems(session, true).map((i) => i.label)).toEqual(["kept"]);
+  });
+
   test("sessionMenuItems places plugin entries before reconnect", () => {
     const items = sessionMenuItems({
       session,

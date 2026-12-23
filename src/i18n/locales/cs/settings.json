@@ -1221,6 +1221,10 @@
             "label": "Spouštět místní programy v kartách terminálu",
             "description": "Otevřít karty terminálu spouštějící libovolný spustitelný soubor na tomto počítači. Plugin tak může spustit místní programy, například klienta sftp, s vlastními argumenty."
           },
+          "localKey": {
+            "label": "Použít soukromé klíče hostitelů v místních programech",
+            "description": "Zapsat soukromý klíč uloženého připojení do dočasného souboru a předat jeho cestu místnímu programu spuštěnému pluginem. Program může klíč přečíst a odeslat kamkoli."
+          },
           "audit": {
             "label": "Zaznamenávat auditní události",
             "description": "Přidávat do auditního logu záznamy o tom, co udělal. U hostu v týmovém trezoru se tyto záznamy posílají také na server daného týmu."
