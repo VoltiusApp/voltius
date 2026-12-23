@@ -652,7 +652,7 @@ pub(crate) mod handshake_tests {
         else {
             panic!("a refusal carries its code");
         };
-        assert!(message.contains("[2001:db8::1]:22"), "{message}");
+        assert!(message.contains("[2001:db8::1]:22"));
         assert_eq!(params["host"], "[2001:db8::1]");
     }
 
