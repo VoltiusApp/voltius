@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { Modal, ModalCard } from "@/components/shared/Modal";
@@ -30,7 +30,12 @@ function DesktopVaultHistory() {
   const vaultName = useVaultName();
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  useEffect(() => setExpanded(null), [h.selectedId]);
+  // During render, not in an effect: an effect can run after a click on Compare and undo it.
+  const [expandedFor, setExpandedFor] = useState(h.selectedId);
+  if (expandedFor !== h.selectedId) {
+    setExpandedFor(h.selectedId);
+    setExpanded(null);
+  }
 
   const body = () => {
     const listed = listedChanges(h);
