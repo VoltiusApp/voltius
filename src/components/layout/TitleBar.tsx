@@ -150,7 +150,7 @@ export default function TitleBar() {
         </button>
 
         {/* Separator */}
-        {sessions.length > 0 && (
+        {sessions.length > 0 && !sideTabs && (
           <div className="shrink-0 w-px h-[1.667rem] bg-(--t-bg-card-hover)" />
         )}
 
