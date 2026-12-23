@@ -378,6 +378,10 @@
         "ownNote": "Yalnızca siz. Ekip arkadaşlarınız sunucunun kendi ayarlarını kullanmaya devam eder.",
         "teamNote": "Herkes, {{host}} sunucusunu tüm ekip için günceller. Yalnızca ben, sunucuyu olduğu gibi bırakır."
       },
+      "agentWait": {
+        "title": "SSH ajanı bekleniyor",
+        "description": "Güvenlik anahtarınıza dokunun, PIN'ini girin veya SSH ajanınızın isteğini onaylayın."
+      },
       "authQuestion": {
         "title": "Sunucu soruyor",
         "host": "{{host}} oturumu",

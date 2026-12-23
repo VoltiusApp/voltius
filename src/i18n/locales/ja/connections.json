@@ -259,6 +259,14 @@
       "removeAriaLabel": "踏み台ホストを削除",
       "addButton": "踏み台ホストを追加"
     },
+    "sshAgent": {
+      "option": "SSH エージェント",
+      "anyKey": "エージェントが提示する任意の鍵",
+      "notHeld": "現在エージェントにありません",
+      "hint": "鍵は接続するデバイスのエージェントに残り、エージェントが署名します。ハードウェアキーでも使えます。",
+      "reload": "鍵を再読み込み",
+      "desktopOnly": "SSH エージェントでのサインインはデスクトップアプリでのみ利用できます。"
+    },
     "keySelector": {
       "inlinePrivateKey": "インライン秘密鍵",
       "unnamedKey": "名前のない鍵"

@@ -259,6 +259,14 @@
       "removeAriaLabel": "移除跳板機",
       "addButton": "新增跳板機"
     },
+    "sshAgent": {
+      "option": "SSH 代理程式",
+      "anyKey": "代理程式提供的任何金鑰",
+      "notHeld": "目前不在代理程式中",
+      "hint": "金鑰保留在發起連線之裝置的代理程式中，由代理程式簽署。支援硬體金鑰。",
+      "reload": "重新載入金鑰",
+      "desktopOnly": "透過 SSH 代理程式登入僅適用於桌面應用程式。"
+    },
     "keySelector": {
       "inlinePrivateKey": "行內私鑰",
       "unnamedKey": "未命名金鑰"

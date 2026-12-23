@@ -433,9 +433,7 @@ struct Trust {
 
 static DEVICE_TRUST: LazyLock<Mutex<Trust>> = LazyLock::new(|| {
     Mutex::new(Trust {
-        path: crate::storage::config::config_dir_peek()
-            .join("local")
-            .join("proxy_command_trust.json"),
+        path: crate::storage::device::path("proxy_command_trust.json"),
     })
 });
 
@@ -445,10 +443,7 @@ fn device_trust() -> std::sync::MutexGuard<'static, Trust> {
 
 impl Trust {
     fn list(&self) -> Vec<String> {
-        std::fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        crate::storage::device::read(&self.path)
     }
 
     fn contains(&self, command: &str) -> bool {
@@ -456,11 +451,7 @@ impl Trust {
     }
 
     fn save(&self, commands: &[String]) -> Result<(), String> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let text = serde_json::to_string_pretty(commands).map_err(|e| e.to_string())?;
-        crate::storage::secrets::write_atomic(&self.path, text.as_bytes()).map_err(String::from)
+        crate::storage::device::write(&self.path, commands)
     }
 
     fn allow(&self, command: &str) -> Result<(), String> {

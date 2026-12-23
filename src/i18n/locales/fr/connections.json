@@ -259,6 +259,14 @@
       "removeAriaLabel": "Supprimer l'hôte relais",
       "addButton": "Ajouter un hôte relais"
     },
+    "sshAgent": {
+      "option": "Agent SSH",
+      "anyKey": "N'importe quelle clé proposée par l'agent",
+      "notHeld": "Absente de l'agent pour le moment",
+      "hint": "La clé reste dans l'agent de l'appareil qui se connecte, et c'est lui qui signe. Fonctionne avec les clés matérielles.",
+      "reload": "Recharger les clés",
+      "desktopOnly": "La connexion par un agent SSH ne fonctionne que dans l'application de bureau."
+    },
     "keySelector": {
       "inlinePrivateKey": "Clé privée en ligne",
       "unnamedKey": "Clé sans nom"

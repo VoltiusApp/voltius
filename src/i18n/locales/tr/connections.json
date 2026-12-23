@@ -259,6 +259,14 @@
       "removeAriaLabel": "Atlama sunucusunu kaldır",
       "addButton": "Atlama sunucusu ekle"
     },
+    "sshAgent": {
+      "option": "SSH ajanı",
+      "anyKey": "Ajanın sunduğu herhangi bir anahtar",
+      "notHeld": "Şu anda ajanda değil",
+      "hint": "Anahtar, bağlanan cihazın ajanında kalır ve imzayı ajan atar. Donanım anahtarlarıyla çalışır.",
+      "reload": "Anahtarları yeniden yükle",
+      "desktopOnly": "SSH ajanıyla oturum açma yalnızca masaüstü uygulamasında çalışır."
+    },
     "keySelector": {
       "inlinePrivateKey": "Satır içi özel anahtar",
       "unnamedKey": "Adsız anahtar"

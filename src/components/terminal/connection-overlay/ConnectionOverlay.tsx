@@ -5,6 +5,7 @@ import { ConnectionErrorPanel, ReconnectBanner, ReconnectWaitPanel } from "./Con
 import { ConnectionSteps } from "./ConnectionSteps";
 import { NetbirdSetupPanel } from "./NetbirdSetupPanel";
 import { HostKeyConflictPanel } from "./HostKeyConflictPanel";
+import { AgentWaitPanel } from "./AgentWaitPanel";
 import { AuthQuestionPanel } from "./AuthQuestionPanel";
 import { useAuthPromptStore } from "@/stores/authPromptStore";
 import { answerAuthPrompt } from "@/services/authPrompt";
@@ -131,6 +132,8 @@ export default function ConnectionOverlay({
 
           {conflict && !isError ? (
             <HostKeyConflictPanel conflict={conflict} resolving={resolving} onResolve={(action) => void resolveConflict(action)} />
+          ) : question?.event.agent && !isError ? (
+            <AgentWaitPanel event={question.event} onCancel={() => answerQuestion(null)} />
           ) : question && !isError ? (
             <AuthQuestionPanel
               key={question.seq}

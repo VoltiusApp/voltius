@@ -1179,6 +1179,14 @@
         "detectedNone": "Algılanan: yok (doğrudan bağlanılıyor)",
         "passwordSaveFailed": "Proxy parolası kaydedilemedi: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH ajanı",
+        "path": "Ajan yolu",
+        "desc": "Bu cihazda oturum açma ve ajan yönlendirme için kullanılan soket veya kanal. Eşitlenmez. Sistemin ajanı için boş bırakın.",
+        "test": "Test et",
+        "reachable": "Ulaşılabilir. Anahtarlar: {{count}}",
+        "desktopOnly": "SSH ajanı yalnızca masaüstü uygulamasında çalışır."
+      },
       "proxyCommands": {
         "title": "İzin verilen proxy komutları",
         "empty": "Bu cihazda henüz hiçbir proxy komutuna izin verilmedi.",

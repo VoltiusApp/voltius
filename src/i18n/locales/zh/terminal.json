@@ -376,6 +376,10 @@
         "ownNote": "仅限你自己。队友仍使用主机自身的设置。",
         "teamNote": "“所有人”会为整个团队更新 {{host}}。“仅我自己”不改动主机。"
       },
+      "agentWait": {
+        "title": "正在等待 SSH 代理",
+        "description": "请触摸安全密钥、输入其 PIN，或批准 SSH 代理的请求。"
+      },
       "authQuestion": {
         "title": "服务器询问",
         "host": "登录 {{host}}",

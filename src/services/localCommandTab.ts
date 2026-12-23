@@ -5,6 +5,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { resolveConnectionCredentials, type ResolvedCredentials } from "@/services/credentials";
+import { agentKeyOf } from "@/services/credentialLogic";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
 import { findAnyKey } from "@/stores/keyStore";
@@ -101,8 +102,9 @@ export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<st
     const connection = findAnyConnection(keyFromConnectionId);
     if (!connection) throw new Error(`Connection ${keyFromConnectionId} not found`);
     const creds = await resolveConnectionCredentials(connection);
-    if (creds.privateKey) await assertMayUseKey(connection, creds);
-    privateKey = creds.privateKey;
+    // A key in the SSH agent has no file to hand over; the program finds the agent itself.
+    if (agentKeyOf(creds.privateKey) === undefined) privateKey = creds.privateKey;
+    if (privateKey) await assertMayUseKey(connection, creds);
   }
   const finalArgs = privateKey ? args : stripKeyPlaceholder(args);
   const hasPlaceholder = args.some((arg) => arg.includes(KEY_FILE_PLACEHOLDER));

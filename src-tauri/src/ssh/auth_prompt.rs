@@ -50,7 +50,24 @@ pub struct AuthPromptEvent {
     pub name: String,
     pub instruction: String,
     pub prompts: Vec<PromptItem>,
+    /// Set when this is not a question: the SSH agent waits for the user, or no longer does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<AgentWait>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentWait {
+    Waiting,
+    Done,
+}
+
+/// An agent that needs nobody answers faster than this, and nothing is shown.
+const AGENT_NOTICE_DELAY: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// How long the agent may wait for the user; a connection without a panel to
+/// cancel in ends then too.
+pub const AGENT_PATIENCE: std::time::Duration = std::time::Duration::from_secs(120);
 
 type Answers = Option<Vec<String>>;
 
@@ -80,8 +97,9 @@ impl PendingPrompts {
     /// Refuses the session's open question, or the next one if none is open yet.
     pub async fn cancel(&self, session_id: &str) {
         let mut slots = self.0.lock().await;
-        if let Some(tx) = slots.waiting.remove(session_id) {
-            let _ = tx.send(None);
+        let open = slots.waiting.remove(session_id);
+        // A sign-in that timed out leaves a question behind that nobody waits for.
+        if open.is_some_and(|tx| tx.send(None).is_ok()) {
             return;
         }
         slots.cancelled.insert(session_id);
@@ -97,13 +115,19 @@ impl PendingPrompts {
         slots.waiting.insert(session_id.to_string(), tx);
         Some(rx)
     }
+
+    /// Drops the session's question if nobody waits for it any more; it may be
+    /// another sign-in's by now.
+    async fn forget_unheard(&self, session_id: &str) {
+        let waiting = &mut self.0.lock().await.waiting;
+        if waiting.get(session_id).is_some_and(|tx| tx.is_closed()) {
+            waiting.remove(session_id);
+        }
+    }
 }
 
 fn cancelled() -> AppError {
-    AppError::coded(
-        ErrorCode::SshPromptCancelled,
-        "Sign-in cancelled: the server's question was not answered.",
-    )
+    AppError::coded(ErrorCode::SshPromptCancelled, "Sign-in cancelled.")
 }
 
 /// Asks the UI on behalf of one hop of one session.
@@ -183,6 +207,7 @@ impl AuthAsk {
             name: name.to_string(),
             instruction: instruction.to_string(),
             prompts,
+            agent: None,
         });
         let answers = rx.await.ok().flatten();
         self.open.send_replace(false);
@@ -191,6 +216,58 @@ impl AuthAsk {
             _ => Err(cancelled()),
         }
     }
+
+    /// Runs `work`, during which the SSH agent may wait for a touch, a PIN or a confirmation outside
+    /// Voltius: past a moment the UI says so and can cancel, and the timeout pauses.
+    pub async fn while_agent_works<T>(
+        &self,
+        work: impl std::future::Future<Output = T>,
+    ) -> Result<T, AppError> {
+        tokio::pin!(work);
+        if let Ok(done) = tokio::time::timeout(AGENT_NOTICE_DELAY, &mut work).await {
+            return Ok(done);
+        }
+        let Some(rx) = self.pending.wait(&self.session_id).await else {
+            return Err(cancelled());
+        };
+        self.open.send_replace(true);
+        self.tell_agent(AgentWait::Waiting);
+        let result = tokio::select! {
+            done = &mut work => Ok(done),
+            _ = rx => Err(cancelled()),
+        };
+        self.pending.forget_unheard(&self.session_id).await;
+        self.open.send_replace(false);
+        self.tell_agent(AgentWait::Done);
+        result
+    }
+
+    fn tell_agent(&self, wait: AgentWait) {
+        (self.emit)(AuthPromptEvent {
+            session_id: self.session_id.clone(),
+            hop: self.hop.clone(),
+            name: String::new(),
+            instruction: String::new(),
+            prompts: Vec::new(),
+            agent: Some(wait),
+        });
+    }
+}
+
+/// An ask for session `s1` that records its events and answers none.
+#[cfg(test)]
+pub(crate) fn recording(
+    pending: &Arc<PendingPrompts>,
+) -> (AuthAsk, Arc<std::sync::Mutex<Vec<AuthPromptEvent>>>) {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let ask = AuthAsk::new(
+        "s1".into(),
+        Hop::target("127.0.0.1", 22),
+        Arc::clone(pending),
+        Box::new(move |ev| log.lock().unwrap().push(ev)),
+    );
+    (ask, seen)
 }
 
 /// An ask that answers every question with `reply(event)` and records the events.
@@ -218,7 +295,6 @@ pub(crate) fn answering(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex as StdMutex;
     use std::time::Duration;
 
     fn item(text: &str) -> PromptItem {
@@ -229,27 +305,10 @@ mod tests {
         }
     }
 
-    fn hop() -> Hop {
-        Hop::target("db.example.com", 22)
-    }
-
-    /// An ask whose events land in a shared list.
-    fn ask(pending: &Arc<PendingPrompts>) -> (AuthAsk, Arc<StdMutex<Vec<AuthPromptEvent>>>) {
-        let seen = Arc::new(StdMutex::new(Vec::new()));
-        let sink = Arc::clone(&seen);
-        let ask = AuthAsk::new(
-            "s1".into(),
-            hop(),
-            Arc::clone(pending),
-            Box::new(move |ev| sink.lock().unwrap().push(ev)),
-        );
-        (ask, seen)
-    }
-
     #[tokio::test]
     async fn ask_returns_the_answers() {
         let pending = Arc::new(PendingPrompts::new());
-        let (ask, seen) = ask(&pending);
+        let (ask, seen) = recording(&pending);
         let answer = {
             let pending = Arc::clone(&pending);
             async move {
@@ -268,7 +327,7 @@ mod tests {
     #[tokio::test]
     async fn ask_none_is_cancelled() {
         let pending = Arc::new(PendingPrompts::new());
-        let (ask, _) = ask(&pending);
+        let (ask, _) = recording(&pending);
         let refuse = {
             let pending = Arc::clone(&pending);
             async move {
@@ -283,7 +342,7 @@ mod tests {
     #[tokio::test]
     async fn cancel_before_ask_refuses_without_emitting() {
         let pending = Arc::new(PendingPrompts::new());
-        let (ask, seen) = ask(&pending);
+        let (ask, seen) = recording(&pending);
         pending.cancel("s1").await;
         let got = ask.ask("", "", vec![item("Code:")]).await;
         assert_eq!(got.unwrap_err().code(), Some(ErrorCode::SshPromptCancelled));
@@ -293,7 +352,7 @@ mod tests {
     #[tokio::test]
     async fn closing_cancels_an_open_prompt() {
         let pending = Arc::new(PendingPrompts::new());
-        let (ask, _) = ask(&pending);
+        let (ask, _) = recording(&pending);
         let close = {
             let pending = Arc::clone(&pending);
             async move {
@@ -310,7 +369,7 @@ mod tests {
     #[tokio::test]
     async fn open_is_true_only_while_waiting() {
         let pending = Arc::new(PendingPrompts::new());
-        let (ask, _) = ask(&pending);
+        let (ask, _) = recording(&pending);
         let open = ask.watch_open();
         assert!(!*open.borrow());
         let check = {
@@ -327,5 +386,41 @@ mod tests {
         got.unwrap();
         assert!(during);
         assert!(!*open.borrow());
+    }
+
+    #[tokio::test]
+    async fn an_agent_wait_leaves_a_later_sign_ins_question_open() {
+        let pending = Arc::new(PendingPrompts::new());
+        let (first, _) = recording(&pending);
+        let (second, _) = recording(&pending);
+        let later = async {
+            tokio::time::sleep(AGENT_NOTICE_DELAY + Duration::from_millis(100)).await;
+            second.ask("", "", vec![item("Code:")]).await
+        };
+        let answer = async {
+            tokio::time::sleep(AGENT_NOTICE_DELAY + Duration::from_millis(300)).await;
+            pending.answer("s1", Some(vec!["1".into()])).await;
+        };
+        let (waited, got, ()) = tokio::join!(
+            first.while_agent_works(std::future::pending::<()>()),
+            later,
+            answer
+        );
+        assert!(waited.is_err());
+        assert_eq!(got.unwrap(), ["1"]);
+    }
+
+    #[tokio::test]
+    async fn a_cancel_after_a_timed_out_question_counts_for_the_next() {
+        let pending = Arc::new(PendingPrompts::new());
+        let (ask, _) = recording(&pending);
+        let question = ask.ask("", "", vec![item("Code:")]);
+        let timed_out = tokio::time::timeout(Duration::from_millis(20), question).await;
+        assert!(timed_out.is_err());
+        pending.cancel("s1").await;
+        let next =
+            tokio::time::timeout(Duration::from_secs(1), ask.ask("", "", vec![item("Code:")]));
+        let err = next.await.expect("refused at once").unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshPromptCancelled));
     }
 }

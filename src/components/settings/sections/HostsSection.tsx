@@ -24,6 +24,7 @@ import { Setting } from "@/components/settings/Setting";
 import { useSettingState } from "@/components/settings/registry/useSettingState";
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
+import { SshAgentGroup } from "./SshAgentGroup";
 import { ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
 
 function SshLinkHandlerRow() {
@@ -240,6 +241,7 @@ export default function HostsSection() {
       </SettingsGroup>
 
       <SshLinkHandlerRow />
+      <SshAgentGroup />
       <ProxyCommandTrustGroup />
 
       <VoltiusTmuxGroup />

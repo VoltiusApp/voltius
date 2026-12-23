@@ -396,6 +396,10 @@
         "ownNote": "Jen pro vás. Pro kolegy zůstane v platnosti nastavení uložené u hostu.",
         "teamNote": "Volba „Všechny“ změní host „{{host}}“ pro celý tým. Volba „Jen mě“ ponechá nastavení hostu beze změny."
       },
+      "agentWait": {
+        "title": "Čeká se na SSH agenta",
+        "description": "Dotkněte se bezpečnostního klíče, zadejte jeho PIN nebo potvrďte požadavek SSH agenta."
+      },
       "authQuestion": {
         "title": "Server se ptá",
         "host": "Přihlášení k {{host}}",

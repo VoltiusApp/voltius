@@ -1586,6 +1586,14 @@
         "detectedNone": "Detectado: nenhum (a ligar diretamente)",
         "passwordSaveFailed": "Não foi possível guardar a palavra-passe do proxy: {{error}}"
       },
+      "sshAgent": {
+        "title": "Agente SSH",
+        "path": "Caminho do agente",
+        "desc": "Socket ou pipe usado para iniciar sessão e para o encaminhamento do agente neste dispositivo. Não é sincronizado. Deixe vazio para usar o agente do sistema.",
+        "test": "Testar",
+        "reachable": "Acessível. Chaves: {{count}}",
+        "desktopOnly": "O agente SSH só funciona na aplicação de computador."
+      },
       "proxyCommands": {
         "title": "Comandos de proxy permitidos",
         "empty": "Ainda não foi permitido nenhum comando de proxy neste dispositivo.",

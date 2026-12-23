@@ -176,6 +176,14 @@ pub struct ProxyOverride {
     pub command: Option<String>,
 }
 
+/// Signs in with the SSH agent of the device that connects, not with a stored key.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SshAgentLogin {
+    /// `algorithm base64` of the key to use; unset offers what the agent holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+}
+
 /// Wake-on-LAN for a host that sleeps: the magic packet goes out from the
 /// host's form, and before every connect when `on_connect` is set.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -371,6 +379,8 @@ pub struct Connection {
     pub netbird: Option<NetbirdSsh>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_on_lan: Option<WakeOnLan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_agent: Option<SshAgentLogin>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -489,6 +499,8 @@ pub struct ConnectionFormData {
     pub netbird: Option<NetbirdSsh>,
     #[serde(default)]
     pub wake_on_lan: Option<WakeOnLan>,
+    #[serde(default)]
+    pub ssh_agent: Option<SshAgentLogin>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -1463,6 +1475,7 @@ mod tests {
             port_knock: None,
             netbird: None,
             wake_on_lan: None,
+            ssh_agent: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),

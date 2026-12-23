@@ -1346,6 +1346,14 @@
         "detectedNone": "Detected: none (connecting directly)",
         "passwordSaveFailed": "Couldn't save the proxy password: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH agent",
+        "path": "Agent path",
+        "desc": "Socket or pipe used for sign-in and agent forwarding on this device. It isn't synced. Leave it empty for the system's agent.",
+        "test": "Test",
+        "reachable": "Reachable. Keys: {{count}}",
+        "desktopOnly": "The SSH agent works only in the desktop app."
+      },
       "proxyCommands": {
         "title": "Allowed proxy commands",
         "empty": "No proxy command has been allowed on this device yet.",

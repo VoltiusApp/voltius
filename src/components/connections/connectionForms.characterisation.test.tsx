@@ -1164,3 +1164,14 @@ test("a .pgpass entry libpq uses for the socket keeps the socket path, another h
   expect(socketInput()).toBeNull();
   expect(tcpHostInput().value).toBe("db.internal");
 });
+
+test("a host on the SSH agent keeps it through an edit and offers no key to paste", async () => {
+  const ssh_agent = { key: "ssh-ed25519 AAAA" };
+  const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root", ssh_agent }) });
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.queryByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/)).toBeNull();
+  fireEvent.change(screen.getByDisplayValue("Web"), { target: { value: "Web 2" } });
+  await act(async () => { ref.current!.flush(); });
+  expect(lastSubmit(onSubmit)[0]).toMatchObject({ ssh_agent, auth_type: "key", key_id: undefined });
+  expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
+});

@@ -370,6 +370,10 @@
         "ownNote": "僅套用於您。隊友仍會保留主機原本的設定。",
         "teamNote": "「所有人」會為整個團隊更新 {{host}}。「僅限本人」則會保留主機原本的設定。"
       },
+      "agentWait": {
+        "title": "正在等待 SSH 代理程式",
+        "description": "請觸碰安全金鑰、輸入其 PIN，或核准 SSH 代理程式的要求。"
+      },
       "authQuestion": {
         "title": "伺服器詢問",
         "host": "登入 {{host}}",

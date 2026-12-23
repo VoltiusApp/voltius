@@ -1355,6 +1355,14 @@
         "detectedNone": "Détecté : aucun (connexion directe)",
         "passwordSaveFailed": "Impossible d'enregistrer le mot de passe du proxy : {{error}}"
       },
+      "sshAgent": {
+        "title": "Agent SSH",
+        "path": "Chemin de l'agent",
+        "desc": "Socket ou tube utilisé pour la connexion et la redirection de l'agent sur cet appareil. Il n'est pas synchronisé. Laissez vide pour utiliser l'agent du système.",
+        "test": "Tester",
+        "reachable": "Joignable. Clés : {{count}}",
+        "desktopOnly": "L'agent SSH ne fonctionne que dans l'application de bureau."
+      },
       "proxyCommands": {
         "title": "Commandes de proxy autorisées",
         "empty": "Aucune commande de proxy n'a encore été autorisée sur cet appareil.",
