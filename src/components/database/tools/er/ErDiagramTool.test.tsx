@@ -27,6 +27,7 @@ import { SHOP_TABLES, shopSnapshot } from "@/lib/database/erTestFixtures";
 import { erId } from "@/lib/database/erLayout";
 import { activeTab, useDatabaseStore, useDbSession } from "@/stores/databaseStore";
 import { useDatabaseErStore } from "@/stores/databaseErStore";
+import { useUIStore } from "@/stores/uiStore";
 import { held } from "@/test/held";
 import { ErDiagramTool } from "./ErDiagramTool";
 
@@ -372,5 +373,23 @@ test("opened from a table, frames the table with its neighbours, no closer than 
   } finally {
     width.mockRestore();
     height.mockRestore();
+  }
+});
+
+test("panning keeps the diagram under the pointer at a UI scale other than 100%", async () => {
+  await drawn();
+  const canvas = document.querySelector<HTMLElement>("[data-er-canvas]")!;
+  canvas.setPointerCapture = vi.fn();
+  const origin = () => canvas.querySelector('g[transform*="scale("]')!.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+  const [x, y] = origin();
+  useUIStore.setState({ uiScale: 1.25 });
+  try {
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 150, clientY: 125, pointerId: 1 });
+    const [movedX, movedY] = origin();
+    expect(movedX - x).toBeCloseTo(40);
+    expect(movedY - y).toBeCloseTo(20);
+  } finally {
+    useUIStore.setState({ uiScale: 1 });
   }
 });

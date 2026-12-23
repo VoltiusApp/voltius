@@ -22,6 +22,8 @@ export type RunPatterns = (sources: string[], texts: string[]) => Promise<Range[
 export const PATTERN_TIME_LIMIT_MS = 250;
 /** Few enough that a slow phone stays well inside the limit with an ordinary pattern. */
 export const TEXTS_PER_RUN = 20;
+/** Many patterns take time in the square of a line's length, so long lines share a run with fewer others. */
+export const CHARS_PER_RUN = 4_000;
 export const START_LIMIT_MS = 10_000;
 export const START_RETRY_MS = 60_000;
 
@@ -29,6 +31,22 @@ export const START_RETRY_MS = 60_000;
 export const useSlowPatterns = create<{ slow: ReadonlySet<string> }>(() => ({ slow: new Set() }));
 
 class NoWorker extends Error {}
+
+function runsOf(texts: string[]): string[][] {
+  const runs: string[][] = [];
+  let chars = 0;
+  for (const text of texts) {
+    const run = runs[runs.length - 1];
+    if (run && run.length < TEXTS_PER_RUN && chars + text.length <= CHARS_PER_RUN) {
+      run.push(text);
+      chars += text.length;
+    } else {
+      runs.push([text]);
+      chars = text.length;
+    }
+  }
+  return runs;
+}
 
 /**
  * Runs users' regular expressions off the UI thread. A pattern caught in
@@ -109,7 +127,7 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
 
   const answerAll = async (sources: string[], texts: string[]) => {
     const parts: Range[][][][] = [];
-    for (let i = 0; i < texts.length; i += TEXTS_PER_RUN) parts.push(await answer(sources, texts.slice(i, i + TEXTS_PER_RUN)));
+    for (const run of runsOf(texts)) parts.push(await answer(sources, run));
     return sources.map((_, s) => parts.flatMap((part) => part[s]));
   };
 

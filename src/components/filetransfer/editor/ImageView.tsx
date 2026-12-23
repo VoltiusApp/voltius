@@ -11,6 +11,7 @@ import { notify } from "@/services/saveFile";
 import { writeClipboardImage } from "@/utils/clipboard";
 import { anchoredScroll, effectiveScale, stepZoom, type Size, type Zoom } from "./imageZoom";
 import { baseName } from "@/lib/paths";
+import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
 
 const LABELS: Record<string, string> = {
   "image/png": "PNG",
@@ -116,8 +117,7 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const r = el.getBoundingClientRect();
-      zoomTo(stepZoom(scaleRef.current, e.deltaY < 0 ? 1 : -1), { x: e.clientX - r.left, y: e.clientY - r.top });
+      zoomTo(stepZoom(scaleRef.current, e.deltaY < 0 ? 1 : -1), toLayoutPoint(el, e));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -135,8 +135,8 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    e.currentTarget.scrollLeft -= e.clientX - d.x;
-    e.currentTarget.scrollTop -= e.clientY - d.y;
+    e.currentTarget.scrollLeft -= toLayoutPx(e.clientX - d.x);
+    e.currentTarget.scrollTop -= toLayoutPx(e.clientY - d.y);
     drag.current = { x: e.clientX, y: e.clientY };
   };
   const endDrag = () => {
