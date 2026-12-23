@@ -159,6 +159,7 @@ export function StackTab({
         showTrailingInCompact={compact}
         {...handlers}
         onClose={undefined}
+        onDoubleClick={() => { closeList(); handlers.onDoubleClick(); }}
         onPointerDown={(e) => {
           if (e.button === 0) useDragStore.getState().beginTabDrag(shown.id, e.clientX, e.clientY, itemKey, { groupSessionIds: memberIds });
         }}

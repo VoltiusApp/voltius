@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { SIDE_TAB_RAIL_WIDTH, useUIStore } from "@/stores/uiStore";
@@ -44,17 +43,16 @@ export default function SideTabRail() {
   const collapsed = useUIStore((s) => s.sideTabCollapsed);
   const setCollapsed = useUIStore((s) => s.setSideTabCollapsed);
   const view = useWindowView();
-  const railRef = useRef<HTMLDivElement>(null);
-  const maxWidth = Math.max(1, Math.floor(maxPanelWidth(view.innerWidth)));
-  const visibleWidth = () => {
-    const measured = railRef.current?.getBoundingClientRect().width ?? 0;
-    return measured > 0 ? measured : width;
-  };
+  // Read the limit inside handlers so a window resize is picked up without a
+  // re-render. The visible width is the stored width capped at that limit —
+  // never measured through the CSS transform that UI scaling applies.
+  const maxWidthNow = () => Math.max(1, Math.floor(maxPanelWidth(view.innerWidth)));
+  const visibleWidth = () => Math.min(width, maxWidthNow());
 
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
     begin: (e) => ({ x: e.clientX, width: visibleWidth() }),
-    move: (e, start) => setWidth(Math.min(start.width + (e.clientX - start.x), maxWidth)),
+    move: (e, start) => setWidth(Math.min(start.width + (e.clientX - start.x), maxWidthNow())),
   });
 
   if (!sideTabs) return null;
@@ -63,12 +61,12 @@ export default function SideTabRail() {
     const direction = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!direction) return;
     e.preventDefault();
-    setWidth(Math.min(visibleWidth() + direction * KEYBOARD_STEP, maxWidth));
+    const maxWidth = maxWidthNow();
+    setWidth(Math.min(Math.min(width, maxWidth) + direction * KEYBOARD_STEP, maxWidth));
   };
 
   return (
     <div
-      ref={railRef}
       data-testid="side-tab-rail"
       className="relative flex shrink-0 min-h-0 border-r border-r-(--t-border)"
       style={{ width: collapsed ? COLLAPSED_WIDTH : `min(${width}px, ${MAX_VIEWPORT_SHARE * 100}vw)` }}
