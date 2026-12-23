@@ -25,7 +25,7 @@ import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
 import { DESKTOP_ICON, PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
-import { isDesktopProtocol } from "@/utils/connectionType";
+import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
 
 type ItemMeta = { isDupe: boolean };
 type RefMeta = { icon: string; title: string; linkedTo?: string };
@@ -538,7 +538,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           const fp = getFolderPath(c._folder_eid, bundle.folders);
           if (!matches([c.name, c.host, c.username, c.serial_port, fp])) return null;
           const serial = c.connection_type === "serial";
-          const address = serial ? c.serial_port ?? "" : `${c.host}:${c.port}`;
+          const address = serial ? c.serial_port ?? "" : hostAndPort(c);
           return (
             <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : "lucide:server"}
               title={c.name || address}

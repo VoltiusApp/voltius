@@ -41,7 +41,7 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
@@ -166,7 +166,7 @@ function reportConnectionAudit(connection: Connection, action: ClientAuditAction
     occurred_at: new Date().toISOString(),
     target_type: "connection",
     target_id: connection.id,
-    target_name: connection.name?.trim() || `${connection.username}@${connection.host}:${connection.port}`,
+    target_name: connection.name?.trim() || `${connection.username}@${hostAndPort(connection)}`,
   };
   const teamCreds = resolveTeamIdForVaultId(connection.vault_id) ? creds : undefined;
   void connectionAuditMetadata(teamCreds, isOwnLoadedIdentity).then((metadata) =>
@@ -323,7 +323,7 @@ function createSshSession(
   const session: TerminalSession = {
     id: sessionId,
     connectionId: connection.id,
-    connectionName: connection.name?.trim() || `${connection.username}@${connection.host}:${connection.port}`,
+    connectionName: connection.name?.trim() || `${connection.username}@${hostAndPort(connection)}`,
     status: "connecting",
     persist: resolvePersistSession(connection.persist_session),
     type: "ssh",

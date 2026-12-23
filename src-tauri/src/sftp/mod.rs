@@ -8,7 +8,7 @@ pub use backend::FileBackend;
 
 use crate::error::{AppError, ErrorCode};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore};
-use crate::proxy::ProxySpec;
+use crate::proxy::{authority, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
 use crate::ssh::client::{
     authenticate_handle, client_config, connect_first_hop_plain, connect_jumps, hop_detail,
@@ -381,7 +381,7 @@ impl SftpManager {
                 app,
                 connect_id,
                 SftpStep::TcpConnected,
-                format!("{}:{}", host, port),
+                authority(host, port),
             );
             (h, link)
         };

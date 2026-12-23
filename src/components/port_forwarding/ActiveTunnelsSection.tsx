@@ -7,13 +7,14 @@ import { formatActiveTunnelLabel, getLocalTunnelHttpUrl } from "@/utils/tunnelFo
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
 import { sessionLabel } from "@/utils/sessionLabel";
-import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { sessionUser } from "@/components/terminal/sessionOverlay";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { cardGridProps } from "@/components/shared/cardGrid";
 import { SectionHeader, StatusPill } from "@/components/shared/SectionHeader";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { TunnelStatusDot } from "@/components/shared/TunnelStatusDot";
 import type { ActiveTunnel } from "@/types";
+import { hostAndPort } from "@/utils/connectionType";
 
 export function TunnelTypeBadge({ tunnelType }: { tunnelType: ActiveTunnel["tunnel_type"] }) {
   const { t } = useTranslation();
@@ -76,7 +77,7 @@ export function ActiveTunnelsSection() {
                     <StatusDot tone="connected" label={t("portForwarding.activeTunnels.connected")} />
                   </div>
                   <p className="truncate text-xs text-(--t-text-dim)">
-                    {connection ? `${sessionUserAtHost(session, connection)}:${connection.port}` : session.id}
+                    {connection ? `${sessionUser(session, connection)}@${hostAndPort(connection)}` : session.id}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
