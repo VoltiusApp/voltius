@@ -376,6 +376,7 @@ async function redialSsh(
   credentialsFor: () => Promise<ResolvedCredentials>,
   restore: boolean,
   joinShared: boolean,
+  allowCreate = false,
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -392,7 +393,9 @@ async function redialSsh(
       connectionId: connection.id,
       restore,
       joinShared,
-      attachOnly: !!(session.persist && session.everConnected),
+      // Auto-reconnect keeps attach-only so a dead multiplexer session ends the
+      // tab; a manual reconnect creates a fresh multiplexer instead of vanishing.
+      attachOnly: !!(session.persist && session.everConnected && !allowCreate),
       ...opts,
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
@@ -1266,6 +1269,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         () => resolveSessionCredentials(connection, sessionId),
         options?.restore ?? false,
         options?.joinShared ?? false,
+        !(options?.restore || options?.joinShared),
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1355,7 +1359,8 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           privateKey: credentials.privateKey,
           passphrase,
           connectionId: connection.id,
-          attachOnly: !!(session.persist && session.everConnected),
+          // Manual retry of a persistent tab creates a fresh multiplexer when the old one is gone.
+          attachOnly: false,
           joinShared: false,
           ...opts,
         });
@@ -1427,7 +1432,8 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           privateKey,
           passphrase,
           connectionId: connection.id,
-          attachOnly: !!(session.persist && session.everConnected),
+          // Manual retry of a persistent tab creates a fresh multiplexer when the old one is gone.
+          attachOnly: false,
           joinShared: false,
           ...opts,
         }),
