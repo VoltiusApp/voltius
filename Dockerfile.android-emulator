@@ -1,3 +1,6 @@
+# Node 24 comes from an image pinned by digest, which Dependabot updates.
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -18,10 +21,11 @@ ENV AVD_NAME=voltius
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl unzip openjdk-21-jdk-headless ca-certificates git \
         libpulse0 libnss3 libgl1 libxcb1 libxcursor1 libxcomposite1 \
-        libxi6 libxtst6 libasound2 libx11-6 libxext6 libxdamage1 libxfixes3 \
-    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
+        libxi6 libxtst6 libasound2 libx11-6 libxext6 libxdamage1 libxfixes3 libatomic1 \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node /usr/local/bin/ /usr/local/bin/
+RUN node --version && npx --version
 
 # Android SDK command-line tools
 RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \

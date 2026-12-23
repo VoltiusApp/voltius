@@ -33,8 +33,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install rclone (latest; Ubuntu's apt rclone is too old for R2)
-        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      # Bumped by hand; the checksum is in the release's SHA256SUMS.
+      - name: Install rclone (Ubuntu's apt rclone is too old for R2)
+        env:
+          VERSION: 1.76.1
+          SHA256: 4518e2fe43af85d241153f03e85e0fc16f52d89c07425fc500cfa23b8b59d108
+        run: |
+          deb="$RUNNER_TEMP/rclone.deb"
+          curl -fsSL "https://github.com/rclone/rclone/releases/download/v$VERSION/rclone-v$VERSION-linux-amd64.deb" -o "$deb"
+          echo "$SHA256  $deb" | sha256sum --check
+          sudo dpkg -i "$deb"
 
       - name: Build, smoke-test, and publish repos to R2
         env:

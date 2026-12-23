@@ -1,3 +1,7 @@
+# Node 24 and rustup come from images pinned by digest, which Dependabot updates.
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
+FROM rust:1.96-slim-bookworm@sha256:e18a79fc84dfcfc3ab5ba72290398a644c135c97eaa881447fddc354ee4701a3 AS rustup
+
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -40,10 +44,12 @@ RUN userdel -r ubuntu 2>/dev/null || true; \
     groupadd -g "${GID}" builder 2>/dev/null || true; \
     useradd -m -u "${UID}" -g "${GID}" -s /bin/bash builder
 
-# Install Node.js and enable pnpm
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y nodejs && \
-    npm install -g pnpm
+# Node & PNPM. Keep pnpm in step with `packageManager` in package.json. The build
+# user has to reach corepack's copy, so it can't stay in root's home.
+ENV COREPACK_HOME=/opt/corepack
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node /usr/local/bin/ /usr/local/bin/
+RUN corepack enable pnpm && corepack prepare pnpm@11.5.2 --activate
 
 # Rust lives outside root's home so the build user can reach it, and cargo's
 # output lives OUTSIDE the bind mount at /app. A target dir anywhere under
@@ -55,7 +61,8 @@ ENV CARGO_HOME=/opt/cargo \
     CARGO_TARGET_DIR=/target \
     PATH=/opt/cargo/bin:${PATH}
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+COPY --from=rustup /usr/local/cargo/bin/rustup /usr/local/bin/rustup-init
+RUN rustup-init -y --no-modify-path
 
 # Install tauri-driver
 RUN cargo install tauri-driver
@@ -69,7 +76,7 @@ RUN TRIPLE="$(rustc -vV | sed -n 's/^host: //p')" && \
     > "${CARGO_HOME}/config.toml"
 
 RUN mkdir -p /target /app && \
-    chown -R "${UID}:${GID}" /opt/cargo /opt/rustup /target /app
+    chown -R "${UID}:${GID}" /opt/cargo /opt/corepack /opt/rustup /target /app
 
 WORKDIR /app
 USER builder
