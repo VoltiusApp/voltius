@@ -104,6 +104,10 @@
         "title": "Regrouper les onglets par hôte",
         "desc": "Les sessions d'un même hôte partagent un onglet. Survolez-le pour passer de l'une à l'autre."
       },
+      "sideTabs": {
+        "title": "Barre d'onglets latérale",
+        "desc": "Afficher les onglets dans une barre verticale à gauche, dans les vues terminal, coffre et SFTP."
+      },
       "databaseCompactRows": {
         "title": "Lignes de tableau compactes",
         "desc": "Les grilles de résultats des bases de données affichent plus de lignes à la fois, avec moins d'espace autour de chacune."
@@ -1486,6 +1490,9 @@
       },
       "groupTabsByHost": {
         "label": "Regrouper les onglets par hôte"
+      },
+      "sideTabs": {
+        "label": "Barre d'onglets latérale"
       },
       "databaseCompactRows": {
         "label": "Lignes de tableau compactes"

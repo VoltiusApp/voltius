@@ -105,6 +105,10 @@
         "title": "Seskupit karty podle hostu",
         "desc": "Relace na stejném hostu sdílejí jednu kartu. Najetím na ni mezi nimi přepínáte."
       },
+      "sideTabs": {
+        "title": "Postranní lišta karet",
+        "desc": "Zobrazit karty jako svislou lištu vlevo napříč terminálem, trezory a SFTP."
+      },
       "databaseCompactRows": {
         "title": "Kompaktní řádky tabulek",
         "desc": "Mřížky výsledků databáze zobrazí více řádků najednou, s menšími mezerami kolem každého."
@@ -1730,6 +1734,9 @@
       },
       "groupTabsByHost": {
         "label": "Seskupit karty podle hostu"
+      },
+      "sideTabs": {
+        "label": "Postranní lišta karet"
       },
       "databaseCompactRows": {
         "label": "Kompaktní řádky tabulek"

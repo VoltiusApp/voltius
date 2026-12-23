@@ -103,6 +103,10 @@
         "title": "Group tabs by host",
         "desc": "Sessions on the same host share one tab. Hover it to switch between them."
       },
+      "sideTabs": {
+        "title": "Side tab bar",
+        "desc": "Show tabs in a vertical rail on the left, across terminal, vault and SFTP views."
+      },
       "databaseCompactRows": {
         "title": "Compact table rows",
         "desc": "Database result grids show more rows at once, with less space around each."
@@ -1473,6 +1477,9 @@
       },
       "groupTabsByHost": {
         "label": "Group tabs by host"
+      },
+      "sideTabs": {
+        "label": "Side tab bar"
       },
       "databaseCompactRows": {
         "label": "Compact table rows"
