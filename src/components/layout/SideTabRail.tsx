@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { SIDE_TAB_RAIL_WIDTH, useUIStore } from "@/stores/uiStore";
@@ -6,6 +7,7 @@ import { useWindowView } from "@/stores/workspaceWindowScope";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
 import { NewTabButton, TabStrip } from "@/components/layout/TabStrip";
+import { MAX_VIEWPORT_SHARE, maxPanelWidth } from "@/components/layout/SidePanelColumn";
 
 const COLLAPSED_WIDTH = 40;
 const KEYBOARD_STEP = 16;
@@ -42,11 +44,16 @@ export default function SideTabRail() {
   const collapsed = useUIStore((s) => s.sideTabCollapsed);
   const setCollapsed = useUIStore((s) => s.setSideTabCollapsed);
   const view = useWindowView();
-  const maxWidth = Math.max(1, Math.floor(view.innerWidth / 2));
+  const railRef = useRef<HTMLDivElement>(null);
+  const maxWidth = Math.max(1, Math.floor(maxPanelWidth(view.innerWidth)));
+  const visibleWidth = () => {
+    const measured = railRef.current?.getBoundingClientRect().width ?? 0;
+    return measured > 0 ? measured : width;
+  };
 
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
-    begin: (e) => ({ x: e.clientX, width }),
+    begin: (e) => ({ x: e.clientX, width: visibleWidth() }),
     move: (e, start) => setWidth(Math.min(start.width + (e.clientX - start.x), maxWidth)),
   });
 
@@ -56,35 +63,29 @@ export default function SideTabRail() {
     const direction = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!direction) return;
     e.preventDefault();
-    setWidth(Math.min(width + direction * KEYBOARD_STEP, maxWidth));
+    setWidth(Math.min(visibleWidth() + direction * KEYBOARD_STEP, maxWidth));
   };
 
   return (
     <div
+      ref={railRef}
       data-testid="side-tab-rail"
       className="relative flex shrink-0 min-h-0 border-r border-r-(--t-border)"
-      style={{ width: collapsed ? COLLAPSED_WIDTH : `min(${width}px, 50vw)` }}
+      style={{ width: collapsed ? COLLAPSED_WIDTH : `min(${width}px, ${MAX_VIEWPORT_SHARE * 100}vw)` }}
     >
       <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
-        {collapsed ? (
-          <div className="flex flex-col items-center py-1 gap-1 shrink-0">
-            <RailIconButton
-              icon="lucide:panel-left-open"
-              title={t("layout.sideTabBar.expand")}
-              onClick={() => setCollapsed(false)}
-            />
-            <NewTabButton compact />
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-1 px-2 pt-2 pb-1 shrink-0">
-            <NewTabButton compact />
-            <RailIconButton
-              icon="lucide:panel-left-close"
-              title={t("layout.sideTabBar.collapse")}
-              onClick={() => setCollapsed(true)}
-            />
-          </div>
-        )}
+        <div className={
+          collapsed
+            ? "flex flex-col items-center py-1 gap-1 shrink-0"
+            : "flex items-center justify-between gap-1 px-2 pt-2 pb-1 shrink-0"
+        }>
+          <RailIconButton
+            icon={collapsed ? "lucide:panel-left-open" : "lucide:panel-left-close"}
+            title={t(collapsed ? "layout.sideTabBar.expand" : "layout.sideTabBar.collapse")}
+            onClick={() => setCollapsed(!collapsed)}
+          />
+          <NewTabButton compact />
+        </div>
         <TabStrip orientation="vertical" dense={collapsed} />
       </div>
       {!collapsed && (

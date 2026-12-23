@@ -5,7 +5,7 @@ import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { useIsMobile } from "@/utils/platform";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
 
-interface Pos { top?: number; bottom?: number; left?: number; right?: number; width?: number; maxHeight: number }
+interface Pos { top?: number; bottom?: number; left?: number; right?: number; width?: number; maxWidth?: number; maxHeight: number }
 
 /** A ref to any element used only for reading (positioning). `readonly current` makes it
  *  covariant, so a `RefObject<HTMLButtonElement | null>` etc. assigns without a cast. */
@@ -60,8 +60,13 @@ export function PickerSurface({
       // edge, so it is pinned by `right` instead of a computed `left`.
       const w = width === "content" ? undefined : (width ?? r.width);
       if (placement === "right") {
-        const top = Math.max(8, r.top);
-        setPos({ top, left: r.right + gap, width: w, maxHeight: Math.min(maxHeight, view.innerHeight - top - 8) });
+        const maxWidth = Math.max(0, view.innerWidth - (r.right + gap) - 8);
+        const spaceDown = view.innerHeight - r.top - 8;
+        const spaceUp = r.bottom - 8;
+        const goUp = spaceDown < 150 && spaceUp > spaceDown;
+        setPos(goUp
+          ? { bottom: view.innerHeight - r.bottom, left: r.right + gap, width: w, maxWidth, maxHeight: Math.min(spaceUp, maxHeight) }
+          : { top: Math.max(8, r.top), left: r.right + gap, width: w, maxWidth, maxHeight: Math.min(spaceDown, maxHeight) });
         return;
       }
       const edge = w === undefined
@@ -89,6 +94,10 @@ export function PickerSurface({
 
   if (!popover.mounted) return null;
 
+  const effectiveMinWidth = placement === "right" && pos.maxWidth !== undefined && minWidth !== undefined
+    ? typeof minWidth === "number" ? Math.min(minWidth, pos.maxWidth) : `min(${minWidth}, ${pos.maxWidth}px)`
+    : minWidth;
+
   return createWindowPortal(
     <div
       ref={popover.panelRef}
@@ -97,7 +106,7 @@ export function PickerSurface({
       style={{
         ...popover.style,
         top: pos.top, bottom: pos.bottom, left: pos.left, right: pos.right,
-        width: pos.width, minWidth, maxHeight: pos.maxHeight,
+        width: pos.width, minWidth: effectiveMinWidth, maxWidth: pos.maxWidth, maxHeight: pos.maxHeight,
       }}
     >
       {children}

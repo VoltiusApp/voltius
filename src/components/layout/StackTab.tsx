@@ -95,7 +95,9 @@ export function StackTab({
   const trailing = (
     <>
       <span
-        className={`relative inline-flex items-center justify-center min-w-[1.35rem] h-[1.35rem] px-1.5 rounded-full text-2xs font-bold tabular-nums ${
+        className={`relative inline-flex items-center justify-center rounded-full font-bold tabular-nums ${
+          compact ? "min-w-[1rem] h-4 px-0.5 text-[9px]" : "min-w-[1.35rem] h-[1.35rem] px-1.5 text-2xs"
+        } ${
           active ? "bg-(--t-accent) text-(--t-bg-base)" : "bg-(--t-bg-elevated) text-(--t-text-secondary)"
         }`}
       >
@@ -128,12 +130,12 @@ export function StackTab({
             e.stopPropagation();
             hover.setOpen(!hover.open);
           }}
-          className="flex items-center justify-center rounded-sm p-0.5"
+          className={`flex items-center justify-center rounded-sm ${compact ? "p-0" : "p-0.5"}`}
           style={{ color: active ? "var(--t-tab-active-text)" : "var(--t-text-muted)" }}
         >
           <Icon
             icon="lucide:chevron-down"
-            width={14}
+            width={compact ? 11 : 14}
             style={{ transform: hover.open ? "rotate(180deg)" : undefined, transition: "transform 150ms ease" }}
           />
         </span>
@@ -154,6 +156,7 @@ export function StackTab({
         trailing={trailing}
         orientation={orientation}
         compact={compact}
+        showTrailingInCompact={compact}
         {...handlers}
         onClose={undefined}
         onPointerDown={(e) => {

@@ -1,18 +1,18 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
-import { fadeMask, useTabStripScroll, wheelToHorizontal, wheelToVertical } from "./useTabStripScroll";
+import { fadeMask, useTabStripScroll, wheelToScroll } from "./useTabStripScroll";
 
 afterEach(cleanup);
 
-describe("wheelToHorizontal", () => {
-  it("turns a vertical mouse wheel into horizontal travel", () => {
-    expect(wheelToHorizontal({ deltaX: 0, deltaY: 100, deltaMode: 0 }, 500)).toBe(100);
-    expect(wheelToHorizontal({ deltaX: 0, deltaY: -3, deltaMode: 1 }, 500)).toBe(-48);
-    expect(wheelToHorizontal({ deltaX: 0, deltaY: 1, deltaMode: 2 }, 500)).toBe(500);
+describe("wheelToScroll", () => {
+  it("turns a vertical mouse wheel into travel along the strip", () => {
+    expect(wheelToScroll({ deltaX: 0, deltaY: 100, deltaMode: 0 }, 500)).toBe(100);
+    expect(wheelToScroll({ deltaX: 0, deltaY: -3, deltaMode: 1 }, 500)).toBe(-48);
+    expect(wheelToScroll({ deltaX: 0, deltaY: 1, deltaMode: 2 }, 500)).toBe(500);
   });
 
   it("leaves horizontal-dominant touchpad gestures to the browser", () => {
-    expect(wheelToHorizontal({ deltaX: 40, deltaY: 5, deltaMode: 0 }, 500)).toBe(0);
+    expect(wheelToScroll({ deltaX: 40, deltaY: 5, deltaMode: 0 }, 500)).toBe(0);
   });
 });
 
@@ -54,12 +54,6 @@ describe("useTabStripScroll wheel", () => {
 });
 
 describe("vertical tab strip", () => {
-  it("turns a mouse wheel into vertical travel", () => {
-    expect(wheelToVertical({ deltaX: 0, deltaY: 100, deltaMode: 0 }, 500)).toBe(100);
-    expect(wheelToVertical({ deltaX: 0, deltaY: -3, deltaMode: 1 }, 500)).toBe(-48);
-    expect(wheelToVertical({ deltaX: 0, deltaY: 1, deltaMode: 2 }, 500)).toBe(500);
-  });
-
   it("fades the top and bottom edges instead of the sides", () => {
     expect(fadeMask({ start: false, end: true }, "vertical")?.maskImage).toMatch(/^linear-gradient\(to bottom, black 0.*transparent 100%\)$/);
     expect(fadeMask({ start: true, end: false }, "vertical")?.maskImage).toMatch(/^linear-gradient\(to bottom, transparent 0.*black 100%\)$/);

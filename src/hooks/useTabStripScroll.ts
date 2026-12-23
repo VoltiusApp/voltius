@@ -9,15 +9,13 @@ const LINE_PX = 16;
 
 type Overflow = { start: boolean; end: boolean };
 
-function wheelToAxis(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">, pageSize: number): number {
+function wheelToScroll(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">, pageSize: number): number {
   const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : 0;
   if (e.deltaMode === 1) return delta * LINE_PX;
   if (e.deltaMode === 2) return delta * pageSize;
   return delta;
 }
-
-export const wheelToHorizontal = wheelToAxis;
-export const wheelToVertical = wheelToAxis;
+export { wheelToScroll };
 
 export function fadeMask({ start, end }: Overflow, orientation: TabStripOrientation = "horizontal"): CSSProperties | undefined {
   if (!start && !end) return undefined;
@@ -54,7 +52,7 @@ export function useTabStripScroll(activeKey: string | null, orientation: TabStri
       if (e.ctrlKey) return;
       const fits = vertical ? el.scrollHeight <= el.clientHeight : el.scrollWidth <= el.clientWidth;
       if (fits) return;
-      const delta = vertical ? wheelToVertical(e, el.clientHeight) : wheelToHorizontal(e, el.clientWidth);
+      const delta = wheelToScroll(e, vertical ? el.clientHeight : el.clientWidth);
       if (delta === 0) return;
       e.preventDefault();
       if (vertical) el.scrollTop += delta;

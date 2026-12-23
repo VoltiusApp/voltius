@@ -13,6 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
@@ -67,6 +68,40 @@ describe("SideTabRail", () => {
     useLayoutStore.setState({ pinnedKeys: ["session:s1"] });
     render(<SideTabRail />);
     expect(screen.getByText("s1")).toBeTruthy();
+    const tab = document.querySelector("[data-titlebar-key='session:s1']")!;
+    expect(tab.getAttribute("data-pinned")).toBe("true");
+    expect(tab.querySelector("[data-pin-indicator]")).toBeTruthy();
+  });
+
+  it("keeping the toggle button mounted preserves keyboard focus across collapse", () => {
+    render(<SideTabRail />);
+    const button = screen.getByTitle("layout.sideTabBar.collapse") as HTMLButtonElement;
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByTitle("layout.sideTabBar.expand")).toBe(button);
+  });
+
+  it("expands the rail before starting a rename from the collapsed rail", () => {
+    render(<SideTabRail />);
+    fireEvent.click(screen.getByTitle("layout.sideTabBar.collapse"));
+    expect(useUIStore.getState().sideTabCollapsed).toBe(true);
+    fireEvent.doubleClick(document.querySelector("[data-titlebar-key='session:s1']")!);
+    expect(useUIStore.getState().sideTabCollapsed).toBe(false);
+    expect(screen.getByRole("textbox")).toBeTruthy();
+  });
+
+  it("shows a stack's session count and list button in the collapsed rail", () => {
+    useToggleSettingsStore.setState({ values: { "side-tabs": true, "group-tabs-by-host": true } });
+    useSessionStore.setState({
+      sessions: [session("s1"), { ...session("s2"), connectionId: "conn-s1" }],
+      activeSessionId: "s1",
+    });
+    render(<SideTabRail />);
+    fireEvent.click(screen.getByTitle("layout.sideTabBar.collapse"));
+    const stack = document.querySelector("[data-titlebar-key='stack:conn-s1']")!;
+    expect(stack.textContent).toContain("2");
+    expect(screen.getByTestId("stack-chevron-conn-s1")).toBeTruthy();
   });
 
   it("resets the width on double-clicking the resize handle", () => {
