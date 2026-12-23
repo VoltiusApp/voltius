@@ -104,10 +104,6 @@
         "title": "Agrupar abas por host",
         "desc": "Sessões no mesmo host compartilham uma aba. Passe o mouse para alternar entre elas."
       },
-      "sideTabs": {
-        "title": "Barra lateral de separadores",
-        "desc": "Mostra os separadores numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
-      },
       "databaseCompactRows": {
         "title": "Linhas de tabela compactas",
         "desc": "As grelhas de resultados da base de dados mostram mais linhas de cada vez, com menos espaço à volta de cada uma."
@@ -1729,9 +1725,6 @@
       },
       "groupTabsByHost": {
         "label": "Agrupar abas por host"
-      },
-      "sideTabs": {
-        "label": "Barra lateral de separadores"
       },
       "databaseCompactRows": {
         "label": "Linhas de tabela compactas"

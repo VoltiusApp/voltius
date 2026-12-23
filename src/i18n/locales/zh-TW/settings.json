@@ -102,10 +102,6 @@
         "title": "依主機分組分頁",
         "desc": "同一部主機的工作階段共用一個分頁。將游標移至上方即可切換。"
       },
-      "sideTabs": {
-        "title": "側邊分頁列",
-        "desc": "在終端機、保險庫與 SFTP 畫面的左側以直向列顯示分頁。"
-      },
       "databaseCompactRows": {
         "title": "精簡資料表列高",
         "desc": "在資料庫結果格線中一次顯示更多資料列，並縮小列間距。"
@@ -1719,9 +1715,6 @@
       },
       "groupTabsByHost": {
         "label": "依主機分組分頁"
-      },
-      "sideTabs": {
-        "label": "側邊分頁列"
       },
       "databaseCompactRows": {
         "label": "精簡資料表列高"
