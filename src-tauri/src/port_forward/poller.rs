@@ -287,6 +287,24 @@ pub(crate) fn forward_origin(state: &SessionPfState, port: u16) -> TunnelOrigin 
     }
 }
 
+/// Closing `tunnel` leaves a port the poller forwards again unless it is suppressed.
+pub(crate) fn would_reopen(state: &SessionPfState, tunnel: &ActiveTunnel) -> bool {
+    match tunnel.origin {
+        TunnelOrigin::Auto => true,
+        TunnelOrigin::Detected => opens_itself(state, tunnel.remote_port),
+        TunnelOrigin::AdHoc | TunnelOrigin::Rule { .. } => false,
+    }
+}
+
+/// The open tunnel a detected port already has.
+pub(crate) fn detected_tunnel(state: &SessionPfState, port: u16) -> Option<&ActiveTunnel> {
+    state
+        .tunnels
+        .iter()
+        .map(|e| &e.tunnel)
+        .find(|t| t.remote_port == port && t.origin.follows_listener())
+}
+
 pub(crate) fn is_forwardable(port: u16) -> bool {
     !IGNORED_PORTS.contains(&port)
 }
@@ -629,6 +647,28 @@ mod tests {
         let closed = state.switch_policy(DetectedPortsMode::Auto.into());
         assert!(closed.is_empty());
         assert_eq!(state.tunnels.len(), 1);
+    }
+
+    #[test]
+    fn a_stopped_port_stays_stopped_where_it_would_open_itself() {
+        let detected = entry(3000, TunnelOrigin::Detected).tunnel;
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Ask);
+        assert!(!would_reopen(&state, &detected));
+        state.switch_policy(DetectedPortsMode::Auto.into());
+        assert!(would_reopen(&state, &detected));
+        let ad_hoc = entry(3000, TunnelOrigin::AdHoc).tunnel;
+        assert!(!would_reopen(&state, &ad_hoc));
+    }
+
+    #[test]
+    fn a_detected_port_has_one_tunnel() {
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Ask);
+        state.tunnels = vec![
+            entry(3000, TunnelOrigin::Detected),
+            entry(9000, TunnelOrigin::AdHoc),
+        ];
+        assert!(detected_tunnel(&state, 3000).is_some());
+        assert!(detected_tunnel(&state, 9000).is_none());
     }
 
     #[test]

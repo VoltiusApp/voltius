@@ -46,3 +46,11 @@ test("a newer edit of the old toggle on an older device wins the merge", () => {
   const { value } = appSettingsHandler.merge(local, remote, T1, T2);
   expect(value).toMatchObject({ detectedPorts: "off", clocks: { detectedPorts: T2 } });
 });
+
+test("an undated old toggle turns forwarding off but never on", () => {
+  const local = { detectedPorts: "off", clocks: { detectedPorts: T1 } };
+  const merged = (on: boolean, mode: string) =>
+    (appSettingsHandler.merge({ ...local, detectedPorts: mode }, { toggles: { "auto-forward": on } }, T1, T2).value as { detectedPorts: string }).detectedPorts;
+  expect(merged(true, "off")).toBe("off");
+  expect(merged(false, "auto")).toBe("off");
+});

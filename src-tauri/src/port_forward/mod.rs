@@ -514,12 +514,14 @@ impl PortForwardManager {
         port: u16,
     ) -> Result<ActiveTunnel, ForwardError> {
         let key = self.key_of(session_id).await;
-        let origin = self
-            .sessions
-            .lock()
-            .await
-            .get(&key)
-            .map_or(TunnelOrigin::Auto, |s| poller::forward_origin(s, port));
+        let origin = {
+            let sessions = self.sessions.lock().await;
+            let state = sessions.get(&key);
+            if let Some(open) = state.and_then(|s| poller::detected_tunnel(s, port)) {
+                return Ok(open.clone());
+            }
+            state.map_or(TunnelOrigin::Auto, |s| poller::forward_origin(s, port))
+        };
         self.open_local_tunnel(
             session_id,
             handle,
@@ -742,8 +744,8 @@ impl PortForwardManager {
             .ok_or_else(|| format!("Tunnel not found: {}", tunnel_id))?;
 
         let entry = state.tunnels.remove(pos);
-        let suppressed =
-            matches!(entry.tunnel.origin, TunnelOrigin::Auto).then_some(entry.tunnel.remote_port);
+        let port = entry.tunnel.remote_port;
+        let suppressed = poller::would_reopen(state, &entry.tunnel).then_some(port);
         if let Some(port) = suppressed {
             state.suppressed_ports.insert(port);
         }

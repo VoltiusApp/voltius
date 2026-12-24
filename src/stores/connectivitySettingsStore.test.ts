@@ -4,6 +4,7 @@ import {
   resolveDetachedTtlSecs,
   resolveHostKeepalive,
   resolveHostAuthTimeout,
+  resolveHostDetectedPorts,
   resolveHostForwardPorts,
   getGlobalKeepalivePreset,
   useConnectivitySettingsStore,
@@ -76,6 +77,12 @@ describe("connectivity readers under policy", () => {
     expect(resolveHostForwardPorts({ detected_ports: "selected", forward_ports: "8000-8999" })).toEqual([[8000, 8999]]);
     expect(resolveHostForwardPorts({ detected_ports: "selected" })).toEqual([[3000, 3000]]);
     expect(resolveHostForwardPorts({ forward_ports: "8000-8999" })).toEqual([[3000, 3000]]);
+  });
+
+  it("host detected ports mode cannot bypass a lock", () => {
+    expect(resolveHostDetectedPorts("auto")).toBe("auto");
+    withPolicy({ "appSettings.detectedPorts": "off" });
+    expect(resolveHostDetectedPorts("auto")).toBe("off");
   });
 
   it("host port list cannot bypass a lock", () => {

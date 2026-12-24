@@ -53,6 +53,8 @@ function leafClock(data: AppSettingsData, sectionTs: string, leaf: string): stri
 function withDetectedPorts(data: AppSettingsData): AppSettingsData {
   const on = data.toggles?.[AUTO_FORWARD_TOGGLE];
   if (typeof on !== "boolean" || data.detectedPorts !== undefined) return data;
+  // Undated, "on" may be an old default: it must not undo a later Off.
+  if (on && !data.clocks) return data;
   const clock = data.clocks?.[`toggles.${AUTO_FORWARD_TOGGLE}`];
   return {
     ...data,

@@ -26,6 +26,8 @@ export interface ToastEntry {
   message: string;
   severity: ToastSeverity;
   duration: number;
+  /** When an update last restarted the countdown. */
+  renewedAt?: number;
   action?: { label: string; onClick: () => void };
   /** Desktop only: a phone snackbar has room for one action. */
   secondaryAction?: { label: string; onClick: () => void };
@@ -172,7 +174,8 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
   updateToast(id, patch) {
     set((s) => {
       if (!s.toasts.find((t) => t.id === id)) return s;
-      return { toasts: updateById(s.toasts, id, patch) };
+      const renewed = patch.duration === undefined ? patch : { ...patch, renewedAt: Date.now() };
+      return { toasts: updateById(s.toasts, id, renewed) };
     });
   },
 
