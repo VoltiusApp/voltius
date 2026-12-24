@@ -13,7 +13,6 @@ test("an unavailable identity pick stops the loop after one attempt and keeps th
     markReconnecting: vi.fn(),
     markConnected: vi.fn(),
     setWait: vi.fn(),
-    sessionEnded: vi.fn(),
     markError: vi.fn(),
     attempt: vi.fn(async () => ({ ok: false, errorMessage: "Your identity for db-01 isn't available", identityPick: issue })),
   };

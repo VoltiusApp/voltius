@@ -44,6 +44,10 @@ vi.mock("@/services/vault", async (original) => ({
   ...(await original<typeof import("@/services/vault")>()),
   storeSecret: vi.fn(async () => {}),
 }));
+const sync = vi.hoisted(() => ({ syncInBackground: vi.fn(async () => {}) }));
+vi.mock("@/services/sync", () => sync);
+const backoff = vi.hoisted(() => ({ reconnectWithBackoff: vi.fn(async () => true) }));
+vi.mock("./reconnectBackoff", () => backoff);
 const layout = vi.hoisted(() => ({ rekeySession: vi.fn() }));
 vi.mock("./layoutStore", () => ({
   useLayoutStore: { getState: () => ({ setSplitTabActive: vi.fn(), removeSession: vi.fn(), rekeySession: layout.rekeySession }) },
@@ -169,14 +173,64 @@ describe("session error state", () => {
     expect(useSessionStore.getState().sessions).toHaveLength(0);
   });
 
-  test("a restore attempt with createIfGone recreates a gone session under a new id", async () => {
-    seed({ status: "error", persist: true, everConnected: true });
+  test("an auto-reconnect recreates a gone session under a new id and says so", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
     vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
-    const result = await useSessionStore.getState().reconnectAttempt("s1", { restore: true, createIfGone: true });
+    const result = await useSessionStore.getState().reconnectAttempt("s1");
     expect(result.ok).toBe(true);
+    expect(sync.syncInBackground).toHaveBeenCalled();
     expect(sshConnect).toHaveBeenCalledTimes(2);
-    expect(useSessionStore.getState().sessions[0].status).toBe("connected");
-    expect(useSessionStore.getState().sessions[0].id).not.toBe("s1");
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ startNotice: expect.stringMatching(/\S/) }));
+    expect(current().status).toBe("connected");
+    expect(current().id).not.toBe("s1");
+  });
+
+  test("an auto-reconnect drops a gone session that another device closed", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    sync.syncInBackground.mockImplementationOnce(async () => {
+      useCrossDeviceSessionsStore.setState({
+        manifests: {
+          devB: {
+            version: 2, deviceId: "devB", deviceName: "desktop", updatedAt: "",
+            sessions: [],
+            closedSessions: [{ id: "s1", closedAt: new Date().toISOString(), reason: "closed" }],
+          },
+        },
+      });
+    });
+    expect((await useSessionStore.getState().reconnectAttempt("s1")).ok).toBe(false);
+    expect(sshConnect).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().sessions).toHaveLength(0);
+  });
+
+  test("an auto-reconnect keeps trying the new shell while the host is still coming up", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("Connection refused"));
+    await useSessionStore.getState().reconnectAttempt("s1");
+    const { id } = current();
+    await vi.waitFor(() => expect(backoff.reconnectWithBackoff).toHaveBeenCalledWith(id));
+
+    await useSessionStore.getState().reconnectAttempt(id);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessionId: id, attachOnly: false, startNotice: expect.stringMatching(/\S/),
+    }));
+
+    await useSessionStore.getState().reconnectAttempt(id);
+    expect(vi.mocked(sshConnect).mock.lastCall![0].startNotice).toBeUndefined();
+  });
+
+  test("an auto-reconnect whose new shell is refused sign-in waits for the user", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("authentication rejected"));
+    await useSessionStore.getState().reconnectAttempt("s1");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(current().status).toBe("error");
+    expect(backoff.reconnectWithBackoff).not.toHaveBeenCalled();
   });
 
   test("a failed fresh shell keeps the tab under its new id with an error", async () => {
@@ -290,7 +344,7 @@ describe("session error state", () => {
     expect(signedOff).toBeLessThan(create);
   });
 
-  test("auto-reconnect still attaches only to a persistent session", async () => {
+  test("auto-reconnect tries to attach first", async () => {
     seed({ status: "connected", persist: true, everConnected: true });
     await useSessionStore.getState().reconnectAttempt("s1");
     expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));

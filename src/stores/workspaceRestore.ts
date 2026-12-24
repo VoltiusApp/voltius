@@ -151,7 +151,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
           reconnect(s.id, { restore: s.persist, joinShared: true, createIfGone: true, ...cwd }),
         );
         // Launched offline, the `online` event may never come: the loop must own the retry.
-        resumeIfStranded(s.id, { restore: s.persist, createIfGone: true, ...cwd });
+        resumeIfStranded(s.id, { restore: s.persist, ...cwd });
       } else {
         await settleLocalSpawn(s.id, spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")));
       }
