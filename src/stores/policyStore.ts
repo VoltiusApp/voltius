@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { invoke } from "@/lib/invoke";
 import { isPolicyEnforced, policyKeyDef } from "@/services/policy/policyKeys";
 import { rangeOf, inPolicyRange, clampToRange, type PolicyRange } from "@/services/policy/range";
+import { withReplacedKeys } from "@/services/policy/replacedKeys";
 import { mergeMachineAndTeam, prependLayer, type MergedLayer } from "@/services/policy/mergeLayers";
 import { enrollmentTokenOf, entryForToken, useEnrolledTeamStore, type EnrolledTeamEntry } from "@/stores/enrolledTeamStore";
 import { useTeamPolicyStore } from "@/stores/teamPolicyStore";
@@ -214,7 +215,7 @@ export function usePolicyRefresh(): readonly [PolicyLayer, PolicyLayer] {
 }
 
 export const adminDefault = (key: string): unknown | undefined => {
-  const { defaults } = usePolicyStore.getState().machine;
+  const defaults = withReplacedKeys(usePolicyStore.getState().machine.defaults);
   return has(defaults, key) ? defaults[key] : undefined;
 };
 

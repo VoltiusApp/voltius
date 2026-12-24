@@ -6,12 +6,13 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { ProgressToast } from "./ProgressToast";
 import { NotificationBadge, NotificationSourceLabel } from "./NotificationBadge";
-import { STRIP_SURFACE, StripDismissButton, StripTextButton, ToastStrip } from "./ToastStrip";
+import { STRIP_SURFACE, StripDismissButton, ToastStrip } from "./ToastStrip";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 import type { ToastEntry } from "@/stores/notificationStore";
 import { useIsMobile } from "@/utils/platform";
 import MobileSnackbarHost from "@/components/mobile/MobileSnackbar";
 
-type TimerInfo = { id: ReturnType<typeof setTimeout>; remaining: number; startedAt: number; original: number };
+type TimerInfo = { id: ReturnType<typeof setTimeout>; remaining: number; startedAt: number; original: number; renewedAt?: number };
 
 function RegularToast({
   toast,
@@ -37,7 +38,8 @@ function RegularToast({
           {toast.message}
         </span>
         <NotificationSourceLabel source={toast.source} host={toast.host} className="shrink-0 max-w-[9rem]" />
-        {toast.action && <StripTextButton label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.action && <TextActionButton size="strip" label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.secondaryAction && <TextActionButton size="strip" tone="muted" label={toast.secondaryAction.label} onClick={toast.secondaryAction.onClick} disabled={pluginUnloaded} />}
         <StripDismissButton onClick={onDismiss} />
       </div>
     </ToastStrip>
@@ -76,20 +78,21 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
     }, LEAVE_MS);
   };
 
-  const scheduleTimer = (id: string, remaining: number, original?: number) => {
+  const scheduleTimer = (id: string, remaining: number, renewedAt?: number) => {
     const timer = setTimeout(() => {
       dismissWithFade(id);
       timers.current.delete(id);
     }, remaining);
-    timers.current.set(id, { id: timer, remaining, startedAt: Date.now(), original: original ?? remaining });
+    timers.current.set(id, { id: timer, remaining, startedAt: Date.now(), original: remaining, renewedAt });
   };
 
   // Sync timers with toast list
   useEffect(() => {
-    const activeIds = new Set(toasts.map((t) => t.id));
+    const renewals = new Map(toasts.map((t) => [t.id, t.renewedAt]));
 
     for (const [id, info] of timers.current.entries()) {
-      if (!activeIds.has(id)) {
+      const renewed = !hovered && renewals.get(id) !== info.renewedAt;
+      if (!renewals.has(id) || renewed) {
         clearTimeout(info.id);
         timers.current.delete(id);
       }
@@ -97,7 +100,7 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
 
     for (const toast of toasts) {
       if (!timers.current.has(toast.id) && toast.duration > 0 && !hovered) {
-        scheduleTimer(toast.id, toast.duration);
+        scheduleTimer(toast.id, toast.duration, toast.renewedAt);
       }
     }
   }, [toasts]);
@@ -113,7 +116,7 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
       // Reset all timers to their original full duration
       for (const [id, info] of timers.current.entries()) {
         clearTimeout(info.id);
-        scheduleTimer(id, info.original, info.original);
+        scheduleTimer(id, info.original, info.renewedAt);
       }
     }
   }, [hovered]);

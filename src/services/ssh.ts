@@ -1,3 +1,4 @@
+import { DEFAULT_DETECTED_PORTS, type DetectedPortsMode, type PortRange } from "@/utils/detectedPorts";
 import type { ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth } from "@/types";
 import { Channel, invoke } from "@/lib/invoke";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
@@ -32,7 +33,8 @@ export async function sshConnect(params: {
   legacyAlgorithms?: boolean;
   authTimeoutSecs?: number;
   preCommand?: string;
-  autoForward?: boolean;
+  detectedPorts?: DetectedPortsMode;
+  forwardPorts?: PortRange[];
   shellIntegration?: boolean;
   keepaliveIntervalSecs: number;
   keepaliveMax: number;
@@ -87,7 +89,8 @@ export async function sshConnect(params: {
     legacyAlgorithms: params.legacyAlgorithms ?? false,
     authTimeoutSecs: params.authTimeoutSecs ?? null,
     preCommand: params.preCommand ?? null,
-    autoForward: params.autoForward ?? true,
+    detectedPorts: params.detectedPorts ?? DEFAULT_DETECTED_PORTS,
+    forwardPorts: params.forwardPorts ?? [],
     shellIntegration: params.shellIntegration ?? null,
     keepaliveIntervalSecs: params.keepaliveIntervalSecs,
     keepaliveMax: params.keepaliveMax,

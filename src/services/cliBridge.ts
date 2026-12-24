@@ -7,6 +7,7 @@ import { SETTING_KEYS, domainOf, relPath } from "@/services/user-data/settingKey
 import { importSetting, readSetting, sameValue } from "@/services/user-data/settingAccess";
 import { normalizeGlobalProxy } from "@/services/user-data/handlers/appSettings";
 import { effectiveBuiltIn } from "@/services/policy/adminDefaults";
+import { withReplacedKeys } from "@/services/policy/replacedKeys";
 import { getPath } from "@/utils/dotPath";
 import { sanitizeKeywordRules } from "@/utils/keywordMatcher";
 import { sanitizeExtraKeys } from "@/components/mobile/extraKeysCore";
@@ -48,7 +49,8 @@ export function markCliReady(): void {
     .catch((e) => console.warn("[cli] sync mirror watch failed:", e));
 }
 
-export async function applySetting(key: string, value: unknown): Promise<string | null> {
+export async function applySetting(requestedKey: string, requestedValue: unknown): Promise<string | null> {
+  const [[key, value]] = Object.entries(withReplacedKeys({ [requestedKey]: requestedValue }));
   if (isEnforcedLock(key)) return LOCKED;
   const pending = importSetting(key, value);
   if (!pending) return UNKNOWN;
