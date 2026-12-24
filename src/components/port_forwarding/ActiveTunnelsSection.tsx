@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Icon } from "@iconify/react";
@@ -12,9 +13,11 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { cardGridProps } from "@/components/shared/cardGrid";
 import { SectionHeader, StatusPill } from "@/components/shared/SectionHeader";
 import { StatusDot } from "@/components/shared/StatusDot";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 import { TunnelStatusDot } from "@/components/shared/TunnelStatusDot";
 import type { ActiveTunnel } from "@/types";
 import { hostAndPort } from "@/utils/connectionType";
+import { AlwaysForwardButton } from "./AlwaysForwardButton";
 
 export function TunnelTypeBadge({ tunnelType }: { tunnelType: ActiveTunnel["tunnel_type"] }) {
   const { t } = useTranslation();
@@ -30,30 +33,58 @@ export function TunnelTypeBadge({ tunnelType }: { tunnelType: ActiveTunnel["tunn
   return null;
 }
 
+/** Whether detection or the user opened a tunnel; a detected port the user accepted needs no label. */
+export function TunnelOriginBadge({ type }: { type: ActiveTunnel["origin"]["type"] }) {
+  const { t } = useTranslation();
+  if (type === "detected") return null;
+  const auto = type === "auto";
+  return (
+    <span className={`text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
+      {auto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
+    </span>
+  );
+}
+
+function TunnelCardRow({ dot, title, badges, detail, error, children }: { dot: ReactNode; title: string; badges?: ReactNode; detail: ReactNode; error?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-transparent bg-(--t-bg-elevated)/70 px-2.5 py-2 transition-colors hover-edge">
+      {dot}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <p className="truncate text-sm font-semibold text-(--t-text-bright)">{title}</p>
+          {badges}
+        </div>
+        <p className={`truncate text-xs font-mono ${error ? "text-(--t-status-error)" : "text-(--t-text-secondary)"}`}>{detail}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function ActiveTunnelsSection() {
   const { t } = useTranslation();
-  const { sessionCards, totalTunnelCount, totalErrorCount, isKeyBusy, pause, resume, deleteActive, deletePaused } = useActiveTunnelCards();
+  const { sessionCards, totalTunnelCount, totalErrorCount, sectionTitleKey, alwaysForward, isKeyBusy, pause, forward, deleteActive, deletePaused } = useActiveTunnelCards();
   const layoutMode = useUIStore((s) => s.portForwardingLayoutMode);
   const collapsed = useUIStore((s) => s.activeTunnelsCollapsed);
   const toggleCollapsed = useUIStore((s) => s.toggleActiveTunnelsCollapsed);
 
-  if (totalTunnelCount === 0) return null;
+  if (sessionCards.length === 0) return null;
 
   return (
     <div className="mb-4">
       <SectionHeader
-        label={t("portForwarding.activeTunnels.sectionTitle")}
+        label={t(sectionTitleKey)}
         count={sessionCards.length}
         aside={<>
           {totalErrorCount > 0 && <StatusPill tone="error">{t("portForwarding.activeTunnels.errorCount", { count: totalErrorCount })}</StatusPill>}
-          <StatusPill tone="connected">{t("portForwarding.activeTunnels.tunnelCount", { count: totalTunnelCount })}</StatusPill>
+          {totalTunnelCount > 0 && <StatusPill tone="connected">{t("portForwarding.activeTunnels.tunnelCount", { count: totalTunnelCount })}</StatusPill>}
         </>}
         collapsed={collapsed}
         onToggle={toggleCollapsed}
       />
 
       {!collapsed && <div {...cardGridProps(layoutMode, "wide")}>
-        {sessionCards.map(({ session, connection, tunnels, suppressedPorts, errorCount }) => {
+        {sessionCards.map(({ session, connection, tunnels, suppressedPorts, detectedPorts, errorCount }) => {
           const displayIcon = connection ? connectionIconKey(connection) : null;
           const distroIcon = displayIcon ? getConnectionIcon(displayIcon) : null;
           const distroColor = displayIcon ? getConnectionIconColor(displayIcon) : "var(--t-bg-card-avatar)";
@@ -80,16 +111,18 @@ export function ActiveTunnelsSection() {
                     {connection ? `${sessionUser(session, connection)}@${hostAndPort(connection)}` : session.id}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="rounded-md bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border) px-2 py-1 text-3xs font-semibold uppercase tracking-wider">
-                    {t("portForwarding.activeTunnels.forwardCount", { count: totalForwards })}
-                  </span>
-                  {errorCount > 0 ? (
-                    <span className="text-3xs font-medium text-(--t-status-error)">{t("portForwarding.activeTunnels.errorCount", { count: errorCount })}</span>
-                  ) : (
-                    <span className="text-3xs font-medium text-(--t-status-connected)">{t("portForwarding.activeTunnels.activeCountLabel", { count: activeCount })}</span>
-                  )}
-                </div>
+                {totalForwards > 0 && (
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="rounded-md bg-(--t-bg-input) text-(--t-text-dim) border border-(--t-border) px-2 py-1 text-3xs font-semibold uppercase tracking-wider">
+                      {t("portForwarding.activeTunnels.forwardCount", { count: totalForwards })}
+                    </span>
+                    {errorCount > 0 ? (
+                      <span className="text-3xs font-medium text-(--t-status-error)">{t("portForwarding.activeTunnels.errorCount", { count: errorCount })}</span>
+                    ) : (
+                      <span className="text-3xs font-medium text-(--t-status-connected)">{t("portForwarding.activeTunnels.activeCountLabel", { count: activeCount })}</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5 px-3 pb-3">
@@ -98,37 +131,22 @@ export function ActiveTunnelsSection() {
                   const deleteKey = `del-${session.id}-${tunnel.id}`;
                   const isBusy = isKeyBusy(key);
                   const isDeleting = isKeyBusy(deleteKey);
-                  const isAuto = tunnel.origin.type === "auto";
                   const isError = typeof tunnel.state === "object" && "error" in tunnel.state;
                   const errorMsg = isError ? (tunnel.state as { error: string }).error : null;
                   const portLabel = formatActiveTunnelLabel(tunnel);
                   const webUrl = !isError ? getLocalTunnelHttpUrl(tunnel.tunnel_type ?? "local", tunnel.remote_port, tunnel.local_port, tunnel.bind_host) : null;
 
                   return (
-                    <div
+                    <TunnelCardRow
                       key={key}
-                      className="flex items-center gap-2 rounded-xl border border-transparent bg-(--t-bg-elevated)/70 px-2.5 py-2 transition-colors hover-edge"
+                      dot={<TunnelStatusDot status={isError ? "error" : "active"} remoteListening={tunnel.remote_listening} />}
+                      title={tunnel.tunnel_type === "dynamic"
+                        ? t("portForwarding.activeTunnels.socksPortLabel", { port: tunnel.local_port })
+                        : t("portForwarding.activeTunnels.portLabel", { port: tunnel.remote_port })}
+                      badges={<><TunnelOriginBadge type={tunnel.origin.type} /><TunnelTypeBadge tunnelType={tunnel.tunnel_type} /></>}
+                      detail={isError ? errorMsg : portLabel}
+                      error={isError}
                     >
-                      <TunnelStatusDot
-                        status={isError ? "error" : "active"}
-                        remoteListening={tunnel.remote_listening}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="truncate text-sm font-semibold text-(--t-text-bright)">
-                            {tunnel.tunnel_type === "dynamic"
-                              ? t("portForwarding.activeTunnels.socksPortLabel", { port: tunnel.local_port })
-                              : t("portForwarding.activeTunnels.portLabel", { port: tunnel.remote_port })}
-                          </p>
-                          <span className={`text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${isAuto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-input) text-(--t-text-muted)"}`}>
-                            {isAuto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
-                          </span>
-                          <TunnelTypeBadge tunnelType={tunnel.tunnel_type} />
-                        </div>
-                        <p className={`truncate text-xs font-mono ${isError ? "text-(--t-status-error)" : "text-(--t-text-secondary)"}`}>
-                          {isError ? errorMsg : portLabel}
-                        </p>
-                      </div>
                       <button
                         onClick={(e) => { e.stopPropagation(); void pause(session.id, tunnel.id); }}
                         disabled={isBusy}
@@ -160,7 +178,7 @@ export function ActiveTunnelsSection() {
                           <Icon icon="lucide:globe" width={13} />
                         </button>
                       )}
-                    </div>
+                    </TunnelCardRow>
                   );
                 })}
                 {suppressedPorts.map((port) => {
@@ -168,20 +186,15 @@ export function ActiveTunnelsSection() {
                   const isBusy = isKeyBusy(key);
 
                   return (
-                    <div
+                    <TunnelCardRow
                       key={`suppressed-${session.id}-${port}`}
-                      className="flex items-center gap-2 rounded-xl border border-transparent bg-(--t-bg-elevated)/70 px-2.5 py-2 transition-colors hover-edge"
+                      dot={<TunnelStatusDot status="idle" />}
+                      title={t("portForwarding.activeTunnels.portLabel", { port })}
+                      badges={<TunnelOriginBadge type="auto" />}
+                      detail={`${port} → 127.0.0.1:${port}`}
                     >
-                      <TunnelStatusDot status="idle" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="truncate text-sm font-semibold text-(--t-text-bright)">{t("portForwarding.activeTunnels.portLabel", { port })}</p>
-                          <span className="text-3xs px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none bg-purple-500/20 text-purple-400">{t("portForwarding.activeTunnels.auto")}</span>
-                        </div>
-                        <p className="truncate text-xs font-mono text-(--t-text-secondary)">{port} → 127.0.0.1:{port}</p>
-                      </div>
                       <button
-                        onClick={(e) => { e.stopPropagation(); void resume(session.id, port); }}
+                        onClick={(e) => { e.stopPropagation(); void forward(session.id, port); }}
                         disabled={isBusy}
                         title={t("portForwarding.activeTunnels.resumeForwarding")}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-(--t-text-muted) transition-all hover:bg-green-500/10 hover:text-green-400 disabled:opacity-60"
@@ -198,9 +211,20 @@ export function ActiveTunnelsSection() {
                       >
                         <Icon icon="lucide:trash-2" width={13} />
                       </button>
-                    </div>
+                    </TunnelCardRow>
                   );
                 })}
+                {detectedPorts.map((port) => (
+                  <TunnelCardRow
+                    key={`detected-${session.id}-${port}`}
+                    dot={<TunnelStatusDot status="idle" />}
+                    title={t("portForwarding.activeTunnels.portLabel", { port })}
+                    detail={t("terminal.ports.notForwarded")}
+                  >
+                    <TextActionButton label={t("terminal.ports.forward")} disabled={isKeyBusy(`${session.id}-${port}`)} onClick={() => void forward(session.id, port)} />
+                  </TunnelCardRow>
+                ))}
+                {detectedPorts.length > 0 && <AlwaysForwardButton always={alwaysForward(session.id)} />}
               </div>
             </div>
           );

@@ -6,10 +6,6 @@
 name: asc
 
 on:
-  # A push only prints the state (and registers the workflow for dispatch).
-  push:
-    branches: [ci/ios]
-    paths: ["scripts/asc/**", ".github/workflows/asc.yml"]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -34,7 +30,9 @@ permissions:
 
 jobs:
   run:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
+    environment: release
     env:
       TASK: ${{ github.event_name == 'schedule' && 'release' || inputs.task || 'status' }}
     steps:

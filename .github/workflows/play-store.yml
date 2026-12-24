@@ -33,14 +33,19 @@ on:
 permissions:
   contents: read
 
+# Others can write to the caches of dev and main.
+cache-mode: none
+
 jobs:
   bundle:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Android build environment
         uses: ./.github/actions/android-build-env

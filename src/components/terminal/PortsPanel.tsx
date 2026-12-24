@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { PortRow } from "@/components/terminal/PortRow";
+import { PortRow, type BadgeType } from "@/components/terminal/PortRow";
 import { PortsPanelHeader } from "@/components/terminal/PortsPanelHeader";
 import { QuickForwardRow } from "@/components/terminal/QuickForwardRow";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -12,14 +12,18 @@ import {
   openPfTunnel,
   openRuleTunnel,
   closePfTunnel,
-  resumeAutoPort,
 } from "@/services/portForwardingTunnels";
+import { forwardOrNotify, forwardingPause } from "@/services/detectedPorts";
+import { useAlwaysForward } from "@/hooks/useAlwaysForward";
+import { AlwaysForwardButton } from "@/components/port_forwarding/AlwaysForwardButton";
 import { createPfRule, updatePfRule, deletePfRule } from "@/services/portForwardingRules";
 import { useDefaultVaultId, resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import { useRuleStartErrors } from "@/hooks/useRuleStartErrors";
 import { formatActiveTunnelLabel, formatRuleLabel, getLocalTunnelHttpUrl } from "@/utils/tunnelFormat";
 import type { ActiveTunnel, PortForwardingRule } from "@/types";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+
+const ORIGIN_BADGE: Record<ActiveTunnel["origin"]["type"], BadgeType> = { auto: "auto", detected: null, ad_hoc: "adhoc", rule: null };
 
 export function PortsPanel() {
   const { t } = useTranslation();
@@ -35,6 +39,7 @@ export function PortsPanel() {
   const [hiddenPorts, setHiddenPorts] = useState<Set<string>>(new Set());
   const isHidden = (port: number) => hiddenPorts.has(`${activeSessionId}:${port}`);
   const hidePort = (port: number) => setHiddenPorts((prev) => new Set(prev).add(`${activeSessionId}:${port}`));
+  const alwaysForward = useAlwaysForward();
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const { errorFor, startRuleOn } = useRuleStartErrors();
 
@@ -148,9 +153,8 @@ export function PortsPanel() {
   async function handleAutoResume(port: number) {
     if (!activeSessionId) return;
     setBusyKey(`port-${port}`, true);
-    try { await resumeAutoPort(activeSessionId, port); }
-    catch (e) { console.error("pf_tunnel_resume_auto failed:", e); }
-    finally { setBusyKey(`port-${port}`, false); }
+    await forwardOrNotify(activeSessionId, port);
+    setBusyKey(`port-${port}`, false);
   }
 
   async function handleTunnelStop(tunnelId: string, key: string) {
@@ -161,12 +165,13 @@ export function PortsPanel() {
     finally { setBusyKey(key, false); }
   }
 
-  async function handleTunnelDelete(tunnelId: string, port: number, key: string) {
+  async function handleTunnelDelete(tunnel: ActiveTunnel, key: string) {
     if (!activeSessionId) return;
     setBusyKey(`del-${key}`, true);
     try {
-      await closePfTunnel(activeSessionId, tunnelId);
-      hidePort(port);
+      await closePfTunnel(activeSessionId, tunnel.id);
+      // A detected port goes back to the detected list instead.
+      if (tunnel.origin.type !== "detected") hidePort(tunnel.remote_port);
     } catch (e) { console.error("pf_tunnel_close failed:", e); }
     finally { setBusyKey(`del-${key}`, false); }
   }
@@ -198,12 +203,18 @@ export function PortsPanel() {
   );
   const visibleUnclaimed = unclaimedTunnels.filter((t) => !isHidden(t.remote_port));
 
-  const isEmpty = rules.length === 0 && visibleUnclaimed.length === 0 && suppressedRows.length === 0;
+  const detectedRows = (pfState?.detected_ports ?? []).filter((p) => !isHidden(p));
+
+  const isEmpty = detectedRows.length === 0 && rules.length === 0 && visibleUnclaimed.length === 0 && suppressedRows.length === 0;
   const activeCount = tunnels.filter((t) => t.state === "active").length;
 
   return (
     <div className="flex flex-col h-full">
-      <PortsPanelHeader activeCount={activeCount} onAdd={() => quickForwardInputRef.current?.focus()} />
+      <PortsPanelHeader
+        activeCount={activeCount}
+        autoForward={forwardingPause(t, activeSessionId ?? "", pfState)}
+        onAdd={() => quickForwardInputRef.current?.focus()}
+      />
       <div className="flex-1 min-h-0 overflow-y-auto">
       {isEmpty && (
         <div className="px-3 py-4 text-xs text-(--t-text-dim)">
@@ -259,7 +270,6 @@ export function PortsPanel() {
           )}
 
           {visibleUnclaimed.map((tunnel) => {
-            const isAuto = tunnel.origin.type === "auto";
             const key = `unclaimed-${tunnel.id}`;
             const isError = typeof tunnel.state === "object" && "error" in tunnel.state;
             const label = tunnel.tunnel_type === "dynamic"
@@ -275,13 +285,13 @@ export function PortsPanel() {
                 isBusy={busy.has(key)}
                 isDeleting={busy.has(`del-${key}`)}
                 isSaving={busy.has(`save-${tunnel.id}`)}
-                badge={isAuto ? "auto" : "adhoc"}
+                badge={ORIGIN_BADGE[tunnel.origin.type]}
                 remoteListening={tunnel.remote_listening}
                 bytesTransferred={tunnel.bytes_transferred}
                 localPort={tunnel.local_port}
                 httpUrl={getLocalTunnelHttpUrl(tunnel.tunnel_type ?? "local", tunnel.remote_port, tunnel.local_port, tunnel.bind_host)}
                 onToggle={() => handleTunnelStop(tunnel.id, key)}
-                onDelete={() => handleTunnelDelete(tunnel.id, tunnel.remote_port, key)}
+                onDelete={() => handleTunnelDelete(tunnel, key)}
                 onSaveAsRule={tunnel.tunnel_type === "dynamic" ? undefined : () => handleSaveAsRule(tunnel)}
               />
             );
@@ -309,6 +319,27 @@ export function PortsPanel() {
               />
             );
           })}
+        </>
+      )}
+
+      {detectedRows.length > 0 && (
+        <>
+          <div className="px-3 pt-2 pb-1 text-3xs font-semibold tracking-wide text-(--t-text-dim)">
+            {t("terminal.ports.sectionDetected")}
+          </div>
+          {detectedRows.map((port) => (
+            <PortRow
+              key={`detected-${port}`}
+              label={t("terminal.ports.portLabel", { port })}
+              portInfo={t("terminal.ports.notForwarded")}
+              isActive={false}
+              isBusy={busy.has(`port-${port}`)}
+              isDeleting={false}
+              badge={null}
+              onForward={() => handleAutoResume(port)}
+            />
+          ))}
+          <AlwaysForwardButton always={alwaysForward(activeSession.id)} />
         </>
       )}
       </div>
