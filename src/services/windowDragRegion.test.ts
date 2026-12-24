@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { onDocumentMouseDown } from "@/lib/documentPress";
 import { bindWindowDragRegions } from "./windowDragRegion";
 
 const h = vi.hoisted(() => ({ platform: "linux", action: null as string | null }));
@@ -38,6 +39,14 @@ describe("bindWindowDragRegions", () => {
     await settle();
     expect(native.startDragging).toHaveBeenCalledOnce();
     expect(late).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2])("still tells open popovers about press %i on the title bar", (detail) => {
+    const outside = vi.fn();
+    const off = onDocumentMouseDown(outside);
+    press("title", detail);
+    off();
+    expect(outside).toHaveBeenCalledOnce();
   });
 
   it("toggles maximize on a double click", async () => {

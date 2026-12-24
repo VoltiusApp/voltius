@@ -14,8 +14,8 @@ use objc2_foundation::{
 };
 use tauri::{LogicalPosition, WebviewWindow, WindowEvent};
 
-// Left edge and vertical centre. The web title bar is 62 px tall and leaves 84 px for the lights
-// (WindowControls.tsx).
+// Left edge and vertical centre: the web title bar is 62 px tall (useTitleBarChrome.ts) and leaves
+// 84 px for the lights (WindowControls.tsx).
 pub const POSITION: LogicalPosition<f64> = LogicalPosition { x: 20., y: 31. };
 
 struct Watch {

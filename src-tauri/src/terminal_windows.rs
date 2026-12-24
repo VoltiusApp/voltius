@@ -20,13 +20,14 @@ pub fn request_window(app: &tauri::AppHandle) {
 #[cfg(target_os = "macos")]
 const NEW_WINDOW_MENU_ID: &str = "new-workspace-window";
 
-/// Tauri's default macOS menu, with New Window at the top of its Window menu.
+/// Tauri's default macOS menu, with New Window at the top of its Window menu and no Close Window.
 #[cfg(target_os = "macos")]
 pub fn with_new_window_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, WINDOW_SUBMENU_ID};
     builder
         .menu(|app| {
             let menu = Menu::default(app)?;
+            remove_close_window(app, &menu)?;
             if let Some(MenuItemKind::Submenu(window)) = menu.get(WINDOW_SUBMENU_ID) {
                 window.prepend_items(&[
                     &MenuItem::with_id(app, NEW_WINDOW_MENU_ID, "New Window", true, None::<&str>)?,
@@ -40,6 +41,34 @@ pub fn with_new_window_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
                 request_window(app);
             }
         })
+}
+
+// Its Cmd+W beats the webview, so in a terminal it would close the window instead of the tab.
+#[cfg(target_os = "macos")]
+fn remove_close_window(
+    app: &tauri::AppHandle,
+    menu: &tauri::menu::Menu<tauri::Wry>,
+) -> tauri::Result<()> {
+    use tauri::menu::{MenuItemKind, PredefinedMenuItem};
+    let label = PredefinedMenuItem::close_window(app, None)?.text()?;
+    for entry in menu.items()? {
+        let MenuItemKind::Submenu(submenu) = entry else {
+            continue;
+        };
+        let close = submenu.items()?.iter().position(|item| {
+            matches!(item, MenuItemKind::Predefined(p) if p.text().is_ok_and(|text| text == label))
+        });
+        match close {
+            // The File menu holds nothing else.
+            Some(0) => menu.remove(&submenu)?,
+            Some(at) => {
+                submenu.remove_at(at)?;
+                submenu.remove_at(at - 1)?; // the separator above it
+            }
+            None => {}
+        }
+    }
+    Ok(())
 }
 
 /// macOS overlays its own window buttons; elsewhere the web title bar draws them.
@@ -56,21 +85,27 @@ fn with_window_chrome<'a, R: tauri::Runtime, M: Manager<R>>(
     builder.decorations(false)
 }
 
+fn native_title_bar_height<R: tauri::Runtime>(window: &WebviewWindow<R>) -> tauri::Result<u32> {
+    if !cfg!(target_os = "macos") {
+        return Ok(0);
+    }
+    let height = window.inner_position()?.y - window.outer_position()?.y;
+    Ok(height.max(0) as u32)
+}
+
 /// The size `set_size` recreates: with an overlaid title bar, macOS reports a taller inner size.
 pub fn content_size<R: tauri::Runtime>(
     window: &WebviewWindow<R>,
 ) -> tauri::Result<PhysicalSize<u32>> {
-    #[cfg(target_os = "macos")]
-    {
-        let outer = window.outer_size()?;
-        let title_bar = window.inner_position()?.y - window.outer_position()?.y;
-        Ok(PhysicalSize::new(
-            outer.width,
-            outer.height.saturating_sub(title_bar.max(0) as u32),
-        ))
+    if !cfg!(target_os = "macos") {
+        return window.inner_size();
     }
-    #[cfg(not(target_os = "macos"))]
-    window.inner_size()
+    let outer = window.outer_size()?;
+    let title_bar = native_title_bar_height(window)?;
+    Ok(PhysicalSize::new(
+        outer.width,
+        outer.height.saturating_sub(title_bar),
+    ))
 }
 
 /// The "double-click a window's title bar to" choice in System Settings, unset by default.
@@ -282,7 +317,9 @@ impl WindowPlacement {
                 self.height,
                 self.y,
                 scale,
-                area.size.height,
+                area.size
+                    .height
+                    .saturating_sub(native_title_bar_height(window)?),
                 area.position.y,
             );
             let pos = PhysicalPosition::new(x, y);

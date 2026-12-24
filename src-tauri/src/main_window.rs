@@ -52,12 +52,13 @@ fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
         height: size.height,
     };
     if let Some(fixed) = placement(current, &areas) {
-        let title_bar = size
-            .height
-            .saturating_sub(crate::terminal_windows::content_size(window)?.height);
+        let content = crate::terminal_windows::content_size(window)?;
+        let without_frame = |target: u32, outer: u32, inner: u32| {
+            target.saturating_sub(outer.saturating_sub(inner))
+        };
         window.set_size(PhysicalSize::new(
-            fixed.width,
-            fixed.height.saturating_sub(title_bar),
+            without_frame(fixed.width, size.width, content.width),
+            without_frame(fixed.height, size.height, content.height),
         ))?;
         window.set_position(PhysicalPosition::new(fixed.x, fixed.y))?;
     }
