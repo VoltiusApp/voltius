@@ -1411,7 +1411,7 @@
       "pressKey": "Tuşa basın…",
       "unbound": "Atanmadı",
       "unsupportedModifier": "Bu tuş kombinasyonu desteklenmiyor — uygulama değiştiricisini kullanın (macOS'ta Cmd, diğerlerinde Ctrl)",
-      "modifierRequired": "Eklenti kısayolları Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
+      "modifierRequired": "Kısayollar Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
       "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",
@@ -1531,6 +1531,86 @@
         "panelNotes": {
           "label": "Notlar paneli",
           "desc": "Sunucu notlarını sağ panelde aç"
+        },
+        "tab1": {
+          "label": "Sekme 1",
+          "desc": "1. sekmeye geç"
+        },
+        "tab2": {
+          "label": "Sekme 2",
+          "desc": "2. sekmeye geç"
+        },
+        "tab3": {
+          "label": "Sekme 3",
+          "desc": "3. sekmeye geç"
+        },
+        "tab4": {
+          "label": "Sekme 4",
+          "desc": "4. sekmeye geç"
+        },
+        "tab5": {
+          "label": "Sekme 5",
+          "desc": "5. sekmeye geç"
+        },
+        "tab6": {
+          "label": "Sekme 6",
+          "desc": "6. sekmeye geç"
+        },
+        "tab7": {
+          "label": "Sekme 7",
+          "desc": "7. sekmeye geç"
+        },
+        "tab8": {
+          "label": "Sekme 8",
+          "desc": "8. sekmeye geç"
+        },
+        "tab9": {
+          "label": "Sekme 9",
+          "desc": "9. sekmeye geç"
+        },
+        "tab10": {
+          "label": "Sekme 10",
+          "desc": "10. sekmeye geç"
+        },
+        "tab11": {
+          "label": "Sekme 11",
+          "desc": "11. sekmeye geç"
+        },
+        "tab12": {
+          "label": "Sekme 12",
+          "desc": "12. sekmeye geç"
+        },
+        "tab13": {
+          "label": "Sekme 13",
+          "desc": "13. sekmeye geç"
+        },
+        "tab14": {
+          "label": "Sekme 14",
+          "desc": "14. sekmeye geç"
+        },
+        "tab15": {
+          "label": "Sekme 15",
+          "desc": "15. sekmeye geç"
+        },
+        "tab16": {
+          "label": "Sekme 16",
+          "desc": "16. sekmeye geç"
+        },
+        "tab17": {
+          "label": "Sekme 17",
+          "desc": "17. sekmeye geç"
+        },
+        "tab18": {
+          "label": "Sekme 18",
+          "desc": "18. sekmeye geç"
+        },
+        "tab19": {
+          "label": "Sekme 19",
+          "desc": "19. sekmeye geç"
+        },
+        "tab20": {
+          "label": "Sekme 20",
+          "desc": "20. sekmeye geç"
         }
       }
     },

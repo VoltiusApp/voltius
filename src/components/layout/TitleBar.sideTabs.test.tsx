@@ -46,4 +46,21 @@ describe("TitleBar with side tabs", () => {
     expect(screen.getByTestId("titlebar-tab-strip")).toBeTruthy();
     expect(screen.getByText("s1")).toBeTruthy();
   });
+
+  it("numbers tabs in the titlebar's visual order", () => {
+    useToggleSettingsStore.setState({ values: { "side-tabs": false } });
+    useSessionStore.setState({
+      sessions: [session("s1"), session("s2"), session("s3")],
+      activeSessionId: "s1",
+    });
+    useLayoutStore.setState({ titlebarOrder: ["session:s3", "session:s1", "session:s2"], pinnedKeys: [] });
+    render(<TitleBar />);
+    const numbered = [...document.querySelectorAll<HTMLElement>("[data-titlebar-key]")]
+      .map((el) => [el.getAttribute("data-titlebar-key"), el.querySelector("[data-tab-number]")?.textContent]);
+    expect(numbered).toEqual([
+      ["session:s3", "1"],
+      ["session:s1", "2"],
+      ["session:s2", "3"],
+    ]);
+  });
 });

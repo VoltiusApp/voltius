@@ -1578,7 +1578,7 @@
       "pressKey": "Press key…",
       "unbound": "Not set",
       "unsupportedModifier": "This key combination isn't supported — use the app modifier (Cmd on macOS, Ctrl elsewhere)",
-      "modifierRequired": "Plugin shortcuts need Ctrl, Cmd, Alt or a function key",
+      "modifierRequired": "Shortcuts need Ctrl, Cmd, Alt or a function key",
       "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
       "aliasTitle": "Fixed shortcut — always active",
@@ -1689,6 +1689,86 @@
         "panelNotes": {
           "label": "Notes Panel",
           "desc": "Open host notes in right panel"
+        },
+        "tab1": {
+          "label": "Tab 1",
+          "desc": "Switch to tab 1"
+        },
+        "tab2": {
+          "label": "Tab 2",
+          "desc": "Switch to tab 2"
+        },
+        "tab3": {
+          "label": "Tab 3",
+          "desc": "Switch to tab 3"
+        },
+        "tab4": {
+          "label": "Tab 4",
+          "desc": "Switch to tab 4"
+        },
+        "tab5": {
+          "label": "Tab 5",
+          "desc": "Switch to tab 5"
+        },
+        "tab6": {
+          "label": "Tab 6",
+          "desc": "Switch to tab 6"
+        },
+        "tab7": {
+          "label": "Tab 7",
+          "desc": "Switch to tab 7"
+        },
+        "tab8": {
+          "label": "Tab 8",
+          "desc": "Switch to tab 8"
+        },
+        "tab9": {
+          "label": "Tab 9",
+          "desc": "Switch to tab 9"
+        },
+        "tab10": {
+          "label": "Tab 10",
+          "desc": "Switch to tab 10"
+        },
+        "tab11": {
+          "label": "Tab 11",
+          "desc": "Switch to tab 11"
+        },
+        "tab12": {
+          "label": "Tab 12",
+          "desc": "Switch to tab 12"
+        },
+        "tab13": {
+          "label": "Tab 13",
+          "desc": "Switch to tab 13"
+        },
+        "tab14": {
+          "label": "Tab 14",
+          "desc": "Switch to tab 14"
+        },
+        "tab15": {
+          "label": "Tab 15",
+          "desc": "Switch to tab 15"
+        },
+        "tab16": {
+          "label": "Tab 16",
+          "desc": "Switch to tab 16"
+        },
+        "tab17": {
+          "label": "Tab 17",
+          "desc": "Switch to tab 17"
+        },
+        "tab18": {
+          "label": "Tab 18",
+          "desc": "Switch to tab 18"
+        },
+        "tab19": {
+          "label": "Tab 19",
+          "desc": "Switch to tab 19"
+        },
+        "tab20": {
+          "label": "Tab 20",
+          "desc": "Switch to tab 20"
         }
       }
     },

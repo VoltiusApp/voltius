@@ -1811,7 +1811,7 @@
       "pressKey": "請按鍵……",
       "unbound": "尚未設定",
       "unsupportedModifier": "不支援此組合鍵，請使用 Cmd（macOS）或 Ctrl 作為修飾鍵",
-      "modifierRequired": "外掛程式快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
+      "modifierRequired": "快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
       "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
       "aliasTitle": "固定快速鍵——一律啟用",
@@ -1931,6 +1931,86 @@
         "panelNotes": {
           "label": "備註面板",
           "desc": "在右側面板開啟主機備註"
+        },
+        "tab1": {
+          "label": "分頁 1",
+          "desc": "切換到第 1 個分頁"
+        },
+        "tab2": {
+          "label": "分頁 2",
+          "desc": "切換到第 2 個分頁"
+        },
+        "tab3": {
+          "label": "分頁 3",
+          "desc": "切換到第 3 個分頁"
+        },
+        "tab4": {
+          "label": "分頁 4",
+          "desc": "切換到第 4 個分頁"
+        },
+        "tab5": {
+          "label": "分頁 5",
+          "desc": "切換到第 5 個分頁"
+        },
+        "tab6": {
+          "label": "分頁 6",
+          "desc": "切換到第 6 個分頁"
+        },
+        "tab7": {
+          "label": "分頁 7",
+          "desc": "切換到第 7 個分頁"
+        },
+        "tab8": {
+          "label": "分頁 8",
+          "desc": "切換到第 8 個分頁"
+        },
+        "tab9": {
+          "label": "分頁 9",
+          "desc": "切換到第 9 個分頁"
+        },
+        "tab10": {
+          "label": "分頁 10",
+          "desc": "切換到第 10 個分頁"
+        },
+        "tab11": {
+          "label": "分頁 11",
+          "desc": "切換到第 11 個分頁"
+        },
+        "tab12": {
+          "label": "分頁 12",
+          "desc": "切換到第 12 個分頁"
+        },
+        "tab13": {
+          "label": "分頁 13",
+          "desc": "切換到第 13 個分頁"
+        },
+        "tab14": {
+          "label": "分頁 14",
+          "desc": "切換到第 14 個分頁"
+        },
+        "tab15": {
+          "label": "分頁 15",
+          "desc": "切換到第 15 個分頁"
+        },
+        "tab16": {
+          "label": "分頁 16",
+          "desc": "切換到第 16 個分頁"
+        },
+        "tab17": {
+          "label": "分頁 17",
+          "desc": "切換到第 17 個分頁"
+        },
+        "tab18": {
+          "label": "分頁 18",
+          "desc": "切換到第 18 個分頁"
+        },
+        "tab19": {
+          "label": "分頁 19",
+          "desc": "切換到第 19 個分頁"
+        },
+        "tab20": {
+          "label": "分頁 20",
+          "desc": "切換到第 20 個分頁"
         }
       }
     },

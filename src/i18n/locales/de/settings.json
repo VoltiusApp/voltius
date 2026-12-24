@@ -1578,7 +1578,7 @@
       "pressKey": "Taste drücken…",
       "unbound": "Nicht belegt",
       "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
-      "modifierRequired": "Tastenkürzel von Plugins brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
+      "modifierRequired": "Tastenkürzel brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
       "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel, immer aktiv",
@@ -1689,6 +1689,86 @@
         "panelNotes": {
           "label": "Notizbereich",
           "desc": "Host-Notizen in der rechten Seitenleiste öffnen"
+        },
+        "tab1": {
+          "label": "Tab 1",
+          "desc": "Zu Tab 1 wechseln"
+        },
+        "tab2": {
+          "label": "Tab 2",
+          "desc": "Zu Tab 2 wechseln"
+        },
+        "tab3": {
+          "label": "Tab 3",
+          "desc": "Zu Tab 3 wechseln"
+        },
+        "tab4": {
+          "label": "Tab 4",
+          "desc": "Zu Tab 4 wechseln"
+        },
+        "tab5": {
+          "label": "Tab 5",
+          "desc": "Zu Tab 5 wechseln"
+        },
+        "tab6": {
+          "label": "Tab 6",
+          "desc": "Zu Tab 6 wechseln"
+        },
+        "tab7": {
+          "label": "Tab 7",
+          "desc": "Zu Tab 7 wechseln"
+        },
+        "tab8": {
+          "label": "Tab 8",
+          "desc": "Zu Tab 8 wechseln"
+        },
+        "tab9": {
+          "label": "Tab 9",
+          "desc": "Zu Tab 9 wechseln"
+        },
+        "tab10": {
+          "label": "Tab 10",
+          "desc": "Zu Tab 10 wechseln"
+        },
+        "tab11": {
+          "label": "Tab 11",
+          "desc": "Zu Tab 11 wechseln"
+        },
+        "tab12": {
+          "label": "Tab 12",
+          "desc": "Zu Tab 12 wechseln"
+        },
+        "tab13": {
+          "label": "Tab 13",
+          "desc": "Zu Tab 13 wechseln"
+        },
+        "tab14": {
+          "label": "Tab 14",
+          "desc": "Zu Tab 14 wechseln"
+        },
+        "tab15": {
+          "label": "Tab 15",
+          "desc": "Zu Tab 15 wechseln"
+        },
+        "tab16": {
+          "label": "Tab 16",
+          "desc": "Zu Tab 16 wechseln"
+        },
+        "tab17": {
+          "label": "Tab 17",
+          "desc": "Zu Tab 17 wechseln"
+        },
+        "tab18": {
+          "label": "Tab 18",
+          "desc": "Zu Tab 18 wechseln"
+        },
+        "tab19": {
+          "label": "Tab 19",
+          "desc": "Zu Tab 19 wechseln"
+        },
+        "tab20": {
+          "label": "Tab 20",
+          "desc": "Zu Tab 20 wechseln"
         }
       }
     },

@@ -55,7 +55,8 @@ test("no two default chords collide, apart from Find, which depends on focus", (
   useShortcutStore.getState().resetAll();
   const owners = new Map<string, string[]>();
   for (const sc of useShortcutStore.getState().shortcuts) {
-    for (const chord of [sc, ...(getAliases(sc.id) ?? [])]) {
+    for (const chord of [sc, ...(sc.secondary.key ? [sc.secondary] : []), ...(getAliases(sc.id) ?? [])]) {
+      if (!chord.key) continue;
       const key = `${chord.ctrl}|${chord.shift}|${chord.alt}|${chord.key.toLowerCase()}`;
       owners.set(key, [...(owners.get(key) ?? []), sc.id]);
     }

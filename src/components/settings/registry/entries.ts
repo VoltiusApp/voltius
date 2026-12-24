@@ -52,7 +52,7 @@ import { locationSetting } from "@/stores/themeStore";
 import { DEFAULT_ACTIVE_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS, MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { SYNC_SETTING_DOMAINS } from "@/stores/syncDomains";
 import { setDomainSync } from "@/services/user-data/syncChoice";
-import { formatShortcut, getDefaultShortcut, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
+import { formatShortcutBindings, getDefaultSecondary, getDefaultShortcut, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
 import { sessionTimeoutOptions, sessionTimeoutValue } from "@/utils/sessionTimeout";
 import type { SettingConsequence, SettingControl, SettingDef, SettingOption, Translate } from "./types";
 
@@ -196,6 +196,8 @@ function syncDefs(): SettingDef[] {
 
 const findShortcut = (shortcuts: Shortcut[], id: string) => shortcuts.find((sc) => sc.id === id);
 
+const formatCurrent = (sc: Shortcut) => formatShortcutBindings(sc, sc.secondary);
+
 function shortcutDefs(): SettingDef[] {
   return useShortcutStore.getInitialState().shortcuts.map((initial) => {
     const id = initial.id;
@@ -205,7 +207,7 @@ function shortcutDefs(): SettingDef[] {
       type: "structured" as const,
       get default() {
         const d = getDefaultShortcut(id);
-        return d ? formatShortcut({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }) : "";
+        return d ? formatShortcutBindings({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }, getDefaultSecondary(id)) : "";
       },
       section: "shortcuts" as const,
       labelKey: initial.labelKey,
@@ -213,8 +215,8 @@ function shortcutDefs(): SettingDef[] {
       platform: "desktop" as const,
       writable: false,
       control: { kind: "open" } as const,
-      get: () => formatShortcut(current()),
-      use: () => useShortcutStore((st) => formatShortcut(findShortcut(st.shortcuts, id) ?? initial)),
+      get: () => formatCurrent(current()),
+      use: () => useShortcutStore((st) => formatCurrent(findShortcut(st.shortcuts, id) ?? initial)),
       reset: () => useShortcutStore.getState().reset(id),
     };
   });

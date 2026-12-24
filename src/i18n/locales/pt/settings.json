@@ -1592,7 +1592,7 @@
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
       "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
-      "modifierRequired": "Atalhos de plugins precisam de Ctrl, Cmd, Alt ou uma tecla de função",
+      "modifierRequired": "Atalhos precisam de Ctrl, Cmd, Alt ou uma tecla de função",
       "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
@@ -1703,6 +1703,86 @@
         "panelNotes": {
           "label": "Painel de notas",
           "desc": "Abrir notas do host no painel direito"
+        },
+        "tab1": {
+          "label": "Aba 1",
+          "desc": "Mudar para a aba 1"
+        },
+        "tab2": {
+          "label": "Aba 2",
+          "desc": "Mudar para a aba 2"
+        },
+        "tab3": {
+          "label": "Aba 3",
+          "desc": "Mudar para a aba 3"
+        },
+        "tab4": {
+          "label": "Aba 4",
+          "desc": "Mudar para a aba 4"
+        },
+        "tab5": {
+          "label": "Aba 5",
+          "desc": "Mudar para a aba 5"
+        },
+        "tab6": {
+          "label": "Aba 6",
+          "desc": "Mudar para a aba 6"
+        },
+        "tab7": {
+          "label": "Aba 7",
+          "desc": "Mudar para a aba 7"
+        },
+        "tab8": {
+          "label": "Aba 8",
+          "desc": "Mudar para a aba 8"
+        },
+        "tab9": {
+          "label": "Aba 9",
+          "desc": "Mudar para a aba 9"
+        },
+        "tab10": {
+          "label": "Aba 10",
+          "desc": "Mudar para a aba 10"
+        },
+        "tab11": {
+          "label": "Aba 11",
+          "desc": "Mudar para a aba 11"
+        },
+        "tab12": {
+          "label": "Aba 12",
+          "desc": "Mudar para a aba 12"
+        },
+        "tab13": {
+          "label": "Aba 13",
+          "desc": "Mudar para a aba 13"
+        },
+        "tab14": {
+          "label": "Aba 14",
+          "desc": "Mudar para a aba 14"
+        },
+        "tab15": {
+          "label": "Aba 15",
+          "desc": "Mudar para a aba 15"
+        },
+        "tab16": {
+          "label": "Aba 16",
+          "desc": "Mudar para a aba 16"
+        },
+        "tab17": {
+          "label": "Aba 17",
+          "desc": "Mudar para a aba 17"
+        },
+        "tab18": {
+          "label": "Aba 18",
+          "desc": "Mudar para a aba 18"
+        },
+        "tab19": {
+          "label": "Aba 19",
+          "desc": "Mudar para a aba 19"
+        },
+        "tab20": {
+          "label": "Aba 20",
+          "desc": "Mudar para a aba 20"
         }
       }
     },

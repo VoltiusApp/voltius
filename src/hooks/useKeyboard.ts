@@ -7,6 +7,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { usePluginStore } from "@/stores/pluginStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { closeSessionTabs } from "@/services/closeSession";
+import { handleTabHotkey } from "@/services/tabHotkeys";
 import { sessionsPinnedFirst } from "@/services/tabLock";
 import { matchShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
@@ -24,6 +25,12 @@ export function useKeyboard() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (useAppLockStore.getState().kind) return;
+
+      if (handleTabHotkey(e, scope ?? null)) {
+        e.preventDefault();
+        return;
+      }
+
       const target = e.target as HTMLElement;
       const tag = target.tagName;
       const isInput = tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;

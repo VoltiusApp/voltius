@@ -1564,7 +1564,7 @@
       "pressKey": "按键…",
       "unbound": "未设置",
       "unsupportedModifier": "不支持此组合键，请使用 Cmd（macOS）或 Ctrl 作为修饰键",
-      "modifierRequired": "插件快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
+      "modifierRequired": "快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
       "clearShortcut": "清除快捷键",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键——始终活跃",
@@ -1603,7 +1603,87 @@
         "history":        { "label": "历史面板",    "desc": "在右侧面板打开命令历史" },
         "snippets":       { "label": "代码片段面板",   "desc": "在右侧面板打开代码片段" },
         "panelThemes":    { "label": "主题面板",     "desc": "在右侧面板打开主题" },
-        "panelNotes":     { "label": "备注面板", "desc": "在右侧面板中打开主机备注" }
+        "panelNotes":     { "label": "备注面板", "desc": "在右侧面板中打开主机备注" },
+        "tab1": {
+          "label": "标签页 1",
+          "desc": "切换到第 1 个标签页"
+        },
+        "tab2": {
+          "label": "标签页 2",
+          "desc": "切换到第 2 个标签页"
+        },
+        "tab3": {
+          "label": "标签页 3",
+          "desc": "切换到第 3 个标签页"
+        },
+        "tab4": {
+          "label": "标签页 4",
+          "desc": "切换到第 4 个标签页"
+        },
+        "tab5": {
+          "label": "标签页 5",
+          "desc": "切换到第 5 个标签页"
+        },
+        "tab6": {
+          "label": "标签页 6",
+          "desc": "切换到第 6 个标签页"
+        },
+        "tab7": {
+          "label": "标签页 7",
+          "desc": "切换到第 7 个标签页"
+        },
+        "tab8": {
+          "label": "标签页 8",
+          "desc": "切换到第 8 个标签页"
+        },
+        "tab9": {
+          "label": "标签页 9",
+          "desc": "切换到第 9 个标签页"
+        },
+        "tab10": {
+          "label": "标签页 10",
+          "desc": "切换到第 10 个标签页"
+        },
+        "tab11": {
+          "label": "标签页 11",
+          "desc": "切换到第 11 个标签页"
+        },
+        "tab12": {
+          "label": "标签页 12",
+          "desc": "切换到第 12 个标签页"
+        },
+        "tab13": {
+          "label": "标签页 13",
+          "desc": "切换到第 13 个标签页"
+        },
+        "tab14": {
+          "label": "标签页 14",
+          "desc": "切换到第 14 个标签页"
+        },
+        "tab15": {
+          "label": "标签页 15",
+          "desc": "切换到第 15 个标签页"
+        },
+        "tab16": {
+          "label": "标签页 16",
+          "desc": "切换到第 16 个标签页"
+        },
+        "tab17": {
+          "label": "标签页 17",
+          "desc": "切换到第 17 个标签页"
+        },
+        "tab18": {
+          "label": "标签页 18",
+          "desc": "切换到第 18 个标签页"
+        },
+        "tab19": {
+          "label": "标签页 19",
+          "desc": "切换到第 19 个标签页"
+        },
+        "tab20": {
+          "label": "标签页 20",
+          "desc": "切换到第 20 个标签页"
+        }
       }
     },
     "search": {

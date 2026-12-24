@@ -24,7 +24,7 @@ import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
-import { ownerOfSession, useTerminalWindows } from "@/stores/terminalWindowStore";
+import { ownerOfSession, sessionWindowScope, useTerminalWindows } from "@/stores/terminalWindowStore";
 import { activeSplitForSession, broadcastActiveForSession, findLeaf } from "@/stores/layoutStore";
 import { broadcastTargets } from "@/services/broadcast";
 import { forgetSession, useCommandHistoryStore, type EchoProbe } from "@/stores/commandHistoryStore";
@@ -36,6 +36,7 @@ import { keyToBytes } from "@/services/terminalKeyCore";
 import { handleDuplicateShortcut } from "@/services/duplicateSession";
 import { handleLocalTerminalShortcut } from "@/services/launch";
 import { handleNewWindowShortcut } from "@/services/terminalWindows";
+import { handleTabHotkey } from "@/services/tabHotkeys";
 import type { TerminalTheme } from "@/themes/types";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { terminalFontStack } from "@/utils/fontStack";
@@ -1028,6 +1029,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           if (e.type === "keydown") useUIStore.getState().toggleRightPanel(panelSection);
           return false;
         }
+        if (handleTabHotkey(e, sessionWindowScope(sessionId) ?? null)) return claimChord(e);
         if (handleAppShortcut(e, sessionId)) return false;
         return true;
       });
