@@ -130,6 +130,19 @@ pub(crate) async fn apply_detect_policy(
     Ok(())
 }
 
+/// Brings a connected host in line with changed settings.
+#[tauri::command]
+pub async fn pf_set_detect_policy(
+    state: tauri::State<'_, SessionManager>,
+    pf: tauri::State<'_, PortForwardManager>,
+    session_id: String,
+    detected_ports: DetectedPortsMode,
+    forward_ports: Vec<(u16, u16)>,
+) -> Result<(), String> {
+    let policy = DetectPolicy::new(detected_ports, forward_ports);
+    apply_detect_policy(&state, &pf, &session_id, policy).await
+}
+
 #[tauri::command]
 pub async fn pf_set_paused(
     state: tauri::State<'_, SessionManager>,

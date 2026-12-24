@@ -779,6 +779,7 @@ pub fn run() {
             commands::port_forwarding_tunnels::pf_tunnel_open,
             commands::port_forwarding_tunnels::pf_tunnel_close,
             commands::port_forwarding_tunnels::pf_forward_all,
+            commands::port_forwarding_tunnels::pf_set_detect_policy,
             commands::port_forwarding_tunnels::pf_set_paused,
             commands::metrics::metrics_start,
             commands::metrics::metrics_stop,

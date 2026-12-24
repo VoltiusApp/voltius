@@ -581,10 +581,7 @@ mod tests {
     }
 
     fn selecting(ports: &[(u16, u16)]) -> SessionPfState {
-        let policy = DetectPolicy {
-            mode: DetectedPortsMode::Selected,
-            ports: ports.to_vec(),
-        };
+        let policy = DetectPolicy::new(DetectedPortsMode::Selected, ports.to_vec());
         SessionPfState::new(None, policy)
     }
 
@@ -647,6 +644,18 @@ mod tests {
         let closed = state.switch_policy(DetectedPortsMode::Auto.into());
         assert!(closed.is_empty());
         assert_eq!(state.tunnels.len(), 1);
+    }
+
+    #[test]
+    fn a_port_taken_off_the_list_closes() {
+        let mut state = selecting(&[(3000, 3000), (8000, 8999)]);
+        state.tunnels = vec![
+            entry(3000, TunnelOrigin::Auto),
+            entry(8080, TunnelOrigin::Auto),
+        ];
+        let closed = state.switch_policy(selecting(&[(3000, 3000)]).detect);
+        assert_eq!(closed.len(), 1);
+        assert_eq!(closed[0].tunnel.remote_port, 8080);
     }
 
     #[test]

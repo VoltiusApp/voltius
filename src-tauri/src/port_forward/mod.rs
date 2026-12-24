@@ -58,19 +58,25 @@ pub struct DetectPolicy {
 
 impl From<DetectedPortsMode> for DetectPolicy {
     fn from(mode: DetectedPortsMode) -> Self {
-        Self {
-            mode,
-            ports: Vec::new(),
-        }
+        Self::new(mode, Vec::new())
     }
 }
 
 impl DetectPolicy {
+    pub fn new(mode: DetectedPortsMode, ports: Vec<(u16, u16)>) -> Self {
+        Self { mode, ports }
+    }
+
     fn is_automatic(&self) -> bool {
         matches!(
             self.mode,
             DetectedPortsMode::Selected | DetectedPortsMode::Auto
         )
+    }
+
+    /// Whether an automatic tunnel to `port` outlives a switch to this policy.
+    fn keeps(&self, port: u16) -> bool {
+        self.mode == DetectedPortsMode::Auto || self.forwards(port)
     }
 
     /// A port the user listed is forwarded even where `Auto` would skip it.
@@ -162,16 +168,16 @@ impl SessionPfState {
 
     /// Returns the automatic tunnels the new policy ends, for cancelling.
     pub(crate) fn switch_policy(&mut self, policy: DetectPolicy) -> Vec<TunnelEntry> {
+        self.paused &= policy.is_automatic();
+        let closed = self.take_automatic(|port| !policy.keeps(port));
         self.detect = policy;
-        if self.detect.is_automatic() {
-            return Vec::new();
-        }
-        self.paused = false;
-        self.take_automatic()
+        closed
     }
 
-    fn take_automatic(&mut self) -> Vec<TunnelEntry> {
-        poller::take_tunnels(self, |t| matches!(t.origin, TunnelOrigin::Auto))
+    fn take_automatic(&mut self, which: impl Fn(u16) -> bool) -> Vec<TunnelEntry> {
+        poller::take_tunnels(self, |t| {
+            matches!(t.origin, TunnelOrigin::Auto) && which(t.remote_port)
+        })
     }
 }
 
@@ -496,7 +502,7 @@ impl PortForwardManager {
             }
             state.paused = paused;
             if paused {
-                state.take_automatic()
+                state.take_automatic(|_| true)
             } else {
                 self.restart_poller(&key, state, handle);
                 Vec::new()

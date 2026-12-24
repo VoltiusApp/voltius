@@ -174,10 +174,7 @@ pub async fn ssh_connect(
             .await;
         pf.auto_activate_rules(&session_id, cid, handle, routes)
             .await;
-        let policy = DetectPolicy {
-            mode: detected_ports,
-            ports: forward_ports,
-        };
+        let policy = DetectPolicy::new(detected_ports, forward_ports);
         let _ = apply_detect_policy(&state, &pf, &session_id, policy).await;
     }
 

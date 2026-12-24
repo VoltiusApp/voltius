@@ -132,7 +132,7 @@ function dropEphemeralConnection(connectionId: string): void {
   clearEphemeralCredentials(connectionId);
 }
 
-function findConnection(connectionId: string): Connection | undefined {
+export function findConnection(connectionId: string): Connection | undefined {
   const { connections, teamConnections } = useConnectionStore.getState();
   return (
     connections.find((c) => c.id === connectionId) ??
