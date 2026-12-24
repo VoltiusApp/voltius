@@ -1281,9 +1281,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automatisation",
-      "autoForward": {
-        "title": "Transfert de ports automatique",
-        "desc": "Les ports en écoute détectés sont transférés automatiquement lors des sessions SSH"
+      "detectedPorts": {
+        "title": "Ports détectés",
+        "desc": "Ce qui se passe quand un serveur se met à écouter sur un port pendant une session SSH. Chaque hôte peut avoir son propre réglage.",
+        "options": {
+          "ask": "Demander",
+          "selected": "Ports choisis",
+          "auto": "Tous les ports",
+          "off": "Désactivé"
+        }
+      },
+      "forwardPorts": {
+        "title": "Ports à rediriger",
+        "desc": "Ports ou plages, séparés par des virgules. Les autres ports détectés sont listés mais restent fermés.",
+        "hint": "Ports ou plages, séparés par des virgules."
       },
       "notifications": {
         "title": "Notifications de transfert",
@@ -1523,9 +1534,6 @@
       },
       "keywordHighlight": {
         "label": "Mise en évidence de mots-clés"
-      },
-      "autoForward": {
-        "label": "Transfert de ports automatique"
       },
       "forwardingNotifications": {
         "label": "Notifications de transfert de ports"

@@ -59,6 +59,7 @@ import { pickLayers, stackLayers, stackRootVisible, useFadeThrough, useLayerTran
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { usePfToastBridge } from "@/hooks/usePfToastBridge";
+import { useLiveDetectPolicy } from "@/hooks/useLiveDetectPolicy";
 import { openPortForwardingPage } from "@/services/portForwardingNav";
 import { useBlockedTeamVault } from "@/hooks/useBlockedTeamVault";
 import { refitSession } from "@/hooks/useTerminal";
@@ -76,6 +77,7 @@ export default function MobileShell() {
   // Touch feedback on every row / button / key, delegated from the document (Android only).
   useEffect(() => (document.documentElement.hasAttribute("data-android") ? installRipples() : undefined), []);
   usePfToastBridge(openPortForwardingPage);
+  useLiveDetectPolicy();
   useLauncherShortcuts();
   useSingleVaultSelection();
   const navTab = useMobileNavStore((s) => s.tab);

@@ -242,6 +242,18 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.detectedPorts",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.forwardPorts",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.locale",
     "type": "bool",
     "enforced": true,
@@ -339,12 +351,6 @@
   },
   {
     "id": "sync.settings.appSettings.toggles.keyword-highlight",
-    "type": "bool",
-    "enforced": true,
-    "defaultApplied": false
-  },
-  {
-    "id": "sync.settings.appSettings.toggles.auto-forward",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -587,6 +593,29 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.detectedPorts",
+    "type": "string",
+    "domain": {
+      "values": [
+        "ask",
+        "selected",
+        "auto",
+        "off"
+      ]
+    },
+    "range": [
+      "allowed"
+    ],
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.forwardPorts",
+    "type": "string",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.locale",
     "type": "string",
     "domain": {
@@ -731,12 +760,6 @@
     "defaultApplied": true
   },
   {
-    "id": "appSettings.toggles.auto-forward",
-    "type": "bool",
-    "enforced": true,
-    "defaultApplied": true
-  },
-  {
     "id": "appSettings.toggles.forwarding-notifications",
     "type": "bool",
     "enforced": true,
@@ -831,5 +854,17 @@
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.auto-forward",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "sync.settings.appSettings.toggles.auto-forward",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
   }
 ]

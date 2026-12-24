@@ -38,6 +38,20 @@
         "searchPlaceholder": "Search snippets…"
       }
     },
+    "loginScripts": {
+      "title": "Automatic answers",
+      "purpose": "For servers that ask a question after login, like a menu. To just run a command, use \"Session pre-command\" instead.",
+      "hint": "Voltius waits for the text, types your answer and presses Enter. Only runs in a new shell. \"Wait for\" is a case-sensitive regular expression: write `\\$` for `$`. Answers are saved and synced as plain text, so don't put passwords in them.",
+      "expectPlaceholder": "Empty: type right away",
+      "sendPlaceholder": "Command or answer",
+      "expectLabel": "Wait for",
+      "sendLabel": "Then type",
+      "add": "Add answer",
+      "remove": "Remove answer",
+      "invalidRegex": "Invalid regular expression",
+      "notifyTimeout": "Automatic answers for {{host}} stopped: the text to wait for did not appear",
+      "notifyInvalid": "Automatic answers for {{host}} stopped: a \"Wait for\" pattern is invalid"
+    },
     "form": {
       "titleEdit": "Edit Host",
       "titleNew": "New Host",

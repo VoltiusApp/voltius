@@ -93,6 +93,7 @@ describe("session error state", () => {
       params.onNetbirdChallenge!(challenge);
       expect(current().netbirdChallenge).toEqual(challenge);
       params.onNetbirdChallenge!();
+      return true;
     });
     try {
       await useSessionStore.getState().connect("c1");
@@ -256,12 +257,54 @@ describe("session error state", () => {
       .mockRejectedValueOnce(new Error("SESSION_ENDED"))
       .mockImplementationOnce(async (params) => {
         backgroundDuringFresh = isInBackground(params.sessionId);
+        return true;
       });
     await inBackground("s1", () => useSessionStore.getState().reconnect("s1", {
       restore: true, joinShared: true, createIfGone: true,
     }));
     expect(backgroundDuringFresh).toBe(true);
     expect(useSessionStore.getState().sessions[0].status).toBe("connected");
+  });
+
+  test("a manual reconnect opens a new shell under a new id when the multiplexer is gone", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    const cds = await import("@/services/crossDeviceSessions");
+    const reasonSpy = vi.spyOn(cds, "tombstoneReasonFor").mockReturnValue("closed");
+    try {
+      await useSessionStore.getState().reconnect("s1");
+    } finally {
+      reasonSpy.mockRestore();
+    }
+    const [tab] = useSessionStore.getState().sessions;
+    expect(tab.id).not.toBe("s1");
+    expect(tab.status).toBe("connected");
+    expect(vi.mocked(sshConnect).mock.calls.map(([p]) => [p.sessionId, p.attachOnly])).toEqual([
+      ["s1", true],
+      [tab.id, false],
+    ]);
+  });
+
+  test("auto-reconnect still attaches only to a persistent session", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectAttempt("s1");
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("restoring or joining a shared session stays attach-only", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true });
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("passphrase and overlay retries also recreate a dead persistent session", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectWithPassphrase("s1", "pp", false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
+
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().retryConnect("s1", { password: "pw" }, false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
   });
 
   test("markError records the message and the error status", () => {
