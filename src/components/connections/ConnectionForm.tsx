@@ -995,7 +995,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 {protocol === "ssh" && (
                   <DrillInRow
-                    icon="lucide:message-circle-reply"
+                    icon="lucide:scroll-text"
                     label={t("connections.loginScripts.title")}
                     count={loginScripts.length}
                     value={loginScriptsValid ? undefined : t("connections.loginScripts.invalidRegex")}

@@ -20,7 +20,7 @@ export default function LoginScriptsPanel({ scripts, onChange, onBack }: Props) 
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
-      <SlideOverHeader icon="lucide:message-circle-reply" title={t("connections.loginScripts.title")} onBack={onBack} />
+      <SlideOverHeader icon="lucide:scroll-text" title={t("connections.loginScripts.title")} onBack={onBack} />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
         <p className="text-xs text-(--t-text-primary)">{t("connections.loginScripts.purpose")}</p>
         <p className="text-xs text-(--t-text-dim) pb-1">{t("connections.loginScripts.hint")}</p>
