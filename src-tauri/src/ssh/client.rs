@@ -430,12 +430,16 @@ pub(crate) enum PersistentSession {
     Gone,
     /// Neither tmux nor screen on the host: the session ran as a plain shell.
     NoMultiplexer,
+    /// Gone because the host is shutting down.
+    HostStopping,
 }
 
 impl PersistentSession {
     fn from_probe(out: &str) -> Self {
         if out.contains("VOLTIUS_PRESENT") {
             Self::Present
+        } else if out.contains("VOLTIUS_STOPPING") {
+            Self::HostStopping
         } else if out.contains("VOLTIUS_NOMUX") {
             Self::NoMultiplexer
         } else {
@@ -443,9 +447,14 @@ impl PersistentSession {
         }
     }
 
-    /// Nothing left on the host to attach back to.
-    pub(crate) fn ended(&self) -> bool {
-        *self != Self::Present
+    /// Whether the user's shell exited, rather than the multiplexer or host dying under it.
+    /// A multiplexer client exits non-zero when its server was killed.
+    pub(crate) fn ended(&self, clean_exit: bool) -> bool {
+        match self {
+            Self::Present | Self::HostStopping => false,
+            Self::Gone => clean_exit,
+            Self::NoMultiplexer => true,
+        }
     }
 }
 
@@ -1986,6 +1995,10 @@ pub async fn open_terminal(
             let state = persistent_session_state(final_handle, &key).await;
             match &state {
                 Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
+                // A shell created now would die with the host.
+                Some(PersistentSession::HostStopping) => {
+                    return Err("The server is shutting down.".into())
+                }
                 // A host without tmux/screen never had anything to attach to: reconnect
                 // with a fresh shell, as a non-persistent session does.
                 Some(PersistentSession::NoMultiplexer) => attach_only = false,
@@ -2967,9 +2980,17 @@ mod tests {
             PersistentSession::from_probe("VOLTIUS_NOMUX"),
             PersistentSession::NoMultiplexer
         );
-        assert!(!PersistentSession::Present.ended());
-        assert!(PersistentSession::Gone.ended());
-        assert!(PersistentSession::NoMultiplexer.ended());
+        for (probe, clean_exit, ended) in [
+            ("VOLTIUS_PRESENT", true, false),
+            ("", true, true),
+            ("", false, false),
+            ("VOLTIUS_STOPPING", true, false),
+            ("VOLTIUS_NOMUX", false, true),
+            ("VOLTIUS_NOMUXVOLTIUS_STOPPING", true, false),
+        ] {
+            let state = PersistentSession::from_probe(probe);
+            assert_eq!(state.ended(clean_exit), ended, "{probe} {clean_exit}");
+        }
         assert!(fresh_shell_after_probe(false, false, None));
         assert!(fresh_shell_after_probe(
             true,

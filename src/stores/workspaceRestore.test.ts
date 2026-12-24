@@ -117,7 +117,7 @@ test("a restored ssh tab the launch could not reach is handed to the reconnect l
 
   await restoreWorkspaceOnLaunch();
 
-  expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true, createIfGone: true });
+  expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true });
 });
 
 test("a restored ssh tab passes its snapshot directory to the dial", async () => {
