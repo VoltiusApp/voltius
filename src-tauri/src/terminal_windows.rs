@@ -42,10 +42,6 @@ pub fn with_new_window_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
         })
 }
 
-// The web title bar on macOS is 62 px tall and leaves 84 px for the lights (WindowControls.tsx).
-#[cfg(target_os = "macos")]
-const TRAFFIC_LIGHTS: tauri::LogicalPosition<f64> = tauri::LogicalPosition { x: 20., y: 31. };
-
 /// macOS overlays its own window buttons; elsewhere the web title bar draws them.
 fn with_window_chrome<'a, R: tauri::Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
@@ -55,7 +51,7 @@ fn with_window_chrome<'a, R: tauri::Runtime, M: Manager<R>>(
         .decorations(true)
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(TRAFFIC_LIGHTS);
+        .traffic_light_position(crate::traffic_lights::POSITION);
     #[cfg(not(target_os = "macos"))]
     builder.decorations(false)
 }
@@ -176,6 +172,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
                     if let Err(e) = crate::undecorated_resize::attach(&window) {
                         log::warn!("adding resize edges to a terminal window failed: {e}");
                     }
+                    #[cfg(target_os = "macos")]
+                    crate::traffic_lights::attach(&window);
                     NewWindowResponse::Create { window }
                 }
                 Err(e) => {
@@ -198,6 +196,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     crate::undecorated_resize::attach(&main)?;
     #[cfg(windows)]
     crate::webview2_recovery::attach(&main)?;
+    #[cfg(target_os = "macos")]
+    crate::traffic_lights::attach(&main);
     #[cfg(target_os = "macos")]
     main.with_webview(|view| unsafe {
         use objc2::{msg_send, runtime::AnyObject};

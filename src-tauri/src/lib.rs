@@ -64,6 +64,8 @@ mod terminal_output;
 mod terminal_windows;
 mod tls;
 mod tmux_pin;
+#[cfg(target_os = "macos")]
+mod traffic_lights;
 #[cfg(target_os = "linux")]
 mod undecorated_resize;
 mod updater;
