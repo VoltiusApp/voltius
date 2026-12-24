@@ -56,7 +56,7 @@ import { useSessionStore } from "./sessionStore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
 import { resolveLoginSync, setLoginSyncPending } from "@/services/loginSyncGate";
 import { inBackground, isInBackground } from "@/services/authPrompt";
-import { sshConnect } from "@/services/ssh";
+import { sshConnect, sshDisconnect } from "@/services/ssh";
 import { VaultUnreadableError } from "@/services/vaultErrors";
 
 const session = (over: Partial<TerminalSession> = {}) =>
@@ -283,6 +283,11 @@ describe("session error state", () => {
       ["s1", true],
       [tab.id, false],
     ]);
+    expect(sshDisconnect).toHaveBeenCalledExactlyOnceWith("s1");
+    const [signedOff] = vi.mocked(sshDisconnect).mock.invocationCallOrder;
+    const [attach, create] = vi.mocked(sshConnect).mock.invocationCallOrder;
+    expect(attach).toBeLessThan(signedOff);
+    expect(signedOff).toBeLessThan(create);
   });
 
   test("auto-reconnect still attaches only to a persistent session", async () => {

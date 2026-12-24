@@ -543,6 +543,8 @@ async function recreateGoneSession(
       return { ok: false };
     }
   }
+  // Releases the old id's port forwards, or the new shell finds the host already claimed and opens none.
+  await sshDisconnect(session.id).catch(() => {});
   if (!get().sessions.some((s) => s.id === session.id)) return { ok: false };
 
   const wasBackground = isInBackground(session.id);
