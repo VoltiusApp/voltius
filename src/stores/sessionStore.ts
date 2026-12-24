@@ -376,10 +376,12 @@ async function redialSsh(
   session: TerminalSession,
   connection: Connection,
   credentialsFor: () => Promise<ResolvedCredentials>,
-  restore: boolean,
-  joinShared: boolean,
-  allowCreate = false,
-  initialCwd?: string,
+  { restore = false, joinShared = false, initialCwd, startNotice }: {
+    restore?: boolean;
+    joinShared?: boolean;
+    initialCwd?: string;
+    startNotice?: string;
+  },
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -396,8 +398,9 @@ async function redialSsh(
       connectionId: connection.id,
       restore,
       joinShared,
-      attachOnly: !!(session.persist && session.everConnected && !allowCreate),
+      attachOnly: !!(session.persist && session.everConnected),
       initialCwd,
+      startNotice,
       ...opts,
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
@@ -464,47 +467,38 @@ function rekeySession(set: SessionSetter, oldId: string, newId: string, initialC
   if (cwd) useTerminalCwdStore.getState().setCwd(newId, cwd);
 }
 
-/** A restore dial reported SESSION_ENDED: decide whether the session was closed on
- *  purpose or is merely gone, and recreate it under a fresh session id (so an old
- *  tombstone can never retire the new shell). */
+/** Recreates a restored session the host no longer has, unless it was closed on purpose.
+ *  The fresh id keeps a late tombstone for the old one from retiring the new shell. */
 async function recreateRestoredSession(
   set: SessionSetter,
   get: () => SessionStore,
   session: TerminalSession,
   connection: Connection,
-  sessionId: string,
   credentialsFor: (id: string) => Promise<ResolvedCredentials>,
-  joinShared: boolean,
-  initialCwd?: string,
+  { joinShared, initialCwd }: { joinShared?: boolean; initialCwd?: string },
 ): Promise<{ ok: boolean }> {
-  // Another device may have closed the session while this one was offline; let the
-  // startup sync land (bounded) before deciding, and then read the tombstones again.
+  // Another device's close may still be on its way down.
   await whenLoginSyncSettledWithin(RESTORE_TOMBSTONE_SYNC_WAIT_MS);
-  if (!get().sessions.some((s) => s.id === sessionId)) return { ok: false };
+  if (!get().sessions.some((s) => s.id === session.id)) return { ok: false };
   const { sessionEnded, tombstoneReasonFor } = await import("@/services/crossDeviceSessions");
-  if (tombstoneReasonFor(sessionId) === "closed") {
-    sessionEnded(sessionId, "closed");
+  if (tombstoneReasonFor(session.id) === "closed") {
+    sessionEnded(session.id, "closed");
     return { ok: false };
   }
 
-  const wasBackground = isInBackground(sessionId);
+  const wasBackground = isInBackground(session.id);
   const newId = crypto.randomUUID();
-  rekeySession(set, sessionId, newId, initialCwd);
-  const fresh: TerminalSession = { ...session, id: newId };
+  rekeySession(set, session.id, newId, initialCwd);
+  const fresh: TerminalSession = { ...session, id: newId, everConnected: false };
   // Let the terminal view remount and attach the output stream for the new id first.
   await nextTick();
   try {
-    const dial = () => redialSsh(
-      fresh,
-      connection,
-      () => credentialsFor(newId),
-      false,
+    const dial = () => redialSsh(fresh, connection, () => credentialsFor(newId), {
       joinShared,
-      true,
       initialCwd,
-    );
-    // A restore dial must never open a sign-in dialog, even though it now runs
-    // under the new id after the tab moved there.
+      startNotice: i18n.t("terminal.xterm.restoredNewShell"),
+    });
+    // The background mark is per id, and a restore must never open a sign-in dialog.
     const credentials = await (wasBackground ? inBackground(newId, dial) : dial());
     setSkipPick(set, newId, false);
     markSshConnected(set, newId, credentials?.username ?? session.connectedUsername);
@@ -1358,10 +1352,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         session,
         connection,
         () => resolveSessionCredentials(connection, sessionId),
-        options?.restore ?? false,
-        options?.joinShared ?? false,
-        false,
-        options?.initialCwd,
+        options ?? {},
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1371,16 +1362,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       const msg = err instanceof Error ? err.message : String(err);
       if (isSessionEnded(msg)) {
         if (options?.createIfGone) {
-          await recreateRestoredSession(
-            set,
-            get,
-            session,
-            connection,
-            sessionId,
-            (id) => resolveSessionCredentials(connection, id),
-            options.joinShared ?? false,
-            options.initialCwd,
-          );
+          await recreateRestoredSession(set, get, session, connection, (id) => resolveSessionCredentials(connection, id), options);
           return;
         }
         const { sessionEnded } = await import("@/services/crossDeviceSessions");
@@ -1420,10 +1402,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           session,
           connection,
           () => resolveConnectionCredentials(connection),
-          options?.restore ?? false,
-          true,
-          false,
-          options?.initialCwd,
+          { ...options, joinShared: true },
         );
         setSkipPick(set, sessionId, false);
         patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
@@ -1432,17 +1411,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (options?.createIfGone && isSessionEnded(msg)) {
-          const recreated = await recreateRestoredSession(
-            set,
-            get,
-            session,
-            connection,
-            sessionId,
-            () => resolveConnectionCredentials(connection),
-            true,
-            options.initialCwd,
-          );
-          return recreated.ok ? { ok: true } : { ok: false };
+          return await recreateRestoredSession(set, get, session, connection, () => resolveConnectionCredentials(connection), { ...options, joinShared: true });
         }
         throw err;
       }

@@ -424,7 +424,8 @@
     "xterm": {
       "linkTooltip": "Alt+Klick zum Öffnen",
       "sessionClosed": "Sitzung beendet",
-      "serialClosed": "Serielle Verbindung beendet"
+      "serialClosed": "Serielle Verbindung beendet",
+      "restoredNewShell": "Die vorherige Sitzung wurde auf dem Server beendet. Neue Shell gestartet."
     },
     "pasteImage": {
       "uploading": "Screenshot wird hochgeladen",

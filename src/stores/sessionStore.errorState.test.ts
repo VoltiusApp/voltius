@@ -134,7 +134,9 @@ describe("session error state", () => {
     expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({
       attachOnly: false,
       initialCwd: "/srv/app",
+      startNotice: expect.stringMatching(/\S/),
     }));
+    expect(vi.mocked(sshConnect).mock.calls[0][0].startNotice).toBeUndefined();
     const sessions = useSessionStore.getState().sessions;
     expect(sessions).toHaveLength(1);
     expect(sessions[0].id).not.toBe("s1");

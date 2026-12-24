@@ -47,6 +47,8 @@ export async function sshConnect(params: {
   /** Directory the shell starts in. First connect only — a reconnect must not
    * move a session the user has since navigated elsewhere. */
   initialCwd?: string;
+  /** Line a new shell prints before its first prompt. */
+  startNotice?: string;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
   onVerification?: (state?: TailscaleAuth) => void;
@@ -98,6 +100,7 @@ export async function sshConnect(params: {
     cols: params.cols ?? null,
     rows: params.rows ?? null,
     initialCwd: params.initialCwd ?? null,
+    startNotice: params.startNotice ?? null,
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     terminalColors: currentTerminalColors(),

@@ -118,9 +118,8 @@ function isValidClosed(x: unknown): x is ClosedSession {
   return s.reason === undefined || s.reason === "closed" || s.reason === "gone";
 }
 
-/** Why a session id was retired: "closed" means a user closed or killed it,
- *  "gone" means the host reported its multiplexer missing. Older peers and
- *  tombstones stored before reasons count as "closed", keeping their behavior. */
+/** "closed": a user ended it. "gone": the host no longer has its multiplexer.
+ *  A tombstone without a reason comes from an older version and counts as "closed". */
 export function tombstoneReason(
   sessionId: string,
   myTombstones: Record<string, SessionTombstone>,

@@ -48,6 +48,7 @@ pub async fn ssh_connect(
     legacy_algorithms: Option<bool>,
     auth_timeout_secs: Option<u64>,
     initial_cwd: Option<String>,
+    start_notice: Option<String>,
     proxy: Option<ProxySpec>,
     terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
     knock: Option<KnockSpec>,
@@ -95,6 +96,7 @@ pub async fn ssh_connect(
         pty_cols: cols.filter(|c| *c > 0).unwrap_or(80),
         pty_rows: rows.filter(|r| *r > 0).unwrap_or(24),
         initial_cwd,
+        start_notice,
         terminal_colors,
         detached_ttl_secs,
     };

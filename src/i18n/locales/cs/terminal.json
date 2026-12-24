@@ -444,7 +444,8 @@
     "xterm": {
       "linkTooltip": "Otevřete kliknutím s Alt",
       "sessionClosed": "Relace ukončena",
-      "serialClosed": "Sériové spojení ukončeno"
+      "serialClosed": "Sériové spojení ukončeno",
+      "restoredNewShell": "Předchozí relace na serveru skončila. Spuštěn nový shell."
     },
     "pasteImage": {
       "uploading": "Nahrávání snímku",

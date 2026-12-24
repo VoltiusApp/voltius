@@ -424,7 +424,8 @@
     "xterm": {
       "linkTooltip": "Açmak için Alt+tıklayın",
       "sessionClosed": "Oturum kapandı",
-      "serialClosed": "Seri bağlantı kapandı"
+      "serialClosed": "Seri bağlantı kapandı",
+      "restoredNewShell": "Önceki oturum sunucuda sona erdi. Yeni kabuk başlatıldı."
     },
     "pasteImage": {
       "uploading": "Ekran görüntüsü yükleniyor",

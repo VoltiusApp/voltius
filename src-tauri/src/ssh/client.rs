@@ -1665,6 +1665,14 @@ pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16
     );
 }
 
+/// Quotes a value for the persistent wrappers, which embed their inner command in a double-quoted
+/// assignment: one the outer shell would expand is dropped rather than mangled.
+fn embeddable_arg(value: Option<String>) -> Option<String> {
+    value
+        .filter(|v| !v.is_empty() && !v.contains(['"', '$', '`', '\\', '\n', '\r']))
+        .map(|v| crate::ssh::exec::shell_quote(&v))
+}
+
 /// How the terminal on a signed-in connection starts.
 #[derive(Clone)]
 pub struct TerminalOptions {
@@ -1678,6 +1686,7 @@ pub struct TerminalOptions {
     pub pty_cols: u32,
     pub pty_rows: u32,
     pub initial_cwd: Option<String>,
+    pub start_notice: Option<String>,
     pub terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
     pub detached_ttl_secs: Option<u64>,
 }
@@ -1919,6 +1928,7 @@ pub async fn open_terminal(
         pty_cols,
         pty_rows,
         initial_cwd,
+        start_notice,
         terminal_colors,
         detached_ttl_secs,
     } = terminal;
@@ -2019,13 +2029,13 @@ pub async fn open_terminal(
     // `cd` into the starting directory from inside the exec'd command rather than
     // by writing to the shell's stdin: no line in the scrollback, no entry in the
     // shell's history, and no race with the shell (or the multiplexer) coming up.
-    // The persistent wrappers embed their inner command in a double-quoted
-    // assignment, so a path the outer shell would expand is dropped rather than
-    // mangled — the session then just starts in the default directory.
-    let cd_prefix = initial_cwd
-        .filter(|p| !p.is_empty() && !p.contains(['"', '$', '`', '\\', '\n', '\r']))
-        .map(|p| format!("cd {} 2>/dev/null; ", crate::ssh::exec::shell_quote(&p)))
+    let cd_prefix = embeddable_arg(initial_cwd)
+        .map(|p| format!("cd {p} 2>/dev/null; "))
         .unwrap_or_default();
+    // Printed by the new shell itself: a multiplexer's first redraw wipes anything shown earlier.
+    let start_prefix = embeddable_arg(start_notice.map(|n| format!("--- {n} ---")))
+        .map(|n| format!("{cd_prefix}echo {n}; "))
+        .unwrap_or_else(|| cd_prefix.clone());
 
     // When shell integration is enabled we replace the standard shell channel
     // request with an exec of our wrapper script. The wrapper detects the
@@ -2033,7 +2043,7 @@ pub async fn open_terminal(
     // (writes a temp rcfile under /tmp). Falling back to request_shell keeps
     // the historical behavior available via the setting.
     let exec_cmd = if shell_integration {
-        let inner = crate::shell_integration::ssh_exec_command(&cd_prefix);
+        let inner = crate::shell_integration::ssh_exec_command(&start_prefix);
         Some(if persist {
             let key = crate::shell_integration::tmux_session_key(&session_id);
             if attach_only {
@@ -2052,7 +2062,7 @@ pub async fn open_terminal(
         let key = crate::shell_integration::tmux_session_key(&session_id);
         let inner = format!(
             "{}{}; exec ${{SHELL:-/bin/sh}} -l",
-            cd_prefix,
+            start_prefix,
             crate::shell_integration::MOTD_PREAMBLE
         );
         Some(if attach_only {
@@ -2414,6 +2424,19 @@ mod tests {
         DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
         SECURITY_KEY_UNSUPPORTED,
     };
+
+    #[test]
+    fn embeddable_arg_quotes_text_and_drops_what_the_outer_shell_would_expand() {
+        let arg = |v: &str| super::embeddable_arg(Some(v.to_string()));
+        assert_eq!(
+            arg("--- New shell ---").as_deref(),
+            Some("'--- New shell ---'")
+        );
+        assert_eq!(arg("/srv/l'app").as_deref(), Some(r"'/srv/l'\''app'"));
+        for unsafe_value in ["", "$HOME", "`id`", "a\"b", r"a\b", "a\nb"] {
+            assert_eq!(arg(unsafe_value), None);
+        }
+    }
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()

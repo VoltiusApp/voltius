@@ -415,7 +415,8 @@
     "xterm": {
       "linkTooltip": "按住 Alt 並點選以開啟",
       "sessionClosed": "工作階段已關閉",
-      "serialClosed": "序列連線已關閉"
+      "serialClosed": "序列連線已關閉",
+      "restoredNewShell": "先前的工作階段已在伺服器上結束。已啟動新的 Shell。"
     },
     "pasteImage": {
       "uploading": "正在上傳螢幕截圖",

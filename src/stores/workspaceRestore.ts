@@ -133,8 +133,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
     myTombstones: cds.tombstones,
     myOpenSessionIds: snapshot.sessions.map((s) => s.id),
   });
-  // Only a deliberate close retires the tab. A "gone" tombstone (host rebooted,
-  // probe failed) still lets restore recreate the shell under a fresh id.
+  // A "gone" tombstone still lets restore recreate the shell under a fresh id.
   const closed = new Set(
     closedIds.filter((id) => tombstoneReason(id, cds.tombstones, manifests, myDeviceId) === "closed"),
   );

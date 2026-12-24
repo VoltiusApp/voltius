@@ -57,9 +57,8 @@ export async function joinRemoteSession(j: RemoteSession): Promise<void> {
   await mainSessionStore.getState().reconnect(j.sessionId, { restore: true, joinShared: true });
 }
 
-/** The host says this session no longer exists (attach probe failed) or the
- * user closed it: drop the tab and tombstone it so other devices' tabs and
- * cards die too. */
+/** The session is gone from the host or the user closed it: drop the tab and
+ * tombstone it so other devices see it too. */
 export function sessionEnded(sessionId: string, reason: TombstoneReason): void {
   mainSessionStore.getState().removeSession(sessionId);
   useCrossDeviceSessionsStore.getState().markClosed(sessionId, reason);
@@ -126,8 +125,7 @@ export function runClosedCheck(): void {
   if (closedIds.length === 0) return;
   const { sessions } = mainSessionStore.getState();
   for (const id of closedIds) {
-    // A "gone" tombstone (host rebooted, probe failed) is not a deliberate
-    // close: leaving that tab to its own reconnect lets restore recreate it.
+    // A "gone" session is left to its own reconnect, which may recreate it.
     if (tombstoneReasonFor(id) !== "closed") continue;
     const session = sessions.find((s) => s.id === id);
     if (session && session.status !== "connected") {
