@@ -1,8 +1,10 @@
+import { invoke } from "@/lib/invoke";
 import { getPlatformSync } from "@/utils/platform";
 
 export interface DraggableWindow {
   startDragging(): Promise<void>;
   toggleMaximize(): Promise<void>;
+  minimize(): Promise<void>;
 }
 
 const ATTR = "data-tauri-drag-region";
@@ -42,8 +44,13 @@ export function bindWindowDragRegions(doc: Document, nativeWindow: () => Promise
   if (!view) return () => {};
   const mac = getPlatformSync() === "macos";
   let pendingMaximize: { x: number; y: number } | null = null;
+  const doubleClick = async (w: DraggableWindow | null) => {
+    const action = mac ? await invoke<string | null>("title_bar_double_click_action") : null;
+    if (action === "None") return;
+    await (action === "Minimize" ? w?.minimize() : w?.toggleMaximize());
+  };
   const run = (action: "drag" | "maximize") =>
-    void nativeWindow().then((w) => (action === "drag" ? w?.startDragging() : w?.toggleMaximize())).catch(() => {});
+    void nativeWindow().then((w) => (action === "drag" ? w?.startDragging() : doubleClick(w))).catch(() => {});
 
   const onDown = (e: MouseEvent) => {
     if (e.button !== 0 || (e.detail !== 1 && e.detail !== 2) || !isDragRegion(e.composedPath())) return;

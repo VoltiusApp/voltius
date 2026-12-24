@@ -52,10 +52,112 @@ fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
         height: size.height,
     };
     if let Some(fixed) = placement(current, &areas) {
-        window.set_size(PhysicalSize::new(fixed.width, fixed.height))?;
+        let title_bar = size
+            .height
+            .saturating_sub(crate::terminal_windows::content_size(&window)?.height);
+        window.set_size(PhysicalSize::new(
+            fixed.width,
+            fixed.height.saturating_sub(title_bar),
+        ))?;
         window.set_position(PhysicalPosition::new(fixed.x, fixed.y))?;
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+struct BeforeFullscreen {
+    fullscreen: bool,
+    maximized: bool,
+    bounds: Option<Rect>,
+}
+
+#[cfg(target_os = "macos")]
+static BEFORE_FULLSCREEN: std::sync::Mutex<BeforeFullscreen> =
+    std::sync::Mutex::new(BeforeFullscreen {
+        fullscreen: false,
+        maximized: false,
+        bounds: None,
+    });
+
+#[cfg(target_os = "macos")]
+pub fn watch_fullscreen(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let read = {
+        let window = window.clone();
+        move || -> tauri::Result<()> {
+            let fullscreen = window.is_fullscreen()?;
+            let mut state = BEFORE_FULLSCREEN.lock().unwrap();
+            state.fullscreen = fullscreen;
+            if fullscreen || window.is_minimized()? {
+                return Ok(());
+            }
+            state.maximized = window.is_maximized()?;
+            if !state.maximized {
+                let position = window.outer_position()?;
+                let size = crate::terminal_windows::content_size(&window)?;
+                state.bounds = Some(Rect {
+                    x: position.x,
+                    y: position.y,
+                    width: size.width,
+                    height: size.height,
+                });
+            }
+            Ok(())
+        }
+    };
+    let _ = read();
+    window.on_window_event(move |event| {
+        if matches!(
+            event,
+            tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+        ) {
+            let _ = read();
+        }
+    });
+}
+
+/// The state plugin has just saved the fullscreen bounds as the normal ones: put the real ones back.
+#[cfg(target_os = "macos")]
+pub fn drop_fullscreen_bounds(app: &AppHandle) {
+    use tauri_plugin_window_state::AppHandleExt;
+    let state = BEFORE_FULLSCREEN.lock().unwrap();
+    let (true, Some(bounds)) = (state.fullscreen, state.bounds) else {
+        return;
+    };
+    let result = app
+        .path()
+        .app_config_dir()
+        .map(|dir| dir.join(app.filename()))
+        .map_err(|e| e.to_string())
+        .and_then(|path| {
+            let saved = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            let fixed = with_bounds(&saved, bounds, state.maximized).map_err(|e| e.to_string())?;
+            std::fs::write(&path, fixed).map_err(|e| e.to_string())
+        });
+    if let Err(e) = result {
+        log::warn!("saving the window size from before fullscreen failed: {e}");
+    }
+}
+
+#[cfg(any(test, target_os = "macos"))]
+fn with_bounds(saved: &str, bounds: Rect, maximized: bool) -> serde_json::Result<String> {
+    let mut saved: serde_json::Value = serde_json::from_str(saved)?;
+    if let Some(window) = saved.get_mut(LABEL).and_then(|w| w.as_object_mut()) {
+        for (key, value) in [
+            ("width", bounds.width.into()),
+            ("height", bounds.height.into()),
+            ("x", bounds.x.into()),
+            ("y", bounds.y.into()),
+            ("prev_x", bounds.x.into()),
+            ("prev_y", bounds.y.into()),
+            ("maximized", maximized.into()),
+        ] {
+            window.insert(key.into(), value);
+        }
+    }
+    serde_json::to_string_pretty(&saved)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -153,6 +255,25 @@ mod tests {
             width,
             height,
         }
+    }
+
+    #[test]
+    fn replaces_only_the_main_windows_saved_bounds() {
+        let saved = r#"{"main":{"width":1920,"height":1080,"x":0,"y":0,"prev_x":5,"prev_y":5,
+            "maximized":true,"visible":true},"other":{"width":10}}"#;
+        let fixed: serde_json::Value =
+            serde_json::from_str(&with_bounds(saved, win(100, -80, 1200, 768), false).unwrap())
+                .unwrap();
+        assert_eq!(
+            fixed,
+            serde_json::json!({
+                "main": {
+                    "width": 1200, "height": 768, "x": 100, "y": -80, "prev_x": 100, "prev_y": -80,
+                    "maximized": false, "visible": true
+                },
+                "other": { "width": 10 }
+            })
+        );
     }
 
     #[test]

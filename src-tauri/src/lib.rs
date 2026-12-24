@@ -314,6 +314,8 @@ pub fn run() {
                 windows_jump_list::install(&app.config().identifier);
                 terminal_windows::create_main(app)?;
                 main_window::restore_and_show(app.handle());
+                #[cfg(target_os = "macos")]
+                main_window::watch_fullscreen(app.handle());
             }
 
             #[cfg(target_os = "ios")]
@@ -391,6 +393,8 @@ pub fn run() {
             terminal_windows::terminal_window_ready,
             #[cfg(desktop)]
             terminal_windows::take_window_requests,
+            #[cfg(desktop)]
+            terminal_windows::title_bar_double_click_action,
             auth::auth_challenge,
             auth::auth_device,
             auth::auth_login,
@@ -881,6 +885,8 @@ pub fn run() {
                 proxy::command::kill_all();
                 voltius_desktop::rdp::remove_unfinished();
                 crate::local::session::sweep_stale_key_files(app);
+                #[cfg(target_os = "macos")]
+                main_window::drop_fullscreen_bounds(app);
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

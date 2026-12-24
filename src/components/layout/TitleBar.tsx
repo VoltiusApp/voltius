@@ -20,7 +20,8 @@ import { usePluginInstaller } from "@/components/settings/usePluginInstaller";
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
-import { TITLE_BAR_HEIGHT, WindowControls } from "./WindowControls";
+import { TrafficLightGap, WindowControls } from "./WindowControls";
+import { useTitleBarChrome } from "@/hooks/useTitleBarChrome";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { GREYED_CLASS } from "@/components/shared/greyed";
@@ -33,6 +34,7 @@ import { TabStrip } from "@/components/layout/TabStrip";
 
 export default function TitleBar() {
   const scope = useWorkspaceWindow();
+  const chrome = useTitleBarChrome(scope);
   const { t } = useTranslation();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const leaveTerminal = useUIStore((s) => s.leaveTerminal);
@@ -84,8 +86,9 @@ export default function TitleBar() {
   return (
     <div
       data-tauri-drag-region="deep"
-      className={`flex items-center ${TITLE_BAR_HEIGHT} shrink-0 select-none bg-transparent`}
+      className={`flex items-center ${chrome.height} shrink-0 select-none bg-transparent`}
     >
+      {chrome.trafficLights && <TrafficLightGap />}
       {/* Tabs row */}
       <div
         className="flex items-center flex-1 h-full gap-1.5 px-1 min-w-0"

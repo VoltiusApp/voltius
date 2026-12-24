@@ -42,6 +42,55 @@ pub fn with_new_window_menu(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
         })
 }
 
+// The web title bar on macOS is 62 px tall and leaves 84 px for the lights (WindowControls.tsx).
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHTS: tauri::LogicalPosition<f64> = tauri::LogicalPosition { x: 20., y: 31. };
+
+/// macOS overlays its own window buttons; elsewhere the web title bar draws them.
+fn with_window_chrome<'a, R: tauri::Runtime, M: Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    return builder
+        .decorations(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(TRAFFIC_LIGHTS);
+    #[cfg(not(target_os = "macos"))]
+    builder.decorations(false)
+}
+
+/// The size `set_size` recreates: with an overlaid title bar, macOS reports a taller inner size.
+pub fn content_size<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+) -> tauri::Result<PhysicalSize<u32>> {
+    #[cfg(target_os = "macos")]
+    {
+        let outer = window.outer_size()?;
+        let title_bar = window.inner_position()?.y - window.outer_position()?.y;
+        Ok(PhysicalSize::new(
+            outer.width,
+            outer.height.saturating_sub(title_bar.max(0) as u32),
+        ))
+    }
+    #[cfg(not(target_os = "macos"))]
+    window.inner_size()
+}
+
+/// The "double-click a window's title bar to" choice in System Settings, unset by default.
+#[tauri::command]
+pub fn title_bar_double_click_action() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSString, NSUserDefaults};
+        NSUserDefaults::standardUserDefaults()
+            .stringForKey(&NSString::from_str("AppleActionOnDoubleClick"))
+            .map(|action| action.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
 #[tauri::command]
 pub fn take_window_requests(window: WebviewWindow) -> usize {
     if window.label() != "main" {
@@ -94,7 +143,7 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     } else {
         None
     };
-    let main = WebviewWindowBuilder::from_config(app, config)?
+    let main = with_window_chrome(WebviewWindowBuilder::from_config(app, config)?)
         .on_new_window(move |url, features| {
             if !local_page(&url, dev.as_ref()) {
                 return NewWindowResponse::Deny;
@@ -106,14 +155,13 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
             else {
                 return NewWindowResponse::Deny;
             };
-            let window = WebviewWindowBuilder::new(
+            let window = with_window_chrome(WebviewWindowBuilder::new(
                 &handle,
                 window_label(id),
                 WebviewUrl::External("about:blank".parse().unwrap()),
-            )
+            ))
             .window_features(features)
             .title("Voltius")
-            .decorations(false)
             .inner_size(900., 610.)
             .min_inner_size(300., 180.)
             .visible(false)
@@ -208,7 +256,7 @@ impl WindowPlacement {
         Ok(Some(Self::from_bounds(
             &monitor,
             window.outer_position()?,
-            window.inner_size()?,
+            content_size(window)?,
         )))
     }
 
@@ -323,6 +371,7 @@ fn place_and_watch(
             event,
             tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
         ) || child.is_minimized().unwrap_or(true)
+            || child.is_fullscreen().unwrap_or(false)
         {
             return;
         }
