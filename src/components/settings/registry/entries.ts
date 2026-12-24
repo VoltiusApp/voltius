@@ -25,6 +25,10 @@ import {
   getGlobalKeepalivePreset,
   getGlobalDetachedTtlHours,
   getGlobalAuthTimeoutSecs,
+  getGlobalDetectedPorts,
+  getGlobalForwardPorts,
+  useGlobalDetectedPorts,
+  useGlobalForwardPorts,
   useGlobalKeepalivePreset,
   useGlobalAuthTimeoutSecs,
   DEFAULT_AUTH_TIMEOUT_SECS,
@@ -38,6 +42,7 @@ import {
   useGlobalProxy,
   type DetachedTtlHours,
 } from "@/stores/connectivitySettingsStore";
+import { DEFAULT_DETECTED_PORTS, DETECTED_PORTS_LABEL_KEYS, DETECTED_PORTS_MODES, isAutomaticMode, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
 import { useThemeStore } from "@/stores/themeStore";
 import { effectiveShell } from "@/services/local";
@@ -125,8 +130,7 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
       useTerminalSettingsStore.getState().setKeywordRules(defaultKeywordRules());
     },
   },
-  "auto-forward": { titleKey: "settings.portForwarding.autoForward.title", descKey: "settings.portForwarding.autoForward.desc" },
-  "forwarding-notifications": { titleKey: "settings.portForwarding.notifications.title", descKey: "settings.portForwarding.notifications.desc", useActive: whenToggle("auto-forward") },
+  "forwarding-notifications": { titleKey: "settings.portForwarding.notifications.title", descKey: "settings.portForwarding.notifications.desc", useActive: () => isAutomaticMode(useGlobalDetectedPorts()[0]) },
   "sftp-tar": { titleKey: "settings.sftp.transfers.tarAcceleration.title", descKey: "settings.sftp.transfers.tarAcceleration.desc" },
   "sftp-autorefresh": { titleKey: "settings.sftp.filePanel.autoRefresh.title", descKey: "settings.sftp.filePanel.autoRefresh.desc" },
   "reachability": { titleKey: "settings.hosts.reachability.title", descKey: "settings.hosts.reachability.desc" },
@@ -379,6 +383,36 @@ function explicitDefs(): SettingDef[] {
       get: () => getGlobalAuthTimeoutSecs(),
       use: () => useGlobalAuthTimeoutSecs()[0],
       set: (v) => useConnectivitySettingsStore.getState().setAuthTimeoutSecs(v as number),
+    },
+    {
+      key: "connectivity.detectedPorts",
+      type: "enum", values: [...DETECTED_PORTS_MODES],
+      default: DEFAULT_DETECTED_PORTS,
+      section: "portForwarding", labelKey: "settings.portForwarding.detectedPorts.title", descKey: "settings.portForwarding.detectedPorts.desc",
+      keywords: ["forward", "port", "tunnel", "auto", "automatic", "detect", "ssh"], writable: true,
+      policyKey: "appSettings.detectedPorts",
+      syncKey: "appSettings.detectedPorts",
+      control: { kind: "select", width: "w-44", options: options(DETECTED_PORTS_MODES, (v, t) => t(DETECTED_PORTS_LABEL_KEYS[v as DetectedPortsMode])) },
+      get: () => getGlobalDetectedPorts(),
+      use: () => useGlobalDetectedPorts()[0],
+      set: (v) => useConnectivitySettingsStore.getState().setDetectedPorts(v as DetectedPortsMode),
+    },
+    {
+      key: "connectivity.forwardPorts",
+      type: "string", default: "",
+      section: "portForwarding", labelKey: "settings.portForwarding.forwardPorts.title", descKey: "settings.portForwarding.forwardPorts.desc",
+      keywords: ["forward", "port", "range", "list", "allow", "tunnel", "ssh"], writable: true,
+      policyKey: "appSettings.forwardPorts",
+      syncKey: "appSettings.forwardPorts",
+      control: { kind: "portList" },
+      get: () => getGlobalForwardPorts(),
+      use: () => useGlobalForwardPorts()[0],
+      useActive: () => useGlobalDetectedPorts()[0] === "selected",
+      set: (v) => {
+        const ports = normalizePortList(v);
+        if (ports === null) throw new Error("Expected ports or ranges, such as 3000, 8000-8999");
+        useConnectivitySettingsStore.getState().setForwardPorts(ports);
+      },
     },
     {
       key: "connectivity.detachedTtlHours",

@@ -1,5 +1,6 @@
 import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { usePfToastBridge } from "@/hooks/usePfToastBridge";
+import { useLiveDetectPolicy } from "@/hooks/useLiveDetectPolicy";
 import { TerminalWindowHost } from "./TerminalWindowHost";
 import TitleBar from "@/components/layout/TitleBar";
 import SideTabRail from "@/components/layout/SideTabRail";
@@ -24,6 +25,7 @@ import { usePasswordManagerChecks } from "@/components/password-managers/usePass
 
 export default function DesktopShell() {
   usePfToastBridge();
+  useLiveDetectPolicy();
   usePasswordManagerChecks();
   useHostPingPolling();
   useDesktopHostLinks();

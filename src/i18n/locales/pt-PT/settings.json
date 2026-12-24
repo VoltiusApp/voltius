@@ -1512,9 +1512,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automação",
-      "autoForward": {
-        "title": "Encaminhamento automático de portas",
-        "desc": "As portas de escuta detectadas são encaminhadas automaticamente durante as sessões SSH"
+      "detectedPorts": {
+        "title": "Portas detetadas",
+        "desc": "O que acontece quando um servidor começa a escutar numa porta durante uma sessão SSH. Cada host pode ter a sua própria definição.",
+        "options": {
+          "ask": "Perguntar",
+          "selected": "Portas selecionadas",
+          "auto": "Todas as portas",
+          "off": "Desativado"
+        }
+      },
+      "forwardPorts": {
+        "title": "Portas a encaminhar",
+        "desc": "Portas ou intervalos, separados por vírgulas. As outras portas detetadas são listadas, mas permanecem fechadas.",
+        "hint": "Portas ou intervalos, separados por vírgulas."
       },
       "notifications": {
         "title": "Notificações de encaminhamento",
@@ -1762,9 +1773,6 @@
       },
       "keywordHighlight": {
         "label": "Destaque de palavras-chave"
-      },
-      "autoForward": {
-        "label": "Encaminhamento automático de portas"
       },
       "forwardingNotifications": {
         "label": "Notificações de encaminhamento de portas"

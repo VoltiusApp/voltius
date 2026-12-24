@@ -1105,9 +1105,20 @@
     },
     "portForwarding": {
       "automationTitle": "Otomasyon",
-      "autoForward": {
-        "title": "Otomatik port yönlendirme",
-        "desc": "Algılanan dinleme portları SSH oturumları sırasında otomatik olarak yönlendirilir"
+      "detectedPorts": {
+        "title": "Algılanan portlar",
+        "desc": "Bir SSH oturumu sırasında sunucu bir portu dinlemeye başladığında ne olacağı. Her sunucu bunu geçersiz kılabilir.",
+        "options": {
+          "ask": "Sor",
+          "selected": "Seçili portlar",
+          "auto": "Tüm portlar",
+          "off": "Kapalı"
+        }
+      },
+      "forwardPorts": {
+        "title": "Yönlendirilecek portlar",
+        "desc": "Virgülle ayrılmış portlar veya aralıklar. Algılanan diğer portlar listelenir ancak kapalı kalır.",
+        "hint": "Virgülle ayrılmış portlar veya aralıklar."
       },
       "notifications": {
         "title": "Yönlendirme bildirimleri",
@@ -1351,9 +1362,6 @@
       },
       "keywordHighlight": {
         "label": "Anahtar Kelime Vurgulama"
-      },
-      "autoForward": {
-        "label": "Otomatik Port Yönlendirme"
       },
       "forwardingNotifications": {
         "label": "Port Yönlendirme Bildirimleri"

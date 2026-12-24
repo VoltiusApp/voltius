@@ -69,6 +69,8 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
         auth_timeout_secs: data.auth_timeout_secs,
+        detected_ports: data.detected_ports,
+        forward_ports: data.forward_ports,
         persist_session: data.persist_session,
         proxy: data.proxy,
         port_knock: data.port_knock,
@@ -151,7 +153,7 @@ connection_clocks! {
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
         pre_snippet_id, post_snippet_id, ask_vars_each_time,
         terminal_encoding, distro, icon, ping_disabled, share_connection,
-        shell_integration, keepalive_preset, auth_timeout_secs, persist_session, proxy, port_knock, netbird, wake_on_lan, ssh_agent, connection_type, serial_port, serial_baud,
+        shell_integration, keepalive_preset, auth_timeout_secs, detected_ports, forward_ports, persist_session, proxy, port_knock, netbird, wake_on_lan, ssh_agent, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, telnet_local_echo, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
         notes, sort_key,
@@ -222,6 +224,8 @@ fn build_connection(
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
         auth_timeout_secs: data.auth_timeout_secs,
+        detected_ports: data.detected_ports,
+        forward_ports: data.forward_ports,
         persist_session: data.persist_session,
         proxy: data.proxy,
         port_knock: data.port_knock,
@@ -399,6 +403,8 @@ mod tests {
             shell_integration: None,
             keepalive_preset: None,
             auth_timeout_secs: None,
+            detected_ports: None,
+            forward_ports: None,
             persist_session: None,
             proxy: None,
             port_knock: None,
@@ -472,6 +478,8 @@ mod tests {
             shell_integration: Some(false),
             keepalive_preset: Some("balanced".into()),
             auth_timeout_secs: Some(90),
+            detected_ports: Some("selected".into()),
+            forward_ports: Some("3000, 8000-8999".into()),
             persist_session: Some(true),
             proxy: Some(ProxyOverride {
                 mode: ProxyMode::Socks5,
@@ -798,8 +806,8 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (49 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
-    /// `shell_integration`, `keepalive_preset`, `auth_timeout_secs`, `persist_session`, `proxy`, `port_knock`;
+    /// changes (52 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// `shell_integration`, `keepalive_preset`, `auth_timeout_secs`, `detected_ports`, `forward_ports`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
     /// single `connection_clocks!` list, so this set equals the one seeded by
@@ -821,9 +829,11 @@ mod tests {
             "auth_type",
             "connection_type",
             "database",
+            "detected_ports",
             "distro",
             "env_vars",
             "folder_id",
+            "forward_ports",
             "ftp_secure",
             "host",
             "icon",
@@ -869,7 +879,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 51);
+        assert_eq!(keys.len(), 53);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -890,6 +900,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 51);
+        assert_eq!(seeded.len(), 53);
     }
 }

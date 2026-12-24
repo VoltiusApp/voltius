@@ -61,8 +61,12 @@ on:
 permissions:
   contents: read
 
+# Others can write to the caches of dev and main.
+cache-mode: none
+
 jobs:
   publish:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -199,7 +203,7 @@ jobs:
                 -R "$REPO" \
                 --target "$TARGET_SHA" \
                 --title "$tag" \
-                --notes "First-party plugin bundle, built from $SOURCE_REF. See voltius CHANGELOG.md for what changed." \
+                --notes "First-party plugin bundle, built from ${SOURCE_REF#refs/tags/}. See voltius CHANGELOG.md for what changed." \
                 --latest=false
             fi
           done

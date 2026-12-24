@@ -1,6 +1,7 @@
 import type { PolicyIssue, PolicySource } from "@/stores/policyStore";
 import { sameValue } from "@/utils/sameValue";
 import { policyKeyDef } from "./policyKeys";
+import { withReplacedKeys } from "./replacedKeys";
 import { inPolicyRange, rangeOf, type PolicyRange } from "./range";
 
 export interface TeamPolicyInput {
@@ -57,8 +58,8 @@ interface Entry {
 
 // Within one layer an implier forces its implied key on, even over an explicit off.
 function withImplied(layer: Record<string, unknown>): Record<string, unknown> {
-  const out = { ...layer };
-  for (const key of Object.keys(layer)) {
+  const out = { ...withReplacedKeys(layer) };
+  for (const key of Object.keys(out)) {
     const implied = policyKeyDef(key)?.implies;
     if (implied) out[implied] = true;
   }
@@ -125,7 +126,8 @@ export function mergeMachineAndTeam(
   const acc: Record<string, Entry> = {};
   const issues: PolicyIssue[] = [];
   for (const [key, value] of Object.entries(withImplied(machine))) acc[key] = { value, names: [], from: "earlier" };
-  foldMerged(acc, team, issues);
+  // A team layer stored by an older version still has the old keys.
+  foldMerged(acc, { ...team, policy: withReplacedKeys(team.policy), teams: withReplacedKeys(team.teams) }, issues);
   return {
     policy: mergedOf(acc, issues).policy,
     sources: Object.fromEntries(

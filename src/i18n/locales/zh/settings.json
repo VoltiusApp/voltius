@@ -1322,9 +1322,20 @@
     },
     "portForwarding": {
       "automationTitle": "自动化",
-      "autoForward": {
-        "title": "自动端口转发",
-        "desc": "在 SSH 会话期间自动转发检测到的监听端口"
+      "detectedPorts": {
+        "title": "检测到的端口",
+        "desc": "服务器在 SSH 会话期间开始监听端口时的处理方式。每台主机都可以单独设置。",
+        "options": {
+          "ask": "询问",
+          "selected": "选定的端口",
+          "auto": "所有端口",
+          "off": "关闭"
+        }
+      },
+      "forwardPorts": {
+        "title": "要转发的端口",
+        "desc": "以逗号分隔的端口或范围。其他检测到的端口会列出，但保持关闭。",
+        "hint": "以逗号分隔的端口或范围。"
       },
       "notifications": {
         "title": "转发通知",
@@ -1529,7 +1540,6 @@
       "pasteImageAsPath": { "label": "以文件路径粘贴图片" },
       "volumeDownCtrl": { "label": "将音量减键用作 Ctrl" },
       "keywordHighlight": { "label": "关键词高亮" },
-      "autoForward": { "label": "自动端口转发" },
       "forwardingNotifications": { "label": "端口转发通知" },
       "sftpTar": { "label": "SFTP Tar 加速" },
       "sftpAutoRefresh": { "label": "SFTP 自动刷新" },

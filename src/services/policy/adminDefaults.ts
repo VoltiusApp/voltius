@@ -22,6 +22,8 @@ const BUILT_IN: Record<string, () => unknown> = {
   "appSettings.keepalivePreset": () => useConnectivitySettingsStore.getInitialState().keepalivePreset,
   "appSettings.authTimeoutSecs": () => useConnectivitySettingsStore.getInitialState().authTimeoutSecs,
   "appSettings.detachedTtlHours": () => useConnectivitySettingsStore.getInitialState().detachedTtlHours,
+  "appSettings.detectedPorts": () => useConnectivitySettingsStore.getInitialState().detectedPorts,
+  "appSettings.forwardPorts": () => useConnectivitySettingsStore.getInitialState().forwardPorts,
   "appSettings.locale": () => useLocaleStore.getInitialState().locale,
   "appSettings.timeFormat": () => useLocaleStore.getInitialState().timeFormat,
   "appSettings.proxy": () => useConnectivitySettingsStore.getInitialState().proxy,

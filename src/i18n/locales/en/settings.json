@@ -1272,9 +1272,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automation",
-      "autoForward": {
-        "title": "Automatic port forwarding",
-        "desc": "Detected listening ports are forwarded automatically during SSH sessions"
+      "detectedPorts": {
+        "title": "Detected ports",
+        "desc": "What happens when a server starts listening on a port during an SSH session. Each host can override this.",
+        "options": {
+          "ask": "Ask",
+          "selected": "Selected ports",
+          "auto": "All ports",
+          "off": "Off"
+        }
+      },
+      "forwardPorts": {
+        "title": "Ports to forward",
+        "desc": "Ports or ranges, separated by commas. Other detected ports are listed but stay closed.",
+        "hint": "Ports or ranges, separated by commas."
       },
       "notifications": {
         "title": "Forwarding notifications",
@@ -1518,9 +1529,6 @@
       },
       "keywordHighlight": {
         "label": "Keyword highlighting"
-      },
-      "autoForward": {
-        "label": "Automatic port forwarding"
       },
       "forwardingNotifications": {
         "label": "Port forwarding notifications"
