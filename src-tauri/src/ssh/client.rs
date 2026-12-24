@@ -551,6 +551,8 @@ fn choose_rsa_hash(reported: Option<Option<HashAlg>>) -> Option<HashAlg> {
 }
 
 const KEY_REJECTED: &str = "Public key authentication rejected.";
+const SECURITY_KEY_UNSUPPORTED: &str =
+    "The key is a FIDO2 security key (such as a YubiKey), which Voltius can't sign in with yet.";
 const PASSWORD_REJECTED: &str =
     "Password authentication rejected — check the username and password.";
 const KBD_INT_REJECTED: &str =
@@ -749,6 +751,19 @@ pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Whether `material` is a file like `id_ed25519_sk`: a handle to a FIDO2 key, which signs
+/// in hardware and can't be reached from here.
+fn is_security_key(material: &str) -> bool {
+    use russh::keys::Algorithm;
+    let (key, _) = split_certificate(material);
+    russh::keys::PrivateKey::from_openssh(key.trim()).is_ok_and(|key| {
+        matches!(
+            key.algorithm(),
+            Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256
+        )
+    })
+}
+
 /// Why a key's certificate did not sign in; reported only if the bare key fails too.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum CertificateIssue {
@@ -921,8 +936,11 @@ async fn authenticate_handle_inner<H: client::Handler>(
     }
     let mut key_failure = None;
     let mut first_factor = false;
+    let security_key = private_key.is_some_and(is_security_key);
 
-    if let Some(key) = private_key.filter(|_| remaining.contains(&MethodKind::PublicKey)) {
+    if let Some(key) =
+        private_key.filter(|_| !security_key && remaining.contains(&MethodKind::PublicKey))
+    {
         let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
         let Some((m, partial)) = rejected(res) else {
             return Ok(());
@@ -954,6 +972,12 @@ async fn authenticate_handle_inner<H: client::Handler>(
         return authenticate_keyboard_interactive(handle, username, password, ask).await;
     }
 
+    if security_key && remaining.contains(&MethodKind::PublicKey) {
+        return Err(AppError::coded(
+            ErrorCode::SshSecurityKeyUnsupported,
+            SECURITY_KEY_UNSUPPORTED,
+        ));
+    }
     if let Some(issue) = key_failure {
         return Err(key_rejected(issue));
     }
@@ -2415,8 +2439,8 @@ mod tests {
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
         connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
         legacy_preferred, open_agent_channel, platform_from_sshid, Arc, HopError, HopRoute,
-        PersistentSession, SshClient,
-        DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
+        PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED,
+        PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
     };
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
@@ -2915,11 +2939,27 @@ mod tests {
         assert!(PersistentSession::Gone.ended());
         assert!(PersistentSession::NoMultiplexer.ended());
         assert!(fresh_shell_after_probe(false, false, None));
-        assert!(fresh_shell_after_probe(true, false, Some(PersistentSession::Gone)));
-        assert!(fresh_shell_after_probe(true, false, Some(PersistentSession::NoMultiplexer)));
-        assert!(!fresh_shell_after_probe(true, false, Some(PersistentSession::Present)));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Gone)
+        ));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::NoMultiplexer)
+        ));
+        assert!(!fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Present)
+        ));
         assert!(!fresh_shell_after_probe(true, false, None));
-        assert!(!fresh_shell_after_probe(true, true, Some(PersistentSession::Present)));
+        assert!(!fresh_shell_after_probe(
+            true,
+            true,
+            Some(PersistentSession::Present)
+        ));
         assert!(!fresh_shell_after_probe(true, true, None));
     }
     use crate::error::{AppError, ErrorCode};
@@ -3214,6 +3254,59 @@ mod tests {
                 "case {i}"
             );
         }
+    }
+
+    /// What `ssh-keygen -t ed25519-sk` writes: a handle to the hardware key, no private key.
+    fn security_key_file() -> String {
+        use russh::keys::ssh_key::{private, public, LineEnding};
+        let public = public::SkEd25519::new(public::Ed25519PublicKey([7; 32]), "ssh:");
+        let keypair = private::SkEd25519::new(public, 1, [9; 64]).unwrap();
+        russh::keys::PrivateKey::new(keypair.into(), "")
+            .unwrap()
+            .to_openssh(LineEnding::LF)
+            .unwrap()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn a_security_key_file_is_named_as_the_reason_but_leaves_the_password_usable() {
+        const KEY: &[MethodKind] = &[PublicKey];
+        const BOTH: &[MethodKind] = &[PublicKey, Password];
+        const PWD: &[MethodKind] = &[Password];
+        // As pasted into a form: blank lines after the end are kept.
+        let key = security_key_file() + "\n\n";
+        let unsupported = || {
+            Err((
+                Some(ErrorCode::SshSecurityKeyUnsupported),
+                SECURITY_KEY_UNSUPPORTED.to_string(),
+            ))
+        };
+        let cases = [
+            (KEY, true, None, unsupported()),
+            (KEY, false, None, unsupported()),
+            (KEY, true, Some(SECRET), unsupported()),
+            (BOTH, true, None, unsupported()),
+            (BOTH, true, Some(SECRET), Ok(())),
+            (
+                PWD,
+                true,
+                None,
+                Err((
+                    Some(ErrorCode::SshNoUsableAuthMethod),
+                    "No usable authentication method — the server only accepts: password.".into(),
+                )),
+            ),
+        ];
+        let mut got = Vec::new();
+        for (methods, accept_key, password, _) in &cases {
+            let server = AuthServer {
+                methods,
+                kbd_prompt: "",
+                accept_key: *accept_key,
+            };
+            got.push(wire(auth(server, *password, Some(&key)).await));
+        }
+        assert_eq!(got, cases.map(|(.., want)| want));
     }
 
     #[test]

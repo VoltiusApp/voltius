@@ -62,6 +62,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
+import { recordableRecentTargets } from "@/services/snippetRecentTargets";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
 import { foldersOutsideSubtree, itemsInFolderSubtree, folderItemCounter } from "@/utils/folderTree";
 import { exceptItems, folderAwareKeys, selectFollowing } from "@/utils/cardInteraction";
@@ -599,12 +600,7 @@ export function SnippetsPage() {
       .filter((v) => !v.dynamic)
       .every((v) => !needsUserInput(v));
     if (ran && noUserInputNeeded) {
-      const targets: RecentTarget[] = targetSessions.map((s) => ({
-        connectionId: s.connectionId,
-        connectionName: s.connectionName,
-        sessionType: s.type as "ssh" | "local" | "serial",
-        localShell: s.localShell,
-      }));
+      const targets: RecentTarget[] = recordableRecentTargets(targetSessions);
       recordExecution(snippet, execute, targets);
     }
   }
@@ -642,7 +638,7 @@ export function SnippetsPage() {
 
     for (const target of entry.targets) {
       if (target.sessionType === "local") {
-        const match = sessions.find((s) => s.type === "local" && s.status === "connected");
+        const match = sessions.find((s) => s.type === "local" && !s.localCommand && s.status === "connected");
         if (match) resolvedSessionIds.push(match.id);
         else localShellPath = target.localShell ?? "";
       } else if (target.connectionId) {

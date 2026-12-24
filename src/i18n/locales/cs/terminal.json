@@ -408,10 +408,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SÉRIOVÝ",
+        "telnet": "TELNET",
         "local": "LOKÁLNÍ"
       },
       "localSystemFallback": "Lokální systém",
       "serialFallback": "sériový",
+      "telnetUnencrypted": "Nešifrováno",
+      "telnetPlaintext": "Telnet posílá vše jako prostý text, včetně hesel. Připojte se přes jump host, aby tento provoz nešel zbytkem sítě.",
       "pingUp": "Dostupný · {{ms}} ms",
       "pingDown": "Nedostupný",
       "pingUnknown": "Neznámý",

@@ -138,7 +138,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
     snapshot.sessions.map(async (s) => {
       if (closed.has(s.id)) return; // killed on another device
       if (s.type === "web") return;
-      if (s.type === "desktop") {
+      if (s.type === "desktop" || s.type === "telnet") {
         await inBackground(s.id, () => reconnect(s.id));
       } else if (s.type === "ssh" || s.type === "serial") {
         await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));

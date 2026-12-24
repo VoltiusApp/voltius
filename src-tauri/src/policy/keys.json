@@ -302,6 +302,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.side-tabs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.database-compact-rows",
     "type": "bool",
     "enforced": true,
@@ -369,6 +375,12 @@
   },
   {
     "id": "sync.settings.appSettings.toggles.reachability",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.toggles.telnet",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -492,7 +504,8 @@
       ],
       "maxRules": 20,
       "maxWords": 50,
-      "maxLength": 64
+      "maxLength": 64,
+      "maxPatternLength": 256
     },
     "lock": "add",
     "implies": "appSettings.toggles.keyword-highlight",
@@ -687,6 +700,12 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.toggles.side-tabs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.toggles.database-compact-rows",
     "type": "bool",
     "enforced": true,
@@ -754,6 +773,12 @@
   },
   {
     "id": "appSettings.toggles.reachability",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.telnet",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true

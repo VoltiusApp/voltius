@@ -4,6 +4,7 @@ import TerminalSection from "./TerminalSection";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { DEFAULT_KEYWORD_RULES, MAX_KEYWORD_RULES } from "@/utils/keywordMatcher";
+import { useSlowPatterns } from "@/services/patterns/patternRunner";
 import { usePolicyStore } from "@/stores/policyStore";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -59,6 +60,38 @@ describe("keyword highlighting settings", () => {
     expect(rules().map((r) => r.enabled)).toEqual([true, true, false]);
   });
 
+  it("takes patterns with their case and commas once a rule uses regex", () => {
+    render(<TerminalSection />);
+    fireEvent.click(screen.getByText(`${K}.addRule`));
+    fireEvent.click(within(rows()[3]).getByLabelText(`${K}.regex`));
+    expect(rules()[3].regex).toBe(true);
+    const input = within(rows()[3]).getByRole("textbox");
+    fireEvent.change(input, { target: { value: "\\D{2," } });
+    expect(rules()[3].words).toEqual([]);
+    fireEvent.change(input, { target: { value: "\\D{2,4}" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(rules()[3].words).toEqual(["\\D{2,4}"]);
+  });
+
+  it("gives patterns back unharmed when regex is switched off and, after a visit elsewhere, on again", () => {
+    const words = ["\\S+", "\\s+", "\\D".repeat(60)];
+    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words, enabled: true, regex: true }]);
+    render(<TerminalSection />);
+    fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
+    expect(rules()[0].words).toEqual(["\\s+", "\\d".repeat(32)]);
+    cleanup();
+    render(<TerminalSection />);
+    fireEvent.click(within(rows()[0]).getByLabelText(`${K}.regex`));
+    expect(rules()[0]).toEqual({ id: "r", color: "red", words, enabled: true, regex: true });
+  });
+
+  it("says which pattern is broken and which proved too slow", () => {
+    useTerminalSettingsStore.getState().setKeywordRules([{ id: "r", color: "red", words: ["(", "(a+)+$", "ok"], enabled: true, regex: true }]);
+    useSlowPatterns.setState({ slow: new Set(["(a+)+$"]) });
+    render(<TerminalSection />);
+    expect(screen.getAllByRole("alert").map((line) => line.textContent)).toEqual([`(: ${K}.invalidPattern`, `(a+)+$: ${K}.slowPattern`]);
+  });
+
   it("changes a rule's colour", async () => {
     render(<TerminalSection />);
     fireEvent.click(within(rows()[0]).getByLabelText(new RegExp(`^${K}.color`)));
@@ -85,6 +118,16 @@ describe("keyword highlighting settings", () => {
     );
     render(<TerminalSection />);
     expect((screen.getByText(`${K}.addRule`).closest("button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("offers no switch to a kind of rule that is full", () => {
+    useTerminalSettingsStore.getState().setKeywordRules([
+      ...Array.from({ length: MAX_KEYWORD_RULES }, (_, i) => ({ id: `r${i}`, color: "red" as const, words: [], enabled: true })),
+      { id: "regex", color: "blue", words: ["x"], enabled: true, regex: true },
+    ]);
+    render(<TerminalSection />);
+    const switches = screen.getAllByLabelText(`${K}.regex`) as HTMLButtonElement[];
+    expect(switches.map((button) => button.disabled)).toEqual([...Array(MAX_KEYWORD_RULES).fill(false), true]);
   });
 
   it("resets the switch and the rules together", () => {

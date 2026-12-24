@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "Anahtar kelime vurgulama",
-        "desc": "Komut çıktısındaki “error” veya “warning” gibi kelimeleri renklendirir. Kabuk entegrasyonu olan oturumlarda çalışır.",
+        "desc": "Komut çıktısındaki “error” veya “warning” gibi kelimeleri renklendirir.",
         "addRule": "Kural ekle",
         "deleteRule": "Kuralı sil",
         "ruleEnabled": "Kuralı etkinleştir",
         "color": "Renk",
         "wordsPlaceholder": "Kelime ekle…",
-        "removeWord": "{{word}} kelimesini kaldır"
+        "removeWord": "{{word}} kelimesini kaldır",
+        "regex": "Düzenli ifadeler kullan",
+        "patternsPlaceholder": "Düzenli ifade ekle, örn. \\d+",
+        "invalidPattern": "Geçerli bir düzenli ifade değil, kullanılmıyor",
+        "slowPattern": "Eşleştirme çok uzun sürdü, Voltius yeniden başlatılana kadar kullanılmıyor"
       },
       "extraKeys": {
         "title": "Ek tuşlar",
@@ -102,6 +106,10 @@
       "groupTabsByHost": {
         "title": "Sekmeleri ana makineye göre grupla",
         "desc": "Aynı ana makinedeki oturumlar tek bir sekmeyi paylaşır. Aralarında geçiş yapmak için üzerine gelin."
+      },
+      "sideTabs": {
+        "title": "Yan sekme çubuğu",
+        "desc": "Sekmeleri terminal, kasa ve SFTP görünümlerinde soldaki dikey çubukta göster."
       },
       "databaseCompactRows": {
         "title": "Kompakt tablo satırları",
@@ -1211,6 +1219,10 @@
         "title": "Kabuk entegrasyonu",
         "desc": "Çalışma dizinini izleyen dosya panelleri için uzak/yerel kabuğa, çalışma dizinini (OSC 7) bildiren kancalar ekler. Bir sunucunun karşılama mesajı veya istemi bozuk görünüyorsa orada devre dışı bırakın. Bağlantı ayarlarındaki Gelişmiş bölümünden her sunucu için ayrı ayarlanabilir."
       },
+      "telnet": {
+        "title": "Telnet sunucuları",
+        "desc": "SSH'si olmayan switch, OLT ve diğer cihazlar için Telnet sunucuları ekleyip açın. Telnet şifrelenmez: kullanıcı adları, parolalar ve ekrandaki her şey ağda açık metin olarak taşınır."
+      },
       "teamPresenceTitle": "Ekip çevrimiçi durumu",
       "teamPresence": {
         "title": "Kullandığınız ekip kasası sunucularını paylaş",
@@ -1311,6 +1323,9 @@
       "groupTabsByHost": {
         "label": "Sekmeleri Ana Makineye Göre Grupla"
       },
+      "sideTabs": {
+        "label": "Yan sekme çubuğu"
+      },
       "databaseCompactRows": {
         "label": "Kompakt tablo satırları"
       },
@@ -1343,6 +1358,9 @@
       },
       "reachability": {
         "label": "Erişilebilirlik Denetimi"
+      },
+      "telnet": {
+        "label": "Telnet sunucuları"
       },
       "teamPresence": {
         "label": "Ekip Çevrimiçi Durumu"
@@ -1392,6 +1410,9 @@
       "bindingIdleTitle": "Yeniden atamak için tıklayın",
       "pressKey": "Tuşa basın…",
       "unbound": "Atanmadı",
+      "unsupportedModifier": "Bu tuş kombinasyonu desteklenmiyor — uygulama değiştiricisini kullanın (macOS'ta Cmd, diğerlerinde Ctrl)",
+      "modifierRequired": "Eklenti kısayolları Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
+      "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",
       "group": {
@@ -1399,7 +1420,8 @@
         "tabs": "Sekmeler",
         "navigation": "Gezinme",
         "editing": "Düzenleme",
-        "other": "Diğer"
+        "other": "Diğer",
+        "plugins": "Eklentiler"
       },
       "items": {
         "omni": {
@@ -1681,6 +1703,14 @@
             "description": "Kayıtlı SSH/FTP sunucularınızda ve bu bilgisayarda dosya oluşturur, yeniden adlandırır, üzerine yazar ve siler; bunlar arasında dosya kopyalar. Bu, verileri kalıcı olarak yok edebilir."
           },
           "hostExec": { "label": "Sunucularınızda herhangi bir komut çalıştırma", "description": "Açık olan herhangi bir sunucuda ve bu bilgisayarda sizin adınıza herhangi bir komut çalıştırır ve çıktısını okur. Bu tam kabuk erişimidir: gizli bilgileri okuyabilir, yapılandırmayı değiştirebilir ve verileri kalıcı olarak silebilir." },
+          "localExec": {
+            "label": "Yerel programları terminal sekmelerinde çalıştır",
+            "description": "Bu bilgisayarda herhangi bir çalıştırılabilir dosyayı çalıştıran terminal sekmeleri açar. Eklenti, seçtiği bağımsız değişkenlerle sftp istemcisi gibi yerel programları başlatabilir."
+          },
+          "localKey": {
+            "label": "Yerel programlarda ana bilgisayar özel anahtarlarını kullan",
+            "description": "Kayıtlı bir bağlantının özel anahtarını geçici bir dosyaya yazar ve yolunu eklentinin başlattığı yerel programa iletir. Program anahtarı okuyabilir ve herhangi bir yere gönderebilir."
+          },
           "audit": {
             "label": "Denetim olayları kaydet",
             "description": "Denetim günlüğünüze, yaptığı işlemleri açıklayan kayıtlar ekler. Ekip kasasındaki bir sunucu için bu kayıtlar o ekibin sunucusuna da gönderilir."

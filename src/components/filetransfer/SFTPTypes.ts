@@ -1,7 +1,7 @@
 import type { HostChoice } from "@/components/shared/HostPickerPanel";
 import type { McpOwner } from "@/stores/mcpOwnershipStore";
 import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
-import { formatDate, formatDateTime, formatTime, HOUR_MINUTE, MONTH_DAY, SHORT_DATE } from "@/utils/localeFormat";
+import { formatDate, formatDateTime, formatNumber, formatTime, HOUR_MINUTE, MONTH_DAY, SHORT_DATE } from "@/utils/localeFormat";
 import type { LanRoute } from "@/services/lanSyncDevices";
 import type { TransferProgress } from "@/services/sftp";
 import type { Accel } from "./tarSupport";
@@ -95,6 +95,8 @@ export function formatSize(b: number) {
   if (b < 1073741824) return `${(b / 1048576).toFixed(1)} MB`;
   return `${(b / 1073741824).toFixed(2)} GB`;
 }
+
+export const formatExactSize = (b: number) => `${formatNumber(b)} B`;
 
 /** Running-transfer meta line: "{transferred} / {total} · {speed}/s · {eta}".
  *  Speed/ETA segments are omitted when unknown. Shared by the desktop queue and

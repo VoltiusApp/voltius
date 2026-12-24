@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { useShortcutStore } from "@/stores/shortcutStore";
+import { UNBOUND_ALIAS, useShortcutStore } from "@/stores/shortcutStore";
 import { pushSettingsChange, settingsStamp } from "@/stores/remoteApplyGuard";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 
@@ -9,6 +9,8 @@ interface ShortcutOverride {
   ctrl: boolean;
   shift: boolean;
   alt: boolean;
+  /** A plugin shortcut put back to its default. */
+  reset?: true;
 }
 
 export const shortcutsHandler: UserDataHandler = {
@@ -16,14 +18,20 @@ export const shortcutsHandler: UserDataHandler = {
   icon: "lucide:keyboard",
 
   export(): ShortcutOverride[] {
-    return useShortcutStore.getState().shortcuts.map(({ id, key, ctrl, shift, alt }) => ({ id, key, ctrl, shift, alt: alt ?? false }));
+    const { shortcuts, pluginBindings } = useShortcutStore.getState();
+    return [
+      ...shortcuts.map(({ id, key, ctrl, shift, alt }) => ({ id, key, ctrl, shift, alt: alt ?? false })),
+      ...Object.entries(pluginBindings).map(([id, alias]): ShortcutOverride =>
+        alias ? { id, ...alias } : { id, ...UNBOUND_ALIAS, reset: true }),
+    ];
   },
 
   async import(data: unknown): Promise<void> {
     const overrides = data as ShortcutOverride[];
     const store = useShortcutStore.getState();
     for (const o of (overrides ?? [])) {
-      store.setKey(o.id, o.key, o.ctrl, o.shift, o.alt ?? false);
+      if (o.reset) store.reset(o.id);
+      else store.setKey(o.id, o.key, o.ctrl, o.shift, o.alt ?? false);
     }
   },
 
@@ -39,11 +47,12 @@ export const shortcutsHandler: UserDataHandler = {
   },
 
   describe(): string {
-    const overrides = useShortcutStore.getState().shortcuts.filter(
+    const { shortcuts, pluginBindings } = useShortcutStore.getState();
+    const overrides = shortcuts.filter(
       (sc) => sc.key !== sc.defaultKey,
-    );
-    return overrides.length > 0
-      ? i18n.t("importExport.userData.describe.shortcutsOverrides", { count: overrides.length })
+    ).length + Object.values(pluginBindings).filter(Boolean).length;
+    return overrides > 0
+      ? i18n.t("importExport.userData.describe.shortcutsOverrides", { count: overrides })
       : i18n.t("importExport.userData.describe.shortcutsDefaults");
   },
 };

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
@@ -19,10 +19,26 @@ describe("a host type from a newer version", () => {
   });
 
   it("leaves every known type and a missing one supported", () => {
-    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", undefined] as const) {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", undefined] as const) {
       expect(isSupportedConnectionType({ connection_type })).toBe(true);
     }
     expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
+  });
+});
+
+describe("telnet hosts", () => {
+  const telnet = { connection_type: "telnet" } as const;
+
+  it("open a terminal but carry no shell: no file browser, and grouped with serial", () => {
+    expect(opensTerminal(telnet)).toBe(true);
+    expect(hasFileBrowser(telnet)).toBe(false);
+    expect(isRawTerminalProtocol(telnet)).toBe(true);
+    expect(isRawTerminalProtocol({ connection_type: "serial" })).toBe(true);
+    expect(isRawTerminalProtocol({ connection_type: "ssh" })).toBe(false);
+  });
+
+  it("are labelled TELNET", () => {
+    expect(protocolLabel(telnet)).toBe("TELNET");
   });
 });
 

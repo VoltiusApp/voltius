@@ -1,4 +1,4 @@
-import { DESKTOP_DEFAULT_PORT, type DesktopProtocol } from "@/utils/connectionType";
+import { DESKTOP_DEFAULT_PORT, type DesktopProtocol, TELNET_DEFAULT_PORT } from "@/utils/connectionType";
 import type { ConnectionExport, FolderExport } from "../formats";
 
 export interface SerialSettings {
@@ -25,6 +25,27 @@ export function serialConnection(name: string | undefined, notes: string | undef
       serial_flow_control: s.rtsCts ? "rts-cts" : s.xonXoff ? "xon-xoff" : "none",
     }),
     ...(notes && { notes }),
+  };
+}
+
+interface TelnetSource {
+  name?: string;
+  host: string;
+  port?: number;
+  username?: string;
+  notes?: string;
+}
+
+export function telnetConnection(s: TelnetSource): ConnectionExport {
+  return {
+    name: s.name,
+    host: s.host,
+    port: s.port || TELNET_DEFAULT_PORT,
+    username: s.username ?? "",
+    auth_type: "password",
+    tags: [],
+    connection_type: "telnet",
+    ...(s.notes && { notes: s.notes }),
   };
 }
 

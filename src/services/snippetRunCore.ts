@@ -57,8 +57,17 @@ export function snippetTextFor(
   };
 }
 
+// Any program's output, or a directory's name, sets the reported directory, and a snippet puts it in a
+// command unquoted: one that a shell would act on counts as unknown.
+const SHELL_SYNTAX = /[\p{Cc}"'`$\\;&|<>(){}[\]*?!#^%]/u;
+
+function reportedCwd(sessionId: string | undefined): string | undefined {
+  const cwd = sessionId ? useTerminalCwdStore.getState().cwds[sessionId] : undefined;
+  return cwd === undefined || SHELL_SYNTAX.test(cwd) ? undefined : cwd;
+}
+
 export function targetContext(session: TargetSession | undefined, connections: Connection[]): TargetContext {
-  const terminalCwd = session?.id ? useTerminalCwdStore.getState().cwds[session.id] : undefined;
+  const terminalCwd = reportedCwd(session?.id);
   if (!session || session.type === "local") {
     return { connectionHost: "localhost", connectionUsername: "local", connectionName: "Local Shell", terminalCwd };
   }

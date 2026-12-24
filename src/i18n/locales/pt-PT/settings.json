@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "Destaque de palavras-chave",
-        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos. Funciona em sessões com integração de shell.",
+        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos.",
         "addRule": "Adicionar regra",
         "deleteRule": "Eliminar regra",
         "ruleEnabled": "Ativar regra",
         "color": "Cor",
         "wordsPlaceholder": "Adicionar uma palavra…",
-        "removeWord": "Remover {{word}}"
+        "removeWord": "Remover {{word}}",
+        "regex": "Usar expressões regulares",
+        "patternsPlaceholder": "Adicionar uma expressão regular, p. ex. \\d+",
+        "invalidPattern": "Expressão regular inválida, não é usada",
+        "slowPattern": "A pesquisa demorou demasiado, não é usada até o Voltius ser reiniciado"
       },
       "extraKeys": {
         "title": "Teclas extra",
@@ -103,6 +107,10 @@
       "groupTabsByHost": {
         "title": "Agrupar abas por host",
         "desc": "Sessões no mesmo host compartilham uma aba. Passe o mouse para alternar entre elas."
+      },
+      "sideTabs": {
+        "title": "Barra lateral de separadores",
+        "desc": "Mostra os separadores numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
       },
       "databaseCompactRows": {
         "title": "Linhas de tabela compactas",
@@ -1204,6 +1212,14 @@
             "description": "Criar, renomear, substituir e eliminar ficheiros nos seus hosts SSH/FTP guardados e neste computador, e copiar ficheiros entre eles. Isso pode destruir dados permanentemente."
           },
           "hostExec": { "label": "Executar qualquer comando nos seus anfitriões", "description": "Executar qualquer comando, em seu nome, em qualquer anfitrião aberto e neste computador, e ler o resultado. É acesso total à shell: pode ler segredos, alterar configurações e destruir dados permanentemente." },
+          "localExec": {
+            "label": "Executar programas locais em separadores de terminal",
+            "description": "Abrir separadores de terminal que executam qualquer executável neste computador. Permite ao plugin iniciar programas locais como um cliente sftp com os argumentos que escolher."
+          },
+          "localKey": {
+            "label": "Usar chaves privadas de anfitriões em programas locais",
+            "description": "Gravar a chave privada de uma ligação guardada num ficheiro temporário e passar o respetivo caminho a um programa local iniciado pelo plugin. O programa pode ler a chave e enviá-la para qualquer lugar."
+          },
           "audit": {
             "label": "Registrar eventos de auditoria",
             "description": "Adicionar entradas ao seu registro de auditoria descrevendo o que ele fez. Para um host em um cofre de equipe, essas entradas também são enviadas ao servidor dessa equipe."
@@ -1613,6 +1629,10 @@
         "title": "Integração com o shell",
         "desc": "Conecta o shell remoto/local para informar seu diretório de trabalho (OSC 7) para painéis de ficheiros cientes do diretório atual. Se a mensagem de boas-vindas ou o prompt de um host parecerem errados, desative-a nele. Pode ser substituído por host, em Avançado nas configurações da conexão."
       },
+      "telnet": {
+        "title": "Hosts Telnet",
+        "desc": "Adicione e abra hosts Telnet, para switches, OLTs e outros equipamentos sem SSH. O Telnet não é encriptado: nomes de utilizador, palavras-passe e tudo o que aparece no ecrã atravessam a rede em texto claro."
+      },
       "teamPresenceTitle": "Presença da equipe",
       "teamPresence": {
         "title": "Compartilhar quais hosts do cofre de equipe você está usando",
@@ -1714,6 +1734,9 @@
       "groupTabsByHost": {
         "label": "Agrupar abas por host"
       },
+      "sideTabs": {
+        "label": "Barra lateral de separadores"
+      },
       "databaseCompactRows": {
         "label": "Linhas de tabela compactas"
       },
@@ -1746,6 +1769,9 @@
       },
       "reachability": {
         "label": "Verificação de acessibilidade"
+      },
+      "telnet": {
+        "label": "Hosts Telnet"
       },
       "teamPresence": {
         "label": "Presença da equipe"
@@ -1796,6 +1822,9 @@
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
+      "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
+      "modifierRequired": "Os atalhos de plugins precisam de Ctrl, Cmd, Alt ou de uma tecla de função",
+      "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
       "group": {
@@ -1803,7 +1832,8 @@
         "tabs": "Abas",
         "navigation": "Navegação",
         "editing": "Edição",
-        "other": "Outros"
+        "other": "Outros",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {

@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { writeAndTouch, writeAndTouchUnlessLocked } from "./appSettingsTimestampStore";
+import { touchAppSetting, writeAndTouch, writeAndTouchUnlessLocked } from "./appSettingsTimestampStore";
 import { clampScrollbackLines, DEFAULT_SCROLLBACK_LINES } from "./terminalSettingsUtils";
 import { storeSetting } from "@/services/policy/effectiveCore";
-import { DEFAULT_KEYWORD_RULES, sanitizeKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
+import { DEFAULT_KEYWORD_RULES, sameKeywordRules, sanitizeKeywordRules, splitKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
 import { DEFAULT_EXTRA_KEYS, sanitizeExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 
 export const CURSOR_STYLES = ["bar", "block", "underline"] as const;
@@ -27,6 +27,12 @@ interface TerminalSettingsStore {
 const terminalKey = (key: keyof TerminalSettingsStore) => `appSettings.terminal.${key}`;
 const unlessLocked = (key: keyof TerminalSettingsStore, write: () => void) => writeAndTouchUnlessLocked(terminalKey(key), write);
 
+/** Where the two kinds of keyword rules sync, of those that differ. */
+function changedRuleLeaves(before: KeywordRule[], after: KeywordRule[]): string[] {
+  const [a, b] = [splitKeywordRules(before), splitKeywordRules(after)];
+  return (["keywordRules", "keywordPatterns"] as const).filter((kind) => !sameKeywordRules(a[kind], b[kind])).map((kind) => `terminal.${kind}`);
+}
+
 const OLD_DEFAULT_SCROLLBACK_LINES = 50_000;
 
 // v0: a saved 50,000 is indistinguishable from the old default, so it follows the new one.
@@ -38,7 +44,7 @@ export function migrateTerminalSettings(persisted: unknown, version: number): Pa
 
 export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       preferredShell: null,
       scrollbackLines: DEFAULT_SCROLLBACK_LINES,
       cursorStyle: DEFAULT_CURSOR_STYLE,
@@ -47,7 +53,12 @@ export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
       setPreferredShell: (shell) => unlessLocked("preferredShell", () => set({ preferredShell: shell })),
       setScrollbackLines: (lines) => unlessLocked("scrollbackLines", () => set({ scrollbackLines: clampScrollbackLines(lines) })),
       setCursorStyle: (style) => unlessLocked("cursorStyle", () => set({ cursorStyle: style })),
-      setKeywordRules: (rules) => writeAndTouch(terminalKey("keywordRules"), () => set({ keywordRules: sanitizeKeywordRules(rules) })),
+      setKeywordRules: (rules) => {
+        const before = get().keywordRules;
+        const keywordRules = sanitizeKeywordRules(rules);
+        set({ keywordRules });
+        touchAppSetting(terminalKey("keywordRules"), changedRuleLeaves(before, keywordRules));
+      },
       setExtraKeys: (keys) => writeAndTouch(terminalKey("extraKeys"), () => set({ extraKeys: sanitizeExtraKeys(keys) })),
     }),
     {

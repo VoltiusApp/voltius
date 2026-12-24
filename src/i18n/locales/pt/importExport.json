@@ -124,7 +124,8 @@
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda"
+        "proxyCommand": "ProxyCommand não suportado ainda",
+        "unreadable": "Não foi possível ler: o Termius não salvou um ID para esses registros"
       }
     },
     "fileInput": {
@@ -216,12 +217,12 @@
       },
       "putty": {
         "sub": ".reg ou sessão",
-        "hint": "Lê sessões salvas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar arquivos de sessão. Sessões SSH e serial, proxies e túneis são importados; arquivos de chave não são.",
+        "hint": "Lê sessões salvas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar arquivos de sessão. Sessões SSH, serial e Telnet, proxies e túneis são importados; arquivos de chave não são.",
         "placeholder": "Solte uma exportação .reg do PuTTY aqui, ou cole arquivos de sessão…"
       },
       "securecrt": {
         "sub": "Sessão .ini · exportação XML",
-        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH e serial são importadas com suas senhas salvas; Telnet, RLogin, Raw e outros protocolos são ignorados.",
+        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH, serial e Telnet são importadas, as SSH e Telnet com suas senhas salvas; RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um arquivo .ini de sessão do SecureCRT ou um arquivo .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
       },
       "remmina": {

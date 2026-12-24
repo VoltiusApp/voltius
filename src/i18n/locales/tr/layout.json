@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Sekme çubuğunu daralt",
+      "expand": "Sekme çubuğunu genişlet",
+      "resize": "Sekme çubuğu genişliğini değiştir"
+    },
     "terminalWindows": {
       "move": "Sekmeyi başka pencereye taşı",
       "newWindow": "Yeni pencere",

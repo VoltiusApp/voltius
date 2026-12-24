@@ -115,6 +115,10 @@ const POSTGRES: Case = Case {
     teardown: DROP_SEQUENCE,
 };
 
+// No server is version 9.99.99, so the quote is a comment to it and a string to a lexer that runs the body.
+const SKIPPED_COMMENT: &str = "SELECT 1 /*!99999 ' */ ; COMMIT; \
+    SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t; -- '";
+
 const MYSQL: Case = Case {
     engine: Engine::Mysql,
     env: "VOLTIUS_DB_TEST_MYSQL",
@@ -125,7 +129,10 @@ const MYSQL: Case = Case {
     begin: "START TRANSACTION",
     single: "FLOAT",
     generated: "INT AS (id * 2)",
-    bypasses: &["SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */"],
+    bypasses: &[
+        "SELECT 1 /*! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
+        SKIPPED_COMMENT,
+    ],
     setup: &[],
     lasting: &[NAMED_LOCK, QUOTED_LOCK, USER_VARIABLE],
     teardown: &[],
@@ -136,6 +143,7 @@ const MARIADB: Case = Case {
     env: "VOLTIUS_DB_TEST_MARIADB",
     bypasses: &[
         "SELECT 1 /*M! ; SET SESSION TRANSACTION READ WRITE; DELETE FROM voltius_live_t */",
+        SKIPPED_COMMENT,
     ],
     setup: SEQUENCE,
     lasting: &[NEXT_VALUE, NAMED_LOCK, QUOTED_LOCK, USER_VARIABLE],

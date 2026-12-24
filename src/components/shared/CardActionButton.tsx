@@ -16,7 +16,7 @@ interface Props {
   reason?: string | null;
 }
 
-const REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
+export const REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
 const NEUTRAL_HOVER = "enabled:hover:text-(--t-text-primary) enabled:hover:bg-white/10 enabled:focus-visible:text-(--t-text-primary) enabled:focus-visible:bg-white/10";
 const DANGER_HOVER = "enabled:hover:text-(--t-status-error) enabled:hover:bg-(--t-status-error)/18 enabled:focus-visible:text-(--t-status-error) enabled:focus-visible:bg-(--t-status-error)/18";

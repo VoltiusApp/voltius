@@ -153,7 +153,13 @@ export interface ProxyOverride {
   command?: string;
 }
 
-export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp";
+export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet";
+
+/** A Telnet host's local echo override; unset follows the server. */
+export type TelnetLocalEcho = "on" | "off";
+
+/** The session types whose terminal talks to a transport of its own. */
+export type TerminalTransport = "ssh" | "local" | "serial" | "telnet";
 
 export type DatabaseEngine = "postgres" | "mysql" | "mariadb" | "mssql" | "sqlite";
 export type DatabaseTlsMode = "verify" | "no_verify" | "disable";
@@ -263,6 +269,8 @@ export interface Connection {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
   updated_at: string;
   deleted_at?: string;
   sort_key?: string;
@@ -321,6 +329,8 @@ export interface ConnectionFormData {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
 }
 
 export interface KnownHost {
@@ -387,7 +397,7 @@ export interface TerminalSession {
    * session came from restore/join). Reconnects then attach-only — they must
    * never recreate a dead session; only a fresh initial connect creates. */
   everConnected?: boolean;
-  type: "ssh" | "local" | "multiplayer" | "serial" | "web" | "database" | "desktop" | "editor";
+  type: "ssh" | "local" | "multiplayer" | "serial" | "telnet" | "web" | "database" | "desktop" | "editor";
   /** Editor only: the terminal whose files it edits; it closes with that terminal. */
   editorFor?: string;
   errorMessage?: string;
@@ -405,6 +415,9 @@ export interface TerminalSession {
   reconnectWait?: "offline" | "slow";
   encoding?: string;
   localShell?: string;
+  /** Local only: a non-shell command tab (e.g. the local sftp client). Never snapshot-restored. */
+  localCommand?: string;
+  localArgs?: string[];
   serialConfig?: SerialConnectParams;
   /** Serial only: DTR/RTS as last set on the currently open port. */
   serialLines?: SerialLines;

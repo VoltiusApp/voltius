@@ -1,0 +1,35 @@
+# Reruns jobs that GitHub cancelled because no hosted runner picked them up, which happens to
+# macOS jobs when GitHub is short of capacity. A run with any other failure stays as it is.
+#
+# workflow_run uses the version of this file and of the script on the default branch, so a change
+# here takes effect with the next merge to main. It also runs for pull requests from forks with a
+# token that can write: never check out or execute the head of the triggering run.
+name: rerun-unstarted-jobs
+
+on:
+  workflow_run:
+    # Checks only. Nothing that publishes or releases is rerun without a person.
+    workflows: [ci, verify-macos-policy, verify-packaging]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - run: node scripts/rerun-unstarted-jobs.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}

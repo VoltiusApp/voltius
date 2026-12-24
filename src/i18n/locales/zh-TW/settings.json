@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "關鍵字醒目提示",
-        "desc": "在指令輸出中為「error」或「warning」等字詞標示色彩。適用於啟用 Shell 整合的工作階段。",
+        "desc": "在指令輸出中為「error」或「warning」等字詞標示色彩。",
         "addRule": "新增規則",
         "deleteRule": "刪除規則",
         "ruleEnabled": "啟用規則",
         "color": "色彩",
         "wordsPlaceholder": "新增字詞……",
-        "removeWord": "移除 {{word}}"
+        "removeWord": "移除 {{word}}",
+        "regex": "使用正規表示式",
+        "patternsPlaceholder": "新增正規表示式，例如 \\d+",
+        "invalidPattern": "不是有效的正規表示式，不會使用",
+        "slowPattern": "比對耗時過長，在重新啟動 Voltius 之前不會使用"
       },
       "extraKeys": {
         "title": "額外按鍵",
@@ -101,6 +105,10 @@
       "groupTabsByHost": {
         "title": "依主機分組分頁",
         "desc": "同一部主機的工作階段共用一個分頁。將游標移至上方即可切換。"
+      },
+      "sideTabs": {
+        "title": "側邊分頁列",
+        "desc": "在終端機、保險庫與 SFTP 畫面的左側以直向列顯示分頁。"
       },
       "databaseCompactRows": {
         "title": "精簡資料表列高",
@@ -1196,6 +1204,14 @@
             "label": "在主機上執行任意指令",
             "description": "以您的身分在任何已開啟主機及本機電腦上執行任意指令並讀取輸出。此為完整 Shell 權限，可讀取機密、變更設定並永久毀損資料。"
           },
+          "localExec": {
+            "label": "在終端機分頁中執行本機程式",
+            "description": "開啟終端機分頁並在此電腦上執行任意執行檔。這允許外掛以自選參數啟動本機程式（例如 sftp 用戶端）。"
+          },
+          "localKey": {
+            "label": "在本機程式中使用主機私鑰",
+            "description": "將已儲存連線的私鑰寫入暫存檔案，並將其路徑傳給外掛啟動的本機程式。該程式可以讀取該私鑰並將其傳送到任何地方。"
+          },
           "audit": {
             "label": "記錄稽核事件",
             "description": "在您的稽核紀錄中記錄外掛程式操作。若主機位於團隊保險庫中，這些紀錄也會傳送至該團隊伺服器。"
@@ -1605,6 +1621,10 @@
         "title": "Shell 整合",
         "desc": "掛鉤遠端／本機 Shell 以回報目前工作目錄（OSC 7），讓檔案面板能即時追蹤路徑。若某部主機的歡迎訊息或提示字元顯示異常，請在該主機設定中停用。可在個別主機連線設定的「進階」中覆寫。"
       },
+      "telnet": {
+        "title": "Telnet 主機",
+        "desc": "為沒有 SSH 的交換器、OLT 等設備新增並開啟 Telnet 主機。Telnet 不會加密：使用者名稱、密碼以及畫面上的所有內容都會以明文在網路上傳送。"
+      },
       "teamPresenceTitle": "團隊使用狀態",
       "teamPresence": {
         "title": "分享您正在使用的團隊保險庫主機",
@@ -1704,6 +1724,9 @@
       "groupTabsByHost": {
         "label": "依主機分組分頁"
       },
+      "sideTabs": {
+        "label": "側邊分頁列"
+      },
       "databaseCompactRows": {
         "label": "精簡資料表列高"
       },
@@ -1736,6 +1759,9 @@
       },
       "reachability": {
         "label": "可連線性檢查"
+      },
+      "telnet": {
+        "label": "Telnet 主機"
       },
       "teamPresence": {
         "label": "團隊使用狀態"
@@ -1784,6 +1810,9 @@
       "bindingIdleTitle": "點選以重新指派",
       "pressKey": "請按鍵……",
       "unbound": "尚未設定",
+      "unsupportedModifier": "不支援此組合鍵，請使用 Cmd（macOS）或 Ctrl 作為修飾鍵",
+      "modifierRequired": "外掛程式快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
+      "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
       "aliasTitle": "固定快速鍵——一律啟用",
       "group": {
@@ -1791,7 +1820,8 @@
         "tabs": "分頁",
         "navigation": "導覽",
         "editing": "編輯",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "外掛程式"
       },
       "items": {
         "omni": {

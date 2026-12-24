@@ -51,13 +51,17 @@
       },
       "keywordHighlight": {
         "title": "Mise en évidence de mots-clés",
-        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes. Fonctionne dans les sessions avec l'intégration du shell.",
+        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes.",
         "addRule": "Ajouter une règle",
         "deleteRule": "Supprimer la règle",
         "ruleEnabled": "Activer la règle",
         "color": "Couleur",
         "wordsPlaceholder": "Ajouter un mot…",
-        "removeWord": "Retirer {{word}}"
+        "removeWord": "Retirer {{word}}",
+        "regex": "Utiliser des expressions régulières",
+        "patternsPlaceholder": "Ajouter une expression régulière, p. ex. \\d+",
+        "invalidPattern": "Expression régulière non valide, elle n'est pas utilisée",
+        "slowPattern": "La recherche a pris trop de temps, elle n'est pas utilisée jusqu'au redémarrage de Voltius"
       },
       "extraKeys": {
         "title": "Touches supplémentaires",
@@ -103,6 +107,10 @@
       "groupTabsByHost": {
         "title": "Regrouper les onglets par hôte",
         "desc": "Les sessions d'un même hôte partagent un onglet. Survolez-le pour passer de l'une à l'autre."
+      },
+      "sideTabs": {
+        "title": "Barre d'onglets latérale",
+        "desc": "Afficher les onglets dans une barre verticale à gauche, dans les vues terminal, coffre et SFTP."
       },
       "databaseCompactRows": {
         "title": "Lignes de tableau compactes",
@@ -1141,6 +1149,14 @@
           "sftpRead": { "label": "Lire les fichiers", "description": "Parcourir et lire les fichiers de vos hôtes SSH/FTP enregistrés et de cet ordinateur." },
           "sftpWrite": { "label": "Écrire et déplacer des fichiers", "description": "Créer, renommer, écraser et supprimer des fichiers sur vos hôtes SSH/FTP enregistrés et sur cet ordinateur, et les copier entre eux. Cela peut détruire définitivement des données." },
           "hostExec": { "label": "Exécuter n'importe quelle commande sur vos hôtes", "description": "Exécuter n'importe quelle commande, en votre nom, sur tout hôte ouvert et sur cet ordinateur, et lire sa sortie. C'est un accès shell complet : il peut lire des secrets, modifier la configuration et détruire définitivement des données." },
+          "localExec": {
+            "label": "Exécuter des programmes locaux dans des onglets de terminal",
+            "description": "Ouvrir des onglets de terminal exécutant n'importe quel exécutable sur cet ordinateur. Cela permet au plugin de lancer des programmes locaux comme un client sftp avec les arguments de son choix."
+          },
+          "localKey": {
+            "label": "Utiliser les clés privées des hôtes dans des programmes locaux",
+            "description": "Écrire la clé privée d'une connexion enregistrée dans un fichier temporaire et transmettre son chemin à un programme local lancé par le plugin. Ce programme peut lire la clé et l'envoyer où il veut."
+          },
           "audit": { "label": "Enregistrer des événements d'audit", "description": "Ajouter à votre journal d'audit des entrées décrivant ses actions. Pour un hôte d'un coffre d'équipe, ces entrées sont également envoyées au serveur de cette équipe." },
           "auditRead": { "label": "Lire le journal d'activité", "description": "Lire le journal d'activité de cet appareil, y compris les hôtes contactés, les fichiers touchés et les actions des autres plugins. Lorsqu'une équipe est nommée, cela lit aussi le journal côté serveur de cette équipe — l'activité de chacun de ses membres." },
           "mcpContribute": { "label": "Exposer des outils aux agents IA externes", "description": "Permet à ce plugin d'ajouter ses propres commandes au serveur MCP de Voltius, afin que tout agent IA externe connecté puisse les exécuter — avec les autorisations de ce plugin." },
@@ -1382,6 +1398,10 @@
         "title": "Intégration du shell",
         "desc": "Accroche le shell distant/local pour signaler son répertoire de travail (OSC 7) pour les panneaux de fichiers sensibles au répertoire courant. Si la bannière d'accueil ou l'invite d'un hôte semble incorrecte, désactivez-la là-bas. Peut être remplacé par hôte, sous Avancé dans les paramètres de la connexion."
       },
+      "telnet": {
+        "title": "Hôtes Telnet",
+        "desc": "Ajouter et ouvrir des hôtes Telnet, pour les switchs, OLT et autres équipements sans SSH. Telnet n'est pas chiffré : noms d'utilisateur, mots de passe et tout ce qui s'affiche passent en clair sur le réseau."
+      },
       "teamPresenceTitle": "Présence d'équipe",
       "teamPresence": {
         "title": "Partager les hôtes du coffre-fort d'équipe que vous utilisez",
@@ -1483,6 +1503,9 @@
       "groupTabsByHost": {
         "label": "Regrouper les onglets par hôte"
       },
+      "sideTabs": {
+        "label": "Barre d'onglets latérale"
+      },
       "databaseCompactRows": {
         "label": "Lignes de tableau compactes"
       },
@@ -1515,6 +1538,9 @@
       },
       "reachability": {
         "label": "Vérification d'accessibilité"
+      },
+      "telnet": {
+        "label": "Hôtes Telnet"
       },
       "teamPresence": {
         "label": "Présence d'équipe"
@@ -1565,6 +1591,9 @@
       "bindingIdleTitle": "Cliquer pour modifier",
       "pressKey": "Appuyez sur une touche…",
       "unbound": "Non défini",
+      "unsupportedModifier": "Cette combinaison n'est pas prise en charge — utilisez la touche de modification de l'application (Cmd sur macOS, Ctrl ailleurs)",
+      "modifierRequired": "Les raccourcis d'extension nécessitent Ctrl, Cmd, Alt ou une touche de fonction",
+      "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe — toujours actif",
       "group": {
@@ -1572,7 +1601,8 @@
         "tabs": "Onglets",
         "navigation": "Navigation",
         "editing": "Édition",
-        "other": "Autre"
+        "other": "Autre",
+        "plugins": "Extensions"
       },
       "items": {
         "omni": {

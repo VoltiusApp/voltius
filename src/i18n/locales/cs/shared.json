@@ -167,7 +167,8 @@
       "saveState": {
         "dirty": "Úpravy...",
         "saving": "Ukládání...",
-        "saved": "Uloženo"
+        "saved": "Uloženo",
+        "error": "Neuloženo"
       }
     },
     "vaultPicker": {

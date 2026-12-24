@@ -33,14 +33,19 @@ on:
 permissions:
   contents: read
 
+# Others can write to the caches of dev and main.
+cache-mode: none
+
 jobs:
   bundle:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Android build environment
         uses: ./.github/actions/android-build-env
@@ -78,7 +83,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/voltius-release.keystore"
 
       - name: Upload the bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-play-aab
           path: Voltius_play.aab

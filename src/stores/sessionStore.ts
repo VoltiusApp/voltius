@@ -12,6 +12,7 @@ import { normalizeTabTitle } from "@/utils/sessionLabel";
 import { resolveHostAuthTimeout, resolveHostKeepalive, resolveHostLoginScripts, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
+import { telnetConnect, telnetDisconnect } from "@/services/telnet";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { identityCredentials, type ResolvedCredentials, keyMaterial } from "@/services/credentialLogic";
 import { connectionAuditMetadata } from "@/services/connectionAuditMetadata";
@@ -42,7 +43,7 @@ import { runHostCommand } from "@/services/hostCommandRun";
 import { hasUsableLoginScripts } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
@@ -70,6 +71,15 @@ interface SessionStore {
   connectLocal: () => Promise<void>;
   connectLocalAt: (cwd: string) => Promise<void>;
   beginLocalSession: (shell?: string, cwd?: string) => string;
+  /** Local command tab (e.g. the local sftp client): a fixed executable, not a shell. */
+  beginLocalCommand: (spec: {
+    command: string;
+    args: string[];
+    env?: Record<string, string>;
+    cwd?: string;
+    title: string;
+    keyContent?: string;
+  }) => string;
   /** The editor pane of a terminal, added when it has none. Null when the terminal is gone. */
   beginEditorPane: (forSessionId: string) => string | null;
   connectAt: (connectionId: string, cwd: string) => Promise<void>;
@@ -251,14 +261,28 @@ export function localSessionDraft(id: string, shell: string | undefined, connect
   return { id, connectionId: "local", connectionName, status: "connecting", type: "local", localShell: shell };
 }
 
-export async function spawnLocalSession(sessionId: string, shell: string | undefined, cwd?: string, shellIntegration?: boolean): Promise<void> {
-  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration);
+export async function spawnLocalSession(
+  sessionId: string,
+  shell: string | undefined,
+  cwd?: string,
+  shellIntegration?: boolean,
+  args?: string[],
+  env?: Record<string, string>,
+  keyContent?: string,
+): Promise<void> {
+  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent);
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
-  if (!sess || sess.localShell === spawned) return;
+  // Closed while the backend was still starting: tear the now-running session down.
+  if (!sess) {
+    await localDisconnect(sessionId).catch(() => {});
+    return;
+  }
+  // A command tab is a fixed executable, not a shell; never record it as localShell.
+  if (args !== undefined || sess.localShell === spawned) return;
   const derivedName = sess.connectionName === formatLocalShellTitle(sess.localShell ?? null);
   patchSession(useSessionStore.setState as SessionSetter, sessionId, {
     localShell: spawned,
-    ...(derivedName && { connectionName: formatLocalShellTitle(spawned ?? null) }),
+    ...(derivedName && !sess.localCommand && { connectionName: formatLocalShellTitle(spawned ?? null) }),
   });
 }
 
@@ -537,6 +561,56 @@ async function connectSerialSession(
   } catch (err) {
     markSessionError(set, sessionId, err);
   }
+}
+
+function createTelnetSession(
+  set: SessionSetter,
+  connection: Connection,
+  sessionId: string,
+  options: OpenOptions = {},
+) {
+  addSession(set, {
+    id: sessionId,
+    connectionId: connection.id,
+    connectionName: connectionDisplayName(connection),
+    status: "connecting",
+    type: "telnet",
+    encoding: connection.terminal_encoding,
+  }, options);
+}
+
+/**
+ * Opens the stream; refused while Telnet is turned off. `redial` drops the session's old
+ * connection first, since devices often allow a single Telnet session. Host pre- and
+ * post-commands don't run here: the first thing a Telnet server reads is its login prompt.
+ */
+async function dialTelnet(connection: Connection, sessionId: string, redial = false) {
+  if (!getToggle("telnet")) throw new Error(i18n.t("common.error.telnetDisabled"));
+  if (redial) await telnetDisconnect(sessionId, true);
+  await telnetConnect(connection, sessionId);
+}
+
+async function connectTelnetSession(set: SessionSetter, connection: Connection, sessionId: string, redial = false) {
+  try {
+    await dialTelnet(connection, sessionId, redial);
+    patchSession(set, sessionId, { status: "connected", everConnected: true });
+    useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
+  } catch (err) {
+    markSessionError(set, sessionId, err);
+  }
+}
+
+/** Serial and Telnet hosts, which skip SSH entirely; null for every other host. Never rejects. */
+function startRawSession(
+  set: SessionSetter,
+  connection: Connection,
+  sessionId: string,
+  options: OpenOptions = {},
+): Promise<void> | null {
+  if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
+  if (!isTelnetProtocol(connection)) return null;
+  createTelnetSession(set, connection, sessionId, options);
+  return connectTelnetSession(set, connection, sessionId);
 }
 
 /**
@@ -832,11 +906,7 @@ function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: 
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (connection.connection_type === "serial") {
-    const serialParams = createSerialSession(set, connection, sessionId);
-    void connectSerialSession(set, connection, sessionId, serialParams);
-    return sessionId;
-  }
+  if (startRawSession(set, connection, sessionId)) return sessionId;
 
   createSshSession(set, connection, sessionId);
   void resolveConnectionCredentials(connection)
@@ -861,8 +931,9 @@ async function connectConnection(
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (connection.connection_type === "serial") {
-    await startSerialSession(set, connection, sessionId, options);
+  const raw = startRawSession(set, connection, sessionId, options);
+  if (raw) {
+    await raw;
     return sessionId;
   }
 
@@ -943,7 +1014,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const sessionId = crypto.randomUUID();
     ephemeralConnections.set(connection.id, connection);
     if (openWithoutTerminal(set as SessionSetter, connection, sessionId)) return;
-    await startSession(set as SessionSetter, connection, sessionId);
+    await (startRawSession(set as SessionSetter, connection, sessionId) ?? startSession(set as SessionSetter, connection, sessionId));
   },
 
   connectLocal: () => startLocalSession(set as SessionSetter),
@@ -955,6 +1026,18 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const sessionId = crypto.randomUUID();
     addSession(set as SessionSetter, localSessionDraft(sessionId, shell));
     settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration"))).catch(() => {});
+    return sessionId;
+  },
+
+  beginLocalCommand: ({ command, args, env, cwd, title, keyContent }) => {
+    refuseOrThrow();
+    const sessionId = crypto.randomUUID();
+    addSession(set as SessionSetter, {
+      ...localSessionDraft(sessionId, undefined, title),
+      localCommand: command,
+      localArgs: args,
+    });
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, command, cwd, false, args, env, keyContent)).catch(() => {});
     return sessionId;
   },
 
@@ -1048,18 +1131,20 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     const session = get().sessions.find((s) => s.id === sessionId);
     // Awaited below, after the session row is removed: the tab closes immediately
     // but disconnect() still resolves only once the port is genuinely released.
-    let serialTeardown: Promise<void> | null = null;
+    let rawTeardown: Promise<void> | null = null;
     if (session?.type === "local") {
       await localDisconnect(sessionId);
     } else if (session?.type === "serial") {
       const conn = session.connectionId ? findConnection(session.connectionId) : undefined;
-      serialTeardown = (async () => {
+      rawTeardown = (async () => {
         try {
           if (conn) await runHostCommand(conn, "post", sessionId, "serial");
         } finally {
           await serialDisconnect(sessionId).catch(() => {});
         }
       })();
+    } else if (session?.type === "telnet") {
+      rawTeardown = telnetDisconnect(sessionId).catch(() => {});
     } else if (!session || isTerminalSession(session)) {
       const connection = session?.connectionId ? findConnection(session.connectionId) : undefined;
       const persist = !!session?.persist;
@@ -1116,7 +1201,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     useLayoutStore.getState().removeSession(sessionId);
     useTerminalCwdStore.getState().clear(sessionId);
     usePanelSftpStore.getState().closeSession(sessionId);
-    if (serialTeardown) await serialTeardown;
+    if (rawTeardown) await rawTeardown;
   },
 
   setActive: (sessionId) => set({ activeSessionId: sessionId }),
@@ -1178,7 +1263,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial" && !isPaneSessionType(session.type))) return;
+    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
@@ -1203,6 +1288,12 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     if (isPaneSessionType(session.type)) {
       await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
       await dialPaneSession(set, sessionId, session.type, connection);
+      return;
+    }
+
+    if (session.type === "telnet") {
+      markSessionConnecting(set, sessionId);
+      await connectTelnetSession(set, connection, sessionId, true);
       return;
     }
 
@@ -1243,9 +1334,13 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         if (conn) void runHostCommand(conn, "pre", sessionId, "serial");
         return { ok: true };
       }
-      if (session.type !== "ssh" && !isPaneSessionType(session.type)) return { ok: false };
+      if (session.type !== "ssh" && session.type !== "telnet" && !isPaneSessionType(session.type)) return { ok: false };
       const connection = findConnection(session.connectionId);
       if (!connection) return { ok: false, errorMessage: i18n.t("common.error.connectionConfigNotFound") };
+      if (session.type === "telnet") {
+        await dialTelnet(connection, sessionId, true);
+        return { ok: true };
+      }
       if (isPaneSessionType(session.type)) {
         await PANE_SESSIONS[session.type].closeForReconnect(sessionId);
         await PANE_SESSIONS[session.type].open(connection, sessionId, false);

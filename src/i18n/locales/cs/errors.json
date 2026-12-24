@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "Ověření veřejným klíčem bylo odmítnuto — certifikát klíče patří jinému klíči nebo je nečitelný",
     "ssh-key-certificate-expired": "Ověření veřejným klíčem bylo odmítnuto — platnost certifikátu klíče vypršela {{expired}}",
     "ssh-key-certificate-rejected": "Ověření veřejným klíčem bylo odmítnuto — server odmítl certifikát klíče (nedůvěryhodná CA, nebo tento uživatel není mezi povolenými principály)",
+    "ssh-security-key-unsupported": "Bezpečnostní klíče FIDO2 (například YubiKey) zatím nejsou podporovány: tento soubor klíče jen odkazuje na hardwarový klíč, takže se s ním Voltius nemůže přihlásit",
     "ssh-password-rejected": "Ověření heslem bylo odmítnuto — zkontrolujte uživatelské jméno a heslo",
     "ssh-password-expired": "Server vyžaduje nové heslo — přihlaste se jednou z terminálu a změňte ho tam",
     "ssh-prompt-unanswerable": "Server se zeptal „{{prompt}}“, na což nelze odpovědět automaticky",

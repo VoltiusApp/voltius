@@ -4,7 +4,7 @@ import { CURSOR_STYLES } from "@/stores/terminalSettingsStore";
 import { SUPPORTED_LOCALES, TIME_FORMATS } from "@/stores/localeStore";
 import { DETACHED_TTL_HOURS, GLOBAL_PROXY_MODES, MAX_AUTH_TIMEOUT_SECS, MIN_AUTH_TIMEOUT_SECS } from "@/stores/connectivitySettingsStore";
 import { KEEPALIVE_PRESETS } from "@/utils/keepalive";
-import { ANSI_SLOTS, MAX_KEYWORD_LENGTH, MAX_KEYWORD_RULES, MAX_KEYWORD_WORDS } from "@/utils/keywordMatcher";
+import { ANSI_SLOTS, MAX_KEYWORD_LENGTH, MAX_KEYWORD_RULES, MAX_KEYWORD_WORDS, MAX_PATTERN_LENGTH } from "@/utils/keywordMatcher";
 import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
 export type PolicyKeyType = "bool" | "string" | "number" | "stringList" | "json";
@@ -20,6 +20,7 @@ export interface PolicyDomain {
   maxRules?: number;
   maxWords?: number;
   maxLength?: number;
+  maxPatternLength?: number;
 }
 
 export interface PolicyKeyDef {
@@ -56,6 +57,7 @@ const keyExtras = (): Record<string, KeyExtras> => ({
       maxRules: MAX_KEYWORD_RULES,
       maxWords: MAX_KEYWORD_WORDS,
       maxLength: MAX_KEYWORD_LENGTH,
+      maxPatternLength: MAX_PATTERN_LENGTH,
     },
     lock: "add",
     implies: "appSettings.toggles.keyword-highlight",

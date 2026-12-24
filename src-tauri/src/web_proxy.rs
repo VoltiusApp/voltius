@@ -72,44 +72,10 @@ impl Resolved {
 
 /// Undoes in the page what `http://127.0.0.1` breaks: `Secure` script cookies, shared cookie names,
 /// and `wss://` to itself. Wraps WebSocket without subclassing: noVNC checks the direct prototype.
-const PAGE_SCRIPT: &str = r#"(function (p) {
-  var d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
-  if (d && d.get && d.set) {
-    Object.defineProperty(document, 'cookie', {
-      configurable: true,
-      get: function () {
-        return d.get.call(document).split('; ')
-          .filter(function (c) { return c.indexOf(p) === 0; })
-          .map(function (c) { return c.slice(p.length); })
-          .join('; ');
-      },
-      set: function (v) {
-        d.set.call(document, p + String(v).replace(/^\s+/, '')
-          .replace(/;\s*secure\s*(?=;|$)/ig, '')
-          .replace(/;\s*samesite\s*=\s*none/ig, '; SameSite=Lax'));
-      }
-    });
-  }
-  var WS = window.WebSocket;
-  if (WS) {
-    var Wrapped = function WebSocket(url, protocols) {
-      try {
-        var u = new URL(url, location.href);
-        if (u.protocol === 'wss:' && u.host === location.host) {
-          u.protocol = 'ws:';
-          url = u.href;
-        }
-      } catch (e) {}
-      return protocols === undefined ? new WS(url) : new WS(url, protocols);
-    };
-    Wrapped.prototype = WS.prototype;
-    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { Wrapped[k] = WS[k]; });
-    window.WebSocket = Wrapped;
-  }
-})"#;
+const PAGE_SCRIPT: &str = include_str!("web_proxy_page.js");
 
 fn page_script(cookie_prefix: &str) -> String {
-    format!("{PAGE_SCRIPT}({cookie_prefix:?});")
+    format!("{}({cookie_prefix:?});", PAGE_SCRIPT.trim_end())
 }
 
 impl WebProxies {

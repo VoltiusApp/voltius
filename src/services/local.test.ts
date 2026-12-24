@@ -83,6 +83,67 @@ describe("shell policy", () => {
     expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({ shell: "/bin/zsh" }));
   });
 
+  test("localConnect rejects a command program that is a shell the policy forbids", async () => {
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await expect(local.localConnect("s", 80, 24, "/bin/bash", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    await expect(local.localConnect("s", 80, 24, "/bin/sh", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    await expect(local.localConnect("s", 80, 24, "powershell.exe", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    expect(invoke).not.toHaveBeenCalledWith("local_connect", expect.anything());
+  });
+
+  test("localConnect allows a shell whose detected entry the policy allows, via its bare cmd.exe name", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "local_list_shells"
+      ? [{ name: "Command Prompt", path: "C:\\Windows\\System32\\cmd.exe" }] : undefined));
+    await setPolicy({ $range: { allowed: ["Command Prompt"] } });
+    await local.localConnect("s", 80, 24, "cmd.exe", undefined, false, ["/c", "echo hi"]);
+    expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({
+      shell: "cmd.exe", args: ["/c", "echo hi"],
+    }));
+  });
+
+  test("localConnect rejects a detected login shell whose name is not a built-in shell name", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "local_list_shells"
+      ? [{ name: "Yash", path: "/usr/bin/yash" }, { name: "zsh", path: "/bin/zsh" }] : undefined));
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await expect(local.localConnect("s", 80, 24, "/usr/bin/yash", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+  });
+
+  test("localConnect rejects a detected WSL and distinguishes Git Bash from another bash", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "local_list_shells" ? [
+      { name: "PowerShell 7+", path: "C:\\Program Files\\PowerShell\\7\\pwsh.exe" },
+      { name: "Git Bash", path: "C:\\Program Files\\Git\\bin\\bash.exe" },
+      { name: "Cygwin", path: "C:\\cygwin64\\bin\\bash.exe" },
+      { name: "WSL", path: "C:\\Windows\\System32\\wsl.exe" },
+    ] : undefined));
+    await setPolicy({ $range: { allowed: ["PowerShell 7+", "Git Bash"] } });
+    await expect(local.localConnect("s", 80, 24, "C:\\Windows\\System32\\wsl.exe", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    await expect(local.localConnect("s", 80, 24, "C:\\cygwin64\\bin\\bash.exe", undefined, false, ["-c", "id"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+    await local.localConnect("s", 80, 24, "C:\\Program Files\\Git\\bin\\bash.exe", undefined, false, ["-c", "id"]);
+    expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({
+      shell: "C:\\Program Files\\Git\\bin\\bash.exe",
+    }));
+  });
+
+  test("localConnect rejects a bare wsl program under a restrictive policy", async () => {
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await expect(local.localConnect("s", 80, 24, "wsl.exe", undefined, false, ["-d", "Ubuntu"]))
+      .rejects.toThrow(/not allowed by the shell policy/);
+  });
+
+  test("localConnect allows a non-shell command program under the shell policy", async () => {
+    await setPolicy({ $range: { allowed: ["zsh"] } });
+    await local.localConnect("s", 80, 24, "/usr/bin/sftp", undefined, false, ["host"]);
+    expect(invoke).toHaveBeenCalledWith("local_connect", expect.objectContaining({
+      shell: "/usr/bin/sftp", args: ["host"],
+    }));
+  });
+
   test("detection is memoized", async () => {
     await local.listLocalShells();
     await local.listLocalShells();

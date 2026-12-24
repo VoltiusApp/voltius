@@ -251,6 +251,7 @@ export default function HostsSection() {
 
       <SettingsGroup title={t("settings.hosts.terminalTitle")}>
         <Setting id="toggles.shell-integration" />
+        <Setting id="toggles.telnet" />
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.hosts.teamPresenceTitle")}>

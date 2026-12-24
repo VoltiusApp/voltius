@@ -1,4 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { SECURITY_KEY_FILE } from "./__fixtures__/opensshKeyFile";
 import { render, cleanup, act, fireEvent, screen } from "@testing-library/react";
 import type { Connection, Identity, SshKey } from "@/types";
 
@@ -414,6 +415,37 @@ test("the key form leaves the public half empty when the private one cannot be r
     flushRef.current!();
   });
   expect(onSubmit.mock.calls[0][2]).toBeNull();
+});
+
+test("the key form refuses to save a security key file and says why", async () => {
+  const { onSubmit, flushRef } = renderKey();
+  fireEvent.change(document.querySelectorAll("textarea")[0], { target: { value: SECURITY_KEY_FILE } });
+  await act(async () => { flushRef.current!(); });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+});
+
+test("a security key stored before the check can still be renamed", async () => {
+  h.secrets["key:k1:private"] = SECURITY_KEY_FILE;
+  const { onSubmit, flushRef } = renderKey({ initial: key({ name: "Yubi" }) });
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+  fireEvent.change(screen.getByDisplayValue("Yubi"), { target: { value: "Old Yubi" } });
+  await act(async () => { flushRef.current!(); });
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: "Old Yubi" });
+  expect(onSubmit.mock.calls[0][1]).toBeNull();
+});
+
+test("the identity form refuses a security key file as inline key material", async () => {
+  const { onSubmit, flushRef } = renderIdentity();
+  fireEvent.change(screen.getByPlaceholderText("root"), { target: { value: "deploy" } });
+  fireEvent.click(screen.getByText("keychain.identityForm.noKey"));
+  fireEvent.click(screen.getByText("keychain.identityForm.newKeyInline"));
+  const textareas = document.querySelectorAll("textarea");
+  fireEvent.change(textareas[textareas.length - 2], { target: { value: SECURITY_KEY_FILE } });
+  await act(async () => { flushRef.current!(); });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
 });
 
 test("the identity form derives the public half of inline key material too", async () => {

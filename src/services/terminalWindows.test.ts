@@ -68,7 +68,8 @@ describe("desktop workspace windows", () => {
     const input = Array.from({ length: 10 }, (_, i) => ({ id: crypto.randomUUID(), sessionIds: i ? [] : ["a"],
       activeSessionId: i ? null : "a", view: { activeNav: "snippets" as const, lastPageNav: "snippets" as const,
         sftpPanelOpen: i % 2 === 0, homeView: false, selectedVaultIds: [`vault-${i}`],
-        rightPanelOpen: i % 3 === 0, rightPanelSection: "history", rightPanelWidth: 350 + i, hostPanelPinned: i === 1 },
+        rightPanelOpen: i % 3 === 0, rightPanelSection: "history", rightPanelWidth: 350 + i, hostPanelPinned: i === 1,
+        sideTabWidth: 200 + i, sideTabCollapsed: i % 2 === 1 },
       placement: { monitor: `display-${i}`, monitorX: -1920, monitorY: 0, x: 20, y: 30, width: 800, height: 600, maximized: false } }));
     const saved = readTerminalWindows(JSON.parse(JSON.stringify(input)), new Set(["a"]));
     await restoreTerminalWindows(saved);
@@ -80,6 +81,8 @@ describe("desktop workspace windows", () => {
       const scope = windowScope(w.id);
       expect(useUIStore.forWindow(scope).getState().sftpPanelOpen).toBe(entry.view.sftpPanelOpen);
       expect(useUIStore.forWindow(scope).getState().rightPanelWidth).toBe(entry.view.rightPanelWidth);
+      expect(useUIStore.forWindow(scope).getState().sideTabWidth).toBe(entry.view.sideTabWidth);
+      expect(useUIStore.forWindow(scope).getState().sideTabCollapsed).toBe(entry.view.sideTabCollapsed);
       expect(useVaultStore.forWindow(scope).getState().selectedVaultIds).toEqual(entry.view.selectedVaultIds);
     }
     const first = windowScope(input[0].id);

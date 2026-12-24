@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDragSelection } from "@/hooks/useDragSelection";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { toLayoutPx } from "@/utils/layoutPx";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { DragSelectSurface } from "@/components/shared/DragSelectSurface";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover, type Viewport } from "@/components/shared/ListGrid";
@@ -22,7 +23,7 @@ import { canEditPermissions } from "./permissionsModel";
 import {
   type FileEntry, type SortCol, type SortDir, type VisibleCols, type ColumnWidths, type FileColumn,
   DEFAULT_VISIBLE_COLS, COLUMN_MIN_WIDTHS, columnGrid, visibleDataColumns,
-  formatSize, formatPermissions, formatModified, formatModifiedFull,
+  formatSize, formatExactSize, formatPermissions, formatModified, formatModifiedFull,
 } from "./SFTPTypes";
 import { autoRefreshIntervalSetting, useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { looksLikeImage } from "./editor/tabIcon";
@@ -852,8 +853,8 @@ function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: nu
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
     // Seed from the on-screen width: the name column grows past its stored width to fill the pane.
-    begin: (e) => ({ x: e.clientX, width: e.currentTarget.parentElement!.getBoundingClientRect().width }),
-    move: (e, start) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], start.width + (e.clientX - start.x))),
+    begin: (e) => toLayoutPx(e.currentTarget.parentElement!.getBoundingClientRect().width),
+    move: (_e, startWidth, dx) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], startWidth + dx)),
   });
   const isActive = hovered || dragging;
 
@@ -886,7 +887,7 @@ function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: nu
   );
 }
 
-function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCols, viewport, onSort, onResize }: {
+export function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCols, viewport, onSort, onResize }: {
   sortCol: SortCol; sortDir: SortDir; withPermissions: boolean;
   colWidths: ColumnWidths; visibleCols: VisibleCols;
   viewport: Viewport;
@@ -1159,7 +1160,7 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
       {/* Size reads as a number (right-aligned); date and mode read as text and sit under their header label. */}
       {dataColumns.map((col) => (
         <span key={col} className={`text-xs truncate font-mono min-w-0 px-2 ${col === "size" ? "text-right" : "text-left"}`} style={{ color: dimColor }}
-          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : undefined}>
+          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : col === "size" && !file.isDir ? formatExactSize(file.size) : undefined}>
           {col === "size" ? (!file.isDir ? formatSize(file.size) : "") : col === "modified" ? (file.modified != null ? formatModified(file.modified) : "") : (file.permissions != null ? formatPermissions(file.permissions) : "")}
         </span>
       ))}

@@ -6,10 +6,6 @@
 name: asc
 
 on:
-  # A push only prints the state (and registers the workflow for dispatch).
-  push:
-    branches: [ci/ios]
-    paths: ["scripts/asc/**", ".github/workflows/asc.yml"]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -34,15 +30,17 @@ permissions:
 
 jobs:
   run:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
+    environment: release
     env:
       TASK: ${{ github.event_name == 'schedule' && 'release' || inputs.task || 'status' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 

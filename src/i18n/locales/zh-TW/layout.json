@@ -1,5 +1,10 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "收合分頁列",
+      "expand": "展開分頁列",
+      "resize": "調整分頁列寬度"
+    },
     "terminalWindows": {
       "move": "將分頁移至視窗",
       "newWindow": "新視窗",

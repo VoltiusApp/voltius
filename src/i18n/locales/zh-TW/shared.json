@@ -164,7 +164,8 @@
       "saveState": {
         "dirty": "編輯中……",
         "saving": "儲存中……",
-        "saved": "已儲存"
+        "saved": "已儲存",
+        "error": "儲存失敗"
       }
     },
     "vaultPicker": {

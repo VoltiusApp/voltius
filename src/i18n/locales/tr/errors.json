@@ -22,6 +22,7 @@
     "ssh-key-certificate-mismatch": "Açık anahtar kimlik doğrulaması reddedildi — anahtarın sertifikası başka bir anahtara ait ya da okunamıyor",
     "ssh-key-certificate-expired": "Açık anahtar kimlik doğrulaması reddedildi — anahtarın sertifikasının süresi {{expired}} tarihinde doldu",
     "ssh-key-certificate-rejected": "Açık anahtar kimlik doğrulaması reddedildi — sunucu anahtarın sertifikasını reddetti (güvenilmeyen CA ya da bu kullanıcı sertifikadaki principal'lar arasında değil)",
+    "ssh-security-key-unsupported": "FIDO2 güvenlik anahtarları (YubiKey gibi) henüz desteklenmiyor: bu anahtar dosyası yalnızca donanım anahtarına işaret eder, bu yüzden Voltius onunla oturum açamaz",
     "ssh-password-rejected": "Parola kimlik doğrulaması reddedildi — kullanıcı adını ve parolayı kontrol edin",
     "ssh-password-expired": "Sunucu yeni bir parola istiyor — bir kez terminalden giriş yapıp parolayı orada değiştirin",
     "ssh-prompt-unanswerable": "Sunucu \"{{prompt}}\" diye sordu; bu soru otomatik olarak yanıtlanamaz",

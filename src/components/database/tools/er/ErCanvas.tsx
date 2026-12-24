@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type Po
 import { Icon } from "@iconify/react";
 import { ER_GEOMETRY, boxTitle, edgePath, erNeighbours, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
 import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, type ErTone } from "./erSvg";
 
 const G = ER_GEOMETRY;
@@ -196,15 +197,11 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const at = (e: { clientX: number; clientY: number }) => {
-      const r = el.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
     let pinched: number | null = null;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!(e.ctrlKey || e.metaKey)) pan(-e.deltaX, -e.deltaY);
-      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), at(e));
+      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), toLayoutPoint(el, e));
     };
     // WKWebView reports a trackpad pinch as gesture events with a running scale, not as ctrl+wheel.
     const onGesture = (e: Event) => {
@@ -215,7 +212,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
       else if (gesture.scale > 0) {
         const ratio = gesture.scale / pinched;
         pinched = gesture.scale;
-        zoom((k) => k * ratio, at(gesture));
+        zoom((k) => k * ratio, toLayoutPoint(el, gesture));
       }
     };
     const listeners: [string, (e: Event) => void][] = [
@@ -236,7 +233,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
     move: (e) => {
       const drag = dragging.current;
       if (!drag) return;
-      onMove(drag.id, (e.clientX - drag.x) / scale.current, (e.clientY - drag.y) / scale.current);
+      onMove(drag.id, toLayoutPx(e.clientX - drag.x) / scale.current, toLayoutPx(e.clientY - drag.y) / scale.current);
       dragging.current = { ...drag, x: e.clientX, y: e.clientY };
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP) dragged.current = true;
     },
@@ -270,7 +267,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
       onPointerMove={(e) => {
         const from = panning.current;
         if (!from) return;
-        pan(e.clientX - from.x, e.clientY - from.y);
+        pan(toLayoutPx(e.clientX - from.x), toLayoutPx(e.clientY - from.y));
         panning.current = { x: e.clientX, y: e.clientY };
       }}
       onPointerUp={() => { panning.current = null; }}

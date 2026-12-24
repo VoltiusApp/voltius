@@ -18,14 +18,15 @@ pub struct TermiusRecord {
     /// "ssh_config_identities", "host_chains", "pf_rules", "groups",
     /// "snippets", "known_hosts", ...). The TS parser classifies by this.
     pub db_name: String,
-    /// Primary key from the V8 envelope's top-level `id`.
+    /// Primary key: the V8 envelope's top-level `id`, or for a record Termius never
+    /// synced (no `id` yet), its `local_id` negated so it can't meet a cloud id.
     pub termius_id: i64,
     pub local_id: Option<i64>,
     pub updated_at: Option<String>,
     pub status: Option<String>,
     /// Foreign keys discovered as nested `{ "id": N }` objects in the envelope.
     /// Keyed by the parent field name (e.g. `ssh_config`, `group`, `ssh_key`,
-    /// `identity`). The numeric value is the referenced entity's id.
+    /// `identity`). The numeric value is the referenced entity's key, as above.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub foreign_keys: BTreeMap<String, i64>,
     /// Array-typed foreign keys (for relation arrays like host_chains.hosts_chain).
@@ -42,6 +43,9 @@ pub struct TermiusRecord {
 pub struct TermiusSnapshot {
     pub version: u8,
     pub records: Vec<TermiusRecord>,
+    /// Per store, the records left out because they carry neither `id` nor `local_id`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub unreadable: BTreeMap<String, usize>,
 }
 
 // ─── Per-record assembly ──────────────────────────────────────────────────────
@@ -68,16 +72,22 @@ struct ExtractedRecord {
     body: Map<String, Value>,
 }
 
+/// The key of a record or of the object a reference points at: the cloud `id`, else the
+/// negated `local_id` of an object Termius has not synced yet (its `id` is null then).
+fn key_of(map: &Map<String, Value>) -> Option<i64> {
+    map.get("id")
+        .and_then(Value::as_i64)
+        .or_else(|| map.get("local_id").and_then(Value::as_i64).map(|id| -id))
+}
+
 fn id_from_object(v: &Value) -> Option<i64> {
-    v.as_object()
-        .and_then(|m| m.get("id"))
-        .and_then(|x| x.as_i64())
+    v.as_object().and_then(key_of)
 }
 
 fn extract_record(envelope: Value, cipher: &XSalsa20Poly1305) -> Option<ExtractedRecord> {
     let obj = envelope.as_object()?.clone();
 
-    let termius_id = obj.get("id").and_then(|v| v.as_i64())?;
+    let termius_id = key_of(&obj)?;
     let local_id = obj.get("local_id").and_then(|v| v.as_i64());
     let updated_at = obj
         .get("updated_at")
@@ -183,11 +193,16 @@ fn decrypt_blob(cipher: &XSalsa20Poly1305, blob_b64: &str) -> Option<String> {
         .map(|s| s.trim_end_matches('\0').to_string())
 }
 
+/// A record the user deleted. A failed create or update is a record that exists only
+/// locally, exactly what a stalled sync leaves behind, so it stays.
 fn is_inactive_status(status: Option<&str>) -> bool {
     let Some(status) = status.map(|s| s.to_ascii_lowercase()) else {
         return false;
     };
-    status == "deleted" || status == "removed" || status == "delete" || status.ends_with("_failed")
+    matches!(
+        status.as_str(),
+        "deleted" | "removed" | "delete" | "delete_failed"
+    )
 }
 
 // ─── Public commands ──────────────────────────────────────────────────────────
@@ -214,10 +229,11 @@ fn termius_extract_inner() -> Result<TermiusSnapshot, String> {
     let mut errors = Vec::new();
     for store in &stores {
         match extract_store(store, &cipher) {
-            Ok(records) => {
+            Ok((records, unreadable)) => {
                 return Ok(TermiusSnapshot {
                     version: 2,
                     records,
+                    unreadable,
                 })
             }
             Err(e) => errors.push(format!("{}: {e}", store.dir().display())),
@@ -229,23 +245,45 @@ fn termius_extract_inner() -> Result<TermiusSnapshot, String> {
 fn extract_store(
     store: &TermiusStore,
     cipher: &XSalsa20Poly1305,
-) -> Result<Vec<TermiusRecord>, String> {
+) -> Result<(Vec<TermiusRecord>, BTreeMap<String, usize>), String> {
     let values = read_temp_copy(store.dir(), |temp| match store {
         TermiusStore::Sqlite(_) => sqlite::read_records(temp),
         TermiusStore::LevelDb(_) => leveldb::read_records(temp),
     })?;
     let value_count = values.len();
+    let (records, unreadable) = assemble(values, cipher);
+    if records.is_empty() {
+        let keyless: usize = unreadable.values().sum();
+        return Err(format!(
+            "Extracted 0 records from {value_count} IndexedDB values ({keyless} without an id). Termius's IndexedDB schema may have changed.",
+        ));
+    }
+    Ok((records, unreadable))
+}
 
+/// Turns the stores' values into records, counting per store the decoded ones that have
+/// no key, so the import can say what it left out instead of dropping it silently.
+fn assemble(
+    values: Vec<IdbRecord>,
+    cipher: &XSalsa20Poly1305,
+) -> (Vec<TermiusRecord>, BTreeMap<String, usize>) {
     let mut records: Vec<TermiusRecord> = Vec::new();
-    let mut decoded_count = 0usize;
+    let mut unreadable: BTreeMap<String, usize> = BTreeMap::new();
     for IdbRecord { db_name, value } in values {
         let Some(envelope) = v8::decode_envelope(&value) else {
             continue;
         };
+        let status = envelope
+            .get("status")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         let Some(rec) = extract_record(envelope, cipher) else {
+            // A deleted record without a key is gone either way; it isn't news to the user.
+            if !is_inactive_status(status.as_deref()) {
+                *unreadable.entry(db_name).or_default() += 1;
+            }
             continue;
         };
-        decoded_count += 1;
 
         if is_inactive_status(rec.status.as_deref()) {
             continue;
@@ -263,17 +301,11 @@ fn extract_store(
         });
     }
 
-    if records.is_empty() {
-        return Err(format!(
-            "Extracted 0 records from {value_count} IndexedDB values (decoded {decoded_count}). Termius's IndexedDB schema may have changed.",
-        ));
-    }
-
     // Stable ordering: by db_name then termius_id.
     records.sort_by(|a, b| {
         (a.db_name.as_str(), a.termius_id).cmp(&(b.db_name.as_str(), b.termius_id))
     });
-    Ok(records)
+    (records, unreadable)
 }
 
 /// Diagnostic: redact secrets in a snapshot and write it to the given path.
@@ -396,16 +428,15 @@ mod tests {
         push_key_int("id", 45716684, &mut bytes);
         push_key_str("updated_at", "2026-05-25T10:07:45", &mut bytes);
         push_key_str("status", "SYNCHRONIZED", &mut bytes);
-        push_key_obj_id("ssh_config", 45672876, &mut bytes);
+        push_key_ref("ssh_config", Some(45672876), None, &mut bytes);
         push_key_null("group", &mut bytes);
         push_key_str("backspace", "default", &mut bytes);
         push_key_int("local_id", 16, &mut bytes);
         close_obj(7, &mut bytes);
 
         let envelope = decode_envelope(&bytes).unwrap();
-        // Use a dummy key — no encrypted blobs in this fixture.
-        let cipher = XSalsa20Poly1305::new(&[0u8; 32].into());
-        let rec = extract_record(envelope, &cipher).unwrap();
+        // A dummy key: no encrypted blobs in this fixture.
+        let rec = extract_record(envelope, &cipher()).unwrap();
 
         assert_eq!(rec.termius_id, 45716684);
         assert_eq!(rec.local_id, Some(16));
@@ -418,5 +449,78 @@ mod tests {
         );
         // `group: null` is plaintext (not a FK), so it lands in the body.
         assert!(rec.body.get("group").map(|v| v.is_null()).unwrap_or(false));
+    }
+
+    fn cipher() -> XSalsa20Poly1305 {
+        XSalsa20Poly1305::new(&[0u8; 32].into())
+    }
+
+    fn never_synced_snippet() -> Vec<u8> {
+        let mut bytes = envelope();
+        push_key_null("id", &mut bytes);
+        push_key_int("local_id", 7, &mut bytes);
+        push_key_ref("package", None, Some(3), &mut bytes);
+        close_obj(3, &mut bytes);
+        bytes
+    }
+
+    #[test]
+    fn a_record_termius_never_synced_is_keyed_by_its_local_id() {
+        let rec =
+            extract_record(decode_envelope(&never_synced_snippet()).unwrap(), &cipher()).unwrap();
+        assert_eq!(rec.termius_id, -7, "negated, so it never meets a cloud id");
+        assert_eq!(rec.local_id, Some(7));
+        assert_eq!(rec.foreign_keys.get("package"), Some(&-3));
+        assert!(!rec.body.contains_key("package"));
+    }
+
+    #[test]
+    fn a_reference_prefers_the_cloud_id() {
+        let mut bytes = envelope();
+        push_key_int("id", 11, &mut bytes);
+        push_key_ref("package", Some(42), Some(3), &mut bytes);
+        close_obj(2, &mut bytes);
+        let rec = extract_record(decode_envelope(&bytes).unwrap(), &cipher()).unwrap();
+        assert_eq!(rec.foreign_keys.get("package"), Some(&42));
+    }
+
+    #[test]
+    fn a_failed_create_is_kept_and_a_deleted_record_is_not() {
+        assert!(!is_inactive_status(Some("CREATE_FAILED")));
+        assert!(!is_inactive_status(Some("UPDATE_FAILED")));
+        assert!(is_inactive_status(Some("DELETE_FAILED")));
+        assert!(is_inactive_status(Some("DELETED")));
+    }
+
+    fn idb(db_name: &str, value: Vec<u8>) -> IdbRecord {
+        IdbRecord {
+            db_name: db_name.into(),
+            value,
+        }
+    }
+
+    #[test]
+    fn records_without_any_id_are_counted_per_store() {
+        let mut no_id = envelope();
+        push_key_str("label", "lost", &mut no_id);
+        close_obj(1, &mut no_id);
+        let mut deleted_without_id = envelope();
+        push_key_str("status", "DELETED", &mut deleted_without_id);
+        close_obj(1, &mut deleted_without_id);
+        let values = vec![
+            idb("snippets", never_synced_snippet()),
+            idb("snippets", no_id.clone()),
+            idb("snippets", deleted_without_id),
+            idb("hosts", no_id),
+        ];
+        let (records, unreadable) = assemble(values, &cipher());
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].termius_id, -7);
+        assert_eq!(
+            unreadable.get("snippets"),
+            Some(&1),
+            "the deleted one is not counted"
+        );
+        assert_eq!(unreadable.get("hosts"), Some(&1));
     }
 }

@@ -39,7 +39,7 @@ export interface CommandTracker {
   /** Feed one OSC 133 payload (`A`, `B`, `C`, `D;<exit>`, with optional extra parameters). */
   handle(payload: string): void;
   regions(): CommandRegion[];
-  /** Output spans that intersect lines `[top, bottom)`, oldest first. */
+  /** Output spans that intersect lines `[top, bottom)`, oldest first. Text above the first prompt counts as output. */
   outputSpans(top: number, bottom: number, bufferEnd: number): OutputSpan[];
   /** Call before the screen is erased with the cursor on `line`: the erase kills marks whose text never scrolled away. */
   erased(line: number): void;
@@ -61,6 +61,7 @@ const liveLine = (mark: LineMark | null) => (mark && !mark.isDisposed ? mark.lin
 
 export function createCommandTracker(source: CommandMarkSource): CommandTracker {
   let tracked: Tracked[] = [];
+  let firstPrompt: LineMark | null = null;
 
   const isRunning = (t: Tracked) => t === tracked[tracked.length - 1] && !!t.output && t.endedAt === null;
 
@@ -106,6 +107,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       if (!mark) return;
       // Two emitters (ours and the user's prompt) mark the same prompt twice.
       if (current && !current.output && current.prompt.line === mark.line) return mark.dispose();
+      firstPrompt ??= mark;
       tracked.push({ prompt: mark, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, clipped: false });
     },
     B: (current) => {
@@ -170,6 +172,8 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
         const start = outputLine ?? 0;
         if (start < bottom && end > start) spans.unshift({ start, end, open: !t.end && !next });
       }
+      const preamble = firstPrompt ? liveLine(firstPrompt) ?? 0 : bufferEnd;
+      if (preamble > top) spans.unshift({ start: 0, end: preamble, open: !firstPrompt });
       return spans;
     },
     erased(line) {

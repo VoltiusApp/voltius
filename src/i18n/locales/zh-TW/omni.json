@@ -46,6 +46,7 @@
       "portWeb": "{{protocol}} · 網頁",
       "remoteDesktop": "{{protocol}} · 遠端桌面",
       "serialConnection": "序列連線",
+      "telnetConnection": "Telnet，未加密",
       "configurePortAndBaud": "設定連接埠與鮑率",
       "localShellNamed": "本機 Shell（{{shell}}）",
       "localShell": "本機 Shell",

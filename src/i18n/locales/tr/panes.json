@@ -3,6 +3,7 @@
     "badge": {
       "ssh": "SSH",
       "serial": "SERİ",
+      "telnet": "TELNET",
       "multiplayer": "MPX",
       "local": "YEREL",
       "web": "WEB",

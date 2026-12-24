@@ -71,10 +71,12 @@
       "protocolWeb": "Web (HTTP/HTTPS)",
       "protocolVnc": "VNC (remote desktop)",
       "protocolRdp": "RDP (remote desktop)",
+      "protocolTelnet": "Telnet (unencrypted)",
       "webdavUrl": "Server URL",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Enter an http:// or https:// address, without a username, password, ? or #",
       "webdavPlaintextWarning": "Not encrypted — your password is sent in the clear. Use https:// if the server supports it.",
+      "telnetPlaintextWarning": "Not encrypted: the user name, the password and everything you type are sent in the clear. Use Telnet only on a trusted management network, or reach the host through a jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Legacy Algorithms",
@@ -115,6 +117,7 @@
       "desktopViewOnly": "View only",
       "desktopViewOnlyHint": "Opens the desktop without sending keyboard, mouse or clipboard; the tab's toolbar can turn it off.",
       "vncUsernameHint": "On a Mac, use the account name you sign in with.",
+      "telnetLoginHint": "Sent when the server asks for a login, and the password when it asks for one. Leave both empty to type them yourself.",
       "rdpDomain": "Domain",
       "rdpDomainHint": "For a domain account, such as CORP or corp.example.com. Leave empty for a local account.",
       "rdpKdc": "Domain controller (KDC)",
@@ -219,6 +222,19 @@
         "shift-jis": "Shift-JIS",
         "euc-jp": "EUC-JP",
         "euc-kr": "EUC-KR"
+      }
+    },
+    "localEcho": {
+      "title": "Local echo",
+      "options": {
+        "auto": "Local echo: automatic",
+        "on": "Local echo: always on",
+        "off": "Local echo: always off"
+      },
+      "hints": {
+        "auto": "Echoes until the server says it echoes",
+        "on": "For a device that claims to echo but doesn't. Passwords you type show too",
+        "off": "For a console port that echoes by itself"
       }
     },
     "envVarsPanel": {

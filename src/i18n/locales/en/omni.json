@@ -47,6 +47,7 @@
       "portWeb": "{{protocol}} — web page",
       "remoteDesktop": "{{protocol}} — remote desktop",
       "serialConnection": "Serial connection",
+      "telnetConnection": "Telnet, not encrypted",
       "configurePortAndBaud": "Configure port & baud",
       "localShellNamed": "Local shell ({{shell}})",
       "localShell": "Local shell",

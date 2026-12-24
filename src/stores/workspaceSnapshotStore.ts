@@ -124,7 +124,9 @@ export function startWorkspaceSnapshotSync(): void {
   useUIStore.subscribe((s, prev) => {
     if (s.activeNav !== prev.activeNav || s.homeView !== prev.homeView || s.sftpPanelOpen !== prev.sftpPanelOpen
       || s.rightPanelOpen !== prev.rightPanelOpen || s.rightPanelSection !== prev.rightPanelSection
-      || s.rightPanelWidth !== prev.rightPanelWidth || s.hostPanelPinned !== prev.hostPanelPinned) schedule();
+      || s.rightPanelWidth !== prev.rightPanelWidth
+      || s.sideTabWidth !== prev.sideTabWidth || s.sideTabCollapsed !== prev.sideTabCollapsed
+      || s.hostPanelPinned !== prev.hostPanelPinned) schedule();
   });
   useVaultStore.subscribe((s, prev) => { if (s.selectedVaultIds !== prev.selectedVaultIds) schedule(); });
   useTerminalCwdStore.subscribe(schedule);

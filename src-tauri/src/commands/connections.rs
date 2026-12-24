@@ -83,6 +83,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         serial_stop_bits: data.serial_stop_bits,
         serial_flow_control: data.serial_flow_control,
         serial_auto_reconnect: data.serial_auto_reconnect,
+        telnet_local_echo: data.telnet_local_echo,
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
@@ -152,7 +153,7 @@ connection_clocks! {
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, auth_timeout_secs, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
-        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
+        serial_auto_reconnect, telnet_local_echo, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
         notes, sort_key,
     ],
     by_id: [jump_hosts, env_vars],
@@ -235,6 +236,7 @@ fn build_connection(
         serial_stop_bits: data.serial_stop_bits,
         serial_flow_control: data.serial_flow_control,
         serial_auto_reconnect: data.serial_auto_reconnect,
+        telnet_local_echo: data.telnet_local_echo,
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
@@ -415,6 +417,7 @@ mod tests {
             serial_stop_bits: Some(1),
             serial_flow_control: Some("none".into()),
             serial_auto_reconnect: Some(true),
+            telnet_local_echo: None,
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,
@@ -515,6 +518,7 @@ mod tests {
             serial_stop_bits: Some(2),
             serial_flow_control: Some("rtscts".into()),
             serial_auto_reconnect: Some(false),
+            telnet_local_echo: Some("off".into()),
             ftp_secure: true,
             webdav_url: Some("https://dav.example.com/".into()),
             web_secure: true,
@@ -860,6 +864,7 @@ mod tests {
             "shell_integration",
             "sort_key",
             "tags",
+            "telnet_local_echo",
             "terminal_encoding",
             "username",
             "vault_id",
@@ -870,7 +875,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 50);
+        assert_eq!(keys.len(), 51);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -891,6 +896,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 50);
+        assert_eq!(seeded.len(), 51);
     }
 }

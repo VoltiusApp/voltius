@@ -2,6 +2,7 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { localResize, localSendInput, onLocalOutput } from "@/services/local";
 import { onSerialOutput, serialWrite } from "@/services/serial";
 import { onSshOutput, sshResize, sshSendInput } from "@/services/ssh";
+import { telnetResize, telnetWrite } from "@/services/telnet";
 import type { TerminalSession } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
 
@@ -29,6 +30,7 @@ export function sendSessionInput(
   const write = () => {
     if (sessionType === "local") return localSendInput(sessionId, data);
     if (sessionType === "serial") return serialWrite(sessionId, data);
+    if (sessionType === "telnet") return telnetWrite(sessionId, data);
     return sshSendInput(sessionId, data);
   };
   const next = (inputTails.get(sessionId) ?? Promise.resolve()).then(write, write);
@@ -56,7 +58,8 @@ export async function onSessionOutput(
   sessionType: TerminalSession["type"],
   callback: (data: Uint8Array) => void,
 ): Promise<UnlistenFn> {
-  if (sessionType === "local") return onLocalOutput(sessionId, callback);
+  // A telnet session's output is gated like a local shell's, on the same kind of stream.
+  if (sessionType === "local" || sessionType === "telnet") return onLocalOutput(sessionId, callback);
   if (sessionType === "serial") return onSerialOutput(sessionId, callback);
   if (!acceptsTerminalInput({ type: sessionType })) return () => {};
   return onSshOutput(sessionId, callback);
@@ -68,7 +71,8 @@ export async function onSessionOutput(
  * a session becomes active, the connect transition) routes through here.
  *
  * Serial has no window size — it resolves to a no-op rather than a throw, so
- * callers never need to special-case the transport.
+ * callers never need to special-case the transport. Telnet reports it with NAWS
+ * once the server asks.
  */
 export async function sendSessionResize(
   sessionId: string,
@@ -78,4 +82,5 @@ export async function sendSessionResize(
 ): Promise<void> {
   if (sessionType === "local") return localResize(sessionId, cols, rows);
   if (sessionType === "ssh") return sshResize(sessionId, cols, rows);
+  if (sessionType === "telnet") return telnetResize(sessionId, cols, rows);
 }

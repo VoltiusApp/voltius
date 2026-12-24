@@ -10,6 +10,10 @@ vi.mock("@/services/serial", () => ({
   serialWrite: vi.fn(async () => {}),
   onSerialOutput: vi.fn(async () => unlisten),
 }));
+vi.mock("@/services/telnet", () => ({
+  telnetWrite: vi.fn(async () => {}),
+  telnetResize: vi.fn(async () => {}),
+}));
 vi.mock("@/services/ssh", () => ({
   sshSendInput: vi.fn(async () => {}),
   sshResize: vi.fn(async () => {}),
@@ -20,6 +24,7 @@ import { sendSessionInput, sendSessionResize, onSessionOutput } from "./sessionI
 import { localSendInput, localResize, onLocalOutput } from "@/services/local";
 import { serialWrite, onSerialOutput } from "@/services/serial";
 import { sshSendInput, sshResize, onSshOutput } from "@/services/ssh";
+import { telnetWrite, telnetResize } from "@/services/telnet";
 
 const bytes = new TextEncoder().encode("hi");
 
@@ -31,6 +36,12 @@ describe("sendSessionInput", () => {
     expect(localSendInput).toHaveBeenCalledWith("s1", bytes);
     expect(sshSendInput).not.toHaveBeenCalled();
     expect(serialWrite).not.toHaveBeenCalled();
+  });
+
+  it("routes a telnet session to telnet_write", async () => {
+    await sendSessionInput("s3", "telnet", bytes);
+    expect(telnetWrite).toHaveBeenCalledWith("s3", bytes);
+    expect(sshSendInput).not.toHaveBeenCalled();
   });
 
   it("routes a serial session to serial_write", async () => {
@@ -83,6 +94,13 @@ describe("onSessionOutput", () => {
     expect(onSshOutput).not.toHaveBeenCalled();
   });
 
+  it("subscribes a telnet session to the gated output a local shell uses", async () => {
+    const cb = vi.fn();
+    await onSessionOutput("s3", "telnet", cb);
+    expect(onLocalOutput).toHaveBeenCalledWith("s3", cb);
+    expect(onSshOutput).not.toHaveBeenCalled();
+  });
+
   it("subscribes a serial session to serial-output", async () => {
     await onSessionOutput("s2", "serial", cb);
     expect(onSerialOutput).toHaveBeenCalledWith("s2", cb);
@@ -109,6 +127,12 @@ describe("sendSessionResize", () => {
   it("routes a local session to local_resize", async () => {
     await sendSessionResize("s1", "local", 120, 40);
     expect(localResize).toHaveBeenCalledWith("s1", 120, 40);
+    expect(sshResize).not.toHaveBeenCalled();
+  });
+
+  it("routes a telnet session to telnet_resize, which reports it with NAWS", async () => {
+    await sendSessionResize("s3", "telnet", 132, 43);
+    expect(telnetResize).toHaveBeenCalledWith("s3", 132, 43);
     expect(sshResize).not.toHaveBeenCalled();
   });
 

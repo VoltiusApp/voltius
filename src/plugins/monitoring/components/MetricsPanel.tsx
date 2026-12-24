@@ -6,6 +6,7 @@ import { useHostMetrics } from "../useHostMetrics";
 import { MetricCard } from "./MetricCard";
 import { DiskSection } from "./DiskSection";
 import { SystemInfoSection } from "./SystemInfoSection";
+import { isRawTerminalSession } from "@/plugins/sessionTargets";
 
 /** Android can't read host metrics (/proc is restricted) — only remote (SSH). No
  *  host platform primitive is exposed to plugins, so this checks the WebView UA
@@ -66,9 +67,9 @@ export function createMetricsPanel(api: PluginAPI, hub: HostMetricsHub): FC {
           </span>
         </div>
 
-        {activeSession.type === "serial" ? (
+        {isRawTerminalSession(activeSession) ? (
           <div className="px-4 py-3 border-b border-(--t-border) text-2xs text-(--t-text-dim)">
-            {t("serialUnavailable")}
+            {t(activeSession.type === "serial" ? "serialUnavailable" : "telnetUnavailable")}
           </div>
         ) : (
           <>

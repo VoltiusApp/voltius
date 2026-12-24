@@ -12,8 +12,13 @@ on:
 permissions:
   contents: read
 
+# Others can write to the caches of dev and main.
+cache-mode: none
+
 jobs:
   build:
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-desktop.yml
     secrets: inherit
     with:

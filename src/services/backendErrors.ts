@@ -28,6 +28,7 @@ export const BACKEND_ERROR_CODES = [
   "ssh-key-certificate-mismatch",
   "ssh-key-certificate-expired",
   "ssh-key-certificate-rejected",
+  "ssh-security-key-unsupported",
   "ssh-password-rejected",
   "ssh-password-expired",
   "ssh-prompt-unanswerable",

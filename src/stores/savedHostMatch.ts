@@ -1,4 +1,5 @@
 import type { Connection } from "@/types";
+import { isRawTerminalProtocol } from "@/utils/connectionType";
 
 export interface SavedHostTarget {
   host: string;
@@ -20,7 +21,7 @@ export function findSavedHostMatch(
 ): Connection | undefined {
   return connections.find(
     (c) =>
-      c.connection_type !== "serial" &&
+      !isRawTerminalProtocol(c) &&
       (c.vault_id ?? "personal") === target.vaultId &&
       c.host === target.host &&
       c.port === target.port &&

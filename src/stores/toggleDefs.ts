@@ -65,6 +65,13 @@ export const TOGGLE_DEFS = {
     keywords: ["tabs", "group", "stack", "host", "sessions", "titlebar"],
     default: false,
   },
+  "side-tabs": {
+    labelKey: "settings.toggleDefs.sideTabs.label",
+    icon: "lucide:panel-left",
+    section: "appearance",
+    keywords: ["tabs", "side", "vertical", "left", "sidebar", "titlebar", "layout"],
+    default: false,
+  },
   "database-compact-rows": {
     labelKey: "settings.toggleDefs.databaseCompactRows.label",
     icon: "lucide:rows-4",
@@ -149,6 +156,13 @@ export const TOGGLE_DEFS = {
     section: "hosts",
     keywords: ["ping", "reachability", "status", "check", "connectivity", "dot", "latency"],
     default: true,
+  },
+  "telnet": {
+    labelKey: "settings.toggleDefs.telnet.label",
+    icon: "lucide:cable",
+    section: "hosts",
+    keywords: ["telnet", "plaintext", "unencrypted", "legacy", "olt", "switch", "router", "network"],
+    default: false,
   },
   "team-presence": {
     labelKey: "settings.toggleDefs.teamPresence.label",
