@@ -603,6 +603,35 @@ mod tests {
     }
 
     #[test]
+    fn leaving_automatic_forwarding_closes_only_its_own_tunnels() {
+        for mode in [DetectedPortsMode::Ask, DetectedPortsMode::Off] {
+            let mut state = selecting(&[(3000, 3000)]);
+            state.paused = true;
+            state.tunnels = vec![
+                entry(3000, TunnelOrigin::Auto),
+                entry(8080, TunnelOrigin::Detected),
+                entry(9000, TunnelOrigin::AdHoc),
+            ];
+
+            let closed = state.switch_policy(mode.into());
+
+            assert_eq!(closed.len(), 1);
+            assert_eq!(closed[0].tunnel.remote_port, 3000);
+            assert_eq!(state.tunnels.len(), 2);
+            assert!(!state.paused);
+        }
+    }
+
+    #[test]
+    fn switching_between_automatic_modes_keeps_tunnels() {
+        let mut state = selecting(&[(3000, 3000)]);
+        state.tunnels = vec![entry(3000, TunnelOrigin::Auto)];
+        let closed = state.switch_policy(DetectedPortsMode::Auto.into());
+        assert!(closed.is_empty());
+        assert_eq!(state.tunnels.len(), 1);
+    }
+
+    #[test]
     fn a_port_forwarded_by_hand_is_not_automatic() {
         let mut state = selecting(&[(3000, 3000)]);
         assert_eq!(forward_origin(&state, 3000), TunnelOrigin::Auto);

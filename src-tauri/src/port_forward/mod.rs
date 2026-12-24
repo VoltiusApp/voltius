@@ -159,6 +159,20 @@ impl SessionPfState {
             owner_session,
         }
     }
+
+    /// Returns the automatic tunnels the new policy ends, for cancelling.
+    pub(crate) fn switch_policy(&mut self, policy: DetectPolicy) -> Vec<TunnelEntry> {
+        self.detect = policy;
+        if self.detect.is_automatic() {
+            return Vec::new();
+        }
+        self.paused = false;
+        self.take_automatic()
+    }
+
+    fn take_automatic(&mut self) -> Vec<TunnelEntry> {
+        poller::take_tunnels(self, |t| matches!(t.origin, TunnelOrigin::Auto))
+    }
 }
 
 /// Terminals still attached to a host key.
@@ -434,8 +448,7 @@ impl PortForwardManager {
             return;
         }
 
-        state.paused &= policy.is_automatic();
-        state.detect = policy;
+        let closed = state.switch_policy(policy);
         if enabled {
             state.suppressed_ports.extend(persisted);
             state.owner_session = Some(session_id.to_string());
@@ -444,6 +457,7 @@ impl PortForwardManager {
         }
         self.restart_poller(&key, state, handle);
         drop(sessions);
+        closed.iter().for_each(cancel_entry);
         self.emit_state_for_key(&key).await;
     }
 
@@ -482,15 +496,13 @@ impl PortForwardManager {
             }
             state.paused = paused;
             if paused {
-                poller::take_tunnels(state, |t| matches!(t.origin, TunnelOrigin::Auto))
+                state.take_automatic()
             } else {
                 self.restart_poller(&key, state, handle);
                 Vec::new()
             }
         };
-        for entry in &closed {
-            cancel_entry(entry);
-        }
+        closed.iter().for_each(cancel_entry);
         self.emit_state_for_key(&key).await;
     }
 
