@@ -1,6 +1,6 @@
 import { revealSession } from "./tabActivation";
 import { goToTerminal } from "@/stores/uiStore";
-import { resolveRemoteSessions, type RemoteSession } from "@/stores/liveSessionManifestCore";
+import { resolveRemoteSessions, tombstoneReason, type RemoteSession, type TombstoneReason } from "@/stores/liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "@/stores/crossDeviceSessionsStore";
 import { addSession, mainSessionStore } from "@/stores/sessionStore";
 import { findAnyConnection } from "@/stores/connectionStore";
@@ -57,12 +57,23 @@ export async function joinRemoteSession(j: RemoteSession): Promise<void> {
   await mainSessionStore.getState().reconnect(j.sessionId, { restore: true, joinShared: true });
 }
 
-/** The host says this session no longer exists (attach probe failed): drop the
- * tab and tombstone it so other devices' tabs and cards die too. */
-export function sessionEnded(sessionId: string): void {
+/** The session is gone from the host or the user closed it: drop the tab and
+ * tombstone it so other devices see it too. */
+export function sessionEnded(sessionId: string, reason: TombstoneReason): void {
   mainSessionStore.getState().removeSession(sessionId);
-  useCrossDeviceSessionsStore.getState().markClosed(sessionId);
+  useCrossDeviceSessionsStore.getState().markClosed(sessionId, reason);
   publishLiveSessionsNow();
+}
+
+/** Why a session id was tombstoned locally or by another device. */
+export function tombstoneReasonFor(sessionId: string): TombstoneReason | undefined {
+  const { manifests, tombstones } = useCrossDeviceSessionsStore.getState();
+  return tombstoneReason(
+    sessionId,
+    tombstones,
+    Object.values(manifests),
+    localStorage.getItem("voltius.device_id") ?? "",
+  );
 }
 
 /** Destroy a persistent session on a host this device is not attached to, then
@@ -99,7 +110,7 @@ export async function killRemoteSession(
   }
   if (!killed) return { ok: false, reason: "error" };
 
-  useCrossDeviceSessionsStore.getState().markClosed(j.sessionId);
+  useCrossDeviceSessionsStore.getState().markClosed(j.sessionId, "closed");
   publishLiveSessionsNow();
   return { ok: true };
 }
@@ -114,6 +125,8 @@ export function runClosedCheck(): void {
   if (closedIds.length === 0) return;
   const { sessions } = mainSessionStore.getState();
   for (const id of closedIds) {
+    // A "gone" session is left to its own reconnect, which may recreate it.
+    if (tombstoneReasonFor(id) !== "closed") continue;
     const session = sessions.find((s) => s.id === id);
     if (session && session.status !== "connected") {
       mainSessionStore.getState().removeSession(id);

@@ -456,7 +456,8 @@
     "xterm": {
       "linkTooltip": "Alt+clique para abrir",
       "sessionClosed": "Sessão encerrada",
-      "serialClosed": "Conexão serial encerrada"
+      "serialClosed": "Conexão serial encerrada",
+      "restoredNewShell": "A sessão anterior foi encerrada no servidor. Novo shell iniciado."
     },
     "pasteImage": {
       "uploading": "Enviando captura de tela",

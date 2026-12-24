@@ -438,7 +438,8 @@
     "xterm": {
       "linkTooltip": "Alt+单击以打开",
       "sessionClosed": "会话已关闭",
-      "serialClosed": "串口连接已关闭"
+      "serialClosed": "串口连接已关闭",
+      "restoredNewShell": "之前的会话已在服务器上结束。已启动新的 Shell。"
     },
     "pasteImage": {
       "uploading": "正在上传截图",
