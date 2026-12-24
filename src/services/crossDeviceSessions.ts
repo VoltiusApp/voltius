@@ -60,7 +60,7 @@ export async function joinRemoteSession(j: RemoteSession): Promise<void> {
 /** The host says this session no longer exists (attach probe failed) or the
  * user closed it: drop the tab and tombstone it so other devices' tabs and
  * cards die too. */
-export function sessionEnded(sessionId: string, reason: TombstoneReason = "gone"): void {
+export function sessionEnded(sessionId: string, reason: TombstoneReason): void {
   mainSessionStore.getState().removeSession(sessionId);
   useCrossDeviceSessionsStore.getState().markClosed(sessionId, reason);
   publishLiveSessionsNow();

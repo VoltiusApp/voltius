@@ -119,29 +119,29 @@ function isValidClosed(x: unknown): x is ClosedSession {
 }
 
 /** Why a session id was retired: "closed" means a user closed or killed it,
- *  "gone" means the host reported its multiplexer missing. Missing reasons
- *  from older peers count as "gone" (not a deliberate close). */
+ *  "gone" means the host reported its multiplexer missing. Older peers and
+ *  tombstones stored before reasons count as "closed", keeping their behavior. */
 export function tombstoneReason(
   sessionId: string,
   myTombstones: Record<string, SessionTombstone>,
   manifests: LiveSessionManifest[],
   myDeviceId: string,
 ): TombstoneReason | undefined {
-  let found = false;
+  let foundGone = false;
   const own = myTombstones[sessionId];
   if (own) {
-    if (own.reason === "closed") return "closed";
-    found = true;
+    if (own.reason !== "gone") return "closed";
+    foundGone = true;
   }
   for (const manifest of manifests) {
     if (manifest.deviceId === myDeviceId) continue;
     for (const closed of manifest.closedSessions) {
       if (closed.id !== sessionId) continue;
-      if (closed.reason === "closed") return "closed";
-      found = true;
+      if (closed.reason !== "gone") return "closed";
+      foundGone = true;
     }
   }
-  return found ? "gone" : undefined;
+  return foundGone ? "gone" : undefined;
 }
 
 export interface RemoteSession {

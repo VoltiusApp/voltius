@@ -29,7 +29,7 @@ const liveStore = (restore: boolean, createIfGone: boolean, initialCwd?: string)
     ...(initialCwd ? { initialCwd } : {}),
   })),
   sessionEnded: (id) => {
-    void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id));
+    void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id, "gone"));
   },
 });
 
@@ -95,7 +95,7 @@ export function sessionClosed(sessionType: string, sessionId: string, remoteExit
         // The shell is already gone; this drops the transport and the tab.
         const persist = !!useSessionStore.getState().sessions.find((s) => s.id === id)?.persist;
         void import("@/services/closeSession").then(({ closeSession }) => closeSession(id));
-        if (persist) void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id));
+        if (persist) void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id, "closed"));
       },
     },
     remoteExit,

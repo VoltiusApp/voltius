@@ -120,7 +120,7 @@ test("runClosedCheck ignores closedIds with no matching local tab", () => {
 });
 
 test("sessionEnded removes tab, tombstones it, and republishes", () => {
-  sessionEnded("s5");
+  sessionEnded("s5", "gone");
   expect(h.removeSession).toHaveBeenCalledWith("s5");
   expect(h.markClosed).toHaveBeenCalledWith("s5", "gone");
   expect(h.publishLiveSessionsNow).toHaveBeenCalledTimes(1);

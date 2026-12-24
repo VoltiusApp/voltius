@@ -55,6 +55,7 @@ vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.f
 import { useSessionStore } from "./sessionStore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
 import { resolveLoginSync, setLoginSyncPending } from "@/services/loginSyncGate";
+import { inBackground, isInBackground } from "@/services/authPrompt";
 import { sshConnect } from "@/services/ssh";
 import { VaultUnreadableError } from "@/services/vaultErrors";
 
@@ -244,6 +245,21 @@ describe("session error state", () => {
     await useSessionStore.getState().retryConnect(freshId, {}, false);
     expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: freshId, attachOnly: false }));
     expect(useSessionStore.getState().sessions[0]).toMatchObject({ id: freshId, status: "connected" });
+  });
+
+  test("the fresh restore dial stays in background mode under the new id", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    let backgroundDuringFresh = false;
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockImplementationOnce(async (params) => {
+        backgroundDuringFresh = isInBackground(params.sessionId);
+      });
+    await inBackground("s1", () => useSessionStore.getState().reconnect("s1", {
+      restore: true, joinShared: true, createIfGone: true,
+    }));
+    expect(backgroundDuringFresh).toBe(true);
+    expect(useSessionStore.getState().sessions[0].status).toBe("connected");
   });
 
   test("markError records the message and the error status", () => {

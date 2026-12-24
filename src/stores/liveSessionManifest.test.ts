@@ -278,7 +278,7 @@ const remoteReasons = mkManifest("devB", "desktop", "2026-06-11T11:00:00Z", [], 
 ]);
 assertEqual(tombstoneReason("s1", {}, [remoteReasons], "devA"), "closed", "user close is told apart");
 assertEqual(tombstoneReason("s2", {}, [remoteReasons], "devA"), "gone", "found-gone is told apart");
-assertEqual(tombstoneReason("s3", {}, [remoteReasons], "devA"), "gone", "missing legacy reason counts as gone");
+assertEqual(tombstoneReason("s3", {}, [remoteReasons], "devA"), "closed", "missing legacy reason counts as closed");
 assertEqual(tombstoneReason("s4", {}, [remoteReasons], "devA"), undefined, "no tombstone means unknown");
 assertEqual(
   tombstoneReason("s2", { s2: { closedAt: "2026-06-11T10:00:00Z", reason: "closed" } }, [remoteReasons], "devA"),

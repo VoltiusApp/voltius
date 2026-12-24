@@ -33,6 +33,7 @@ import { goToTerminal, useUIStore } from "./uiStore";
 import { preferredShellSetting } from "./terminalSettingsStore";
 import { getToggle, hostToggle } from "./toggleSettingsStore";
 import { whenLoginSyncSettledWithin } from "@/services/loginSyncGate";
+import { inBackground, isInBackground } from "@/services/authPrompt";
 import { useLayoutStore } from "./layoutStore";
 import { useTerminalCwdStore } from "./terminalCwdStore";
 import { usePanelSftpStore } from "./panelSftpStore";
@@ -486,13 +487,14 @@ async function recreateRestoredSession(
     return { ok: false };
   }
 
+  const wasBackground = isInBackground(sessionId);
   const newId = crypto.randomUUID();
   rekeySession(set, sessionId, newId, initialCwd);
   const fresh: TerminalSession = { ...session, id: newId };
   // Let the terminal view remount and attach the output stream for the new id first.
   await nextTick();
   try {
-    const credentials = await redialSsh(
+    const dial = () => redialSsh(
       fresh,
       connection,
       () => credentialsFor(newId),
@@ -501,6 +503,9 @@ async function recreateRestoredSession(
       true,
       initialCwd,
     );
+    // A restore dial must never open a sign-in dialog, even though it now runs
+    // under the new id after the tab moved there.
+    const credentials = await (wasBackground ? inBackground(newId, dial) : dial());
     setSkipPick(set, newId, false);
     markSshConnected(set, newId, credentials?.username ?? session.connectedUsername);
     if (credentials) reportConnectionAudit(connection, "connection.started", credentials);
