@@ -54,7 +54,7 @@ fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
     if let Some(fixed) = placement(current, &areas) {
         let title_bar = size
             .height
-            .saturating_sub(crate::terminal_windows::content_size(&window)?.height);
+            .saturating_sub(crate::terminal_windows::content_size(window)?.height);
         window.set_size(PhysicalSize::new(
             fixed.width,
             fixed.height.saturating_sub(title_bar),
