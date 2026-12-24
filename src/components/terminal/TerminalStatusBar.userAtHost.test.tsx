@@ -14,7 +14,10 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/hooks/useAllConnections", () => {
-  const connections = [{ id: "c1", username: "root", host: "web-01", port: 22 }];
+  const connections = [
+    { id: "c1", username: "root", host: "web-01", port: 22 },
+    { id: "v6", username: "root", host: "2001:db8::1", port: 22 },
+  ];
   return {
     useAllConnections: () => connections,
     useConnection: (id: string) => connections.find((c) => c.id === id),
@@ -27,9 +30,9 @@ afterEach(() => {
   useSessionStore.setState({ sessions: [] });
 });
 
-const renderFor = (session: Partial<TerminalSession>) => {
-  useSessionStore.setState({ sessions: [{ id: "s1", connectionId: "c1", connectionName: "web-01", status: "connected", type: "ssh", ...session }] });
-  render(<TerminalStatusBar sessionId="s1" sessionType="ssh" connectionId="c1" sessionStatus="connected" />);
+const renderFor = (session: Partial<TerminalSession>, connectionId = "c1") => {
+  useSessionStore.setState({ sessions: [{ id: "s1", connectionId, connectionName: "web-01", status: "connected", type: "ssh", ...session }] });
+  render(<TerminalStatusBar sessionId="s1" sessionType="ssh" connectionId={connectionId} sessionStatus="connected" />);
 };
 
 test("the status bar shows the user the session authenticated as", () => {
@@ -40,6 +43,14 @@ test("the status bar shows the user the session authenticated as", () => {
 test("a session with no recorded user shows the host's, as before", () => {
   renderFor({});
   expect(screen.getByTitle("root@web-01:22").textContent).toBe("root@web-01:22");
+});
+
+test("an IPv6 host is shown in brackets but copied without them", () => {
+  renderFor({}, "v6");
+  const login = screen.getByTitle("root@[2001:db8::1]:22");
+  expect(login.textContent).toBe("root@[2001:db8::1]:22");
+  fireEvent.click(login);
+  expect(vi.mocked(writeClipboard).mock.calls).toEqual([["root@2001:db8::1"]]);
 });
 
 test("clicking the login copies it without the port, so it works after ssh", () => {

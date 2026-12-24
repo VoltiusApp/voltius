@@ -12,6 +12,7 @@ import { connectionIconKey } from "@/utils/iconOptions";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { Connection, Identity } from "@/types";
 import { reasonTitle } from "@/components/shared/greyed";
+import { hostAndPort } from "@/utils/connectionType";
 
 export interface HostUnlink {
   allowed: (conn: Connection) => boolean;
@@ -105,7 +106,7 @@ export function LinkedToSection({ hosts, identities = [], unlink, onLeave }: {
                 />
               )}
               title={connectionDisplayName(c)}
-              subtitle={`${c.username}@${c.host}:${c.port}`}
+              subtitle={`${c.username}@${hostAndPort(c)}`}
             >
               <RowButton
                 icon="lucide:pencil"

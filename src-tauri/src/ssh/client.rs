@@ -3,7 +3,7 @@ use crate::host_authorities::{self, verify_host_certificate};
 use crate::knock::{self, KnockError, KnockSpec};
 use crate::known_hosts::{ConflictPrompt, FirstSight, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
-use crate::proxy::{self, ProxyError, ProxySpec};
+use crate::proxy::{self, authority, ProxyError, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use russh::client::{self, AuthResult, KeyboardInteractiveAuthResponse, Prompt};
 use russh::keys::ssh_key::{Fingerprint, HashAlg};
@@ -1257,9 +1257,10 @@ pub(crate) async fn dial_through(
 }
 
 pub(crate) fn hop_detail(host: &str, port: u16, suffix: &str, via: Option<&str>) -> String {
+    let address = authority(host, port);
     match via {
-        Some(v) => format!("{host}:{port}{suffix} via {v}"),
-        None => format!("{host}:{port}{suffix}"),
+        Some(v) => format!("{address}{suffix} via {v}"),
+        None => format!("{address}{suffix}"),
     }
 }
 
@@ -1431,7 +1432,12 @@ async fn chain_jumps(
             .reach_through(&current, config, known_hosts, sink, hop_ask.as_ref())
             .await?;
         passed.push(Arc::new(std::mem::replace(&mut current, next)));
-        reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
+        reached(hop_detail(
+            &jump.host,
+            jump.port,
+            &format!(" (jump {})", i + 2),
+            None,
+        ));
     }
     Ok((current, passed))
 }
@@ -1692,7 +1698,7 @@ pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16
         app,
         session_id,
         SshStep::TcpConnected,
-        format!("{host}:{port} (shared connection)"),
+        hop_detail(host, port, " (shared connection)", None),
     );
 }
 
@@ -1857,7 +1863,7 @@ pub async fn connect(
                     &app,
                     &session_id,
                     SshStep::TcpConnected,
-                    format!("{}:{}", host, port),
+                    authority(host, port),
                 );
                 (h, slots)
             };

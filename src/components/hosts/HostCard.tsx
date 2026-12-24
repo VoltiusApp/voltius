@@ -34,7 +34,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel, hostAndPort } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -325,7 +325,7 @@ function HostCardBody({
             {isSerial
               ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
               : isDb ? databaseSubtitle(connection)
-              : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
+              : `${shownUsername ? `${shownUsername}@` : ""}${hostAndPort(connection)}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
             }
           </p>
           {anyManaged && <span className="w-24 shrink-0 flex"><ManagedBadge id={connection.id} /></span>}

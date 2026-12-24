@@ -1,4 +1,5 @@
 import type { ParsedConnection } from "./connectionUrl";
+import { hostAndPort } from "@/utils/connectionType";
 
 /** One `.pgpass` line without its password; null is libpq's `*` wildcard. */
 export interface PgpassEntry {
@@ -47,6 +48,6 @@ export function pgpassConnection(entry: PgpassEntry, password: string | null, so
 export function pgpassLabel(entry: PgpassEntry): { name: string; sub: string } {
   return {
     name: `${entry.user ?? ANY}@${entry.host ?? ANY}`,
-    sub: `${entry.host ?? ANY}:${entry.port ?? ANY}/${entry.database ?? ANY}`,
+    sub: `${hostAndPort({ host: entry.host ?? ANY, port: entry.port ?? ANY })}/${entry.database ?? ANY}`,
   };
 }
