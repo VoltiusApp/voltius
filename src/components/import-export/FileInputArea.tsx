@@ -1,9 +1,10 @@
 import { readClipboard } from "../../utils/clipboard";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { ActionBtn } from "./shared";
+import { useFileDropZone } from "@/hooks/useFileDropZone";
+import { appToast } from "@/services/appToast";
 import { decodeLegacyText } from "@/utils/decodeLegacyText";
+import { ActionBtn } from "./shared";
 
 interface FileInputAreaProps {
   text: string;
@@ -21,25 +22,18 @@ export function FileInputArea({
   openLabel, hasError, rows = 5, onClear,
 }: FileInputAreaProps) {
   const { t } = useTranslation();
-  const [dragging, setDragging] = useState(false);
   const resolvedOpenLabel = openLabel ?? t("importExport.fileInput.openFileDefault");
-
-  const loadFile = (file: File | undefined) => {
-    if (file) void file.arrayBuffer().then((buf) => onChange(decodeLegacyText(new Uint8Array(buf)), file.name));
-  };
+  const { ref, dragging, dropProps, loadWebFiles } = useFileDropZone({
+    onFiles: ([file]) => onChange(decodeLegacyText(file.bytes), file.name),
+    onError: () => appToast("error", t("keychain.dropZone.error")),
+  });
 
   const handleFileOpen = () => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = fileAccept;
-    input.onchange = () => loadFile(input.files?.[0]);
+    input.onchange = () => loadWebFiles(input.files);
     input.click();
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    loadFile(e.dataTransfer.files[0]);
   };
 
   const handleClear = () => {
@@ -64,9 +58,8 @@ export function FileInputArea({
         )}
       </div>
       <div
-        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
+        ref={ref}
+        {...dropProps}
         className="relative"
       >
         <textarea

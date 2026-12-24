@@ -563,6 +563,30 @@ async fn local_size(path: &str) -> Result<u64, ReadError> {
         .len())
 }
 
+async fn read_local_bytes(path: &str, max_bytes: u64) -> Result<Vec<u8>, ReadError> {
+    let ensure_within = |size: u64| {
+        (size <= max_bytes)
+            .then_some(())
+            .ok_or(ReadError::TooLarge {
+                size,
+                limit: max_bytes,
+            })
+    };
+    let meta = tokio::fs::metadata(path).await.map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("Not a regular file".to_string().into());
+    }
+    ensure_within(meta.len())?;
+    let bytes = read_local(path, max_bytes).await?;
+    ensure_within(bytes.len() as u64)?;
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub async fn fs_read_bytes(path: String, max_bytes: u64) -> Result<Response, ReadError> {
+    Ok(Response::new(read_local_bytes(&path, max_bytes).await?))
+}
+
 #[tauri::command]
 pub async fn fs_read_file(path: String, max_bytes: u64) -> Result<EditorFile, ReadError> {
     let stamp = stamp_of(&LocalFs, &path).await.ok().flatten();
@@ -775,5 +799,42 @@ mod tests {
 
         let owners = fs_owners(vec![path]).await.unwrap();
         assert_eq!((owners[0].uid, owners[0].gid), (meta.uid(), meta.gid()));
+    }
+
+    #[tokio::test]
+    async fn read_local_bytes_reads_regular_files_and_symlinks_within_cap() {
+        use super::{read_local_bytes, ReadError};
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("reg.dat");
+        let raw = vec![0xff, 0xfe, b'k', 0x00, b'e', 0x00, b'y', 0x00];
+        fs::write(&file, &raw).unwrap();
+
+        let got = read_local_bytes(&file.to_string_lossy(), 64)
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(got, raw);
+
+        assert!(matches!(
+            read_local_bytes(&file.to_string_lossy(), 4).await,
+            Err(ReadError::TooLarge { size: 8, limit: 4 })
+        ));
+        assert!(matches!(
+            read_local_bytes(&tmp.path().to_string_lossy(), 64).await,
+            Err(ReadError::Io { .. })
+        ));
+
+        #[cfg(unix)]
+        {
+            let link = tmp.path().join("key_link");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            assert_eq!(
+                read_local_bytes(&link.to_string_lossy(), 64)
+                    .await
+                    .ok()
+                    .unwrap(),
+                raw
+            );
+        }
     }
 }

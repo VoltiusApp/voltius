@@ -616,6 +616,7 @@ pub fn run() {
             commands::fs::fs_write_text_home,
             commands::fs::fs_exists_home,
             commands::fs::fs_stat,
+            commands::fs::fs_read_bytes,
             commands::fs::fs_read_file,
             commands::fs::fs_read_image,
             commands::clipboard::clipboard_write_rgba,

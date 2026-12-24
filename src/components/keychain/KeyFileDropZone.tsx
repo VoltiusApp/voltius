@@ -1,11 +1,16 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
+import { useFieldsReadOnly } from "@/components/shared/editAccess";
+import { useFileDropZone, type DroppedFileBytes } from "@/hooks/useFileDropZone";
 import { pickWithFileInput } from "@/services/systemDialog";
 
-// ─────────────────────────────────────────────────────────────────
-// KeyFileDropZone
-// ─────────────────────────────────────────────────────────────────
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+function decodeKeyText(bytes: Uint8Array): string {
+  if (bytes.includes(0)) throw new Error("binary");
+  return utf8.decode(bytes);
+}
 
 export function KeyFileDropZone({
   onPrivateKey,
@@ -15,92 +20,74 @@ export function KeyFileDropZone({
   onPublicKey: (v: string) => void;
 }) {
   const { t } = useTranslation();
-  const [dragging, setDragging] = useState(false);
+  const readOnly = useFieldsReadOnly();
   const [status, setStatus] = useState<"idle" | "ok" | "err">("idle");
-  const counterRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = (e.target?.result as string) ?? "";
-      const isPublic =
-        file.name.endsWith(".pub") ||
-        /^(ssh-|ecdsa-|sk-)/.test(text.trimStart());
-      if (isPublic) {
-        onPublicKey(text.trim());
-      } else {
-        onPrivateKey(text.trim());
+  const flash = (next: "ok" | "err") => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setStatus(next);
+    timerRef.current = setTimeout(() => setStatus("idle"), 2000);
+  };
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const handleFiles = (files: DroppedFileBytes[]) => {
+    try {
+      const parsed = files.map(({ name, bytes }) => ({ name, text: decodeKeyText(bytes) }));
+      for (const { name, text } of parsed) {
+        const isPublic = name.endsWith(".pub") || /^(ssh-|ecdsa-|sk-)/.test(text.trimStart());
+        if (isPublic) onPublicKey(text.trim());
+        else onPrivateKey(text.trim());
       }
-      setStatus("ok");
-      setTimeout(() => setStatus("idle"), 2000);
-    };
-    reader.onerror = () => {
-      setStatus("err");
-      setTimeout(() => setStatus("idle"), 2000);
-    };
-    reader.readAsText(file);
+      flash("ok");
+    } catch {
+      flash("err");
+    }
   };
 
-  const onDragEnter = (e: React.DragEvent) => {
-    e.preventDefault();
-    counterRef.current += 1;
-    setDragging(true);
-  };
-  const onDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    counterRef.current -= 1;
-    if (counterRef.current === 0) setDragging(false);
-  };
-  const onDragOver = (e: React.DragEvent) => e.preventDefault();
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    counterRef.current = 0;
-    setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) handleFile(file);
-  };
+  const { ref, dragging, dropProps, loadWebFiles } = useFileDropZone({
+    disabled: readOnly,
+    multiple: true,
+    onFiles: handleFiles,
+    onError: () => flash("err"),
+  });
 
-  const borderColor = dragging
+  const toneColor = dragging
     ? "var(--t-accent)"
     : status === "ok"
     ? "var(--t-status-connected)"
     : status === "err"
     ? "var(--t-status-error)"
-    : "var(--t-border)";
-
+    : null;
+  const borderColor = toneColor ?? "var(--t-border)";
+  const iconColor = toneColor ?? "var(--t-text-dim)";
   const bgColor = dragging
     ? "color-mix(in srgb, var(--t-accent) 8%, transparent)"
     : "transparent";
 
-  const iconColor = dragging
-    ? "var(--t-accent)"
-    : status === "ok"
-    ? "var(--t-status-connected)"
-    : status === "err"
-    ? "var(--t-status-error)"
-    : "var(--t-text-dim)";
-
   return (
     <div
+      ref={ref}
       className="m-3 flex flex-col items-center justify-center gap-2 rounded-lg py-5 transition-all duration-150"
       style={{
         border: `1.5px dashed ${borderColor}`,
         background: bgColor,
-        cursor: "pointer",
+        cursor: readOnly ? "default" : "pointer",
       }}
-      onClick={() => { if (inputRef.current) pickWithFileInput(inputRef.current); }}
-      onDragEnter={onDragEnter}
-      onDragLeave={onDragLeave}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
+      onClick={() => { if (!readOnly && inputRef.current) pickWithFileInput(inputRef.current); }}
+      {...dropProps}
     >
       <input
         ref={inputRef}
         type="file"
+        multiple
         className="hidden"
         accept=".pem,.key,.pub,.ppk,*"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }}
+        onChange={(e) => { loadWebFiles(e.target.files); e.target.value = ""; }}
       />
       <Icon
         icon={
