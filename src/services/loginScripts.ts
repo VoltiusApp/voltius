@@ -125,6 +125,7 @@ export function createLoginScriptEngine(
   const compiled = compileLoginScripts(scripts);
   const filter = createTerminalTextFilter();
   let buffer = "";
+  let trimmed = 0;
   let index = 0;
   let started = false;
   let done = false;
@@ -139,7 +140,11 @@ export function createLoginScriptEngine(
 
   const append = (text: string) => {
     buffer += text;
-    if (buffer.length > MAX_OUTPUT_BUFFER) buffer = buffer.slice(buffer.length - MAX_OUTPUT_BUFFER);
+    if (buffer.length > MAX_OUTPUT_BUFFER) {
+      const cut = buffer.length - MAX_OUTPUT_BUFFER;
+      buffer = buffer.slice(cut);
+      trimmed += cut;
+    }
   };
 
   const process = async () => {
@@ -158,6 +163,7 @@ export function createLoginScriptEngine(
           onSend(script.send);
           continue;
         }
+        const startTrimmed = trimmed;
         const outcome = await match(script.expect, buffer);
         if (done) return;
         if (outcome.kind === "timeout") {
@@ -165,7 +171,14 @@ export function createLoginScriptEngine(
           return;
         }
         if (outcome.kind === "no-match") break;
-        buffer = buffer.slice(outcome.index + outcome.length);
+        // A match answered against a buffer that was trimmed during the await still
+        // refers to that older text; shift it, or retry if the match was trimmed away.
+        const offset = outcome.index - (trimmed - startTrimmed);
+        if (offset < 0) {
+          queued = true;
+          break;
+        }
+        buffer = buffer.slice(offset + outcome.length);
         index++;
         onSend(script.send);
       }

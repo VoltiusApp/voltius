@@ -8,9 +8,11 @@ const scope = self as unknown as {
 scope.onmessage = ({ data }) => {
   try {
     const match = new RegExp(data.source).exec(data.text);
-    scope.postMessage(match ? { index: match.index, length: match[0].length } : null);
+    scope.postMessage(match
+      ? { kind: "match", index: match.index, length: match[0].length }
+      : { kind: "no-match" });
   } catch {
-    scope.postMessage(null);
+    scope.postMessage({ kind: "no-match" });
   }
 };
 

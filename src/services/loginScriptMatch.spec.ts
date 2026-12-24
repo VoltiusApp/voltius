@@ -19,7 +19,7 @@ function fakeWorkers({ stuck = [] as string[], start = "ready" as "ready" | "err
         state.requests.push(source);
         if (stuck.includes(source)) return;
         const m = new RegExp(source).exec(text);
-        queueMicrotask(() => worker.onmessage?.({ data: m ? { index: m.index, length: m[0].length } : null }));
+        queueMicrotask(() => worker.onmessage?.({ data: m ? { kind: "match", index: m.index, length: m[0].length } : { kind: "no-match" } }));
       },
     };
     queueMicrotask(() => {
@@ -43,9 +43,9 @@ describe("createLoginScriptMatcher", () => {
   });
 
   it("terminates a worker caught in backtracking and stops with a timeout", async () => {
-    const { spawn, spawned } = fakeWorkers({ stuck: ["(a+)+$"] });
+    const { spawn, spawned } = fakeWorkers({ stuck: ["slow"] });
     const match = createLoginScriptMatcher(spawn);
-    const answer = match("(a+)+$", "aaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const answer = match("slow", "aaaaaaaaaaaaaaaaaaaaaaaaaa");
     await vi.advanceTimersByTimeAsync(LOGIN_SCRIPT_MATCH_TIME_LIMIT_MS * 2);
     expect(await answer).toEqual({ kind: "timeout" });
     expect(spawned.every((worker) => worker.terminated)).toBe(true);

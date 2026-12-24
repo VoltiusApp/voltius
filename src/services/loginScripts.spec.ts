@@ -218,6 +218,33 @@ describe("createLoginScriptEngine", () => {
     expect(sent).toEqual(["go"]);
   });
 
+  it("keeps remaining output when the buffer is trimmed during an async match", async () => {
+    const sent: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let first = true;
+    const slowMatch: MatchLoginScript = async (source, text) => {
+      const m = new RegExp(source).exec(text);
+      if (first) {
+        first = false;
+        await gate;
+      }
+      return m ? { kind: "match", index: m.index, length: m[0].length } : { kind: "no-match" };
+    };
+    const engine = createLoginScriptEngine([
+      script("login: $", "first"),
+      script("NEXT> ", "second"),
+    ], (t) => sent.push(t), undefined, slowMatch);
+    engine.feed("x".repeat(60000) + "login: ");
+    engine.start();
+    await flush();
+    engine.feed("NEXT> " + "y".repeat(30000));
+    release();
+    await flush();
+    await flush();
+    expect(sent).toEqual(["first", "second"]);
+  });
+
   it("does not send twice when start is called again", () => {
     const onSend = vi.fn();
     const engine = createLoginScriptEngine([script("", "go")], onSend, undefined, regexMatch);

@@ -12,6 +12,7 @@ vi.mock("@/stores/connectivitySettingsStore", () => ({
 }));
 
 import { LoginScriptsEditor, useLoginScriptField } from "./LoginScriptsEditor";
+import { MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
 afterEach(cleanup);
 
@@ -35,6 +36,12 @@ describe("LoginScriptsEditor", () => {
     expect(screen.getByText("Invalid regular expression")).toBeTruthy();
     fireEvent.change(screen.getAllByRole("textbox")[1], { target: { value: "uptime" } });
     expect(onChange).toHaveBeenLastCalledWith([{ id: "1", expect: "[", send: "uptime" }]);
+  });
+
+  test("disables adding beyond the row limit", () => {
+    const many = Array.from({ length: MAX_LOGIN_SCRIPTS }, (_, i) => ({ id: `r${i}`, expect: "", send: "x" }));
+    render(<LoginScriptsEditor scripts={many} onChange={vi.fn()} />);
+    expect(screen.getByText("New item").closest("button")?.disabled).toBe(true);
   });
 
   test("removes a row", () => {

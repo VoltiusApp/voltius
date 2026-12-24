@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { Connection, LoginScript } from "@/types";
-import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, isValidLoginScriptExpect } from "@/services/loginScripts";
+import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, MAX_LOGIN_SCRIPTS, isValidLoginScriptExpect } from "@/services/loginScripts";
 import { getGlobalLoginScripts, useGlobalLoginScripts } from "@/stores/connectivitySettingsStore";
 import { usePolicyLock } from "@/stores/policyStore";
 import { FormHint } from "@/components/shared/FormHint";
@@ -24,6 +24,7 @@ export function LoginScriptsEditor({
   const update = (id: string, patch: Partial<LoginScript>) =>
     onChange(scripts.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const remove = (id: string) => onChange(scripts.filter((s) => s.id !== id));
+  const atLimit = scripts.length >= MAX_LOGIN_SCRIPTS;
   const add = () => onChange([...scripts, { id: crypto.randomUUID(), expect: "", send: "" }]);
 
   return (
@@ -76,7 +77,7 @@ export function LoginScriptsEditor({
       })}
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || atLimit}
         onClick={add}
         className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium bg-(--t-bg-input) border border-(--t-border) text-(--t-accent) hover:opacity-75 disabled:opacity-50"
       >

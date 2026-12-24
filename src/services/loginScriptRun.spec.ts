@@ -108,7 +108,7 @@ describe("armLoginScriptRun", () => {
 
   it("stops and warns the user when the worker times out", async () => {
     h.match.mockResolvedValueOnce({ kind: "timeout" });
-    const run = await arm("s10", [{ id: "1", expect: "(a+)+$", send: "secret" }]);
+    const run = await arm("s10", [{ id: "1", expect: "slow", send: "secret" }]);
     run.start();
     emit("s10", "aaaa");
     await vi.waitFor(() => expect(h.toast).toHaveBeenCalledWith("warning", expect.stringContaining("box")));
