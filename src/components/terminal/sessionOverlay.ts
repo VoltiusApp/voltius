@@ -19,3 +19,8 @@ export function sessionUser(session: Pick<TerminalSession, "connectedUsername"> 
 export function sessionUserAtHost(session: Pick<TerminalSession, "connectedUsername"> | undefined, conn: Pick<Connection, "username" | "host">): string {
   return `${sessionUser(session, conn)}@${conn.host}`;
 }
+
+/** For display: `ssh` takes neither the port nor the IPv6 brackets, so copy `sessionUserAtHost`. */
+export function sessionAddress(session: Pick<TerminalSession, "connectedUsername"> | undefined, conn: Pick<Connection, "username" | "host" | "port">): string {
+  return `${sessionUser(session, conn)}@${hostAndPort(conn)}`;
+}

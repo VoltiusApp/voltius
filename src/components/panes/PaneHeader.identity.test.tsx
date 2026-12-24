@@ -43,6 +43,15 @@ test("a session with no recorded user shows the host's, as before", () => {
   expect(screen.getByTitle("root@web-01:22").textContent).toBe("root@web-01:22");
 });
 
+test("an IPv6 host is shown in brackets but copied without them", () => {
+  useConnectionStore.setState({ connections: [{ ...host, host: "2001:db8::1" }] });
+  render(<PaneHeader paneId="p1" session={session} active />);
+  const login = screen.getByTitle("root@[2001:db8::1]:22");
+  expect(login.textContent).toBe("root@[2001:db8::1]:22");
+  fireEvent.click(login);
+  expect(vi.mocked(writeClipboard).mock.calls).toEqual([["root@2001:db8::1"]]);
+});
+
 test("clicking the login copies it without the port, so it works after ssh", () => {
   render(<PaneHeader paneId="p1" session={session} active />);
   fireEvent.click(screen.getByTitle("root@web-01:22"));

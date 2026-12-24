@@ -8,7 +8,7 @@ import { formatActiveTunnelLabel, getLocalTunnelHttpUrl } from "@/utils/tunnelFo
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
 import { sessionLabel } from "@/utils/sessionLabel";
-import { sessionUser } from "@/components/terminal/sessionOverlay";
+import { sessionAddress } from "@/components/terminal/sessionOverlay";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { cardGridProps } from "@/components/shared/cardGrid";
 import { SectionHeader, StatusPill } from "@/components/shared/SectionHeader";
@@ -16,7 +16,6 @@ import { StatusDot } from "@/components/shared/StatusDot";
 import { TextActionButton } from "@/components/shared/TextActionButton";
 import { TunnelStatusDot } from "@/components/shared/TunnelStatusDot";
 import type { ActiveTunnel } from "@/types";
-import { hostAndPort } from "@/utils/connectionType";
 import { AlwaysForwardButton } from "./AlwaysForwardButton";
 
 export function TunnelTypeBadge({ tunnelType }: { tunnelType: ActiveTunnel["tunnel_type"] }) {
@@ -108,7 +107,7 @@ export function ActiveTunnelsSection() {
                     <StatusDot tone="connected" label={t("portForwarding.activeTunnels.connected")} />
                   </div>
                   <p className="truncate text-xs text-(--t-text-dim)">
-                    {connection ? `${sessionUser(session, connection)}@${hostAndPort(connection)}` : session.id}
+                    {connection ? sessionAddress(session, connection) : session.id}
                   </p>
                 </div>
                 {totalForwards > 0 && (
