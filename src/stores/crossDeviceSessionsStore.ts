@@ -6,6 +6,7 @@ import {
   type LiveSessionManifest,
   type SessionOpen,
   type SessionTombstone,
+  type TombstoneReason,
 } from "./liveSessionManifestCore";
 
 interface CrossDeviceSessionsState {
@@ -17,7 +18,7 @@ interface CrossDeviceSessionsState {
   tombstones: Record<string, SessionTombstone>;
   ingestManifest: (raw: unknown) => void;
   ensureOpens: (sessionIds: string[]) => void;
-  markClosed: (sessionId: string) => void;
+  markClosed: (sessionId: string, reason?: TombstoneReason) => void;
 }
 
 function myDeviceId(): string | null {
@@ -52,9 +53,9 @@ export const useCrossDeviceSessionsStore = create<CrossDeviceSessionsState>()(
         }));
       },
 
-      markClosed: (sessionId) =>
+      markClosed: (sessionId, reason = "gone") =>
         set((s) => ({
-          tombstones: { ...s.tombstones, [sessionId]: { closedAt: new Date().toISOString() } },
+          tombstones: { ...s.tombstones, [sessionId]: { closedAt: new Date().toISOString(), reason } },
         })),
     }),
     {

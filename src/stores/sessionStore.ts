@@ -32,6 +32,7 @@ import { findSavedHostMatch } from "./savedHostMatch";
 import { goToTerminal, useUIStore } from "./uiStore";
 import { preferredShellSetting } from "./terminalSettingsStore";
 import { getToggle, hostToggle } from "./toggleSettingsStore";
+import { whenLoginSyncSettledWithin } from "@/services/loginSyncGate";
 import { useLayoutStore } from "./layoutStore";
 import { useTerminalCwdStore } from "./terminalCwdStore";
 import { usePanelSftpStore } from "./panelSftpStore";
@@ -99,11 +100,11 @@ interface SessionStore {
   removeSession: (sessionId: string) => void;
   /** `joinShared`: may open on a connection another tab of the host shares. Off for a reconnect the
    * user asked for, which must dial afresh. */
-  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean; createIfGone?: boolean }) => Promise<void>;
+  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean; createIfGone?: boolean; initialCwd?: string }) => Promise<void>;
   /** Silent reconnect for the auto-backoff loop: performs the same connect as
    * reconnect() but mutates no visible status, returning the outcome so the loop
    * can hold a single steady "reconnecting" state and decide what to surface. */
-  reconnectAttempt: (sessionId: string, options?: { restore?: boolean; createIfGone?: boolean }) => Promise<ReconnectAttemptResult>;
+  reconnectAttempt: (sessionId: string, options?: { restore?: boolean; createIfGone?: boolean; initialCwd?: string }) => Promise<ReconnectAttemptResult>;
   reconnectWithPassphrase: (sessionId: string, passphrase: string, save: boolean) => Promise<void>;
   retryConnect: (sessionId: string, override: ConnectRetryOverride, save: boolean) => Promise<void>;
   /** Saves settings on the session's host, e.g. Legacy Algorithms or NetBird, then reconnects. */
@@ -377,6 +378,7 @@ async function redialSsh(
   restore: boolean,
   joinShared: boolean,
   allowCreate = false,
+  initialCwd?: string,
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -394,6 +396,7 @@ async function redialSsh(
       restore,
       joinShared,
       attachOnly: !!(session.persist && session.everConnected && !allowCreate),
+      initialCwd,
       ...opts,
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
@@ -425,24 +428,88 @@ async function redialSsh(
   );
 }
 
-/** Reconnect dial; workspace restore falls back to creating a fresh shell when its
- *  old multiplexer is gone instead of dropping the tab. */
-async function redialReconnect(
+/** How long a restore waits for the login sync before checking tombstones again. */
+const RESTORE_TOMBSTONE_SYNC_WAIT_MS = 3_000;
+
+function nextTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Move a session tab and every store keyed by its id to a new id. */
+function rekeySession(set: SessionSetter, oldId: string, newId: string, initialCwd?: string) {
+  cancelBackoff(oldId);
+  connectOverrides.delete(oldId);
+  skipPickOnce.delete(oldId);
+  set((s) => ({
+    sessions: s.sessions.map((sess) => sess.id === oldId ? {
+      ...sess,
+      id: newId,
+      status: "connecting",
+      everConnected: false,
+      errorMessage: undefined,
+      errorCode: undefined,
+      errorParams: undefined,
+      identityPick: undefined,
+      skipIdentityPick: undefined,
+      connectedUsername: undefined,
+      reconnectWait: undefined,
+    } : sess),
+    activeSessionId: s.activeSessionId === oldId ? newId : s.activeSessionId,
+  }));
+  useLayoutStore.getState().rekeySession(oldId, newId);
+  useTerminalWindows.getState().rekeySession(oldId, newId);
+  const cwd = initialCwd ?? useTerminalCwdStore.getState().cwds[oldId];
+  useTerminalCwdStore.getState().clear(oldId);
+  if (cwd) useTerminalCwdStore.getState().setCwd(newId, cwd);
+}
+
+/** A restore dial reported SESSION_ENDED: decide whether the session was closed on
+ *  purpose or is merely gone, and recreate it under a fresh session id (so an old
+ *  tombstone can never retire the new shell). */
+async function recreateRestoredSession(
+  set: SessionSetter,
+  get: () => SessionStore,
   session: TerminalSession,
   connection: Connection,
-  credentialsFor: () => Promise<ResolvedCredentials>,
-  restore: boolean,
+  sessionId: string,
+  credentialsFor: (id: string) => Promise<ResolvedCredentials>,
   joinShared: boolean,
-  createIfGone: boolean,
-): Promise<ResolvedCredentials | undefined> {
-  const dial = (allowCreate: boolean) =>
-    redialSsh(session, connection, credentialsFor, restore, joinShared, allowCreate);
+  initialCwd?: string,
+): Promise<{ ok: boolean }> {
+  // Another device may have closed the session while this one was offline; let the
+  // startup sync land (bounded) before deciding, and then read the tombstones again.
+  await whenLoginSyncSettledWithin(RESTORE_TOMBSTONE_SYNC_WAIT_MS);
+  if (!get().sessions.some((s) => s.id === sessionId)) return { ok: false };
+  const { sessionEnded, tombstoneReasonFor } = await import("@/services/crossDeviceSessions");
+  if (tombstoneReasonFor(sessionId) === "closed") {
+    sessionEnded(sessionId, "closed");
+    return { ok: false };
+  }
+
+  const newId = crypto.randomUUID();
+  rekeySession(set, sessionId, newId, initialCwd);
+  const fresh: TerminalSession = { ...session, id: newId };
+  // Let the terminal view remount and attach the output stream for the new id first.
+  await nextTick();
   try {
-    return await dial(false);
+    const credentials = await redialSsh(
+      fresh,
+      connection,
+      () => credentialsFor(newId),
+      false,
+      joinShared,
+      true,
+      initialCwd,
+    );
+    setSkipPick(set, newId, false);
+    markSshConnected(set, newId, credentials?.username ?? session.connectedUsername);
+    if (credentials) reportConnectionAudit(connection, "connection.started", credentials);
+    if (!session.containerExec) void runHostCommand(connection, "pre", newId, "ssh");
+    return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!createIfGone || !isSessionEnded(msg)) throw err;
-    return dial(true);
+    setSkipPick(set, newId, false);
+    markSessionError(set, newId, err);
+    return { ok: false };
   }
 }
 
@@ -1164,7 +1231,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
             import("./crossDeviceSessionsStore"),
             import("@/services/liveSessionPublisher"),
           ]);
-          useCrossDeviceSessionsStore.getState().markClosed(sessionId);
+          useCrossDeviceSessionsStore.getState().markClosed(sessionId, "closed");
           publishLiveSessionsNow();
         }
         if (connection) reportConnectionAudit(connection, "connection.ended");
@@ -1282,13 +1349,14 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     setSkipPick(set, sessionId, !!options?.skipIdentityPick);
 
     try {
-      const credentials = await redialReconnect(
+      const credentials = await redialSsh(
         session,
         connection,
         () => resolveSessionCredentials(connection, sessionId),
         options?.restore ?? false,
         options?.joinShared ?? false,
-        !!options?.createIfGone,
+        false,
+        options?.initialCwd,
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1297,8 +1365,21 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isSessionEnded(msg)) {
+        if (options?.createIfGone) {
+          await recreateRestoredSession(
+            set,
+            get,
+            session,
+            connection,
+            sessionId,
+            (id) => resolveSessionCredentials(connection, id),
+            options.joinShared ?? false,
+            options.initialCwd,
+          );
+          return;
+        }
         const { sessionEnded } = await import("@/services/crossDeviceSessions");
-        sessionEnded(sessionId);
+        sessionEnded(sessionId, "gone");
         return;
       }
       markSessionError(set, sessionId, err);
@@ -1329,18 +1410,37 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         return { ok: true };
       }
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
-      const credentials = await redialReconnect(
-        session,
-        connection,
-        () => resolveConnectionCredentials(connection),
-        options?.restore ?? false,
-        true,
-        !!options?.createIfGone,
-      );
-      setSkipPick(set, sessionId, false);
-      patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
-      if (!session.containerExec) void runHostCommand(connection, "pre", sessionId, "ssh");
-      return { ok: true };
+      try {
+        const credentials = await redialSsh(
+          session,
+          connection,
+          () => resolveConnectionCredentials(connection),
+          options?.restore ?? false,
+          true,
+          false,
+          options?.initialCwd,
+        );
+        setSkipPick(set, sessionId, false);
+        patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
+        if (!session.containerExec) void runHostCommand(connection, "pre", sessionId, "ssh");
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (options?.createIfGone && isSessionEnded(msg)) {
+          const recreated = await recreateRestoredSession(
+            set,
+            get,
+            session,
+            connection,
+            sessionId,
+            () => resolveConnectionCredentials(connection),
+            true,
+            options.initialCwd,
+          );
+          return recreated.ok ? { ok: true } : { ok: false };
+        }
+        throw err;
+      }
     } catch (err) {
       return {
         ok: false,

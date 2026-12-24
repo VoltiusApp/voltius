@@ -3,6 +3,7 @@ import { test, expect, vi, beforeEach } from "vitest";
 
 const h = vi.hoisted(() => ({
   resolveRemoteSessions: vi.fn(),
+  tombstoneReason: vi.fn(),
   getToggle: vi.fn(),
   publishLiveSessionsNow: vi.fn(),
   removeSession: vi.fn(),
@@ -16,6 +17,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/stores/liveSessionManifestCore", () => ({
   resolveRemoteSessions: h.resolveRemoteSessions,
+  tombstoneReason: h.tombstoneReason,
 }));
 vi.mock("@/stores/toggleSettingsStore", () => ({ getToggle: h.getToggle }));
 vi.mock("@/services/liveSessionPublisher", () => ({ publishLiveSessionsNow: h.publishLiveSessionsNow }));
@@ -46,6 +48,7 @@ beforeEach(() => {
   h.connections = [];
   h.teamConnections = {};
   h.resolveRemoteSessions.mockReturnValue({ joinable: [], closedIds: [] });
+  h.tombstoneReason.mockReturnValue("closed");
 });
 
 test("getJoinableSessions returns [] when toggle off (never calls resolver)", () => {
@@ -99,6 +102,15 @@ test("runClosedCheck removes non-connected closed tabs but PRESERVES a connected
   expect(h.removeSession).toHaveBeenCalledTimes(2);
 });
 
+test("runClosedCheck leaves a gone tombstone alone during restore", () => {
+  h.getToggle.mockReturnValue(true);
+  h.sessions = [{ id: "gone", status: "connecting" }];
+  h.resolveRemoteSessions.mockReturnValue({ joinable: [], closedIds: ["gone"] });
+  h.tombstoneReason.mockReturnValue("gone");
+  runClosedCheck();
+  expect(h.removeSession).not.toHaveBeenCalled();
+});
+
 test("runClosedCheck ignores closedIds with no matching local tab", () => {
   h.getToggle.mockReturnValue(true);
   h.sessions = [{ id: "here", status: "connecting" }];
@@ -110,7 +122,7 @@ test("runClosedCheck ignores closedIds with no matching local tab", () => {
 test("sessionEnded removes tab, tombstones it, and republishes", () => {
   sessionEnded("s5");
   expect(h.removeSession).toHaveBeenCalledWith("s5");
-  expect(h.markClosed).toHaveBeenCalledWith("s5");
+  expect(h.markClosed).toHaveBeenCalledWith("s5", "gone");
   expect(h.publishLiveSessionsNow).toHaveBeenCalledTimes(1);
 });
 

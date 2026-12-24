@@ -35,6 +35,22 @@ describe("broadcastActiveForSession", () => {
   });
 });
 
+describe("rekeySession", () => {
+  test("moves pane leaves, titlebar order and pinned keys to the new id", () => {
+    useLayoutStore.setState({
+      splitTabs: [{ id: "t1", root: twoPanes, activePaneId: "p1", maximizedPaneId: null, broadcastActive: false }],
+      activeSplitTabId: "t1",
+      titlebarOrder: ["session:s1", "session:s2"],
+      pinnedKeys: ["session:s1"],
+    });
+    useLayoutStore.getState().rekeySession("s1", "fresh");
+    const state = useLayoutStore.getState();
+    expect(getPaneSessionIds(state.splitTabs[0].root)).toEqual(["fresh", "s2"]);
+    expect(state.titlebarOrder).toEqual(["session:fresh", "session:s2"]);
+    expect(state.pinnedKeys).toEqual(["session:fresh"]);
+  });
+});
+
 describe("renameSplitTab", () => {
   beforeEach(() => {
     useLayoutStore.setState({
