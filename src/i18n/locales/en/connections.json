@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Login scripts",
-      "hint": "After SSH login, wait for terminal output matching the Expect regex (case-sensitive; escape `$` as `\\$`) before sending the command. Leave Expect empty to send immediately. Runs when a new shell is created. Send is stored and synced as plain host data — don't put passwords in it.",
-      "expectPlaceholder": "Expect (regex, optional)",
-      "sendPlaceholder": "Send (command to run after login)",
-      "expectLabel": "Login script {{index}} expect",
-      "sendLabel": "Login script {{index}} send",
-      "add": "New item",
-      "remove": "Remove item",
+      "title": "Automatic answers",
+      "purpose": "For servers that ask a question after login, like a menu. To just run a command, use \"Session pre-command\" instead.",
+      "hint": "Voltius waits for the text, types your answer and presses Enter. Only runs in a new shell. \"Wait for\" is a case-sensitive regular expression: write `\\$` for `$`. Answers are saved and synced as plain text, so don't put passwords in them.",
+      "expectPlaceholder": "Empty: type right away",
+      "sendPlaceholder": "Command or answer",
+      "expectLabel": "Wait for",
+      "sendLabel": "Then type",
+      "add": "Add answer",
+      "remove": "Remove answer",
       "invalidRegex": "Invalid regular expression",
-      "notifyTimeout": "Login scripts for {{host}} stopped: timed out waiting for Expect output",
-      "notifyInvalid": "Login scripts for {{host}} stopped: an Expect pattern is invalid"
+      "notifyTimeout": "Automatic answers for {{host}} stopped: the text to wait for did not appear",
+      "notifyInvalid": "Automatic answers for {{host}} stopped: a \"Wait for\" pattern is invalid"
     },
     "form": {
       "titleEdit": "Edit Host",

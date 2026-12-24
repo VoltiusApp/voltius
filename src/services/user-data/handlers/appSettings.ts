@@ -19,6 +19,7 @@ import {
   type GlobalProxyMode,
 } from "@/stores/connectivitySettingsStore";
 import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type TimeFormat } from "@/stores/localeStore";
+import { AUTO_FORWARD_TOGGLE, isDetectedPortsMode, modeFromAutoForward, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { joinKeywordRules, splitKeywordRules, type KeywordRule, type SyncedPatternRule } from "@/utils/keywordMatcher";
 import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
@@ -33,6 +34,8 @@ interface AppSettingsData {
   keepalivePreset?: KeepalivePreset;
   authTimeoutSecs?: number;
   detachedTtlHours?: DetachedTtlHours;
+  detectedPorts?: DetectedPortsMode;
+  forwardPorts?: string;
   locale?: Locale;
   timeFormat?: TimeFormat;
   proxy?: GlobalProxy;
@@ -46,10 +49,24 @@ function leafClock(data: AppSettingsData, sectionTs: string, leaf: string): stri
   return typeof at === "string" ? at : "";
 }
 
+/** Older versions send the mode as the auto-forward toggle, with that toggle's clock. */
+function withDetectedPorts(data: AppSettingsData): AppSettingsData {
+  const on = data.toggles?.[AUTO_FORWARD_TOGGLE];
+  if (typeof on !== "boolean" || data.detectedPorts !== undefined) return data;
+  // Undated, "on" may be an old default: it must not undo a later Off.
+  if (on && !data.clocks) return data;
+  const clock = data.clocks?.[`toggles.${AUTO_FORWARD_TOGGLE}`];
+  return {
+    ...data,
+    detectedPorts: modeFromAutoForward(on),
+    ...(clock !== undefined && { clocks: { ...data.clocks, detectedPorts: clock } }),
+  };
+}
+
 const mergeAppSettings: UserDataHandler["merge"] = (local, remote, localTs, remoteTs) => {
   if (!local || !remote) return lastWriteWins(local, remote, localTs, remoteTs);
   const l = local as AppSettingsData;
-  const r = remote as AppSettingsData;
+  const r = withDetectedPorts(remote as AppSettingsData);
   const value = JSON.parse(JSON.stringify(l)) as AppSettingsData;
   const clocks: Record<string, string> = {};
   const { isSettingSynced } = useSyncPrefsStore.getState();
@@ -106,6 +123,8 @@ export const appSettingsHandler: UserDataHandler = {
       keepalivePreset: useConnectivitySettingsStore.getState().keepalivePreset,
       authTimeoutSecs: useConnectivitySettingsStore.getState().authTimeoutSecs,
       detachedTtlHours: useConnectivitySettingsStore.getState().detachedTtlHours,
+      detectedPorts: useConnectivitySettingsStore.getState().detectedPorts,
+      forwardPorts: useConnectivitySettingsStore.getState().forwardPorts,
       locale: useLocaleStore.getState().locale,
       timeFormat: useLocaleStore.getState().timeFormat,
       proxy: useConnectivitySettingsStore.getState().proxy,
@@ -120,7 +139,7 @@ export const appSettingsHandler: UserDataHandler = {
   },
 
   async import(data: unknown): Promise<void> {
-    const d = data as Partial<AppSettingsData>;
+    const d = withDetectedPorts(data as AppSettingsData);
     if (d.sftp) {
       const s = useSftpSettingsStore.getState();
       if (d.sftp.autoRefreshIntervalMs != null) s.setAutoRefreshIntervalMs(d.sftp.autoRefreshIntervalMs);
@@ -156,6 +175,11 @@ export const appSettingsHandler: UserDataHandler = {
     if (DETACHED_TTL_HOURS.includes(d.detachedTtlHours as DetachedTtlHours)) {
       useConnectivitySettingsStore.setState({ detachedTtlHours: d.detachedTtlHours });
     }
+    if (isDetectedPortsMode(d.detectedPorts)) {
+      useConnectivitySettingsStore.setState({ detectedPorts: d.detectedPorts });
+    }
+    const forwardPorts = normalizePortList(d.forwardPorts);
+    if (forwardPorts !== null) useConnectivitySettingsStore.setState({ forwardPorts });
     if (d.locale && SUPPORTED_LOCALES.some((l) => l.value === d.locale)) {
       useLocaleStore.getState().setLocale(d.locale);
     }

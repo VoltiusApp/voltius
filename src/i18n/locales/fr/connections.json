@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Scripts de connexion",
-      "hint": "Après la connexion SSH, attend que la sortie du terminal corresponde à l'expression Expect (sensible à la casse ; écrire `$` sous la forme `\\$`) avant d'envoyer la commande. Un Expect vide l'envoie immédiatement après la connexion. S'exécute uniquement lorsqu'un nouveau shell est créé. Send est enregistré et synchronisé comme donnée d'hôte normale — n'y mettez pas de mots de passe.",
-      "expectPlaceholder": "Expect (regex, facultatif)",
-      "sendPlaceholder": "Send (commande à exécuter après connexion)",
-      "expectLabel": "Script de connexion {{index}} Expect",
-      "sendLabel": "Script de connexion {{index}} Send",
-      "add": "Nouvel élément",
-      "remove": "Supprimer l'élément",
+      "title": "Réponses automatiques",
+      "purpose": "Pour les serveurs qui posent une question après la connexion, comme un menu. Pour simplement lancer une commande, utilisez plutôt « Commande de session avant ».",
+      "hint": "Voltius attend le texte, tape votre réponse et appuie sur Entrée. Ne s'exécute que dans un nouveau shell. « Attendre » est une expression régulière sensible à la casse : écrivez `\\$` pour `$`. Les réponses sont enregistrées et synchronisées en texte brut : n'y mettez pas de mots de passe.",
+      "expectPlaceholder": "Vide : taper tout de suite",
+      "sendPlaceholder": "Commande ou réponse",
+      "expectLabel": "Attendre",
+      "sendLabel": "Puis taper",
+      "add": "Ajouter une réponse",
+      "remove": "Supprimer la réponse",
       "invalidRegex": "Expression régulière invalide",
-      "notifyTimeout": "Scripts de connexion pour {{host}} arrêtés : délai dépassé en attendant la sortie Expect",
-      "notifyInvalid": "Scripts de connexion pour {{host}} arrêtés : une expression Expect est invalide"
+      "notifyTimeout": "Réponses automatiques pour {{host}} arrêtées : le texte attendu n'est pas apparu",
+      "notifyInvalid": "Réponses automatiques pour {{host}} arrêtées : une expression « Attendre » est invalide"
     },
     "form": {
       "titleEdit": "Modifier l'hôte",

@@ -124,7 +124,7 @@ import { prepareVaultTransfer } from "@/services/vaultObjectTransfer";
 import { duplicateInPlace } from "@/services/vaultObjectWrites";
 import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { runSnippetIntoActiveSession, runSnippetIntoSessions } from "@/services/snippetRun";
-import { openPfTunnel, openRuleTunnel, resumeAutoPort, closePfTunnel } from "@/services/portForwardingTunnels";
+import { openPfTunnel, openRuleTunnel, forwardDetectedPort, forwardAllPorts, setForwardingPaused, closePfTunnel } from "@/services/portForwardingTunnels";
 import { addHostAuthority, deleteHostAuthority, importHostAuthorities, importHostAuthoritiesText } from "@/services/hostAuthorities";
 import { joinSessionByCode } from "@/services/teamSessionJoin";
 import { saveObjectRules, syncWithFolder } from "@/services/ruleSetEditing";
@@ -295,7 +295,9 @@ const rows: Row[] = [
 
   { name: "portForwardingTunnels.openPfTunnel", run: () => openPfTunnel({ sessionId: "s1", localPort: 8080 }), effect: () => invoked("pf_tunnel_open") },
   { name: "portForwardingTunnels.openRuleTunnel", run: () => openRuleTunnel("s1", rule), effect: () => invoked("pf_tunnel_open"), target: { type: "port_forwarding_rule", objectId: "r1" } },
-  { name: "portForwardingTunnels.resumeAutoPort", run: () => resumeAutoPort("s1", 3000), effect: () => invoked("pf_tunnel_resume_auto") },
+  { name: "portForwardingTunnels.forwardDetectedPort", run: () => forwardDetectedPort("s1", 3000), effect: () => invoked("pf_forward_detected") },
+  { name: "portForwardingTunnels.forwardAllPorts", run: () => forwardAllPorts("s1"), effect: () => invoked("pf_forward_all") },
+  { name: "portForwardingTunnels.setForwardingPaused", run: () => setForwardingPaused("s1", true), effect: () => invoked("pf_set_paused") },
 
   { name: "teamSessionStore.joinSession", run: () => useTeamSessionStore.getState().joinSession("m1", () => {}), effect: () => h.mp.getMySessionKey.mock.calls.length > 0 },
   { name: "teamSessionStore.startSharing", run: () => useTeamSessionStore.getState().startSharing("s1", ["v1"], [], "c1", []), effect: () => h.mp.createVaultSession.mock.calls.length > 0 },

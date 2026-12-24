@@ -18,13 +18,14 @@ function renderPanel(scripts: LoginScript[]) {
 
 test("adds an empty row", () => {
   const onChange = renderPanel([]);
-  fireEvent.click(screen.getByText("New item"));
+  fireEvent.click(screen.getByText("Add answer"));
   expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ expect: "", send: "" })]);
 });
 
 test("edits each field of a row", () => {
   const onChange = renderPanel([{ id: "1", expect: "", send: "" }]);
-  const [expectInput, sendInput] = screen.getAllByRole("textbox");
+  const expectInput = screen.getByLabelText("Wait for");
+  const sendInput = screen.getByLabelText("Then type");
   fireEvent.change(expectInput, { target: { value: "login:" } });
   expect(onChange).toHaveBeenLastCalledWith([{ id: "1", expect: "login:", send: "" }]);
   fireEvent.change(sendInput, { target: { value: "uptime" } });
@@ -38,11 +39,11 @@ test("flags an invalid regex", () => {
 
 test("disables adding beyond the row limit", () => {
   renderPanel(Array.from({ length: MAX_LOGIN_SCRIPTS }, (_, i) => ({ id: `r${i}`, expect: "", send: "x" })));
-  expect(screen.getByText("New item").closest("button")?.disabled).toBe(true);
+  expect(screen.getByText("Add answer").closest("button")?.disabled).toBe(true);
 });
 
 test("removes a row", () => {
   const onChange = renderPanel([{ id: "1", expect: "", send: "uptime" }]);
-  fireEvent.click(screen.getByLabelText("Remove item"));
+  fireEvent.click(screen.getByLabelText("Remove answer"));
   expect(onChange).toHaveBeenCalledWith([]);
 });

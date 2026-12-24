@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Login-Skripte",
-      "hint": "Nach dem SSH-Login wartet Voltius auf eine Terminalausgabe, die dem Expect-Ausdruck (Groß-/Kleinschreibung beachten; `$` als `\\$` schreiben) entspricht, und sendet dann den Befehl. Leeres Expect sendet sofort nach dem Verbinden. Läuft nur, wenn eine neue Shell erstellt wird. Send wird als normale Hostdaten gespeichert und synchronisiert — keine Passwörter eintragen.",
-      "expectPlaceholder": "Expect (Regex, optional)",
-      "sendPlaceholder": "Send (Befehl nach dem Login)",
-      "expectLabel": "Login-Skript {{index}} Expect",
-      "sendLabel": "Login-Skript {{index}} Send",
-      "add": "Neuer Eintrag",
-      "remove": "Eintrag entfernen",
+      "title": "Automatische Antworten",
+      "purpose": "Für Server, die nach dem Login etwas fragen, zum Beispiel mit einem Menü. Um nur einen Befehl auszuführen, verwenden Sie „Befehl beim Sitzungsstart“.",
+      "hint": "Voltius wartet auf den Text, tippt Ihre Antwort und drückt die Eingabetaste. Läuft nur in einer neuen Shell. „Warten auf“ ist ein regulärer Ausdruck mit Groß-/Kleinschreibung: Schreiben Sie `\\$` für `$`. Antworten werden als Klartext gespeichert und synchronisiert, tragen Sie also keine Passwörter ein.",
+      "expectPlaceholder": "Leer: sofort tippen",
+      "sendPlaceholder": "Befehl oder Antwort",
+      "expectLabel": "Warten auf",
+      "sendLabel": "Dann tippen",
+      "add": "Antwort hinzufügen",
+      "remove": "Antwort entfernen",
       "invalidRegex": "Ungültiger regulärer Ausdruck",
-      "notifyTimeout": "Login-Skripte für {{host}} gestoppt: Zeitüberschreitung beim Warten auf Expect-Ausgabe",
-      "notifyInvalid": "Login-Skripte für {{host}} gestoppt: Ein Expect-Ausdruck ist ungültig"
+      "notifyTimeout": "Automatische Antworten für {{host}} gestoppt: Der erwartete Text ist nicht erschienen",
+      "notifyInvalid": "Automatische Antworten für {{host}} gestoppt: Ein Muster unter „Warten auf“ ist ungültig"
     },
     "form": {
       "titleEdit": "Host bearbeiten",

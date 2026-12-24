@@ -11,7 +11,8 @@ import { normalizeWakeOnLan } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
 import { desktopProtocol, desktopSettings, openIcon, parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
-import { useKeepaliveSelect } from "@/hooks/useKeepaliveSelect";
+import type { DetectedPortsMode } from "@/utils/detectedPorts";
+import { useDetectedPortsSelect, useKeepaliveSelect } from "@/hooks/useHostOverrideSelect";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import JumpHostsPanel from "./JumpHostsPanel";
@@ -58,15 +59,19 @@ import { clampToRange, usePolicyLock, usePolicyRange } from "@/stores/policyStor
 import { RangeNote } from "@/components/shared/ManagedNote";
 import {
   AUTH_TIMEOUT_POLICY_KEY,
+  FORWARD_PORTS_POLICY_KEY,
   HOST_PROXY_MODES,
   MAX_AUTH_TIMEOUT_SECS,
   MIN_AUTH_TIMEOUT_SECS,
   resolveHostAuthTimeout,
   useGlobalAuthTimeoutSecs,
+  useGlobalDetectedPorts,
+  useGlobalForwardPorts,
   useGlobalKeepalivePreset,
   useGlobalProxy,
 } from "@/stores/connectivitySettingsStore";
 import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
 import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
 import { TotpFields } from "./TotpFields";
@@ -225,6 +230,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [globalShellIntegration] = useToggle("shell-integration");
   const [globalKeepalive] = useGlobalKeepalivePreset();
   const keepalive = useKeepaliveSelect();
+  const [globalDetectedPorts] = useGlobalDetectedPorts();
+  const detectedPortsSelect = useDetectedPortsSelect();
+  const [globalForwardPorts] = useGlobalForwardPorts();
+  const forwardPortsLock = usePolicyLock(FORWARD_PORTS_POLICY_KEY);
   const [globalAuthTimeout] = useGlobalAuthTimeoutSecs();
   const authTimeoutLock = usePolicyLock(AUTH_TIMEOUT_POLICY_KEY);
   const authTimeoutRange = usePolicyRange(AUTH_TIMEOUT_POLICY_KEY);
@@ -239,6 +248,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
   const [keepalivePreset, setKeepalivePreset] = useState<KeepalivePreset | "">(initial?.keepalive_preset ?? "");
+  const [detectedPorts, setDetectedPorts] = useState<DetectedPortsMode | "">(initial?.detected_ports ?? "");
+  const [forwardPorts, setForwardPorts] = useState(initial?.forward_ports ?? "");
   const [authTimeoutSecs, setAuthTimeoutSecs] = useState(initial?.auth_timeout_secs?.toString() ?? "");
   const [persistSession, setPersistSession] = useState<"" | "on" | "off">(
     initial?.persist_session === undefined ? "" : initial.persist_session ? "on" : "off",
@@ -250,7 +261,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.login_scripts?.length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.login_scripts?.length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -455,6 +466,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
         keepalive_preset: keepalivePreset || undefined,
         auth_timeout_secs: parseAuthTimeout(authTimeoutSecs),
+        detected_ports: detectedPorts || undefined,
+        forward_ports: forwardPorts || undefined,
         persist_session: persistSession === "" ? undefined : persistSession === "on",
         netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
       } as ConnectionFormData,
@@ -493,7 +506,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -574,11 +587,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
   const visibleIcon = connectionIconKey({ icon, distro, connection_type: protocol, database: db });
   useReportValue(visibleIcon, onIconChange);
-
-  const keepaliveOptions = [
-    { value: "", label: t("connections.form.inheritKeepalive", { label: keepalive.label(globalKeepalive) }) },
-    ...keepalive.options,
-  ];
 
   const shellIntegrationOptions = useMemo(() => [
     { value: "", label: t("connections.form.inheritShellIntegration", { state: globalShellIntegration ? t("connections.common.on") : t("connections.common.off") }) },
@@ -977,7 +985,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.length > 0 || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.length > 0 || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || detectedPorts || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
                 {knockRow}
@@ -987,7 +995,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
                 {protocol === "ssh" && (
                   <DrillInRow
-                    icon="lucide:scroll-text"
+                    icon="lucide:message-circle-reply"
                     label={t("connections.loginScripts.title")}
                     count={loginScripts.length}
                     value={loginScriptsValid ? undefined : t("connections.loginScripts.invalidRegex")}
@@ -1025,9 +1033,34 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   locked={keepalive.locked}
                   note={keepalive.note}
                   value={keepalive.hostValue(keepalivePreset)}
-                  options={keepaliveOptions}
+                  options={keepalive.withInherit(globalKeepalive)}
                   onChange={(v) => { markDirty(); setKeepalivePreset(v as KeepalivePreset | ""); }}
                 />
+                <OverrideRow
+                  icon="lucide:arrow-left-right"
+                  label={t("settings.portForwarding.detectedPorts.title")}
+                  locked={detectedPortsSelect.locked}
+                  note={detectedPortsSelect.note}
+                  value={detectedPortsSelect.hostValue(detectedPorts)}
+                  options={detectedPortsSelect.withInherit(globalDetectedPorts)}
+                  onChange={(v) => { markDirty(); setDetectedPorts(v as DetectedPortsMode | ""); }}
+                />
+                {detectedPortsSelect.hostValue(detectedPorts) === "selected" && (
+                  <SettingRow
+                    icon="lucide:list-checks"
+                    label={t("settings.portForwarding.forwardPorts.title")}
+                    hint={t("settings.portForwarding.forwardPorts.hint")}
+                    locked={forwardPortsLock.locked}
+                  >
+                    <PortListInput
+                      label={t("settings.portForwarding.forwardPorts.title")}
+                      className="w-44"
+                      value={forwardPortsLock.locked ? "" : forwardPorts}
+                      placeholder={globalForwardPorts}
+                      onChange={(v) => { markDirty(); setForwardPorts(v); }}
+                    />
+                  </SettingRow>
+                )}
                 <SettingRow
                   icon="lucide:timer"
                   label={t("connections.form.authTimeout")}

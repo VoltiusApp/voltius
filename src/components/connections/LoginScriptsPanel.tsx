@@ -20,27 +20,29 @@ export default function LoginScriptsPanel({ scripts, onChange, onBack }: Props) 
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
-      <SlideOverHeader icon="lucide:scroll-text" title={t("connections.loginScripts.title")} onBack={onBack} />
+      <SlideOverHeader icon="lucide:message-circle-reply" title={t("connections.loginScripts.title")} onBack={onBack} />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+        <p className="text-xs text-(--t-text-primary)">{t("connections.loginScripts.purpose")}</p>
         <p className="text-xs text-(--t-text-dim) pb-1">{t("connections.loginScripts.hint")}</p>
-        {scripts.map((script, index) => {
+        {scripts.map((script) => {
           const invalid = !isValidLoginScriptExpect(script.expect);
           return (
             <div key={script.id} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-(--t-bg-elevated) border border-(--t-border)">
               <div className="flex-1 min-w-0 space-y-2">
                 {FIELDS.map((field) => (
-                  <input
-                    key={field}
-                    className={`${formInputClass} font-mono text-xs`}
-                    style={formInputStyle}
-                    value={script[field]}
-                    onChange={(e) => update(script.id, { [field]: e.target.value })}
-                    aria-label={t(`connections.loginScripts.${field}Label`, { index: index + 1 })}
-                    aria-invalid={(field === "expect" && invalid) || undefined}
-                    maxLength={MAX_LOGIN_SCRIPT_FIELD_LENGTH}
-                    placeholder={t(`connections.loginScripts.${field}Placeholder`)}
-                    spellCheck={false}
-                  />
+                  <label key={field} className="block space-y-1">
+                    <span className="block text-xs text-(--t-text-dim)">{t(`connections.loginScripts.${field}Label`)}</span>
+                    <input
+                      className={`${formInputClass} font-mono text-xs`}
+                      style={formInputStyle}
+                      value={script[field]}
+                      onChange={(e) => update(script.id, { [field]: e.target.value })}
+                      aria-invalid={(field === "expect" && invalid) || undefined}
+                      maxLength={MAX_LOGIN_SCRIPT_FIELD_LENGTH}
+                      placeholder={t(`connections.loginScripts.${field}Placeholder`)}
+                      spellCheck={false}
+                    />
+                  </label>
                 ))}
                 {invalid && <p className="text-xs text-(--t-status-error)">{t("connections.loginScripts.invalidRegex")}</p>}
               </div>

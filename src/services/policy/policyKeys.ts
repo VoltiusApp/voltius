@@ -1,4 +1,6 @@
 import { SETTING_KEYS, settingKey } from "@/services/user-data/settingKeys";
+import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
+import { REPLACED_KEY_IDS, withReplacedKeys } from "./replacedKeys";
 import { SYNC_OBJECT_TYPES, SYNC_SETTING_DOMAINS } from "@/stores/syncDomains";
 import { CURSOR_STYLES } from "@/stores/terminalSettingsStore";
 import { SUPPORTED_LOCALES, TIME_FORMATS } from "@/stores/localeStore";
@@ -45,6 +47,7 @@ const keyExtras = (): Record<string, KeyExtras> => ({
     range: ["allowed", "min", "max"],
     implies: "appSettings.toggles.detached-session-ttl",
   },
+  "appSettings.detectedPorts": { domain: { values: [...DETECTED_PORTS_MODES] }, range: ["allowed"] },
   "appSettings.sftp.autoRefreshIntervalMs": { domain: { min: 500 }, range: ["min", "max"] },
   "appSettings.terminal.preferredShell": { domain: { shape: "shell" }, range: ["allowed"] },
   "appSettings.proxy": { domain: { shape: "proxy", values: [...GLOBAL_PROXY_MODES] } },
@@ -75,6 +78,8 @@ const SETTING_TYPES: Record<string, PolicyKeyType> = {
   "appSettings.keepalivePreset": "string",
   "appSettings.authTimeoutSecs": "number",
   "appSettings.detachedTtlHours": "number",
+  "appSettings.detectedPorts": "string",
+  "appSettings.forwardPorts": "string",
   "appSettings.locale": "string",
   "appSettings.timeFormat": "string",
   "appSettings.proxy": "json",
@@ -119,6 +124,7 @@ function build() {
     ...bools("sync.types.", SYNC_OBJECT_TYPES.map((t) => t.id)),
     ...bools("sync.settings.", SETTING_KEYS.map((k) => k.id)),
     ...typedSettings,
+    ...bools("", REPLACED_KEY_IDS),
   ];
   return { keys, byId: new Map(keys.map((k) => [k.id, k])) };
 }
@@ -139,6 +145,8 @@ const ENFORCED_KEYS = new Set([
   "appSettings.keepalivePreset",
   "appSettings.authTimeoutSecs",
   "appSettings.detachedTtlHours",
+  "appSettings.detectedPorts",
+  "appSettings.forwardPorts",
   "appSettings.sftp.autoRefreshIntervalMs",
   "appSettings.terminal.preferredShell",
   "appSettings.proxy",
@@ -167,7 +175,8 @@ export function isPolicyEnforced(key: string): boolean {
 
 // Keys whose admin default the app applies; the CLI warns about the rest.
 const DEFAULT_APPLIED_KEYS = new Set(["server.url", "plugins.install", "plugins.enabled", "plugins.disabled"]);
-export const isDefaultApplied = (key: string): boolean => DEFAULT_APPLIED_KEYS.has(key) || settingKey(key) !== undefined;
+export const isDefaultApplied = (key: string): boolean =>
+  DEFAULT_APPLIED_KEYS.has(key) || Object.keys(withReplacedKeys({ [key]: true })).some((k) => settingKey(k) !== undefined);
 
 export function policyKeysSnapshot(): Array<PolicyKeyDef & { enforced: boolean; defaultApplied: boolean }> {
   return policyKeys().map((k) => ({ ...k, enforced: isPolicyEnforced(k.id), defaultApplied: isDefaultApplied(k.id) }));

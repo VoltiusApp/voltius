@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Přihlašovací skripty",
-      "hint": "Po přihlášení SSH počká na výstup terminálu odpovídající regulárnímu výrazu Expect (s rozlišením velikosti písmen; `$` pište jako `\\$`) a poté odešle příkaz. Prázdné Expect odešle příkaz hned po připojení. Spouští se pouze při vytvoření nového shellu. Send se ukládá a synchronizuje jako běžná data hostitele — nedávejte do něj hesla.",
-      "expectPlaceholder": "Expect (regex, volitelné)",
-      "sendPlaceholder": "Send (příkaz po přihlášení)",
-      "expectLabel": "Přihlašovací skript {{index}} Expect",
-      "sendLabel": "Přihlašovací skript {{index}} Send",
-      "add": "Nová položka",
-      "remove": "Odebrat položku",
+      "title": "Automatické odpovědi",
+      "purpose": "Pro servery, které se po přihlášení na něco ptají, například nabídkou. Pokud chcete jen spustit příkaz, použijte „Příkaz při otevření relace“.",
+      "hint": "Voltius počká na text, napíše vaši odpověď a stiskne Enter. Spouští se jen v novém shellu. „Čekat na“ je regulární výraz rozlišující velikost písmen: pro `$` pište `\\$`. Odpovědi se ukládají a synchronizují jako prostý text, nedávejte do nich hesla.",
+      "expectPlaceholder": "Prázdné: napsat hned",
+      "sendPlaceholder": "Příkaz nebo odpověď",
+      "expectLabel": "Čekat na",
+      "sendLabel": "Pak napsat",
+      "add": "Přidat odpověď",
+      "remove": "Odebrat odpověď",
       "invalidRegex": "Neplatný regulární výraz",
-      "notifyTimeout": "Přihlašovací skripty pro {{host}} zastaveny: vypršel časový limit čekání na výstup Expect",
-      "notifyInvalid": "Přihlašovací skripty pro {{host}} zastaveny: regulární výraz Expect je neplatný"
+      "notifyTimeout": "Automatické odpovědi pro {{host}} zastaveny: očekávaný text se neobjevil",
+      "notifyInvalid": "Automatické odpovědi pro {{host}} zastaveny: výraz „Čekat na“ je neplatný"
     },
     "form": {
       "titleEdit": "Upravit host",

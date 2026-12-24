@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Oturum açma betikleri",
-      "hint": "SSH oturumu açıldıktan sonra komutu göndermeden önce terminal çıktısının Expect düzenli ifadesiyle (büyük/küçük harfe duyarlı; `$` için `\\$` yazın) eşleşmesini bekler. Expect boşsa bağlanır bağlanmaz gönderilir. Yalnızca yeni bir kabuk oluşturulduğunda çalışır. Send normal ana bilgisayar verisi olarak saklanır ve eşitlenir — içine parola koymayın.",
-      "expectPlaceholder": "Expect (düzenli ifade, isteğe bağlı)",
-      "sendPlaceholder": "Send (oturum açtıktan sonra çalışacak komut)",
-      "expectLabel": "Giriş betiği {{index}} Expect",
-      "sendLabel": "Giriş betiği {{index}} Send",
-      "add": "Yeni öğe",
-      "remove": "Öğeyi kaldır",
+      "title": "Otomatik yanıtlar",
+      "purpose": "Oturum açıldıktan sonra menü gibi bir soru soran sunucular içindir. Yalnızca komut çalıştırmak için \"Oturum ön komutu\" kullanın.",
+      "hint": "Voltius metni bekler, yanıtınızı yazar ve Enter'a basar. Yalnızca yeni bir kabukta çalışır. \"Bekle\" büyük/küçük harfe duyarlı bir düzenli ifadedir: `$` için `\\$` yazın. Yanıtlar düz metin olarak saklanır ve eşitlenir, içine parola koymayın.",
+      "expectPlaceholder": "Boş: hemen yaz",
+      "sendPlaceholder": "Komut veya yanıt",
+      "expectLabel": "Bekle",
+      "sendLabel": "Sonra yaz",
+      "add": "Yanıt ekle",
+      "remove": "Yanıtı kaldır",
       "invalidRegex": "Geçersiz düzenli ifade",
-      "notifyTimeout": "{{host}} için oturum açma betikleri durduruldu: Expect çıktısı beklenirken zaman aşımı",
-      "notifyInvalid": "{{host}} için oturum açma betikleri durduruldu: bir Expect düzenli ifadesi geçersiz"
+      "notifyTimeout": "{{host}} için otomatik yanıtlar durduruldu: beklenen metin görünmedi",
+      "notifyInvalid": "{{host}} için otomatik yanıtlar durduruldu: bir \"Bekle\" ifadesi geçersiz"
     },
     "form": {
       "titleEdit": "Sunucuyu düzenle",

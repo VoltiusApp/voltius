@@ -9,7 +9,8 @@ import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro }
 import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/containerExec";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
-import { resolveHostAuthTimeout, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
+import { resolveHostAuthTimeout, resolveHostDetectedPorts, resolveHostForwardPorts, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
+import type { DetectedPortsMode, PortRange } from "@/utils/detectedPorts";
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { telnetConnect, telnetDisconnect } from "@/services/telnet";
@@ -133,7 +134,7 @@ function dropEphemeralConnection(connectionId: string): void {
   clearEphemeralCredentials(connectionId);
 }
 
-function findConnection(connectionId: string): Connection | undefined {
+export function findConnection(connectionId: string): Connection | undefined {
   const { connections, teamConnections } = useConnectionStore.getState();
   return (
     connections.find((c) => c.id === connectionId) ??
@@ -190,7 +191,8 @@ async function buildSshConnectOptions(
   authTimeoutSecs: number;
   preCommand: string | undefined;
   needFreshShell: boolean;
-  autoForward: boolean;
+  detectedPorts: DetectedPortsMode;
+  forwardPorts: PortRange[];
   shellIntegration: boolean;
   keepaliveIntervalSecs: number;
   keepaliveMax: number;
@@ -228,7 +230,8 @@ async function buildSshConnectOptions(
     authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
     preCommand: inlineCommandForBackend(connection, "pre"),
     needFreshShell: needsFreshShellProbe(connection),
-    autoForward: getToggle("auto-forward"),
+    detectedPorts: resolveHostDetectedPorts(connection.detected_ports),
+    forwardPorts: resolveHostForwardPorts(connection),
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),
     keepaliveIntervalSecs: intervalSecs,
     keepaliveMax: max,

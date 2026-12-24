@@ -39,17 +39,18 @@
       }
     },
     "loginScripts": {
-      "title": "Scripts de início de sessão",
-      "hint": "Após o login SSH, aguarda a saída do terminal correspondente à expressão Expect (diferencia maiúsculas; escreva `$` como `\\$`) antes de enviar o comando. Deixe Expect vazio para enviar logo após ligar. Executa apenas quando é criada uma nova shell. Send é guardado e sincronizado como dados normais do anfitrião — não coloque palavras-passe nele.",
-      "expectPlaceholder": "Expect (regex, opcional)",
-      "sendPlaceholder": "Send (comando após o login)",
-      "expectLabel": "Script de início de sessão {{index}} Expect",
-      "sendLabel": "Script de início de sessão {{index}} Send",
-      "add": "Novo item",
-      "remove": "Remover item",
+      "title": "Respostas automáticas",
+      "purpose": "Para servidores que fazem uma pergunta após o início de sessão, como um menu. Para apenas executar um comando, utilize \"Comando pré-sessão\".",
+      "hint": "O Voltius aguarda o texto, escreve a sua resposta e prime Enter. Só é executado numa nova shell. \"Aguardar\" é uma expressão regular que diferencia maiúsculas: escreva `\\$` para `$`. As respostas são guardadas e sincronizadas como texto simples, por isso não coloque palavras-passe nelas.",
+      "expectPlaceholder": "Vazio: escrever de imediato",
+      "sendPlaceholder": "Comando ou resposta",
+      "expectLabel": "Aguardar",
+      "sendLabel": "Depois escrever",
+      "add": "Adicionar resposta",
+      "remove": "Remover resposta",
       "invalidRegex": "Expressão regular inválida",
-      "notifyTimeout": "Scripts de início de sessão para {{host}} interrompidos: tempo limite à espera da saída Expect",
-      "notifyInvalid": "Scripts de início de sessão para {{host}} interrompidos: uma expressão Expect é inválida"
+      "notifyTimeout": "Respostas automáticas de {{host}} interrompidas: o texto esperado não apareceu",
+      "notifyInvalid": "Respostas automáticas de {{host}} interrompidas: um padrão em \"Aguardar\" é inválido"
     },
     "form": {
       "titleEdit": "Editar Host",

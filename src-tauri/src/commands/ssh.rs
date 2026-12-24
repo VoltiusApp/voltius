@@ -1,8 +1,9 @@
+use crate::commands::port_forwarding_tunnels::apply_detect_policy;
 use crate::connect_cancel::ConnectCancels;
 use crate::error::AppError;
 use crate::knock::KnockSpec;
 use crate::known_hosts::{KnownHostsStore, PendingConflicts};
-use crate::port_forward::PortForwardManager;
+use crate::port_forward::{DetectPolicy, DetectedPortsMode, PortForwardManager};
 use crate::proxy::ProxySpec;
 use crate::ssh::auth_prompt::PendingPrompts;
 use crate::ssh::{
@@ -37,7 +38,8 @@ pub async fn ssh_connect(
     agent_forwarding: bool,
     pre_command: Option<String>,
     need_fresh_shell: Option<bool>,
-    auto_forward: bool,
+    detected_ports: DetectedPortsMode,
+    forward_ports: Vec<(u16, u16)>,
     shell_integration: Option<bool>,
     keepalive_interval_secs: Option<u64>,
     keepalive_max: Option<usize>,
@@ -173,9 +175,10 @@ pub async fn ssh_connect(
         // only local/dynamic tunnels, which follow the new handle by themselves.
         pf.rearm_after_reconnect(&session_id, Arc::clone(&handle), Arc::clone(&routes))
             .await;
-        pf.auto_activate_rules(&session_id, cid, Arc::clone(&handle), routes)
+        pf.auto_activate_rules(&session_id, cid, handle, routes)
             .await;
-        let _ = pf.set_auto_detect(&session_id, auto_forward, handle).await;
+        let policy = DetectPolicy::new(detected_ports, forward_ports);
+        let _ = apply_detect_policy(&state, &pf, &session_id, policy).await;
     }
 
     Ok(fresh_shell)
