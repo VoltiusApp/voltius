@@ -6,7 +6,7 @@ import { RevealToggle } from "@/components/shared/vaultObjectForm";
 import LogoBadge from "./LogoBadge";
 import { systemAuthMethodKey, type SystemAuthPrompt } from "@/hooks/useSystemAuthPrompt";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
-import { WindowControls } from "./WindowControls";
+import { TITLE_BAR_HEIGHT, WindowControls } from "./WindowControls";
 
 export function Layout({ children, onBack }: { children: React.ReactNode; onBack?: () => void }) {
   const { t } = useTranslation();
@@ -14,7 +14,7 @@ export function Layout({ children, onBack }: { children: React.ReactNode; onBack
   return (
     <div className="h-full w-full flex flex-col items-center overflow-y-auto pt-[max(4rem,16vh)] pb-8 bg-(--t-bg-terminal)">
       {platform && !isMobilePlatform(platform) && (
-        <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10 flex items-center justify-end">
+        <div data-tauri-drag-region className={`absolute inset-x-0 top-0 ${TITLE_BAR_HEIGHT} flex items-center justify-end`}>
           <WindowControls />
         </div>
       )}
