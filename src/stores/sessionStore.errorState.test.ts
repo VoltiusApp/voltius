@@ -88,6 +88,7 @@ describe("session error state", () => {
       params.onNetbirdChallenge!(challenge);
       expect(current().netbirdChallenge).toEqual(challenge);
       params.onNetbirdChallenge!();
+      return true;
     });
     try {
       await useSessionStore.getState().connect("c1");
@@ -117,6 +118,34 @@ describe("session error state", () => {
     resolve({ username: "root", password: "pw" });
     await reconnecting;
     expect(sshConnect).not.toHaveBeenCalled();
+  });
+
+  test("a manual reconnect recreates a dead persistent session instead of attaching only", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnect("s1");
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: false }));
+  });
+
+  test("auto-reconnect still attaches only to a persistent session", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectAttempt("s1");
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("restoring or joining a shared session stays attach-only", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true });
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("passphrase and overlay retries also recreate a dead persistent session", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectWithPassphrase("s1", "pp", false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
+
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().retryConnect("s1", { password: "pw" }, false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
   });
 
   test("markError records the message and the error status", () => {
