@@ -40,17 +40,13 @@
     },
     "loginScripts": {
       "title": "Scripts de login",
-      "inherit": "Herdar global ({{count}})",
-      "custom": "Personalizado",
       "hint": "Após o login SSH, aguarda a saída do terminal correspondente à expressão Expect (diferencia maiúsculas; escreva `$` como `\\$`) antes de enviar o comando. Deixe Expect vazio para enviar logo após conectar. Executa apenas quando uma nova shell é criada. Send é guardado e sincronizado como dados normais do anfitrião — não coloque senhas nele.",
-      "globalHint": "Scripts de login SSH padrão para hosts sem configuração própria.",
       "expectPlaceholder": "Expect (regex, opcional)",
       "sendPlaceholder": "Send (comando após o login)",
       "expectLabel": "Script de login {{index}} Expect",
       "sendLabel": "Script de login {{index}} Send",
       "add": "Novo item",
       "remove": "Remover item",
-      "empty": "Sem scripts de login",
       "invalidRegex": "Expressão regular inválida",
       "notifyTimeout": "Scripts de login para {{host}} interrompidos: tempo esgotado à espera da saída Expect",
       "notifyInvalid": "Scripts de login para {{host}} interrompidos: uma expressão Expect é inválida"

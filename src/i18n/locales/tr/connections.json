@@ -40,17 +40,13 @@
     },
     "loginScripts": {
       "title": "Oturum açma betikleri",
-      "inherit": "Genel ayarları kullan ({{count}})",
-      "custom": "Özel",
       "hint": "SSH oturumu açıldıktan sonra komutu göndermeden önce terminal çıktısının Expect düzenli ifadesiyle (büyük/küçük harfe duyarlı; `$` için `\\$` yazın) eşleşmesini bekler. Expect boşsa bağlanır bağlanmaz gönderilir. Yalnızca yeni bir kabuk oluşturulduğunda çalışır. Send normal ana bilgisayar verisi olarak saklanır ve eşitlenir — içine parola koymayın.",
-      "globalHint": "Kendi ayarı olmayan SSH ana bilgisayarları için varsayılan giriş betikleri.",
       "expectPlaceholder": "Expect (düzenli ifade, isteğe bağlı)",
       "sendPlaceholder": "Send (oturum açtıktan sonra çalışacak komut)",
       "expectLabel": "Giriş betiği {{index}} Expect",
       "sendLabel": "Giriş betiği {{index}} Send",
       "add": "Yeni öğe",
       "remove": "Öğeyi kaldır",
-      "empty": "Giriş betiği yok",
       "invalidRegex": "Geçersiz düzenli ifade",
       "notifyTimeout": "{{host}} için oturum açma betikleri durduruldu: Expect çıktısı beklenirken zaman aşımı",
       "notifyInvalid": "{{host}} için oturum açma betikleri durduruldu: bir Expect düzenli ifadesi geçersiz"

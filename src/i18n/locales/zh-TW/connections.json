@@ -40,17 +40,13 @@
     },
     "loginScripts": {
       "title": "登入指令碼",
-      "inherit": "跟隨全域（{{count}} 項）",
-      "custom": "自訂",
       "hint": "SSH 登入後，等待終端機輸出符合 Expect 正規表示式（區分大小寫；`$` 需寫成 `\\$`）再傳送指令；Expect 留空則連線後立即傳送。僅在建立新 shell 時執行。Send 以一般主機資料儲存並同步，請勿填入密碼。",
-      "globalHint": "未個別設定的 SSH 主機預設使用的登入指令碼。",
       "expectPlaceholder": "Expect（正規表示式，可留空）",
       "sendPlaceholder": "Send（登入後執行的指令）",
       "expectLabel": "登入指令碼 {{index}} Expect",
       "sendLabel": "登入指令碼 {{index}} Send",
       "add": "新增項目",
       "remove": "移除項目",
-      "empty": "尚無登入指令碼",
       "invalidRegex": "無效的正規表示式",
       "notifyTimeout": "{{host}} 的登入指令碼已停止：等待 Expect 輸出逾時",
       "notifyInvalid": "{{host}} 的登入指令碼已停止：Expect 正規表示式無效"

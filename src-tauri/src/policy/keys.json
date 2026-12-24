@@ -260,12 +260,6 @@
     "defaultApplied": false
   },
   {
-    "id": "sync.settings.appSettings.loginScripts",
-    "type": "bool",
-    "enforced": true,
-    "defaultApplied": false
-  },
-  {
     "id": "sync.settings.themes.location",
     "type": "bool",
     "enforced": true,
@@ -645,17 +639,6 @@
         "http",
         "https"
       ]
-    },
-    "enforced": true,
-    "defaultApplied": true
-  },
-  {
-    "id": "appSettings.loginScripts",
-    "type": "json",
-    "domain": {
-      "shape": "loginScripts",
-      "maxRules": 100,
-      "maxLength": 4096
     },
     "enforced": true,
     "defaultApplied": true

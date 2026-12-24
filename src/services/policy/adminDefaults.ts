@@ -25,7 +25,6 @@ const BUILT_IN: Record<string, () => unknown> = {
   "appSettings.locale": () => useLocaleStore.getInitialState().locale,
   "appSettings.timeFormat": () => useLocaleStore.getInitialState().timeFormat,
   "appSettings.proxy": () => useConnectivitySettingsStore.getInitialState().proxy,
-  "appSettings.loginScripts": () => useConnectivitySettingsStore.getInitialState().loginScripts,
   "themes.location": () => useThemeStore.getInitialState().location,
 };
 

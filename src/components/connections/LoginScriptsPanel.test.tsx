@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { LoginScript } from "@/types";
+
+vi.mock("@iconify/react", () => ({ Icon: () => null }));
+
+import LoginScriptsPanel from "./LoginScriptsPanel";
+import { MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
+
+afterEach(cleanup);
+
+function renderPanel(scripts: LoginScript[]) {
+  const onChange = vi.fn();
+  render(<LoginScriptsPanel scripts={scripts} onChange={onChange} onBack={() => {}} />);
+  return onChange;
+}
+
+test("adds an empty row", () => {
+  const onChange = renderPanel([]);
+  fireEvent.click(screen.getByText("New item"));
+  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ expect: "", send: "" })]);
+});
+
+test("edits each field of a row", () => {
+  const onChange = renderPanel([{ id: "1", expect: "", send: "" }]);
+  const [expectInput, sendInput] = screen.getAllByRole("textbox");
+  fireEvent.change(expectInput, { target: { value: "login:" } });
+  expect(onChange).toHaveBeenLastCalledWith([{ id: "1", expect: "login:", send: "" }]);
+  fireEvent.change(sendInput, { target: { value: "uptime" } });
+  expect(onChange).toHaveBeenLastCalledWith([{ id: "1", expect: "", send: "uptime" }]);
+});
+
+test("flags an invalid regex", () => {
+  renderPanel([{ id: "1", expect: "[", send: "" }]);
+  expect(screen.getByText("Invalid regular expression")).toBeTruthy();
+});
+
+test("disables adding beyond the row limit", () => {
+  renderPanel(Array.from({ length: MAX_LOGIN_SCRIPTS }, (_, i) => ({ id: `r${i}`, expect: "", send: "x" })));
+  expect(screen.getByText("New item").closest("button")?.disabled).toBe(true);
+});
+
+test("removes a row", () => {
+  const onChange = renderPanel([{ id: "1", expect: "", send: "uptime" }]);
+  fireEvent.click(screen.getByLabelText("Remove item"));
+  expect(onChange).toHaveBeenCalledWith([]);
+});

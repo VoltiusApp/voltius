@@ -4,7 +4,6 @@ import {
   resolveDetachedTtlSecs,
   resolveHostKeepalive,
   resolveHostAuthTimeout,
-  resolveHostLoginScripts,
   getGlobalKeepalivePreset,
   useConnectivitySettingsStore,
 } from "./connectivitySettingsStore";
@@ -18,7 +17,7 @@ const AT = "appSettings.authTimeoutSecs";
 describe("connectivity readers under policy", () => {
   beforeEach(() => {
     resetPolicy();
-    useConnectivitySettingsStore.setState({ keepalivePreset: "balanced", detachedTtlHours: 72, authTimeoutSecs: 30, loginScripts: [{ id: "g", expect: "", send: "global" }] } as never);
+    useConnectivitySettingsStore.setState({ keepalivePreset: "balanced", detachedTtlHours: 72, authTimeoutSecs: 30 } as never);
     useToggleSettingsStore.setState({ values: { "detached-session-ttl": false } } as never);
   });
 
@@ -85,19 +84,4 @@ describe("connectivity readers under policy", () => {
   it("ttl is off when stored off and nothing is set", () => {
     expect(resolveDetachedTtlSecs()).toBeNull();
   });
-
-  it("host login scripts inherit the global list when unset", () => {
-    expect(resolveHostLoginScripts(undefined)).toEqual([{ id: "g", expect: "", send: "global" }]);
-  });
-
-  it("host login scripts override the global list, including an empty list", () => {
-    const own = [{ id: "h", expect: "\\$ ", send: "host" }];
-    expect(resolveHostLoginScripts(own)).toEqual(own);
-    expect(resolveHostLoginScripts([])).toEqual([]);
-  });
-
-  it("a malformed host list disables login scripts instead of shifting rows", () => {
-    expect(resolveHostLoginScripts([{ id: "h", expect: "", send: 1 } as never])).toEqual([]);
-  });
-
 });

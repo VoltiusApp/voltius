@@ -9,7 +9,7 @@ import { sshConnect, sshDisconnect, sshDisconnectForReconnect, sshDetectDistro }
 import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/containerExec";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
-import { resolveHostAuthTimeout, resolveHostKeepalive, resolveHostLoginScripts, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
+import { resolveHostAuthTimeout, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
 import { localConnect, localDisconnect, policyShell } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { telnetConnect, telnetDisconnect } from "@/services/telnet";
@@ -40,7 +40,7 @@ import { encodeTerminalInput } from "@/utils/terminalEncoding";
 import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type ReconnectWait } from "./reconnectBackoffCore";
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
-import { hasUsableLoginScripts } from "@/services/loginScripts";
+import { hasUsableLoginScripts, normalizeLoginScripts } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
 import { notifyError } from "@/utils/notifyError";
 import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
@@ -361,7 +361,7 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 const loginScriptRuns = new Map<string, LoginScriptRun>();
 
 function resolvedLoginScripts(connection: Connection) {
-  return resolveHostLoginScripts(connection.login_scripts);
+  return normalizeLoginScripts(connection.login_scripts) ?? [];
 }
 
 function needsFreshShellProbe(connection: Connection): boolean {

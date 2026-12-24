@@ -45,7 +45,6 @@ const HAND_WRITTEN: SettingKeyDef[] = [
     // The network a machine sits on, not a preference about the app.
     deviceScoped: true,
   },
-  { id: "appSettings.loginScripts", labelKey: "connections.loginScripts.title" },
   {
     id: "themes.location",
     labelKey: "settings.sync.settingKey.themeLocation",

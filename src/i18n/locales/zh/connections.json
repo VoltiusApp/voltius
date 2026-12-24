@@ -40,17 +40,13 @@
     },
     "loginScripts": {
       "title": "登录脚本",
-      "inherit": "跟随全局（{{count}} 条）",
-      "custom": "自定义",
       "hint": "SSH 登录后，等待终端输出匹配 Expect 正则（区分大小写；`$` 需写成 `\\$`）再发送命令；Expect 留空则连接后立即发送。仅在创建新 shell 时执行。Send 以普通主机数据保存并同步，请勿填写密码。",
-      "globalHint": "未单独设置的 SSH 主机默认使用的登录脚本。",
       "expectPlaceholder": "Expect（正则，可留空）",
       "sendPlaceholder": "Send（登录后执行的命令）",
       "expectLabel": "登录脚本 {{index}} Expect",
       "sendLabel": "登录脚本 {{index}} Send",
       "add": "新建项",
       "remove": "删除此项",
-      "empty": "暂无登录脚本",
       "invalidRegex": "无效的正则表达式",
       "notifyTimeout": "{{host}} 的登录脚本已停止：等待 Expect 输出超时",
       "notifyInvalid": "{{host}} 的登录脚本已停止：Expect 正则无效"

@@ -238,7 +238,6 @@ export interface Connection {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
-  /** None inherits the app default; an empty array disables login scripts for this host. */
   login_scripts?: LoginScript[];
   terminal_encoding?: string;
   pinned?: boolean;

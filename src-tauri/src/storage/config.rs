@@ -351,7 +351,6 @@ pub struct Connection {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
-    /// None inherits the app default; an empty list disables login scripts for this host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
@@ -474,7 +473,6 @@ pub struct ConnectionFormData {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
-    /// None inherits the app default; an empty list disables login scripts for this host.
     #[serde(default)]
     pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
