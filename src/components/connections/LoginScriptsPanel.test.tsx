@@ -5,6 +5,7 @@ import type { LoginScript } from "@/types";
 
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
+import "@/i18n";
 import LoginScriptsPanel from "./LoginScriptsPanel";
 import { MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
