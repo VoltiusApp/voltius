@@ -4,6 +4,8 @@ import { useRipple } from "@/hooks/useRipple";
 import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
 import type { WindowScope } from "@/stores/workspaceWindowScope";
 
+export const TITLE_BAR_HEIGHT = "h-[4.133rem]";
+
 export function WindowControls({ scope }: { scope?: WindowScope | null }) {
   const { t } = useTranslation();
   return (

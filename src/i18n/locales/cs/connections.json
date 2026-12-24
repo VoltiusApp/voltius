@@ -38,6 +38,20 @@
         "searchPlaceholder": "Hledat úryvky…"
       }
     },
+    "loginScripts": {
+      "title": "Automatické odpovědi",
+      "purpose": "Pro servery, které se po přihlášení na něco ptají, například nabídkou. Pokud chcete jen spustit příkaz, použijte „Příkaz při otevření relace“.",
+      "hint": "Voltius počká na text, napíše vaši odpověď a stiskne Enter. Spouští se jen v novém shellu. „Čekat na“ je regulární výraz rozlišující velikost písmen: pro `$` pište `\\$`. Odpovědi se ukládají a synchronizují jako prostý text, nedávejte do nich hesla.",
+      "expectPlaceholder": "Prázdné: napsat hned",
+      "sendPlaceholder": "Příkaz nebo odpověď",
+      "expectLabel": "Čekat na",
+      "sendLabel": "Pak napsat",
+      "add": "Přidat odpověď",
+      "remove": "Odebrat odpověď",
+      "invalidRegex": "Neplatný regulární výraz",
+      "notifyTimeout": "Automatické odpovědi pro {{host}} zastaveny: očekávaný text se neobjevil",
+      "notifyInvalid": "Automatické odpovědi pro {{host}} zastaveny: výraz „Čekat na“ je neplatný"
+    },
     "form": {
       "titleEdit": "Upravit host",
       "titleNew": "Nový host",

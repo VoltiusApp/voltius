@@ -2,6 +2,8 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 
 const h = vi.hoisted(() => ({
+  closedIds: [] as string[],
+  tombstoneReason: "closed" as "closed" | "gone",
   reconnect: vi.fn(async () => undefined),
   restoreSessions: vi.fn(),
   removeSession: vi.fn(),
@@ -27,7 +29,10 @@ vi.mock("./workspaceSnapshotStore", () => ({
   startWorkspaceSnapshotSync: vi.fn(),
 }));
 vi.mock("./toggleSettingsStore", () => ({ getToggle: () => true }));
-vi.mock("./liveSessionManifestCore", () => ({ resolveRemoteSessions: () => ({ closedIds: [] }) }));
+vi.mock("./liveSessionManifestCore", () => ({
+  resolveRemoteSessions: () => ({ closedIds: h.closedIds }),
+  tombstoneReason: () => h.tombstoneReason,
+}));
 vi.mock("./crossDeviceSessionsStore", () => ({
   useCrossDeviceSessionsStore: { getState: () => ({ manifests: {}, tombstones: {} }) },
 }));
@@ -64,6 +69,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 250));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.closedIds = [];
+  h.tombstoneReason = "closed";
   vi.resetModules(); // workspaceRestore is one-shot per module instance
 });
 
@@ -89,7 +96,7 @@ test("reconnect waits for the replace-sync that refills the wiped config dir", a
 
   resolveLoginSync();
   await restored;
-  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true });
+  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true, createIfGone: true });
 });
 
 test("a normal launch reconnects without waiting on sync", async () => {
@@ -99,7 +106,7 @@ test("a normal launch reconnects without waiting on sync", async () => {
 
   await restoreWorkspaceOnLaunch();
 
-  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true });
+  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true, createIfGone: true });
 });
 
 test("a restored tab comes back under the name the user gave it", async () => {
@@ -125,12 +132,50 @@ test("a restored ssh tab the launch could not reach is handed to the reconnect l
   expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true });
 });
 
+test("a restored ssh tab passes its snapshot directory to the dial", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  const saved = h.snapshot.sessions;
+  h.snapshot.sessions = [{ ...saved[0], cwd: "/srv/app" }];
+  try {
+    await restoreWorkspaceOnLaunch();
+  } finally {
+    h.snapshot.sessions = saved;
+  }
+  expect(h.reconnect).toHaveBeenCalledWith("s1", {
+    restore: true, joinShared: true, createIfGone: true, initialCwd: "/srv/app",
+  });
+});
+
+test("a session closed on purpose on another device is dropped at launch", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  h.closedIds = ["s1"];
+  h.tombstoneReason = "closed";
+  await restoreWorkspaceOnLaunch();
+  expect(h.removeSession).toHaveBeenCalledWith("s1");
+  expect(h.reconnect).not.toHaveBeenCalled();
+});
+
+test("a gone tombstone still lets restore recreate the shell", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  h.closedIds = ["s1"];
+  h.tombstoneReason = "gone";
+  await restoreWorkspaceOnLaunch();
+  expect(h.removeSession).not.toHaveBeenCalled();
+  expect(h.reconnect).toHaveBeenCalledWith("s1", expect.objectContaining({ createIfGone: true }));
+});
+
 test("a restored remote desktop tab dials again, outside the ssh reconnect loop", async () => {
   const { setLoginSyncPending } = await import("@/services/loginSyncGate");
   const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
   setLoginSyncPending();
   const ssh = h.snapshot.sessions;
-  h.snapshot.sessions = [{ id: "d1", connectionId: "c2", connectionName: "lab", title: "", type: "desktop", persist: false }];
+  h.snapshot.sessions = [{ id: "d1", connectionId: "c2", connectionName: "lab", title: "", type: "desktop", persist: false, cwd: undefined as string | undefined }];
   try {
     await restoreWorkspaceOnLaunch();
   } finally {

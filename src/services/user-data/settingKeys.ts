@@ -32,6 +32,8 @@ const HAND_WRITTEN: SettingKeyDef[] = [
   { id: "appSettings.keepalivePreset", labelKey: "settings.hosts.keepalive.title" },
   { id: "appSettings.authTimeoutSecs", labelKey: "settings.hosts.authTimeout.title" },
   { id: "appSettings.detachedTtlHours", labelKey: "settings.hosts.detachedTtl.durationTitle" },
+  { id: "appSettings.detectedPorts", labelKey: "settings.portForwarding.detectedPorts.title" },
+  { id: "appSettings.forwardPorts", labelKey: "settings.portForwarding.forwardPorts.title" },
   {
     id: "appSettings.locale",
     labelKey: "settings.appearance.language.title",

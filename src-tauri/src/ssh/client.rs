@@ -377,6 +377,9 @@ pub struct ConnectedSession {
     /// Set when the host shares one connection between its tabs: what a new tab
     /// must match (target, user, credentials, route) to open its shell on this one.
     pub share_key: Option<String>,
+    /// True when this dial created a new shell rather than attaching to an existing
+    /// multiplexer session (whose replayed scrollback must not trigger login scripts).
+    pub fresh_shell: bool,
 }
 
 pub(crate) fn spawn_exec(
@@ -402,18 +405,41 @@ pub(crate) async fn exec_collect(
     Some(crate::ssh::exec::collect_stdout(channel, limit).await)
 }
 
+/// Whether this dial creates a shell rather than attaching to an existing multiplexer
+/// session. An inconclusive probe counts as an attach: old scrollback must never run login scripts.
+fn fresh_shell_after_probe(
+    persist: bool,
+    attach_only: bool,
+    state: Option<PersistentSession>,
+) -> bool {
+    if !persist {
+        return true;
+    }
+    if attach_only {
+        return false;
+    }
+    matches!(
+        state,
+        Some(PersistentSession::Gone | PersistentSession::NoMultiplexer)
+    )
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum PersistentSession {
     Present,
     Gone,
     /// Neither tmux nor screen on the host: the session ran as a plain shell.
     NoMultiplexer,
+    /// Gone because the host is shutting down.
+    HostStopping,
 }
 
 impl PersistentSession {
     fn from_probe(out: &str) -> Self {
         if out.contains("VOLTIUS_PRESENT") {
             Self::Present
+        } else if out.contains("VOLTIUS_STOPPING") {
+            Self::HostStopping
         } else if out.contains("VOLTIUS_NOMUX") {
             Self::NoMultiplexer
         } else {
@@ -421,9 +447,14 @@ impl PersistentSession {
         }
     }
 
-    /// Nothing left on the host to attach back to.
-    pub(crate) fn ended(&self) -> bool {
-        *self != Self::Present
+    /// Whether the user's shell exited, rather than the multiplexer or host dying under it.
+    /// A multiplexer client exits non-zero when its server was killed.
+    pub(crate) fn ended(&self, clean_exit: bool) -> bool {
+        match self {
+            Self::Present | Self::HostStopping => false,
+            Self::Gone => clean_exit,
+            Self::NoMultiplexer => true,
+        }
     }
 }
 
@@ -1665,12 +1696,23 @@ pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16
     );
 }
 
+/// Quotes a value for the persistent wrappers, which embed their inner command in a double-quoted
+/// assignment: one the outer shell would expand is dropped rather than mangled.
+fn embeddable_arg(value: Option<String>) -> Option<String> {
+    value
+        .filter(|v| !v.is_empty() && !v.contains(['"', '$', '`', '\\', '\n', '\r']))
+        .map(|v| crate::ssh::exec::shell_quote(&v))
+}
+
 /// How the terminal on a signed-in connection starts.
 #[derive(Clone)]
 pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
     pub pre_command: Option<String>,
+    /// Login scripts are armed for this session, so a persistent dial needs to know
+    /// whether it creates a shell or attaches to an existing multiplexer session.
+    pub need_fresh_shell: bool,
     pub shell_integration: bool,
     pub persist: bool,
     pub restore: bool,
@@ -1678,6 +1720,7 @@ pub struct TerminalOptions {
     pub pty_cols: u32,
     pub pty_rows: u32,
     pub initial_cwd: Option<String>,
+    pub start_notice: Option<String>,
     pub terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
     pub detached_ttl_secs: Option<u64>,
 }
@@ -1912,6 +1955,7 @@ pub async fn open_terminal(
         env_vars,
         agent_forwarding,
         pre_command,
+        need_fresh_shell,
         shell_integration,
         persist,
         restore,
@@ -1919,6 +1963,7 @@ pub async fn open_terminal(
         pty_cols,
         pty_rows,
         initial_cwd,
+        start_notice,
         terminal_colors,
         detached_ttl_secs,
     } = terminal;
@@ -1943,14 +1988,28 @@ pub async fn open_terminal(
     // inconclusive probe (timeout, channel failure) falls through to the attach,
     // whose own guard exits if the session is truly gone.
     let mut attach_only = attach_only;
-    if persist && attach_only {
+    let mut fresh_shell = !persist;
+    if persist {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        match persistent_session_state(final_handle, &key).await {
-            Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
-            // A host without tmux/screen never had anything to attach to: reconnect
-            // with a fresh shell, as a non-persistent session does.
-            Some(PersistentSession::NoMultiplexer) => attach_only = false,
-            _ => {}
+        if attach_only {
+            let state = persistent_session_state(final_handle, &key).await;
+            match &state {
+                Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
+                // A shell created now would die with the host.
+                Some(PersistentSession::HostStopping) => {
+                    return Err("The server is shutting down.".into())
+                }
+                // A host without tmux/screen never had anything to attach to: reconnect
+                // with a fresh shell, as a non-persistent session does.
+                Some(PersistentSession::NoMultiplexer) => attach_only = false,
+                _ => {}
+            }
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
+        } else if need_fresh_shell {
+            // `new-session -A` attaches when the multiplexer session exists, otherwise
+            // creates one. Skip the probe entirely for sessions with no login scripts.
+            let state = persistent_session_state(final_handle, &key).await;
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         }
     }
 
@@ -2019,13 +2078,13 @@ pub async fn open_terminal(
     // `cd` into the starting directory from inside the exec'd command rather than
     // by writing to the shell's stdin: no line in the scrollback, no entry in the
     // shell's history, and no race with the shell (or the multiplexer) coming up.
-    // The persistent wrappers embed their inner command in a double-quoted
-    // assignment, so a path the outer shell would expand is dropped rather than
-    // mangled — the session then just starts in the default directory.
-    let cd_prefix = initial_cwd
-        .filter(|p| !p.is_empty() && !p.contains(['"', '$', '`', '\\', '\n', '\r']))
-        .map(|p| format!("cd {} 2>/dev/null; ", crate::ssh::exec::shell_quote(&p)))
+    let cd_prefix = embeddable_arg(initial_cwd)
+        .map(|p| format!("cd {p} 2>/dev/null; "))
         .unwrap_or_default();
+    // Printed by the new shell itself: a multiplexer's first redraw wipes anything shown earlier.
+    let start_prefix = embeddable_arg(start_notice.map(|n| format!("--- {n} ---")))
+        .map(|n| format!("{cd_prefix}echo {n}; "))
+        .unwrap_or_else(|| cd_prefix.clone());
 
     // When shell integration is enabled we replace the standard shell channel
     // request with an exec of our wrapper script. The wrapper detects the
@@ -2033,7 +2092,7 @@ pub async fn open_terminal(
     // (writes a temp rcfile under /tmp). Falling back to request_shell keeps
     // the historical behavior available via the setting.
     let exec_cmd = if shell_integration {
-        let inner = crate::shell_integration::ssh_exec_command(&cd_prefix);
+        let inner = crate::shell_integration::ssh_exec_command(&start_prefix);
         Some(if persist {
             let key = crate::shell_integration::tmux_session_key(&session_id);
             if attach_only {
@@ -2052,7 +2111,7 @@ pub async fn open_terminal(
         let key = crate::shell_integration::tmux_session_key(&session_id);
         let inner = format!(
             "{}{}; exec ${{SHELL:-/bin/sh}} -l",
-            cd_prefix,
+            start_prefix,
             crate::shell_integration::MOTD_PREAMBLE
         );
         Some(if attach_only {
@@ -2211,6 +2270,7 @@ pub async fn open_terminal(
         machine: None,
         platform,
         share_key: None,
+        fresh_shell,
     })
 }
 
@@ -2409,11 +2469,24 @@ pub(crate) fn offered_algorithms(theirs: &[String]) -> String {
 mod tests {
     use super::{
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
-        connect_first_hop_retrying, legacy_algorithms_match, legacy_preferred, open_agent_channel,
-        platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient,
-        DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
-        SECURITY_KEY_UNSUPPORTED,
+        connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
+        legacy_preferred, open_agent_channel, platform_from_sshid, Arc, HopError, HopRoute,
+        PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED,
+        PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
     };
+
+    #[test]
+    fn embeddable_arg_quotes_text_and_drops_what_the_outer_shell_would_expand() {
+        let arg = |v: &str| super::embeddable_arg(Some(v.to_string()));
+        assert_eq!(
+            arg("--- New shell ---").as_deref(),
+            Some("'--- New shell ---'")
+        );
+        assert_eq!(arg("/srv/l'app").as_deref(), Some(r"'/srv/l'\''app'"));
+        for unsafe_value in ["", "$HOME", "`id`", "a\"b", r"a\b", "a\nb"] {
+            assert_eq!(arg(unsafe_value), None);
+        }
+    }
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
@@ -2907,9 +2980,40 @@ mod tests {
             PersistentSession::from_probe("VOLTIUS_NOMUX"),
             PersistentSession::NoMultiplexer
         );
-        assert!(!PersistentSession::Present.ended());
-        assert!(PersistentSession::Gone.ended());
-        assert!(PersistentSession::NoMultiplexer.ended());
+        for (probe, clean_exit, ended) in [
+            ("VOLTIUS_PRESENT", true, false),
+            ("", true, true),
+            ("", false, false),
+            ("VOLTIUS_STOPPING", true, false),
+            ("VOLTIUS_NOMUX", false, true),
+            ("VOLTIUS_NOMUXVOLTIUS_STOPPING", true, false),
+        ] {
+            let state = PersistentSession::from_probe(probe);
+            assert_eq!(state.ended(clean_exit), ended, "{probe} {clean_exit}");
+        }
+        assert!(fresh_shell_after_probe(false, false, None));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Gone)
+        ));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::NoMultiplexer)
+        ));
+        assert!(!fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, false, None));
+        assert!(!fresh_shell_after_probe(
+            true,
+            true,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, true, None));
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;

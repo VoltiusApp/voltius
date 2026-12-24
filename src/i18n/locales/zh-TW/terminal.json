@@ -95,6 +95,15 @@
       "sectionSaved": "已儲存",
       "sectionActive": "使用中",
       "sectionSuppressed": "已抑制",
+      "sectionDetected": "已偵測到",
+      "notForwarded": "未轉送",
+      "forward": "轉送",
+      "alwaysForward": "在此主機上一律轉送",
+      "alwaysForwardUnavailable": "無法在此處變更該主機的設定",
+      "pauseAuto": "暫停自動轉送",
+      "resumeAuto": "繼續自動轉送",
+      "pauseUnavailable": "此主機不會自動轉送連接埠",
+      "paused": "已暫停",
       "header": {
         "title": "連接埠",
         "activeCount": "{{count}} 個使用中",
@@ -109,6 +118,11 @@
       },
       "toast": {
         "viewPorts": "檢視連接埠 →",
+        "always": "一律",
+        "detectedOne": "偵測到連接埠 {{port}}",
+        "detectedOneOn": "在 {{host}} 上偵測到連接埠 {{port}}",
+        "detectedMany_other": "偵測到 {{count}} 個連接埠",
+        "detectedManyOn_other": "在 {{host}} 上偵測到 {{count}} 個連接埠",
         "forwardedOne": "已轉送連接埠 {{port}} → localhost:{{localPort}}",
         "forwardedMany_other": "已轉送 {{count}} 個連接埠",
         "autoForwardCapped_other": "自動轉送已暫停，目前已轉送 {{count}} 個連接埠"
@@ -404,6 +418,8 @@
       "serialRtsFlowControlled": "RTS 由 RTS/CTS 流量控制管理",
       "serialBreak": "傳送中斷訊號",
       "systemMetricsTitle": "系統指標",
+      "detectedPorts_other": "偵測到 {{count}} 個",
+      "detectionOff": "關閉",
       "activeTunnels_other": "{{count}} 條使用中的通道",
       "cpu": "CPU {{pct}}%",
       "copiedBang": "已複製！",
@@ -415,7 +431,8 @@
     "xterm": {
       "linkTooltip": "按住 Alt 並點選以開啟",
       "sessionClosed": "工作階段已關閉",
-      "serialClosed": "序列連線已關閉"
+      "serialClosed": "序列連線已關閉",
+      "restoredNewShell": "先前的工作階段已在伺服器上結束。已啟動新的 Shell。"
     },
     "pasteImage": {
       "uploading": "正在上傳螢幕截圖",
