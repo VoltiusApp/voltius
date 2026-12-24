@@ -51,7 +51,9 @@
       "add": "Yeni öğe",
       "remove": "Öğeyi kaldır",
       "empty": "Giriş betiği yok",
-      "invalidRegex": "Geçersiz düzenli ifade"
+      "invalidRegex": "Geçersiz düzenli ifade",
+      "notifyTimeout": "{{host}} için oturum açma betikleri durduruldu: Expect çıktısı beklenirken zaman aşımı",
+      "notifyInvalid": "{{host}} için oturum açma betikleri durduruldu: bir Expect düzenli ifadesi geçersiz"
     },
     "form": {
       "titleEdit": "Sunucuyu düzenle",

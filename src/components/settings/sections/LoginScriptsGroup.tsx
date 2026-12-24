@@ -14,6 +14,7 @@ export default function LoginScriptsGroup() {
     <SettingsGroup title={t("connections.loginScripts.title")}>
       <div className="px-4 py-3 space-y-2">
         <p className="text-xs text-(--t-text-dim)">{t("connections.loginScripts.globalHint")}</p>
+        <p className="text-xs text-(--t-text-dim)">{t("connections.loginScripts.hint")}</p>
         <ManagedWhen locked={lock.locked} teams={lock.locked ? lock.teams : undefined}>
           <LoginScriptsEditor scripts={scripts} onChange={setScripts} disabled={lock.locked} />
         </ManagedWhen>

@@ -1,8 +1,10 @@
 import { onSessionOutput } from "@/services/sessionInput";
 import { snippetInject } from "@/services/snippetInject";
-import { createLoginScriptEngine } from "@/services/loginScripts";
+import { createLoginScriptEngine, type LoginScriptEngine, type LoginScriptStopReason } from "@/services/loginScripts";
+import { appToast } from "@/services/appToast";
 import { createTextDecoder } from "@/utils/terminalEncoding";
 import { logFailure } from "@/lib/logger";
+import i18n from "@/i18n";
 import type { LoginScript } from "@/types";
 
 export interface LoginScriptRun {
@@ -22,25 +24,33 @@ export async function armLoginScriptRun(
   sessionId: string,
   scripts: LoginScript[],
   encoding: string | undefined,
+  hostLabel: string,
 ): Promise<LoginScriptRun> {
   let cancelled = false;
   let stopped = false;
   let started = false;
   let unlisten: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let engine: LoginScriptEngine | undefined;
   const decoder = createTextDecoder(encoding);
   let sendChain: Promise<unknown> = Promise.resolve();
 
-  const stopListening = () => {
+  const stopListening = (reason?: LoginScriptStopReason) => {
     if (stopped) return;
     stopped = true;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     unlisten?.();
     unlisten = undefined;
+    engine?.stop();
+    if (reason === "timeout") {
+      appToast("warning", i18n.t("connections.loginScripts.notifyTimeout", { host: hostLabel }));
+    } else if (reason === "invalid") {
+      appToast("error", i18n.t("connections.loginScripts.notifyInvalid", { host: hostLabel }));
+    }
   };
 
-  const engine = createLoginScriptEngine(scripts, (text) => {
+  engine = createLoginScriptEngine(scripts, (text) => {
     sendChain = sendChain
       .then(() => {
         if (cancelled) return;
@@ -53,22 +63,18 @@ export async function armLoginScriptRun(
     unlisten = await onSessionOutput(sessionId, "ssh", (data) => {
       if (cancelled || stopped) return;
       const text = decoder.decode(data, { stream: true });
-      if (text) engine.feed(text);
+      if (text) engine!.feed(text);
     });
   } catch (e) {
     reportError(e);
-    return { start() {}, cancel() {} };
-  }
-  if (cancelled) {
-    unlisten();
     return { start() {}, cancel() {} };
   }
   return {
     start() {
       if (cancelled || stopped || started) return;
       started = true;
-      engine.start();
-      if (!stopped) timer = setTimeout(stopListening, LOGIN_SCRIPT_TIMEOUT_MS);
+      engine!.start();
+      if (!stopped) timer = setTimeout(() => stopListening("timeout"), LOGIN_SCRIPT_TIMEOUT_MS);
     },
     cancel() {
       if (cancelled) return;

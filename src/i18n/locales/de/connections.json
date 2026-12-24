@@ -51,7 +51,9 @@
       "add": "Neuer Eintrag",
       "remove": "Eintrag entfernen",
       "empty": "Keine Login-Skripte",
-      "invalidRegex": "Ungültiger regulärer Ausdruck"
+      "invalidRegex": "Ungültiger regulärer Ausdruck",
+      "notifyTimeout": "Login-Skripte für {{host}} gestoppt: Zeitüberschreitung beim Warten auf Expect-Ausgabe",
+      "notifyInvalid": "Login-Skripte für {{host}} gestoppt: Ein Expect-Ausdruck ist ungültig"
     },
     "form": {
       "titleEdit": "Host bearbeiten",

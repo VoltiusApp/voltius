@@ -51,7 +51,9 @@
       "add": "New item",
       "remove": "Remove item",
       "empty": "No login scripts",
-      "invalidRegex": "Invalid regular expression"
+      "invalidRegex": "Invalid regular expression",
+      "notifyTimeout": "Login scripts for {{host}} stopped: timed out waiting for Expect output",
+      "notifyInvalid": "Login scripts for {{host}} stopped: an Expect pattern is invalid"
     },
     "form": {
       "titleEdit": "Edit Host",

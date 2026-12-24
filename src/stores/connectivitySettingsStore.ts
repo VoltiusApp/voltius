@@ -6,6 +6,7 @@ import { inPolicyRange, isEnforcedLock, policyRange } from "./policyStore";
 import { storeSetting } from "@/services/policy/effectiveCore";
 import { DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
 import type { CustomProxyMode, LoginScript, ProxyMode } from "@/types";
+import { normalizeLoginScripts } from "@/services/loginScripts";
 import { CONNECTIVITY_SETTINGS_VERSION, migrateConnectivitySettings } from "./connectivitySettingsMigration";
 
 export const DETACHED_TTL_HOURS = [1, 6, 12, 24, 72, 168] as const;
@@ -135,12 +136,14 @@ export function resolvePersistSession(perHost: boolean | undefined): boolean {
 export const getGlobalProxy = proxySetting.get;
 
 /** The app-wide SSH login scripts, applied to hosts that do not override them. */
-export const getGlobalLoginScripts = loginScriptsSetting.get;
+export const getGlobalLoginScripts = (): LoginScript[] =>
+  normalizeLoginScripts(loginScriptsSetting.get()) ?? [];
 
-/** A host's own list wins; undefined inherits the app default, [] disables them. */
+/** A host's own list wins; undefined inherits the app default, [] disables them.
+ *  A malformed or invalid host list is ignored (disables) rather than run in part. */
 export function resolveHostLoginScripts(perHost: LoginScript[] | undefined): LoginScript[] {
-  if (perHost === undefined || isEnforcedLock(policyKey("loginScripts"))) return getGlobalLoginScripts();
-  return perHost;
+  const own = perHost === undefined ? undefined : normalizeLoginScripts(perHost) ?? [];
+  return resolveHostOverride(policyKey("loginScripts"), getGlobalLoginScripts(), own);
 }
 
 export const useGlobalLoginScripts = (): [LoginScript[], (scripts: LoginScript[]) => void] => [

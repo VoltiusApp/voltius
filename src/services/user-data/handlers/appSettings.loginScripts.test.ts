@@ -23,15 +23,16 @@ describe("appSettings login scripts", () => {
     expect(useConnectivitySettingsStore.getState().loginScripts).toEqual(custom);
   });
 
-  it("sanitises malformed entries from a peer", async () => {
+  it("rejects a list with malformed entries instead of dropping rows", async () => {
+    useConnectivitySettingsStore.setState({ loginScripts: custom });
     await appSettingsHandler.import({
       loginScripts: [
-        { id: "ok", expect: "", send: "uptime", extra: "drop" },
+        { id: "ok", expect: "", send: "uptime" },
         { id: "bad", expect: 1, send: "x" },
         null,
       ],
     });
-    expect(useConnectivitySettingsStore.getState().loginScripts).toEqual([{ id: "ok", expect: "", send: "uptime" }]);
+    expect(useConnectivitySettingsStore.getState().loginScripts).toEqual(custom);
   });
 
   it("leaves the local list alone when the value is not a list", async () => {

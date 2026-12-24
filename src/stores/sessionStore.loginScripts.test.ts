@@ -58,7 +58,8 @@ describe("SSH login scripts", () => {
     const id = await useSessionStore.getState().connect("c1");
     await settle();
     expect(h.order).toEqual(["arm", "dial", "pre"]);
-    expect(h.arm).toHaveBeenCalledWith(id, own.login_scripts, undefined);
+    expect(h.arm).toHaveBeenCalledWith(id, own.login_scripts, undefined, "box");
+    expect(h.sshConnect).toHaveBeenCalledWith(expect.objectContaining({ needFreshShell: true }));
     await vi.waitFor(() => expect(h.run.start).toHaveBeenCalledTimes(1));
     expect(h.run.cancel).not.toHaveBeenCalled();
   });

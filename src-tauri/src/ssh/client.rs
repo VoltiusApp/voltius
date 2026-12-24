@@ -1693,6 +1693,9 @@ pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
     pub pre_command: Option<String>,
+    /// Login scripts are armed for this session, so a persistent dial needs to know
+    /// whether it creates a shell or attaches to an existing multiplexer session.
+    pub need_fresh_shell: bool,
     pub shell_integration: bool,
     pub persist: bool,
     pub restore: bool,
@@ -1934,6 +1937,7 @@ pub async fn open_terminal(
         env_vars,
         agent_forwarding,
         pre_command,
+        need_fresh_shell,
         shell_integration,
         persist,
         restore,
@@ -1968,8 +1972,8 @@ pub async fn open_terminal(
     let mut fresh_shell = !persist;
     if persist {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        let state = persistent_session_state(final_handle, &key).await;
         if attach_only {
+            let state = persistent_session_state(final_handle, &key).await;
             match &state {
                 Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
                 // A host without tmux/screen never had anything to attach to: reconnect
@@ -1977,8 +1981,13 @@ pub async fn open_terminal(
                 Some(PersistentSession::NoMultiplexer) => attach_only = false,
                 _ => {}
             }
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
+        } else if need_fresh_shell {
+            // `new-session -A` attaches when the multiplexer session exists, otherwise
+            // creates one. Skip the probe entirely for sessions with no login scripts.
+            let state = persistent_session_state(final_handle, &key).await;
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         }
-        fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
     }
 
     // Open channel + shell

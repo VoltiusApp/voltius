@@ -51,7 +51,9 @@
       "add": "Novo item",
       "remove": "Remover item",
       "empty": "Sem scripts de login",
-      "invalidRegex": "Expressão regular inválida"
+      "invalidRegex": "Expressão regular inválida",
+      "notifyTimeout": "Scripts de login para {{host}} interrompidos: tempo esgotado à espera da saída Expect",
+      "notifyInvalid": "Scripts de login para {{host}} interrompidos: uma expressão Expect é inválida"
     },
     "form": {
       "titleEdit": "Editar Host",

@@ -51,7 +51,9 @@
       "add": "新建项",
       "remove": "删除此项",
       "empty": "暂无登录脚本",
-      "invalidRegex": "无效的正则表达式"
+      "invalidRegex": "无效的正则表达式",
+      "notifyTimeout": "{{host}} 的登录脚本已停止：等待 Expect 输出超时",
+      "notifyInvalid": "{{host}} 的登录脚本已停止：Expect 正则无效"
     },
     "form": {
       "titleEdit": "编辑主机",

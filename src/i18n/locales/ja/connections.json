@@ -51,7 +51,9 @@
       "add": "項目を追加",
       "remove": "項目を削除",
       "empty": "ログインスクリプトはありません",
-      "invalidRegex": "無効な正規表現です"
+      "invalidRegex": "無効な正規表現です",
+      "notifyTimeout": "{{host}} のログインスクリプトを停止しました：Expect の出力待ちがタイムアウトしました",
+      "notifyInvalid": "{{host}} のログインスクリプトを停止しました：Expect 正規表現が無効です"
     },
     "form": {
       "titleEdit": "ホストを編集",

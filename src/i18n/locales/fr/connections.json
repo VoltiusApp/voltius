@@ -51,7 +51,9 @@
       "add": "Nouvel élément",
       "remove": "Supprimer l'élément",
       "empty": "Aucun script de connexion",
-      "invalidRegex": "Expression régulière invalide"
+      "invalidRegex": "Expression régulière invalide",
+      "notifyTimeout": "Scripts de connexion pour {{host}} arrêtés : délai dépassé en attendant la sortie Expect",
+      "notifyInvalid": "Scripts de connexion pour {{host}} arrêtés : une expression Expect est invalide"
     },
     "form": {
       "titleEdit": "Modifier l'hôte",

@@ -1,20 +1,21 @@
 import type { LoginScript } from "@/types";
+import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptMatch";
 
 export const MAX_LOGIN_SCRIPTS = 100;
 export const MAX_LOGIN_SCRIPT_FIELD_LENGTH = 4096;
 
-/** Rebuilds a login-script list from untrusted data (peer sync, CLI, import); null when not a list. */
+/** Rebuilds a login-script list from untrusted data (peer sync, CLI, import, team hosts).
+ *  Returns null when anything is wrong, rather than dropping a row and shifting later rows up. */
 export function normalizeLoginScripts(raw: unknown): LoginScript[] | null {
-  if (!Array.isArray(raw)) return null;
+  if (!Array.isArray(raw) || raw.length > MAX_LOGIN_SCRIPTS) return null;
   const out: LoginScript[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
-    if (out.length >= MAX_LOGIN_SCRIPTS) break;
-    if (!item || typeof item !== "object") continue;
+    if (!item || typeof item !== "object") return null;
     const { id, expect, send } = item as Record<string, unknown>;
-    if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") continue;
-    if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) continue;
-    if (seen.has(id)) continue;
+    if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") return null;
+    if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) return null;
+    if (seen.has(id)) return null;
     seen.add(id);
     out.push({ id, expect, send });
   }
@@ -33,7 +34,7 @@ export function isValidLoginScriptExpect(expect: string): boolean {
 }
 
 interface CompiledScript {
-  regex: RegExp | null;
+  expect: string;
   send: string;
   invalid: boolean;
 }
@@ -45,21 +46,17 @@ function compileLoginScripts(scripts: LoginScript[]): CompiledScript[] {
   const out: CompiledScript[] = [];
   for (const script of scripts) {
     if (isBlankRow(script)) continue;
-    if (!script.expect) {
-      out.push({ regex: null, send: script.send, invalid: false });
-      continue;
-    }
-    try {
-      out.push({ regex: new RegExp(script.expect), send: script.send, invalid: false });
-    } catch {
-      out.push({ regex: null, send: script.send, invalid: true });
-    }
+    out.push({
+      expect: script.expect,
+      send: script.send,
+      invalid: !isValidLoginScriptExpect(script.expect),
+    });
   }
   return out;
 }
 
 export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
-  return compileLoginScripts(scripts).some((script) => !script.invalid);
+  return compileLoginScripts(scripts).length > 0;
 }
 
 const MAX_OUTPUT_BUFFER = 64 * 1024;
@@ -106,19 +103,24 @@ function createTerminalTextFilter(): (chunk: string) => string {
   };
 }
 
+export type LoginScriptStopReason = "done" | "invalid" | "timeout";
+
 export interface LoginScriptEngine {
   /** Begin matching against what has already been buffered. */
   start(): void;
   feed(text: string): void;
+  /** Stop without reporting a reason (used when the session goes away). */
+  stop(): void;
 }
 
 /** Runs scripts in order: an empty Expect sends at once; otherwise the next chunk(s) of
- *  output must match the Expect regex before its Send is emitted. An invalid row stops
- *  the sequence. `onDone` fires once when nothing more will run. */
+ *  output must match the Expect regex (off the UI thread) before its Send is emitted.
+ *  An invalid row or a regex that exceeds the time limit stops the sequence. */
 export function createLoginScriptEngine(
   scripts: LoginScript[],
   onSend: (text: string) => void,
-  onDone?: () => void,
+  onDone?: (reason: LoginScriptStopReason) => void,
+  match: MatchLoginScript = matchLoginScript,
 ): LoginScriptEngine {
   const compiled = compileLoginScripts(scripts);
   const filter = createTerminalTextFilter();
@@ -126,11 +128,13 @@ export function createLoginScriptEngine(
   let index = 0;
   let started = false;
   let done = false;
+  let processing = false;
+  let queued = false;
 
-  const finish = () => {
+  const finish = (reason: LoginScriptStopReason) => {
     if (done) return;
     done = true;
-    onDone?.();
+    onDone?.(reason);
   };
 
   const append = (text: string) => {
@@ -138,38 +142,55 @@ export function createLoginScriptEngine(
     if (buffer.length > MAX_OUTPUT_BUFFER) buffer = buffer.slice(buffer.length - MAX_OUTPUT_BUFFER);
   };
 
-  const process = () => {
-    if (!started || done) return;
-    while (index < compiled.length) {
-      const script = compiled[index];
-      if (script.invalid) {
-        finish();
-        return;
-      }
-      if (!script.regex) {
+  const process = async () => {
+    if (!started || done || processing) return;
+    processing = true;
+    queued = false;
+    try {
+      while (index < compiled.length && !done) {
+        const script = compiled[index];
+        if (script.invalid) {
+          finish("invalid");
+          return;
+        }
+        if (!script.expect) {
+          index++;
+          onSend(script.send);
+          continue;
+        }
+        const outcome = await match(script.expect, buffer);
+        if (done) return;
+        if (outcome.kind === "timeout") {
+          finish("timeout");
+          return;
+        }
+        if (outcome.kind === "no-match") break;
+        buffer = buffer.slice(outcome.index + outcome.length);
         index++;
         onSend(script.send);
-        continue;
       }
-      const match = script.regex.exec(buffer);
-      if (!match) break;
-      buffer = buffer.slice(match.index + match[0].length);
-      index++;
-      onSend(script.send);
+      if (index >= compiled.length) finish("done");
+    } finally {
+      processing = false;
+      if (!done && queued) void process();
     }
-    if (index >= compiled.length) finish();
   };
 
   return {
     start() {
       if (started) return;
       started = true;
-      process();
+      queued = true;
+      void process();
     },
     feed(text: string) {
       if (done) return;
       append(filter(text));
-      process();
+      queued = true;
+      if (started) void process();
+    },
+    stop() {
+      done = true;
     },
   };
 }

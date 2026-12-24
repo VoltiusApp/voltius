@@ -51,7 +51,9 @@
       "add": "Nová položka",
       "remove": "Odebrat položku",
       "empty": "Žádné přihlašovací skripty",
-      "invalidRegex": "Neplatný regulární výraz"
+      "invalidRegex": "Neplatný regulární výraz",
+      "notifyTimeout": "Přihlašovací skripty pro {{host}} zastaveny: vypršel časový limit čekání na výstup Expect",
+      "notifyInvalid": "Přihlašovací skripty pro {{host}} zastaveny: regulární výraz Expect je neplatný"
     },
     "form": {
       "titleEdit": "Upravit host",

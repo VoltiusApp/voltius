@@ -32,6 +32,8 @@ export async function sshConnect(params: {
   legacyAlgorithms?: boolean;
   authTimeoutSecs?: number;
   preCommand?: string;
+  /** The backend probes whether a persistent session already exists only when login scripts need it. */
+  needFreshShell?: boolean;
   autoForward?: boolean;
   shellIntegration?: boolean;
   keepaliveIntervalSecs: number;
@@ -87,6 +89,7 @@ export async function sshConnect(params: {
     legacyAlgorithms: params.legacyAlgorithms ?? false,
     authTimeoutSecs: params.authTimeoutSecs ?? null,
     preCommand: params.preCommand ?? null,
+    needFreshShell: params.needFreshShell ?? false,
     autoForward: params.autoForward ?? true,
     shellIntegration: params.shellIntegration ?? null,
     keepaliveIntervalSecs: params.keepaliveIntervalSecs,

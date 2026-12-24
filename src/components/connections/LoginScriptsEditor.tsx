@@ -2,8 +2,9 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { Connection, LoginScript } from "@/types";
-import { isValidLoginScriptExpect } from "@/services/loginScripts";
+import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, isValidLoginScriptExpect } from "@/services/loginScripts";
 import { getGlobalLoginScripts, useGlobalLoginScripts } from "@/stores/connectivitySettingsStore";
+import { usePolicyLock } from "@/stores/policyStore";
 import { FormHint } from "@/components/shared/FormHint";
 import { OverrideRow } from "./formShared";
 
@@ -41,6 +42,7 @@ export function LoginScriptsEditor({
                   disabled={disabled}
                   aria-label={t("connections.loginScripts.expectLabel", { index: index + 1 })}
                   aria-invalid={invalid || undefined}
+                  maxLength={MAX_LOGIN_SCRIPT_FIELD_LENGTH}
                   placeholder={t("connections.loginScripts.expectPlaceholder")}
                   onChange={(e) => update(script.id, { expect: e.target.value })}
                   className={`${inputClass}${invalid ? ` ${invalidInputClass}` : ""}`}
@@ -53,6 +55,7 @@ export function LoginScriptsEditor({
                 value={script.send}
                 disabled={disabled}
                 aria-label={t("connections.loginScripts.sendLabel", { index: index + 1 })}
+                maxLength={MAX_LOGIN_SCRIPT_FIELD_LENGTH}
                 placeholder={t("connections.loginScripts.sendPlaceholder")}
                 onChange={(e) => update(script.id, { send: e.target.value })}
                 className={inputClass}
@@ -127,6 +130,7 @@ export function LoginScriptsField({
 }) {
   const { t } = useTranslation();
   const [globalScripts] = useGlobalLoginScripts();
+  const lock = usePolicyLock("appSettings.loginScripts");
   const options = [
     { value: "inherit", label: t("connections.loginScripts.inherit", { count: globalScripts.length }) },
     { value: "custom", label: t("connections.loginScripts.custom") },
@@ -136,7 +140,7 @@ export function LoginScriptsField({
       <OverrideRow
         icon="lucide:scroll-text"
         label={t("connections.loginScripts.title")}
-        locked={false}
+        locked={lock.locked}
         value={field.mode}
         options={options}
         onChange={(v) => {
@@ -148,6 +152,7 @@ export function LoginScriptsField({
         <>
           <LoginScriptsEditor
             scripts={field.scripts}
+            disabled={lock.locked}
             onChange={(scripts) => {
               markDirty();
               field.setScripts(scripts);

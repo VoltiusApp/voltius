@@ -51,7 +51,9 @@
       "add": "新增項目",
       "remove": "移除項目",
       "empty": "尚無登入指令碼",
-      "invalidRegex": "無效的正規表示式"
+      "invalidRegex": "無效的正規表示式",
+      "notifyTimeout": "{{host}} 的登入指令碼已停止：等待 Expect 輸出逾時",
+      "notifyInvalid": "{{host}} 的登入指令碼已停止：Expect 正規表示式無效"
     },
     "form": {
       "titleEdit": "編輯主機",

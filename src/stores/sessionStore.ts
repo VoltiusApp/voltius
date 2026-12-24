@@ -189,6 +189,7 @@ async function buildSshConnectOptions(
   legacyAlgorithms: boolean;
   authTimeoutSecs: number;
   preCommand: string | undefined;
+  needFreshShell: boolean;
   autoForward: boolean;
   shellIntegration: boolean;
   keepaliveIntervalSecs: number;
@@ -226,6 +227,7 @@ async function buildSshConnectOptions(
     legacyAlgorithms: connection.legacy_algorithms ?? false,
     authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
     preCommand: inlineCommandForBackend(connection, "pre"),
+    needFreshShell: needsFreshShellProbe(connection),
     autoForward: getToggle("auto-forward"),
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),
     keepaliveIntervalSecs: intervalSecs,
@@ -358,12 +360,21 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 
 const loginScriptRuns = new Map<string, LoginScriptRun>();
 
+function resolvedLoginScripts(connection: Connection) {
+  return resolveHostLoginScripts(connection.login_scripts);
+}
+
+function needsFreshShellProbe(connection: Connection): boolean {
+  return hasUsableLoginScripts(resolvedLoginScripts(connection));
+}
+
 /** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener. */
 async function armLoginScripts(sessionId: string, connection: Connection): Promise<void> {
   cancelLoginScripts(sessionId);
-  const scripts = resolveHostLoginScripts(connection.login_scripts);
+  const scripts = resolvedLoginScripts(connection);
   if (!hasUsableLoginScripts(scripts)) return;
-  const run = await armLoginScriptRun(sessionId, scripts, connection.terminal_encoding);
+  const hostLabel = connection.name?.trim() || connection.host;
+  const run = await armLoginScriptRun(sessionId, scripts, connection.terminal_encoding, hostLabel);
   if (!useSessionStore.getState().sessions.some((s) => s.id === sessionId)) {
     run.cancel();
     return;

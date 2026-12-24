@@ -5,6 +5,13 @@ const h = vi.hoisted(() => ({
   outputs: new Map<string, (data: Uint8Array) => void>(),
   unlisten: vi.fn(),
   inject: vi.fn(async (_sessionId: string, _type: string, _text: string, _execute: boolean) => {}),
+  toast: vi.fn(),
+  match: vi.fn(async (source: string, text: string): Promise<
+    { kind: "match"; index: number; length: number } | { kind: "no-match" } | { kind: "timeout" }
+  > => {
+    const m = new RegExp(source).exec(text);
+    return m ? { kind: "match", index: m.index, length: m[0].length } : { kind: "no-match" };
+  }),
 }));
 
 vi.mock("@/services/sessionInput", () => ({
@@ -14,21 +21,29 @@ vi.mock("@/services/sessionInput", () => ({
   }),
 }));
 vi.mock("@/services/snippetInject", () => ({ snippetInject: h.inject }));
+vi.mock("@/services/loginScriptMatch", () => ({
+  matchLoginScript: (source: string, text: string) => h.match(source, text),
+}));
+vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
 
 import { LOGIN_SCRIPT_TIMEOUT_MS, armLoginScriptRun } from "./loginScriptRun";
 
 const encoder = new TextEncoder();
 const emit = (sessionId: string, text: string) => h.outputs.get(sessionId)?.(encoder.encode(text));
+const arm = (sessionId: string, scripts: Parameters<typeof armLoginScriptRun>[1], encoding?: string) =>
+  armLoginScriptRun(sessionId, scripts, encoding, "box");
 
 beforeEach(() => {
   h.outputs.clear();
   h.unlisten.mockClear();
   h.inject.mockClear();
+  h.toast.mockClear();
+  h.match.mockClear();
 });
 
 describe("armLoginScriptRun", () => {
   it("subscribes before start and sends once matched", async () => {
-    const run = await armLoginScriptRun("s1", [{ id: "1", expect: "\\$ ", send: "tmux a" }], undefined);
+    const run = await arm("s1", [{ id: "1", expect: "\\$ ", send: "tmux a" }]);
     emit("s1", "welcome\r\n$ ");
     expect(h.inject).not.toHaveBeenCalled();
     run.start();
@@ -37,20 +52,20 @@ describe("armLoginScriptRun", () => {
 
   it("decodes non-UTF-8 output before matching", async () => {
     const gbk = new Uint8Array([0xc4, 0xe3, 0xba, 0xc3, 0x3e]); // "你好>"
-    const run = await armLoginScriptRun("s2", [{ id: "1", expect: "你好>", send: "go" }], "gbk");
+    const run = await arm("s2", [{ id: "1", expect: "你好>", send: "go" }], "gbk");
     run.start();
     h.outputs.get("s2")?.(gbk);
     await vi.waitFor(() => expect(h.inject).toHaveBeenCalledWith("s2", "ssh", "go", true));
   });
 
   it("sends empty-Expect scripts on start without waiting for output", async () => {
-    const run = await armLoginScriptRun("s3", [{ id: "1", expect: "", send: "uptime" }], undefined);
+    const run = await arm("s3", [{ id: "1", expect: "", send: "uptime" }]);
     run.start();
     await vi.waitFor(() => expect(h.inject).toHaveBeenCalledTimes(1));
   });
 
   it("cancel unsubscribes and stops further sends", async () => {
-    const run = await armLoginScriptRun("s4", [{ id: "1", expect: "\\$ ", send: "tmux a" }], undefined);
+    const run = await arm("s4", [{ id: "1", expect: "\\$ ", send: "tmux a" }]);
     run.start();
     run.cancel();
     expect(h.unlisten).toHaveBeenCalledTimes(1);
@@ -59,21 +74,22 @@ describe("armLoginScriptRun", () => {
     expect(h.inject).not.toHaveBeenCalled();
   });
 
-
   it("unsubscribes as soon as the last script has run", async () => {
-    const run = await armLoginScriptRun("s6", [{ id: "1", expect: "", send: "uptime" }], undefined);
+    const run = await arm("s6", [{ id: "1", expect: "", send: "uptime" }]);
     run.start();
     await vi.waitFor(() => expect(h.inject).toHaveBeenCalledTimes(1));
     expect(h.unlisten).toHaveBeenCalledTimes(1);
+    expect(h.toast).not.toHaveBeenCalled();
   });
 
-  it("disarms an unmatched Expect after the timeout", async () => {
+  it("disarms an unmatched Expect after the timeout and warns the user", async () => {
     vi.useFakeTimers();
     try {
-      const run = await armLoginScriptRun("s7", [{ id: "1", expect: "assword:", send: "secret" }], undefined);
+      const run = await arm("s7", [{ id: "1", expect: "assword:", send: "secret" }]);
       run.start();
       vi.advanceTimersByTime(LOGIN_SCRIPT_TIMEOUT_MS);
       expect(h.unlisten).toHaveBeenCalledTimes(1);
+      expect(h.toast).toHaveBeenCalledWith("warning", expect.stringContaining("box"));
       emit("s7", "[sudo] password for user:");
       await Promise.resolve();
       expect(h.inject).not.toHaveBeenCalled();
@@ -82,11 +98,28 @@ describe("armLoginScriptRun", () => {
     }
   });
 
+  it("stops and warns the user when a pattern is invalid", async () => {
+    const run = await arm("s9", [{ id: "1", expect: "[", send: "secret" }]);
+    run.start();
+    expect(h.toast).toHaveBeenCalledWith("error", expect.stringContaining("box"));
+    expect(h.unlisten).toHaveBeenCalledTimes(1);
+    expect(h.inject).not.toHaveBeenCalled();
+  });
+
+  it("stops and warns the user when the worker times out", async () => {
+    h.match.mockResolvedValueOnce({ kind: "timeout" });
+    const run = await arm("s10", [{ id: "1", expect: "(a+)+$", send: "secret" }]);
+    run.start();
+    emit("s10", "aaaa");
+    await vi.waitFor(() => expect(h.toast).toHaveBeenCalledWith("warning", expect.stringContaining("box")));
+    expect(h.inject).not.toHaveBeenCalled();
+  });
+
   it("cancel stops sends that were already queued", async () => {
-    const run = await armLoginScriptRun("s8", [
+    const run = await arm("s8", [
       { id: "1", expect: "", send: "first" },
       { id: "2", expect: "", send: "second" },
-    ], undefined);
+    ]);
     run.start();
     run.cancel();
     await Promise.resolve();
@@ -95,7 +128,7 @@ describe("armLoginScriptRun", () => {
   });
 
   it("cancel before start prevents buffered output from triggering", async () => {
-    const run = await armLoginScriptRun("s5", [{ id: "1", expect: "\\$ ", send: "tmux a" }], undefined);
+    const run = await arm("s5", [{ id: "1", expect: "\\$ ", send: "tmux a" }]);
     emit("s5", "$ ");
     run.cancel();
     run.start();

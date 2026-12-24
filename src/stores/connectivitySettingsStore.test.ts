@@ -91,9 +91,13 @@ describe("connectivity readers under policy", () => {
   });
 
   it("host login scripts override the global list, including an empty list", () => {
-    const own = [{ id: "h", expect: "$ ", send: "host" }];
+    const own = [{ id: "h", expect: "\\$ ", send: "host" }];
     expect(resolveHostLoginScripts(own)).toEqual(own);
     expect(resolveHostLoginScripts([])).toEqual([]);
+  });
+
+  it("a malformed host list disables login scripts instead of shifting rows", () => {
+    expect(resolveHostLoginScripts([{ id: "h", expect: "", send: 1 } as never])).toEqual([]);
   });
 
 });
