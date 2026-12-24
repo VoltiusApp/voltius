@@ -27,6 +27,8 @@ export interface ToastEntry {
   severity: ToastSeverity;
   duration: number;
   action?: { label: string; onClick: () => void };
+  /** Desktop only: a phone snackbar has room for one action. */
+  secondaryAction?: { label: string; onClick: () => void };
   host?: ToastHost;
   // Progress fields
   progress?: number;

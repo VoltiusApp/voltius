@@ -6,7 +6,8 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { ProgressToast } from "./ProgressToast";
 import { NotificationBadge, NotificationSourceLabel } from "./NotificationBadge";
-import { STRIP_SURFACE, StripDismissButton, StripTextButton, ToastStrip } from "./ToastStrip";
+import { STRIP_SURFACE, StripDismissButton, ToastStrip } from "./ToastStrip";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 import type { ToastEntry } from "@/stores/notificationStore";
 import { useIsMobile } from "@/utils/platform";
 import MobileSnackbarHost from "@/components/mobile/MobileSnackbar";
@@ -37,7 +38,8 @@ function RegularToast({
           {toast.message}
         </span>
         <NotificationSourceLabel source={toast.source} host={toast.host} className="shrink-0 max-w-[9rem]" />
-        {toast.action && <StripTextButton label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.action && <TextActionButton size="strip" label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.secondaryAction && <TextActionButton size="strip" tone="muted" label={toast.secondaryAction.label} onClick={toast.secondaryAction.onClick} disabled={pluginUnloaded} />}
         <StripDismissButton onClick={onDismiss} />
       </div>
     </ToastStrip>

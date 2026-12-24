@@ -6,7 +6,6 @@
 // so a store mock can never break them.
 
 import type { SettingsSection } from "./uiStore";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 
 export interface ToggleDef {
   /** i18n key resolving to the display label, translated at render time */
@@ -120,13 +119,6 @@ export const TOGGLE_DEFS = {
     icon: "lucide:highlighter",
     section: "terminal",
     keywords: ["keyword", "highlight", "color", "colour", "error", "warning", "output", "terminal"],
-    default: true,
-  },
-  "auto-forward": {
-    labelKey: "settings.toggleDefs.autoForward.label",
-    icon: PORT_FORWARDING_ICON,
-    section: "portForwarding",
-    keywords: ["forward", "port", "tunnel", "auto", "detect", "ssh"],
     default: true,
   },
   "forwarding-notifications": {

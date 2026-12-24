@@ -1,11 +1,18 @@
 import { invoke } from "@/lib/invoke";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ActiveTunnel, PortForwardingRule, TunnelType } from "../types";
+import type { DetectedPortsMode } from "@/utils/detectedPorts";
 import { refuseOrThrow, ruleTarget } from "@/services/previewGuard";
 
 export interface PfSessionState {
   tunnels: ActiveTunnel[];
   suppressed_ports: number[];
+  /** Listed for the user to forward, not opened automatically. */
+  detected_ports: number[];
+  /** Null once the host has no live session. */
+  detect_mode: DetectedPortsMode | null;
+  /** Automatic forwarding is stopped until resumed or the last terminal closes. */
+  paused: boolean;
 }
 
 export function getPfState(sessionId: string): Promise<PfSessionState> {
@@ -16,9 +23,7 @@ export function getPfState(sessionId: string): Promise<PfSessionState> {
 export function onPfStateChanged(
   callback: (sessionId: string, state: PfSessionState) => void,
 ): Promise<UnlistenFn> {
-  return listen<PfSessionState & { session_id: string }>("pf-state-changed", ({ payload }) => {
-    callback(payload.session_id, { tunnels: payload.tunnels, suppressed_ports: payload.suppressed_ports });
-  });
+  return listen<PfSessionState & { session_id: string }>("pf-state-changed", ({ payload: { session_id, ...state } }) => callback(session_id, state));
 }
 
 export async function openPfTunnel(opts: {
@@ -64,7 +69,20 @@ export function closePfTunnel(sessionId: string, tunnelId: string): Promise<void
   return invoke("pf_tunnel_close", { sessionId, tunnelId });
 }
 
-export async function resumeAutoPort(sessionId: string, port: number): Promise<ActiveTunnel> {
+/** Forwards a detected port, or one the user had stopped. */
+export async function forwardDetectedPort(sessionId: string, port: number): Promise<ActiveTunnel> {
   refuseOrThrow();
-  return invoke("pf_tunnel_resume_auto", { sessionId, port });
+  return invoke("pf_forward_detected", { sessionId, port });
+}
+
+/** Changes the live host only; the saved settings decide the next connect. */
+export async function forwardAllPorts(sessionId: string): Promise<void> {
+  refuseOrThrow();
+  return invoke("pf_forward_all", { sessionId });
+}
+
+/** Also for the live host only: saved rules and ports forwarded by hand are untouched. */
+export async function setForwardingPaused(sessionId: string, paused: boolean): Promise<void> {
+  refuseOrThrow();
+  return invoke("pf_set_paused", { sessionId, paused });
 }

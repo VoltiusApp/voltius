@@ -20,6 +20,8 @@ const tunnel = {
   bind_host: "127.0.0.1", target_host: null, origin: { type: "auto" }, state: "active", bytes_transferred: 0, remote_listening: true,
 } as unknown as ActiveTunnel;
 vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => [host] }));
+vi.mock("@/hooks/useAlwaysForward", () => ({ useAlwaysForward: () => () => undefined }));
+vi.mock("@/services/detectedPorts", () => ({ forwardOrNotify: vi.fn(), forwardingPause: () => ({ paused: false, label: "", icon: "", toggle: vi.fn() }) }));
 vi.mock("@/hooks/usePfStates", () => ({
   useConnectedSshPfStates: () => ({ sessions: [session], pfStates: new Map([["s1", { tunnels: [tunnel], suppressed_ports: [] }]]) }),
 }));

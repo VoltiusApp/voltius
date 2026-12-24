@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { writeClipboard } from "@/utils/clipboard";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 import { TunnelStatusDot } from "@/components/shared/TunnelStatusDot";
 
 function formatBytes(b: number): string {
@@ -31,6 +32,7 @@ export function PortRow({
   localPort,
   onToggle,
   onDelete,
+  onForward,
   onSaveAsRule,
   isRenaming,
   onRenameCommit,
@@ -50,8 +52,9 @@ export function PortRow({
   bytesTransferred?: number;
   httpUrl?: string | null;
   localPort?: number;
-  onToggle: () => void;
-  onDelete: () => void;
+  onToggle?: () => void;
+  onDelete?: () => void;
+  onForward?: () => void;
   onSaveAsRule?: () => void;
   isRenaming?: boolean;
   onRenameCommit?: (name: string) => void;
@@ -138,42 +141,48 @@ export function PortRow({
         </div>
       </div>
 
+      {onForward && <TextActionButton label={t("terminal.ports.forward")} onClick={onForward} disabled={isBusy} />}
+
       {/* Toggle pause/resume — hover only */}
-      <button
-        onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        disabled={isBusy}
-        title={isActive ? t("terminal.ports.pauseForwarding") : t("terminal.ports.resumeForwarding")}
-        className={`w-5 h-5 flex items-center justify-center rounded shrink-0 transition-all
-          opacity-0 group-hover:opacity-100
-          ${isActive
-            ? "text-(--t-text-muted) hover:text-amber-400 hover:bg-amber-500/10"
-            : "text-(--t-text-muted) hover:text-green-400 hover:bg-green-500/10"
-          }`}
-      >
-        {isBusy ? (
-          <Icon icon="lucide:loader-circle" width={11} className="animate-spin" />
-        ) : isActive ? (
-          <Icon icon="lucide:pause" width={11} />
-        ) : (
-          <Icon icon="lucide:play" width={11} />
-        )}
-      </button>
+      {onToggle && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onToggle(); }}
+          disabled={isBusy}
+          title={isActive ? t("terminal.ports.pauseForwarding") : t("terminal.ports.resumeForwarding")}
+          className={`w-5 h-5 flex items-center justify-center rounded shrink-0 transition-all
+            opacity-0 group-hover:opacity-100
+            ${isActive
+              ? "text-(--t-text-muted) hover:text-amber-400 hover:bg-amber-500/10"
+              : "text-(--t-text-muted) hover:text-green-400 hover:bg-green-500/10"
+            }`}
+        >
+          {isBusy ? (
+            <Icon icon="lucide:loader-circle" width={11} className="animate-spin" />
+          ) : isActive ? (
+            <Icon icon="lucide:pause" width={11} />
+          ) : (
+            <Icon icon="lucide:play" width={11} />
+          )}
+        </button>
+      )}
 
       {/* Delete — hover only */}
-      <button
-        onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        disabled={isDeleting}
-        title={t("common.action.delete")}
-        className="w-5 h-5 flex items-center justify-center rounded shrink-0 transition-all
-          opacity-0 group-hover:opacity-100
-          text-(--t-text-muted) hover:text-red-400 hover:bg-red-500/10"
-      >
-        {isDeleting ? (
-          <Icon icon="lucide:loader-circle" width={11} className="animate-spin" />
-        ) : (
-          <Icon icon="lucide:trash-2" width={11} />
-        )}
-      </button>
+      {onDelete && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+          disabled={isDeleting}
+          title={t("common.action.delete")}
+          className="w-5 h-5 flex items-center justify-center rounded shrink-0 transition-all
+            opacity-0 group-hover:opacity-100
+            text-(--t-text-muted) hover:text-red-400 hover:bg-red-500/10"
+        >
+          {isDeleting ? (
+            <Icon icon="lucide:loader-circle" width={11} className="animate-spin" />
+          ) : (
+            <Icon icon="lucide:trash-2" width={11} />
+          )}
+        </button>
+      )}
 
       {/* Save as rule — ad-hoc/auto rows only */}
       {onSaveAsRule && (

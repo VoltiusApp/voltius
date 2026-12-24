@@ -5,6 +5,7 @@ import { getToggle, hostToggle } from "./toggleSettingsStore";
 import { inPolicyRange, isEnforcedLock, policyRange } from "./policyStore";
 import { storeSetting } from "@/services/policy/effectiveCore";
 import { DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
+import { DEFAULT_DETECTED_PORTS, isDetectedPortsMode, parsePortList, type DetectedPortsMode, type PortRange } from "@/utils/detectedPorts";
 import type { CustomProxyMode, ProxyMode } from "@/types";
 import { CONNECTIVITY_SETTINGS_VERSION, migrateConnectivitySettings } from "./connectivitySettingsMigration";
 
@@ -34,6 +35,9 @@ interface ConnectivitySettings {
   keepalivePreset: KeepalivePreset;
   authTimeoutSecs: number;
   detachedTtlHours: DetachedTtlHours;
+  detectedPorts: DetectedPortsMode;
+  /** Ports and ranges the "selected" mode forwards, e.g. "3000, 8000-8999". */
+  forwardPorts: string;
   proxy: GlobalProxy;
 }
 
@@ -44,11 +48,15 @@ interface ConnectivitySettingsState extends ConnectivitySettings {
   setKeepalivePreset: Setter<"keepalivePreset">;
   setAuthTimeoutSecs: Setter<"authTimeoutSecs">;
   setDetachedTtlHours: Setter<"detachedTtlHours">;
+  setDetectedPorts: Setter<"detectedPorts">;
+  setForwardPorts: Setter<"forwardPorts">;
   setProxy: Setter<"proxy">;
 }
 
 const policyKey = (field: Setting) => `appSettings.${field}`;
 export const AUTH_TIMEOUT_POLICY_KEY = policyKey("authTimeoutSecs");
+export const DETECTED_PORTS_POLICY_KEY = policyKey("detectedPorts");
+export const FORWARD_PORTS_POLICY_KEY = policyKey("forwardPorts");
 
 function touchedSetter<K extends Setting>(set: (partial: Pick<ConnectivitySettings, K>) => void, field: K): Setter<K> {
   return (value) => {
@@ -68,6 +76,10 @@ export const useConnectivitySettingsStore = create<ConnectivitySettingsState>()(
       setAuthTimeoutSecs: touchedSetter(set, "authTimeoutSecs"),
       detachedTtlHours: DEFAULT_DETACHED_TTL_HOURS,
       setDetachedTtlHours: touchedSetter(set, "detachedTtlHours"),
+      detectedPorts: DEFAULT_DETECTED_PORTS,
+      setDetectedPorts: touchedSetter(set, "detectedPorts"),
+      forwardPorts: "",
+      setForwardPorts: touchedSetter(set, "forwardPorts"),
       proxy: DEFAULT_GLOBAL_PROXY,
       setProxy: touchedSetter(set, "proxy"),
     }),
@@ -82,6 +94,8 @@ export const useConnectivitySettingsStore = create<ConnectivitySettingsState>()(
 const keepaliveSetting = storeSetting(useConnectivitySettingsStore, "keepalivePreset", policyKey("keepalivePreset"));
 const authTimeoutSetting = storeSetting(useConnectivitySettingsStore, "authTimeoutSecs", AUTH_TIMEOUT_POLICY_KEY);
 const detachedTtlSetting = storeSetting(useConnectivitySettingsStore, "detachedTtlHours", policyKey("detachedTtlHours"));
+const detectedPortsSetting = storeSetting(useConnectivitySettingsStore, "detectedPorts", DETECTED_PORTS_POLICY_KEY);
+const forwardPortsSetting = storeSetting(useConnectivitySettingsStore, "forwardPorts", FORWARD_PORTS_POLICY_KEY);
 const proxySetting = storeSetting(useConnectivitySettingsStore, "proxy", policyKey("proxy"));
 
 /** Global default keepalive preset, used when a host has none of its own. */
@@ -121,6 +135,32 @@ export function resolveDetachedTtlSecs(): number | null {
 export const useDetachedTtlHours = (): [DetachedTtlHours, (h: DetachedTtlHours) => void] => [
   detachedTtlSetting.use(),
   useConnectivitySettingsStore((s) => s.setDetachedTtlHours),
+];
+
+export const getGlobalDetectedPorts = detectedPortsSetting.get;
+
+/** A mode this version does not know, saved by a newer one, reads as unset. */
+export function resolveHostDetectedPorts(perHost: DetectedPortsMode | undefined): DetectedPortsMode {
+  return resolveHostOverride(DETECTED_PORTS_POLICY_KEY, getGlobalDetectedPorts(), isDetectedPortsMode(perHost) ? perHost : undefined);
+}
+
+export const useGlobalDetectedPorts = (): [DetectedPortsMode, (m: DetectedPortsMode) => void] => [
+  detectedPortsSetting.use(),
+  useConnectivitySettingsStore((s) => s.setDetectedPorts),
+];
+
+export const getGlobalForwardPorts = forwardPortsSetting.get;
+
+/** A host's own list counts only while the host itself is set to "selected"; an empty one uses the global list. */
+export function resolveHostForwardPorts(host: { detected_ports?: DetectedPortsMode; forward_ports?: string }): PortRange[] {
+  const selects = host.detected_ports === "selected" && !isEnforcedLock(DETECTED_PORTS_POLICY_KEY);
+  const list = resolveHostOverride(FORWARD_PORTS_POLICY_KEY, getGlobalForwardPorts(), (selects && host.forward_ports) || undefined);
+  return parsePortList(list) ?? [];
+}
+
+export const useGlobalForwardPorts = (): [string, (ports: string) => void] => [
+  forwardPortsSetting.use(),
+  useConnectivitySettingsStore((s) => s.setForwardPorts),
 ];
 
 export function resolvePersistSession(perHost: boolean | undefined): boolean {

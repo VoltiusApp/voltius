@@ -19,12 +19,70 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum TunnelOrigin {
     Auto,
+    /// Detected and forwarded by the user: ends with the remote listener, like `Auto`.
+    Detected,
     AdHoc,
-    Rule { rule_id: String, rule_name: String },
+    Rule {
+        rule_id: String,
+        rule_name: String,
+    },
+}
+
+impl TunnelOrigin {
+    pub(crate) fn follows_listener(&self) -> bool {
+        matches!(self, Self::Auto | Self::Detected)
+    }
+}
+
+/// What a host does with the ports its server starts listening on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DetectedPortsMode {
+    Off,
+    Ask,
+    /// Forward the listed ports only.
+    Selected,
+    Auto,
+}
+
+/// A host's mode, with the port ranges `Selected` forwards.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectPolicy {
+    pub mode: DetectedPortsMode,
+    pub ports: Vec<(u16, u16)>,
+}
+
+impl From<DetectedPortsMode> for DetectPolicy {
+    fn from(mode: DetectedPortsMode) -> Self {
+        Self {
+            mode,
+            ports: Vec::new(),
+        }
+    }
+}
+
+impl DetectPolicy {
+    fn is_automatic(&self) -> bool {
+        matches!(
+            self.mode,
+            DetectedPortsMode::Selected | DetectedPortsMode::Auto
+        )
+    }
+
+    /// A port the user listed is forwarded even where `Auto` would skip it.
+    pub(crate) fn forwards(&self, port: u16) -> bool {
+        match self.mode {
+            DetectedPortsMode::Auto => poller::is_forwardable(port),
+            DetectedPortsMode::Selected => {
+                self.ports.iter().any(|&(lo, hi)| (lo..=hi).contains(&port))
+            }
+            DetectedPortsMode::Off | DetectedPortsMode::Ask => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,7 +132,9 @@ pub(crate) struct TunnelEntry {
 
 pub(crate) struct SessionPfState {
     pub(crate) tunnels: Vec<TunnelEntry>,
-    pub(crate) auto_detect: bool,
+    pub(crate) detect: DetectPolicy,
+    /// The user stopped automatic forwarding until the host's last terminal closes.
+    pub(crate) paused: bool,
     pub(crate) poller_cancel: Option<CancellationToken>,
     /// Ports the user has manually closed — poller won't re-open them.
     pub(crate) suppressed_ports: HashSet<u16>,
@@ -88,10 +148,11 @@ pub(crate) struct SessionPfState {
 }
 
 impl SessionPfState {
-    pub(crate) fn new(owner_session: Option<String>, auto_detect: bool) -> Self {
+    pub(crate) fn new(owner_session: Option<String>, detect: impl Into<DetectPolicy>) -> Self {
         Self {
             tunnels: Vec::new(),
-            auto_detect,
+            detect: detect.into(),
+            paused: false,
             poller_cancel: None,
             suppressed_ports: HashSet::new(),
             detected_ports: None,
@@ -135,24 +196,17 @@ pub(crate) async fn emit_state_for(
     app: &AppHandle,
     key: &str,
 ) {
-    let (tunnels, suppressed_ports) = {
+    let state = {
         let sessions = sessions.lock().await;
         keepalive::sync(&sessions);
-        match sessions.get(key) {
-            Some(s) => (
-                snapshot_tunnels(s),
-                s.suppressed_ports.iter().copied().collect::<Vec<_>>(),
-            ),
-            None => (vec![], vec![]),
-        }
+        PfSessionState::of(sessions.get(key))
     };
     for session_id in event_targets_for_key(session_keys, key).await {
         let _ = app.emit(
             "pf-state-changed",
             PfStatePayload {
                 session_id,
-                tunnels: tunnels.clone(),
-                suppressed_ports: suppressed_ports.clone(),
+                state: state.clone(),
             },
         );
     }
@@ -171,7 +225,7 @@ async fn claim_key(
     }
     sessions.insert(
         key.to_string(),
-        SessionPfState::new(Some(owner.to_string()), false),
+        SessionPfState::new(Some(owner.to_string()), DetectedPortsMode::Off),
     );
     true
 }
@@ -243,19 +297,36 @@ impl From<ForwardError> for AppError {
     }
 }
 
-/// Sent on every state change — tunnels + suppressed ports together.
+/// Sent on every state change.
 #[derive(Clone, Serialize)]
 pub(crate) struct PfStatePayload {
     pub(crate) session_id: String,
-    pub(crate) tunnels: Vec<ActiveTunnel>,
-    pub(crate) suppressed_ports: Vec<u16>,
+    #[serde(flatten)]
+    pub(crate) state: PfSessionState,
 }
 
 /// Returned by `pf_get_state` command for initial load.
-#[derive(Serialize)]
+#[derive(Clone, Default, Serialize)]
 pub struct PfSessionState {
     pub tunnels: Vec<ActiveTunnel>,
     pub suppressed_ports: Vec<u16>,
+    /// Ports listed for the user to forward, not opened automatically.
+    pub detected_ports: Vec<u16>,
+    /// `None` once the host has no live session.
+    pub detect_mode: Option<DetectedPortsMode>,
+    pub paused: bool,
+}
+
+impl PfSessionState {
+    fn of(state: Option<&SessionPfState>) -> Self {
+        state.map_or_else(Self::default, |s| Self {
+            tunnels: snapshot_tunnels(s),
+            suppressed_ports: s.suppressed_ports.iter().copied().collect(),
+            detected_ports: poller::undecided_ports(s),
+            detect_mode: Some(s.detect.mode),
+            paused: s.paused,
+        })
+    }
 }
 
 /// Route entry used by the SSH client handler when a remote-forwarded connection arrives.
@@ -317,16 +388,7 @@ impl PortForwardManager {
     pub async fn get_session_state(&self, session_id: &str) -> PfSessionState {
         let key = self.key_of(session_id).await;
         let sessions = self.sessions.lock().await;
-        match sessions.get(&key) {
-            Some(s) => PfSessionState {
-                tunnels: snapshot_tunnels(s),
-                suppressed_ports: s.suppressed_ports.iter().copied().collect(),
-            },
-            None => PfSessionState {
-                tunnels: vec![],
-                suppressed_ports: vec![],
-            },
-        }
+        PfSessionState::of(sessions.get(&key))
     }
 
     pub async fn list_tunnels(&self, session_id: &str) -> Vec<ActiveTunnel> {
@@ -335,18 +397,24 @@ impl PortForwardManager {
         sessions.get(&key).map(snapshot_tunnels).unwrap_or_default()
     }
 
-    pub async fn get_auto_detect(&self, session_id: &str) -> bool {
+    /// The terminal whose connection backs the host's forwards, else `session_id` itself.
+    pub async fn owner_of(&self, session_id: &str) -> String {
         let key = self.key_of(session_id).await;
         let sessions = self.sessions.lock().await;
-        sessions.get(&key).map(|s| s.auto_detect).unwrap_or(false)
+        sessions
+            .get(&key)
+            .and_then(|s| s.owner_session.clone())
+            .unwrap_or_else(|| session_id.to_string())
     }
 
-    pub async fn set_auto_detect(
+    /// `handle` must be `session_id`'s own: that terminal becomes the host's owner.
+    pub async fn set_detect_policy(
         &self,
         session_id: &str,
-        enabled: bool,
+        policy: DetectPolicy,
         handle: SessionHandle,
-    ) -> Result<(), String> {
+    ) {
+        let enabled = policy.mode != DetectedPortsMode::Off;
         let key = self.key_of(session_id).await;
         let persisted = match saved_connection(&key, session_id).filter(|_| enabled) {
             Some(cid) => {
@@ -360,49 +428,86 @@ impl PortForwardManager {
         let mut sessions = self.sessions.lock().await;
         let state = sessions
             .entry(key.clone())
-            .or_insert_with(|| SessionPfState::new(None, false));
+            .or_insert_with(|| SessionPfState::new(None, DetectedPortsMode::Off));
 
-        if enabled == state.auto_detect {
-            return Ok(());
+        if policy == state.detect {
+            return;
         }
 
+        state.paused &= policy.is_automatic();
+        state.detect = policy;
+        if enabled {
+            state.suppressed_ports.extend(persisted);
+            state.owner_session = Some(session_id.to_string());
+        } else {
+            state.detected_ports = None;
+        }
+        self.restart_poller(&key, state, handle);
+        drop(sessions);
+        self.emit_state_for_key(&key).await;
+    }
+
+    /// Replaces the host's poller, or just stops it when detection is off. A new
+    /// poller handles every port already open as newly opened.
+    fn restart_poller(&self, key: &str, state: &mut SessionPfState, handle: SessionHandle) {
         if let Some(cancel) = state.poller_cancel.take() {
             cancel.cancel();
         }
-
-        state.auto_detect = enabled;
-        if !enabled {
-            state.detected_ports = None;
+        if state.detect.mode == DetectedPortsMode::Off {
+            return;
         }
-
-        if enabled {
-            state.suppressed_ports.extend(persisted);
-            let cancel = CancellationToken::new();
-            state.poller_cancel = Some(cancel.clone());
-            state.owner_session = Some(session_id.to_string());
-            let sessions_arc = Arc::clone(&self.sessions);
-            let session_keys = Arc::clone(&self.session_keys);
-            let app = self.app.clone();
-            tokio::spawn(poller::start_poller(
-                key.clone(),
-                handle,
-                sessions_arc,
-                session_keys,
-                app,
-                cancel,
-            ));
-        }
-
-        Ok(())
+        let cancel = CancellationToken::new();
+        state.poller_cancel = Some(cancel.clone());
+        tokio::spawn(poller::start_poller(
+            key.to_string(),
+            handle,
+            Arc::clone(&self.sessions),
+            Arc::clone(&self.session_keys),
+            self.app.clone(),
+            cancel,
+        ));
     }
 
-    /// Re-open a previously suppressed auto-detected port, preserving `TunnelOrigin::Auto`.
-    pub async fn resume_auto_port(
+    /// Pausing closes the host's automatic tunnels and opens no more until resumed.
+    /// `handle` must be the owner's.
+    pub async fn set_paused(&self, session_id: &str, paused: bool, handle: SessionHandle) {
+        let key = self.key_of(session_id).await;
+        let closed = {
+            let mut sessions = self.sessions.lock().await;
+            let Some(state) = sessions.get_mut(&key) else {
+                return;
+            };
+            if state.paused == paused || !state.detect.is_automatic() {
+                return;
+            }
+            state.paused = paused;
+            if paused {
+                poller::take_tunnels(state, |t| matches!(t.origin, TunnelOrigin::Auto))
+            } else {
+                self.restart_poller(&key, state, handle);
+                Vec::new()
+            }
+        };
+        for entry in &closed {
+            cancel_entry(entry);
+        }
+        self.emit_state_for_key(&key).await;
+    }
+
+    /// Forward a detected port, or re-open a suppressed one.
+    pub async fn forward_detected_port(
         &self,
         session_id: &str,
         handle: SessionHandle,
         port: u16,
     ) -> Result<ActiveTunnel, ForwardError> {
+        let key = self.key_of(session_id).await;
+        let origin = self
+            .sessions
+            .lock()
+            .await
+            .get(&key)
+            .map_or(TunnelOrigin::Auto, |s| poller::forward_origin(s, port));
         self.open_local_tunnel(
             session_id,
             handle,
@@ -410,7 +515,7 @@ impl PortForwardManager {
             port,
             port,
             "127.0.0.1".into(),
-            TunnelOrigin::Auto,
+            origin,
         )
         .await
     }
@@ -463,7 +568,7 @@ impl PortForwardManager {
             let mut sessions = self.sessions.lock().await;
             let state = sessions
                 .entry(key.clone())
-                .or_insert_with(|| SessionPfState::new(None, false));
+                .or_insert_with(|| SessionPfState::new(None, DetectedPortsMode::Off));
             unsuppressed = state.suppressed_ports.remove(&remote_port);
             state.tunnels.push(entry);
             state
@@ -550,7 +655,7 @@ impl PortForwardManager {
             let mut sessions = self.sessions.lock().await;
             let state = sessions
                 .entry(key.clone())
-                .or_insert_with(|| SessionPfState::new(None, false));
+                .or_insert_with(|| SessionPfState::new(None, DetectedPortsMode::Off));
             state.tunnels.push(entry);
             state
                 .owner_session
@@ -600,7 +705,7 @@ impl PortForwardManager {
             let mut sessions = self.sessions.lock().await;
             let state = sessions
                 .entry(key.clone())
-                .or_insert_with(|| SessionPfState::new(None, false));
+                .or_insert_with(|| SessionPfState::new(None, DetectedPortsMode::Off));
             state.tunnels.push(entry);
             state
                 .owner_session
@@ -711,8 +816,7 @@ impl PortForwardManager {
             "pf-state-changed",
             PfStatePayload {
                 session_id: key.to_string(),
-                tunnels: vec![],
-                suppressed_ports: vec![],
+                state: PfSessionState::default(),
             },
         );
     }
@@ -745,8 +849,7 @@ impl PortForwardManager {
             "pf-state-changed",
             PfStatePayload {
                 session_id: session_id.to_string(),
-                tunnels: vec![],
-                suppressed_ports: vec![],
+                state: PfSessionState::default(),
             },
         );
     }
@@ -762,7 +865,7 @@ impl PortForwardManager {
         handle: SessionHandle,
         routes: RemoteRouteMap,
     ) {
-        let (old_tunnels, auto_detect) = {
+        let old_tunnels = {
             let mut sessions = self.sessions.lock().await;
             let Some(state) = sessions.get_mut(key) else {
                 return;
@@ -771,7 +874,7 @@ impl PortForwardManager {
                 cancel.cancel();
             }
             state.owner_session = Some(new_owner.to_string());
-            (std::mem::take(&mut state.tunnels), state.auto_detect)
+            std::mem::take(&mut state.tunnels)
         };
 
         // Stop the dead bridges and drop their stale remote-forward routes so
@@ -859,28 +962,8 @@ impl PortForwardManager {
             }
         }
 
-        if auto_detect {
-            let cancel = CancellationToken::new();
-            {
-                let mut sessions = self.sessions.lock().await;
-                let state = sessions
-                    .entry(key.to_string())
-                    .or_insert_with(|| SessionPfState::new(Some(new_owner.to_string()), true));
-                state.auto_detect = true;
-                state.owner_session = Some(new_owner.to_string());
-                state.poller_cancel = Some(cancel.clone());
-            }
-            let sessions_arc = Arc::clone(&self.sessions);
-            let session_keys = Arc::clone(&self.session_keys);
-            let app = self.app.clone();
-            tokio::spawn(poller::start_poller(
-                key.to_string(),
-                handle,
-                sessions_arc,
-                session_keys,
-                app,
-                cancel,
-            ));
+        if let Some(state) = self.sessions.lock().await.get_mut(key) {
+            self.restart_poller(key, state, handle);
         }
 
         self.emit_state_for_key(key).await;
@@ -1057,7 +1140,7 @@ impl PortForwardManager {
                 let mut s = self.sessions.lock().await;
                 let state = s
                     .entry(key.clone())
-                    .or_insert_with(|| SessionPfState::new(None, false));
+                    .or_insert_with(|| SessionPfState::new(None, DetectedPortsMode::Off));
                 state.tunnels.push(err_entry);
                 drop(s);
                 self.emit_state_for_key(&key).await;
@@ -1091,7 +1174,9 @@ pub(crate) fn snapshot_tunnels(state: &SessionPfState) -> Vec<ActiveTunnel> {
 /// `None` wherever the poller cannot answer: detection off or silent so far, a
 /// remote/dynamic forward, or a target the poller never probes.
 fn remote_listening_for(state: &SessionPfState, tunnel: &ActiveTunnel) -> Option<bool> {
-    if !state.auto_detect || !matches!(tunnel.tunnel_type, TunnelType::Local) {
+    if state.detect.mode == DetectedPortsMode::Off
+        || !matches!(tunnel.tunnel_type, TunnelType::Local)
+    {
         return None;
     }
     if !is_loopback_host(&tunnel.remote_host) {
@@ -1428,10 +1513,15 @@ mod tests {
 
     pub(super) fn state_with(
         tunnels: Vec<TunnelEntry>,
-        auto_detect: bool,
+        detecting: bool,
         detected: Option<&[u16]>,
     ) -> SessionPfState {
-        let mut state = SessionPfState::new(None, auto_detect);
+        let mode = if detecting {
+            DetectedPortsMode::Auto
+        } else {
+            DetectedPortsMode::Off
+        };
+        let mut state = SessionPfState::new(None, mode);
         state.tunnels = tunnels;
         state.detected_ports = detected.map(|ports| ports.iter().copied().collect());
         state
