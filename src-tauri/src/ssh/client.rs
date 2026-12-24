@@ -365,6 +365,9 @@ pub struct ConnectedSession {
     /// Set when the host shares one connection between its tabs: what a new tab
     /// must match (target, user, credentials, route) to open its shell on this one.
     pub share_key: Option<String>,
+    /// True when this dial created a new shell rather than attaching to an existing
+    /// multiplexer session (whose replayed scrollback must not trigger login scripts).
+    pub fresh_shell: bool,
 }
 
 pub(crate) fn spawn_exec(
@@ -388,6 +391,25 @@ pub(crate) async fn exec_collect(
 ) -> Option<(Vec<u8>, bool)> {
     channel.exec(true, cmd).await.ok()?;
     Some(crate::ssh::exec::collect_stdout(channel, limit).await)
+}
+
+/// Whether this dial creates a shell rather than attaching to an existing multiplexer
+/// session. An inconclusive probe counts as an attach: old scrollback must never run login scripts.
+fn fresh_shell_after_probe(
+    persist: bool,
+    attach_only: bool,
+    state: Option<PersistentSession>,
+) -> bool {
+    if !persist {
+        return true;
+    }
+    if attach_only {
+        return false;
+    }
+    matches!(
+        state,
+        Some(PersistentSession::Gone | PersistentSession::NoMultiplexer)
+    )
 }
 
 #[derive(Debug, PartialEq)]
@@ -1677,6 +1699,9 @@ pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
     pub pre_command: Option<String>,
+    /// Login scripts are armed for this session, so a persistent dial needs to know
+    /// whether it creates a shell or attaches to an existing multiplexer session.
+    pub need_fresh_shell: bool,
     pub shell_integration: bool,
     pub persist: bool,
     pub restore: bool,
@@ -1918,6 +1943,7 @@ pub async fn open_terminal(
         env_vars,
         agent_forwarding,
         pre_command,
+        need_fresh_shell,
         shell_integration,
         persist,
         restore,
@@ -1949,14 +1975,24 @@ pub async fn open_terminal(
     // inconclusive probe (timeout, channel failure) falls through to the attach,
     // whose own guard exits if the session is truly gone.
     let mut attach_only = attach_only;
-    if persist && attach_only {
+    let mut fresh_shell = !persist;
+    if persist {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        match persistent_session_state(final_handle, &key).await {
-            Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
-            // A host without tmux/screen never had anything to attach to: reconnect
-            // with a fresh shell, as a non-persistent session does.
-            Some(PersistentSession::NoMultiplexer) => attach_only = false,
-            _ => {}
+        if attach_only {
+            let state = persistent_session_state(final_handle, &key).await;
+            match &state {
+                Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
+                // A host without tmux/screen never had anything to attach to: reconnect
+                // with a fresh shell, as a non-persistent session does.
+                Some(PersistentSession::NoMultiplexer) => attach_only = false,
+                _ => {}
+            }
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
+        } else if need_fresh_shell {
+            // `new-session -A` attaches when the multiplexer session exists, otherwise
+            // creates one. Skip the probe entirely for sessions with no login scripts.
+            let state = persistent_session_state(final_handle, &key).await;
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         }
     }
 
@@ -2217,6 +2253,7 @@ pub async fn open_terminal(
         machine: None,
         platform,
         share_key: None,
+        fresh_shell,
     })
 }
 
@@ -2415,10 +2452,10 @@ pub(crate) fn offered_algorithms(theirs: &[String]) -> String {
 pub(super) mod tests {
     use super::{
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
-        connect_first_hop_retrying, legacy_algorithms_match, legacy_preferred, open_agent_channel,
-        platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient,
-        DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
-        SECURITY_KEY_UNSUPPORTED,
+        connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
+        legacy_preferred, open_agent_channel, platform_from_sshid, Arc, HopError, HopRoute,
+        PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED,
+        PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
     };
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
@@ -2919,6 +2956,29 @@ pub(super) mod tests {
         assert!(!PersistentSession::Present.ended());
         assert!(PersistentSession::Gone.ended());
         assert!(PersistentSession::NoMultiplexer.ended());
+        assert!(fresh_shell_after_probe(false, false, None));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Gone)
+        ));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::NoMultiplexer)
+        ));
+        assert!(!fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, false, None));
+        assert!(!fresh_shell_after_probe(
+            true,
+            true,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, true, None));
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;

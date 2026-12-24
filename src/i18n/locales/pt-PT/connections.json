@@ -38,6 +38,20 @@
         "searchPlaceholder": "Pesquisar snippets…"
       }
     },
+    "loginScripts": {
+      "title": "Respostas automáticas",
+      "purpose": "Para servidores que fazem uma pergunta após o início de sessão, como um menu. Para apenas executar um comando, utilize \"Comando pré-sessão\".",
+      "hint": "O Voltius aguarda o texto, escreve a sua resposta e prime Enter. Só é executado numa nova shell. \"Aguardar\" é uma expressão regular que diferencia maiúsculas: escreva `\\$` para `$`. As respostas são guardadas e sincronizadas como texto simples, por isso não coloque palavras-passe nelas.",
+      "expectPlaceholder": "Vazio: escrever de imediato",
+      "sendPlaceholder": "Comando ou resposta",
+      "expectLabel": "Aguardar",
+      "sendLabel": "Depois escrever",
+      "add": "Adicionar resposta",
+      "remove": "Remover resposta",
+      "invalidRegex": "Expressão regular inválida",
+      "notifyTimeout": "Respostas automáticas de {{host}} interrompidas: o texto esperado não apareceu",
+      "notifyInvalid": "Respostas automáticas de {{host}} interrompidas: um padrão em \"Aguardar\" é inválido"
+    },
     "form": {
       "titleEdit": "Editar Host",
       "titleNew": "Novo Host",

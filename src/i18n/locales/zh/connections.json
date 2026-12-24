@@ -38,6 +38,20 @@
         "searchPlaceholder": "搜索代码片段…"
       }
     },
+    "loginScripts": {
+      "title": "自动应答",
+      "purpose": "适用于登录后会提问的服务器，例如显示菜单。如果只想运行命令，请使用“会话前置命令”。",
+      "hint": "Voltius 会等待文本出现，输入你的回答并按回车。仅在新 shell 中运行。“等待文本”是区分大小写的正则表达式：`$` 需写成 `\\$`。回答以明文保存并同步，请勿填写密码。",
+      "expectPlaceholder": "留空：立即输入",
+      "sendPlaceholder": "命令或回答",
+      "expectLabel": "等待文本",
+      "sendLabel": "然后输入",
+      "add": "添加应答",
+      "remove": "移除应答",
+      "invalidRegex": "无效的正则表达式",
+      "notifyTimeout": "{{host}} 的自动应答已停止：等待的文本未出现",
+      "notifyInvalid": "{{host}} 的自动应答已停止：“等待文本”的正则无效"
+    },
     "form": {
       "titleEdit": "编辑主机",
       "titleNew": "新建主机",

@@ -33,6 +33,8 @@ export async function sshConnect(params: {
   legacyAlgorithms?: boolean;
   authTimeoutSecs?: number;
   preCommand?: string;
+  /** The backend probes whether a persistent session already exists only when login scripts need it. */
+  needFreshShell?: boolean;
   detectedPorts?: DetectedPortsMode;
   forwardPorts?: PortRange[];
   shellIntegration?: boolean;
@@ -60,7 +62,7 @@ export async function sshConnect(params: {
   shareConnection?: boolean;
   /** False dials a new connection even when another tab's connection could be shared. */
   joinShared?: boolean;
-}): Promise<void> {
+}): Promise<boolean> {
   const { onVerification, netbird, onNetbirdChallenge } = params;
   const channel = onVerification ? new Channel<TailscaleAuth | { state: "idle" }>((msg) => onVerification(msg.state === "idle" ? undefined : msg)) : null;
   const challenges = netbird && onNetbirdChallenge
@@ -71,7 +73,7 @@ export async function sshConnect(params: {
     const { useConnectionStore } = await import("@/stores/connectionStore");
     return useConnectionStore.getState().connections.find((c) => c.id === params.connectionId);
   };
-  return withAuthPrompts("ssh-auth-prompt", params.sessionId, connection, () => invoke<void>("ssh_connect", {
+  return withAuthPrompts("ssh-auth-prompt", params.sessionId, connection, () => invoke<boolean>("ssh_connect", {
     onVerification: channel,
     netbird: challenges ? netbird : null,
     onNetbirdChallenge: challenges,
@@ -89,6 +91,7 @@ export async function sshConnect(params: {
     legacyAlgorithms: params.legacyAlgorithms ?? false,
     authTimeoutSecs: params.authTimeoutSecs ?? null,
     preCommand: params.preCommand ?? null,
+    needFreshShell: params.needFreshShell ?? false,
     detectedPorts: params.detectedPorts ?? DEFAULT_DETECTED_PORTS,
     forwardPorts: params.forwardPorts ?? [],
     shellIntegration: params.shellIntegration ?? null,
