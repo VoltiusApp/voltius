@@ -91,7 +91,7 @@ error_codes! {
     SshNetbirdRejected,
     SshNetbirdAuthFailed,
     SshNetbirdPinMismatch,
-    // SSH host certificates. Params: `host`, `port`, and `authority` where one signed it.
+    // SSH host certificates. Params: `host` (IPv6 in brackets, for display), `port`, and `authority` where one signed it.
     SshHostCertificateRequired,
     SshHostCertificateExpired,
     SshHostCertificateWrongHost,

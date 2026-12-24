@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { Connection, ConnectionType, DatabaseSettings, RdpSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
+import { bracketHost } from "@/utils/tunnelFormat";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
   ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true, local: true,
@@ -13,8 +14,8 @@ export function probesReachability(c: Pick<Connection, "connection_type">): bool
   return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet" && !isLocalProtocol(c);
 }
 
-export function hostAndPort(c: { host?: string; port?: number }): string {
-  return `${c.host ?? ""}:${c.port ?? ""}`;
+export function hostAndPort(c: { host?: string; port?: number | string }): string {
+  return `${bracketHost(c.host)}:${c.port ?? ""}`;
 }
 
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
@@ -114,9 +115,8 @@ export function webDefaultPort(secure: boolean | undefined): number {
 
 /** URL a web host opens. Brackets a bare IPv6 literal and drops the scheme's default port. */
 export function webUrl(c: Pick<Connection, "host" | "port" | "web_secure">): string {
-  const host = c.host.includes(":") && !c.host.startsWith("[") ? `[${c.host}]` : c.host;
   const port = c.port && c.port !== webDefaultPort(c.web_secure) ? `:${c.port}` : "";
-  return `${c.web_secure ? "https" : "http"}://${host}${port}/`;
+  return `${c.web_secure ? "https" : "http"}://${bracketHost(c.host)}${port}/`;
 }
 
 export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secure" | "web_secure" | "database">): string {

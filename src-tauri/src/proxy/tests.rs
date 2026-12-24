@@ -508,6 +508,14 @@ async fn first_hop_helper_goes_through_proxy_and_reports_via() {
 }
 
 #[test]
+fn a_connection_step_keeps_an_ipv6_address_and_its_port_apart() {
+    assert_eq!(
+        crate::ssh::client::hop_detail("2001:db8::1", 22, " (jump 2)", None),
+        "[2001:db8::1]:22 (jump 2)"
+    );
+}
+
+#[test]
 fn a_proxy_command_fills_r_with_the_dialed_hops_user_never_the_frontends() {
     let json = r#"{"kind":"command","command":"nc %h %p","user":"-oX"}"#;
     let sent: ProxySpec = serde_json::from_str(json).unwrap();

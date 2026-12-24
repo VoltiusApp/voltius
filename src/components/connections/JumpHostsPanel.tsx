@@ -8,6 +8,7 @@ import { HostPickerPanel, type HostChoice } from "@/components/shared/HostPicker
 import { useListReorder } from "@/hooks/useListReorder";
 import { ReorderableRow } from "@/components/shared/reorder";
 import { SlideOverHeader, DashedAddButton, SlideOver } from "@/components/shared/slideOver";
+import { hostAndPort } from "@/utils/connectionType";
 
 interface Props {
   jumpHosts: JumpHost[];
@@ -95,7 +96,7 @@ export default function JumpHostsPanel({ jumpHosts, onChange, onBack, vaultId, h
                     {conn?.name ?? `${username}@${host}`}
                   </p>
                   <p className="text-xs text-(--t-text-dim) truncate">
-                    {username}@{host}:{port}
+                    {username}@{hostAndPort({ host, port })}
                   </p>
                 </div>
               </ReorderableRow>
