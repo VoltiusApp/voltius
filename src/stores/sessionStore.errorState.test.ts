@@ -119,6 +119,15 @@ describe("session error state", () => {
     expect(sshConnect).not.toHaveBeenCalled();
   });
 
+  test("a restored tab creates a fresh shell when its old multiplexer is gone", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    expect(sshConnect).toHaveBeenCalledTimes(2);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
+    expect(current()?.status).toBe("connected");
+  });
+
   test("markError records the message and the error status", () => {
     seed();
     useSessionStore.getState().markError("s1", "boom");

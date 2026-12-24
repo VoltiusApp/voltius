@@ -13,7 +13,7 @@ import {
   wakeBackoff,
 } from "./reconnectBackoffCore";
 
-const liveStore = (restore: boolean): BackoffStore => ({
+const liveStore = (restore: boolean, createIfGone: boolean): BackoffStore => ({
   status: (id) => useSessionStore.getState().sessions.find((s) => s.id === id)?.status,
   exists: (id) => useSessionStore.getState().sessions.some((s) => s.id === id),
   markReconnecting: (id) => useSessionStore.getState().markConnecting(id),
@@ -23,7 +23,10 @@ const liveStore = (restore: boolean): BackoffStore => ({
   online: (id) =>
     navigator.onLine !== false || !NETWORK_SESSION_TYPES.has(useSessionStore.getState().sessions.find((s) => s.id === id)?.type ?? ""),
   // Nobody is at the tab: a server's question is filled from a stored TOTP secret or refused, never asked.
-  attempt: (id) => inBackground(id, () => useSessionStore.getState().reconnectAttempt(id, { restore })),
+  attempt: (id) => inBackground(id, () => useSessionStore.getState().reconnectAttempt(id, {
+    restore,
+    ...(createIfGone ? { createIfGone: true } : {}),
+  })),
   sessionEnded: (id) => {
     void import("@/services/crossDeviceSessions").then(({ sessionEnded }) => sessionEnded(id));
   },
@@ -32,7 +35,7 @@ const liveStore = (restore: boolean): BackoffStore => ({
 /** `restore` replays the multiplexer history into a tab whose buffer is still empty. */
 export function reconnectWithBackoff(
   sessionId: string,
-  { restore = false, catchUp }: { restore?: boolean; catchUp?: readonly number[] } = {},
+  { restore = false, createIfGone = false, catchUp }: { restore?: boolean; createIfGone?: boolean; catchUp?: readonly number[] } = {},
 ): Promise<boolean> {
   // The drop may be another device closing a shared session — pull manifests
   // now so the tombstone can tear this tab down instead of the loop retrying.
@@ -40,14 +43,14 @@ export function reconnectWithBackoff(
   if (s?.type === "ssh" && s.persist) {
     void import("@/services/sync").then(({ syncInBackground }) => syncInBackground().catch(() => {}));
   }
-  return runBackoff(sessionId, liveStore(restore), catchUp);
+  return runBackoff(sessionId, liveStore(restore, createIfGone), catchUp);
 }
 
 /** A host that never connected may be a typo, so it only gets a short catch-up, never the endless loop. */
-export function resumeIfStranded(sessionId: string, { restore = false } = {}): void {
+export function resumeIfStranded(sessionId: string, { restore = false, createIfGone = false } = {}): void {
   const s = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
   if (!s || !strandedByNetwork(s)) return;
-  void reconnectWithBackoff(sessionId, { restore, catchUp: s.everConnected ? undefined : CATCH_UP_DELAYS_MS });
+  void reconnectWithBackoff(sessionId, { restore, createIfGone, catchUp: s.everConnected ? undefined : CATCH_UP_DELAYS_MS });
 }
 
 const WAKE_JITTER_MS = 1000;

@@ -77,7 +77,7 @@ test("reconnect waits for the replace-sync that refills the wiped config dir", a
 
   resolveLoginSync();
   await restored;
-  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true });
+  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true, createIfGone: true });
 });
 
 test("a normal launch reconnects without waiting on sync", async () => {
@@ -87,7 +87,7 @@ test("a normal launch reconnects without waiting on sync", async () => {
 
   await restoreWorkspaceOnLaunch();
 
-  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true });
+  expect(h.reconnect).toHaveBeenCalledWith("s1", { restore: true, joinShared: true, createIfGone: true });
 });
 
 test("a restored tab comes back under the name the user gave it", async () => {
@@ -110,7 +110,7 @@ test("a restored ssh tab the launch could not reach is handed to the reconnect l
 
   await restoreWorkspaceOnLaunch();
 
-  expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true });
+  expect(h.resumeIfStranded).toHaveBeenCalledWith("s1", { restore: true, createIfGone: true });
 });
 
 test("a restored remote desktop tab dials again, outside the ssh reconnect loop", async () => {

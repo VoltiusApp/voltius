@@ -99,11 +99,11 @@ interface SessionStore {
   removeSession: (sessionId: string) => void;
   /** `joinShared`: may open on a connection another tab of the host shares. Off for a reconnect the
    * user asked for, which must dial afresh. */
-  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean }) => Promise<void>;
+  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean; createIfGone?: boolean }) => Promise<void>;
   /** Silent reconnect for the auto-backoff loop: performs the same connect as
    * reconnect() but mutates no visible status, returning the outcome so the loop
    * can hold a single steady "reconnecting" state and decide what to surface. */
-  reconnectAttempt: (sessionId: string, options?: { restore?: boolean }) => Promise<ReconnectAttemptResult>;
+  reconnectAttempt: (sessionId: string, options?: { restore?: boolean; createIfGone?: boolean }) => Promise<ReconnectAttemptResult>;
   reconnectWithPassphrase: (sessionId: string, passphrase: string, save: boolean) => Promise<void>;
   retryConnect: (sessionId: string, override: ConnectRetryOverride, save: boolean) => Promise<void>;
   /** Saves settings on the session's host, e.g. Legacy Algorithms or NetBird, then reconnects. */
@@ -376,6 +376,7 @@ async function redialSsh(
   credentialsFor: () => Promise<ResolvedCredentials>,
   restore: boolean,
   joinShared: boolean,
+  allowCreate = false,
 ): Promise<ResolvedCredentials | undefined> {
   const sessionId = session.id;
   const dial = async (container?: ContainerTarget) => {
@@ -392,7 +393,7 @@ async function redialSsh(
       connectionId: connection.id,
       restore,
       joinShared,
-      attachOnly: !!(session.persist && session.everConnected),
+      attachOnly: !!(session.persist && session.everConnected && !allowCreate),
       ...opts,
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
@@ -422,6 +423,27 @@ async function redialSsh(
       return dial(target);
     }),
   );
+}
+
+/** Reconnect dial; workspace restore falls back to creating a fresh shell when its
+ *  old multiplexer is gone instead of dropping the tab. */
+async function redialReconnect(
+  session: TerminalSession,
+  connection: Connection,
+  credentialsFor: () => Promise<ResolvedCredentials>,
+  restore: boolean,
+  joinShared: boolean,
+  createIfGone: boolean,
+): Promise<ResolvedCredentials | undefined> {
+  const dial = (allowCreate: boolean) =>
+    redialSsh(session, connection, credentialsFor, restore, joinShared, allowCreate);
+  try {
+    return await dial(false);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!createIfGone || !isSessionEnded(msg)) throw err;
+    return dial(true);
+  }
 }
 
 // A username is enough to try SSH's none method. The server decides whether it needs credentials.
@@ -1260,12 +1282,13 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     setSkipPick(set, sessionId, !!options?.skipIdentityPick);
 
     try {
-      const credentials = await redialSsh(
+      const credentials = await redialReconnect(
         session,
         connection,
         () => resolveSessionCredentials(connection, sessionId),
         options?.restore ?? false,
         options?.joinShared ?? false,
+        !!options?.createIfGone,
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1306,12 +1329,13 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         return { ok: true };
       }
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
-      const credentials = await redialSsh(
+      const credentials = await redialReconnect(
         session,
         connection,
         () => resolveConnectionCredentials(connection),
         options?.restore ?? false,
         true,
+        !!options?.createIfGone,
       );
       setSkipPick(set, sessionId, false);
       patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });

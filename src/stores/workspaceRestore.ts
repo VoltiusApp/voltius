@@ -141,9 +141,9 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
       if (s.type === "desktop" || s.type === "telnet") {
         await inBackground(s.id, () => reconnect(s.id));
       } else if (s.type === "ssh" || s.type === "serial") {
-        await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));
+        await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true, createIfGone: true }));
         // Launched offline, the `online` event may never come: the loop must own the retry.
-        resumeIfStranded(s.id, { restore: s.persist });
+        resumeIfStranded(s.id, { restore: s.persist, createIfGone: true });
       } else {
         await settleLocalSpawn(s.id, spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")));
       }
