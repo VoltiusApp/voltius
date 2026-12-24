@@ -6,6 +6,7 @@ import { USER_DATA_HANDLERS } from "@/services/user-data/registry";
 import { SETTING_KEYS, domainOf, relPath } from "@/services/user-data/settingKeys";
 import { importSetting, readSetting, sameValue } from "@/services/user-data/settingAccess";
 import { normalizeGlobalProxy } from "@/services/user-data/handlers/appSettings";
+import { normalizeLoginScripts } from "@/services/loginScripts";
 import { effectiveBuiltIn } from "@/services/policy/adminDefaults";
 import { getPath } from "@/utils/dotPath";
 import { sanitizeKeywordRules } from "@/utils/keywordMatcher";
@@ -35,6 +36,7 @@ const NORMALISED: Record<string, (v: unknown) => unknown> = {
   "appSettings.terminal.keywordRules": ifArray(sanitizeKeywordRules),
   "appSettings.terminal.extraKeys": ifArray(sanitizeExtraKeys),
   "appSettings.proxy": (v) => normalizeGlobalProxy(v) ?? v,
+  "appSettings.loginScripts": (v) => normalizeLoginScripts(v) ?? v,
 };
 const asStored = (key: string, value: unknown): unknown => NORMALISED[key]?.(value) ?? value;
 

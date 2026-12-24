@@ -5,6 +5,7 @@ import { SUPPORTED_LOCALES, TIME_FORMATS } from "@/stores/localeStore";
 import { DETACHED_TTL_HOURS, GLOBAL_PROXY_MODES, MAX_AUTH_TIMEOUT_SECS, MIN_AUTH_TIMEOUT_SECS } from "@/stores/connectivitySettingsStore";
 import { KEEPALIVE_PRESETS } from "@/utils/keepalive";
 import { ANSI_SLOTS, MAX_KEYWORD_LENGTH, MAX_KEYWORD_RULES, MAX_KEYWORD_WORDS } from "@/utils/keywordMatcher";
+import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
 export type PolicyKeyType = "bool" | "string" | "number" | "stringList" | "json";
 
@@ -14,7 +15,7 @@ export interface PolicyDomain {
   values?: Array<string | number>;
   min?: number;
   max?: number;
-  shape?: "shell" | "proxy" | "keywordRules" | "location";
+  shape?: "shell" | "proxy" | "keywordRules" | "location" | "loginScripts";
   colors?: string[];
   maxRules?: number;
   maxWords?: number;
@@ -47,6 +48,7 @@ const keyExtras = (): Record<string, KeyExtras> => ({
   "appSettings.sftp.autoRefreshIntervalMs": { domain: { min: 500 }, range: ["min", "max"] },
   "appSettings.terminal.preferredShell": { domain: { shape: "shell" }, range: ["allowed"] },
   "appSettings.proxy": { domain: { shape: "proxy", values: [...GLOBAL_PROXY_MODES] } },
+  "appSettings.loginScripts": { domain: { shape: "loginScripts", maxRules: MAX_LOGIN_SCRIPTS, maxLength: MAX_LOGIN_SCRIPT_FIELD_LENGTH } },
   "appSettings.terminal.keywordRules": {
     domain: {
       shape: "keywordRules",
@@ -76,6 +78,7 @@ const SETTING_TYPES: Record<string, PolicyKeyType> = {
   "appSettings.locale": "string",
   "appSettings.timeFormat": "string",
   "appSettings.proxy": "json",
+  "appSettings.loginScripts": "json",
   "themes.location": "json",
 };
 
@@ -140,6 +143,7 @@ const ENFORCED_KEYS = new Set([
   "appSettings.sftp.autoRefreshIntervalMs",
   "appSettings.terminal.preferredShell",
   "appSettings.proxy",
+  "appSettings.loginScripts",
   "appSettings.terminal.keywordRules",
   "themes.location",
   "server.url",

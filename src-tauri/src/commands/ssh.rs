@@ -58,7 +58,7 @@ pub async fn ssh_connect(
     container: Option<ContainerTarget>,
     share_connection: Option<bool>,
     join_shared: Option<bool>,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
     let attempt = cancels.begin(&session_id);
     let target = client::DialTarget {
         host,
@@ -148,6 +148,7 @@ pub async fn ssh_connect(
         }
     };
     connected.share_key = share_key;
+    let fresh_shell = connected.fresh_shell;
 
     state.add(session_id.clone(), connected).await;
     if let Some(cancelled) = attempt.cancelled() {
@@ -175,7 +176,7 @@ pub async fn ssh_connect(
         let _ = pf.set_auto_detect(&session_id, auto_forward, handle).await;
     }
 
-    Ok(())
+    Ok(fresh_shell)
 }
 
 /// Registered as a terminal of the host, so the host's forwards survive its other tabs closing.

@@ -42,7 +42,7 @@
       "title": "Login scripts",
       "inherit": "Inherit global ({{count}})",
       "custom": "Custom",
-      "hint": "After SSH login, wait for terminal output matching the Expect regex (case-sensitive) before sending the command. Leave Expect empty to send immediately. Runs on every reconnect.",
+      "hint": "After SSH login, wait for terminal output matching the Expect regex (case-sensitive; escape `$` as `\\$`) before sending the command. Leave Expect empty to send immediately. Runs when a new shell is created. Send is stored and synced as plain host data — don't put passwords in it.",
       "globalHint": "Default SSH login scripts for hosts that do not define their own.",
       "expectPlaceholder": "Expect (regex, optional)",
       "sendPlaceholder": "Send (command to run after login)",

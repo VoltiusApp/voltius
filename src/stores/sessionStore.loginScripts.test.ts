@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   order: [] as string[],
   run: { start: vi.fn(), cancel: vi.fn() },
   arm: vi.fn(),
-  sshConnect: vi.fn(async () => { h.order.push("dial"); }),
+  sshConnect: vi.fn(async () => { h.order.push("dial"); return true; }),
   runHostCommand: vi.fn(async () => { h.order.push("pre"); }),
 }));
 
@@ -49,7 +49,7 @@ beforeEach(() => {
     return h.run;
   });
   h.runHostCommand.mockImplementation(async () => { h.order.push("pre"); });
-  h.sshConnect.mockImplementation(async () => { h.order.push("dial"); });
+  h.sshConnect.mockImplementation(async () => { h.order.push("dial"); return true; });
   useSessionStore.setState({ sessions: [], activeSessionId: null });
 });
 
@@ -72,6 +72,18 @@ describe("SSH login scripts", () => {
     await useSessionStore.getState().reconnect(id);
     await vi.waitFor(() => expect(second.start).toHaveBeenCalledTimes(1));
     expect(h.run.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  test("a reattach (freshShell false) skips login scripts and drops the armed listener", async () => {
+    const id = await useSessionStore.getState().connect("c1");
+    await settle();
+    await vi.waitFor(() => expect(h.run.start).toHaveBeenCalledTimes(1));
+    const attached = { start: vi.fn(), cancel: vi.fn() };
+    h.arm.mockImplementationOnce(async () => attached);
+    h.sshConnect.mockImplementationOnce(async () => { h.order.push("dial"); return false; });
+    await useSessionStore.getState().reconnect(id);
+    await vi.waitFor(() => expect(attached.cancel).toHaveBeenCalled());
+    expect(attached.start).not.toHaveBeenCalled();
   });
 
   test("cancels the run when the tab closes and when dialing fails", async () => {

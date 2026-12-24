@@ -347,24 +347,28 @@ async function armLoginScripts(sessionId: string, connection: Connection): Promi
   loginScriptRuns.set(sessionId, run);
 }
 
-function startLoginScripts(sessionId: string) {
-  loginScriptRuns.get(sessionId)?.start();
-}
-
 function cancelLoginScripts(sessionId: string) {
   loginScriptRuns.get(sessionId)?.cancel();
   loginScriptRuns.delete(sessionId);
 }
 
-/** Runs the slot's pre-command, then starts SSH login scripts once it settles. */
-function afterSshConnected(connection: Connection, sessionId: string) {
+/** Runs the slot's pre-command, then starts the login scripts armed for this dial.
+ *  Reattach dials skip them: a multiplexer replays old scrollback that must not trigger
+ *  Expect matches, and the shell they attach to is already running. */
+function afterSshConnected(connection: Connection, sessionId: string, freshShell: boolean) {
   const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
   if (session?.containerExec) return;
-  void runHostCommand(connection, "pre", sessionId, "ssh").then(() => startLoginScripts(sessionId));
+  if (!freshShell) {
+    cancelLoginScripts(sessionId);
+    void runHostCommand(connection, "pre", sessionId, "ssh");
+    return;
+  }
+  const run = loginScriptRuns.get(sessionId);
+  void runHostCommand(connection, "pre", sessionId, "ssh").then(() => run?.start());
 }
 
 // Credentials can resolve after the tab closed, too late for the backend's early-close window.
-function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<void> {
+function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<boolean> {
   const open = () => {
     if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
       return Promise.reject(new Error("Connection cancelled."));
@@ -385,13 +389,13 @@ async function redialSsh(
   credentialsFor: () => Promise<ResolvedCredentials>,
   restore: boolean,
   joinShared: boolean,
-): Promise<ResolvedCredentials | undefined> {
+): Promise<{ credentials: ResolvedCredentials | undefined; freshShell: boolean }> {
   const sessionId = session.id;
-  const dial = async (container?: ContainerTarget) => {
+  const dial = async (container?: ContainerTarget): Promise<{ credentials: ResolvedCredentials; freshShell: boolean }> => {
     const credentials = await credentialsFor();
     const opts = await buildSshConnectOptions(connection, sessionId);
     if (!container) await armLoginScripts(sessionId, connection);
-    await sshConnectOpen({
+    const freshShell = await sshConnectOpen({
       sessionId,
       host: connection.host,
       port: connection.port,
@@ -407,7 +411,7 @@ async function redialSsh(
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
     });
-    return credentials;
+    return { credentials, freshShell: !container && !!freshShell };
   };
   const exec = session.containerExec;
   if (!exec) {
@@ -424,7 +428,7 @@ async function redialSsh(
       for (const via of carriersOf(session, useSessionStore.getState().sessions)) {
         try {
           await containerExecOpen(sessionId, via, target);
-          return undefined;
+          return { credentials: undefined, freshShell: false };
         } catch {
           // That tab's connection is gone too.
         }
@@ -450,9 +454,9 @@ async function connectSshSession(
   try {
     requireSshUsername(connection.username);
     const opts = await buildSshConnectOptions(connection, sessionId);
-    await withSessionConnectLock(sessionId, async () => {
+    const freshShell = await withSessionConnectLock(sessionId, async () => {
       await armLoginScripts(sessionId, connection);
-      await sshConnectOpen({
+      return sshConnectOpen({
         sessionId,
         host: connection.host,
         port: connection.port,
@@ -469,7 +473,7 @@ async function connectSshSession(
 
     useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
     reportConnectionAudit(connection, "connection.started", credentials);
-    afterSshConnected(connection, sessionId);
+    afterSshConnected(connection, sessionId, !!freshShell);
 
     sshDetectDistro(sessionId)
       .then((distro) => useConnectionStore.getState().setDistro(connection.id, distro, { detected: true }))
@@ -1206,7 +1210,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     setSkipPick(set, sessionId, !!options?.skipIdentityPick);
 
     try {
-      const credentials = await redialSsh(
+      const { credentials, freshShell } = await redialSsh(
         session,
         connection,
         () => resolveSessionCredentials(connection, sessionId),
@@ -1216,7 +1220,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
       if (credentials) reportConnectionAudit(connection, "connection.started", credentials);
-      afterSshConnected(connection, sessionId);
+      afterSshConnected(connection, sessionId, freshShell);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isSessionEnded(msg)) {
@@ -1248,7 +1252,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         return { ok: true };
       }
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
-      const credentials = await redialSsh(
+      const { credentials, freshShell } = await redialSsh(
         session,
         connection,
         () => resolveConnectionCredentials(connection),
@@ -1257,7 +1261,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       );
       setSkipPick(set, sessionId, false);
       patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
-      afterSshConnected(connection, sessionId);
+      afterSshConnected(connection, sessionId, freshShell);
       return { ok: true };
     } catch (err) {
       return {
@@ -1279,6 +1283,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     markSessionConnecting(set, sessionId);
 
     let credentials: ResolvedCredentials | undefined;
+    let freshShell = false;
     try {
       await withSessionConnectLock(sessionId, async () => {
         await sshDisconnectForReconnect(sessionId);
@@ -1289,7 +1294,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
         const opts = await buildSshConnectOptions(connection, sessionId);
         await armLoginScripts(sessionId, connection);
-        await sshConnectOpen({
+        freshShell = !!(await sshConnectOpen({
           sessionId,
           host: connection.host,
           port: connection.port,
@@ -1301,12 +1306,12 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           attachOnly: !!(session.persist && session.everConnected),
           joinShared: false,
           ...opts,
-        });
+        }));
       });
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username);
       reportConnectionAudit(connection, "connection.started", credentials && { ...credentials, passphrase });
-      afterSshConnected(connection, sessionId);
+      afterSshConnected(connection, sessionId, freshShell);
     } catch (err) {
       markSessionError(set, sessionId, err);
     }
@@ -1344,6 +1349,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
     markSessionConnecting(set, sessionId);
 
+    let freshShell = false;
     try {
       await sshDisconnectForReconnect(sessionId);
       const resolved = await resolveOverrideAuth(connection, merged);
@@ -1360,9 +1366,9 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       }
 
       const opts = await buildSshConnectOptions(connection, sessionId);
-      await withSessionConnectLock(sessionId, async () => {
+      freshShell = await withSessionConnectLock(sessionId, async () => {
         await armLoginScripts(sessionId, connection);
-        await sshConnectOpen({
+        return !!(await sshConnectOpen({
           sessionId,
           host: connection.host,
           port: connection.port,
@@ -1374,7 +1380,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
           attachOnly: !!(session.persist && session.everConnected),
           joinShared: false,
           ...opts,
-        });
+        }));
       });
       connectOverrides.delete(sessionId);
       const conn = materialize ? await adoptSavedConnection(set, sessionId, connection, merged) : connection;
@@ -1388,7 +1394,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       markSshConnected(set, sessionId, username);
       useConnectionStore.getState().setLastUsed(conn.id).catch(() => {});
       reportConnectionAudit(conn, "connection.started", resolved);
-      afterSshConnected(conn, sessionId);
+      afterSshConnected(conn, sessionId, freshShell);
     } catch (err) {
       markSessionError(set, sessionId, err);
     }

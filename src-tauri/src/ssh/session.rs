@@ -78,6 +78,7 @@ impl Link {
             machine,
             platform: self.platform,
             share_key: None,
+            fresh_shell: false,
         }
     }
 }

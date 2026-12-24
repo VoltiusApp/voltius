@@ -11,6 +11,9 @@ export interface LoginScriptRun {
   cancel(): void;
 }
 
+/** How long an unmatched Expect may stay armed after the connection is up. */
+export const LOGIN_SCRIPT_TIMEOUT_MS = 30_000;
+
 const reportError = logFailure("login scripts");
 
 /** Subscribes to a session's output before it dials, so prompt output is not missed.
@@ -21,18 +24,34 @@ export async function armLoginScriptRun(
   encoding: string | undefined,
 ): Promise<LoginScriptRun> {
   let cancelled = false;
+  let stopped = false;
   let started = false;
   let unlisten: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const decoder = createTextDecoder(encoding);
   let sendChain: Promise<unknown> = Promise.resolve();
+
+  const stopListening = () => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    unlisten?.();
+    unlisten = undefined;
+  };
+
   const engine = createLoginScriptEngine(scripts, (text) => {
     sendChain = sendChain
-      .then(() => snippetInject(sessionId, "ssh", text, true))
+      .then(() => {
+        if (cancelled) return;
+        return snippetInject(sessionId, "ssh", text, true);
+      })
       .catch(reportError);
-  });
+  }, stopListening);
+
   try {
     unlisten = await onSessionOutput(sessionId, "ssh", (data) => {
-      if (cancelled) return;
+      if (cancelled || stopped) return;
       const text = decoder.decode(data, { stream: true });
       if (text) engine.feed(text);
     });
@@ -46,15 +65,15 @@ export async function armLoginScriptRun(
   }
   return {
     start() {
-      if (cancelled || started) return;
+      if (cancelled || stopped || started) return;
       started = true;
       engine.start();
+      if (!stopped) timer = setTimeout(stopListening, LOGIN_SCRIPT_TIMEOUT_MS);
     },
     cancel() {
       if (cancelled) return;
       cancelled = true;
-      unlisten?.();
-      unlisten = undefined;
+      stopListening();
     },
   };
 }

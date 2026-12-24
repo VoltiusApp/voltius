@@ -36,6 +36,8 @@ import {
   DEFAULT_GLOBAL_PROXY,
   getGlobalProxy,
   useGlobalProxy,
+  getGlobalLoginScripts,
+  useGlobalLoginScripts,
   type DetachedTtlHours,
 } from "@/stores/connectivitySettingsStore";
 import { KEEPALIVE_PRESETS, DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
@@ -607,6 +609,18 @@ function addedDefs(): SettingDef[] {
       use: () => useHostPingStore((st) => st.activePollIntervalMs),
       useActive: whenReachable,
       set: (v) => ping().setActivePollIntervalMs(v as number),
+    },
+    {
+      key: "connectivity.loginScripts",
+      type: "structured", default: [],
+      section: "hosts", labelKey: "connections.loginScripts.title", descKey: "connections.loginScripts.globalHint",
+      keywords: ["ssh", "login", "script", "expect", "send", "command"], writable: false,
+      policyKey: "appSettings.loginScripts",
+      syncKey: "appSettings.loginScripts",
+      control: { kind: "open" },
+      get: () => getGlobalLoginScripts(),
+      use: () => useGlobalLoginScripts()[0],
+      reset: () => useConnectivitySettingsStore.getState().setLoginScripts(teamOr("appSettings.loginScripts", [])),
     },
     {
       key: "connectivity.proxy",

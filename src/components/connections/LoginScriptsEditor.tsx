@@ -111,7 +111,7 @@ export function useLoginScriptField(initial: Connection | undefined): LoginScrip
   return {
     mode,
     scripts,
-    valid: scripts.every((s) => isValidLoginScriptExpect(s.expect)),
+    valid: mode === "inherit" || scripts.every((s) => isValidLoginScriptExpect(s.expect)),
     setMode,
     setScripts,
   };

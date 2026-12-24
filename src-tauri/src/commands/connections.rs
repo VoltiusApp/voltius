@@ -392,7 +392,7 @@ mod tests {
             ask_vars_each_time: false,
             login_scripts: Some(vec![LoginScript {
                 id: "ls-1".into(),
-                expect: "$ ".into(),
+                expect: "\\$ ".into(),
                 send: "orig".into(),
             }]),
             terminal_encoding: Some("utf-8".into()),
@@ -466,7 +466,7 @@ mod tests {
             ask_vars_each_time: true,
             login_scripts: Some(vec![LoginScript {
                 id: "ls-2".into(),
-                expect: "# ".into(),
+                expect: "\\$ ".into(),
                 send: "new".into(),
             }]),
             terminal_encoding: Some("latin-1".into()),

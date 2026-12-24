@@ -88,6 +88,7 @@ describe("session error state", () => {
       params.onNetbirdChallenge!(challenge);
       expect(current().netbirdChallenge).toEqual(challenge);
       params.onNetbirdChallenge!();
+      return true;
     });
     try {
       await useSessionStore.getState().connect("c1");

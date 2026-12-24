@@ -53,7 +53,7 @@ describe("useLoginScriptField", () => {
   });
 
   test("a host with its own list starts in custom mode", () => {
-    const own = [{ id: "h", expect: "$ ", send: "tmux a" }];
+    const own = [{ id: "h", expect: "\\$ ", send: "tmux a" }];
     const { result } = renderHook(() => useLoginScriptField({ id: "c1", login_scripts: own } as never));
     expect(result.current.mode).toBe("custom");
     expect(result.current.scripts).toEqual(own);
@@ -68,10 +68,18 @@ describe("useLoginScriptField", () => {
     h.global = [];
   });
 
-  test("an invalid Expect makes the field invalid", () => {
+  test("an invalid Expect makes a custom list invalid", () => {
     const { result } = renderHook(() =>
       useLoginScriptField({ id: "c1", login_scripts: [{ id: "h", expect: "[", send: "x" }] } as never),
     );
     expect(result.current.valid).toBe(false);
+  });
+
+  test("switching back to inherit ignores an invalid custom row", () => {
+    const { result } = renderHook(() =>
+      useLoginScriptField({ id: "c1", login_scripts: [{ id: "h", expect: "[", send: "x" }] } as never),
+    );
+    act(() => result.current.setMode("inherit"));
+    expect(result.current.valid).toBe(true);
   });
 });

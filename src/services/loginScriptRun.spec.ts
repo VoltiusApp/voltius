@@ -15,7 +15,7 @@ vi.mock("@/services/sessionInput", () => ({
 }));
 vi.mock("@/services/snippetInject", () => ({ snippetInject: h.inject }));
 
-import { armLoginScriptRun } from "./loginScriptRun";
+import { LOGIN_SCRIPT_TIMEOUT_MS, armLoginScriptRun } from "./loginScriptRun";
 
 const encoder = new TextEncoder();
 const emit = (sessionId: string, text: string) => h.outputs.get(sessionId)?.(encoder.encode(text));
@@ -55,6 +55,41 @@ describe("armLoginScriptRun", () => {
     run.cancel();
     expect(h.unlisten).toHaveBeenCalledTimes(1);
     emit("s4", "$ ");
+    await Promise.resolve();
+    expect(h.inject).not.toHaveBeenCalled();
+  });
+
+
+  it("unsubscribes as soon as the last script has run", async () => {
+    const run = await armLoginScriptRun("s6", [{ id: "1", expect: "", send: "uptime" }], undefined);
+    run.start();
+    await vi.waitFor(() => expect(h.inject).toHaveBeenCalledTimes(1));
+    expect(h.unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  it("disarms an unmatched Expect after the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const run = await armLoginScriptRun("s7", [{ id: "1", expect: "assword:", send: "secret" }], undefined);
+      run.start();
+      vi.advanceTimersByTime(LOGIN_SCRIPT_TIMEOUT_MS);
+      expect(h.unlisten).toHaveBeenCalledTimes(1);
+      emit("s7", "[sudo] password for user:");
+      await Promise.resolve();
+      expect(h.inject).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancel stops sends that were already queued", async () => {
+    const run = await armLoginScriptRun("s8", [
+      { id: "1", expect: "", send: "first" },
+      { id: "2", expect: "", send: "second" },
+    ], undefined);
+    run.start();
+    run.cancel();
+    await Promise.resolve();
     await Promise.resolve();
     expect(h.inject).not.toHaveBeenCalled();
   });

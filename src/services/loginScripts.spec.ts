@@ -1,17 +1,19 @@
 import { describe, it, expect, vi } from "vitest";
 import type { LoginScript } from "@/types";
 import {
+  MAX_LOGIN_SCRIPTS,
   createLoginScriptEngine,
   hasUsableLoginScripts,
   isValidLoginScriptExpect,
+  normalizeLoginScripts,
 } from "./loginScripts";
 
-const script = (expect: string, send: string, id = send): LoginScript => ({ id, expect, send });
+const script = (expect: string, send: string, id = `${expect}-${send}`): LoginScript => ({ id, expect, send });
 
 describe("isValidLoginScriptExpect", () => {
   it("accepts an empty Expect and valid regexes", () => {
     expect(isValidLoginScriptExpect("")).toBe(true);
-    expect(isValidLoginScriptExpect("[$#] $")).toBe(true);
+    expect(isValidLoginScriptExpect("\\$ ")).toBe(true);
   });
 
   it("rejects an unbalanced pattern", () => {
@@ -19,10 +21,35 @@ describe("isValidLoginScriptExpect", () => {
   });
 });
 
+describe("normalizeLoginScripts", () => {
+  it("keeps only string-shaped rows with unique ids", () => {
+    expect(normalizeLoginScripts([
+      { id: "a", expect: "\\$ ", send: "tmux a", extra: 1 },
+      { id: "a", expect: "", send: "dup" },
+      { id: "b", expect: 1, send: "x" },
+      null,
+    ])).toEqual([{ id: "a", expect: "\\$ ", send: "tmux a" }]);
+  });
+
+  it("caps the list length", () => {
+    const many = Array.from({ length: MAX_LOGIN_SCRIPTS + 5 }, (_, i) => ({ id: `id-${i}`, expect: "", send: "x" }));
+    expect(normalizeLoginScripts(many)).toHaveLength(MAX_LOGIN_SCRIPTS);
+  });
+
+  it("rejects a non-list value", () => {
+    expect(normalizeLoginScripts("nope")).toBeNull();
+    expect(normalizeLoginScripts({})).toBeNull();
+  });
+});
+
 describe("hasUsableLoginScripts", () => {
-  it("needs at least one non-empty command with a valid regex", () => {
+  it("counts an Expect-only row (press Enter) as usable", () => {
+    expect(hasUsableLoginScripts([script("Press Enter", "")])).toBe(true);
+  });
+
+  it("ignores blank rows and rejects invalid-only lists", () => {
     expect(hasUsableLoginScripts([])).toBe(false);
-    expect(hasUsableLoginScripts([script("$ ", "   ")])).toBe(false);
+    expect(hasUsableLoginScripts([script("", "")])).toBe(false);
     expect(hasUsableLoginScripts([script("[", "uptime")])).toBe(false);
     expect(hasUsableLoginScripts([script("", "tmux -u attach || tmux -u")])).toBe(true);
   });
@@ -30,11 +57,13 @@ describe("hasUsableLoginScripts", () => {
 
 describe("createLoginScriptEngine", () => {
   it("sends scripts with an empty Expect immediately on start", () => {
+    const onDone = vi.fn();
     const sent: string[] = [];
-    const engine = createLoginScriptEngine([script("", "tmux -u attach || tmux -u")], (t) => sent.push(t));
+    const engine = createLoginScriptEngine([script("", "tmux -u attach || tmux -u")], (t) => sent.push(t), onDone);
     expect(sent).toEqual([]);
     engine.start();
     expect(sent).toEqual(["tmux -u attach || tmux -u"]);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("buffers output before start and matches it once started", () => {
@@ -48,14 +77,17 @@ describe("createLoginScriptEngine", () => {
 
   it("waits for an Expect regex split across chunks", () => {
     const sent: string[] = [];
-    const engine = createLoginScriptEngine([script("ready\\s*>", "run")], (t) => sent.push(t));
+    const onDone = vi.fn();
+    const engine = createLoginScriptEngine([script("ready\\s*>", "run")], (t) => sent.push(t), onDone);
     engine.start();
+    expect(onDone).not.toHaveBeenCalled();
     engine.feed("not yet ");
     expect(sent).toEqual([]);
     engine.feed("rea");
     expect(sent).toEqual([]);
     engine.feed("dy >");
     expect(sent).toEqual(["run"]);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("is case-sensitive", () => {
@@ -80,6 +112,49 @@ describe("createLoginScriptEngine", () => {
     expect(sent).toEqual(["first", "second", "third"]);
   });
 
+  it("sends an empty line when Send is empty", () => {
+    const sent: string[] = [];
+    const engine = createLoginScriptEngine([
+      script("Press Enter", ""),
+      script("", "enable"),
+    ], (t) => sent.push(t));
+    expect(hasUsableLoginScripts([script("Press Enter", "")])).toBe(true);
+    engine.start();
+    engine.feed("Press Enter");
+    expect(sent).toEqual(["", "enable"]);
+  });
+
+  it("stops the sequence at an invalid regex instead of letting later rows run", () => {
+    const onDone = vi.fn();
+    const sent: string[] = [];
+    const engine = createLoginScriptEngine([
+      script("[Password", "a"),
+      script("", "secret"),
+    ], (t) => sent.push(t), onDone);
+    engine.start();
+    expect(sent).toEqual([]);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    const ranFirst: string[] = [];
+    const second = createLoginScriptEngine([
+      script("", "first"),
+      script("[", "never"),
+      script("", "third"),
+    ], (t) => ranFirst.push(t));
+    second.start();
+    expect(ranFirst).toEqual(["first"]);
+  });
+
+  it("ignores a completely blank row", () => {
+    const sent: string[] = [];
+    const engine = createLoginScriptEngine([
+      script("", ""),
+      script("", "uptime"),
+    ], (t) => sent.push(t));
+    engine.start();
+    expect(sent).toEqual(["uptime"]);
+  });
+
   it("strips ANSI sequences, including ones split across chunks", () => {
     const sent: string[] = [];
     const engine = createLoginScriptEngine([script("PROMPT>", "go")], (t) => sent.push(t));
@@ -98,16 +173,16 @@ describe("createLoginScriptEngine", () => {
     expect(sent).toEqual(["go"]);
   });
 
-  it("skips invalid regexes and empty commands", () => {
+  it("discards a long OSC/DCS sequence split across chunks without leaking its tail", () => {
     const sent: string[] = [];
-    const engine = createLoginScriptEngine([
-      script("[", "never"),
-      script("", ""),
-      script("\\$ ", "uptime"),
-    ], (t) => sent.push(t));
+    const engine = createLoginScriptEngine([script("TAIL", "go")], (t) => sent.push(t));
     engine.start();
-    engine.feed("$ ");
-    expect(sent).toEqual(["uptime"]);
+    engine.feed("\x1b]");
+    engine.feed("x".repeat(5000));
+    engine.feed("TAIL still inside");
+    expect(sent).toEqual([]);
+    engine.feed("\x1b\\TAIL");
+    expect(sent).toEqual(["go"]);
   });
 
   it("does not send twice when start is called again", () => {

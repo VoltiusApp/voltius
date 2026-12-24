@@ -18,9 +18,11 @@ import {
   type GlobalProxy,
   type GlobalProxyMode,
 } from "@/stores/connectivitySettingsStore";
+import type { LoginScript } from "@/types";
 import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type TimeFormat } from "@/stores/localeStore";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import type { KeywordRule } from "@/utils/keywordMatcher";
+import { normalizeLoginScripts } from "@/services/loginScripts";
 import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 import { keysForDomain, relPath } from "../settingKeys";
@@ -36,6 +38,7 @@ interface AppSettingsData {
   locale?: Locale;
   timeFormat?: TimeFormat;
   proxy?: GlobalProxy;
+  loginScripts?: LoginScript[];
   // Absent from peers that predate per-leaf clocks: every leaf then carries the section's clock.
   clocks?: Record<string, string>;
 }
@@ -110,6 +113,7 @@ export const appSettingsHandler: UserDataHandler = {
       locale: useLocaleStore.getState().locale,
       timeFormat: useLocaleStore.getState().timeFormat,
       proxy: useConnectivitySettingsStore.getState().proxy,
+      loginScripts: useConnectivitySettingsStore.getState().loginScripts,
       clocks: { ...useAppSettingsTimestampStore.getState().clocks },
     };
   },
@@ -157,6 +161,8 @@ export const appSettingsHandler: UserDataHandler = {
     }
     const proxy = normalizeGlobalProxy(d.proxy);
     if (proxy) useConnectivitySettingsStore.setState({ proxy });
+    const loginScripts = normalizeLoginScripts(d.loginScripts);
+    if (loginScripts) useConnectivitySettingsStore.setState({ loginScripts });
     if (d.clocks && typeof d.clocks === "object" && remoteApplyTimestamp() !== null) {
       useAppSettingsTimestampStore.getState().adoptClocks(d.clocks);
     }

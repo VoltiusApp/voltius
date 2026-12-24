@@ -42,7 +42,7 @@
       "title": "Přihlašovací skripty",
       "inherit": "Zdědit globální ({{count}})",
       "custom": "Vlastní",
-      "hint": "Po přihlášení SSH počká na výstup terminálu odpovídající regulárnímu výrazu Expect (s rozlišením velikosti písmen) a poté odešle příkaz. Prázdné Expect odešle příkaz hned po připojení. Spouští se při každém opětovném připojení.",
+      "hint": "Po přihlášení SSH počká na výstup terminálu odpovídající regulárnímu výrazu Expect (s rozlišením velikosti písmen; `$` pište jako `\\$`) a poté odešle příkaz. Prázdné Expect odešle příkaz hned po připojení. Spouští se pouze při vytvoření nového shellu. Send se ukládá a synchronizuje jako běžná data hostitele — nedávejte do něj hesla.",
       "globalHint": "Výchozí SSH přihlašovací skripty pro hostitele bez vlastního nastavení.",
       "expectPlaceholder": "Expect (regex, volitelné)",
       "sendPlaceholder": "Send (příkaz po přihlášení)",

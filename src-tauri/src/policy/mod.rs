@@ -426,6 +426,41 @@ fn keyword_rules_check(d: &Domain, v: &Value) -> Check {
         .try_for_each(|r| keyword_rule_check(d, r, &mut seen))
 }
 
+fn login_script_string(o: &serde_json::Map<String, Value>, field: &str, non_empty: bool, max_len: usize) -> Check {
+    let Some(s) = o.get(field).and_then(Value::as_str) else {
+        return fail(format!("{field} must be a string"));
+    };
+    if non_empty && s.is_empty() {
+        return fail(format!("{field} must be a non-empty string"));
+    }
+    if s.encode_utf16().count() > max_len {
+        return fail(format!("{field} must be at most {max_len} characters"));
+    }
+    Ok(())
+}
+
+fn login_scripts_check(d: &Domain, v: &Value) -> Check {
+    let Some(scripts) = v.as_array() else {
+        return fail("must be a list of login scripts");
+    };
+    if let Some(max) = d.max_rules.filter(|m| scripts.len() > *m) {
+        return fail(format!("at most {max} scripts are allowed"));
+    }
+    let max_len = d.max_length.unwrap_or(usize::MAX);
+    let mut seen = HashSet::new();
+    for script in scripts {
+        let o = object_with(script, "a login script", &["id", "expect", "send"])?;
+        login_script_string(o, "id", true, max_len)?;
+        login_script_string(o, "expect", false, max_len)?;
+        login_script_string(o, "send", false, max_len)?;
+        let id = o["id"].as_str().unwrap_or_default();
+        if !seen.insert(id.to_string()) {
+            return fail(format!("duplicate login script id {id}"));
+        }
+    }
+    Ok(())
+}
+
 fn values_problem(values: &[Value]) -> String {
     let list: Vec<String> = values.iter().map(show).collect();
     format!("must be one of: {}", list.join(", "))
@@ -443,6 +478,7 @@ fn domain_problem(d: &Domain, v: &Value) -> Option<String> {
         Some("proxy") => return proxy_check(d, v).err(),
         Some("location") => return location_check(v).err(),
         Some("keywordRules") => return keyword_rules_check(d, v).err(),
+        Some("loginScripts") => return login_scripts_check(d, v).err(),
         _ => {}
     }
     if let Some(values) = &d.values {
@@ -1708,6 +1744,9 @@ mod tests {
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":{"max":"24"}}"#.into(), "min and max must be numbers and allowed a list"),
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":[1]}"#.into(), "a range must be an object"),
             ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["\u{1F600}".repeat(33)]}]).to_string(), "at most 64"),
+            ("policy", "appSettings.loginScripts".into(), r#"[{"id":"a","expect":"$ ","send":"x","extra":1}]"#.into(), "unknown field extra"),
+            ("policy", "appSettings.loginScripts".into(), r#"[{"id":"a","expect":"","send":"x"},{"id":"a","expect":"","send":"y"}]"#.into(), "duplicate login script id a"),
+            ("policy", "appSettings.loginScripts".into(), r#"[{"id":"a","expect":1,"send":"x"}]"#.into(), "expect must be a string"),
             ("policy", "appSettings.proxy".into(), r#"{"mode":"none","extra":1}"#.into(), "unknown field extra"),
             ("policy", "appSettings.terminal.keywordRules".into(), rules(21), "at most 20"),
             ("policy", "appSettings.terminal.keywordRules".into(), dup, "duplicate"),
