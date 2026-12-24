@@ -21,6 +21,10 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    # The dev images need corepack, which Node dropped in 25, and CI doesn't build them.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   # `open-pull-requests-limit: 0` turns off routine version bumps; security
   # updates ignore the limit and still open PRs. No `target-branch` here on

@@ -15,6 +15,7 @@ import { useConnectedSince } from "@/services/sessionUptime";
 import { serialAutoReconnectEnabled } from "@/stores/serialAutoReconnect";
 import { useConnection } from "@/hooks/useAllConnections";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { HostPortLabel } from "./HostPortLabel";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
@@ -656,18 +657,18 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   </div>
                 )}
                 <span
-                  title={userAtHost}
+                  title={`${userAtHost}:${connection.port}`}
                   onClick={handleCopyHost}
                   className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                   style={{
-                    maxWidth: 160,
+                    maxWidth: 200,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                     cursor: "pointer",
                   }}
                 >
-                  {copied ? t("terminal.statusBar.copiedBang") : userAtHost}
+                  {copied ? t("terminal.statusBar.copiedBang") : <HostPortLabel host={userAtHost} port={connection.port} />}
                 </span>
               </div>
               {isDisconnectedOrError && (

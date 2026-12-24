@@ -443,7 +443,8 @@
     "xterm": {
       "linkTooltip": "Alt+クリックで開く",
       "sessionClosed": "セッションを閉じました",
-      "serialClosed": "シリアル接続を閉じました"
+      "serialClosed": "シリアル接続を閉じました",
+      "restoredNewShell": "以前のセッションはサーバー上で終了しました。新しいシェルを開始しました。"
     },
     "pasteImage": {
       "uploading": "スクリーンショットをアップロード中",

@@ -25,6 +25,7 @@ import { sessionMenuItems } from "@/utils/sessionMenuItems";
 import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { HostPortLabel } from "@/components/terminal/HostPortLabel";
 import { focusSession } from "@/hooks/useTerminal";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { StatusDot } from "@/components/shared/StatusDot";
@@ -142,6 +143,8 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
       : session.type === "telnet" && connection
         ? hostAndPort(connection)
         : null;
+  // Shown but not copied: `ssh user@host:port` takes the port as part of the host name.
+  const sshPort = session.type === "ssh" ? connection?.port : undefined;
 
   // ── Latency history buffer ────────────────────────────────────────────────
 
@@ -338,11 +341,11 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
         {subtitle && (
           <span
             className="hidden md:flex items-center truncate max-w-44 text-(--t-text-dim) px-1 -mx-1 hover:bg-(--t-bg-card-hover) transition-colors cursor-pointer self-stretch"
-            title={subtitle}
+            title={sshPort ? `${subtitle}:${sshPort}` : subtitle}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={handleCopySubtitle}
           >
-            {copied ? t("panes.header.copied") : subtitle}
+            {copied ? t("panes.header.copied") : sshPort ? <HostPortLabel host={subtitle} port={sshPort} /> : subtitle}
           </span>
         )}
       </div>

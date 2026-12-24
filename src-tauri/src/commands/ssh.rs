@@ -37,6 +37,7 @@ pub async fn ssh_connect(
     env_vars: Option<Vec<(String, String)>>,
     agent_forwarding: bool,
     pre_command: Option<String>,
+    need_fresh_shell: Option<bool>,
     detected_ports: DetectedPortsMode,
     forward_ports: Vec<(u16, u16)>,
     shell_integration: Option<bool>,
@@ -50,6 +51,7 @@ pub async fn ssh_connect(
     legacy_algorithms: Option<bool>,
     auth_timeout_secs: Option<u64>,
     initial_cwd: Option<String>,
+    start_notice: Option<String>,
     proxy: Option<ProxySpec>,
     terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
     knock: Option<KnockSpec>,
@@ -60,7 +62,7 @@ pub async fn ssh_connect(
     container: Option<ContainerTarget>,
     share_connection: Option<bool>,
     join_shared: Option<bool>,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
     let attempt = cancels.begin(&session_id);
     let target = client::DialTarget {
         host,
@@ -90,6 +92,7 @@ pub async fn ssh_connect(
         env_vars: env_vars.unwrap_or_default(),
         agent_forwarding,
         pre_command,
+        need_fresh_shell: need_fresh_shell.unwrap_or(false),
         shell_integration: shell_integration.unwrap_or(true),
         persist: persist.unwrap_or(true),
         restore: restore.unwrap_or(false),
@@ -97,6 +100,7 @@ pub async fn ssh_connect(
         pty_cols: cols.filter(|c| *c > 0).unwrap_or(80),
         pty_rows: rows.filter(|r| *r > 0).unwrap_or(24),
         initial_cwd,
+        start_notice,
         terminal_colors,
         detached_ttl_secs,
     };
@@ -150,6 +154,7 @@ pub async fn ssh_connect(
         }
     };
     connected.share_key = share_key;
+    let fresh_shell = connected.fresh_shell;
 
     state.add(session_id.clone(), connected).await;
     if let Some(cancelled) = attempt.cancelled() {
@@ -178,7 +183,7 @@ pub async fn ssh_connect(
         let _ = apply_detect_policy(&state, &pf, &session_id, policy).await;
     }
 
-    Ok(())
+    Ok(fresh_shell)
 }
 
 /// Registered as a terminal of the host, so the host's forwards survive its other tabs closing.

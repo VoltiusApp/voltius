@@ -7,6 +7,7 @@ import { i18nReady } from "@/i18n";
 import { preloadIcons } from "@/utils/icons";
 import { installGlobalErrorLogging } from "@/lib/logger";
 import { registerMcpConsumer } from "@/mcp/register";
+import { answerCloseAfterReload } from "@/services/appQuit";
 import { installGreyedTapReasons } from "@/services/greyedReason";
 import { inEveryWindow } from "@/stores/workspaceWindowScope";
 import { migrateAutoForwardToggle } from "@/stores/autoForwardMigration";
@@ -23,6 +24,8 @@ preloadIcons();
 installGlobalErrorLogging();
 
 registerMcpConsumer();
+
+answerCloseAfterReload();
 
 inEveryWindow(installGreyedTapReasons);
 

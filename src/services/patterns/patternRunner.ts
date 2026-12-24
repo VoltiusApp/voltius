@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { log } from "@/lib/logger";
 import type { Range } from "@/utils/keywordPatterns";
 import InlinePatternWorker from "./patternWorker?worker&inline";
+import { createTimedWorkerPool, WorkerUnavailableError, WORKER_START_LIMIT_MS, WORKER_START_RETRY_MS, type TimedWorker } from "@/services/timedWorker";
 
 export interface PatternRequest {
   sources: string[];
@@ -9,12 +9,7 @@ export interface PatternRequest {
 }
 export type PatternReply = "ready" | Range[][][];
 
-export interface PatternWorker {
-  onmessage: ((e: { data: PatternReply }) => void) | null;
-  onerror: ((e: Event) => void) | null;
-  postMessage(request: PatternRequest): void;
-  terminate(): void;
-}
+export type PatternWorker = TimedWorker<PatternRequest, PatternReply>;
 
 /** Null while no worker can start. */
 export type RunPatterns = (sources: string[], texts: string[]) => Promise<Range[][][] | null>;
@@ -24,13 +19,11 @@ export const PATTERN_TIME_LIMIT_MS = 250;
 export const TEXTS_PER_RUN = 20;
 /** Many patterns take time in the square of a line's length, so long lines share a run with fewer others. */
 export const CHARS_PER_RUN = 4_000;
-export const START_LIMIT_MS = 10_000;
-export const START_RETRY_MS = 60_000;
+export const START_LIMIT_MS = WORKER_START_LIMIT_MS;
+export const START_RETRY_MS = WORKER_START_RETRY_MS;
 
 /** Patterns that ran into the time limit. They stay unused until the app restarts. */
 export const useSlowPatterns = create<{ slow: ReadonlySet<string> }>(() => ({ slow: new Set() }));
-
-class NoWorker extends Error {}
 
 function runsOf(texts: string[]): string[][] {
   const runs: string[][] = [];
@@ -53,60 +46,16 @@ function runsOf(texts: string[]): string[][] {
  * backtracking can't be interrupted, only ended together with its worker.
  */
 export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
-  let worker: Promise<PatternWorker | null> | null = null;
-  let retryAt = 0;
-  let queue: Promise<unknown> = Promise.resolve();
-
-  const start = () =>
-    new Promise<PatternWorker | null>((resolve) => {
-      if (Date.now() < retryAt) return resolve(null);
-      let next: PatternWorker | null = null;
-      const unavailable = (reason: unknown) => {
-        clearTimeout(timer);
-        next?.terminate();
-        retryAt = Date.now() + START_RETRY_MS;
-        log.warn("keyword patterns are off for now, no worker could start", reason);
-        resolve(null);
-      };
-      const timer = setTimeout(() => unavailable("no answer"), START_LIMIT_MS);
-      try {
-        next = spawn();
-        next.onmessage = () => {
-          clearTimeout(timer);
-          resolve(next);
-        };
-        next.onerror = unavailable;
-      } catch (e) {
-        unavailable(e);
-      }
-    });
+  const pool = createTimedWorkerPool<PatternRequest, PatternReply>({
+    spawn,
+    timeLimitMs: PATTERN_TIME_LIMIT_MS,
+    startLimitMs: START_LIMIT_MS,
+    startRetryMs: START_RETRY_MS,
+    startFailureLog: "keyword patterns are off for now, no worker could start",
+  });
 
   /** Null when the time ran out. */
-  const attempt = async (request: PatternRequest): Promise<Range[][][] | null> => {
-    const current = await (worker ??= start());
-    if (!current) {
-      worker = null;
-      throw new NoWorker();
-    }
-    return new Promise((resolve) => {
-      const giveUp = () => {
-        current.terminate();
-        worker = null;
-        resolve(null);
-      };
-      // A busy UI thread runs an overdue timer before the answer already waiting, so let that in first.
-      let timer = setTimeout(() => { timer = setTimeout(giveUp, 0); }, PATTERN_TIME_LIMIT_MS);
-      current.onmessage = ({ data }) => {
-        clearTimeout(timer);
-        resolve(data as Range[][][]);
-      };
-      current.onerror = () => {
-        clearTimeout(timer);
-        giveUp();
-      };
-      current.postMessage(request);
-    });
-  };
+  const attempt = (request: PatternRequest) => pool.ask(request) as Promise<Range[][][] | null>;
 
   const answer = async (sources: string[], texts: string[]): Promise<Range[][][]> => {
     const { slow } = useSlowPatterns.getState();
@@ -131,14 +80,11 @@ export function createPatternRunner(spawn: () => PatternWorker): RunPatterns {
     return sources.map((_, s) => parts.flatMap((part) => part[s]));
   };
 
-  return (sources, texts) => {
-    const result = queue.then(() => answerAll(sources, texts)).catch((e) => {
-      if (e instanceof NoWorker) return null;
+  return (sources, texts) =>
+    pool.serialized(() => answerAll(sources, texts)).catch((e) => {
+      if (e instanceof WorkerUnavailableError) return null;
       throw e;
     });
-    queue = result.catch(() => {});
-    return result;
-  };
 }
 
 export const runPatterns = createPatternRunner(() => new InlinePatternWorker() as unknown as PatternWorker);
