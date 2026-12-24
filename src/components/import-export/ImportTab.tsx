@@ -536,13 +536,16 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         meta: connectionMeta,
         rows: bundle.connections.map((c: ConnectionExport, i: number) => {
           const fp = getFolderPath(c._folder_eid, bundle.folders);
-          if (!matches([c.name, c.host, c.username, c.serial_port, fp])) return null;
+          if (!matches([c.name, c.host, c.username, c.serial_port, c.local?.shell, c.local?.cwd, c.local?.startup_command, fp])) return null;
           const serial = c.connection_type === "serial";
-          const address = serial ? c.serial_port ?? "" : `${c.host}:${c.port}`;
+          const local = c.connection_type === "local";
+          const address = serial ? c.serial_port ?? ""
+            : local ? (c.local?.startup_command?.trim() || c.local?.shell?.trim() || t("connections.form.protocolLocal"))
+            : `${c.host}:${c.port}`;
           return (
-            <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : "lucide:server"}
+            <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : local ? "lucide:terminal" : "lucide:server"}
               title={c.name || address}
-              sub={serial ? address : [
+              sub={serial || local ? address : [
                 address,
                 c.rdp?.domain && c.username ? `${c.rdp.domain}\\${c.username}` : c.username,
                 ...(c.jump_hosts?.length ? [t("importExport.import.viaJump", {

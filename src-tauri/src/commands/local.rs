@@ -249,6 +249,7 @@ pub async fn local_connect(
     args: Option<Vec<String>>,
     env: Option<HashMap<String, String>>,
     key_content: Option<String>,
+    startup_command: Option<String>,
 ) -> Result<(), String> {
     state
         .spawn(
@@ -262,6 +263,7 @@ pub async fn local_connect(
             args,
             env,
             key_content,
+            startup_command,
         )
         .await
 }

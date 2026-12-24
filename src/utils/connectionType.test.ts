@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, probesReachability, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
@@ -19,7 +19,7 @@ describe("a host type from a newer version", () => {
   });
 
   it("leaves every known type and a missing one supported", () => {
-    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", undefined] as const) {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", "local", undefined] as const) {
       expect(isSupportedConnectionType({ connection_type })).toBe(true);
     }
     expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
@@ -39,6 +39,23 @@ describe("telnet hosts", () => {
 
   it("are labelled TELNET", () => {
     expect(protocolLabel(telnet)).toBe("TELNET");
+  });
+});
+
+describe("local terminal hosts", () => {
+  const local = { connection_type: "local" } as const;
+
+  it("open a terminal, have no reachability probe and no saved file browser", () => {
+    expect(isLocalProtocol(local)).toBe(true);
+    expect(isLocalProtocol({ connection_type: "ssh" })).toBe(false);
+    expect(opensTerminal(local)).toBe(true);
+    expect(probesReachability(local)).toBe(false);
+    expect(hasFileBrowser(local)).toBe(false);
+    expect(openIcon(local)).toBe("lucide:terminal");
+  });
+
+  it("are labelled LOCAL", () => {
+    expect(protocolLabel(local)).toBe("LOCAL");
   });
 });
 

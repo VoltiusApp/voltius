@@ -127,6 +127,7 @@ export async function localConnect(
   args?: string[],
   env?: Record<string, string>,
   keyContent?: string,
+  startupCommand?: string,
 ): Promise<string | undefined> {
   // A command tab (args given) runs a fixed executable, not a user shell, so
   // the shell-allowlist policy only rejects it when the program is a shell the
@@ -146,6 +147,7 @@ export async function localConnect(
     args: args ?? null,
     env: env ?? null,
     keyContent: keyContent ?? null,
+    startupCommand: startupCommand ?? null,
   });
   return spawned;
 }

@@ -10,9 +10,14 @@ export function connectionDisplayName(c: {
   connection_type?: string;
   serial_port?: string;
   database?: { engine: string; sqlite_path?: string };
+  local?: { shell?: string; startup_command?: string };
 }): string {
   if (c.connection_type === "serial") {
     return c.name?.trim() || c.serial_port || i18n.t("common.serialDevice");
+  }
+  if (c.connection_type === "local") {
+    const shell = c.local?.shell?.trim().split(/[\\/]/).pop();
+    return c.name?.trim() || shell || i18n.t("connections.form.protocolLocal");
   }
   if (c.connection_type === "database" && c.database?.engine === "sqlite") {
     return c.name?.trim() || c.database.sqlite_path || "SQLite";

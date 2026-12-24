@@ -34,7 +34,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { writeClipboard } from "@/utils/clipboard";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isWebProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
 import { openWebHost } from "@/services/webHost";
 import { notifyError } from "@/utils/notifyError";
@@ -88,12 +88,15 @@ function HostCardBody({
   const { t } = useTranslation();
   const isList = layout === "list";
   const isSerial = connection.connection_type === "serial";
+  const isLocal = isLocalProtocol(connection);
   const fileOnly = isFileOnlyProtocol(connection);
   const isWeb = isWebProtocol(connection);
   const isDb = isDatabaseProtocol(connection);
   const isDesktop = isDesktopProtocol(connection);
   const hasShell = !isRawTerminalProtocol(connection) && opensTerminal(connection);
+  const canOpenSftp = !isSerial && hasFileBrowser(connection);
   const protocol = protocolLabel(connection);
+  const localSubtitle = connection.local?.startup_command?.trim() || connection.local?.shell?.trim() || t("connections.form.protocolLocal");
   const contributions = useUIContributions("connection.contextMenu", pluginConnectionView(connection));
   const newerVersionReason = newerVersionReasonOf(connection, t);
   const canConnect = useCanConnect(connection) && !newerVersionReason;
@@ -212,7 +215,7 @@ function HostCardBody({
       },
     }] : []),
     ...(hasShell && onExecuteSnippet ? [{ label: t("hosts.card.executeSnippet"), icon: "lucide:braces", onClick: () => onExecuteSnippet(connection), divider: true }] : []),
-    ...(hasShell ? [{ label: t("database.discover.menu"), icon: "lucide:database-search", onClick: () => openDatabaseDiscovery(connection.id), disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed") }] : []),
+    ...(hasShell && !isLocal ? [{ label: t("database.discover.menu"), icon: "lucide:database-search", onClick: () => openDatabaseDiscovery(connection.id), disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed") }] : []),
     ...buildConnectionMenuItems({
       t,
       canEdit,
@@ -325,6 +328,7 @@ function HostCardBody({
             {isSerial
               ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
               : isDb ? databaseSubtitle(connection)
+              : isLocal ? localSubtitle
               : `${shownUsername ? `${shownUsername}@` : ""}${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
             }
           </p>
@@ -338,7 +342,7 @@ function HostCardBody({
             <PreviewHint type="connection" id={connection.id} layout="list" />
             {editButton(true)}
             {canEdit && <CardActionButton icon="lucide:trash-2" title={t("common.action.delete")} onClick={() => onDelete(connection.id)} danger />}
-            {canConnect && hasShell && <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />}
+            {canConnect && canOpenSftp && <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />}
             <button
               disabled={connectDisabled}
               onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
@@ -398,7 +402,7 @@ function HostCardBody({
             <div className="flex items-end">
               <div className="flex items-center gap-1 flex-1 -mb-1.5">
                 {editButton(false)}
-                {canConnect && hasShell && (
+                {canConnect && canOpenSftp && (
                   <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} reveal={false} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />
                 )}
                 <CardMenuButton />
@@ -433,6 +437,11 @@ function HostCardBody({
                   ) : isSerial ? (
                     <>
                       <span className="truncate" style={{ color: "var(--t-terminal-yellow)" }}>{connection.serial_port ?? "serial"}</span>
+                      <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
+                    </>
+                  ) : isLocal ? (
+                    <>
+                      <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{localSubtitle}</span>
                       <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
                     </>
                   ) : (

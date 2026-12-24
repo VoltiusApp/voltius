@@ -22,7 +22,7 @@ import { compareStrings } from "@/utils/localeFormat";
 import MoveToFolderSheet from "./MoveToFolderSheet";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isRawTerminalProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal } from "@/utils/connectionType";
+import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal } from "@/utils/connectionType";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { connectionTarget } from "@/services/previewGuard";
@@ -105,7 +105,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
     ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
     ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", disabledReason: newerVersionReason, onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
     ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),
-    ...(!isSerial && !isRawTerminalProtocol(conn) && opensTerminal(conn) ? [{ icon: "lucide:database-search", label: t("database.discover.menu"), slug: "find-databases", disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed"), onTap: () => { closeSheet(); openDatabaseDiscovery(hostId); } }] : []),
+    ...(!isSerial && !isRawTerminalProtocol(conn) && !isLocalProtocol(conn) && opensTerminal(conn) ? [{ icon: "lucide:database-search", label: t("database.discover.menu"), slug: "find-databases", disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed"), onTap: () => { closeSheet(); openDatabaseDiscovery(hostId); } }] : []),
     ...(conn.host ? [{ icon: "lucide:clipboard-copy", label: t("mobile.sheets.hostActions.copyAddress"), slug: "copy-address", reads: true, onTap: () => {
       void writeClipboard(conn.host);
       useNotificationStore.getState().addToast({ source: APP_SOURCE, type: "toast", message: t("mobile.sheets.hostActions.copiedAddress", { host: conn.host }), severity: "success", duration: 2000 });

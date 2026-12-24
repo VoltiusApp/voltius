@@ -317,9 +317,11 @@ export function liveInVault<T extends { deleted_at?: string | null; vault_id?: s
 
 type ExistingItems = Pick<ImportCtx, "existingConnections" | "existingKeys" | "existingPublicKeys" | "existingIdentities" | "existingSnippets" | "existingPfRules">;
 
-const connectionKey = (c: { host?: string; port?: number | string; username?: string; connection_type?: string; serial_port?: string }) =>
+const connectionKey = (c: { name?: string; host?: string; port?: number | string; username?: string; connection_type?: string; serial_port?: string; local?: { shell?: string; cwd?: string; startup_command?: string } }) =>
   c.connection_type === "serial" ? `serial:${c.serial_port ?? ""}`
-    : `${c.connection_type === "telnet" ? "telnet:" : ""}${c.host}:${Number(c.port)}:${c.username ?? ""}`;
+    : c.connection_type === "local"
+      ? `local:${c.name ?? ""}:${c.local?.shell ?? ""}:${c.local?.cwd ?? ""}:${c.local?.startup_command ?? ""}`
+      : `${c.connection_type === "telnet" ? "telnet:" : ""}${c.host}:${Number(c.port)}:${c.username ?? ""}`;
 const identityKey = (i: { name?: string; username: string }) => i.name ? `${i.name}\0${i.username}` : undefined;
 
 function idsByKey<T extends { id: string }>(items: T[], key: (item: T) => string | undefined): Map<string, string> {

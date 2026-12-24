@@ -249,6 +249,7 @@ export function getConnectionIcon(icon: string): string {
     vnc: DESKTOP_ICON,
     rdp: DESKTOP_ICON,
     telnet: "lucide:cable",
+    local: "lucide:terminal",
   };
   return map[normalized] ?? getDistroIcon(normalized);
 }
@@ -297,6 +298,7 @@ export function getConnectionIconColor(icon: string): string {
     vnc: "var(--t-bg-card-avatar)",
     rdp: "var(--t-bg-card-avatar)",
     telnet: "var(--t-bg-card-avatar)",
+    local: "var(--t-bg-card-avatar)",
   };
   return map[normalized] ?? getDistroColor(normalized);
 }

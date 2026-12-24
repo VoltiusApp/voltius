@@ -5,7 +5,7 @@ use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tokio::sync;
@@ -21,6 +21,75 @@ type SharedChild = Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
 
 const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
+/// A silent shell gets its startup command after this long even with no output.
+const STARTUP_COMMAND_FALLBACK: Duration = Duration::from_millis(1500);
+
+/// `~`, `$HOME` and `${HOME}` in a configured working directory.
+fn expand_home(path: &str, home: Option<&str>) -> String {
+    let Some(home) = home.filter(|h| !h.is_empty()) else {
+        return path.to_string();
+    };
+    let trimmed = path.trim();
+    if trimmed == "~" {
+        return home.to_string();
+    }
+    if let Some(rest) = trimmed
+        .strip_prefix("~/")
+        .or_else(|| trimmed.strip_prefix("~\\"))
+    {
+        return format!("{}/{}", home.trim_end_matches(['/', '\\']), rest);
+    }
+    trimmed.replace("${HOME}", home).replace("$HOME", home)
+}
+
+fn home_dir() -> Option<String> {
+    #[cfg(windows)]
+    {
+        std::env::var("USERPROFILE")
+            .ok()
+            .or_else(|| std::env::var("HOME").ok())
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var("HOME").ok()
+    }
+}
+
+/// The bytes typed into the shell for a startup command. Enter in a terminal is `\r`.
+fn startup_command_input(command: &str) -> Vec<u8> {
+    let mut bytes = command.as_bytes().to_vec();
+    bytes.push(b'\r');
+    bytes
+}
+
+/// Type the startup command once the shell has produced its first output, so it
+/// is not dropped while the shell is still setting up its terminal. A shell that
+/// stays silent still gets it after `wait`.
+fn send_startup_command(
+    input_tx: std::sync::mpsc::SyncSender<Vec<u8>>,
+    first_output: Arc<(Mutex<bool>, Condvar)>,
+    command: String,
+    wait: Duration,
+) {
+    std::thread::spawn(move || {
+        let (lock, wake) = &*first_output;
+        let mut seen = lock.lock().unwrap();
+        let deadline = Instant::now() + wait;
+        while !*seen {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            let (guard, outcome) = wake.wait_timeout(seen, remaining).unwrap();
+            seen = guard;
+            if outcome.timed_out() {
+                break;
+            }
+        }
+        drop(seen);
+        let _ = input_tx.try_send(startup_command_input(&command));
+    });
+}
 
 /// Replaced with the path of the temporary key file when a local command tab
 /// (e.g. a local sftp client) needs a vault-held key passed to an external executable.
@@ -174,7 +243,11 @@ impl LocalSessionManager {
         args: Option<Vec<String>>,
         env_extra: Option<HashMap<String, String>>,
         key_content: Option<String>,
+        startup_command: Option<String>,
     ) -> Result<(), String> {
+        let cwd = cwd
+            .map(|dir| expand_home(&dir, home_dir().as_deref()))
+            .filter(|dir| !dir.is_empty());
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(PtySize {
@@ -322,6 +395,8 @@ impl LocalSessionManager {
 
         // The banner and first prompt arrive before the terminal has subscribed.
         app.state::<TerminalOutputs>().gate(&session_id);
+        let first_output = Arc::new((Mutex::new(false), Condvar::new()));
+        let first_output_r = Arc::clone(&first_output);
         let app_r = app.clone();
         let id_r = session_id.clone();
         let child_r = Arc::clone(&child);
@@ -336,7 +411,15 @@ impl LocalSessionManager {
                         shell_integration::cleanup(&cleanup_files);
                         break;
                     }
-                    Ok(n) => emit_output(&app_r, &id_r, &buf[..n]),
+                    Ok(n) => {
+                        emit_output(&app_r, &id_r, &buf[..n]);
+                        let (lock, wake) = &*first_output_r;
+                        let mut seen = lock.lock().unwrap();
+                        if !*seen {
+                            *seen = true;
+                            wake.notify_all();
+                        }
+                    }
                 }
             }
         });
@@ -349,6 +432,20 @@ impl LocalSessionManager {
                 }
             }
         });
+
+        // Type the startup command once the shell has produced its first output, so
+        // it is not dropped while the shell is still setting up its terminal.
+        if let Some(command) = startup_command
+            .map(|c| c.trim().to_string())
+            .filter(|c| !c.is_empty())
+        {
+            send_startup_command(
+                input_tx.clone(),
+                Arc::clone(&first_output),
+                command,
+                STARTUP_COMMAND_FALLBACK,
+            );
+        }
 
         let session = LocalSession {
             input_tx,
@@ -432,6 +529,50 @@ mod tests {
                 .iter()
                 .map(|s| s.to_string())
                 .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn expands_home_in_working_directory() {
+        assert_eq!(expand_home("~", Some("/Users/me")), "/Users/me");
+        assert_eq!(expand_home("~/work", Some("/Users/me")), "/Users/me/work");
+        assert_eq!(
+            expand_home("$HOME/work", Some("/Users/me")),
+            "/Users/me/work"
+        );
+        assert_eq!(
+            expand_home("${HOME}/work", Some("/Users/me")),
+            "/Users/me/work"
+        );
+        assert_eq!(expand_home("/tmp", Some("/Users/me")), "/tmp");
+        assert_eq!(expand_home("~/work", None), "~/work");
+    }
+
+    #[test]
+    fn startup_command_ends_with_enter() {
+        assert_eq!(startup_command_input("tmux attach"), b"tmux attach\r");
+    }
+
+    #[test]
+    fn startup_command_waits_for_first_output() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let signal = Arc::new((Mutex::new(false), Condvar::new()));
+        send_startup_command(
+            tx,
+            Arc::clone(&signal),
+            "tmux attach -t first".into(),
+            Duration::from_secs(5),
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(rx.try_recv().is_err());
+
+        let (lock, wake) = &*signal;
+        *lock.lock().unwrap() = true;
+        wake.notify_all();
+
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            b"tmux attach -t first\r"
         );
     }
 

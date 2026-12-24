@@ -1164,3 +1164,46 @@ test("a .pgpass entry libpq uses for the socket keeps the socket path, another h
   expect(socketInput()).toBeNull();
   expect(tcpHostInput().value).toBe("db.internal");
 });
+
+test("local terminal form saves its settings without a host or credentials", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "local",
+      host: "",
+      port: 0,
+      username: "",
+      local: { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" },
+    }),
+  });
+  expect(screen.queryByText("connections.form.sectionCredentials")).toBeNull();
+  fireEvent.change(screen.getByPlaceholderText("connections.form.namePlaceholder"), { target: { value: "zsh first" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    name: "zsh first",
+    connection_type: "local",
+    host: "",
+    port: 0,
+    username: "",
+    local: { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" },
+  });
+});
+
+test("a new local terminal saves after picking the local protocol", async () => {
+  const { onSubmit, ref } = renderSsh();
+  pickProtocol("protocolSsh", "protocolLocal");
+  fireEvent.change(screen.getByPlaceholderText("~"), { target: { value: "~/code" } });
+  fireEvent.change(screen.getByPlaceholderText("tmux attach -t first || tmux new -s first"), {
+    target: { value: "tmux new -A -s second" },
+  });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    connection_type: "local",
+    local: { cwd: "~/code", startup_command: "tmux new -A -s second" },
+  });
+});

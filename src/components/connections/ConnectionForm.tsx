@@ -73,6 +73,7 @@ import { TotpFields } from "./TotpFields";
 import { SudoPasswordFields } from "./SudoPasswordFields";
 import ProxyFields from "./ProxyFields";
 import { useIsMobile } from "@/utils/platform";
+import { useLocalShellsState } from "@/hooks/useLocalShells";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
@@ -130,7 +131,7 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "", telnet: "" };
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "", telnet: "", local: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
 
@@ -176,6 +177,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isDb = protocol === "database";
   const isVnc = protocol === "vnc";
   const isTelnet = protocol === "telnet";
+  const isLocal = protocol === "local";
   const desktop = desktopProtocol({ connection_type: protocol });
   const viaGateway = desktop === "rdp" && !!gateway.trim();
   const isSqlite = isDb && db.engine === "sqlite";
@@ -243,6 +245,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   );
   const [distro, setDistro] = useState(initial?.distro ?? "");
   const [icon, setIcon] = useState(initial?.icon ?? "");
+  const [localShell, setLocalShell] = useState(initial?.local?.shell ?? "");
+  const [localCwd, setLocalCwd] = useState(initial?.local?.cwd ?? "");
+  const [localStartupCommand, setLocalStartupCommand] = useState(initial?.local?.startup_command ?? "");
+  const { shells: localShells } = useLocalShellsState();
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [showDistroPicker, setShowDistroPicker] = useState(false);
   const [detectingDistro, setDetectingDistro] = useState(false);
@@ -398,6 +404,26 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
+    if (isLocal) {
+      const local = {
+        shell: localShell.trim() || undefined,
+        cwd: localCwd.trim() || undefined,
+        startup_command: localStartupCommand.trim() || undefined,
+      };
+      return {
+        data: {
+          ...common,
+          host: "",
+          port: 0,
+          username: "",
+          auth_type: "password",
+          connection_type: "local",
+          local: local.shell || local.cwd || local.startup_command ? local : undefined,
+          env_vars: envVars.length > 0 ? envVars : undefined,
+        } as ConnectionFormData,
+        secrets: { ...emptyHostSecrets() },
+      };
+    }
     if (fileOnly) {
       return {
         data: {
@@ -463,7 +489,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     };
   };
 
-  const readyToSave = isWebdav ? !!webdavTarget
+  const readyToSave = isLocal
+    ? !!(name.trim() || localShell.trim() || localCwd.trim() || localStartupCommand.trim())
+    : isWebdav ? !!webdavTarget
     : isSqlite ? !!db.sqlite_path?.trim()
     : dbSocket ? socketPathValid(host)
     : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
@@ -479,13 +507,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   });
   const markDirty = useCallback(() => { userEditedRef.current = true; _markDirty(); }, [_markDirty]);
   useReportBlocked(blocked, onBlockedChange);
-  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav && !isSqlite, reveal: revealErrors });
+  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav && !isSqlite && !isLocal, reveal: revealErrors });
   const sqliteField = useRequiredField(db.sqlite_path ?? "", { enabled: !!hideChrome && isSqlite, reveal: revealErrors });
   const webdavField = useRequiredField(webdavUrl, { enabled: !!hideChrome && isWebdav, reveal: revealErrors });
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, localEcho, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -774,6 +802,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 title={t("connections.form.protocol")}
                 options={[
                   { value: "ssh", label: t("connections.form.protocolSsh") },
+                  { value: "local", label: t("connections.form.protocolLocal") },
                   { value: "ftp", label: t("connections.form.protocolFtp") },
                   { value: "webdav", label: t("connections.form.protocolWebdav") },
                   { value: "web", label: t("connections.form.protocolWeb") },
@@ -855,6 +884,39 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               <DatabaseContainerField container={db.container} />
             ) : dbSocket ? (
               <DatabaseSocketField engine={db.engine} path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} autoFocus={socketTyped} />
+            ) : isLocal ? (
+              <div className="space-y-3">
+                <div>
+                  <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.localShell")}</label>
+                  <FormSelect
+                    value={localShell}
+                    title={t("connections.form.localShell")}
+                    options={[
+                      { value: "", label: t("connections.form.localDefaultShell") },
+                      ...localShells.map((s) => ({ value: s.path, label: s.name })),
+                      ...(localShell && !localShells.some((s) => s.path === localShell)
+                        ? [{ value: localShell, label: localShell }]
+                        : []),
+                    ]}
+                    onChange={(v) => { markDirty(); setLocalShell(v); }}
+                  />
+                </div>
+                <OptionalField
+                  label={t("connections.form.localCwd")}
+                  hint={t("connections.form.localCwdHint")}
+                  value={localCwd}
+                  placeholder="~"
+                  onChange={(v) => { markDirty(); setLocalCwd(v); }}
+                />
+                <OptionalField
+                  label={t("connections.form.localStartupCommand")}
+                  hint={t("connections.form.localStartupCommandHint")}
+                  value={localStartupCommand}
+                  placeholder="tmux attach -t first || tmux new -s first"
+                  onChange={(v) => { markDirty(); setLocalStartupCommand(v); }}
+                />
+                <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
+              </div>
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>
@@ -1056,7 +1118,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             />
           )}
 
-          {!isWeb && !isSqlite && (
+          {!isWeb && !isSqlite && !isLocal && (
           <FormSection label={usesIdentity ? t("connections.form.sectionIdentity") : t("connections.form.sectionCredentials")}>
             {usesIdentity && (
             <LockedField

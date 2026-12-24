@@ -7,9 +7,15 @@ const h = vi.hoisted(() => ({
   removeSession: vi.fn(),
   hydrate: vi.fn(),
   resumeIfStranded: vi.fn(),
+  spawnLocalConnection: vi.fn(async () => {}),
+  spawnLocalSession: vi.fn(async () => {}),
+  settleLocalSpawn: vi.fn(async (_id: string, spawn: Promise<unknown>) => { await spawn; }),
+  savedConnection: null as { id: string; connection_type: string; local?: unknown } | null,
   snapshot: {
     version: 1,
-    sessions: [{ id: "s1", connectionId: "c1", connectionName: "host", title: "deploy", type: "ssh", persist: true }],
+    sessions: [{ id: "s1", connectionId: "c1", connectionName: "host", title: "deploy", type: "ssh", persist: true }] as Array<{
+      id: string; connectionId: string; connectionName: string; title: string; type: string; persist: boolean; cwd?: string;
+    }>,
     layout: { splitTabs: [], activeSplitTabId: null, splitTabActive: false, titlebarOrder: [] },
     activeSessionId: "s1",
   },
@@ -36,6 +42,12 @@ vi.mock("./sessionStore", () => ({
       markError: vi.fn(),
     }),
   },
+  spawnLocalConnection: h.spawnLocalConnection,
+  spawnLocalSession: h.spawnLocalSession,
+  settleLocalSpawn: h.settleLocalSpawn,
+}));
+vi.mock("./connectionStore", () => ({
+  findAnyConnection: (id: string) => (h.savedConnection?.id === id ? h.savedConnection : undefined),
 }));
 vi.mock("./reconnectBackoff", () => ({ resumeIfStranded: h.resumeIfStranded }));
 vi.mock("./layoutStore", () => ({
@@ -128,4 +140,27 @@ test("a restored remote desktop tab dials again, outside the ssh reconnect loop"
   expect(h.restoreSessions).toHaveBeenCalledWith([expect.objectContaining({ id: "d1", type: "desktop", status: "connecting" })], "s1");
   expect(h.reconnect).toHaveBeenCalledWith("d1");
   expect(h.resumeIfStranded).not.toHaveBeenCalled();
+});
+
+test("a restored local terminal uses its saved connection settings and current directory", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  const sessions = h.snapshot.sessions;
+  h.snapshot.sessions = [{ id: "l1", connectionId: "c-local", connectionName: "tmux first", title: "", type: "local", persist: false, cwd: "~/work" }];
+  h.savedConnection = { id: "c-local", connection_type: "local", local: { shell: "/bin/zsh", startup_command: "tmux attach -t first" } };
+  try {
+    await restoreWorkspaceOnLaunch();
+  } finally {
+    h.snapshot.sessions = sessions;
+    h.savedConnection = null;
+  }
+
+  expect(h.spawnLocalConnection).toHaveBeenCalledWith(
+    "l1",
+    expect.objectContaining({ id: "c-local", connection_type: "local" }),
+    "~/work",
+  );
+  expect(h.spawnLocalSession).not.toHaveBeenCalled();
+  expect(h.settleLocalSpawn).toHaveBeenCalledWith("l1", expect.any(Promise));
 });

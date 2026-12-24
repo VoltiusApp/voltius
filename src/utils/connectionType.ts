@@ -4,13 +4,13 @@ import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
-  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true,
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true, local: true,
 } satisfies Record<ConnectionType, true>));
 
 /** VNC is never probed: TigerVNC blacklists an address after a few connections that don't authenticate.
  *  Nor is Telnet: each probe takes one of the few vty slots of a switch or OLT, and lands in its log. */
 export function probesReachability(c: Pick<Connection, "connection_type">): boolean {
-  return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet";
+  return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet" && !isLocalProtocol(c);
 }
 
 export function hostAndPort(c: { host?: string; port?: number }): string {
@@ -46,6 +46,11 @@ export function isTelnetProtocol(c: Pick<Connection, "connection_type">): boolea
   return c.connection_type === "telnet";
 }
 
+/** A terminal on this computer, opened with a local shell instead of a network dial. */
+export function isLocalProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "local";
+}
+
 /** Serial and Telnet hosts carry bytes straight into a terminal: there is no shell to
  *  run SFTP, metrics, process lists or discovery through. */
 export function isRawTerminalProtocol(c: Pick<Connection, "connection_type">): boolean {
@@ -76,9 +81,10 @@ export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
   return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !opensOwnPane(c);
 }
 
-/** Telnet hosts have none. Serial hosts are ruled out by each caller, which tells them apart differently. */
+/** Telnet hosts have none. Serial hosts are ruled out by each caller, which tells them apart differently.
+ *  Local hosts reach the local machine through the terminal panel, not a saved SFTP target. */
 export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
-  return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c);
+  return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c) && !isLocalProtocol(c);
 }
 
 export function openIcon(c: Pick<Connection, "connection_type">): string {
@@ -122,6 +128,7 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
     case "vnc": return "VNC";
     case "rdp": return "RDP";
+    case "local": return "LOCAL";
     case "ssh":
     case undefined: return "SSH";
     default: return String(c.connection_type).toUpperCase();

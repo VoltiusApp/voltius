@@ -90,6 +90,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         vnc: data.vnc,
         rdp: data.rdp,
         rdp_gateway: data.rdp_gateway,
+        local: data.local,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
@@ -153,7 +154,7 @@ connection_clocks! {
         shell_integration, keepalive_preset, auth_timeout_secs, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, telnet_local_echo, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
-        notes, sort_key,
+        local, notes, sort_key,
     ],
     by_id: [jump_hosts, env_vars],
 }
@@ -242,6 +243,7 @@ fn build_connection(
         vnc: data.vnc,
         rdp: data.rdp,
         rdp_gateway: data.rdp_gateway,
+        local: data.local,
         notes: data.notes,
         clocks,
         sort_key: None,
@@ -346,8 +348,8 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
-        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, RdpGateway,
-        RdpSettings, VncSettings, WakeOnLan,
+        JumpHost, LocalSettings, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride,
+        RdpGateway, RdpSettings, VncSettings, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -418,6 +420,7 @@ mod tests {
             vnc: None,
             rdp: None,
             rdp_gateway: None,
+            local: None,
             notes: Some("orig note".into()),
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
@@ -532,6 +535,11 @@ mod tests {
             rdp_gateway: Some(RdpGateway {
                 host: "gw.corp.example.com".into(),
                 identity_id: Some("i-gw".into()),
+            }),
+            local: Some(LocalSettings {
+                shell: Some("/bin/zsh".into()),
+                cwd: Some("/tmp".into()),
+                startup_command: Some("tmux attach -t first".into()),
             }),
             notes: Some("new note".into()),
         }
@@ -826,6 +834,7 @@ mod tests {
             "keepalive_preset",
             "key_id",
             "legacy_algorithms",
+            "local",
             "name",
             "netbird",
             "notes",
@@ -862,7 +871,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 50);
+        assert_eq!(keys.len(), 51);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -883,6 +892,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 50);
+        assert_eq!(seeded.len(), 51);
     }
 }

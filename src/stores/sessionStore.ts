@@ -41,7 +41,7 @@ import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type Reconn
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
@@ -267,8 +267,9 @@ export async function spawnLocalSession(
   args?: string[],
   env?: Record<string, string>,
   keyContent?: string,
+  startupCommand?: string,
 ): Promise<void> {
-  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent);
+  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent, startupCommand);
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
   // Closed while the backend was still starting: tear the now-running session down.
   if (!sess) {
@@ -292,6 +293,46 @@ export async function settleLocalSpawn(sessionId: string, spawn: Promise<unknown
     throw err;
   }
   useSessionStore.getState().markConnected(sessionId);
+}
+
+/** Spawn a saved local host: its shell, working directory, env and startup command. */
+export async function spawnLocalConnection(sessionId: string, connection: Connection, initialCwd?: string): Promise<void> {
+  const local = connection.local ?? {};
+  const shell = local.shell?.trim() || preferredShellSetting.get() || undefined;
+  const cwd = initialCwd?.trim() || local.cwd?.trim() || "~";
+  const env = connection.env_vars?.length
+    ? Object.fromEntries(connection.env_vars.map((e) => [e.key, e.value]))
+    : undefined;
+  await spawnLocalSession(
+    sessionId,
+    shell,
+    cwd,
+    hostToggle("shell-integration", connection.shell_integration),
+    undefined,
+    env,
+    undefined,
+    local.startup_command?.trim() || undefined,
+  );
+}
+
+function createLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string, options: OpenOptions = {}) {
+  addSession(set, {
+    id: sessionId,
+    connectionId: connection.id,
+    connectionName: connectionDisplayName(connection),
+    status: "connecting",
+    type: "local",
+  }, options);
+}
+
+async function connectLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string): Promise<void> {
+  try {
+    await spawnLocalConnection(sessionId, connection);
+    useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
+    useSessionStore.getState().markConnected(sessionId);
+  } catch (err) {
+    markSessionError(set, sessionId, err);
+  }
 }
 
 async function startLocalSession(set: SessionSetter, cwd?: string): Promise<void> {
@@ -561,13 +602,17 @@ async function connectTelnetSession(set: SessionSetter, connection: Connection, 
   }
 }
 
-/** Serial and Telnet hosts, which skip SSH entirely; null for every other host. Never rejects. */
+/** Serial, Telnet and local hosts, which skip SSH entirely; null for every other host. Never rejects. */
 function startRawSession(
   set: SessionSetter,
   connection: Connection,
   sessionId: string,
   options: OpenOptions = {},
 ): Promise<void> | null {
+  if (isLocalProtocol(connection)) {
+    createLocalConnectionSession(set, connection, sessionId, options);
+    return connectLocalConnectionSession(set, connection, sessionId);
+  }
   if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
   if (!isTelnetProtocol(connection)) return null;
   createTelnetSession(set, connection, sessionId, options);

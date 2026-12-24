@@ -6,7 +6,8 @@ import {
 import { getToggle } from "./toggleSettingsStore";
 import { resolveRemoteSessions } from "./liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
-import { useSessionStore, settleLocalSpawn, spawnLocalSession } from "./sessionStore";
+import { useSessionStore, settleLocalSpawn, spawnLocalConnection, spawnLocalSession } from "./sessionStore";
+import { findAnyConnection } from "./connectionStore";
 import { resumeIfStranded } from "./reconnectBackoff";
 import { useLayoutStore, getPaneSessionIds, type SplitTab } from "./layoutStore";
 import { useUIStore } from "./uiStore";
@@ -145,7 +146,13 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist });
       } else {
-        await settleLocalSpawn(s.id, spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")));
+        const connection = s.connectionId && s.connectionId !== "local" ? findAnyConnection(s.connectionId) : undefined;
+        await settleLocalSpawn(
+          s.id,
+          connection?.connection_type === "local"
+            ? spawnLocalConnection(s.id, connection, s.cwd)
+            : spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")),
+        );
       }
     }),
   );
