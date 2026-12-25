@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync;
 
 pub struct LocalSession {
@@ -17,7 +17,18 @@ pub struct LocalSession {
     pub master: SharedMaster,
     pub child: SharedChild,
     pub tempfiles: Vec<PathBuf>,
+    pub(crate) startup_gate: SharedStartupGate,
 }
+
+/// Prompt readiness shared by the reader thread and the startup-command thread.
+/// Any user input also wakes the waiter so a pending startup command is skipped.
+#[derive(Default)]
+pub(crate) struct StartupGate {
+    ready: bool,
+    user_typed: bool,
+}
+
+type SharedStartupGate = Arc<(Mutex<StartupGate>, Condvar)>;
 
 type SharedChild = Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
@@ -146,30 +157,43 @@ fn startup_command_input(command: &str) -> Vec<u8> {
 
 /// Type the startup command once the shell is ready for input: its real prompt
 /// marker when shell integration provides one, else its first output. A shell
-/// that stays silent still gets it after `wait`.
+/// without a marker hook still gets it after `wait`. With a marker expected,
+/// a timeout drops the command (it could land in an editor or password prompt)
+/// and calls `on_skipped`; any user input before then also skips the command.
 fn send_startup_command(
     input_tx: std::sync::mpsc::SyncSender<Vec<u8>>,
-    prompt_ready: Arc<(Mutex<bool>, Condvar)>,
+    gate: SharedStartupGate,
     command: String,
+    expect_marker: bool,
     wait: Duration,
+    on_skipped: impl FnOnce() + Send + 'static,
 ) {
     std::thread::spawn(move || {
-        let (lock, wake) = &*prompt_ready;
-        let mut seen = lock.lock().unwrap();
+        let (lock, wake) = &*gate;
+        let mut state = lock.lock().unwrap();
         let deadline = Instant::now() + wait;
-        while !*seen {
+        while !state.ready && !state.user_typed {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 break;
             }
-            let (guard, outcome) = wake.wait_timeout(seen, remaining).unwrap();
-            seen = guard;
+            let (guard, outcome) = wake.wait_timeout(state, remaining).unwrap();
+            state = guard;
             if outcome.timed_out() {
                 break;
             }
         }
-        drop(seen);
-        let _ = input_tx.try_send(startup_command_input(&command));
+        let ready = state.ready;
+        let typed = state.user_typed;
+        drop(state);
+        if typed {
+            return;
+        }
+        if ready || !expect_marker {
+            let _ = input_tx.try_send(startup_command_input(&command));
+        } else {
+            on_skipped();
+        }
     });
 }
 
@@ -510,8 +534,9 @@ impl LocalSessionManager {
 
         // The banner and first prompt arrive before the terminal has subscribed.
         app.state::<TerminalOutputs>().gate(&session_id);
-        let prompt_ready = Arc::new((Mutex::new(false), Condvar::new()));
-        let prompt_ready_r = Arc::clone(&prompt_ready);
+        let startup_gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        let startup_gate_r = Arc::clone(&startup_gate);
         let app_r = app.clone();
         let id_r = session_id.clone();
         let child_r = Arc::clone(&child);
@@ -541,16 +566,16 @@ impl LocalSessionManager {
                             break;
                         }
                         emit_output(&app_r, &id_r, &buf[..n]);
-                        let (lock, wake) = &*prompt_ready_r;
-                        let mut seen = lock.lock().unwrap();
-                        if !*seen {
+                        let (lock, wake) = &*startup_gate_r;
+                        let mut state = lock.lock().unwrap();
+                        if !state.ready {
                             let ready = match startup_marker.as_deref() {
                                 Some(marker) => saw_marker(&mut probe, &buf[..n], marker),
                                 // Shells without a prompt hook use their first output.
                                 None => true,
                             };
                             if ready {
-                                *seen = true;
+                                state.ready = true;
                                 wake.notify_all();
                             }
                         }
@@ -574,14 +599,20 @@ impl LocalSessionManager {
             .map(|c| c.trim().to_string())
             .filter(|c| !c.is_empty())
         {
+            let app_skipped = app.clone();
+            let id_skipped = session_id.clone();
             send_startup_command(
                 input_tx.clone(),
-                Arc::clone(&prompt_ready),
+                Arc::clone(&startup_gate),
                 command,
+                marker_expected,
                 if marker_expected {
                     STARTUP_COMMAND_MARKER_WAIT
                 } else {
                     STARTUP_COMMAND_FALLBACK
+                },
+                move || {
+                    let _ = app_skipped.emit(&format!("local-startup-skipped-{id_skipped}"), ());
                 },
             );
         }
@@ -591,6 +622,7 @@ impl LocalSessionManager {
             master,
             child,
             tempfiles,
+            startup_gate,
         };
         self.sessions.lock().await.insert(session_id, session);
         Ok(())
@@ -599,6 +631,12 @@ impl LocalSessionManager {
     pub async fn send_data(&self, id: &str, data: Vec<u8>) -> Result<(), String> {
         let sessions = self.sessions.lock().await;
         let session = sessions.get(id).ok_or("Session not found")?;
+        {
+            let (lock, wake) = &*session.startup_gate;
+            let mut state = lock.lock().unwrap();
+            state.user_typed = true;
+            wake.notify_all();
+        }
         session
             .input_tx
             .try_send(data)
@@ -683,20 +721,86 @@ mod rule_tests {
     #[test]
     fn startup_command_waits_for_prompt_ready() {
         let (tx, rx) = std::sync::mpsc::sync_channel(4);
-        let signal = Arc::new((Mutex::new(false), Condvar::new()));
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
         send_startup_command(
             tx,
-            Arc::clone(&signal),
+            Arc::clone(&gate),
             "tmux attach -t first".into(),
+            true,
             Duration::from_secs(5),
+            || {},
         );
         std::thread::sleep(Duration::from_millis(50));
         assert!(rx.try_recv().is_err());
 
-        let (lock, wake) = &*signal;
-        *lock.lock().unwrap() = true;
+        let (lock, wake) = &*gate;
+        lock.lock().unwrap().ready = true;
         wake.notify_all();
 
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            b"tmux attach -t first\r"
+        );
+    }
+
+    #[test]
+    fn startup_command_is_dropped_when_the_marker_times_out() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        let skipped = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let skipped_c = Arc::clone(&skipped);
+        send_startup_command(
+            tx,
+            gate,
+            "tmux attach -t first".into(),
+            true,
+            Duration::from_millis(30),
+            move || skipped_c.store(true, std::sync::atomic::Ordering::SeqCst),
+        );
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(rx.try_recv().is_err());
+        assert!(skipped.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn startup_command_is_skipped_once_the_user_types() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        let skipped = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let skipped_c = Arc::clone(&skipped);
+        send_startup_command(
+            tx,
+            Arc::clone(&gate),
+            "tmux attach -t first".into(),
+            true,
+            Duration::from_secs(5),
+            move || skipped_c.store(true, std::sync::atomic::Ordering::SeqCst),
+        );
+        std::thread::sleep(Duration::from_millis(30));
+        let (lock, wake) = &*gate;
+        lock.lock().unwrap().user_typed = true;
+        wake.notify_all();
+        std::thread::sleep(Duration::from_millis(80));
+        assert!(rx.try_recv().is_err());
+        assert!(!skipped.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn startup_command_without_a_marker_still_gets_its_fallback() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        send_startup_command(
+            tx,
+            gate,
+            "tmux attach -t first".into(),
+            false,
+            Duration::from_millis(30),
+            || panic!("a shell without a marker should still get the command"),
+        );
         assert_eq!(
             rx.recv_timeout(Duration::from_secs(2)).unwrap(),
             b"tmux attach -t first\r"

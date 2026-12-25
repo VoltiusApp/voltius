@@ -80,7 +80,8 @@
       "signInAgain": "Sign in",
       "undone": "Undone: {{action}}",
       "redone": "Redone: {{action}}",
-      "localHostDesktopOnly": "Local terminals open in the desktop app."
+      "localHostDesktopOnly": "Local terminals open in the desktop app.",
+      "localStartupSkipped": "The startup command was not run because the shell never showed a prompt."
     },
     "objectSync": {
       "notSynced": "Not synced · stays on this device",

@@ -80,7 +80,8 @@
       "signInAgain": "登入",
       "undone": "已復原：{{action}}",
       "redone": "已重做：{{action}}",
-      "localHostDesktopOnly": "本機終端請在桌面應用程式中開啟。"
+      "localHostDesktopOnly": "本機終端請在桌面應用程式中開啟。",
+      "localStartupSkipped": "shell 始終未顯示提示字元，啟動命令未執行。"
     },
     "objectSync": {
       "notSynced": "未同步 · 僅保留於此裝置",

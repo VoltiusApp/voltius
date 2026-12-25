@@ -80,7 +80,8 @@
       "signInAgain": "Přihlásit se",
       "undone": "Vráceno zpět: {{action}}",
       "redone": "Provedeno znovu: {{action}}",
-      "localHostDesktopOnly": "Místní terminály se otevírají v desktopové aplikaci."
+      "localHostDesktopOnly": "Místní terminály se otevírají v desktopové aplikaci.",
+      "localStartupSkipped": "Spouštěcí příkaz nebyl spuštěn, protože shell nikdy nezobrazil výzvu."
     },
     "objectSync": {
       "notSynced": "Nesynchronizováno · zůstává na tomto zařízení",

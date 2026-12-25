@@ -26,8 +26,9 @@ pub struct LocalIntegration {
 /// Appended to the local rc file only when a startup command is waiting.
 const BASH_READY_RC: &str = r##"__voltius_ready() { printf '\e]7770;voltius-ready\a'; }
 case ";${PROMPT_COMMAND-};" in
-  *";__voltius_ready;"*) ;;
-  *) PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND};}__voltius_ready" ;;
+  *"__voltius_ready"*) ;;
+  *) PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND}
+}__voltius_ready" ;;
 esac
 "##;
 
@@ -38,8 +39,9 @@ typeset -ag precmd_functions
 
 const PWSH_READY_HOOK: &str = r##"$global:__voltiusReadyPrompt = $function:prompt
 function global:prompt {
+  $text = & $global:__voltiusReadyPrompt
   [Console]::Write([char]27 + ']7770;voltius-ready' + [char]7)
-  & $global:__voltiusReadyPrompt
+  $text
 }
 "##;
 
@@ -1973,6 +1975,98 @@ esac
                 .contains("7770;voltius-ready"));
             cleanup(&integration.tempfiles);
         }
+    }
+
+    #[test]
+    fn bash_ready_hook_survives_a_trailing_semicolon_in_prompt_command() {
+        if std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            return;
+        }
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        let rc_path =
+            std::env::temp_dir().join(format!("voltius-ready-bash-{}", uuid::Uuid::new_v4()));
+        let script = format!(
+            "{}\n{}",
+            bash_hooks!("file://%s%s", "$HOSTNAME"),
+            BASH_READY_RC
+        );
+        std::fs::write(&rc_path, script).unwrap();
+        let rc_arg = rc_path.to_string_lossy().replace('\\', "/");
+        let mut child = Command::new("bash")
+            .args(["--rcfile", &rc_arg, "-i"])
+            .env("PROMPT_COMMAND", "true; ")
+            .env("PS1", "$ ")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("bash starts");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"true\nexit\n")
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let _ = std::fs::remove_file(&rc_path);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(text.contains("7770;voltius-ready"), "{text:?}");
+        assert!(text.contains("133;D;"), "{text:?}");
+        assert!(!text.contains("syntax error"), "{text:?}");
+    }
+
+    #[test]
+    fn pwsh_ready_hook_preserves_the_failed_command_status() {
+        if std::process::Command::new("pwsh")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "exit 0",
+            ])
+            .status()
+            .is_err()
+        {
+            return;
+        }
+        let id = uuid::Uuid::new_v4();
+        let script = format!(
+            r#"$PROFILE = Join-Path ([IO.Path]::GetTempPath()) 'voltius-no-profile-{id}.ps1'
+{PWSH_SCRIPT}
+{PWSH_READY_HOOK}
+$global:LASTEXITCODE = 0
+Get-Item -ErrorAction SilentlyContinue -Path (Join-Path ([IO.Path]::GetTempPath()) 'voltius-missing-{id}') | Out-Null
+prompt | Out-Null
+"#
+        );
+        let out = std::process::Command::new("pwsh")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                &script,
+            ])
+            .output()
+            .expect("pwsh runs");
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(text.contains("7770;voltius-ready"), "{text:?}");
+        assert!(text.contains("133;D;1"), "{text:?}");
+        assert!(!text.contains("133;D;0"), "{text:?}");
     }
 
     #[test]

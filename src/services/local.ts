@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/invoke";
-import type { UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { onTerminalClosed, onTerminalOutput } from "@/services/terminalOutput";
 import { isEnforcedLock, lockedValue, policyRange } from "@/stores/policyStore";
 import { preferredShellSetting } from "@/stores/terminalSettingsStore";
@@ -206,4 +206,9 @@ export async function onLocalClosed(
   callback: (cleanExit: boolean) => void,
 ): Promise<UnlistenFn> {
   return onTerminalClosed(sessionId, true, callback);
+}
+
+/** Fires when a saved host's startup command was dropped because its prompt marker never arrived. */
+export function onLocalStartupSkipped(sessionId: string, callback: () => void): Promise<UnlistenFn> {
+  return listen(`local-startup-skipped-${sessionId}`, () => callback());
 }

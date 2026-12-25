@@ -80,7 +80,8 @@
       "signInAgain": "Oturum aç",
       "undone": "Geri alındı: {{action}}",
       "redone": "Yinelendi: {{action}}",
-      "localHostDesktopOnly": "Yerel terminaller masaüstü uygulamasında açılır."
+      "localHostDesktopOnly": "Yerel terminaller masaüstü uygulamasında açılır.",
+      "localStartupSkipped": "Kabuk bir istem hiç göstermediği için başlatma komutu çalıştırılmadı."
     },
     "objectSync": {
       "notSynced": "Eşitlenmiyor · bu cihazda kalır",

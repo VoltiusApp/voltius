@@ -80,7 +80,8 @@
       "signInAgain": "Entrar",
       "undone": "Desfeito: {{action}}",
       "redone": "Refeito: {{action}}",
-      "localHostDesktopOnly": "Os terminais locais abrem no aplicativo para desktop."
+      "localHostDesktopOnly": "Os terminais locais abrem no aplicativo para desktop.",
+      "localStartupSkipped": "O comando de inicialização não foi executado porque o shell nunca exibiu um prompt."
     },
     "objectSync": {
       "notSynced": "Não sincronizado · fica neste dispositivo",

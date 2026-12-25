@@ -80,7 +80,8 @@
       "signInAgain": "Se connecter",
       "undone": "Annulé : {{action}}",
       "redone": "Rétabli : {{action}}",
-      "localHostDesktopOnly": "Les terminaux locaux s'ouvrent dans l'application de bureau."
+      "localHostDesktopOnly": "Les terminaux locaux s'ouvrent dans l'application de bureau.",
+      "localStartupSkipped": "La commande de démarrage n'a pas été exécutée car le shell n'a jamais affiché d'invite."
     },
     "objectSync": {
       "notSynced": "Non synchronisé · reste sur cet appareil",
