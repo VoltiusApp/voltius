@@ -1944,85 +1944,9 @@
           "label": "Painel de notas",
           "desc": "Abrir notas do host no painel direito"
         },
-        "tab1": {
-          "label": "Separador 1",
-          "desc": "Mudar para o separador 1"
-        },
-        "tab2": {
-          "label": "Separador 2",
-          "desc": "Mudar para o separador 2"
-        },
-        "tab3": {
-          "label": "Separador 3",
-          "desc": "Mudar para o separador 3"
-        },
-        "tab4": {
-          "label": "Separador 4",
-          "desc": "Mudar para o separador 4"
-        },
-        "tab5": {
-          "label": "Separador 5",
-          "desc": "Mudar para o separador 5"
-        },
-        "tab6": {
-          "label": "Separador 6",
-          "desc": "Mudar para o separador 6"
-        },
-        "tab7": {
-          "label": "Separador 7",
-          "desc": "Mudar para o separador 7"
-        },
-        "tab8": {
-          "label": "Separador 8",
-          "desc": "Mudar para o separador 8"
-        },
-        "tab9": {
-          "label": "Separador 9",
-          "desc": "Mudar para o separador 9"
-        },
-        "tab10": {
-          "label": "Separador 10",
-          "desc": "Mudar para o separador 10"
-        },
-        "tab11": {
-          "label": "Separador 11",
-          "desc": "Mudar para o separador 11"
-        },
-        "tab12": {
-          "label": "Separador 12",
-          "desc": "Mudar para o separador 12"
-        },
-        "tab13": {
-          "label": "Separador 13",
-          "desc": "Mudar para o separador 13"
-        },
-        "tab14": {
-          "label": "Separador 14",
-          "desc": "Mudar para o separador 14"
-        },
-        "tab15": {
-          "label": "Separador 15",
-          "desc": "Mudar para o separador 15"
-        },
-        "tab16": {
-          "label": "Separador 16",
-          "desc": "Mudar para o separador 16"
-        },
-        "tab17": {
-          "label": "Separador 17",
-          "desc": "Mudar para o separador 17"
-        },
-        "tab18": {
-          "label": "Separador 18",
-          "desc": "Mudar para o separador 18"
-        },
-        "tab19": {
-          "label": "Separador 19",
-          "desc": "Mudar para o separador 19"
-        },
-        "tab20": {
-          "label": "Separador 20",
-          "desc": "Mudar para o separador 20"
+        "tab": {
+          "label": "Separador {{n}}",
+          "desc": "Mudar para o separador {{n}}"
         }
       }
     },

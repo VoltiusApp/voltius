@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { create } from "zustand";
+import { useShallow } from "zustand/shallow";
 import { useWorkspaceWindow, windowScope } from "./workspaceWindowScope";
 import type { TerminalSession } from "@/types";
 import type { SavedTerminalWindow, WindowPlacement, WindowView } from "./terminalWindowState";
@@ -49,6 +50,11 @@ export function sessionWindowScope(id: string) {
   return owner && windowScope(owner.id);
 }
 
+function sessionsInWindowIds(sessions: TerminalSession[], ids: string[], detached: boolean): TerminalSession[] {
+  const listed = new Set(ids);
+  return sessions.filter((s) => listed.has(s.id) === detached);
+}
+
 /**
  * The sessions shown as tabs in a workspace window. `scopeId` null is the main
  * window; every other id is a detached window in `windows`.
@@ -58,20 +64,20 @@ export function sessionsOfWindow(
   windows: { id: string; sessionIds: string[] }[],
   scopeId: string | null,
 ): TerminalSession[] {
-  if (!scopeId && !windows.length) return sessions;
   const ids = scopeId
     ? windows.find((w) => w.id === scopeId)?.sessionIds ?? []
     : windows.flatMap((w) => w.sessionIds);
-  const listed = new Set(ids);
-  return sessions.filter((s) => listed.has(s.id) === !!scopeId);
+  return sessionsInWindowIds(sessions, ids, !!scopeId);
 }
 
 /** The sessions whose tabs this window shows. */
 export function useWindowSessions(sessions: TerminalSession[]) {
   const scope = useWorkspaceWindow();
-  const windows = useTerminalWindows((s) => s.windows);
+  const ids = useTerminalWindows(useShallow((s) => scope
+    ? s.windows.find((w) => w.id === scope.id)?.sessionIds ?? []
+    : s.windows.flatMap((w) => w.sessionIds)));
   return useMemo(
-    () => sessionsOfWindow(sessions, windows, scope?.id ?? null),
-    [sessions, windows, scope],
+    () => sessionsInWindowIds(sessions, ids, !!scope),
+    [sessions, ids, scope],
   );
 }

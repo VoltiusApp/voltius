@@ -1704,85 +1704,9 @@
           "label": "Panneau des notes",
           "desc": "Ouvrir les notes de l'hôte dans le panneau latéral"
         },
-        "tab1": {
-          "label": "Onglet 1",
-          "desc": "Passer à l’onglet 1"
-        },
-        "tab2": {
-          "label": "Onglet 2",
-          "desc": "Passer à l’onglet 2"
-        },
-        "tab3": {
-          "label": "Onglet 3",
-          "desc": "Passer à l’onglet 3"
-        },
-        "tab4": {
-          "label": "Onglet 4",
-          "desc": "Passer à l’onglet 4"
-        },
-        "tab5": {
-          "label": "Onglet 5",
-          "desc": "Passer à l’onglet 5"
-        },
-        "tab6": {
-          "label": "Onglet 6",
-          "desc": "Passer à l’onglet 6"
-        },
-        "tab7": {
-          "label": "Onglet 7",
-          "desc": "Passer à l’onglet 7"
-        },
-        "tab8": {
-          "label": "Onglet 8",
-          "desc": "Passer à l’onglet 8"
-        },
-        "tab9": {
-          "label": "Onglet 9",
-          "desc": "Passer à l’onglet 9"
-        },
-        "tab10": {
-          "label": "Onglet 10",
-          "desc": "Passer à l’onglet 10"
-        },
-        "tab11": {
-          "label": "Onglet 11",
-          "desc": "Passer à l’onglet 11"
-        },
-        "tab12": {
-          "label": "Onglet 12",
-          "desc": "Passer à l’onglet 12"
-        },
-        "tab13": {
-          "label": "Onglet 13",
-          "desc": "Passer à l’onglet 13"
-        },
-        "tab14": {
-          "label": "Onglet 14",
-          "desc": "Passer à l’onglet 14"
-        },
-        "tab15": {
-          "label": "Onglet 15",
-          "desc": "Passer à l’onglet 15"
-        },
-        "tab16": {
-          "label": "Onglet 16",
-          "desc": "Passer à l’onglet 16"
-        },
-        "tab17": {
-          "label": "Onglet 17",
-          "desc": "Passer à l’onglet 17"
-        },
-        "tab18": {
-          "label": "Onglet 18",
-          "desc": "Passer à l’onglet 18"
-        },
-        "tab19": {
-          "label": "Onglet 19",
-          "desc": "Passer à l’onglet 19"
-        },
-        "tab20": {
-          "label": "Onglet 20",
-          "desc": "Passer à l’onglet 20"
+        "tab": {
+          "label": "Onglet {{n}}",
+          "desc": "Passer à l’onglet {{n}}"
         }
       }
     },

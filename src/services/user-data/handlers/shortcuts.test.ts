@@ -43,6 +43,17 @@ test("a tab position's second binding round-trips", async () => {
     .toMatchObject({ key: "k", ctrl: true, shift: false, alt: true });
 });
 
+test("an old-client binding wins over a default tab chord it collides with", async () => {
+  useShortcutStore.getState().resetAll();
+  await shortcutsHandler.import([
+    { id: "sidebar", key: "1", ctrl: true, shift: false, alt: false },
+  ]);
+  const state = useShortcutStore.getState();
+  expect(state.shortcuts.find((sc) => sc.id === "sidebar")).toMatchObject({ key: "1", ctrl: true });
+  expect(state.shortcuts.find((sc) => sc.id === "tab-1")).toMatchObject({ key: "", ctrl: false });
+  expect(state.shortcuts.find((sc) => sc.id === "tab-2")).toMatchObject({ key: "2", ctrl: true });
+});
+
 test("an export without plugin shortcuts leaves local bindings alone", async () => {
   const exported = await shortcutsHandler.export();
   bind();

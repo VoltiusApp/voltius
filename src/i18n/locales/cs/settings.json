@@ -1958,85 +1958,9 @@
           "label": "Panel poznámek",
           "desc": "Otevřít poznámky k hostu v pravém panelu"
         },
-        "tab1": {
-          "label": "Karta 1",
-          "desc": "Přejít na kartu 1"
-        },
-        "tab2": {
-          "label": "Karta 2",
-          "desc": "Přejít na kartu 2"
-        },
-        "tab3": {
-          "label": "Karta 3",
-          "desc": "Přejít na kartu 3"
-        },
-        "tab4": {
-          "label": "Karta 4",
-          "desc": "Přejít na kartu 4"
-        },
-        "tab5": {
-          "label": "Karta 5",
-          "desc": "Přejít na kartu 5"
-        },
-        "tab6": {
-          "label": "Karta 6",
-          "desc": "Přejít na kartu 6"
-        },
-        "tab7": {
-          "label": "Karta 7",
-          "desc": "Přejít na kartu 7"
-        },
-        "tab8": {
-          "label": "Karta 8",
-          "desc": "Přejít na kartu 8"
-        },
-        "tab9": {
-          "label": "Karta 9",
-          "desc": "Přejít na kartu 9"
-        },
-        "tab10": {
-          "label": "Karta 10",
-          "desc": "Přejít na kartu 10"
-        },
-        "tab11": {
-          "label": "Karta 11",
-          "desc": "Přejít na kartu 11"
-        },
-        "tab12": {
-          "label": "Karta 12",
-          "desc": "Přejít na kartu 12"
-        },
-        "tab13": {
-          "label": "Karta 13",
-          "desc": "Přejít na kartu 13"
-        },
-        "tab14": {
-          "label": "Karta 14",
-          "desc": "Přejít na kartu 14"
-        },
-        "tab15": {
-          "label": "Karta 15",
-          "desc": "Přejít na kartu 15"
-        },
-        "tab16": {
-          "label": "Karta 16",
-          "desc": "Přejít na kartu 16"
-        },
-        "tab17": {
-          "label": "Karta 17",
-          "desc": "Přejít na kartu 17"
-        },
-        "tab18": {
-          "label": "Karta 18",
-          "desc": "Přejít na kartu 18"
-        },
-        "tab19": {
-          "label": "Karta 19",
-          "desc": "Přejít na kartu 19"
-        },
-        "tab20": {
-          "label": "Karta 20",
-          "desc": "Přejít na kartu 20"
+        "tab": {
+          "label": "Karta {{n}}",
+          "desc": "Přejít na kartu {{n}}"
         }
       }
     },

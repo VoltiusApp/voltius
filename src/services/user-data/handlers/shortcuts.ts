@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { getDefaultSecondary, sameChord, UNBOUND_ALIAS, useShortcutStore, type ShortcutAlias } from "@/stores/shortcutStore";
+import { isTabShortcutId, sameChord, UNBOUND_ALIAS, useShortcutStore, type ShortcutAlias } from "@/stores/shortcutStore";
 import { pushSettingsChange, settingsStamp } from "@/stores/remoteApplyGuard";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 
@@ -33,12 +33,25 @@ export const shortcutsHandler: UserDataHandler = {
   async import(data: unknown): Promise<void> {
     const overrides = data as ShortcutOverride[];
     const store = useShortcutStore.getState();
+    const clearTabConflicts = (id: string, aliases: ShortcutAlias[]) => {
+      if (isTabShortcutId(id)) return;
+      for (const sc of useShortcutStore.getState().shortcuts) {
+        if (!isTabShortcutId(sc.id)) continue;
+        if (aliases.some((alias) => alias.key && sameChord(sc, alias))) store.setKey(sc.id, "", false, false, false);
+        if (aliases.some((alias) => alias.key && sameChord(sc.secondary, alias))) store.setKey(sc.id, "", false, false, false, 2);
+      }
+    };
     for (const o of (overrides ?? [])) {
       if (o.reset) {
         store.reset(o.id);
         continue;
       }
-      store.setKey(o.id, o.key, o.ctrl, o.shift, o.alt ?? false);
+      const primary: ShortcutAlias = { key: o.key, ctrl: o.ctrl, shift: o.shift, alt: o.alt ?? false };
+      const aliases = o.secondary ? [primary, o.secondary] : [primary];
+      // An older client does not know the tab defaults; its explicit binding
+      // must win over a tab chord instead of being shadowed by one.
+      clearTabConflicts(o.id, aliases);
+      store.setKey(o.id, primary.key, primary.ctrl, primary.shift, primary.alt);
       if (o.secondary) store.setKey(o.id, o.secondary.key, o.secondary.ctrl, o.secondary.shift, o.secondary.alt ?? false, 2);
     }
   },
@@ -57,7 +70,7 @@ export const shortcutsHandler: UserDataHandler = {
   describe(): string {
     const { shortcuts, pluginBindings } = useShortcutStore.getState();
     const overrides = shortcuts.filter(
-      (sc) => sc.key !== sc.defaultKey || !sameChord(sc.secondary ?? UNBOUND_ALIAS, getDefaultSecondary(sc.id)),
+      (sc) => sc.key !== sc.defaultKey || !sameChord(sc.secondary ?? UNBOUND_ALIAS, UNBOUND_ALIAS),
     ).length + Object.values(pluginBindings).filter(Boolean).length;
     return overrides > 0
       ? i18n.t("importExport.userData.describe.shortcutsOverrides", { count: overrides })

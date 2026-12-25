@@ -3,6 +3,10 @@ import { render } from "@testing-library/react";
 import { getTerminalSearchController, useTerminal } from "@/hooks/useTerminal";
 import { FakeSearchAddon, FakeTerminal, lastKeyHandler, resetFakeXterm } from "@/hooks/__fixtures__/fakeXterm";
 import { useUIStore } from "@/stores/uiStore";
+import { useShortcutStore } from "@/stores/shortcutStore";
+import { useSessionStore } from "@/stores/sessionStore";
+import { useLayoutStore } from "@/stores/layoutStore";
+import { useTerminalWindows } from "@/stores/terminalWindowStore";
 
 // vi.mock is hoisted above every top-level binding, so each factory has to
 // import the fixture itself rather than share a helper.
@@ -157,6 +161,30 @@ describe("terminal search chords", () => {
     expect(term.actions).toEqual(["clear", "selectAll"]);
     expect(handler(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(false);
     expect(handler(new KeyboardEvent("keydown", { key: "a", ctrlKey: true }))).toBe(true);
+  });
+
+  it("claims Tab 1..20 chords in the terminal and switches to the visual tab", () => {
+    useShortcutStore.getState().resetAll();
+    useTerminalWindows.setState({ windows: [] });
+    useSessionStore.setState({
+      sessions: [
+        { id: "tab-a", connectionId: "tab-a", connectionName: "tab-a", status: "connected", type: "local" },
+        { id: "tab-b", connectionId: "tab-b", connectionName: "tab-b", status: "connected", type: "local" },
+      ],
+      activeSessionId: "tab-a",
+    });
+    useLayoutStore.setState({
+      titlebarOrder: ["session:tab-b", "session:tab-a"], pinnedKeys: [], splitTabs: [], splitTabActive: false,
+    });
+    render(<Harness sessionId="tab-a" />);
+    const handler = lastKeyHandler();
+    const e = new KeyboardEvent("keydown", { key: "1", code: "Digit1", ctrlKey: true });
+    const claim = watchClaim(e);
+
+    expect(handler(e)).toBe(false);
+    expect(useSessionStore.getState().activeSessionId).toBe("tab-b");
+    expect(claim.prevented).toHaveBeenCalled();
+    expect(claim.stopped).toHaveBeenCalled();
   });
 
   it("goes back to the shell once the widget closes", () => {

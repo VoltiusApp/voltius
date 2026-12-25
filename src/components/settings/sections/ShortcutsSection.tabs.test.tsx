@@ -16,10 +16,9 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) })
 const initialShortcuts = useShortcutStore.getInitialState().shortcuts;
 
 const rowOf = (id: string) => {
-  const label = id.startsWith("tab-") ? `settings.shortcuts.items.tab${id.slice(4)}.label` : `settings.shortcuts.items.${id}.label`;
-  const row = screen.getByText(label).closest("div.flex.items-center.gap-3");
+  const row = document.querySelector<HTMLElement>(`[data-shortcut-row="${id}"]`);
   if (!row) throw new Error(`row ${id} not found`);
-  return row as HTMLElement;
+  return row;
 };
 const binding = (row: HTMLElement, slot: 1 | 2) =>
   row.querySelector<HTMLButtonElement>(`button[data-shortcut-slot="${slot}"]`)!;
@@ -27,6 +26,17 @@ const binding = (row: HTMLElement, slot: 1 | 2) =>
 afterEach(cleanup);
 
 describe("ShortcutsSection tab positions", () => {
+  test("tab positions are listed under the Tabs group, not Other", async () => {
+    await getPlatform();
+    useShortcutStore.setState({ shortcuts: initialShortcuts, pluginShortcuts: [], pluginBindings: {} });
+    render(<ShortcutsSection />);
+    const tabsGroup = screen.getByText("settings.shortcuts.group.tabs").parentElement!;
+    expect(tabsGroup.querySelector('[data-shortcut-row="tab-1"]')).toBeTruthy();
+    expect(tabsGroup.querySelector('[data-shortcut-row="tab-20"]')).toBeTruthy();
+    const otherHeading = screen.queryByText("settings.shortcuts.group.other");
+    if (otherHeading) expect(otherHeading.parentElement!.querySelector('[data-shortcut-row^="tab-"]')).toBeNull();
+  });
+
   test("a tab row offers two shortcut slots and records the second one", async () => {
     await getPlatform();
     useShortcutStore.setState({ shortcuts: initialShortcuts, pluginShortcuts: [], pluginBindings: {} });

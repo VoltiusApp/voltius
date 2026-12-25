@@ -52,7 +52,7 @@ import { locationSetting } from "@/stores/themeStore";
 import { DEFAULT_ACTIVE_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS, MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { SYNC_SETTING_DOMAINS } from "@/stores/syncDomains";
 import { setDomainSync } from "@/services/user-data/syncChoice";
-import { formatShortcutBindings, getDefaultSecondary, getDefaultShortcut, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
+import { formatShortcutBindings, getDefaultShortcut, shortcutParams, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
 import { sessionTimeoutOptions, sessionTimeoutValue } from "@/utils/sessionTimeout";
 import type { SettingConsequence, SettingControl, SettingDef, SettingOption, Translate } from "./types";
 
@@ -207,11 +207,12 @@ function shortcutDefs(): SettingDef[] {
       type: "structured" as const,
       get default() {
         const d = getDefaultShortcut(id);
-        return d ? formatShortcutBindings({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }, getDefaultSecondary(id)) : "";
+        return d ? formatShortcutBindings({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }) : "";
       },
       section: "shortcuts" as const,
       labelKey: initial.labelKey,
       descKey: initial.descriptionKey,
+      params: shortcutParams(id),
       platform: "desktop" as const,
       writable: false,
       control: { kind: "open" } as const,

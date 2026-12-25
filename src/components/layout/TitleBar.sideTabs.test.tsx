@@ -62,5 +62,16 @@ describe("TitleBar with side tabs", () => {
       ["session:s1", "2"],
       ["session:s2", "3"],
     ]);
+    expect(document.querySelector("[data-tab-number='1']")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("stops numbering past Tab 20", () => {
+    useToggleSettingsStore.setState({ values: { "side-tabs": false } });
+    const sessions = Array.from({ length: 21 }, (_, i) => session(`s${i + 1}`));
+    useSessionStore.setState({ sessions, activeSessionId: "s1" });
+    useLayoutStore.setState({ titlebarOrder: [], pinnedKeys: [] });
+    render(<TitleBar />);
+    expect(document.querySelectorAll("[data-tab-number]")).toHaveLength(20);
+    expect(document.querySelector("[data-tab-number='21']")).toBeNull();
   });
 });

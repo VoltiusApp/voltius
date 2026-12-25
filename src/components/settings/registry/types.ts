@@ -57,6 +57,8 @@ export interface SettingDef {
   /** The title its settings row shows, when it differs from the standalone `labelKey`. */
   titleKey?: string;
   descKey?: string;
+  /** Interpolation values for the label/description i18n keys. */
+  params?: Record<string, string | number>;
   keywords?: readonly string[];
   control: SettingControl;
   use(): unknown;

@@ -5,14 +5,16 @@ import {
   useShortcutStore,
   formatShortcut,
   getAliases,
-  getDefaultSecondary,
   getDefaultShortcut,
   isPluginChordAllowed,
   isTabShortcutId,
   normalizeShortcutKey,
   pluginDefaultAlias,
   pluginShortcutAlias,
+  shortcutParams,
   sameChord,
+  TAB_SHORTCUT_COUNT,
+  tabShortcutId,
   UNBOUND_ALIAS,
   type ShortcutAlias,
   type ShortcutSlot,
@@ -28,9 +30,11 @@ const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 
 type Group = { id: string; ids: string[]; pluginName?: string };
 
+const TAB_POSITION_IDS = Array.from({ length: TAB_SHORTCUT_COUNT }, (_, i) => tabShortcutId(i + 1));
+
 const GROUPS: Group[] = [
   { id: "global",     ids: ["omni", "shortcuts", "themes", "new-window"] },
-  { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab"] },
+  { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab", ...TAB_POSITION_IDS] },
   { id: "navigation", ids: ["sidebar", "filter"] },
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
 ];
@@ -42,7 +46,6 @@ interface Row {
   alias: ShortcutAlias;
   defaultAlias: ShortcutAlias;
   secondary: ShortcutAlias;
-  defaultSecondary: ShortcutAlias;
   supportsSecondary: boolean;
   aliases: ShortcutAlias[];
 }
@@ -76,16 +79,16 @@ export default function ShortcutsSection() {
   const rows = useMemo<Row[]>(() => {
     const core: Row[] = shortcuts.map((sc) => {
       const def = getDefaultShortcut(sc.id);
+      const params = shortcutParams(sc.id);
       return {
         id: sc.id,
-        label: t(sc.labelKey),
-        description: t(sc.descriptionKey),
+        label: params ? t(sc.labelKey, params) : t(sc.labelKey),
+        description: params ? t(sc.descriptionKey, params) : t(sc.descriptionKey),
         alias: sc,
         defaultAlias: def
           ? { key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt }
           : sc,
         secondary: sc.secondary ?? UNBOUND_ALIAS,
-        defaultSecondary: getDefaultSecondary(sc.id),
         supportsSecondary: isTabShortcutId(sc.id),
         aliases: getAliases(sc.id) ?? [],
       };
@@ -98,7 +101,6 @@ export default function ShortcutsSection() {
       alias: pluginShortcutAlias(bindings, def),
       defaultAlias: pluginDefaultAlias(bindings, def),
       secondary: UNBOUND_ALIAS,
-      defaultSecondary: UNBOUND_ALIAS,
       supportsSecondary: false,
       aliases: [],
     }));
@@ -285,7 +287,7 @@ export default function ShortcutsSection() {
                 {group.items.map((row, idx) => {
                   const rowRecording = recording?.id === row.id;
                   const modified = !sameChord(row.alias, row.defaultAlias)
-                    || !sameChord(row.secondary, row.defaultSecondary);
+                    || !sameChord(row.secondary, UNBOUND_ALIAS);
                   const aliases = row.aliases;
                   const slots: Array<{ slot: ShortcutSlot; alias: ShortcutAlias }> = row.supportsSecondary
                     ? [{ slot: 1, alias: row.alias }, { slot: 2, alias: row.secondary }]
@@ -293,6 +295,7 @@ export default function ShortcutsSection() {
                   return (
                     <div
                       key={row.id}
+                      data-shortcut-row={row.id}
                       className="flex items-center gap-3 px-4 py-3 group transition-colors"
                       style={{
                         borderTop: idx === 0 ? undefined : "1px solid var(--t-bg-base)",

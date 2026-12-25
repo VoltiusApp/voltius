@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
 import {
-  getDefaultShortcut, getDefaultSecondary, isTabShortcutId, matchShortcut, TAB_SHORTCUT_COUNT,
-  tabShortcutId, UNBOUND_ALIAS, useShortcutStore,
+  getDefaultShortcut, isTabShortcutId, matchShortcut, TAB_SHORTCUT_COUNT,
+  tabShortcutId, UNBOUND_ALIAS, useShortcutStore, type Shortcut,
 } from "./shortcutStore";
 
 const press = (key: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key, ...mods });
@@ -29,9 +29,8 @@ describe("tab-position shortcuts", () => {
     useShortcutStore.getState().setKey("tab-1", "j", true, false, true, 2);
     expect(matchShortcut("tab-1", press("1", { ctrlKey: true }))).toBe(true);
     expect(matchShortcut("tab-1", press("j", { ctrlKey: true, altKey: true }))).toBe(true);
-    expect(getDefaultSecondary("tab-1")).toEqual(UNBOUND_ALIAS);
-
     useShortcutStore.getState().reset("tab-1");
+    expect(useShortcutStore.getState().shortcuts.find((s) => s.id === "tab-1")!.secondary).toEqual(UNBOUND_ALIAS);
     expect(matchShortcut("tab-1", press("j", { ctrlKey: true, altKey: true }))).toBe(false);
     expect(matchShortcut("tab-1", press("1", { ctrlKey: true }))).toBe(true);
   });
@@ -42,6 +41,12 @@ describe("tab-position shortcuts", () => {
     expect(useShortcutStore.getState().shortcuts.find((s) => s.id === "tab-1")!.secondary).toEqual(UNBOUND_ALIAS);
   });
 
+  test("matches digits by physical Digit code on non-QWERTY layouts", () => {
+    useShortcutStore.getState().resetAll();
+    expect(matchShortcut("tab-1", new KeyboardEvent("keydown", { key: "&", code: "Digit1", ctrlKey: true }))).toBe(true);
+    expect(matchShortcut("tab-1", new KeyboardEvent("keydown", { key: "1", code: "Digit1", ctrlKey: true, shiftKey: true }))).toBe(true);
+  });
+
   test("a v12 persisted state gains the tab shortcuts and a secondary slot on migration", () => {
     const migrated = useShortcutStore.persist.getOptions().migrate!(
       { shortcuts: [{ id: "omni", key: "k", ctrl: true, shift: false, alt: false, defaultKey: "k", labelKey: "x", descriptionKey: "y" }] },
@@ -50,4 +55,20 @@ describe("tab-position shortcuts", () => {
     expect(migrated.shortcuts.find((s) => s.id === "tab-20")).toBeDefined();
     expect(migrated.shortcuts.every((s) => s.secondary !== undefined)).toBe(true);
   });
+});
+
+test("migrated tab defaults yield to chords already bound by a shortcut or plugin binding", () => {
+  const shortcuts = useShortcutStore.getInitialState().shortcuts
+    .filter((sc) => !isTabShortcutId(sc.id))
+    .map(({ secondary: _secondary, ...sc }) => ({ ...sc }));
+  Object.assign(shortcuts.find((sc) => sc.id === "sidebar")!, { key: "1", ctrl: true, shift: false, alt: false });
+  const pluginBindings = { "p:open": { key: "2", ctrl: true, shift: false, alt: false } };
+  const migrated = useShortcutStore.persist.getOptions().migrate!({ shortcuts, pluginBindings }, 12) as {
+    shortcuts: Shortcut[];
+  };
+  const chordOf = (id: string) => migrated.shortcuts.find((sc) => sc.id === id)!;
+  expect(chordOf("sidebar")).toMatchObject({ key: "1", ctrl: true });
+  expect(chordOf("tab-1")).toMatchObject({ key: "", ctrl: false, shift: false, alt: false });
+  expect(chordOf("tab-2")).toMatchObject({ key: "", ctrl: false, shift: false, alt: false });
+  expect(chordOf("tab-3")).toMatchObject({ key: "3", ctrl: true });
 });
