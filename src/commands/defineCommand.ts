@@ -1,5 +1,5 @@
 import type { OmniCommand } from "@/plugins/api";
-import { useUIStore, type NavItem } from "@/stores/uiStore";
+import { useUIStore, type PageNavItem } from "@/stores/uiStore";
 import { lazyT } from "@/i18n";
 
 /** Checked before a palette run: `proceed: false` only reports, `proceed: true` asks for a second Enter. */
@@ -27,11 +27,11 @@ export function defineCommand(def: CommandDef): CoreCommand {
   return { section: actionsSection, ...def };
 }
 
-type NavCommandDef = Omit<CommandDef, "execute"> & { nav: NavItem };
+type NavCommandDef = Omit<CommandDef, "execute"> & { nav: PageNavItem };
 
 /** Command that just switches to a top-level nav target. */
 export function navCommand({ nav, ...def }: NavCommandDef): OmniCommand {
-  return defineCommand({ ...def, execute: () => useUIStore.getState().setActiveNav(nav) });
+  return defineCommand({ ...def, execute: () => useUIStore.getState().openPage(nav) });
 }
 
 type UIState = ReturnType<typeof useUIStore.getState>;
@@ -42,7 +42,7 @@ type PendingActionSetter = {
 }[keyof UIState];
 
 type PendingActionCommandDef<K extends PendingActionSetter> = Omit<CommandDef, "execute"> & {
-  nav: NavItem;
+  nav: PageNavItem;
   setter: K;
   action: Parameters<UIState[K]>[0];
 };
@@ -59,7 +59,7 @@ export function pendingActionCommand<K extends PendingActionSetter>({
     execute: () => {
       const ui = useUIStore.getState();
       (ui[setter] as (a: typeof action) => void)(action);
-      ui.setActiveNav(nav);
+      ui.openPage(nav);
     },
   });
 }

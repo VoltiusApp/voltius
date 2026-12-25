@@ -124,6 +124,14 @@ describe("terminal search chords", () => {
     expect(passThrough.prevented).not.toHaveBeenCalled();
   });
 
+  it("drops an Esc keypress whose keydown closed an overlay, but passes a real Esc", () => {
+    render(<Harness sessionId="stray-esc" />);
+    const handler = lastKeyHandler();
+    expect(handler(new KeyboardEvent("keypress", { key: "Escape", charCode: 27 }))).toBe(false);
+    expect(handler(new KeyboardEvent("keydown", { key: "Escape" }))).toBe(true);
+    expect(handler(new KeyboardEvent("keypress", { key: "a", charCode: 97 }))).toBe(true);
+  });
+
   it.each([
     ["Ctrl+K", { key: "k", ctrlKey: true }],
     ["F1", { key: "F1" }],

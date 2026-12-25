@@ -12,6 +12,7 @@ import type { SortMode } from "@/utils/sortMode";
 export type { NavItem, PageNavItem };
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
+const pageTo = (nav: PageNavItem) => ({ ...navTo(nav), homeView: false });
 
 export interface PluginBrowseRequest { query?: string; tag?: string }
 
@@ -201,7 +202,9 @@ interface UIStore {
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
   setHomeView: (v: boolean) => void;
+  /** Leaves Home open if it is showing; `openPage` goes to the page itself. */
   setActiveNav: (nav: NavItem) => void;
+  openPage: (nav: PageNavItem) => void;
   /** From the terminal view, go back to the page shown before it. */
   leaveTerminal: () => void;
   setOmniOpen: (open: boolean) => void;
@@ -363,6 +366,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setSidebarOpen: (open) => set({ sidebarOpen: open }),
         setHomeView: (v) => set({ homeView: v }),
         setActiveNav: (nav) => set(navTo(nav)),
+        openPage: (nav) => set(pageTo(nav)),
         leaveTerminal: () => set((s) => (s.activeNav === "terminal" ? { activeNav: s.lastPageNav } : {})),
         setOmniOpen: (open) => set({ omniOpen: open, ...(open ? {} : { omniSeed: "" }) }),
         openOmniWith: (query) => set({ omniOpen: true, omniSeed: query }),
@@ -424,9 +428,9 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setSnippetsSortMode: (v) => setPref({ snippetsSortMode: v }),
         setKnownHostsLayoutMode: (v) => setPref({ knownHostsLayoutMode: v }),
         setSnippetsPendingAction: (action) => refusePending(action, "snippet") || set({ snippetsPendingAction: action }),
-        openMembersPanel: (panel) => set({ ...navTo("members"), homeView: false, membersPanelPending: panel }),
+        openMembersPanel: (panel) => set({ ...pageTo("members"), membersPanelPending: panel }),
         clearMembersPanelPending: () => set({ membersPanelPending: null }),
-        openMembersNav: () => set({ ...navTo("members"), homeView: false }),
+        openMembersNav: () => set(pageTo("members")),
         openVaultSharePending: () => set({ vaultSharePending: true }),
         clearVaultSharePending: () => set({ vaultSharePending: false }),
         openWhatsNew: () => set({ whatsNewOpen: true }),

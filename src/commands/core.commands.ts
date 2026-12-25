@@ -164,11 +164,7 @@ export const commands: OmniCommand[] = [
     label: lazyT("omni.commands.teamMembers"),
     icon: "lucide:users",
     keywords: ["team", "members", "people", "invite", "manage", "roles"],
-    execute: () => {
-      const { setActiveNav, setHomeView } = useUIStore.getState();
-      setActiveNav("members");
-      setHomeView(false);
-    },
+    execute: () => useUIStore.getState().openPage("members"),
   }),
   defineCommand({
     id: "core:disconnect-all",

@@ -21,6 +21,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { matchOmniInTerminal, matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { isStrayEscape } from "@/utils/strayEscape";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
@@ -991,6 +992,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
 
       // Intercept app shortcuts before xterm processes them
       term.attachCustomKeyEventHandler((e: KeyboardEvent) => {
+        if (isStrayEscape(e)) return false;
         const layout = activeSplitForSession(sessionId);
         if (layout && primaryOnly(e) && e.shiftKey && e.key === "Enter") {
           if (e.type === "keydown") {
