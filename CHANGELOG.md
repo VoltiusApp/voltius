@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New switch in Settings > Terminal, off by default, sends Ctrl+C and Ctrl+V to the terminal instead of copying and pasting. Ctrl+Shift+C and Ctrl+Shift+V still copy and paste (#1267, #1271).
+
+### Changed
+
+- Ctrl+K (Windows and Linux) and F1 now go to the program in the terminal, such as nano or vim, when the terminal has focus. Open Omni Search from there with Ctrl+Shift+P. Outside the terminal, both keys work as before (#1267, #1271).
+
 ## [0.98.0] - 2026-12-18
 
 ### Added
