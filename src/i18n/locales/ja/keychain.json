@@ -157,6 +157,9 @@
     "dropZone": {
       "loaded": "鍵ファイルを読み込みました",
       "error": "ファイルを読み取れませんでした",
+      "errorNamed": "{{name}} を読み取れませんでした",
+      "tooLarge": "{{name}} が大きすぎます（最大 {{limit}}）",
+      "multiplePerField": "秘密鍵、公開鍵、証明書はそれぞれ1つずつドロップしてください",
       "dropToLoad": "ドロップして鍵ファイルを読み込み",
       "dropHere": "ここに鍵ファイルをドロップ",
       "hint": ".pem、.key、.pub、またはその他の SSH 鍵ファイル"

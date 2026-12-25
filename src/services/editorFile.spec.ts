@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 
-import { readEditorFile, writeEditorFile, fsReadFile, fsWriteFile, changedSinceRead } from "./sftp";
+import { readEditorFile, writeEditorFile, fsReadBytes, fsReadFile, fsWriteFile, changedSinceRead } from "./sftp";
 import { BackendError } from "./backendErrors";
 
 describe("editor file dispatchers", () => {
@@ -41,6 +41,9 @@ describe("editor file dispatchers", () => {
     invoke.mockResolvedValue(undefined);
     await fsWriteFile("/a", "y");
     expect(invoke).toHaveBeenCalledWith("fs_write_file", { path: "/a", content: "y", expected: null });
+    invoke.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    expect(Array.from(await fsReadBytes("/a.bin", 16))).toEqual([1, 2, 3]);
+    expect(invoke).toHaveBeenCalledWith("fs_read_bytes", { path: "/a.bin", maxBytes: 16 });
   });
 
   it("names a refused save as changed since read", () => {

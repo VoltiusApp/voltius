@@ -25,6 +25,7 @@ import { connectTarget } from "@/services/useSftpDir";
 import { hostDirTarget, openingLocalDir, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
 import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairHosts, type SavedPair } from "@/services/sftpPairs";
 import { usePlatform } from "@/utils/platform";
+import { tauriDropPoint } from "@/utils/tauriDropPoint";
 import { openPairOn } from "@/services/openPair";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { SavedPairsBar } from "./SavedPairsBar";
@@ -405,28 +406,26 @@ export default function SFTPPage() {
     void executePaste(clip, dest, deps);
   }, [runTransfer, setPending, leftPhase, rightPhase, leftHost, rightHost, refuseWrite]);
 
-  // Tauri's drag-drop event delivers OS file paths once the user releases over
-  // the webview. Position is in physical pixels; elementFromPoint wants CSS
-  // pixels, so we scale by devicePixelRatio for hit-testing.
   useEffect(() => {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
       const webview = await webviewOf(scope);
       if (!webview || cancelled) return;
+      const hitAt = (pos: { x: number; y: number }) => {
+        const { x, y } = tauriDropPoint(pos, doc);
+        return hitTestDropTarget(x, y, null, doc);
+      };
       const unlisten = await webview.onDragDropEvent((event) => {
         const p = event.payload;
-        const dpr = doc.defaultView?.devicePixelRatio || 1;
         if (p.type === "enter" || p.type === "over") {
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null, doc);
+          const hit = hitAt(p.position);
           if (hit.side === "left" || hit.side === "right") {
             setExternalDragHover(hit.side, hit.folder);
           }
         } else if (p.type === "drop") {
           clearExternalDragHover();
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null, doc);
+          const hit = hitAt(p.position);
           if ((hit.side === "left" || hit.side === "right") && p.paths.length > 0) {
             void triggerOsDrop(p.paths, hit.side, hit.folder ?? undefined);
           }

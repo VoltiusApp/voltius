@@ -533,6 +533,11 @@ export async function sftpWriteFile(
   return invoke("sftp_write_file", { sftpId, path, content, expected });
 }
 
+export async function fsReadBytes(path: string, maxBytes: number): Promise<Uint8Array> {
+  const buf = await invoke<ArrayBuffer | Uint8Array>("fs_read_bytes", { path, maxBytes });
+  return buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+}
+
 export async function fsReadFile(path: string, maxBytes: number): Promise<EditorFile> {
   return invoke("fs_read_file", { path, maxBytes });
 }

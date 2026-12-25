@@ -157,6 +157,9 @@
     "dropZone": {
       "loaded": "Anahtar dosyası yüklendi",
       "error": "Dosya okunamadı",
+      "errorNamed": "{{name}} okunamadı",
+      "tooLarge": "{{name}} çok büyük (en fazla {{limit}})",
+      "multiplePerField": "En fazla bir özel anahtar, açık anahtar ve sertifika bırakın",
       "dropToLoad": "Anahtar dosyasını yüklemek için bırakın",
       "dropHere": "Anahtar dosyasını buraya bırakın",
       "hint": ".pem, .key, .pub veya herhangi bir SSH anahtar dosyası"

@@ -165,6 +165,9 @@
     "dropZone": {
       "loaded": "Fichier de clé chargé",
       "error": "Impossible de lire le fichier",
+      "errorNamed": "Impossible de lire {{name}}",
+      "tooLarge": "{{name}} est trop volumineux (max. {{limit}})",
+      "multiplePerField": "Déposez au plus une clé privée, une clé publique et un certificat",
       "dropToLoad": "Déposer pour charger le fichier de clé",
       "dropHere": "Déposez un fichier de clé ici",
       "hint": ".pem, .key, .pub ou tout fichier de clé SSH"

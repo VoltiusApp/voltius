@@ -149,6 +149,9 @@
     "dropZone": {
       "loaded": "已載入金鑰檔案",
       "error": "無法讀取檔案",
+      "errorNamed": "無法讀取 {{name}}",
+      "tooLarge": "{{name}} 過大（上限 {{limit}}）",
+      "multiplePerField": "每次最多拖放一個私鑰、公鑰與憑證",
       "dropToLoad": "放開以載入金鑰檔案",
       "dropHere": "將金鑰檔案拖放至此",
       "hint": ".pem、.key、.pub 或任何 SSH 金鑰檔案"

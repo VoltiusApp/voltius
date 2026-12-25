@@ -24,6 +24,11 @@ const h = vi.hoisted(() => ({
   identities: [] as unknown[],
   teamIdentities: {} as Record<string, unknown[]>,
   setKeychainPendingAction: vi.fn(),
+  dropZone: null as null | {
+    onPrivateKey: (v: string) => void;
+    onPublicKey: (v: string) => void;
+    onCertificate?: (v: string) => void;
+  },
 }));
 
 vi.mock("react-i18next", () => ({
@@ -140,7 +145,17 @@ vi.mock("@/components/shared/PanelActionsMenu", () => ({
   ),
 }));
 vi.mock("./KeyGenFields", () => ({ KeyGenFields: () => <div data-keygen /> }));
-vi.mock("./KeyFileDropZone", () => ({ KeyFileDropZone: () => <div data-dropzone /> }));
+vi.mock("./KeyFileDropZone", () => ({
+  KeyFileDropZone: (props: {
+    onPrivateKey: (v: string) => void;
+    onPublicKey: (v: string) => void;
+    onCertificate?: (v: string) => void;
+  }) => {
+    h.dropZone = props;
+    return <div data-dropzone />;
+  },
+}));
+vi.mock("@/services/keyCertificate", () => ({ certificateInfo: async () => null }));
 
 const { KeyForm } = await import("./KeyForm");
 const { IdentityForm } = await import("./IdentityForm");
@@ -555,4 +570,22 @@ test("the key form lists the hosts and identities that use the key", () => {
 test("the key form shows no linked section for an unused key", () => {
   renderKey({ initial: key() });
   expect(screen.queryByText("keychain.identityForm.sectionLinkedTo")).toBeNull();
+});
+
+test("the key form routes dropped private, public and certificate files to their fields", async () => {
+  const cert = "ssh-ed25519-cert-v01@openssh.com AAAAC3NzaC1lZDI1NTE5";
+  const { onSubmit, flushRef } = renderKey();
+  await act(async () => {
+    h.dropZone!.onPrivateKey(COMPLETE_PRIV);
+    h.dropZone!.onPublicKey(VALID_PUB);
+    h.dropZone!.onCertificate!(cert);
+  });
+  await act(async () => {
+    flushRef.current!();
+  });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  const [data, privateKey, publicKey] = onSubmit.mock.calls[0];
+  expect(data).toMatchObject({ certificate: cert });
+  expect(privateKey).toBe(COMPLETE_PRIV);
+  expect(publicKey).toBe(VALID_PUB);
 });

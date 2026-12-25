@@ -3,6 +3,7 @@ import { webviewOf } from "@/lib/windowWebview";
 import { pickLocalPath, pickLocalPaths } from "@/services/sftp";
 import { uploadPick } from "@/services/uploads";
 import { getPlatformSync, isMobilePlatform } from "@/utils/platform";
+import { tauriDropPoint } from "@/utils/tauriDropPoint";
 import { appToast } from "@/services/appToast";
 import { describeError } from "@/services/backendErrors";
 import i18n from "@/i18n";
@@ -54,8 +55,10 @@ export function useDesktopDrop(
       return canvas ? pointOnRemote(point.x, point.y, canvas.getBoundingClientRect(), canvas.width, canvas.height) : null;
     };
     const insideArea = (point: Point) => {
-      const box = areaRef.current?.getBoundingClientRect();
-      const inside = box && point.x >= box.left && point.x < box.left + box.width && point.y >= box.top && point.y < box.top + box.height;
+      const area = areaRef.current;
+      if (!area || !area.contains(doc.elementFromPoint(point.x, point.y))) return null;
+      const box = area.getBoundingClientRect();
+      const inside = point.x >= box.left && point.x < box.left + box.width && point.y >= box.top && point.y < box.top + box.height;
       return inside ? box : null;
     };
     const hoverAt = (point: Point, count?: number) => {
@@ -84,19 +87,15 @@ export function useDesktopDrop(
         },
       });
     } else {
-      const cssPoint = (position: Point) => {
-        const dpr = windowOf(doc).devicePixelRatio || 1;
-        return { x: position.x / dpr, y: position.y / dpr };
-      };
       void (async () => {
         const webview = await webviewOf(scope);
         if (!webview || cancelled) return;
         const off = await webview.onDragDropEvent(({ payload }) => {
           if (payload.type === "enter" || payload.type === "over") {
-            hoverAt(cssPoint(payload.position), "paths" in payload ? payload.paths.length : undefined);
+            hoverAt(tauriDropPoint(payload.position, doc), "paths" in payload ? payload.paths.length : undefined);
           } else if (payload.type === "drop") {
             setHover(null);
-            const at = payload.paths.length ? dropPoint(cssPoint(payload.position)) : null;
+            const at = payload.paths.length ? dropPoint(tauriDropPoint(payload.position, doc)) : null;
             if (at) void desk.offerFiles(payload.paths, at).catch(() => {});
           } else {
             setHover(null);

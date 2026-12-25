@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isCertificateText } from "@/services/credentialLogic";
 import { CertificateField, isCertificateInvalid } from "./CertificateField";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -323,15 +322,8 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
           <FormSection label={t("keychain.keyForm.sectionImportFromFile")}>
             <KeyFileDropZone
               onPrivateKey={(v) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(v); }}
-              onPublicKey={(v) => {
-                markDirty();
-                if (isCertificateText(v)) {
-                  setCertificate(v.trim());
-                  return;
-                }
-                publicKeyDirty.current = true;
-                setPublicKey(v);
-              }}
+              onPublicKey={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
+              onCertificate={(v) => { markDirty(); setCertificate(v); }}
             />
           </FormSection>
         </>)}

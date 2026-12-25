@@ -157,6 +157,9 @@
     "dropZone": {
       "loaded": "Schlüsseldatei geladen",
       "error": "Datei konnte nicht gelesen werden",
+      "errorNamed": "{{name}} konnte nicht gelesen werden",
+      "tooLarge": "{{name}} ist zu groß (max. {{limit}})",
+      "multiplePerField": "Höchstens einen privaten Schlüssel, öffentlichen Schlüssel und ein Zertifikat ablegen",
       "dropToLoad": "Ablegen, um die Schlüsseldatei zu laden",
       "dropHere": "Schlüsseldatei hier ablegen",
       "hint": ".pem, .key, .pub oder eine beliebige SSH-Schlüsseldatei"
