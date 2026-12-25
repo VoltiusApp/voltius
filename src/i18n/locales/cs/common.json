@@ -79,7 +79,8 @@
       "sessionRevoked": "Toto zařízení bylo odhlášeno z vašeho účtu Voltius. Přihlaste se znovu, aby synchronizace pokračovala.",
       "signInAgain": "Přihlásit se",
       "undone": "Vráceno zpět: {{action}}",
-      "redone": "Provedeno znovu: {{action}}"
+      "redone": "Provedeno znovu: {{action}}",
+      "localHostDesktopOnly": "Místní terminály se otevírají v desktopové aplikaci."
     },
     "objectSync": {
       "notSynced": "Nesynchronizováno · zůstává na tomto zařízení",

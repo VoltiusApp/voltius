@@ -19,7 +19,10 @@ vi.mock("@/services/snippetInject", () => ({
   },
 }));
 vi.mock("@/hooks/useAllConnections", () => ({
-  useAllConnections: () => [{ id: "c1", host: "c1.example", username: "root", connection_type: "ssh" } as Connection],
+  useAllConnections: () => [
+    { id: "c1", host: "c1.example", username: "root", connection_type: "ssh" } as Connection,
+    { id: "c2", name: "tmux first", host: "", port: 0, username: "", connection_type: "local", local: { shell: "/bin/zsh" } } as Connection,
+  ],
 }));
 vi.mock("@/components/snippets/SnippetChooserList", () => ({
   SnippetChooserList: ({ renderActions }: { renderActions: (s: Snippet) => React.ReactNode }) => <div>{renderActions(h.snippet as Snippet)}</div>,
@@ -48,6 +51,16 @@ async function execute() {
 test("executing a snippet on a host injects it into the host's open session", async () => {
   await execute();
   expect(h.inject).toHaveBeenCalledWith("s1", "ssh", "ls", true);
+});
+
+test("executing a snippet on a connected local host uses that session", async () => {
+  useSessionStore.setState({
+    sessions: [{ id: "s2", connectionId: "c2", connectionName: "tmux first", status: "connected", type: "local" }],
+    activeSessionId: "s2",
+  });
+  const { getByTitle } = render(<SnippetPickerPanel connectionIds={["c2"]} onClose={vi.fn()} />);
+  await act(async () => { fireEvent.click(getByTitle("hosts.snippetPicker.execute")); });
+  expect(h.inject).toHaveBeenCalledWith("s2", "local", "ls", true);
 });
 
 test("executing a snippet while previewing a member injects nothing and opens why for the snippet", async () => {

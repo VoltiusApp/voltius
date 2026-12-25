@@ -1,71 +1,113 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/utils/platform";
 import { describeError } from "@/services/backendErrors";
 import { revokeProxyCommand, trustedProxyCommands } from "@/services/proxyCommandTrust";
+import { revokeLocalHost, trustedLocalHosts } from "@/services/localHostTrust";
 import { SETTINGS_ROW_BUTTON, SettingRow, SettingsGroup } from "./shared";
 import { reasonTitle } from "@/components/shared/greyed";
 
-/** The proxy commands this device allowed, each revocable. */
-export function ProxyCommandTrustGroup() {
+function TrustGroup<T>({
+  prefix,
+  load,
+  revoke,
+  keyOf,
+  render,
+}: {
+  /** Translation prefix with title/desc/empty/revoke/revokeOne/revokeFailed/desktopOnly keys. */
+  prefix: string;
+  load: () => Promise<T[]>;
+  revoke: (key: string) => Promise<void>;
+  keyOf: (item: T) => string;
+  render: (item: T) => ReactNode;
+}) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const [commands, setCommands] = useState<string[]>([]);
+  const [items, setItems] = useState<T[]>([]);
   const [revoking, setRevoking] = useState<string>();
-  const [failed, setFailed] = useState<{ command: string; message: string }>();
+  const [failed, setFailed] = useState<{ key: string; message: string }>();
 
   useEffect(() => {
     if (isMobile) return;
     let cancelled = false;
-    trustedProxyCommands()
-      .then((list) => { if (!cancelled) setCommands(list); })
+    load()
+      .then((list) => { if (!cancelled) setItems(list); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [isMobile]);
+  }, [isMobile, load]);
 
-  const revoke = async (command: string) => {
-    setRevoking(command);
+  const revokeItem = async (key: string) => {
+    setRevoking(key);
     setFailed(undefined);
     try {
-      await revokeProxyCommand(command);
-      setCommands((list) => list.filter((c) => c !== command));
+      await revoke(key);
+      setItems((list) => list.filter((item) => keyOf(item) !== key));
     } catch (e) {
-      setFailed({ command, message: t("settings.hosts.proxyCommands.revokeFailed", { error: describeError(e, t) }) });
+      setFailed({ key, message: t(`${prefix}.revokeFailed`, { error: describeError(e, t) }) });
     } finally {
       setRevoking(undefined);
     }
   };
 
   return (
-    <SettingsGroup title={t("settings.hosts.proxyCommands.title")} divided>
+    <SettingsGroup title={t(`${prefix}.title`)} divided>
       {isMobile ? (
-        <SettingRow title={t("settings.hosts.proxyCommands.revokeOne")} desc={t("settings.hosts.proxyCommands.desktopOnly")}>
-          <button type="button" className={SETTINGS_ROW_BUTTON} disabled {...reasonTitle(t("settings.hosts.proxyCommands.desktopOnly"))}>
-            {t("settings.hosts.proxyCommands.revoke")}
+        <SettingRow title={t(`${prefix}.revokeOne`)} desc={t(`${prefix}.desktopOnly`)}>
+          <button type="button" className={SETTINGS_ROW_BUTTON} disabled {...reasonTitle(t(`${prefix}.desktopOnly`))}>
+            {t(`${prefix}.revoke`)}
           </button>
         </SettingRow>
-      ) : commands.length === 0 ? (
-        <p className="px-4 py-3 text-xs text-(--t-text-dim)">{t("settings.hosts.proxyCommands.empty")}</p>
+      ) : items.length === 0 ? (
+        <p className="px-4 py-3 text-xs text-(--t-text-dim)">{t(`${prefix}.empty`)}</p>
       ) : (
-        commands.map((command) => (
-          <SettingRow
-            key={command}
-            title={<code className="font-mono text-xs break-all">{command}</code>}
-            desc={failed?.command === command
-              ? <span role="alert" className="text-(--t-status-error)">{failed.message}</span>
-              : t("settings.hosts.proxyCommands.desc")}
-          >
-            <button
-              type="button"
-              className={SETTINGS_ROW_BUTTON}
-              disabled={revoking !== undefined}
-              onClick={() => void revoke(command)}
+        items.map((item) => {
+          const key = keyOf(item);
+          return (
+            <SettingRow
+              key={key}
+              title={render(item)}
+              desc={failed?.key === key
+                ? <span role="alert" className="text-(--t-status-error)">{failed.message}</span>
+                : t(`${prefix}.desc`)}
             >
-              {t("settings.hosts.proxyCommands.revoke")}
-            </button>
-          </SettingRow>
-        ))
+              <button
+                type="button"
+                className={SETTINGS_ROW_BUTTON}
+                disabled={revoking !== undefined}
+                onClick={() => void revokeItem(key)}
+              >
+                {t(`${prefix}.revoke`)}
+              </button>
+            </SettingRow>
+          );
+        })
       )}
     </SettingsGroup>
+  );
+}
+
+/** The proxy commands this device allowed, each revocable. */
+export function ProxyCommandTrustGroup() {
+  return (
+    <TrustGroup
+      prefix="settings.hosts.proxyCommands"
+      load={trustedProxyCommands}
+      revoke={revokeProxyCommand}
+      keyOf={(command) => command}
+      render={(command) => <code className="font-mono text-xs break-all">{command}</code>}
+    />
+  );
+}
+
+/** The saved local host settings this device allowed, each revocable. */
+export function LocalHostTrustGroup() {
+  return (
+    <TrustGroup
+      prefix="settings.hosts.localHosts"
+      load={trustedLocalHosts}
+      revoke={revokeLocalHost}
+      keyOf={(item) => item.command}
+      render={(item) => <code className="font-mono text-xs break-all whitespace-pre-wrap">{item.details}</code>}
+    />
   );
 }

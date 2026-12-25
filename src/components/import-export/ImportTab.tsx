@@ -536,16 +536,22 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         meta: connectionMeta,
         rows: bundle.connections.map((c: ConnectionExport, i: number) => {
           const fp = getFolderPath(c._folder_eid, bundle.folders);
-          if (!matches([c.name, c.host, c.username, c.serial_port, c.local?.shell, c.local?.cwd, c.local?.startup_command, fp])) return null;
+          if (!matches([c.name, c.host, c.username, c.serial_port, c.local?.shell, c.local?.cwd, c.local?.startup_command, ...(c.env_vars?.flatMap((e) => [e.key, e.value]) ?? []), fp])) return null;
           const serial = c.connection_type === "serial";
           const local = c.connection_type === "local";
           const address = serial ? c.serial_port ?? ""
             : local ? (c.local?.startup_command?.trim() || c.local?.shell?.trim() || t("connections.form.protocolLocal"))
             : `${c.host}:${c.port}`;
+          const localDetails = local ? [
+            c.local?.shell?.trim() && `${t("connections.form.localShell")}: ${c.local.shell.trim()}`,
+            c.local?.cwd?.trim() && `${t("connections.form.localCwd")}: ${c.local.cwd.trim()}`,
+            c.local?.startup_command?.trim() && `${t("connections.form.localStartupCommand")}: ${c.local.startup_command.trim()}`,
+            c.env_vars?.length ? `${t("connections.common.environmentVariables")}: ${c.env_vars.map((e) => `${e.key}=${e.value}`).join(", ")}` : "",
+          ].filter(Boolean).join(" · ") : "";
           return (
             <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : local ? "lucide:terminal" : "lucide:server"}
               title={c.name || address}
-              sub={serial || local ? address : [
+              sub={serial ? address : local ? (localDetails || address) : [
                 address,
                 c.rdp?.domain && c.username ? `${c.rdp.domain}\\${c.username}` : c.username,
                 ...(c.jump_hosts?.length ? [t("importExport.import.viaJump", {

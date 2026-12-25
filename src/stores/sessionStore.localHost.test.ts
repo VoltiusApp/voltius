@@ -17,7 +17,7 @@ const connection = {
 } as unknown as Connection;
 
 const h = vi.hoisted(() => ({
-  localConnect: vi.fn(async (...args: unknown[]) => args[3] ?? "/bin/zsh"),
+  localConnect: vi.fn(async (_id: string, options?: { shell?: string }) => options?.shell ?? "/bin/zsh"),
   localDisconnect: vi.fn(async () => {}),
   policyShell: vi.fn(async (shell?: string) => shell ?? "/bin/zsh"),
   setLastUsed: vi.fn(async () => {}),
@@ -73,9 +73,11 @@ vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }))
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.fn(() => ({})) }));
 
 import { useSessionStore } from "./sessionStore";
+import { BackendError } from "@/services/backendErrors";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.localConnect.mockImplementation(async (_id: string, options?: { shell?: string }) => options?.shell ?? "/bin/zsh");
   h.connections.splice(0, h.connections.length, connection);
   useSessionStore.setState({ sessions: [], activeSessionId: null });
 });
@@ -83,10 +85,15 @@ beforeEach(() => {
 test("a saved local host opens a local terminal with its shell, cwd, env and startup command", async () => {
   const id = await useSessionStore.getState().connect(connection.id);
 
-  expect(h.localConnect).toHaveBeenCalledWith(
-    id, 80, 24, "/bin/zsh", "~/work", expect.any(Boolean), undefined,
-    { TMUX_TMPDIR: "/tmp/tmux" }, undefined, "tmux attach -t first",
-  );
+  expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+    cols: 80,
+    rows: 24,
+    shell: "/bin/zsh",
+    cwd: "~/work",
+    env: { TMUX_TMPDIR: "/tmp/tmux" },
+    startupCommand: "tmux attach -t first",
+    savedHost: true,
+  }));
   expect(h.resolveConnectionCredentials).not.toHaveBeenCalled();
   expect(h.setLastUsed).toHaveBeenCalledWith(connection.id);
 
@@ -106,10 +113,38 @@ test("a local host without settings starts in the home directory with no startup
 
   const id = await useSessionStore.getState().connect(bare.id);
 
-  expect(h.localConnect).toHaveBeenCalledWith(
-    id, 80, 24, undefined, "~", expect.any(Boolean), undefined,
-    undefined, undefined, undefined,
-  );
+  expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+    shell: undefined,
+    cwd: "~",
+    env: undefined,
+    startupCommand: undefined,
+    savedHost: true,
+  }));
   const session = useSessionStore.getState().sessions.find((s) => s.id === id);
   expect(session).toMatchObject({ connectionId: "c-bare", type: "local", status: "connected" });
+});
+
+test("the configured working directory wins over a tracked one", async () => {
+  useSessionStore.getState().beginSession(connection.id, "/other/project");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(h.localConnect).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cwd: "~/work" }));
+});
+
+test("a refused local host stops with its prompt and retries after approval", async () => {
+  const refused = new BackendError("local-host-not-trusted", "not allowed", { command: "key", details: "Shell: /bin/zsh" });
+  h.localConnect.mockRejectedValueOnce(refused);
+
+  const id = await useSessionStore.getState().connect(connection.id);
+  const failed = useSessionStore.getState().sessions.find((s) => s.id === id);
+  expect(failed).toMatchObject({
+    status: "error",
+    errorCode: "local-host-not-trusted",
+    errorParams: { command: "key", details: "Shell: /bin/zsh" },
+  });
+
+  await useSessionStore.getState().reconnect(id);
+  const retried = useSessionStore.getState().sessions.find((s) => s.id === id);
+  expect(retried).toMatchObject({ status: "connected", type: "local" });
+  expect(h.localConnect).toHaveBeenCalledTimes(2);
 });

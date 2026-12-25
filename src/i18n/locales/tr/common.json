@@ -79,7 +79,8 @@
       "sessionRevoked": "Bu cihazda Voltius hesabınızın oturumu kapatıldı. Eşitlemeye devam etmek için yeniden oturum açın.",
       "signInAgain": "Oturum aç",
       "undone": "Geri alındı: {{action}}",
-      "redone": "Yinelendi: {{action}}"
+      "redone": "Yinelendi: {{action}}",
+      "localHostDesktopOnly": "Yerel terminaller masaüstü uygulamasında açılır."
     },
     "objectSync": {
       "notSynced": "Eşitlenmiyor · bu cihazda kalır",

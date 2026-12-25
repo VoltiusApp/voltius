@@ -31,8 +31,8 @@ interface PendingInject {
   execute: boolean;
 }
 
-const liveSshSession = (sessions: TerminalSession[], connectionId: string) =>
-  sessions.find((s) => s.connectionId === connectionId && s.status === "connected" && s.type === "ssh");
+const liveSession = (sessions: TerminalSession[], connectionId: string) =>
+  sessions.find((s) => s.connectionId === connectionId && s.status === "connected" && (s.type === "ssh" || s.type === "local"));
 
 interface Props {
   connectionIds: string[];
@@ -86,7 +86,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
       for (const connId of connectionIds) {
         const conn = connections.find((c) => c.id === connId);
         if (!conn || isRawTerminalProtocol(conn)) continue;
-        const live = liveSshSession(sessions, connId);
+        const live = liveSession(sessions, connId);
         if (live) {
           toInject.push(live);
         } else {
@@ -108,7 +108,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
   const handleTrigger = useCallback((snippet: Snippet, execute: boolean) => {
     if (refuseWhilePreviewing(snippetTarget(snippet.id))) return;
     if (sudoPasswordUse(snippet)) {
-      const live = connectionIds.flatMap((id) => liveSshSession(sessions, id) ?? []);
+      const live = connectionIds.flatMap((id) => liveSession(sessions, id) ?? []);
       trackUsed(snippet.id);
       onClose();
       void runSudoPasswordSnippet(snippet, live, execute);
@@ -118,9 +118,9 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
       const targets: RunTarget[] = connectionIds.flatMap((connId) => {
         const conn = connections.find((c) => c.id === connId);
         if (!conn || isRawTerminalProtocol(conn)) return [];
-        const live = liveSshSession(sessions, connId);
+        const live = liveSession(sessions, connId);
         return [live
-          ? { kind: "session" as const, sessionId: live.id, sessionType: "ssh" }
+          ? { kind: "session" as const, sessionId: live.id, sessionType: live.type }
           : { kind: "connection" as const, connection: conn }];
       });
       if (targets.length === 0) return;

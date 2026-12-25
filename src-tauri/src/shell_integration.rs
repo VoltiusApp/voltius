@@ -8,12 +8,18 @@
 
 use std::path::{Path, PathBuf};
 
+/// Emitted by the real prompt hook (not the rc file's initial OSC 7), so a
+/// startup command can wait until rc files have finished and the shell is ready.
+pub const PROMPT_READY_MARKER: &[u8] = b"\x1b]133;B\x07";
+
 /// Files/dirs to clean up when the session ends.
 pub struct LocalIntegration {
     pub program: String,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub tempfiles: Vec<PathBuf>,
+    /// Set when the shell's real prompt hook emits [`PROMPT_READY_MARKER`].
+    pub prompt_marker: Option<&'static [u8]>,
 }
 
 /// Inspect a shell path and prepare a local PTY spawn that injects OSC 7
@@ -45,6 +51,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![rc_path],
+                prompt_marker: Some(PROMPT_READY_MARKER),
             }))
         }
         "zsh" => {
@@ -62,6 +69,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                     ("ZDOTDIR_ORIG".into(), orig),
                 ],
                 tempfiles: vec![zdotdir],
+                prompt_marker: Some(PROMPT_READY_MARKER),
             }))
         }
         "pwsh" | "powershell" => {
@@ -76,6 +84,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![script_path],
+                prompt_marker: Some(PROMPT_READY_MARKER),
             }))
         }
         "cmd" => {
@@ -89,6 +98,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 args: vec!["/k".into(), bat_path.to_string_lossy().into_owned()],
                 env: vec![],
                 tempfiles: vec![bat_path],
+                prompt_marker: None,
             }))
         }
         "wsl" => {
@@ -104,6 +114,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 args: vec!["--".into(), "sh".into(), "-c".into(), wsl_exec_command()],
                 env: vec![],
                 tempfiles: vec![],
+                prompt_marker: None,
             }))
         }
         // fish already emits OSC 7 on every prompt. Unknown shells fall
@@ -155,9 +166,10 @@ macro_rules! bash_hooks {
                 $url,
                 $host
             ),
-            r##"case ";${PROMPT_COMMAND-};" in
-  *";__voltius_pwd;"*) ;;
-  *) PROMPT_COMMAND="__voltius_pwd${PROMPT_COMMAND:+;${PROMPT_COMMAND}}" ;;
+            r##"__voltius_prompt() { __voltius_pwd; printf '\e]133;B\a'; }
+case ";${PROMPT_COMMAND-};" in
+  *";__voltius_prompt;"*) ;;
+  *) PROMPT_COMMAND="__voltius_prompt${PROMPT_COMMAND:+;${PROMPT_COMMAND}}" ;;
 esac
 shopt -s checkwinsize
 PS0='\e]133;C\a'"${PS0-}"
@@ -187,9 +199,10 @@ macro_rules! zsh_hooks {
     ($url:literal, $host:literal) => {
         concat!(
             pwd_fn!("", "", $url, $host),
-            r##"__voltius_run() { printf '\e]133;C\a'; }
+            r##"__voltius_prompt() { __voltius_pwd; printf '\e]133;B\a'; }
+__voltius_run() { printf '\e]133;C\a'; }
 typeset -ag precmd_functions preexec_functions
-(($precmd_functions[(I)__voltius_pwd])) || precmd_functions+=(__voltius_pwd)
+(($precmd_functions[(I)__voltius_prompt])) || precmd_functions+=(__voltius_prompt)
 (($preexec_functions[(I)__voltius_run])) || preexec_functions+=(__voltius_run)
 __voltius_pwd 2>/dev/null
 "##
@@ -251,7 +264,7 @@ function global:prompt {
   }
   $cwd = (Get-Location).Path -replace '\\', '/'
   $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'localhost' }
-  [Console]::Write([char]27 + ']133;D;' + $code + [char]7 + [char]27 + ']133;A' + [char]7 + [char]27 + ']7;file://' + $hostName + '/' + $cwd + [char]7)
+  [Console]::Write([char]27 + ']133;D;' + $code + [char]7 + [char]27 + ']133;A' + [char]7 + [char]27 + ']7;file://' + $hostName + '/' + $cwd + [char]7 + [char]27 + ']133;B' + [char]7)
   if ($global:__voltiusOldPrompt) { & $global:__voltiusOldPrompt } else { "PS $cwd> " }
 }
 "##;
@@ -1913,9 +1926,12 @@ esac
         }
         assert!(BASH_RC.contains("PS0="));
         assert!(ZSH_ZSHENV.contains("preexec_functions+=(__voltius_run)"));
+        assert!(BASH_RC.contains(r"\e]133;B\a"));
+        assert!(ZSH_ZSHENV.contains(r"\e]133;B\a"));
         assert!(!sh_hooks!().contains("133;"));
         assert!(PWSH_SCRIPT.contains("']133;D;' + $code"));
         assert!(PWSH_SCRIPT.contains("']133;C'"));
+        assert!(PWSH_SCRIPT.contains("']133;B'"));
     }
 
     #[cfg(target_os = "linux")]
@@ -1948,10 +1964,10 @@ esac
     }
 
     // One D;A pair from the rc's own call, then per line: C when a command
-    // ran, and the D that reports it. The empty line re-reports the last status.
+    // ran, and the D/A/B the prompt hook emits. The empty line re-reports the last status.
     #[cfg(target_os = "linux")]
-    const EXPECTED_MARKS: [&str; 12] = [
-        "D;0", "A", "D;0", "A", "C", "D;0", "A", "C", "D;1", "A", "D;1", "A",
+    const EXPECTED_MARKS: [&str; 16] = [
+        "D;0", "A", "D;0", "A", "B", "C", "D;0", "A", "B", "C", "D;1", "A", "B", "D;1", "A", "B",
     ];
 
     #[cfg(target_os = "linux")]

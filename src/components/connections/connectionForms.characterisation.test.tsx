@@ -33,6 +33,7 @@ const h = vi.hoisted(() => ({
   nextPersonalPinValue: vi.fn((_source: string) => true),
   serialListPorts: vi.fn(async () => [{ name: "ttyUSB0", path: "/dev/ttyUSB0" }]),
   defaultVaultId: "personal",
+  mobile: false,
 }));
 
 // A team connection the caller holds no role in, so the forms open it read-only.
@@ -47,6 +48,10 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.mock("@/utils/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/platform")>()),
+  useIsMobile: () => h.mobile,
+}));
 
 vi.mock("@/stores/folderStore", () => ({
   useFolderStore: Object.assign(
@@ -91,13 +96,13 @@ vi.mock("@/stores/keyStore", () => ({
 vi.mock("@/stores/syncPrefsStore", () => ({
   useSyncPrefsStore: () => ({ toggleExcluded: vi.fn(), isObjectSynced: () => true }),
 }));
-vi.mock("@/stores/uiStore", () => ({
-  useUIStore: (sel?: (s: unknown) => unknown) => {
-    const state = { setActiveNav: vi.fn() };
-    return sel ? sel(state) : state;
-  },
-  findAnyConnection: () => undefined,
-}));
+vi.mock("@/stores/uiStore", () => {
+  const state = { setActiveNav: vi.fn(), settingsOpen: false, settingsSubPage: null };
+  return {
+    useUIStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state) : state), { getState: () => state }),
+    findAnyConnection: () => undefined,
+  };
+});
 vi.mock("@/stores/toggleSettingsStore", () => ({ useToggle: () => [false, vi.fn()], toggleKey: (id: string) => `appSettings.toggles.${id}` }));
 vi.mock("@/stores/connectivitySettingsStore", () => ({
   DETACHED_TTL_HOURS: [1, 6, 12, 24, 72, 168],
@@ -260,6 +265,7 @@ beforeEach(() => {
   h.teams = [];
   h.effectivePinned = false;
   h.defaultVaultId = "personal";
+  h.mobile = false;
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -1206,4 +1212,58 @@ test("a new local terminal saves after picking the local protocol", async () => 
     connection_type: "local",
     local: { cwd: "~/code", startup_command: "tmux new -A -s second" },
   });
+});
+
+test("switching an SSH host to Local keeps its address, username and identity", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "ssh",
+      host: "prod.example.com",
+      port: 2222,
+      username: "alice",
+      identity_id: "id-1",
+      local: undefined,
+    }),
+  });
+  pickProtocol("protocolSsh", "protocolLocal");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    connection_type: "local",
+    host: "prod.example.com",
+    port: 2222,
+    username: "alice",
+    identity_id: "id-1",
+  });
+});
+
+test("editing a local host keeps its stored shell integration override", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "local",
+      host: "",
+      port: 0,
+      username: "",
+      shell_integration: false,
+      local: { shell: "/bin/zsh" },
+    }),
+  });
+  fireEvent.change(screen.getByPlaceholderText("connections.form.namePlaceholder"), { target: { value: "renamed" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ name: "renamed", shell_integration: false });
+});
+
+test("a phone cannot pick Local as a new protocol", () => {
+  h.mobile = true;
+  renderSsh();
+  fireEvent.click(screen.getAllByText("connections.form.protocolSsh")[0]);
+  const option = screen.getAllByText("connections.form.protocolLocal").pop()!;
+  fireEvent.click(option);
+  expect(screen.getByPlaceholderText("connections.form.hostPlaceholder")).toBeTruthy();
+  expect(screen.queryByPlaceholderText("~")).toBeNull();
 });

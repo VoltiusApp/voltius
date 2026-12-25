@@ -151,7 +151,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
           s.id,
           connection?.connection_type === "local"
             ? spawnLocalConnection(s.id, connection, s.cwd)
-            : spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")),
+            : spawnLocalSession(s.id, { shell: s.localShell, cwd: s.cwd, shellIntegration: getToggle("shell-integration") }),
         );
       }
     }),

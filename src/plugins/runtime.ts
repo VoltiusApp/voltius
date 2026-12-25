@@ -808,7 +808,7 @@ async function openLocalShellLineTab(localShell: string | undefined, label: stri
   addSession(useSessionStore.setState, localSessionDraft(id, localShell, label));
   await settleLocalSpawn(
     id,
-    spawnLocalSession(id, localShell).then(() => localSendInput(id, new TextEncoder().encode(`${line}\r`))),
+    spawnLocalSession(id, { shell: localShell }).then(() => localSendInput(id, new TextEncoder().encode(`${line}\r`))),
   );
   return id;
 }

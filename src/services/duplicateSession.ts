@@ -1,5 +1,6 @@
 import { findSessionPane, useLayoutStore, type SplitPosition } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { findAnyConnection } from "@/stores/connectionStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 import { runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { goToTerminal } from "@/services/launch";
@@ -51,9 +52,14 @@ export function duplicateSession(sessionId: string, target: DuplicateTarget, anc
   const cwd = inheritedCwd(sessionId);
 
   // begin* return synchronously so the pane appears before the SSH handshake.
-  const newSessionId = session.type === "local"
-    ? store.beginLocalSession(session.localShell, cwd)
-    : store.beginSession(session.connectionId, cwd);
+  const savedLocal = session.type === "local"
+    && session.connectionId !== "local"
+    && findAnyConnection(session.connectionId)?.connection_type === "local";
+  const newSessionId = savedLocal
+    ? store.beginSession(session.connectionId, cwd)
+    : session.type === "local"
+      ? store.beginLocalSession(session.localShell, cwd)
+      : store.beginSession(session.connectionId, cwd);
 
   if (target === "tab") useLayoutStore.getState().setSplitTabActive(false);
   else placeSplit(anchor ?? { sessionId }, newSessionId, target);

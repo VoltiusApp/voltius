@@ -1,3 +1,4 @@
+use crate::error::{AppError, ErrorCode};
 use crate::local::flatpak;
 use crate::shell_integration;
 use crate::terminal_output::{emit_closed, emit_output, TerminalOutputs};
@@ -21,8 +22,27 @@ type SharedChild = Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
 
 const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
-/// A silent shell gets its startup command after this long even with no output.
-const STARTUP_COMMAND_FALLBACK: Duration = Duration::from_millis(1500);
+/// A shell whose prompt marker never arrives still gets its startup command after this long.
+const STARTUP_COMMAND_FALLBACK: Duration = Duration::from_millis(5000);
+
+fn replace_home_var(input: &str, var: &str, home: &str) -> String {
+    let mut out = String::with_capacity(input.len() + home.len());
+    let mut rest = input;
+    while let Some(pos) = rest.find(var) {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + var.len()..];
+        // Only a path boundary after the variable; `$HOMEBREW_PREFIX` stays intact.
+        let boundary = after.is_empty() || after.starts_with('/') || after.starts_with('\\');
+        if boundary {
+            out.push_str(home);
+        } else {
+            out.push_str(var);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
 
 /// `~`, `$HOME` and `${HOME}` in a configured working directory.
 fn expand_home(path: &str, home: Option<&str>) -> String {
@@ -39,7 +59,8 @@ fn expand_home(path: &str, home: Option<&str>) -> String {
     {
         return format!("{}/{}", home.trim_end_matches(['/', '\\']), rest);
     }
-    trimmed.replace("${HOME}", home).replace("$HOME", home)
+    let after_braced = replace_home_var(trimmed, "${HOME}", home);
+    replace_home_var(&after_braced, "$HOME", home)
 }
 
 fn home_dir() -> Option<String> {
@@ -55,6 +76,39 @@ fn home_dir() -> Option<String> {
     }
 }
 
+/// Expand and check a saved host's configured working directory. A missing
+/// directory stops the spawn instead of running its startup command elsewhere.
+fn saved_host_cwd(cwd: Option<String>) -> Result<Option<String>, AppError> {
+    let cwd = cwd
+        .map(|dir| expand_home(&dir, home_dir().as_deref()))
+        .filter(|dir| !dir.is_empty());
+    if let Some(dir) = cwd.as_deref() {
+        if !std::path::Path::new(dir).is_dir() {
+            return Err(AppError::coded(
+                ErrorCode::LocalHostWorkingDirectoryNotFound,
+                format!("The local host's working directory does not exist: {dir}"),
+            )
+            .with_param("path", dir));
+        }
+    }
+    Ok(cwd)
+}
+
+/// Feed a chunk into `probe` and report whether `marker` has now appeared,
+/// possibly split across chunks. Keeps just enough tail for the next chunk.
+fn saw_marker(probe: &mut Vec<u8>, chunk: &[u8], marker: &[u8]) -> bool {
+    probe.extend_from_slice(chunk);
+    if probe.windows(marker.len()).any(|w| w == marker) {
+        return true;
+    }
+    if probe.len() >= marker.len() {
+        let keep = marker.len().saturating_sub(1);
+        let drop = probe.len() - keep;
+        probe.drain(..drop);
+    }
+    false
+}
+
 /// The bytes typed into the shell for a startup command. Enter in a terminal is `\r`.
 fn startup_command_input(command: &str) -> Vec<u8> {
     let mut bytes = command.as_bytes().to_vec();
@@ -62,17 +116,17 @@ fn startup_command_input(command: &str) -> Vec<u8> {
     bytes
 }
 
-/// Type the startup command once the shell has produced its first output, so it
-/// is not dropped while the shell is still setting up its terminal. A shell that
-/// stays silent still gets it after `wait`.
+/// Type the startup command once the shell is ready for input: its real prompt
+/// marker when shell integration provides one, else its first output. A shell
+/// that stays silent still gets it after `wait`.
 fn send_startup_command(
     input_tx: std::sync::mpsc::SyncSender<Vec<u8>>,
-    first_output: Arc<(Mutex<bool>, Condvar)>,
+    prompt_ready: Arc<(Mutex<bool>, Condvar)>,
     command: String,
     wait: Duration,
 ) {
     std::thread::spawn(move || {
-        let (lock, wake) = &*first_output;
+        let (lock, wake) = &*prompt_ready;
         let mut seen = lock.lock().unwrap();
         let deadline = Instant::now() + wait;
         while !*seen {
@@ -244,10 +298,19 @@ impl LocalSessionManager {
         env_extra: Option<HashMap<String, String>>,
         key_content: Option<String>,
         startup_command: Option<String>,
-    ) -> Result<(), String> {
-        let cwd = cwd
-            .map(|dir| expand_home(&dir, home_dir().as_deref()))
-            .filter(|dir| !dir.is_empty());
+        saved_host: bool,
+    ) -> Result<(), AppError> {
+        // A retry reuses the session id: drop any old PTY before starting a new one.
+        let previous = self.sessions.lock().await.remove(&session_id);
+        if let Some(s) = previous {
+            let _ = s.child.lock().unwrap().kill();
+            shell_integration::cleanup(&s.tempfiles);
+        }
+        let cwd = if saved_host {
+            saved_host_cwd(cwd)?
+        } else {
+            cwd
+        };
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(PtySize {
@@ -256,7 +319,7 @@ impl LocalSessionManager {
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|e| format!("Failed to open PTY: {e}"))?;
+            .map_err(|e| AppError::Msg(format!("Failed to open PTY: {e}")))?;
 
         let shell = shell.unwrap_or_else(|| {
             #[cfg(windows)]
@@ -307,6 +370,9 @@ impl LocalSessionManager {
             .as_ref()
             .map(|i| i.tempfiles.clone())
             .unwrap_or_default();
+        let startup_marker: Option<Vec<u8>> = integration
+            .as_ref()
+            .and_then(|i| i.prompt_marker.map(|m| m.to_vec()));
         let (program, mut args, mut env) = match integration {
             Some(ref info) => (info.program.clone(), info.args.clone(), info.env.clone()),
             None => (shell, args.unwrap_or_default(), Vec::new()),
@@ -317,11 +383,13 @@ impl LocalSessionManager {
                 Some(content) => {
                     let dir = match flatpak::host_visible_temp_dir() {
                         Some(dir) => dir,
-                        None => crate::scratch::app_scratch_dir(&app)
-                            .map_err(|e| format!("Failed to resolve the key temp dir: {e}"))?,
+                        None => crate::scratch::app_scratch_dir(&app).map_err(|e| {
+                            AppError::Msg(format!("Failed to resolve the key temp dir: {e}"))
+                        })?,
                     };
-                    std::fs::create_dir_all(&dir)
-                        .map_err(|e| format!("Failed to create the key temp dir: {e}"))?;
+                    std::fs::create_dir_all(&dir).map_err(|e| {
+                        AppError::Msg(format!("Failed to create the key temp dir: {e}"))
+                    })?;
                     let path = write_key_file(&dir, &session_id, &content)?;
                     tempfiles.push(path.clone());
                     Some(path.to_string_lossy().into_owned())
@@ -361,7 +429,7 @@ impl LocalSessionManager {
             Ok(child) => child,
             Err(e) => {
                 shell_integration::cleanup(&tempfiles);
-                return Err(format!("Failed to spawn shell: {e}"));
+                return Err(AppError::Msg(format!("Failed to spawn shell: {e}")));
             }
         };
 
@@ -373,7 +441,7 @@ impl LocalSessionManager {
             Err(e) => {
                 let _ = child.kill();
                 shell_integration::cleanup(&tempfiles);
-                return Err(format!("Failed to clone PTY reader: {e}"));
+                return Err(AppError::Msg(format!("Failed to clone PTY reader: {e}")));
             }
         };
 
@@ -382,7 +450,7 @@ impl LocalSessionManager {
             Err(e) => {
                 let _ = child.kill();
                 shell_integration::cleanup(&tempfiles);
-                return Err(format!("Failed to take PTY writer: {e}"));
+                return Err(AppError::Msg(format!("Failed to take PTY writer: {e}")));
             }
         };
 
@@ -395,14 +463,15 @@ impl LocalSessionManager {
 
         // The banner and first prompt arrive before the terminal has subscribed.
         app.state::<TerminalOutputs>().gate(&session_id);
-        let first_output = Arc::new((Mutex::new(false), Condvar::new()));
-        let first_output_r = Arc::clone(&first_output);
+        let prompt_ready = Arc::new((Mutex::new(false), Condvar::new()));
+        let prompt_ready_r = Arc::clone(&prompt_ready);
         let app_r = app.clone();
         let id_r = session_id.clone();
         let child_r = Arc::clone(&child);
         let cleanup_files = tempfiles.clone();
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 8192];
+            let mut probe = Vec::new();
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => {
@@ -413,11 +482,18 @@ impl LocalSessionManager {
                     }
                     Ok(n) => {
                         emit_output(&app_r, &id_r, &buf[..n]);
-                        let (lock, wake) = &*first_output_r;
+                        let (lock, wake) = &*prompt_ready_r;
                         let mut seen = lock.lock().unwrap();
                         if !*seen {
-                            *seen = true;
-                            wake.notify_all();
+                            let ready = match startup_marker.as_deref() {
+                                Some(marker) => saw_marker(&mut probe, &buf[..n], marker),
+                                // Shells without a prompt hook use their first output.
+                                None => true,
+                            };
+                            if ready {
+                                *seen = true;
+                                wake.notify_all();
+                            }
                         }
                     }
                 }
@@ -433,15 +509,15 @@ impl LocalSessionManager {
             }
         });
 
-        // Type the startup command once the shell has produced its first output, so
-        // it is not dropped while the shell is still setting up its terminal.
+        // Type the startup command once the real prompt is ready, not on the
+        // first escape sequence an rc file may print.
         if let Some(command) = startup_command
             .map(|c| c.trim().to_string())
             .filter(|c| !c.is_empty())
         {
             send_startup_command(
                 input_tx.clone(),
-                Arc::clone(&first_output),
+                Arc::clone(&prompt_ready),
                 command,
                 STARTUP_COMMAND_FALLBACK,
             );
@@ -499,6 +575,99 @@ impl LocalSessionManager {
     }
 }
 
+#[cfg(test)]
+mod rule_tests {
+    use super::*;
+
+    #[test]
+    fn expands_home_in_working_directory() {
+        assert_eq!(expand_home("~", Some("/Users/me")), "/Users/me");
+        assert_eq!(expand_home("~/work", Some("/Users/me")), "/Users/me/work");
+        assert_eq!(
+            expand_home("$HOME/work", Some("/Users/me")),
+            "/Users/me/work"
+        );
+        assert_eq!(
+            expand_home("${HOME}/work", Some("/Users/me")),
+            "/Users/me/work"
+        );
+        assert_eq!(expand_home("/tmp", Some("/Users/me")), "/tmp");
+        assert_eq!(expand_home("~/work", None), "~/work");
+    }
+
+    #[test]
+    fn home_expansion_stops_at_a_path_boundary() {
+        assert_eq!(
+            expand_home("$HOMEBREW_PREFIX/bin", Some("/Users/me")),
+            "$HOMEBREW_PREFIX/bin"
+        );
+        assert_eq!(
+            expand_home("${HOME_BREW}/bin", Some("/Users/me")),
+            "${HOME_BREW}/bin"
+        );
+        assert_eq!(
+            expand_home("$HOME/bin/$HOME", Some("/Users/me")),
+            "/Users/me/bin//Users/me"
+        );
+    }
+
+    #[test]
+    fn startup_command_ends_with_enter() {
+        assert_eq!(startup_command_input("tmux attach"), b"tmux attach\r");
+    }
+
+    #[test]
+    fn startup_command_waits_for_prompt_ready() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let signal = Arc::new((Mutex::new(false), Condvar::new()));
+        send_startup_command(
+            tx,
+            Arc::clone(&signal),
+            "tmux attach -t first".into(),
+            Duration::from_secs(5),
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(rx.try_recv().is_err());
+
+        let (lock, wake) = &*signal;
+        *lock.lock().unwrap() = true;
+        wake.notify_all();
+
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            b"tmux attach -t first\r"
+        );
+    }
+
+    #[test]
+    fn saved_host_cwd_must_exist() {
+        let missing =
+            std::env::temp_dir().join(format!("voltius-missing-cwd-{}", uuid::Uuid::new_v4()));
+        let err = saved_host_cwd(Some(missing.to_string_lossy().into_owned())).unwrap_err();
+        assert_eq!(
+            err.code(),
+            Some(ErrorCode::LocalHostWorkingDirectoryNotFound)
+        );
+        assert!(saved_host_cwd(None).unwrap().is_none());
+
+        let dir = std::env::temp_dir();
+        assert_eq!(
+            saved_host_cwd(Some(dir.to_string_lossy().into_owned())).unwrap(),
+            Some(dir.to_string_lossy().into_owned())
+        );
+    }
+
+    #[test]
+    fn prompt_marker_may_split_across_reads() {
+        let marker = shell_integration::PROMPT_READY_MARKER;
+        let mut probe = Vec::new();
+        assert!(!saw_marker(&mut probe, b"rc output \x1b]133;A\x07", marker));
+        let split = marker.len() / 2;
+        assert!(!saw_marker(&mut probe, &marker[..split], marker));
+        assert!(saw_marker(&mut probe, &marker[split..], marker));
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -529,50 +698,6 @@ mod tests {
                 .iter()
                 .map(|s| s.to_string())
                 .collect::<Vec<_>>()
-        );
-    }
-
-    #[test]
-    fn expands_home_in_working_directory() {
-        assert_eq!(expand_home("~", Some("/Users/me")), "/Users/me");
-        assert_eq!(expand_home("~/work", Some("/Users/me")), "/Users/me/work");
-        assert_eq!(
-            expand_home("$HOME/work", Some("/Users/me")),
-            "/Users/me/work"
-        );
-        assert_eq!(
-            expand_home("${HOME}/work", Some("/Users/me")),
-            "/Users/me/work"
-        );
-        assert_eq!(expand_home("/tmp", Some("/Users/me")), "/tmp");
-        assert_eq!(expand_home("~/work", None), "~/work");
-    }
-
-    #[test]
-    fn startup_command_ends_with_enter() {
-        assert_eq!(startup_command_input("tmux attach"), b"tmux attach\r");
-    }
-
-    #[test]
-    fn startup_command_waits_for_first_output() {
-        let (tx, rx) = std::sync::mpsc::sync_channel(4);
-        let signal = Arc::new((Mutex::new(false), Condvar::new()));
-        send_startup_command(
-            tx,
-            Arc::clone(&signal),
-            "tmux attach -t first".into(),
-            Duration::from_secs(5),
-        );
-        std::thread::sleep(Duration::from_millis(50));
-        assert!(rx.try_recv().is_err());
-
-        let (lock, wake) = &*signal;
-        *lock.lock().unwrap() = true;
-        wake.notify_all();
-
-        assert_eq!(
-            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
-            b"tmux attach -t first\r"
         );
     }
 

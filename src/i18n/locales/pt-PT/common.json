@@ -79,7 +79,8 @@
       "sessionRevoked": "Este dispositivo foi desconectado da sua conta Voltius. Entre novamente para continuar a sincronizar.",
       "signInAgain": "Entrar",
       "undone": "Anulado: {{action}}",
-      "redone": "Refeito: {{action}}"
+      "redone": "Refeito: {{action}}",
+      "localHostDesktopOnly": "Os terminais locais abrem na aplicação para computador."
     },
     "objectSync": {
       "notSynced": "Não sincronizado · fica neste dispositivo",

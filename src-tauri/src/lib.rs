@@ -16,6 +16,7 @@ mod connect_cancel;
 mod crypto;
 mod database;
 mod device_files;
+mod device_trust;
 mod docker;
 mod error;
 mod ftp;
@@ -590,6 +591,9 @@ pub fn run() {
             commands::local::local_program_exists,
             commands::local::local_connect,
             commands::local::local_ready,
+            local::trust::local_host_trust,
+            local::trust::local_host_trusted,
+            local::trust::local_host_revoke,
             terminal_output::terminal_output_attach,
             terminal_output::terminal_output_detach,
             commands::local::local_disconnect,

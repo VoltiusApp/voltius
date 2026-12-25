@@ -50,7 +50,7 @@ test("a command tab closed while still starting is disconnected when the spawn r
     if (cmd === "local_connect") return new Promise<void>((resolve) => { finish = resolve; });
     return Promise.resolve(undefined);
   });
-  const spawn = spawnLocalSession("starting", "/usr/bin/sftp", undefined, false, ["host"]);
+  const spawn = spawnLocalSession("starting", { shell: "/usr/bin/sftp", shellIntegration: false, args: ["host"] });
   await new Promise((r) => setTimeout(r, 0));
   // The tab was removed before local_connect resolved.
   finish();

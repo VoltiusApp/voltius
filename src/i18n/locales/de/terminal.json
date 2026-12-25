@@ -310,7 +310,10 @@
         "allowProxyCommandAndRetry": "Diesen Befehl auf diesem Gerät erlauben und verbinden",
         "proxyCommandNotAllowed": "Dieser Host verbindet über einen Befehl auf diesem Gerät, der hier noch nicht erlaubt wurde:",
         "allowProxyCommandFailed": "Die Erlaubnis konnte nicht gespeichert werden: {{error}}",
-        "dismiss": "Schließen"
+        "dismiss": "Schließen",
+        "allowLocalHostAndRetry": "Diese Einstellungen auf diesem Gerät zulassen und verbinden",
+        "localHostNotAllowed": "Dieser lokale Host führt auf diesem Gerät Befehle aus, die hier noch nicht erlaubt wurden:",
+        "allowLocalHostFailed": "Zulassung konnte nicht gespeichert werden: {{error}}"
       },
       "hostKeyConflict": {
         "title": "HOST-SCHLÜSSEL GEÄNDERT",

@@ -127,7 +127,11 @@
         "failed": "Eşleme tamamlanamadı. Tekrar deneyin.",
         "stopped": "Eşleme durdu. Yeniden denemek için Cihaz eşle ekranını tekrar açın."
       }
-    }
+    },
+    "local-host-not-trusted": "Bu yerel ana bilgisayar, bu cihazda henüz onaylanmamış ayarları kullanır: {{command}}",
+    "local-host-settings-hidden-characters": "Bu yerel ana bilgisayarın ayarları satır sonları veya görünmez karakterler içerdiğinden açılmadı.",
+    "local-host-settings-invalid": "Bu yerel ana bilgisayarda geçersiz bir ayar ({{field}}) olduğundan açılmadı.",
+    "local-host-working-directory-not-found": "Bu yerel ana bilgisayarın çalışma dizini mevcut değil: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",

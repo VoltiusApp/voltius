@@ -8,6 +8,7 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { probesReachability } from "@/utils/connectionType";
+import { localHostSummary, localShellName } from "@/utils/localHost";
 
 export function useConnectFromHome(): (conn: Connection) => void {
   const connect = useSessionStore((s) => s.connect);
@@ -25,12 +26,12 @@ export function isSerialConn(c: Connection): boolean {
 export function hostDisplayName(c: Connection): string {
   if (c.name?.trim()) return c.name.trim();
   if (isSerialConn(c)) return c.serial_port ?? i18n.t("home.serialFallback");
-  if (c.connection_type === "local") return c.local?.shell?.trim().split(/[\\/]/).pop() || i18n.t("connections.form.protocolLocal");
+  if (c.connection_type === "local") return localShellName(c.local) || i18n.t("connections.form.protocolLocal");
   return c.username ? `${c.username}@${c.host}` : c.host;
 }
 
 export function hostAddress(c: Connection): string {
-  if (c.connection_type === "local") return c.local?.cwd?.trim() || c.local?.shell?.trim() || "";
+  if (c.connection_type === "local") return c.local?.cwd?.trim() || localHostSummary(c.local) || "";
   if (!isSerialConn(c)) return c.host;
   return c.serial_baud ? i18n.t("home.hostCard.baud", { rate: c.serial_baud }) : "";
 }

@@ -10,7 +10,7 @@ import { carriersOf, containerExecOpen, containerTargetOf } from "@/services/con
 import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
 import { resolveHostAuthTimeout, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
-import { localConnect, localDisconnect, policyShell } from "@/services/local";
+import { localConnect, localDisconnect, policyShell, type LocalConnectOptions } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { telnetConnect, telnetDisconnect } from "@/services/telnet";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
@@ -261,15 +261,10 @@ export function localSessionDraft(id: string, shell: string | undefined, connect
 
 export async function spawnLocalSession(
   sessionId: string,
-  shell: string | undefined,
-  cwd?: string,
-  shellIntegration?: boolean,
-  args?: string[],
-  env?: Record<string, string>,
-  keyContent?: string,
-  startupCommand?: string,
+  options: LocalConnectOptions = {},
 ): Promise<void> {
-  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent, startupCommand);
+  const { args } = options;
+  const spawned = await localConnect(sessionId, { cols: 80, rows: 24, ...options });
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
   // Closed while the backend was still starting: tear the now-running session down.
   if (!sess) {
@@ -299,20 +294,20 @@ export async function settleLocalSpawn(sessionId: string, spawn: Promise<unknown
 export async function spawnLocalConnection(sessionId: string, connection: Connection, initialCwd?: string): Promise<void> {
   const local = connection.local ?? {};
   const shell = local.shell?.trim() || preferredShellSetting.get() || undefined;
-  const cwd = initialCwd?.trim() || local.cwd?.trim() || "~";
+  // A configured directory wins over the tracked one: a startup command must
+  // run where the host says, not wherever the last session cd'd to.
+  const cwd = local.cwd?.trim() || initialCwd?.trim() || "~";
   const env = connection.env_vars?.length
     ? Object.fromEntries(connection.env_vars.map((e) => [e.key, e.value]))
     : undefined;
-  await spawnLocalSession(
-    sessionId,
+  await spawnLocalSession(sessionId, {
     shell,
     cwd,
-    hostToggle("shell-integration", connection.shell_integration),
-    undefined,
+    shellIntegration: hostToggle("shell-integration", connection.shell_integration),
     env,
-    undefined,
-    local.startup_command?.trim() || undefined,
-  );
+    startupCommand: local.startup_command?.trim() || undefined,
+    savedHost: true,
+  });
 }
 
 function createLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string, options: OpenOptions = {}) {
@@ -325,13 +320,12 @@ function createLocalConnectionSession(set: SessionSetter, connection: Connection
   }, options);
 }
 
-async function connectLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string): Promise<void> {
+async function connectLocalConnectionSession(connection: Connection, sessionId: string, initialCwd?: string): Promise<void> {
   try {
-    await spawnLocalConnection(sessionId, connection);
+    await settleLocalSpawn(sessionId, spawnLocalConnection(sessionId, connection, initialCwd));
     useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
-    useSessionStore.getState().markConnected(sessionId);
-  } catch (err) {
-    markSessionError(set, sessionId, err);
+  } catch {
+    // settleLocalSpawn already marked the session failed.
   }
 }
 
@@ -342,7 +336,7 @@ async function startLocalSession(set: SessionSetter, cwd?: string): Promise<void
   const ui = useUIStore.forWindow(scope).getState();
   const shell = await policyShell(preferredShellSetting.get() ?? undefined);
   addSession(set, localSessionDraft(sessionId, shell), {}, scope);
-  await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration")));
+  await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell, cwd, shellIntegration: getToggle("shell-integration") }));
   goToTerminal(ui);
 }
 
@@ -608,10 +602,15 @@ function startRawSession(
   connection: Connection,
   sessionId: string,
   options: OpenOptions = {},
+  initialCwd?: string,
 ): Promise<void> | null {
   if (isLocalProtocol(connection)) {
+    if (isMobileShell()) {
+      appToast("info", i18n.t("common.toast.localHostDesktopOnly"));
+      return Promise.resolve();
+    }
     createLocalConnectionSession(set, connection, sessionId, options);
-    return connectLocalConnectionSession(set, connection, sessionId);
+    return connectLocalConnectionSession(connection, sessionId, initialCwd);
   }
   if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
   if (!isTelnetProtocol(connection)) return null;
@@ -911,7 +910,7 @@ function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: 
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (startRawSession(set, connection, sessionId)) return sessionId;
+  if (startRawSession(set, connection, sessionId, {}, initialCwd)) return sessionId;
 
   createSshSession(set, connection, sessionId);
   void resolveConnectionCredentials(connection)
@@ -936,7 +935,7 @@ async function connectConnection(
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  const raw = startRawSession(set, connection, sessionId, options);
+  const raw = startRawSession(set, connection, sessionId, options, options.initialCwd);
   if (raw) {
     await raw;
     return sessionId;
@@ -1030,7 +1029,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     refuseOrThrow();
     const sessionId = crypto.randomUUID();
     addSession(set as SessionSetter, localSessionDraft(sessionId, shell));
-    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration"))).catch(() => {});
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell, cwd, shellIntegration: getToggle("shell-integration") })).catch(() => {});
     return sessionId;
   },
 
@@ -1042,7 +1041,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       localCommand: command,
       localArgs: args,
     });
-    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, command, cwd, false, args, env, keyContent)).catch(() => {});
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell: command, cwd, shellIntegration: false, args, env, keyContent })).catch(() => {});
     return sessionId;
   },
 
@@ -1267,7 +1266,22 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
+    if (!session || (session.type !== "ssh" && session.type !== "local" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
+
+    if (session.type === "local") {
+      markSessionConnecting(set, sessionId);
+      const connection = findConnection(session.connectionId);
+      if (connection?.connection_type === "local") {
+        await connectLocalConnectionSession(connection, sessionId);
+      } else {
+        await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, {
+          shell: session.localShell,
+          cwd: useTerminalCwdStore.getState().cwds[sessionId],
+          shellIntegration: getToggle("shell-integration"),
+        })).catch(() => {});
+      }
+      return;
+    }
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);

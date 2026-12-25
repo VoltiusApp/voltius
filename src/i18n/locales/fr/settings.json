@@ -1364,6 +1364,15 @@
         "revokeFailed": "Impossible de révoquer : {{error}}",
         "desktopOnly": "Les commandes de proxy ne s'exécutent que dans l'application de bureau."
       },
+      "localHosts": {
+        "title": "Terminaux locaux autorisés",
+        "empty": "Aucun hôte local n'a encore été autorisé sur cet appareil.",
+        "desc": "S'exécute sur cet appareil à l'ouverture de cet hôte local. Révoquez-le pour être redemandé.",
+        "revoke": "Révoquer",
+        "revokeOne": "Révoquer un hôte local",
+        "revokeFailed": "Impossible de révoquer : {{error}}",
+        "desktopOnly": "Les terminaux locaux ne fonctionnent que dans l'application de bureau."
+      },
       "persistentSessions": {
         "title": "Sessions persistantes",
         "desc": "Maintient votre shell et vos processus actifs lors des déconnexions en enveloppant le shell distant dans tmux (repli sur screen). Nécessite tmux ou screen sur l'hôte. Peut être remplacé par hôte, sous Avancé dans les paramètres de la connexion. Si l'hôte n'a pas tmux, Voltius peut installer le sien (sans root) depuis les paramètres de l'hôte."

@@ -8,11 +8,15 @@ const beginLocalSession = vi.fn((shell?: string, _cwd?: string) => `local-of-${s
 const setActive = vi.fn();
 
 let sessions: TerminalSession[] = [];
+const h = vi.hoisted(() => ({ connections: [] as { id: string; connection_type: string }[] }));
 
 vi.mock("@/stores/sessionStore", () => ({
   useSessionStore: {
     getState: () => ({ sessions, beginSession, beginLocalSession, setActive, renameSession }),
   },
+}));
+vi.mock("@/stores/connectionStore", () => ({
+  findAnyConnection: (id: string) => h.connections.find((c) => c.id === id),
 }));
 vi.mock("@/services/launch", () => ({ goToTerminal: vi.fn() }));
 
@@ -24,6 +28,7 @@ const ssh: TerminalSession = { id: "s1", connectionId: "c1", connectionName: "sr
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.connections.length = 0;
   sessions = [ssh];
   useTerminalCwdStore.setState({ cwds: {} });
   useLayoutStore.setState({
@@ -80,6 +85,16 @@ describe("duplicateSession", () => {
     useTerminalCwdStore.getState().setCwd("s1", "/home/kipavy/work");
     duplicateSession("s1", "tab");
     expect(beginLocalSession).toHaveBeenCalledWith("/bin/zsh", "/home/kipavy/work");
+  });
+
+  test("a saved local host opens from its record, keeping its startup settings", () => {
+    h.connections.push({ id: "c-local", connection_type: "local" });
+    sessions = [{ ...ssh, type: "local", connectionId: "c-local", connectionName: "tmux first" }];
+    useTerminalCwdStore.getState().setCwd("s1", "/other/project");
+    const id = duplicateSession("s1", "tab");
+    expect(beginSession).toHaveBeenCalledWith("c-local", "/other/project");
+    expect(beginLocalSession).not.toHaveBeenCalled();
+    expect(id).toBe("sess-of-c-local");
   });
 
   test("falls back to the default directory when the source never reported one", () => {

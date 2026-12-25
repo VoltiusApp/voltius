@@ -328,7 +328,10 @@
         "allowProxyCommandAndRetry": "Povolit tento příkaz na tomto zařízení a připojit",
         "proxyCommandNotAllowed": "Tento hostitel se připojuje přes příkaz na tomto zařízení, který zde zatím nebyl povolen:",
         "allowProxyCommandFailed": "Povolení nelze uložit: {{error}}",
-        "dismiss": "Zavřít"
+        "dismiss": "Zavřít",
+        "allowLocalHostAndRetry": "Povolit tato nastavení na tomto zařízení a připojit",
+        "localHostNotAllowed": "Tento místní hostitel spouští na tomto zařízení příkazy, které zde ještě nebyly povoleny:",
+        "allowLocalHostFailed": "Nepodařilo se uložit povolení: {{error}}"
       },
       "hostKeyConflict": {
         "title": "KLÍČ HOSTU SE ZMĚNIL",

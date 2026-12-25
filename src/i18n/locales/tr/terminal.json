@@ -310,7 +310,10 @@
         "allowProxyCommandAndRetry": "Bu komuta bu cihazda izin ver ve bağlan",
         "proxyCommandNotAllowed": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor:",
         "allowProxyCommandFailed": "İzin kaydedilemedi: {{error}}",
-        "dismiss": "Kapat"
+        "dismiss": "Kapat",
+        "allowLocalHostAndRetry": "Bu ayarları bu cihazda onayla ve bağlan",
+        "localHostNotAllowed": "Bu yerel ana bilgisayar, bu cihazda henüz onaylanmamış komutlar çalıştırır:",
+        "allowLocalHostFailed": "Onay kaydedilemedi: {{error}}"
       },
       "hostKeyConflict": {
         "title": "SUNUCU ANAHTARI DEĞİŞTİ",

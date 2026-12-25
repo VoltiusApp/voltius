@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use crate::local::session::LocalSessionManager;
 use crate::terminal_output::TerminalOutputs;
 use serde::Serialize;
@@ -250,7 +251,14 @@ pub async fn local_connect(
     env: Option<HashMap<String, String>>,
     key_content: Option<String>,
     startup_command: Option<String>,
-) -> Result<(), String> {
+    saved_host: Option<bool>,
+) -> Result<(), AppError> {
+    let saved_host = saved_host.unwrap_or(false);
+    let (shell, cwd, env, startup_command) = if saved_host {
+        crate::local::trust::require_trusted(shell, cwd, env, startup_command)?
+    } else {
+        (shell, cwd, env, startup_command)
+    };
     state
         .spawn(
             app,
@@ -264,6 +272,7 @@ pub async fn local_connect(
             env,
             key_content,
             startup_command,
+            saved_host,
         )
         .await
 }

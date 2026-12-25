@@ -117,18 +117,36 @@ async function assertCommandAllowed(program: string | undefined): Promise<void> 
   }
 }
 
+export interface LocalConnectOptions {
+  cols?: number;
+  rows?: number;
+  shell?: string;
+  cwd?: string;
+  shellIntegration?: boolean;
+  args?: string[];
+  env?: Record<string, string>;
+  keyContent?: string;
+  startupCommand?: string;
+  /** Saved local host: checks this device's allow list and expands `~` in cwd. */
+  savedHost?: boolean;
+}
+
 export async function localConnect(
   sessionId: string,
-  cols: number,
-  rows: number,
-  shell?: string,
-  cwd?: string,
-  shellIntegration?: boolean,
-  args?: string[],
-  env?: Record<string, string>,
-  keyContent?: string,
-  startupCommand?: string,
+  options: LocalConnectOptions = {},
 ): Promise<string | undefined> {
+  const {
+    cols = 80,
+    rows = 24,
+    shell,
+    cwd,
+    shellIntegration,
+    args,
+    env,
+    keyContent,
+    startupCommand,
+    savedHost,
+  } = options;
   // A command tab (args given) runs a fixed executable, not a user shell, so
   // the shell-allowlist policy only rejects it when the program is a shell the
   // policy forbids.
@@ -148,6 +166,7 @@ export async function localConnect(
     env: env ?? null,
     keyContent: keyContent ?? null,
     startupCommand: startupCommand ?? null,
+    savedHost: savedHost ?? false,
   });
   return spawned;
 }

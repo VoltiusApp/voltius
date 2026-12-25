@@ -375,6 +375,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
       knock_sequence: editedKnockSequence(),
     };
+    const submitAuthType: AuthType = identityId && selectedIdentity
+      ? (selectedIdentity.key_id ? "key" : "password")
+      : (keyId || privateKey.trim()) ? "key" : "password";
     if (isDb) {
       return {
         data: {
@@ -413,11 +416,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       return {
         data: {
           ...common,
-          host: "",
-          port: 0,
-          username: "",
-          auth_type: "password",
+          // Hidden SSH fields stay intact across a switch to Local, so switching
+          // back does not lose the address, username or identity.
+          host,
+          port: port === "" ? (initial?.port ?? 0) : port,
+          username: identityUsername,
+          auth_type: submitAuthType,
+          identity_id: identityId ?? undefined,
+          key_id: !identityId ? (keyId ?? undefined) : undefined,
           connection_type: "local",
+          shell_integration: shellIntegration === "" ? initial?.shell_integration : shellIntegration === "on",
           local: local.shell || local.cwd || local.startup_command ? local : undefined,
           env_vars: envVars.length > 0 ? envVars : undefined,
         } as ConnectionFormData,
@@ -446,9 +454,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         },
       };
     }
-    const submitAuthType: AuthType = identityId && selectedIdentity
-      ? (selectedIdentity.key_id ? "key" : "password")
-      : (keyId || privateKey.trim()) ? "key" : "password";
     return {
       data: {
         ...common,
@@ -490,7 +495,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const readyToSave = isLocal
-    ? !!(name.trim() || localShell.trim() || localCwd.trim() || localStartupCommand.trim())
+    ? !!(initial || name.trim() || localShell.trim() || localCwd.trim() || localStartupCommand.trim())
     : isWebdav ? !!webdavTarget
     : isSqlite ? !!db.sqlite_path?.trim()
     : dbSocket ? socketPathValid(host)
@@ -802,7 +807,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 title={t("connections.form.protocol")}
                 options={[
                   { value: "ssh", label: t("connections.form.protocolSsh") },
-                  { value: "local", label: t("connections.form.protocolLocal") },
+                  {
+                    value: "local",
+                    label: t("connections.form.protocolLocal"),
+                    ...(isMobile && initial?.connection_type !== "local"
+                      ? { disabled: true, disabledTitle: t("common.toast.localHostDesktopOnly") }
+                      : {}),
+                  },
                   { value: "ftp", label: t("connections.form.protocolFtp") },
                   { value: "webdav", label: t("connections.form.protocolWebdav") },
                   { value: "web", label: t("connections.form.protocolWeb") },
@@ -826,7 +837,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   }
                   if (next !== "database" && isUnixSocketPath(host)) routeTo(false, "");
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
-                  if (next !== "webdav") {
+                  if (next === "local") {
+                    // Keep an existing host's port while Local uses nothing; new hosts start at 0.
+                    if (!initial) setPort(0);
+                  } else if (next !== "webdav") {
                     const nextPort = defaultPortOf(next, db.engine);
                     setPort((p) => (isWebdav ? nextPort : followDefaultPort(p, nextPort)));
                   }

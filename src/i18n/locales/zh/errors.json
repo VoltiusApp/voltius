@@ -127,7 +127,11 @@
         "failed": "配对未完成，请重试。",
         "stopped": "配对已停止。请重新打开“配对设备”再试。"
       }
-    }
+    },
+    "local-host-not-trusted": "此本地主机会在此设备上使用尚未获准的设置：{{command}}",
+    "local-host-settings-hidden-characters": "此本地主机的设置包含换行符或不可见字符，因此未打开。",
+    "local-host-settings-invalid": "此本地主机包含无效设置（{{field}}），因此未打开。",
+    "local-host-working-directory-not-found": "此本地主机的工作目录不存在：{{path}}"
   },
   "errorAt": {
     "proxy": "代理 {{proxy}}：{{cause}}",

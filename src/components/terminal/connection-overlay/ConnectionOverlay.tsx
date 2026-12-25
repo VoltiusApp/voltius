@@ -20,7 +20,7 @@ import { DismissBlockedContext } from "./dismissBlocked";
 import type { ConnectionOverlayProps } from "./types";
 import { activateStep, isMissingUsernameError, isNoAuthError, isPassphraseError } from "./utils";
 import { isVaultErrorCode } from "@/services/vaultErrors";
-import { RefusedProxyCommand, useProxyCommandApproval } from "@/components/shared/ProxyCommandApproval";
+import { RefusedLocalHost, RefusedProxyCommand, useLocalHostApproval, useProxyCommandApproval } from "@/components/shared/ProxyCommandApproval";
 
 export default function ConnectionOverlay({
   sessionId,
@@ -51,6 +51,7 @@ export default function ConnectionOverlay({
   onUseHostCredential,
   onEnableLegacyAlgorithms,
   proxyCommandPrompt,
+  localHostPrompt,
   variant,
 }: ConnectionOverlayProps) {
   const dismissBlocked = useDismissBlockedReason(sessionId);
@@ -72,6 +73,7 @@ export default function ConnectionOverlay({
   const [choosing, setChoosing] = useState(false);
   useEffect(() => setChoosing(false), [identityPick]);
   const approval = useProxyCommandApproval(proxyCommandPrompt);
+  const localApproval = useLocalHostApproval(localHostPrompt);
 
   if (!visible) return null;
 
@@ -88,13 +90,16 @@ export default function ConnectionOverlay({
   const showUsernamePrompt = prompting && isMissingUsernameError(errorMessage) && !!onRetryWithAuth;
   const showAuthPrompt = prompting && isNoAuthError(errorMessage) && !!onRetryWithAuth;
   const proxyCommandShown = isError && errorCode === "proxy-command-not-trusted" && !!proxyCommandPrompt;
+  const localHostShown = isError && errorCode === "local-host-not-trusted" && !!localHostPrompt;
   // An error the user can fix in one click: the retry button does that first.
   const fix = !isError ? undefined
     : errorCode === "ssh-legacy-algorithms-required" && onEnableLegacyAlgorithms
       ? { label: t("terminal.overlay.connectionError.enableLegacyAndRetry"), run: onEnableLegacyAlgorithms, disabled: false }
-      : proxyCommandShown
-        ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: () => void approval.allow(), disabled: approval.saving }
-        : undefined;
+      : localHostShown
+        ? { label: t("terminal.overlay.connectionError.allowLocalHostAndRetry"), run: () => void localApproval.allow(), disabled: localApproval.saving }
+        : proxyCommandShown
+          ? { label: t("terminal.overlay.connectionError.allowProxyCommandAndRetry"), run: () => void approval.allow(), disabled: approval.saving }
+          : undefined;
   const checking = isConnecting && (netbirdChallenge || tailscaleAuth);
   const verify = tailscaleAuth?.state === "verify" ? tailscaleAuth : undefined;
   const checkUrl = netbirdChallenge?.verificationUri ?? verify?.url;
@@ -201,10 +206,16 @@ export default function ConnectionOverlay({
 
               {isError && (
                 <ConnectionErrorPanel
-                  errorMessage={proxyCommandShown ? t("terminal.overlay.connectionError.proxyCommandNotAllowed") : errorMessage}
-                  detail={proxyCommandShown && proxyCommandPrompt && (
-                    <RefusedProxyCommand command={proxyCommandPrompt.command} error={approval.error} />
-                  )}
+                  errorMessage={localHostShown
+                    ? t("terminal.overlay.connectionError.localHostNotAllowed")
+                    : proxyCommandShown
+                      ? t("terminal.overlay.connectionError.proxyCommandNotAllowed")
+                      : errorMessage}
+                  detail={localHostShown && localHostPrompt
+                    ? <RefusedLocalHost details={localHostPrompt.details} error={localApproval.error} />
+                    : proxyCommandShown && proxyCommandPrompt
+                      ? <RefusedProxyCommand command={proxyCommandPrompt.command} error={approval.error} />
+                      : undefined}
                   retryLabel={fix?.label}
                   retryDisabled={fix?.disabled}
                   onRetry={fix?.run ?? onRetry}

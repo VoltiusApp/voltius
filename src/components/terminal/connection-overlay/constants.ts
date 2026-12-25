@@ -24,6 +24,10 @@ export function getSshSteps(knocks = false): StepConfig[] {
   ];
 }
 
+export function getLocalSteps(): StepConfig[] {
+  return [{ id: "opening_shell", label: i18n.t("terminal.overlay.steps.openingShell") }];
+}
+
 export function getSftpSteps(): StepConfig[] {
   return [
     wakeStep(),

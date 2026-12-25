@@ -1,5 +1,6 @@
 import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
+import { localShellName } from "@/utils/localHost";
 import i18n from "@/i18n";
 
 export function connectionDisplayName(c: {
@@ -16,8 +17,7 @@ export function connectionDisplayName(c: {
     return c.name?.trim() || c.serial_port || i18n.t("common.serialDevice");
   }
   if (c.connection_type === "local") {
-    const shell = c.local?.shell?.trim().split(/[\\/]/).pop();
-    return c.name?.trim() || shell || i18n.t("connections.form.protocolLocal");
+    return c.name?.trim() || localShellName(c.local) || i18n.t("connections.form.protocolLocal");
   }
   if (c.connection_type === "database" && c.database?.engine === "sqlite") {
     return c.name?.trim() || c.database.sqlite_path || "SQLite";
