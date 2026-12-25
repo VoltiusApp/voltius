@@ -282,6 +282,7 @@
     },
     "sshAgent": {
       "option": "SSH ajanı",
+      "identityHint": "SSH ajanı kullanmak için “Kimlik yok” seçeneğini seçin.",
       "anyKey": "Ajanın sunduğu herhangi bir anahtar",
       "notHeld": "Şu anda ajanda değil",
       "hint": "Anahtar, bağlanan cihazın ajanında kalır ve imzayı ajan atar. Donanım anahtarlarıyla çalışır.",

@@ -282,6 +282,7 @@
     },
     "sshAgent": {
       "option": "SSH agent",
+      "identityHint": "To use an SSH agent, choose “No identity”.",
       "anyKey": "Any key the agent offers",
       "notHeld": "Not in the agent right now",
       "hint": "The key stays in the agent of the device that connects, which signs for it. Works with hardware keys.",

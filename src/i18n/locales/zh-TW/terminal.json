@@ -392,7 +392,7 @@
       },
       "agentWait": {
         "title": "正在等待 SSH 代理程式",
-        "description": "請觸碰安全金鑰、輸入其 PIN，或核准 SSH 代理程式的要求。"
+        "description": "如有提示，請輸入安全金鑰的 PIN，然後在金鑰閃爍時觸碰它。或在代理程式中核准要求。"
       },
       "authQuestion": {
         "title": "伺服器詢問",

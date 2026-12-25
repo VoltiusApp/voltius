@@ -282,6 +282,7 @@
     },
     "sshAgent": {
       "option": "SSH-Agent",
+      "identityHint": "Für einen SSH-Agent „Keine Identität“ wählen.",
       "anyKey": "Jeder Schlüssel, den der Agent anbietet",
       "notHeld": "Derzeit nicht im Agent",
       "hint": "Der Schlüssel bleibt im Agent des Geräts, das verbindet. Der Agent signiert damit. Funktioniert auch mit Hardware-Schlüsseln.",

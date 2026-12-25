@@ -413,7 +413,7 @@
       },
       "agentWait": {
         "title": "Aguardando o agente SSH",
-        "description": "Toque na sua chave de segurança, digite o PIN dela ou aprove a solicitação do seu agente SSH."
+        "description": "Digite o PIN da sua chave de segurança, se solicitado, e toque na chave quando ela piscar. Ou aprove a solicitação no seu agente."
       },
       "authQuestion": {
         "title": "O servidor pergunta",

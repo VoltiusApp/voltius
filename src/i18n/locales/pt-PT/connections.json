@@ -282,6 +282,7 @@
     },
     "sshAgent": {
       "option": "Agente SSH",
+      "identityHint": "Para usar um agente SSH, escolha “Sem identidade”.",
       "anyKey": "Qualquer chave oferecida pelo agente",
       "notHeld": "Não está no agente de momento",
       "hint": "A chave fica no agente do dispositivo que se liga, e é ele que assina. Funciona com chaves físicas.",

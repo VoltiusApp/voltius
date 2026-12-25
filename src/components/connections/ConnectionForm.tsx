@@ -1206,6 +1206,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 onChange={(id) => { markDirty(); setIdentityId(id); }}
                 onGoToKeychain={() => setActiveNav("keychain")}
               />
+              {identityId && protocol === "ssh" && !isMobile && !locks("identity_id") && (
+                <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.sshAgent.identityHint")}</p>
+              )}
             </LockedField>
             )}
 

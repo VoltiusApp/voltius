@@ -402,7 +402,7 @@
       },
       "agentWait": {
         "title": "SSH ajanı bekleniyor",
-        "description": "Güvenlik anahtarınıza dokunun, PIN'ini girin veya SSH ajanınızın isteğini onaylayın."
+        "description": "İstenirse güvenlik anahtarınızın PIN'ini girin, ardından anahtar yanıp söndüğünde ona dokunun. Ya da isteği ajanınızda onaylayın."
       },
       "authQuestion": {
         "title": "Sunucu soruyor",

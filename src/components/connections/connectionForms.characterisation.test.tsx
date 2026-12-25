@@ -1186,6 +1186,14 @@ test("a host on the SSH agent keeps it through an edit and offers no key to past
   expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
 });
 
+test("an SSH host with an identity says how to reach the SSH agent option", () => {
+  renderSsh({ initial: conn({ identity_id: "id-1" }) });
+  expect(screen.getByText("connections.sshAgent.identityHint")).toBeTruthy();
+  cleanup();
+  renderSsh({ initial: conn({}) });
+  expect(screen.queryByText("connections.sshAgent.identityHint")).toBeNull();
+});
+
 test("local terminal form saves its settings without a host or credentials", async () => {
   const { onSubmit, ref } = renderSsh({
     initial: conn({

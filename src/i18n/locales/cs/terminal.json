@@ -424,7 +424,7 @@
       },
       "agentWait": {
         "title": "Čeká se na SSH agenta",
-        "description": "Dotkněte se bezpečnostního klíče, zadejte jeho PIN nebo potvrďte požadavek SSH agenta."
+        "description": "Zadejte PIN bezpečnostního klíče, pokud o něj budete požádáni, a dotkněte se klíče, až začne blikat. Nebo potvrďte požadavek ve svém agentovi."
       },
       "authQuestion": {
         "title": "Server se ptá",

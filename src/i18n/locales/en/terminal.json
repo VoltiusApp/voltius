@@ -402,7 +402,7 @@
       },
       "agentWait": {
         "title": "Waiting for the SSH agent",
-        "description": "Touch your security key, enter its PIN or approve the request from your SSH agent."
+        "description": "Enter your security key's PIN if asked, then touch the key when it blinks. Or approve the request in your agent."
       },
       "authQuestion": {
         "title": "The server asks",

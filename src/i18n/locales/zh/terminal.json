@@ -398,7 +398,7 @@
       },
       "agentWait": {
         "title": "正在等待 SSH 代理",
-        "description": "请触摸安全密钥、输入其 PIN，或批准 SSH 代理的请求。"
+        "description": "如有提示，请输入安全密钥的 PIN，然后在密钥闪烁时触摸它。或者在代理中批准请求。"
       },
       "authQuestion": {
         "title": "服务器询问",
