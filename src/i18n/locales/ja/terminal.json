@@ -328,6 +328,9 @@
         "allowProxyCommandFailed": "承認を保存できませんでした：{{error}}",
         "dismiss": "閉じる",
         "allowLocalHostAndRetry": "このデバイスでこれらの設定を許可して接続",
+        "localHostTitle": "このローカルターミナルを許可しますか？",
+        "localHostHomeDirectory": "ホームディレクトリ",
+        "localHostNone": "なし",
         "localHostNotAllowed": "このローカルホストは、このデバイスでまだ許可されていないコマンドを実行します:",
         "allowLocalHostFailed": "承認を保存できませんでした: {{error}}"
       },

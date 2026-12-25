@@ -339,6 +339,9 @@
         "allowProxyCommandFailed": "Impossible d'enregistrer l'autorisation : {{error}}",
         "dismiss": "Ignorer",
         "allowLocalHostAndRetry": "Autoriser ces paramètres sur cet appareil et se connecter",
+        "localHostTitle": "Autoriser ce terminal local ?",
+        "localHostHomeDirectory": "répertoire personnel",
+        "localHostNone": "aucune",
         "localHostNotAllowed": "Cet hôte local exécute sur cet appareil des commandes qui n'ont pas encore été autorisées ici :",
         "allowLocalHostFailed": "Impossible d'enregistrer l'autorisation : {{error}}"
       },

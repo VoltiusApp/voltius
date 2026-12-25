@@ -597,6 +597,7 @@ pub fn run() {
             terminal_output::terminal_output_attach,
             terminal_output::terminal_output_detach,
             commands::local::local_disconnect,
+            commands::local::local_startup_settled,
             commands::local::local_send_input,
             commands::local::local_resize,
             commands::http::http_request,

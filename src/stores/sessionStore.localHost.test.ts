@@ -167,7 +167,7 @@ test("the configured working directory wins over a tracked one", async () => {
 });
 
 test("a refused local host stops with its prompt and retries after approval", async () => {
-  const refused = new BackendError("local-host-not-trusted", "not allowed", { command: "key", details: "Shell: /bin/zsh" });
+  const refused = new BackendError("local-host-not-trusted", "not allowed", { command: "key" });
   h.localConnect.mockRejectedValueOnce(refused);
 
   const id = await useSessionStore.getState().connect(connection.id);
@@ -175,7 +175,7 @@ test("a refused local host stops with its prompt and retries after approval", as
   expect(failed).toMatchObject({
     status: "error",
     errorCode: "local-host-not-trusted",
-    errorParams: { command: "key", details: "Shell: /bin/zsh" },
+    errorParams: { command: "key" },
   });
 
   await useSessionStore.getState().reconnect(id);
@@ -187,7 +187,7 @@ test("a refused local host stops with its prompt and retries after approval", as
 test("retry after a refusal keeps the tracked directory outside approval", async () => {
   const tracked = { ...connection, id: "c-retry", name: "tracked", env_vars: [], local: { shell: "/bin/zsh" } } as unknown as Connection;
   h.connections.push(tracked);
-  const refused = new BackendError("local-host-not-trusted", "not allowed", { command: "key", details: "Shell: /bin/zsh" });
+  const refused = new BackendError("local-host-not-trusted", "not allowed", { command: "key" });
   h.localConnect.mockRejectedValueOnce(refused);
 
   const id = useSessionStore.getState().beginSession(tracked.id, "/other/project");

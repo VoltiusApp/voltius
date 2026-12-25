@@ -186,6 +186,11 @@ export async function localDisconnect(sessionId: string): Promise<void> {
   return invoke("local_disconnect", { sessionId });
 }
 
+/** Resolves once the session has no startup command waiting to be typed. */
+export async function localStartupSettled(sessionId: string): Promise<void> {
+  return invoke("local_startup_settled", { sessionId });
+}
+
 export async function localSendInput(sessionId: string, data: Uint8Array): Promise<void> {
   return invoke("local_send_input", { sessionId, data: Array.from(data) });
 }

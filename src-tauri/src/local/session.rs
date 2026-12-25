@@ -1,3 +1,4 @@
+use crate::commands::wsl;
 use crate::error::{AppError, ErrorCode};
 use crate::local::flatpak;
 use crate::shell_integration;
@@ -18,6 +19,7 @@ pub struct LocalSession {
     pub child: SharedChild,
     pub tempfiles: Vec<PathBuf>,
     pub(crate) startup_gate: SharedStartupGate,
+    startup_done: Option<sync::watch::Receiver<()>>,
 }
 
 /// Prompt readiness shared by the reader thread and the startup-command thread.
@@ -92,17 +94,51 @@ fn home_dir() -> Option<String> {
     }
 }
 
+fn is_wsl_shell(shell: &str) -> bool {
+    cfg!(windows)
+        && std::path::Path::new(shell)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("wsl"))
+}
+
+/// `~`, `$HOME` and `/` paths belong to the distro; anything else is a Windows path.
+fn is_distro_path(dir: &str) -> bool {
+    dir.starts_with(['/', '~', '$'])
+}
+
+/// Expands `dir` and checks it where the shell will run: the distro, the Flatpak host or here.
+async fn resolve_dir(dir: &str, in_wsl: bool) -> (String, bool) {
+    let dir = dir.trim();
+    if in_wsl && is_distro_path(dir) {
+        let home = wsl::exec_in_default(&["printenv", "HOME"])
+            .await
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        let dir = expand_home(dir, home.as_deref());
+        let exists = wsl::exec_in_default(&["test", "-d", &dir]).await.is_some();
+        return (dir, exists);
+    }
+    let dir = expand_home(dir, home_dir().as_deref());
+    let exists = if flatpak::spawns_on_host() {
+        flatpak::host_test("-d", &dir).await
+    } else {
+        std::path::Path::new(&dir).is_dir()
+    };
+    (dir, exists)
+}
+
 /// Expand and check a saved host's configured working directory. A missing
 /// configured directory stops the spawn; an absent configured directory falls
 /// back to the tracked one when it exists, else to home.
-fn saved_host_cwd(
+async fn saved_host_cwd(
     configured: Option<String>,
     tracked: Option<String>,
+    in_wsl: bool,
 ) -> Result<Option<String>, AppError> {
-    let home = home_dir();
-    let expand = |dir: String| expand_home(&dir, home.as_deref()).trim().to_string();
-    if let Some(dir) = configured.map(expand).filter(|dir| !dir.is_empty()) {
-        if !std::path::Path::new(&dir).is_dir() {
+    let set = |dir: &String| !dir.trim().is_empty();
+    if let Some(dir) = configured.filter(set) {
+        let (dir, exists) = resolve_dir(&dir, in_wsl).await;
+        if !exists {
             return Err(AppError::coded(
                 ErrorCode::LocalHostWorkingDirectoryNotFound,
                 format!("The local host's working directory does not exist: {dir}"),
@@ -111,13 +147,14 @@ fn saved_host_cwd(
         }
         return Ok(Some(dir));
     }
-    if let Some(dir) = tracked
-        .map(expand)
-        .filter(|dir| !dir.is_empty() && std::path::Path::new(dir).is_dir())
-    {
-        return Ok(Some(dir));
+    if let Some(dir) = tracked.filter(set) {
+        let (dir, exists) = resolve_dir(&dir, in_wsl).await;
+        if exists {
+            return Ok(Some(dir));
+        }
     }
-    Ok(home.filter(|home| std::path::Path::new(home).is_dir()))
+    let (home, exists) = resolve_dir("~", in_wsl).await;
+    Ok(exists.then_some(home))
 }
 
 /// Generation-aware guard so a stale reader thread of a replaced session never
@@ -162,9 +199,13 @@ fn note_user_input(gate: &SharedStartupGate, data: &[u8]) {
     if data.first() == Some(&0x1b) {
         return;
     }
+    cancel_startup(gate);
+}
+
+/// Drops a startup command that has not been typed yet and ends its waiter.
+fn cancel_startup(gate: &SharedStartupGate) {
     let (lock, wake) = &**gate;
-    let mut state = lock.lock().unwrap();
-    state.user_typed = true;
+    lock.lock().unwrap().user_typed = true;
     wake.notify_all();
 }
 
@@ -173,6 +214,7 @@ fn note_user_input(gate: &SharedStartupGate, data: &[u8]) {
 /// without a marker hook still gets it after `wait`. With a marker expected,
 /// a timeout drops the command (it could land in an editor or password prompt)
 /// and calls `on_skipped`; any user input before then also skips the command.
+/// The returned channel closes once the command was typed or dropped.
 fn send_startup_command(
     input_tx: std::sync::mpsc::SyncSender<Vec<u8>>,
     gate: SharedStartupGate,
@@ -180,8 +222,10 @@ fn send_startup_command(
     expect_marker: bool,
     wait: Duration,
     on_skipped: impl FnOnce() + Send + 'static,
-) {
+) -> sync::watch::Receiver<()> {
+    let (done_tx, done_rx) = sync::watch::channel(());
     std::thread::spawn(move || {
+        let _done = done_tx;
         let (lock, wake) = &*gate;
         let mut state = lock.lock().unwrap();
         let deadline = Instant::now() + wait;
@@ -208,6 +252,7 @@ fn send_startup_command(
             on_skipped();
         }
     });
+    done_rx
 }
 
 /// Replaced with the path of the temporary key file when a local command tab
@@ -337,7 +382,7 @@ pub struct LocalSessionManager {
 /// race its cold start. Runs hidden (no console window) and ignores failures and hangs.
 #[cfg(windows)]
 async fn prewarm_wsl(wsl_path: &str) {
-    use crate::commands::{win_proc, wsl};
+    use crate::commands::win_proc;
     let mut cmd = tokio::process::Command::new(wsl_path);
     cmd.args(["--", "true"]);
     win_proc::prevent_visible_child_window(&mut cmd);
@@ -368,11 +413,6 @@ impl LocalSessionManager {
         startup_command: Option<String>,
         saved_host: bool,
     ) -> Result<(), AppError> {
-        let cwd = if saved_host {
-            saved_host_cwd(cwd, fallback_cwd)?
-        } else {
-            cwd
-        };
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(PtySize {
@@ -404,17 +444,16 @@ impl LocalSessionManager {
         // (the equivalent of a manual `wsl -- true`) so the PTY session below
         // attaches to an already-running distro. Best-effort: a failure here is
         // surfaced by the real launch instead.
+        let in_wsl = is_wsl_shell(&shell);
         #[cfg(windows)]
-        {
-            let is_wsl = std::path::Path::new(&shell)
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .map(|s| s.eq_ignore_ascii_case("wsl"))
-                .unwrap_or(false);
-            if is_wsl {
-                prewarm_wsl(&shell).await;
-            }
+        if in_wsl {
+            prewarm_wsl(&shell).await;
         }
+        let cwd = if saved_host {
+            saved_host_cwd(cwd, fallback_cwd, in_wsl).await?
+        } else {
+            cwd
+        };
 
         // Optional invisible OSC 7 injection via per-shell rcfile + custom
         // args. Falls back silently if the rcfile can't be written. A custom
@@ -442,6 +481,11 @@ impl LocalSessionManager {
             Some(ref info) => (info.program.clone(), info.args.clone(), info.env.clone()),
             None => (shell, args.unwrap_or_default(), Vec::new()),
         };
+        if saved_host && in_wsl {
+            if let Some(dir) = cwd.as_deref().filter(|d| is_distro_path(d)) {
+                args.splice(0..0, ["--cd".to_string(), dir.to_string()]);
+            }
+        }
         let uses_key = args.iter().any(|a| a.contains(KEY_FILE_PLACEHOLDER));
         let key_path = if uses_key {
             match key_content.filter(|c| !c.is_empty()) {
@@ -534,6 +578,7 @@ impl LocalSessionManager {
         // sees the new generation and drops stale output/close events.
         let previous = self.sessions.lock().await.remove(&session_id);
         if let Some(s) = previous {
+            cancel_startup(&s.startup_gate);
             let _ = s.child.lock().unwrap().kill();
             // A retry reuses the session id, so the new spawn's temp files live at
             // the same paths; only remove files the new session does not own.
@@ -565,6 +610,7 @@ impl LocalSessionManager {
                 }
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => {
+                        cancel_startup(&startup_gate_r);
                         // A stale reader shares temp paths with its replacement and
                         // must not remove them.
                         if is_current(&generations_r, &id_r, generation) {
@@ -608,27 +654,28 @@ impl LocalSessionManager {
 
         // Type the startup command once the real prompt is ready, not on the
         // first escape sequence an rc file may print.
-        if let Some(command) = startup_command
+        let startup_done = startup_command
             .map(|c| c.trim().to_string())
             .filter(|c| !c.is_empty())
-        {
-            let app_skipped = app.clone();
-            let id_skipped = session_id.clone();
-            send_startup_command(
-                input_tx.clone(),
-                Arc::clone(&startup_gate),
-                command,
-                marker_expected,
-                if marker_expected {
-                    STARTUP_COMMAND_MARKER_WAIT
-                } else {
-                    STARTUP_COMMAND_FALLBACK
-                },
-                move || {
-                    let _ = app_skipped.emit(&format!("local-startup-skipped-{id_skipped}"), ());
-                },
-            );
-        }
+            .map(|command| {
+                let app_skipped = app.clone();
+                let id_skipped = session_id.clone();
+                send_startup_command(
+                    input_tx.clone(),
+                    Arc::clone(&startup_gate),
+                    command,
+                    marker_expected,
+                    if marker_expected {
+                        STARTUP_COMMAND_MARKER_WAIT
+                    } else {
+                        STARTUP_COMMAND_FALLBACK
+                    },
+                    move || {
+                        let _ =
+                            app_skipped.emit(&format!("local-startup-skipped-{id_skipped}"), ());
+                    },
+                )
+            });
 
         let session = LocalSession {
             input_tx,
@@ -636,9 +683,23 @@ impl LocalSessionManager {
             child,
             tempfiles,
             startup_gate,
+            startup_done,
         };
         self.sessions.lock().await.insert(session_id, session);
         Ok(())
+    }
+
+    /// Resolves once no startup command is waiting to be typed.
+    pub async fn startup_settled(&self, id: &str) {
+        let done = self
+            .sessions
+            .lock()
+            .await
+            .get(id)
+            .and_then(|s| s.startup_done.clone());
+        if let Some(mut done) = done {
+            while done.changed().await.is_ok() {}
+        }
     }
 
     pub async fn send_data(&self, id: &str, data: Vec<u8>) -> Result<(), String> {
@@ -678,6 +739,7 @@ impl LocalSessionManager {
         self.generations.lock().unwrap().remove(id);
         app.state::<TerminalOutputs>().remove(id);
         if let Some(s) = removed {
+            cancel_startup(&s.startup_gate);
             let _ = s.child.lock().unwrap().kill();
             shell_integration::cleanup(&s.tempfiles);
         }
@@ -841,12 +903,67 @@ mod rule_tests {
         );
     }
 
+    #[tokio::test]
+    async fn startup_is_settled_only_after_the_command_is_queued() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        let mut done = send_startup_command(
+            tx,
+            Arc::clone(&gate),
+            "tmux attach".into(),
+            true,
+            Duration::from_secs(30),
+            || {},
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), done.changed())
+                .await
+                .is_err()
+        );
+
+        gate.0.lock().unwrap().ready = true;
+        gate.1.notify_all();
+        assert!(done.changed().await.is_err());
+        assert_eq!(rx.try_recv().unwrap(), b"tmux attach\r");
+    }
+
+    #[tokio::test]
+    async fn cancelling_the_startup_settles_it_without_typing() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        let mut done = send_startup_command(
+            tx,
+            Arc::clone(&gate),
+            "tmux attach".into(),
+            true,
+            Duration::from_secs(30),
+            || panic!("a closed session has nobody to tell"),
+        );
+        cancel_startup(&gate);
+        assert!(done.changed().await.is_err());
+        assert!(rx.try_recv().is_err());
+    }
+
     #[test]
+    fn distro_paths_are_told_from_windows_paths() {
+        for dir in ["/home/me/work", "~", "~/work", "$HOME/work", "${HOME}/work"] {
+            assert!(is_distro_path(dir), "{dir}");
+        }
+        for dir in [r"C:\work", r"\\wsl.localhost\Ubuntu\home\me"] {
+            assert!(!is_distro_path(dir), "{dir}");
+        }
+    }
+
+    #[tokio::test]
     #[allow(clippy::disallowed_methods)]
-    fn saved_host_cwd_must_exist() {
+    async fn saved_host_cwd_must_exist() {
         let missing =
             std::env::temp_dir().join(format!("voltius-missing-cwd-{}", uuid::Uuid::new_v4()));
-        let err = saved_host_cwd(Some(missing.to_string_lossy().into_owned()), None).unwrap_err();
+        let err = saved_host_cwd(Some(missing.to_string_lossy().into_owned()), None, false)
+            .await
+            .unwrap_err();
         assert_eq!(
             err.code(),
             Some(ErrorCode::LocalHostWorkingDirectoryNotFound)
@@ -856,12 +973,20 @@ mod rule_tests {
         let dir_str = dir.to_string_lossy().into_owned();
         // A configured directory wins and must exist.
         assert_eq!(
-            saved_host_cwd(Some(dir_str.clone()), Some("/definitely/missing".into())).unwrap(),
+            saved_host_cwd(
+                Some(dir_str.clone()),
+                Some("/definitely/missing".into()),
+                false
+            )
+            .await
+            .unwrap(),
             Some(dir_str.clone())
         );
         // Without a configured directory the tracked one is used when it exists.
         assert_eq!(
-            saved_host_cwd(None, Some(dir_str.clone())).unwrap(),
+            saved_host_cwd(None, Some(dir_str.clone()), false)
+                .await
+                .unwrap(),
             Some(dir_str)
         );
     }

@@ -339,6 +339,9 @@
         "allowProxyCommandFailed": "Não foi possível guardar a permissão: {{error}}",
         "dismiss": "Dispensar",
         "allowLocalHostAndRetry": "Permitir estas definições neste dispositivo e ligar",
+        "localHostTitle": "Permitir este terminal local?",
+        "localHostHomeDirectory": "pasta pessoal",
+        "localHostNone": "nenhum",
         "localHostNotAllowed": "Este anfitrião local executa neste dispositivo comandos que ainda não foram autorizados aqui:",
         "allowLocalHostFailed": "Não foi possível guardar a autorização: {{error}}"
       },

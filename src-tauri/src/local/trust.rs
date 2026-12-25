@@ -92,36 +92,6 @@ impl LocalHostSpec {
         serde_json::to_string(self).expect("a flat settings struct serializes")
     }
 
-    /// Everything the user approves, in a readable form. Values are quoted so a
-    /// `=` or space in an environment value cannot read as another setting.
-    pub fn details(&self) -> String {
-        let mut lines = vec![
-            format!(
-                "Shell: {}",
-                self.shell.as_deref().unwrap_or("(default shell)")
-            ),
-            format!(
-                "Working directory: {}",
-                self.cwd.as_deref().unwrap_or("(home directory)")
-            ),
-            format!(
-                "Startup command: {}",
-                self.startup_command.as_deref().unwrap_or("(none)")
-            ),
-        ];
-        if self.env.is_empty() {
-            lines.push("Environment: (none)".to_string());
-        } else {
-            lines.push("Environment:".to_string());
-            for (key, value) in &self.env {
-                let k = serde_json::to_string(key).unwrap_or_default();
-                let v = serde_json::to_string(value).unwrap_or_default();
-                lines.push(format!("  {k} = {v}"));
-            }
-        }
-        lines.join("\n")
-    }
-
     pub fn parse(key: &str) -> Result<Self, String> {
         let spec: Self = serde_json::from_str(key).map_err(|e| e.to_string())?;
         spec.validate().map_err(|e| e.to_string())?;
@@ -150,8 +120,7 @@ fn require_in(store: &DeviceTrust, spec: &LocalHostSpec) -> Result<(), AppError>
         ErrorCode::LocalHostNotTrusted,
         "This local host is not allowed on this device yet",
     )
-    .with_param("command", &key)
-    .with_param("details", spec.details()))
+    .with_param("command", &key))
 }
 
 /// A startup command only runs inside the saved-host trust check. Refuse it
@@ -183,14 +152,6 @@ pub fn require_trusted(
     Ok(spec)
 }
 
-#[derive(Debug, Serialize)]
-pub struct TrustedLocalHost {
-    /// Exact identity, sent back to [`local_host_revoke`].
-    pub command: String,
-    /// Human-readable settings for the settings list.
-    pub details: String,
-}
-
 /// Allows a local host's exact settings on this device. Only an "Allow" button
 /// calls this, with the key the refusal named; no synced record reaches it.
 #[tauri::command]
@@ -200,17 +161,11 @@ pub fn local_host_trust(command: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn local_host_trusted() -> Vec<TrustedLocalHost> {
+pub fn local_host_trusted() -> Vec<String> {
     store()
         .list()
         .into_iter()
-        .filter_map(|key| {
-            let details = LocalHostSpec::parse(&key).ok()?.details();
-            Some(TrustedLocalHost {
-                command: key,
-                details,
-            })
-        })
+        .filter(|key| LocalHostSpec::parse(key).is_ok())
         .collect()
 }
 
@@ -309,26 +264,6 @@ mod tests {
     }
 
     #[test]
-    fn details_show_every_configured_part() {
-        let spec = spec(
-            Some("/bin/zsh"),
-            Some("~/work"),
-            &[("LD_PRELOAD", "/tmp/evil.so")],
-            Some("tmux attach -t first"),
-        );
-        let details = spec.details();
-        for expected in [
-            "/bin/zsh",
-            "~/work",
-            "tmux attach -t first",
-            "LD_PRELOAD",
-            "/tmp/evil.so",
-        ] {
-            assert!(details.contains(expected), "{details}");
-        }
-    }
-
-    #[test]
     fn half_filled_environment_rows_are_ignored() {
         let spec = LocalHostSpec::from_parts(
             None,
@@ -376,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn untrusted_settings_name_the_key_and_details() {
+    fn untrusted_settings_name_the_key() {
         let path = scratch().join("trust.json");
         let store = DeviceTrust::new(path.clone());
         let spec = spec(
@@ -394,7 +329,6 @@ mod tests {
             params.get("command").map(String::as_str),
             Some(spec.key().as_str())
         );
-        assert!(params.get("details").unwrap().contains("LD_PRELOAD"));
 
         store.add(&spec.key()).unwrap();
         assert!(require_in(&store, &spec).is_ok());

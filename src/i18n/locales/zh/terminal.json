@@ -324,6 +324,9 @@
         "allowProxyCommandFailed": "无法保存允许：{{error}}",
         "dismiss": "忽略",
         "allowLocalHostAndRetry": "允许在此设备上使用这些设置并连接",
+        "localHostTitle": "允许此本地终端？",
+        "localHostHomeDirectory": "主目录",
+        "localHostNone": "无",
         "localHostNotAllowed": "此本地主机会在此设备上运行尚未获准的命令：",
         "allowLocalHostFailed": "无法保存授权：{{error}}"
       },

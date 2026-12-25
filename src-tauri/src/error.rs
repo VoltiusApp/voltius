@@ -128,7 +128,7 @@ error_codes! {
     ProxyCommandName,
     ProxyCommandStartFailed,
     ProxyCommandQuitEarly,
-    // Local terminal hosts. Params: `command` and `details` for
+    // Local terminal hosts. Params: `command` for
     // LocalHostNotTrusted, `path` for LocalHostWorkingDirectoryNotFound,
     // `field` for LocalHostSettingsInvalid.
     LocalHostNotTrusted,

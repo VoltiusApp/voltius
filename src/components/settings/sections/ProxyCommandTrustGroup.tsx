@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/utils/platform";
 import { describeError } from "@/services/backendErrors";
 import { revokeProxyCommand, trustedProxyCommands } from "@/services/proxyCommandTrust";
-import { revokeLocalHost, trustedLocalHosts } from "@/services/localHostTrust";
+import { localHostDetails, revokeLocalHost, trustedLocalHosts } from "@/services/localHostTrust";
 import { SETTINGS_ROW_BUTTON, SettingRow, SettingsGroup } from "./shared";
 import { reasonTitle } from "@/components/shared/greyed";
 
@@ -101,13 +101,14 @@ export function ProxyCommandTrustGroup() {
 
 /** The saved local host settings this device allowed, each revocable. */
 export function LocalHostTrustGroup() {
+  const { t } = useTranslation();
   return (
     <TrustGroup
       prefix="settings.hosts.localHosts"
       load={trustedLocalHosts}
       revoke={revokeLocalHost}
-      keyOf={(item) => item.command}
-      render={(item) => <code className="font-mono text-xs break-all whitespace-pre-wrap">{item.details}</code>}
+      keyOf={(command) => command}
+      render={(command) => <code className="font-mono text-xs break-all whitespace-pre-wrap">{localHostDetails(command, t)}</code>}
     />
   );
 }

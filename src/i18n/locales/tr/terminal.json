@@ -328,6 +328,9 @@
         "allowProxyCommandFailed": "İzin kaydedilemedi: {{error}}",
         "dismiss": "Kapat",
         "allowLocalHostAndRetry": "Bu ayarları bu cihazda onayla ve bağlan",
+        "localHostTitle": "Bu yerel terminale izin verilsin mi?",
+        "localHostHomeDirectory": "ana dizin",
+        "localHostNone": "yok",
         "localHostNotAllowed": "Bu yerel ana bilgisayar, bu cihazda henüz onaylanmamış komutlar çalıştırır:",
         "allowLocalHostFailed": "Onay kaydedilemedi: {{error}}"
       },

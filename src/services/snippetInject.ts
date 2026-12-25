@@ -1,5 +1,6 @@
 import { broadcastActiveForSession } from "@/stores/layoutStore";
 import { broadcastTargets, hasInputControl } from "@/services/broadcast";
+import { localStartupSettled } from "@/services/local";
 import { sendSessionInput } from "@/services/sessionInput";
 import { encodeSessionText } from "@/stores/sessionStore";
 import { notifySnippets } from "@/services/snippetNotify";
@@ -19,6 +20,8 @@ export async function snippetInject(
   text: string,
   execute: boolean,
 ): Promise<void> {
+  // Input typed before a local host's startup command would cancel that command.
+  if (sessionType === "local") await localStartupSettled(sessionId).catch(() => {});
   if (!execute) {
     // Lazy: sessionStore imports this module and useTerminal imports sessionStore.
     const { pasteToSession } = await import("@/services/terminalPaste");

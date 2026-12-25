@@ -1,15 +1,10 @@
+import type { TFunction } from "i18next";
 import { invoke } from "@/lib/invoke";
-import { backendErrorCode, backendErrorParams, type BackendErrorCode, type ErrorParams } from "@/services/backendErrors";
-
-export interface TrustedLocalHost {
-  command: string;
-  details: string;
-}
+import type { BackendErrorCode, ErrorParams } from "@/services/backendErrors";
 
 export interface LocalHostPrompt {
   /** Exact key the backend refused; sent back by Allow. Never taken from the host record. */
   command: string;
-  details: string;
   retry: () => unknown;
 }
 
@@ -17,8 +12,8 @@ export function trustLocalHost(command: string): Promise<void> {
   return invoke<void>("local_host_trust", { command });
 }
 
-export async function trustedLocalHosts(): Promise<TrustedLocalHost[]> {
-  return (await invoke<TrustedLocalHost[] | undefined>("local_host_trusted")) ?? [];
+export async function trustedLocalHosts(): Promise<string[]> {
+  return (await invoke<string[] | undefined>("local_host_trusted")) ?? [];
 }
 
 export function revokeLocalHost(command: string): Promise<void> {
@@ -30,10 +25,28 @@ type Failure = { errorCode?: BackendErrorCode | null; errorParams?: ErrorParams 
 export function localHostPromptOf(failure: Failure, retry: () => unknown): LocalHostPrompt | undefined {
   if (failure.errorCode !== "local-host-not-trusted") return undefined;
   const command = failure.errorParams?.command;
-  const details = failure.errorParams?.details;
-  return command && details ? { command, details, retry } : undefined;
+  return command ? { command, retry } : undefined;
 }
 
-export function localHostPromptOfError(e: unknown, retry: () => unknown): LocalHostPrompt | undefined {
-  return localHostPromptOf({ errorCode: backendErrorCode(e), errorParams: backendErrorParams(e) }, retry);
+interface LocalHostSettings {
+  shell?: string;
+  cwd?: string;
+  startup_command?: string;
+  env?: Record<string, string>;
+}
+
+/** The settings a trust key names, read from the key itself so the text shown is what Allow approves. */
+export function localHostDetails(command: string, t: TFunction): string {
+  const { shell, cwd, startup_command, env = {} }: LocalHostSettings = JSON.parse(command);
+  const none = t("terminal.overlay.connectionError.localHostNone");
+  const line = (label: string, value: string | undefined, unset: string) => `${t(label)}: ${value ?? `(${unset})`}`;
+  // Quoted so a `=` or space in a value cannot read as another setting.
+  const variables = Object.entries(env).map(([key, value]) => `  ${JSON.stringify(key)} = ${JSON.stringify(value)}`);
+  return [
+    line("connections.form.localShell", shell, t("connections.form.localDefaultShell")),
+    line("connections.form.localCwd", cwd, t("terminal.overlay.connectionError.localHostHomeDirectory")),
+    line("connections.form.localStartupCommand", startup_command, none),
+    line("connections.common.environmentVariables", variables.length ? "" : undefined, none).trimEnd(),
+    ...variables,
+  ].join("\n");
 }

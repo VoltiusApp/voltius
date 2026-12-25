@@ -70,13 +70,7 @@ pub async fn local_list_shells() -> Vec<ShellOption> {
 #[tauri::command]
 pub async fn local_program_exists(program: String) -> bool {
     if crate::local::flatpak::spawns_on_host() {
-        return tokio::process::Command::new("flatpak-spawn")
-            .args(["--host", "test", "-e", &program])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .await
-            .is_ok_and(|s| s.success());
+        return crate::local::flatpak::host_test("-e", &program).await;
     }
     std::path::Path::new(&program).exists()
 }
@@ -300,6 +294,16 @@ pub async fn local_disconnect(
     session_id: String,
 ) -> Result<(), String> {
     state.disconnect(&app, &session_id).await
+}
+
+/// Text sent for the user, such as a snippet, waits here so it cannot cancel the startup command.
+#[tauri::command]
+pub async fn local_startup_settled(
+    state: tauri::State<'_, LocalSessionManager>,
+    session_id: String,
+) -> Result<(), String> {
+    state.startup_settled(&session_id).await;
+    Ok(())
 }
 
 #[tauri::command]

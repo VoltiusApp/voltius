@@ -328,6 +328,9 @@
         "allowProxyCommandFailed": "Die Erlaubnis konnte nicht gespeichert werden: {{error}}",
         "dismiss": "Schließen",
         "allowLocalHostAndRetry": "Diese Einstellungen auf diesem Gerät zulassen und verbinden",
+        "localHostTitle": "Dieses lokale Terminal zulassen?",
+        "localHostHomeDirectory": "Home-Verzeichnis",
+        "localHostNone": "keine",
         "localHostNotAllowed": "Dieser lokale Host führt auf diesem Gerät Befehle aus, die hier noch nicht erlaubt wurden:",
         "allowLocalHostFailed": "Zulassung konnte nicht gespeichert werden: {{error}}"
       },

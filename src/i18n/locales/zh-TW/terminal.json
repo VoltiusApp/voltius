@@ -318,6 +318,9 @@
         "allowProxyCommandFailed": "無法儲存核准設定：{{error}}",
         "dismiss": "關閉",
         "allowLocalHostAndRetry": "允許在此裝置上使用這些設定並連線",
+        "localHostTitle": "允許此本機終端？",
+        "localHostHomeDirectory": "主目錄",
+        "localHostNone": "無",
         "localHostNotAllowed": "此本機主機會在此裝置上執行尚未獲准的命令：",
         "allowLocalHostFailed": "無法儲存授權：{{error}}"
       },

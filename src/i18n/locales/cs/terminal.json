@@ -350,6 +350,9 @@
         "allowProxyCommandFailed": "Povolení nelze uložit: {{error}}",
         "dismiss": "Zavřít",
         "allowLocalHostAndRetry": "Povolit tato nastavení na tomto zařízení a připojit",
+        "localHostTitle": "Povolit tento místní terminál?",
+        "localHostHomeDirectory": "domovský adresář",
+        "localHostNone": "žádné",
         "localHostNotAllowed": "Tento místní hostitel spouští na tomto zařízení příkazy, které zde ještě nebyly povoleny:",
         "allowLocalHostFailed": "Nepodařilo se uložit povolení: {{error}}"
       },

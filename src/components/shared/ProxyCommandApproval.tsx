@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { describeError } from "@/services/backendErrors";
 import { trustProxyCommand, type ProxyCommandPrompt } from "@/services/proxyCommandTrust";
-import { trustLocalHost, type LocalHostPrompt } from "@/services/localHostTrust";
+import { localHostDetails, trustLocalHost, type LocalHostPrompt } from "@/services/localHostTrust";
 
 export interface CommandApprovalState {
   allow: () => Promise<void>;
@@ -70,8 +70,9 @@ export function RefusedProxyCommand({ command, error }: { command: string; error
   return <RefusedCommand text={command} testId="refused-proxy-command" error={error} />;
 }
 
-export function RefusedLocalHost({ details, error }: { details: string; error?: string }) {
-  return <RefusedCommand text={details} testId="refused-local-host" error={error} />;
+export function RefusedLocalHost({ command, error }: { command: string; error?: string }) {
+  const { t } = useTranslation();
+  return <RefusedCommand text={localHostDetails(command, t)} testId="refused-local-host" error={error} />;
 }
 
 function Approval({ prompt, text, trust, errorKey, labelKey, allowKey, testId }: {
@@ -114,20 +115,6 @@ export function ProxyCommandApproval({ prompt }: { prompt: ProxyCommandPrompt })
       labelKey="terminal.overlay.connectionError.proxyCommandNotAllowed"
       allowKey="terminal.overlay.connectionError.allowProxyCommandAndRetry"
       testId="refused-proxy-command"
-    />
-  );
-}
-
-export function LocalHostApproval({ prompt }: { prompt: LocalHostPrompt }) {
-  return (
-    <Approval
-      prompt={prompt}
-      text={prompt.details}
-      trust={trustLocalHost}
-      errorKey="terminal.overlay.connectionError.allowLocalHostFailed"
-      labelKey="terminal.overlay.connectionError.localHostNotAllowed"
-      allowKey="terminal.overlay.connectionError.allowLocalHostAndRetry"
-      testId="refused-local-host"
     />
   );
 }

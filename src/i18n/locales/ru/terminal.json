@@ -350,6 +350,9 @@
         "allowProxyCommandFailed": "Не удалось сохранить разрешение: {{error}}",
         "dismiss": "Закрыть",
         "allowLocalHostAndRetry": "Разрешить эти параметры на этом устройстве и подключиться",
+        "localHostTitle": "Разрешить этот локальный терминал?",
+        "localHostHomeDirectory": "домашний каталог",
+        "localHostNone": "нет",
         "localHostNotAllowed": "Этот локальный хост запускает на этом устройстве команды, которые здесь ещё не разрешены:",
         "allowLocalHostFailed": "Не удалось сохранить разрешение: {{error}}"
       },

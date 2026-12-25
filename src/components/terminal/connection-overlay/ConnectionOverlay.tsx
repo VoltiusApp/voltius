@@ -206,13 +206,14 @@ export default function ConnectionOverlay({
 
               {isError && (
                 <ConnectionErrorPanel
+                  question={localHostShown ? t("terminal.overlay.connectionError.localHostTitle") : undefined}
                   errorMessage={localHostShown
                     ? t("terminal.overlay.connectionError.localHostNotAllowed")
                     : proxyCommandShown
                       ? t("terminal.overlay.connectionError.proxyCommandNotAllowed")
                       : errorMessage}
                   detail={localHostShown && localHostPrompt
-                    ? <RefusedLocalHost details={localHostPrompt.details} error={localApproval.error} />
+                    ? <RefusedLocalHost command={localHostPrompt.command} error={localApproval.error} />
                     : proxyCommandShown && proxyCommandPrompt
                       ? <RefusedProxyCommand command={proxyCommandPrompt.command} error={approval.error} />
                       : undefined}

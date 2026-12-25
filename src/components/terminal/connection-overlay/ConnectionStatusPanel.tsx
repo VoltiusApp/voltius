@@ -67,6 +67,7 @@ export function ReconnectWaitPanel({
 }
 
 export function ConnectionErrorPanel({
+  question,
   errorMessage,
   detail,
   retryLabel,
@@ -74,6 +75,8 @@ export function ConnectionErrorPanel({
   onRetry,
   onDismiss,
 }: {
+  /** Title of a refusal that only waits for the user's yes; it is not shown as a failure. */
+  question?: string;
   errorMessage?: string;
   detail?: ReactNode;
   retryLabel?: string;
@@ -83,10 +86,10 @@ export function ConnectionErrorPanel({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="w-full p-3 rounded-lg bg-red-600/10 border border-red-600/20">
-      <p className="text-status-error text-sm font-medium">{t("terminal.overlay.connectionError.title")}</p>
+    <div className={`w-full p-3 rounded-lg border ${question ? "bg-(--t-bg-elevated) border-(--t-border)" : "bg-red-600/10 border-red-600/20"}`}>
+      <p className={`${question ? "text-(--t-text-bright)" : "text-status-error"} text-sm font-medium`}>{question ?? t("terminal.overlay.connectionError.title")}</p>
       {errorMessage && (
-        <p className="text-status-error/80 text-xs mt-1 wrap-break-word">{errorMessage}</p>
+        <p className={`${question ? "text-(--t-text-secondary)" : "text-status-error/80"} text-xs mt-1 wrap-break-word`}>{errorMessage}</p>
       )}
       {detail}
       <PanelActions
