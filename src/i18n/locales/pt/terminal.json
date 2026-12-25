@@ -337,7 +337,13 @@
         "allowProxyCommandAndRetry": "Permitir este comando neste dispositivo e conectar",
         "proxyCommandNotAllowed": "Este host se conecta por meio de um comando neste dispositivo que ainda não foi permitido aqui:",
         "allowProxyCommandFailed": "Não foi possível salvar a permissão: {{error}}",
-        "dismiss": "Dispensar"
+        "dismiss": "Dispensar",
+        "allowLocalHostAndRetry": "Permitir estas configurações neste dispositivo e conectar",
+        "localHostTitle": "Permitir este terminal local?",
+        "localHostHomeDirectory": "diretório pessoal",
+        "localHostNone": "nenhum",
+        "localHostNotAllowed": "Este host local executa neste dispositivo comandos que ainda não foram permitidos aqui:",
+        "allowLocalHostFailed": "Não foi possível salvar a autorização: {{error}}"
       },
       "hostKeyConflict": {
         "title": "CHAVE DO HOST ALTERADA",

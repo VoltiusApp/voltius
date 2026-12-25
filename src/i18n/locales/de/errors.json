@@ -127,7 +127,11 @@
         "failed": "Das Koppeln wurde nicht abgeschlossen. Versuche es erneut.",
         "stopped": "Das Koppeln wurde beendet. Öffne „Gerät koppeln“ erneut, um es noch einmal zu versuchen."
       }
-    }
+    },
+    "local-host-not-trusted": "Dieser lokale Host verwendet auf diesem Gerät Einstellungen, die hier noch nicht erlaubt wurden: {{command}}",
+    "local-host-settings-hidden-characters": "Die Einstellungen dieses lokalen Hosts enthalten Zeilenumbrüche oder unsichtbare Zeichen, daher wurde er nicht geöffnet.",
+    "local-host-settings-invalid": "Dieser lokale Host hat eine ungültige Einstellung ({{field}}), daher wurde er nicht geöffnet.",
+    "local-host-working-directory-not-found": "Das Arbeitsverzeichnis dieses lokalen Hosts existiert nicht: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",

@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/invoke";
-import type { UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { onTerminalClosed, onTerminalOutput } from "@/services/terminalOutput";
 import { isEnforcedLock, lockedValue, policyRange } from "@/stores/policyStore";
 import { preferredShellSetting } from "@/stores/terminalSettingsStore";
@@ -117,17 +117,39 @@ async function assertCommandAllowed(program: string | undefined): Promise<void> 
   }
 }
 
+export interface LocalConnectOptions {
+  cols?: number;
+  rows?: number;
+  shell?: string;
+  cwd?: string;
+  /** Saved hosts only: tracked directory used when no configured cwd exists; not part of approval. */
+  fallbackCwd?: string;
+  shellIntegration?: boolean;
+  args?: string[];
+  env?: Record<string, string>;
+  keyContent?: string;
+  startupCommand?: string;
+  /** Saved local host: checks this device's allow list and expands `~` in cwd. */
+  savedHost?: boolean;
+}
+
 export async function localConnect(
   sessionId: string,
-  cols: number,
-  rows: number,
-  shell?: string,
-  cwd?: string,
-  shellIntegration?: boolean,
-  args?: string[],
-  env?: Record<string, string>,
-  keyContent?: string,
+  options: LocalConnectOptions = {},
 ): Promise<string | undefined> {
+  const {
+    cols = 80,
+    rows = 24,
+    shell,
+    cwd,
+    fallbackCwd,
+    shellIntegration,
+    args,
+    env,
+    keyContent,
+    startupCommand,
+    savedHost,
+  } = options;
   // A command tab (args given) runs a fixed executable, not a user shell, so
   // the shell-allowlist policy only rejects it when the program is a shell the
   // policy forbids.
@@ -142,10 +164,13 @@ export async function localConnect(
     sessionId, cols, rows,
     shell: spawned ?? null,
     cwd: cwd ?? null,
+    fallbackCwd: fallbackCwd ?? null,
     shellIntegration: shellIntegration ?? null,
     args: args ?? null,
     env: env ?? null,
     keyContent: keyContent ?? null,
+    startupCommand: startupCommand ?? null,
+    savedHost: savedHost ?? false,
   });
   return spawned;
 }
@@ -159,6 +184,11 @@ export async function localReady(sessionId: string): Promise<void> {
 
 export async function localDisconnect(sessionId: string): Promise<void> {
   return invoke("local_disconnect", { sessionId });
+}
+
+/** Resolves once the session has no startup command waiting to be typed. */
+export async function localStartupSettled(sessionId: string): Promise<void> {
+  return invoke("local_startup_settled", { sessionId });
 }
 
 export async function localSendInput(sessionId: string, data: Uint8Array): Promise<void> {
@@ -181,4 +211,9 @@ export async function onLocalClosed(
   callback: (cleanExit: boolean) => void,
 ): Promise<UnlistenFn> {
   return onTerminalClosed(sessionId, true, callback);
+}
+
+/** Fires when a saved host's startup command was dropped because its prompt marker never arrived. */
+export function onLocalStartupSkipped(sessionId: string, callback: () => void): Promise<UnlistenFn> {
+  return listen(`local-startup-skipped-${sessionId}`, () => callback());
 }

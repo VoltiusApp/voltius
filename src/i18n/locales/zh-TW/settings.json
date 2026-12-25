@@ -1604,6 +1604,15 @@
         "revokeFailed": "撤銷失敗：{{error}}",
         "desktopOnly": "代理指令僅於桌面版應用程式執行。"
       },
+      "localHosts": {
+        "title": "已允許的本機終端",
+        "empty": "此裝置上尚未允許任何本機主機。",
+        "desc": "開啟此本機主機時會在此裝置上執行。撤銷後下次會再次詢問。",
+        "revoke": "撤銷",
+        "revokeOne": "撤銷本機主機",
+        "revokeFailed": "無法撤銷：{{error}}",
+        "desktopOnly": "本機終端僅在桌面應用程式中執行。"
+      },
       "persistentSessions": {
         "title": "持續工作階段",
         "desc": "透過將遠端 Shell 包裝在 tmux（若無則退回使用 screen）中，即使斷線也能保持 Shell 與執行中的行程運作。主機須安裝 tmux 或 screen。可在個別主機連線設定的「進階」中覆寫；若主機沒有 tmux，Voltius 也可從主機設定中自行安裝（無須 root 權限）。"

@@ -6,7 +6,8 @@ import {
 import { getToggle } from "./toggleSettingsStore";
 import { resolveRemoteSessions, tombstoneReason } from "./liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
-import { useSessionStore, settleLocalSpawn, spawnLocalSession } from "./sessionStore";
+import { useSessionStore, settleLocalSpawn, spawnLocalConnection, spawnLocalSession } from "./sessionStore";
+import { findAnyConnection } from "./connectionStore";
 import { resumeIfStranded } from "./reconnectBackoff";
 import { useLayoutStore, getPaneSessionIds, type SplitTab } from "./layoutStore";
 import { useUIStore } from "./uiStore";
@@ -14,6 +15,7 @@ import { applyWindowView } from "./workspaceWindowView";
 import { inBackground } from "@/services/authPrompt";
 import { isReplaceSyncPending, whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { setRestoreScrollOffset } from "@/hooks/useTerminal";
+import i18n from "@/i18n";
 import type { SerialConnectParams, TerminalSession } from "@/types";
 import type { SnapshotSession } from "./workspaceSnapshotCore";
 
@@ -31,6 +33,7 @@ function toTerminalSession(s: SnapshotSession): TerminalSession {
     type: s.type,
     encoding: s.encoding,
     localShell: s.localShell,
+    localFallbackCwd: s.type === "local" ? s.cwd : undefined,
     serialConfig: s.serialConfig as SerialConnectParams | undefined,
     webUrl: s.webUrl,
     locked: s.locked,
@@ -153,7 +156,16 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist, ...cwd });
       } else {
-        await settleLocalSpawn(s.id, spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")));
+        const savedHost = !!s.connectionId && s.connectionId !== "local";
+        const connection = savedHost ? findAnyConnection(s.connectionId) : undefined;
+        await settleLocalSpawn(
+          s.id,
+          savedHost
+            ? connection?.connection_type === "local"
+              ? spawnLocalConnection(s.id, connection, s.cwd)
+              : Promise.reject(new Error(i18n.t("common.error.connectionConfigNotFound")))
+            : spawnLocalSession(s.id, { shell: s.localShell, cwd: s.cwd, shellIntegration: getToggle("shell-integration") }),
+        );
       }
     }),
   );

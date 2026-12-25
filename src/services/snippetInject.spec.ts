@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   targets: [] as Target[],
   paste: vi.fn(async (_id: string, _text: string) => true),
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
+  settled: vi.fn(async (_id: string) => {}),
   sessions: [] as Pick<TerminalSession, "id" | "encoding">[],
   notify: vi.fn(),
 }));
@@ -21,6 +22,7 @@ vi.mock("@/services/broadcast", () => ({
   hasInputControl: (id: string) => !h.controlledElsewhere.has(id),
 }));
 vi.mock("@/services/terminalPaste", () => ({ pasteToSession: h.paste }));
+vi.mock("@/services/local", () => ({ localStartupSettled: h.settled }));
 vi.mock("@/services/sessionInput", () => ({ sendSessionInput: h.send }));
 vi.mock("@/stores/sessionStore", () => ({
   encodeSessionText: (id: string, text: string) => encodeTerminalInput(text, h.sessions.find((s) => s.id === id)?.encoding),
@@ -40,6 +42,18 @@ describe("snippetInject", () => {
     h.paste.mockClear();
     h.send.mockClear();
     h.notify.mockClear();
+  });
+
+  it.each([true, false])("a local session gets nothing before its startup command settled (execute: %s)", async (execute) => {
+    let settle = () => {};
+    h.settled.mockImplementationOnce(() => new Promise<void>((resolve) => { settle = resolve; }));
+    const run = snippetInject("l1", "local", "ls", execute);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.paste).not.toHaveBeenCalled();
+    settle();
+    await run;
+    expect(h.send.mock.calls.length + h.paste.mock.calls.length).toBe(1);
   });
 
   it("execute encodes the command in the session's terminal encoding", async () => {
@@ -118,7 +132,8 @@ describe("broadcastSnippetInject", () => {
 
   it("a target outside the broadcast is written alongside the broadcast panes", async () => {
     await broadcastSnippetInject([t("c", "local"), ...both], "uptime", true);
-    expect(sent()).toEqual([["c", "local", "uptime\n"], ["a", "ssh", "uptime\n"], ["b", "serial", "uptime\n"]]);
+    expect(sent()).toHaveLength(3);
+    expect(sent()).toEqual(expect.arrayContaining([["c", "local", "uptime\n"], ["a", "ssh", "uptime\n"], ["b", "serial", "uptime\n"]]));
   });
 
   it("a per-target text gives each broadcast pane its own", async () => {

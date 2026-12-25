@@ -154,7 +154,7 @@ export interface ProxyOverride {
   command?: string;
 }
 
-export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet";
+export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet" | "local";
 
 /** A Telnet host's local echo override; unset follows the server. */
 export type TelnetLocalEcho = "on" | "off";
@@ -185,6 +185,16 @@ export interface DatabaseSettings {
 
 export interface VncSettings {
   view_only?: boolean;
+}
+
+/** A local terminal: shell to start, working directory, and a command typed after startup. */
+export interface LocalSettings {
+  /** Shell path; unset uses the app's preferred shell. */
+  shell?: string;
+  /** Working directory; unset starts in the home directory. Supports `~` and `$HOME`. */
+  cwd?: string;
+  /** Typed into the shell once it starts, e.g. a tmux attach command. */
+  startup_command?: string;
 }
 
 export interface RdpSettings {
@@ -260,6 +270,8 @@ export interface Connection {
   vnc?: VncSettings;
   rdp?: RdpSettings;
   rdp_gateway?: RdpGateway;
+  /** Local terminal settings. */
+  local?: LocalSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -322,6 +334,7 @@ export interface ConnectionFormData {
   vnc?: VncSettings;
   rdp?: RdpSettings;
   rdp_gateway?: RdpGateway;
+  local?: LocalSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -419,6 +432,8 @@ export interface TerminalSession {
   reconnectWait?: "offline" | "slow";
   encoding?: string;
   localShell?: string;
+  /** Local saved host only: tracked directory used when the host sets no cwd. Not part of trust. */
+  localFallbackCwd?: string;
   /** Local only: a non-shell command tab (e.g. the local sftp client). Never snapshot-restored. */
   localCommand?: string;
   localArgs?: string[];

@@ -1615,6 +1615,15 @@
         "revokeFailed": "Nelze odvolat: {{error}}",
         "desktopOnly": "Příkazy proxy běží jen v desktopové aplikaci."
       },
+      "localHosts": {
+        "title": "Povolené místní terminály",
+        "empty": "Na tomto zařízení zatím nebyl povolen žádný místní hostitel.",
+        "desc": "Spustí se na tomto zařízení, když se tento místní hostitel otevře. Zrušte povolení, chcete-li být znovu dotázáni.",
+        "revoke": "Zrušit povolení",
+        "revokeOne": "Zrušit povolení místního hostitele",
+        "revokeFailed": "Nepodařilo se zrušit povolení: {{error}}",
+        "desktopOnly": "Místní terminály běží pouze v desktopové aplikaci."
+      },
       "persistentSessions": {
         "title": "Trvalé relace",
         "desc": "Zachovat shell a běžící procesy i při odpojení spuštěním vzdáleného shellu v tmux (případně ve screen). Vyžaduje tmux nebo screen na hostu. Pro jednotlivé hosty lze nastavit jinou volbu v sekci Pokročilé v nastavení připojení. Pokud host tmux nemá, Voltius může nainstalovat vlastní (bez oprávnění root) z nastavení hostu."

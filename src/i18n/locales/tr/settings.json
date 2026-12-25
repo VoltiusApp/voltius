@@ -1199,6 +1199,15 @@
         "revokeFailed": "İptal edilemedi: {{error}}",
         "desktopOnly": "Proxy komutları yalnızca masaüstü uygulamasında çalışır."
       },
+      "localHosts": {
+        "title": "İzin verilen yerel terminaller",
+        "empty": "Bu cihazda henüz hiçbir yerel ana bilgisayara izin verilmedi.",
+        "desc": "Bu yerel ana bilgisayar açıldığında bu cihazda çalışır. Tekrar sorulması için izni kaldırın.",
+        "revoke": "İzni kaldır",
+        "revokeOne": "Yerel ana bilgisayarın iznini kaldır",
+        "revokeFailed": "İzin kaldırılamadı: {{error}}",
+        "desktopOnly": "Yerel terminaller yalnızca masaüstü uygulamasında çalışır."
+      },
       "persistentSessions": {
         "title": "Kalıcı oturumlar",
         "desc": "Uzak kabuğu tmux içinde çalıştırarak (tmux yoksa screen kullanılır) kabuğunuzu ve çalışan işlemlerinizi bağlantı kesintilerinde canlı tutar. Sunucuda tmux veya screen gerekir. Bağlantı ayarlarındaki Gelişmiş bölümünden her sunucu için ayrı ayarlanabilir. Sunucuda tmux yoksa Voltius, sunucu ayarlarından kendi tmux'unu (root gerekmeden) kurabilir."

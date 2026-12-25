@@ -1366,6 +1366,15 @@
         "revokeFailed": "Widerrufen fehlgeschlagen: {{error}}",
         "desktopOnly": "Proxy-Befehle laufen nur in der Desktop-App."
       },
+      "localHosts": {
+        "title": "Erlaubte lokale Terminals",
+        "empty": "Auf diesem Gerät wurde noch kein lokaler Host erlaubt.",
+        "desc": "Läuft auf diesem Gerät, wenn dieser lokale Host geöffnet wird. Widerrufen Sie es, um erneut gefragt zu werden.",
+        "revoke": "Widerrufen",
+        "revokeOne": "Lokalen Host widerrufen",
+        "revokeFailed": "Widerruf fehlgeschlagen: {{error}}",
+        "desktopOnly": "Lokale Terminals laufen nur in der Desktop-App."
+      },
       "persistentSessions": {
         "title": "Dauerhafte Sitzungen",
         "desc": "Hält deine Shell und laufende Prozesse über Verbindungsabbrüche hinweg am Leben, indem die entfernte Shell in tmux läuft (ersatzweise screen). Erfordert tmux oder screen auf dem Host. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben. Hat der Host kein tmux, kann Voltius in den Einstellungen des Hosts ein eigenes installieren (ohne Root-Rechte)."

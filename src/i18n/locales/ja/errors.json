@@ -127,7 +127,11 @@
         "failed": "ペアリングが完了しませんでした。もう一度お試しください。",
         "stopped": "ペアリングを停止しました。「デバイスをペアリング」をもう一度開いて再試行してください。"
       }
-    }
+    },
+    "local-host-not-trusted": "このローカルホストは、このデバイスでまだ許可されていない設定を使用します: {{command}}",
+    "local-host-settings-hidden-characters": "このローカルホストの設定に改行または不可視文字が含まれているため、開きませんでした。",
+    "local-host-settings-invalid": "このローカルホストに無効な設定（{{field}}）があるため、開きませんでした。",
+    "local-host-working-directory-not-found": "このローカルホストの作業ディレクトリが存在しません: {{path}}"
   },
   "errorAt": {
     "proxy": "プロキシ {{proxy}}: {{cause}}",

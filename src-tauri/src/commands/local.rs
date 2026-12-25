@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use crate::local::session::LocalSessionManager;
 use crate::terminal_output::TerminalOutputs;
 use serde::Serialize;
@@ -69,13 +70,7 @@ pub async fn local_list_shells() -> Vec<ShellOption> {
 #[tauri::command]
 pub async fn local_program_exists(program: String) -> bool {
     if crate::local::flatpak::spawns_on_host() {
-        return tokio::process::Command::new("flatpak-spawn")
-            .args(["--host", "test", "-e", &program])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .await
-            .is_ok_and(|s| s.success());
+        return crate::local::flatpak::host_test("-e", &program).await;
     }
     std::path::Path::new(&program).exists()
 }
@@ -245,11 +240,27 @@ pub async fn local_connect(
     rows: u16,
     shell: Option<String>,
     cwd: Option<String>,
+    fallback_cwd: Option<String>,
     shell_integration: Option<bool>,
     args: Option<Vec<String>>,
     env: Option<HashMap<String, String>>,
     key_content: Option<String>,
-) -> Result<(), String> {
+    startup_command: Option<String>,
+    saved_host: Option<bool>,
+) -> Result<(), AppError> {
+    let saved_host = saved_host.unwrap_or(false);
+    crate::local::trust::ensure_startup_allowed(saved_host, startup_command.as_deref())?;
+    let (shell, cwd, env, startup_command) = if saved_host {
+        let spec = crate::local::trust::require_trusted(shell, cwd, env, startup_command)?;
+        let env = if spec.env.is_empty() {
+            None
+        } else {
+            Some(spec.env.into_iter().collect())
+        };
+        (spec.shell, spec.cwd, env, spec.startup_command)
+    } else {
+        (shell, cwd, env, startup_command)
+    };
     state
         .spawn(
             app,
@@ -258,10 +269,13 @@ pub async fn local_connect(
             rows,
             shell,
             cwd,
+            fallback_cwd,
             shell_integration.unwrap_or(true),
             args,
             env,
             key_content,
+            startup_command,
+            saved_host,
         )
         .await
 }
@@ -280,6 +294,16 @@ pub async fn local_disconnect(
     session_id: String,
 ) -> Result<(), String> {
     state.disconnect(&app, &session_id).await
+}
+
+/// Text sent for the user, such as a snippet, waits here so it cannot cancel the startup command.
+#[tauri::command]
+pub async fn local_startup_settled(
+    state: tauri::State<'_, LocalSessionManager>,
+    session_id: String,
+) -> Result<(), String> {
+    state.startup_settled(&session_id).await;
+    Ok(())
 }
 
 #[tauri::command]

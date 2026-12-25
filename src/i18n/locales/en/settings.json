@@ -1366,6 +1366,15 @@
         "revokeFailed": "Couldn't revoke: {{error}}",
         "desktopOnly": "Proxy commands run only in the desktop app."
       },
+      "localHosts": {
+        "title": "Allowed local terminals",
+        "empty": "No local host has been allowed on this device yet.",
+        "desc": "Runs on this device when this local host opens. Revoke it to be asked again.",
+        "revoke": "Revoke",
+        "revokeOne": "Revoke a local host",
+        "revokeFailed": "Couldn't revoke: {{error}}",
+        "desktopOnly": "Local terminals run only in the desktop app."
+      },
       "persistentSessions": {
         "title": "Persistent sessions",
         "desc": "Keep your shell and running processes alive across disconnects by wrapping the remote shell in tmux (falls back to screen). Requires tmux or screen on the host. Can be overridden per host, under Advanced in the connection's settings. If the host has no tmux, Voltius can install its own (no root needed) from the host's settings."

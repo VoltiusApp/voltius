@@ -127,7 +127,11 @@
         "failed": "O pareamento não foi concluído. Tente novamente.",
         "stopped": "O pareamento parou. Abra Parear um dispositivo de novo para tentar outra vez."
       }
-    }
+    },
+    "local-host-not-trusted": "Este host local usa neste dispositivo configurações que ainda não foram permitidas aqui: {{command}}",
+    "local-host-settings-hidden-characters": "As configurações deste host local contêm quebras de linha ou caracteres invisíveis, por isso não foi aberto.",
+    "local-host-settings-invalid": "Este host local tem uma configuração inválida ({{field}}), por isso não foi aberto.",
+    "local-host-working-directory-not-found": "O diretório de trabalho deste host local não existe: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",

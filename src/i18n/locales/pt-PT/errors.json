@@ -127,7 +127,11 @@
         "failed": "O emparelhamento não foi concluído. Tente novamente.",
         "stopped": "O emparelhamento parou. Abra Emparelhar um dispositivo de novo para tentar outra vez."
       }
-    }
+    },
+    "local-host-not-trusted": "Este anfitrião local usa neste dispositivo definições que ainda não foram autorizadas aqui: {{command}}",
+    "local-host-settings-hidden-characters": "As definições deste anfitrião local contêm quebras de linha ou carateres invisíveis, por isso não foi aberto.",
+    "local-host-settings-invalid": "Este anfitrião local tem uma definição inválida ({{field}}), por isso não foi aberto.",
+    "local-host-working-directory-not-found": "O diretório de trabalho deste anfitrião local não existe: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",

@@ -12,7 +12,7 @@ import { createWrappedLinkProvider } from "@/components/terminal/wrappedLinks";
 import { createCommandTracker, type CommandRegion, type CommandTracker } from "@/components/terminal/commandMarks";
 import { attachKeywordHighlighter, eraseRange, type KeywordHighlighter } from "@/components/terminal/keywordHighlighter";
 import { currentTerminalColors } from "@/utils/terminalColors";
-import { localReady, onLocalOutput, onLocalClosed } from "@/services/local";
+import { localReady, onLocalOutput, onLocalClosed, onLocalStartupSkipped } from "@/services/local";
 import { onSerialOutput, onSerialClosed } from "@/services/serial";
 import { sendSessionInput as sendSessionInputRaw, sendSessionResize } from "@/services/sessionInput";
 import { log } from "@/lib/logger";
@@ -44,6 +44,7 @@ import { getPlatform } from "@/utils/platform";
 import { createOutputDecoder, encodeTerminalInput, type OutputDecoder } from "@/utils/terminalEncoding";
 import i18n from "@/i18n";
 import { pasteClipboardImage } from "@/services/terminalImagePaste";
+import { appToast } from "@/services/appToast";
 import { isPlainSsh, tmuxOnConnect } from "@/services/tmuxOnConnect";
 import type { TerminalTransport } from "@/types";
 
@@ -1208,6 +1209,13 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           }),
         ];
         unlistenPromises.push(...gatedListeners);
+        if (sessionType === "local") {
+          unlistenPromises.push(
+            onLocalStartupSkipped(sessionId, () => {
+              appToast("info", i18n.t("common.toast.localStartupSkipped"));
+            }),
+          );
+        }
         // The backend holds the shell's (or telnet server's) banner and first prompt until this ack.
         void Promise.all(gatedListeners)
           .then(() => localReady(sessionId))

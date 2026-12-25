@@ -127,7 +127,11 @@
         "failed": "Pairing didn't finish. Try again.",
         "stopped": "Pairing stopped. Open Pair a device again to retry."
       }
-    }
+    },
+    "local-host-not-trusted": "This local host runs settings on this device that haven't been allowed here yet: {{command}}",
+    "local-host-settings-hidden-characters": "This local host's settings contain line breaks or invisible characters, so it was not opened.",
+    "local-host-settings-invalid": "This local host has an invalid setting ({{field}}), so it was not opened.",
+    "local-host-working-directory-not-found": "This local host's working directory does not exist: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",
