@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isRawTerminalProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, protocolLabel, webUrl,
+  DESKTOP_DEFAULT_PORT, databasePreview, databaseSubtitle, desktopProtocol, desktopSettings, hasFileBrowser, hostAndPort, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isSupportedConnectionType, isWebProtocol, openIcon, opensOwnPane, opensTerminal, parseWebdavUrl, probesReachability, protocolLabel, webUrl,
 } from "./connectionType";
 import type { ConnectionType } from "@/types";
 
@@ -19,7 +19,7 @@ describe("a host type from a newer version", () => {
   });
 
   it("leaves every known type and a missing one supported", () => {
-    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", undefined] as const) {
+    for (const connection_type of ["ssh", "serial", "ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", "local", undefined] as const) {
       expect(isSupportedConnectionType({ connection_type })).toBe(true);
     }
     expect(isSupportedConnectionType({ connection_type: "toString" as ConnectionType })).toBe(false);
@@ -39,6 +39,23 @@ describe("telnet hosts", () => {
 
   it("are labelled TELNET", () => {
     expect(protocolLabel(telnet)).toBe("TELNET");
+  });
+});
+
+describe("local terminal hosts", () => {
+  const local = { connection_type: "local" } as const;
+
+  it("open a terminal, have no reachability probe and no saved file browser", () => {
+    expect(isLocalProtocol(local)).toBe(true);
+    expect(isLocalProtocol({ connection_type: "ssh" })).toBe(false);
+    expect(opensTerminal(local)).toBe(true);
+    expect(probesReachability(local)).toBe(false);
+    expect(hasFileBrowser(local)).toBe(false);
+    expect(openIcon(local)).toBe("lucide:terminal");
+  });
+
+  it("are labelled LOCAL", () => {
+    expect(protocolLabel(local)).toBe("LOCAL");
   });
 });
 
@@ -173,6 +190,21 @@ describe("isWebProtocol", () => {
     expect(isWebProtocol({ connection_type: "ssh" })).toBe(false);
     expect(isWebProtocol({})).toBe(false);
     expect(isFileOnlyProtocol({ connection_type: "web" })).toBe(false);
+  });
+});
+
+describe("hostAndPort", () => {
+  it("puts an IPv6 address in brackets, so the port can be told apart from it", () => {
+    expect(hostAndPort({ host: "2001:db8::1", port: 22 })).toBe("[2001:db8::1]:22");
+    expect(hostAndPort({ host: "[2001:db8::1]", port: 22 })).toBe("[2001:db8::1]:22");
+    expect(hostAndPort({ host: "fe80::1%eth0", port: 22 })).toBe("[fe80::1%eth0]:22");
+  });
+
+  it("leaves names, IPv4 addresses and socket paths as they are", () => {
+    expect(hostAndPort({ host: "web-01", port: 22 })).toBe("web-01:22");
+    expect(hostAndPort({ host: "10.0.0.9", port: 2222 })).toBe("10.0.0.9:2222");
+    expect(hostAndPort({ host: "/cloudsql/project:region:db", port: 5432 })).toBe("/cloudsql/project:region:db:5432");
+    expect(hostAndPort({})).toBe(":");
   });
 });
 

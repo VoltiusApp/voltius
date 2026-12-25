@@ -7,20 +7,22 @@ import LogoBadge from "./LogoBadge";
 import { systemAuthMethodKey, type SystemAuthPrompt } from "@/hooks/useSystemAuthPrompt";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { WindowControls } from "./WindowControls";
+import { useTitleBarChrome } from "@/hooks/useTitleBarChrome";
 
 export function Layout({ children, onBack }: { children: React.ReactNode; onBack?: () => void }) {
   const { t } = useTranslation();
   const platform = usePlatform();
+  const chrome = useTitleBarChrome();
   return (
     <div className="h-full w-full flex flex-col items-center overflow-y-auto pt-[max(4rem,16vh)] pb-8 bg-(--t-bg-terminal)">
       {platform && !isMobilePlatform(platform) && (
-        <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10 flex items-center justify-end">
+        <div data-tauri-drag-region className={`absolute inset-x-0 top-0 ${chrome.height} flex items-center justify-end`}>
           <WindowControls />
         </div>
       )}
       {onBack && (
         <button onClick={onBack}
-          className="focus-ring absolute top-[max(1.5rem,env(safe-area-inset-top))] left-6 flex items-center gap-1.5 text-xs transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)"
+          className={`focus-ring absolute ${chrome.trafficLights ? `top-0 ${chrome.height} left-[calc(100px/var(--t-ui-scale,1))]` : "top-[max(1.5rem,env(safe-area-inset-top))] left-6"} flex items-center gap-1.5 text-xs transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)`}
         >
           <Icon icon="lucide:arrow-left" width={13} /> {t("layout.auth.back")}
         </button>

@@ -12,7 +12,6 @@ use crate::error::{AppError, ErrorCode};
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -245,16 +244,19 @@ fn is_deceptive(c: char) -> bool {
     )
 }
 
+/// Control characters (except a harmless tab) or invisible/deceptive characters.
+/// Shared with the local terminal trust list so both refuse the same shapes.
+pub(crate) fn has_hidden_chars(text: &str) -> bool {
+    text.chars()
+        .any(|c| (c.is_control() && c != '\t') || is_deceptive(c))
+}
+
 /// What every command must be before it is approved or run: one visible line.
 fn check_command(command: &str) -> Result<(), CommandFailure> {
     if command.trim().is_empty() {
         return Err(CommandFailure::Empty);
     }
-    // A tab is harmless to both shells and common in imported configs.
-    if command
-        .chars()
-        .any(|c| (c.is_control() && c != '\t') || is_deceptive(c))
-    {
+    if has_hidden_chars(command) {
         return Err(CommandFailure::Hidden);
     }
     Ok(())
@@ -410,7 +412,8 @@ fn shell(line: &str) -> tokio::process::Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    let mut cmd = std::process::Command::new(PathBuf::from(root).join(r"System32\cmd.exe"));
+    let mut cmd =
+        std::process::Command::new(std::path::PathBuf::from(root).join(r"System32\cmd.exe"));
     // cmd.exe parses its own command line, so the line goes in unquoted.
     cmd.args(["/d", "/s", "/c"])
         .raw_arg(format!("\"{line}\""))
@@ -427,14 +430,20 @@ fn shell(line: &str) -> tokio::process::Command {
 
 /// The commands this device allowed, read from disk on every use so a revoke or
 /// a deleted file takes effect at once.
-struct Trust {
-    path: PathBuf,
+struct Trust(crate::device_trust::DeviceTrust);
+
+impl std::ops::Deref for Trust {
+    type Target = crate::device_trust::DeviceTrust;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 static DEVICE_TRUST: LazyLock<Mutex<Trust>> = LazyLock::new(|| {
-    Mutex::new(Trust {
-        path: crate::storage::device::path("proxy_command_trust.json"),
-    })
+    Mutex::new(Trust(crate::device_trust::DeviceTrust::new(
+        crate::storage::device::path("proxy_command_trust.json"),
+    )))
 });
 
 fn device_trust() -> std::sync::MutexGuard<'static, Trust> {
@@ -442,36 +451,9 @@ fn device_trust() -> std::sync::MutexGuard<'static, Trust> {
 }
 
 impl Trust {
-    fn list(&self) -> Vec<String> {
-        crate::storage::device::read(&self.path)
-    }
-
-    fn contains(&self, command: &str) -> bool {
-        self.list().iter().any(|c| c == command)
-    }
-
-    fn save(&self, commands: &[String]) -> Result<(), String> {
-        crate::storage::device::write(&self.path, commands)
-    }
-
     fn allow(&self, command: &str) -> Result<(), String> {
         check_command(command).map_err(|e| e.to_string())?;
-        let mut commands = self.list();
-        if commands.iter().any(|c| c == command) {
-            return Ok(());
-        }
-        commands.push(command.to_string());
-        self.save(&commands)
-    }
-
-    fn revoke(&self, command: &str) -> Result<(), String> {
-        let mut commands = self.list();
-        let before = commands.len();
-        commands.retain(|c| c != command);
-        if commands.len() == before {
-            return Ok(());
-        }
-        self.save(&commands)
+        self.0.add(command)
     }
 }
 
@@ -489,13 +471,14 @@ pub fn proxy_command_trusted() -> Vec<String> {
 
 #[tauri::command]
 pub fn proxy_command_revoke(command: String) -> Result<(), String> {
-    device_trust().revoke(&command)
+    device_trust().remove(&command)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::error::Classify;
+    use std::path::PathBuf;
 
     #[allow(clippy::disallowed_methods)]
     fn scratch() -> PathBuf {
@@ -503,7 +486,7 @@ mod tests {
     }
 
     fn trust_at(path: PathBuf) -> Trust {
-        Trust { path }
+        Trust(crate::device_trust::DeviceTrust::new(path))
     }
 
     #[cfg(unix)]
@@ -649,7 +632,7 @@ mod tests {
         let trust = trust_at(path.clone());
         trust.allow("nc %h %p").unwrap();
         trust.allow("ssh -W %h:%p b").unwrap();
-        trust.revoke("nc %h %p").unwrap();
+        trust.remove("nc %h %p").unwrap();
         assert!(!trust.contains("nc %h %p"));
         assert_eq!(trust.list(), vec!["ssh -W %h:%p b".to_string()]);
 
@@ -673,7 +656,7 @@ mod tests {
 
     #[test]
     fn the_device_list_stays_out_of_sync_and_backups() {
-        let path = device_trust().path.clone();
+        let path = device_trust().path().to_path_buf();
         let parent = path.parent().unwrap();
         assert_ne!(parent, crate::storage::config::config_dir_peek());
         assert_eq!(parent.file_name().unwrap(), "local");

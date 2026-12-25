@@ -32,7 +32,7 @@ No account required. Everything below is free, forever.
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
 - **Side tab bar** — Show tabs in a resizable, collapsible vertical rail on the left (Settings → Appearance → Side tab bar), always visible across terminal, vault and SFTP views.
 - **Port forwarding** — Local, remote and dynamic (SOCKS), to a TCP port or a Unix socket.
-- **Local terminal, serial console & Telnet** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop and Telnet for switches, OLTs and other gear without SSH (off until you turn it on, since Telnet is unencrypted). Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
+- **Local terminal, serial console & Telnet** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop and Telnet for switches, OLTs and other gear without SSH (off until you turn it on, since Telnet is unencrypted). Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab. Save local hosts with a shell, working directory, environment and optional startup command (for example `tmux attach -t first || tmux new -s first`); each saved host runs only after you allow its settings on this device.
 - **Containers & monitoring** — Docker and Podman containers, Kubernetes pods, Proxmox LXC, live CPU/memory/disk stats, a process manager.
 
 **Remote desktops**

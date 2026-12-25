@@ -117,7 +117,7 @@ impl WebProxies {
             .clone()
             .call(probe)
             .await
-            .map_err(|e| AppError::from(format!("Could not connect to {host}:{port}: {e}")))?;
+            .map_err(|e| AppError::from(format!("Could not connect to {authority}: {e}")))?;
         let ca_vouches = known_hosts
             .fingerprints_for(&host, port)
             .await

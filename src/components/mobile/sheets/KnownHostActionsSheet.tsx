@@ -8,6 +8,7 @@ import { writeClipboard } from "@/utils/clipboard";
 import type { KnownHost } from "@/types";
 import { SheetActionRow, type SheetAction } from "./SheetActionRow";
 import { previewGuarded } from "./previewGuardedActions";
+import { hostAndPort } from "@/utils/connectionType";
 
 type Mode = "menu" | "confirm-delete" | "move" | "copy";
 
@@ -24,7 +25,7 @@ export default function KnownHostActionsSheet({ host, onClose }: { host: KnownHo
   const currentVaultId = host.vault_id ?? "personal";
   const otherVaults = vaults.filter((v) => v.id !== currentVaultId);
 
-  const displayName = host.name ?? `${host.host}:${host.port}`;
+  const displayName = host.name ?? hostAndPort(host);
 
   if (mode === "confirm-delete") {
     return (

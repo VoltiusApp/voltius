@@ -16,6 +16,7 @@ mod connect_cancel;
 mod crypto;
 mod database;
 mod device_files;
+mod device_trust;
 mod docker;
 mod error;
 mod ftp;
@@ -64,6 +65,8 @@ mod terminal_output;
 mod terminal_windows;
 mod tls;
 mod tmux_pin;
+#[cfg(target_os = "macos")]
+mod traffic_lights;
 #[cfg(target_os = "linux")]
 mod undecorated_resize;
 mod updater;
@@ -314,6 +317,8 @@ pub fn run() {
                 windows_jump_list::install(&app.config().identifier);
                 terminal_windows::create_main(app)?;
                 main_window::restore_and_show(app.handle());
+                #[cfg(target_os = "macos")]
+                main_window::watch_fullscreen(app.handle());
             }
 
             #[cfg(target_os = "ios")]
@@ -391,6 +396,8 @@ pub fn run() {
             terminal_windows::terminal_window_ready,
             #[cfg(desktop)]
             terminal_windows::take_window_requests,
+            #[cfg(desktop)]
+            terminal_windows::title_bar_double_click_action,
             auth::auth_challenge,
             auth::auth_device,
             auth::auth_login,
@@ -590,9 +597,13 @@ pub fn run() {
             commands::local::local_program_exists,
             commands::local::local_connect,
             commands::local::local_ready,
+            local::trust::local_host_trust,
+            local::trust::local_host_trusted,
+            local::trust::local_host_revoke,
             terminal_output::terminal_output_attach,
             terminal_output::terminal_output_detach,
             commands::local::local_disconnect,
+            commands::local::local_startup_settled,
             commands::local::local_send_input,
             commands::local::local_resize,
             commands::http::http_request,
@@ -884,6 +895,8 @@ pub fn run() {
                 proxy::command::kill_all();
                 voltius_desktop::rdp::remove_unfinished();
                 crate::local::session::sweep_stale_key_files(app);
+                #[cfg(target_os = "macos")]
+                main_window::drop_fullscreen_bounds(app);
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

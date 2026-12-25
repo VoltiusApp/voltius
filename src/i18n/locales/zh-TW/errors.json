@@ -134,7 +134,11 @@
         "failed": "配對未完成，請再試一次。",
         "stopped": "配對已停止。請重新開啟「配對裝置」以重試。"
       }
-    }
+    },
+    "local-host-not-trusted": "此本機主機會在此裝置上使用尚未獲准的設定：{{command}}",
+    "local-host-settings-hidden-characters": "此本機主機的設定包含換行符號或不可見字元，因此未開啟。",
+    "local-host-settings-invalid": "此本機主機包含無效設定（{{field}}），因此未開啟。",
+    "local-host-working-directory-not-found": "此本機主機的工作目錄不存在：{{path}}"
   },
   "errorAt": {
     "proxy": "代理伺服器 {{proxy}}：{{cause}}",

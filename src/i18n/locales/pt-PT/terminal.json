@@ -337,7 +337,13 @@
         "allowProxyCommandAndRetry": "Permitir este comando neste dispositivo e ligar",
         "proxyCommandNotAllowed": "Este host liga-se através de um comando neste dispositivo que ainda não foi permitido aqui:",
         "allowProxyCommandFailed": "Não foi possível guardar a permissão: {{error}}",
-        "dismiss": "Dispensar"
+        "dismiss": "Dispensar",
+        "allowLocalHostAndRetry": "Permitir estas definições neste dispositivo e ligar",
+        "localHostTitle": "Permitir este terminal local?",
+        "localHostHomeDirectory": "pasta pessoal",
+        "localHostNone": "nenhum",
+        "localHostNotAllowed": "Este anfitrião local executa neste dispositivo comandos que ainda não foram autorizados aqui:",
+        "allowLocalHostFailed": "Não foi possível guardar a autorização: {{error}}"
       },
       "hostKeyConflict": {
         "title": "CHAVE DO HOST ALTERADA",
@@ -460,7 +466,8 @@
     "xterm": {
       "linkTooltip": "Alt+clique para abrir",
       "sessionClosed": "Sessão encerrada",
-      "serialClosed": "Conexão serial encerrada"
+      "serialClosed": "Conexão serial encerrada",
+      "restoredNewShell": "A sessão anterior terminou no servidor. Nova shell iniciada."
     },
     "pasteImage": {
       "uploading": "A enviar captura de tela",

@@ -51,9 +51,12 @@ export function duplicateSession(sessionId: string, target: DuplicateTarget, anc
   const cwd = inheritedCwd(sessionId);
 
   // begin* return synchronously so the pane appears before the SSH handshake.
-  const newSessionId = session.type === "local"
-    ? store.beginLocalSession(session.localShell, cwd)
-    : store.beginSession(session.connectionId, cwd);
+  const savedLocal = session.type === "local" && session.connectionId !== "local";
+  const newSessionId = savedLocal
+    ? store.beginSession(session.connectionId, cwd)
+    : session.type === "local"
+      ? store.beginLocalSession(session.localShell, cwd)
+      : store.beginSession(session.connectionId, cwd);
 
   if (target === "tab") useLayoutStore.getState().setSplitTabActive(false);
   else placeSplit(anchor ?? { sessionId }, newSessionId, target);

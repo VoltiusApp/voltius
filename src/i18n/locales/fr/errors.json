@@ -134,7 +134,11 @@
         "failed": "L'association n'a pas abouti. Réessayez.",
         "stopped": "L'association s'est arrêtée. Rouvrez « Associer un appareil » pour réessayer."
       }
-    }
+    },
+    "local-host-not-trusted": "Cet hôte local utilise sur cet appareil des paramètres qui n'ont pas encore été autorisés ici : {{command}}",
+    "local-host-settings-hidden-characters": "Les paramètres de cet hôte local contiennent des retours à la ligne ou des caractères invisibles, il n'a donc pas été ouvert.",
+    "local-host-settings-invalid": "Cet hôte local contient un paramètre non valide ({{field}}), il n'a donc pas été ouvert.",
+    "local-host-working-directory-not-found": "Le répertoire de travail de cet hôte local n'existe pas : {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}} : {{cause}}",

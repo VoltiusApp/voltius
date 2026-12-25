@@ -79,7 +79,9 @@
       "sessionRevoked": "This device was signed out of your Voltius account. Sign in again to keep syncing.",
       "signInAgain": "Sign in",
       "undone": "Undone: {{action}}",
-      "redone": "Redone: {{action}}"
+      "redone": "Redone: {{action}}",
+      "localHostDesktopOnly": "Local terminals open in the desktop app.",
+      "localStartupSkipped": "The startup command was not run because the shell never showed a prompt."
     },
     "objectSync": {
       "notSynced": "Not synced · stays on this device",

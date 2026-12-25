@@ -1,6 +1,6 @@
 use crate::error::{AppError, ErrorCode};
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore};
-use crate::proxy::{self, ProxiedStream, ProxySpec};
+use crate::proxy::{self, authority, ProxiedStream, ProxySpec};
 use crate::tls::{self, root_store, PinningVerifier, TLS_PIN_PREFIX};
 use hyper::Uri;
 use hyper_util::client::legacy::connect::{Connected, Connection};
@@ -192,7 +192,8 @@ impl DavConnector {
         match &*inner.policy.lock().await {
             PinPolicy::Stopped => {
                 return Err(io::Error::other(format!(
-                    "The certificate of {host}:{port} is not trusted. Reconnect to review it."
+                    "The certificate of {} is not trusted. Reconnect to review it.",
+                    authority(&host, port)
                 )))
             }
             PinPolicy::Probing(prompt) => {
@@ -235,7 +236,7 @@ async fn dial(inner: &Inner, host: &str, port: u16) -> io::Result<ProxiedStream>
     {
         Err(_) => Err(io::Error::new(
             io::ErrorKind::TimedOut,
-            format!("{host}:{port} did not respond"),
+            format!("{} did not respond", authority(host, port)),
         )),
         Ok(Err(e)) => Err(io::Error::other(e)),
         Ok(Ok(dialed)) => Ok(dialed.stream),

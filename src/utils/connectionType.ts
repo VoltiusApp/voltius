@@ -2,19 +2,20 @@ import type { TFunction } from "i18next";
 import type { Connection, ConnectionType, DatabaseSettings, RdpSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_ICON, SFTP_ICON } from "@/lib/conceptIcons";
+import { bracketHost } from "@/utils/tunnelFormat";
 
 const SUPPORTED_TYPES = new Set<string>(Object.keys({
-  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true,
+  ssh: true, serial: true, ftp: true, webdav: true, web: true, database: true, vnc: true, rdp: true, telnet: true, local: true,
 } satisfies Record<ConnectionType, true>));
 
 /** VNC is never probed: TigerVNC blacklists an address after a few connections that don't authenticate.
  *  Nor is Telnet: each probe takes one of the few vty slots of a switch or OLT, and lands in its log. */
 export function probesReachability(c: Pick<Connection, "connection_type">): boolean {
-  return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet";
+  return c.connection_type !== "serial" && c.connection_type !== "vnc" && c.connection_type !== "telnet" && !isLocalProtocol(c);
 }
 
-export function hostAndPort(c: { host?: string; port?: number }): string {
-  return `${c.host ?? ""}:${c.port ?? ""}`;
+export function hostAndPort(c: { host?: string; port?: number | string }): string {
+  return `${bracketHost(c.host)}:${c.port ?? ""}`;
 }
 
 /** False for a host type saved by a newer version: it can't be opened or copied here. */
@@ -44,6 +45,11 @@ export const TELNET_DEFAULT_PORT = 23;
 
 export function isTelnetProtocol(c: Pick<Connection, "connection_type">): boolean {
   return c.connection_type === "telnet";
+}
+
+/** A terminal on this computer, opened with a local shell instead of a network dial. */
+export function isLocalProtocol(c: Pick<Connection, "connection_type">): boolean {
+  return c.connection_type === "local";
 }
 
 /** Serial and Telnet hosts carry bytes straight into a terminal: there is no shell to
@@ -76,9 +82,10 @@ export function opensTerminal(c: Pick<Connection, "connection_type">): boolean {
   return isSupportedConnectionType(c) && !isFileOnlyProtocol(c) && !opensOwnPane(c);
 }
 
-/** Telnet hosts have none. Serial hosts are ruled out by each caller, which tells them apart differently. */
+/** Telnet hosts have none. Serial hosts are ruled out by each caller, which tells them apart differently.
+ *  Local hosts reach the local machine through the terminal panel, not a saved SFTP target. */
 export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean {
-  return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c);
+  return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c) && !isLocalProtocol(c);
 }
 
 export function openIcon(c: Pick<Connection, "connection_type">): string {
@@ -108,9 +115,8 @@ export function webDefaultPort(secure: boolean | undefined): number {
 
 /** URL a web host opens. Brackets a bare IPv6 literal and drops the scheme's default port. */
 export function webUrl(c: Pick<Connection, "host" | "port" | "web_secure">): string {
-  const host = c.host.includes(":") && !c.host.startsWith("[") ? `[${c.host}]` : c.host;
   const port = c.port && c.port !== webDefaultPort(c.web_secure) ? `:${c.port}` : "";
-  return `${c.web_secure ? "https" : "http"}://${host}${port}/`;
+  return `${c.web_secure ? "https" : "http"}://${bracketHost(c.host)}${port}/`;
 }
 
 export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secure" | "web_secure" | "database">): string {
@@ -122,6 +128,7 @@ export function protocolLabel(c: Pick<Connection, "connection_type" | "ftp_secur
     case "database": return c.database ? DATABASE_ENGINE[c.database.engine].short : "DB";
     case "vnc": return "VNC";
     case "rdp": return "RDP";
+    case "local": return "LOCAL";
     case "ssh":
     case undefined: return "SSH";
     default: return String(c.connection_type).toUpperCase();

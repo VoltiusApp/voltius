@@ -60,6 +60,8 @@ interface LayoutStore {
   movePane(sourcePaneId: string, targetPaneId: string, position: SplitPosition): void;
   detachPane(paneId: string): string | null;
   removeSession(sessionId: string): void;
+  /** Move one session's references (pane leaves and pinned/ordered keys) to a new id. */
+  rekeySession(oldSessionId: string, newSessionId: string): void;
   setRatio(splitNodeId: string, ratio: number): void;
   setActivePane(paneId: string): void;
   setMaximized(paneId: string | null): void;
@@ -229,6 +231,13 @@ function removeSessionFromTree(root: PaneNode, sessionId: string): PaneNode | nu
   if (!first) return second;
   if (!second) return first;
   return { ...root, first, second };
+}
+
+function rekeyTree(root: PaneNode, oldSessionId: string, newSessionId: string): PaneNode {
+  if (root.type === "leaf") {
+    return root.sessionId === oldSessionId ? { ...root, sessionId: newSessionId } : root;
+  }
+  return { ...root, first: rekeyTree(root.first, oldSessionId, newSessionId), second: rekeyTree(root.second, oldSessionId, newSessionId) };
 }
 
 function withoutSession(tab: SplitTab, sessionId: string): SplitTab | null {
@@ -458,6 +467,23 @@ const createLayoutState: StateCreator<LayoutStore> = (set) => ({
     });
 
     return detachedSessionId;
+  },
+
+  rekeySession: (oldSessionId, newSessionId) => {
+    if (oldSessionId === newSessionId) return;
+    set((state) => {
+      const splitTabs = state.splitTabs.map((tab) => {
+        const root = rekeyTree(tab.root, oldSessionId, newSessionId);
+        return root === tab.root ? tab : { ...tab, root };
+      });
+      const activeTab = splitTabs.find((tab) => tab.id === state.activeSplitTabId) ?? null;
+      return {
+        splitTabs,
+        titlebarOrder: replaceKey(state.titlebarOrder, `session:${oldSessionId}`, `session:${newSessionId}`),
+        pinnedKeys: replaceKey(state.pinnedKeys, `session:${oldSessionId}`, `session:${newSessionId}`),
+        ...fieldsFromTab(activeTab),
+      };
+    });
   },
 
   removeSession: (sessionId) => {

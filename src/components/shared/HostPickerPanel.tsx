@@ -20,6 +20,7 @@ import { HostRow } from "./HostRow";
 import { MyDevicesGroup } from "./MyDevicesGroup";
 import type { MyDevice } from "@/services/myDevices";
 import { ICON_HOVER } from "@/components/shared/hoverClasses";
+import { hostAndPort } from "@/utils/connectionType";
 
 export type HostChoice =
   | { kind: "local"; wslDistro?: string }
@@ -193,7 +194,7 @@ export function ConnectionHostRow({ connection: c, isSelected, onClick, multiSel
         )
         : <ConnectionAvatar connection={c} size={28} />}
       name={connectionDisplayName(c)}
-      sub={`${c.username}@${c.host}:${c.port}`}
+      sub={`${c.username}@${hostAndPort(c)}`}
       isSelected={isSelected}
       onClick={onClick}
     />

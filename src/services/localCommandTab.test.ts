@@ -77,7 +77,9 @@ describe("openLocalCommandTab", () => {
     expect(useSessionStore.getState().activeSessionId).toBe(id);
     expect(useUIStore.getState().activeNav).toBe("terminal");
     expect(useUIStore.getState().sftpPanelOpen).toBe(false);
-    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", "/tmp", false, args, { FOO: "bar" }, "KEY");
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+      shell: "/usr/bin/sftp", cwd: "/tmp", shellIntegration: false, args, env: { FOO: "bar" }, keyContent: "KEY",
+    }));
   });
 
   test("drops -i {keyFile} when the connection has no private key material", async () => {
@@ -88,7 +90,9 @@ describe("openLocalCommandTab", () => {
     });
     const session = useSessionStore.getState().sessions.find((s) => s.id === id)!;
     expect(session.localArgs).toEqual(["-oX", "-P", "2222", "alice@example.com"]);
-    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", undefined, false, session.localArgs!, {}, undefined);
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+      shell: "/usr/bin/sftp", cwd: undefined, shellIntegration: false, args: session.localArgs!, env: {}, keyContent: undefined,
+    }));
   });
 
   test("uses PATH for a bare program name without probing the filesystem", async () => {
@@ -162,14 +166,18 @@ describe("openLocalCommandTab", () => {
     const id = await openLocalCommandTab({
       program: "/usr/bin/sftp", args: ["-i", KEY_FILE_PLACEHOLDER, "host"], keyFromConnectionId: "c1",
     });
-    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", undefined, false, ["-i", KEY_FILE_PLACEHOLDER, "host"], {}, "KEY");
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+      shell: "/usr/bin/sftp", shellIntegration: false, args: ["-i", KEY_FILE_PLACEHOLDER, "host"], env: {}, keyContent: "KEY",
+    }));
   });
 
   test("does not pass key material when no argument uses {keyFile}", async () => {
     const id = await openLocalCommandTab({
       program: "/usr/bin/sftp", args: ["host"], keyFromConnectionId: "c1",
     });
-    expect(h.localConnect).toHaveBeenCalledWith(id, 80, 24, "/usr/bin/sftp", undefined, false, ["host"], {}, undefined);
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+      shell: "/usr/bin/sftp", shellIntegration: false, args: ["host"], env: {}, keyContent: undefined,
+    }));
   });
 
   test("places the tab after a split tab's key when the source session is split", async () => {

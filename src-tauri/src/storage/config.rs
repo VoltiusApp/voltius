@@ -48,12 +48,14 @@ pub enum ConnectionType {
     Rdp,
     /// A plaintext Telnet terminal (RFC 854), for equipment without SSH.
     Telnet,
+    /// A terminal on this computer, running a local shell.
+    Local,
     /// A type from a newer version, written back unchanged so a save never turns it into SSH.
     Other(String),
 }
 
 impl ConnectionType {
-    const KNOWN: [Self; 9] = [
+    const KNOWN: [Self; 10] = [
         Self::Ssh,
         Self::Serial,
         Self::Ftp,
@@ -63,6 +65,7 @@ impl ConnectionType {
         Self::Vnc,
         Self::Rdp,
         Self::Telnet,
+        Self::Local,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -76,6 +79,7 @@ impl ConnectionType {
             Self::Vnc => "vnc",
             Self::Rdp => "rdp",
             Self::Telnet => "telnet",
+            Self::Local => "local",
             Self::Other(s) => s,
         }
     }
@@ -104,6 +108,21 @@ impl<'de> Deserialize<'de> for ConnectionType {
 pub struct VncSettings {
     #[serde(default)]
     pub view_only: bool,
+}
+
+/// A local terminal: the shell to start, where to start it, and an optional
+/// command typed into the shell once its first prompt appears.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalSettings {
+    /// Shell path; unset uses the app's preferred shell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<String>,
+    /// Working directory; unset starts in the user's home directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    /// Typed into the interactive shell after it starts (a tmux attach, for example).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_command: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -435,6 +454,9 @@ pub struct Connection {
     pub rdp: Option<RdpSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rdp_gateway: Option<RdpGateway>,
+    /// Local terminal settings (shell, working directory, startup command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<LocalSettings>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
@@ -559,6 +581,8 @@ pub struct ConnectionFormData {
     pub rdp: Option<RdpSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rdp_gateway: Option<RdpGateway>,
+    #[serde(default)]
+    pub local: Option<LocalSettings>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -1521,6 +1545,7 @@ mod tests {
             vnc: None,
             rdp: None,
             rdp_gateway: None,
+            local: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
@@ -1785,7 +1810,11 @@ mod tests {
             let back: ConnectionType = serde_json::from_value(name).unwrap();
             assert_eq!(back, known);
         }
-        for (name, known) in [("vnc", ConnectionType::Vnc), ("rdp", ConnectionType::Rdp)] {
+        for (name, known) in [
+            ("vnc", ConnectionType::Vnc),
+            ("rdp", ConnectionType::Rdp),
+            ("local", ConnectionType::Local),
+        ] {
             let parsed: ConnectionType = serde_json::from_value(name.into()).unwrap();
             assert_eq!(parsed, known);
         }
@@ -1812,6 +1841,31 @@ mod tests {
             assert_eq!(saved["connection_type"], kind);
             assert_eq!(saved[kind], settings);
         }
+    }
+
+    #[test]
+    fn local_terminal_settings_load_and_save() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "local".into();
+        json["local"] = serde_json::json!({
+            "shell": "/bin/zsh",
+            "cwd": "~/work",
+            "startup_command": "tmux attach -t first || tmux new -s first",
+        });
+        let loaded = load_one(json.clone());
+        assert_eq!(loaded.connection_type, ConnectionType::Local);
+        assert_eq!(
+            loaded.local,
+            Some(LocalSettings {
+                shell: Some("/bin/zsh".into()),
+                cwd: Some("~/work".into()),
+                startup_command: Some("tmux attach -t first || tmux new -s first".into()),
+            })
+        );
+        assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
+        let saved = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(saved["connection_type"], "local");
+        assert_eq!(saved["local"], json["local"]);
     }
 
     #[test]

@@ -3,7 +3,7 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { useVaultOptions } from "@/hooks/useVaultOptions";
 import { matchesSearch, compareConnections } from "@/utils/connectionFilter";
-import { isRawTerminalProtocol, isSupportedConnectionType, opensOwnPane } from "@/utils/connectionType";
+import { isLocalProtocol, isRawTerminalProtocol, isSupportedConnectionType, opensOwnPane } from "@/utils/connectionType";
 import { toggled } from "@/utils/toggled";
 import { hostPickerRows, uniqueVaults, vaultIdOf } from "@/utils/hostPickerTree";
 import { RECENT_HOSTS_CAP, recentlyUsed } from "@/utils/recentHosts";
@@ -27,7 +27,7 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: 
   const eligible = useMemo(
     () => connections.filter((c) =>
       (!vaultId || vaultIdOf(c) === vaultId)
-      && (!sshOnly || (!isRawTerminalProtocol(c) && !c.serial_port && !opensOwnPane(c) && isSupportedConnectionType(c)))
+      && (!sshOnly || (!isRawTerminalProtocol(c) && !isLocalProtocol(c) && !c.serial_port && !opensOwnPane(c) && isSupportedConnectionType(c)))
       && c.id !== excludeId),
     [connections, vaultId, sshOnly, excludeId],
   );

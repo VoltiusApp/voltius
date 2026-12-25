@@ -2,14 +2,14 @@ import type { ConnectionType, DatabaseEngine, DatabaseSettings } from "@/types";
 import { DATABASE_ENGINE } from "@/lib/database/engines";
 import { DESKTOP_DEFAULT_PORT, TELNET_DEFAULT_PORT } from "@/utils/connectionType";
 
-export type Protocol = "ssh" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet";
+export type Protocol = "ssh" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet" | "local";
 
-const PROTOCOLS: readonly ConnectionType[] = ["ftp", "webdav", "web", "database", "vnc", "rdp", "telnet"];
+const PROTOCOLS: readonly ConnectionType[] = ["ftp", "webdav", "web", "database", "vnc", "rdp", "telnet", "local"];
 
 export const initialProtocol = (type?: ConnectionType): Protocol =>
   type && PROTOCOLS.includes(type) ? (type as Protocol) : "ssh";
 
-export const DEFAULT_PORT = { ssh: 22, ftp: 21, web: 443, telnet: TELNET_DEFAULT_PORT, ...DESKTOP_DEFAULT_PORT } as const;
+export const DEFAULT_PORT = { ssh: 22, ftp: 21, web: 443, telnet: TELNET_DEFAULT_PORT, local: 0, ...DESKTOP_DEFAULT_PORT } as const;
 
 const KNOWN_DEFAULT_PORTS = new Set<number>([
   ...Object.values(DEFAULT_PORT),

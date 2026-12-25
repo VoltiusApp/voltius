@@ -134,7 +134,11 @@
         "failed": "Párování se nedokončilo. Zkuste to znovu.",
         "stopped": "Párování se zastavilo. Chcete-li to zkusit znovu, otevřete Spárovat zařízení znovu."
       }
-    }
+    },
+    "local-host-not-trusted": "Tento místní hostitel používá na tomto zařízení nastavení, která zde ještě nejsou povolena: {{command}}",
+    "local-host-settings-hidden-characters": "Nastavení tohoto místního hostitele obsahují zalomení řádků nebo neviditelné znaky, a proto nebyl otevřen.",
+    "local-host-settings-invalid": "Tento místní hostitel má neplatné nastavení ({{field}}), a proto nebyl otevřen.",
+    "local-host-working-directory-not-found": "Pracovní adresář tohoto místního hostitele neexistuje: {{path}}"
   },
   "errorAt": {
     "proxy": "Proxy {{proxy}}: {{cause}}",

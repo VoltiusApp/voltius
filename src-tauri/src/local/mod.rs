@@ -1,5 +1,6 @@
 pub mod flatpak;
 pub mod session;
+pub mod trust;
 
 /// A shell as found on disk, and the file it resolves to once symlinks are followed.
 #[cfg(not(windows))]

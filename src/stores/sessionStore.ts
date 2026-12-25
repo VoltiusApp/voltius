@@ -11,7 +11,7 @@ import { resolveKeepalive } from "@/utils/keepalive";
 import { normalizeTabTitle } from "@/utils/sessionLabel";
 import { resolveHostAuthTimeout, resolveHostDetectedPorts, resolveHostForwardPorts, resolveHostKeepalive, resolveDetachedTtlSecs, resolvePersistSession } from "@/stores/connectivitySettingsStore";
 import type { DetectedPortsMode, PortRange } from "@/utils/detectedPorts";
-import { localConnect, localDisconnect, policyShell } from "@/services/local";
+import { localConnect, localDisconnect, policyShell, type LocalConnectOptions } from "@/services/local";
 import { serialConnect, serialDisconnect, serialSetLine } from "@/services/serial";
 import { telnetConnect, telnetDisconnect } from "@/services/telnet";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
@@ -33,18 +33,20 @@ import { findSavedHostMatch } from "./savedHostMatch";
 import { goToTerminal, useUIStore } from "./uiStore";
 import { preferredShellSetting } from "./terminalSettingsStore";
 import { getToggle, hostToggle } from "./toggleSettingsStore";
+import { settledWithin, whenLoginSyncSettled } from "@/services/loginSyncGate";
+import { inBackground, isInBackground } from "@/services/authPrompt";
 import { useLayoutStore } from "./layoutStore";
 import { useTerminalCwdStore } from "./terminalCwdStore";
 import { usePanelSftpStore } from "./panelSftpStore";
 import { formatLocalShellTitle } from "@/utils/localShellTitle";
 import { encodeTerminalInput } from "@/utils/terminalEncoding";
-import { cancelBackoff, isSessionEnded, type ReconnectAttemptResult, type ReconnectWait } from "./reconnectBackoffCore";
+import { cancelBackoff, isSessionEnded, strandedByNetwork, type ReconnectAttemptResult, type ReconnectWait } from "./reconnectBackoffCore";
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { hasUsableLoginScripts, normalizeLoginScripts } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
 import { notifyError } from "@/utils/notifyError";
-import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isTelnetProtocol, isWebProtocol, webUrl } from "@/utils/connectionType";
+import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
@@ -102,11 +104,11 @@ interface SessionStore {
   removeSession: (sessionId: string) => void;
   /** `joinShared`: may open on a connection another tab of the host shares. Off for a reconnect the
    * user asked for, which must dial afresh. */
-  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean }) => Promise<void>;
+  reconnect: (sessionId: string, options?: { restore?: boolean; skipIdentityPick?: boolean; joinShared?: boolean; createIfGone?: boolean; initialCwd?: string }) => Promise<void>;
   /** Silent reconnect for the auto-backoff loop: performs the same connect as
    * reconnect() but mutates no visible status, returning the outcome so the loop
    * can hold a single steady "reconnecting" state and decide what to surface. */
-  reconnectAttempt: (sessionId: string, options?: { restore?: boolean }) => Promise<ReconnectAttemptResult>;
+  reconnectAttempt: (sessionId: string, options?: { restore?: boolean; initialCwd?: string }) => Promise<ReconnectAttemptResult>;
   reconnectWithPassphrase: (sessionId: string, passphrase: string, save: boolean) => Promise<void>;
   retryConnect: (sessionId: string, override: ConnectRetryOverride, save: boolean) => Promise<void>;
   /** Saves settings on the session's host, e.g. Legacy Algorithms or NetBird, then reconnects. */
@@ -169,7 +171,7 @@ function reportConnectionAudit(connection: Connection, action: ClientAuditAction
     occurred_at: new Date().toISOString(),
     target_type: "connection",
     target_id: connection.id,
-    target_name: connection.name?.trim() || `${connection.username}@${connection.host}:${connection.port}`,
+    target_name: connection.name?.trim() || `${connection.username}@${hostAndPort(connection)}`,
   };
   const teamCreds = resolveTeamIdForVaultId(connection.vault_id) ? creds : undefined;
   void connectionAuditMetadata(teamCreds, isOwnLoadedIdentity).then((metadata) =>
@@ -268,14 +270,10 @@ export function localSessionDraft(id: string, shell: string | undefined, connect
 
 export async function spawnLocalSession(
   sessionId: string,
-  shell: string | undefined,
-  cwd?: string,
-  shellIntegration?: boolean,
-  args?: string[],
-  env?: Record<string, string>,
-  keyContent?: string,
+  options: LocalConnectOptions = {},
 ): Promise<void> {
-  const spawned = await localConnect(sessionId, 80, 24, shell, cwd, shellIntegration, args, env, keyContent);
+  const { args } = options;
+  const spawned = await localConnect(sessionId, { cols: 80, rows: 24, ...options });
   const sess = useSessionStore.getState().sessions.find((x) => x.id === sessionId);
   // Closed while the backend was still starting: tear the now-running session down.
   if (!sess) {
@@ -301,6 +299,50 @@ export async function settleLocalSpawn(sessionId: string, spawn: Promise<unknown
   useSessionStore.getState().markConnected(sessionId);
 }
 
+/** Spawn a saved local host: its shell, working directory, env and startup command. */
+export async function spawnLocalConnection(sessionId: string, connection: Connection, initialCwd?: string): Promise<void> {
+  const local = connection.local ?? {};
+  const shell = local.shell?.trim() || preferredShellSetting.get() || undefined;
+  const configuredCwd = local.cwd?.trim() || undefined;
+  const startupCommand = local.startup_command?.trim() || undefined;
+  // A tracked directory is used only when the host has neither a configured cwd
+  // nor a startup command, and it is passed outside the trust approval so moving
+  // between directories never asks for approval again.
+  const fallbackCwd = !configuredCwd && !startupCommand ? initialCwd?.trim() || undefined : undefined;
+  const env = connection.env_vars?.length
+    ? Object.fromEntries(connection.env_vars.map((e) => [e.key, e.value]))
+    : undefined;
+  await spawnLocalSession(sessionId, {
+    shell,
+    cwd: configuredCwd,
+    fallbackCwd,
+    shellIntegration: hostToggle("shell-integration", connection.shell_integration),
+    env,
+    startupCommand,
+    savedHost: true,
+  });
+}
+
+function createLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string, options: OpenOptions = {}, initialCwd?: string) {
+  addSession(set, {
+    id: sessionId,
+    connectionId: connection.id,
+    connectionName: connectionDisplayName(connection),
+    status: "connecting",
+    type: "local",
+    localFallbackCwd: initialCwd,
+  }, options);
+}
+
+async function connectLocalConnectionSession(connection: Connection, sessionId: string, initialCwd?: string): Promise<void> {
+  try {
+    await settleLocalSpawn(sessionId, spawnLocalConnection(sessionId, connection, initialCwd));
+    useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
+  } catch {
+    // settleLocalSpawn already marked the session failed.
+  }
+}
+
 async function startLocalSession(set: SessionSetter, cwd?: string): Promise<void> {
   if (refuseWhilePreviewing()) return;
   const sessionId = crypto.randomUUID();
@@ -308,7 +350,7 @@ async function startLocalSession(set: SessionSetter, cwd?: string): Promise<void
   const ui = useUIStore.forWindow(scope).getState();
   const shell = await policyShell(preferredShellSetting.get() ?? undefined);
   addSession(set, localSessionDraft(sessionId, shell), {}, scope);
-  await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration")));
+  await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell, cwd, shellIntegration: getToggle("shell-integration") }));
   goToTerminal(ui);
 }
 
@@ -330,7 +372,7 @@ function createSshSession(
   const session: TerminalSession = {
     id: sessionId,
     connectionId: connection.id,
-    connectionName: connection.name?.trim() || `${connection.username}@${connection.host}:${connection.port}`,
+    connectionName: connection.name?.trim() || `${connection.username}@${hostAndPort(connection)}`,
     status: "connecting",
     persist: resolvePersistSession(connection.persist_session),
     type: "ssh",
@@ -425,11 +467,14 @@ async function redialSsh(
   session: TerminalSession,
   connection: Connection,
   credentialsFor: () => Promise<ResolvedCredentials>,
-  restore: boolean,
-  joinShared: boolean,
-  allowCreate = false,
+  { restore = false, joinShared = false, initialCwd }: {
+    restore?: boolean;
+    joinShared?: boolean;
+    initialCwd?: string;
+  },
 ): Promise<{ credentials: ResolvedCredentials | undefined; freshShell: boolean }> {
   const sessionId = session.id;
+  const replacesGone = replacementShells.has(sessionId);
   const dial = async (container?: ContainerTarget): Promise<{ credentials: ResolvedCredentials; freshShell: boolean }> => {
     const credentials = await credentialsFor();
     const opts = await buildSshConnectOptions(connection, sessionId);
@@ -445,13 +490,14 @@ async function redialSsh(
       connectionId: connection.id,
       restore,
       joinShared,
-      // Auto-reconnect keeps attach-only so a dead multiplexer session ends the
-      // tab; a manual reconnect creates a fresh multiplexer instead of vanishing.
-      attachOnly: !!(session.persist && session.everConnected && !allowCreate),
+      attachOnly: !!(session.persist && session.everConnected),
+      initialCwd: initialCwd ?? (replacesGone ? useTerminalCwdStore.getState().cwds[sessionId] : undefined),
+      startNotice: replacesGone ? i18n.t("terminal.xterm.restoredNewShell") : undefined,
       ...opts,
       // A container tab never shares, so it doesn't queue behind the host's other dials.
       ...(container && { container, persist: false, restore: false, attachOnly: false, shareConnection: false }),
     });
+    replacementShells.delete(sessionId);
     return { credentials, freshShell: !container && !!freshShell };
   };
   const exec = session.containerExec;
@@ -477,6 +523,108 @@ async function redialSsh(
       return dial(target);
     }),
   );
+}
+
+/** How long an unattended reconnect waits to hear of a close made on another device. */
+const TOMBSTONE_SYNC_WAIT_MS = 3_000;
+
+/** Ids whose first shell stands in for one the host lost, kept until a dial succeeds. */
+const replacementShells = new Set<string>();
+
+async function closedOnAnotherDevice(sessionId: string): Promise<boolean> {
+  const pulled = whenLoginSyncSettled()
+    .then(() => import("@/services/sync"))
+    .then(({ syncInBackground }) => syncInBackground())
+    .catch(() => {});
+  await settledWithin(pulled, TOMBSTONE_SYNC_WAIT_MS);
+  const { tombstoneReasonFor } = await import("@/services/crossDeviceSessions");
+  return tombstoneReasonFor(sessionId) === "closed";
+}
+
+function nextTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Move a session tab and every store keyed by its id to a new id. */
+function rekeySession(set: SessionSetter, oldId: string, newId: string, initialCwd?: string) {
+  cancelBackoff(oldId);
+  cancelLoginScripts(oldId);
+  connectOverrides.delete(oldId);
+  replacementShells.delete(oldId);
+  replacementShells.add(newId);
+  const skipPick = skipPickOnce.delete(oldId);
+  set((s) => ({
+    sessions: s.sessions.map((sess) => sess.id === oldId ? {
+      ...sess,
+      id: newId,
+      status: "connecting",
+      everConnected: false,
+      errorMessage: undefined,
+      errorCode: undefined,
+      errorParams: undefined,
+      identityPick: undefined,
+      skipIdentityPick: undefined,
+      connectedUsername: undefined,
+      reconnectWait: undefined,
+    } : sess),
+    activeSessionId: s.activeSessionId === oldId ? newId : s.activeSessionId,
+  }));
+  setSkipPick(set, newId, skipPick);
+  useLayoutStore.getState().rekeySession(oldId, newId);
+  useTerminalWindows.getState().rekeySession(oldId, newId);
+  useTerminalCwdStore.getState().clear(oldId);
+  if (initialCwd) useTerminalCwdStore.getState().setCwd(newId, initialCwd);
+}
+
+/** Recreates a session the host no longer has, unless nobody asked and another device closed it.
+ *  The fresh id keeps a late tombstone for the old one from retiring the new shell. */
+async function recreateGoneSession(
+  set: SessionSetter,
+  get: () => SessionStore,
+  session: TerminalSession,
+  connection: Connection,
+  credentialsFor: (id: string) => Promise<ResolvedCredentials>,
+  { askedByUser = false, keepTrying = false, joinShared, initialCwd = useTerminalCwdStore.getState().cwds[session.id] }: {
+    askedByUser?: boolean;
+    /** The backoff loop that led here ended with the old id: start one for the new id on a transient failure. */
+    keepTrying?: boolean;
+    joinShared?: boolean;
+    initialCwd?: string;
+  },
+): Promise<{ ok: boolean }> {
+  if (!askedByUser && (await closedOnAnotherDevice(session.id))) {
+    const { sessionEnded } = await import("@/services/crossDeviceSessions");
+    sessionEnded(session.id, "closed");
+    return { ok: false };
+  }
+  // Releases the old id's port forwards, or the new shell finds the host already claimed and opens none.
+  await sshDisconnect(session.id).catch(() => {});
+  if (!get().sessions.some((s) => s.id === session.id)) return { ok: false };
+
+  const wasBackground = isInBackground(session.id);
+  const newId = crypto.randomUUID();
+  rekeySession(set, session.id, newId, initialCwd);
+  const fresh: TerminalSession = { ...session, id: newId, everConnected: false };
+  // Let the terminal view remount and attach the output stream for the new id first.
+  await nextTick();
+  try {
+    const dial = () => redialSsh(fresh, connection, () => credentialsFor(newId), { joinShared, initialCwd });
+    // The background mark is per id, and a restore must never open a sign-in dialog.
+    const { credentials, freshShell } = await (wasBackground ? inBackground(newId, dial) : dial());
+    setSkipPick(set, newId, false);
+    markSshConnected(set, newId, credentials?.username ?? session.connectedUsername);
+    if (credentials) reportConnectionAudit(connection, "connection.started", credentials);
+    afterSshConnected(connection, newId, freshShell);
+    return { ok: true };
+  } catch (err) {
+    setSkipPick(set, newId, false);
+    markSessionError(set, newId, err);
+    const failed = get().sessions.find((s) => s.id === newId);
+    if (keepTrying && failed && strandedByNetwork(failed)) {
+      void import("./reconnectBackoff").then(({ reconnectWithBackoff }) => reconnectWithBackoff(newId));
+    }
+    return { ok: false };
+  }
 }
 
 // A username is enough to try SSH's none method. The server decides whether it needs credentials.
@@ -617,13 +765,22 @@ async function connectTelnetSession(set: SessionSetter, connection: Connection, 
   }
 }
 
-/** Serial and Telnet hosts, which skip SSH entirely; null for every other host. Never rejects. */
+/** Serial, Telnet and local hosts, which skip SSH entirely; null for every other host. Never rejects. */
 function startRawSession(
   set: SessionSetter,
   connection: Connection,
   sessionId: string,
   options: OpenOptions = {},
+  initialCwd?: string,
 ): Promise<void> | null {
+  if (isLocalProtocol(connection)) {
+    if (isMobileShell()) {
+      appToast("info", i18n.t("common.toast.localHostDesktopOnly"));
+      return Promise.resolve();
+    }
+    createLocalConnectionSession(set, connection, sessionId, options, initialCwd);
+    return connectLocalConnectionSession(connection, sessionId, initialCwd);
+  }
   if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
   if (!isTelnetProtocol(connection)) return null;
   createTelnetSession(set, connection, sessionId, options);
@@ -927,7 +1084,7 @@ function beginConnection(set: SessionSetter, connectionId: string, initialCwd?: 
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  if (startRawSession(set, connection, sessionId)) return sessionId;
+  if (startRawSession(set, connection, sessionId, {}, initialCwd)) return sessionId;
 
   createSshSession(set, connection, sessionId);
   void resolveConnectionCredentials(connection)
@@ -952,7 +1109,7 @@ async function connectConnection(
   const opened = openWithoutTerminal(set, connection, sessionId);
   if (opened) return opened;
 
-  const raw = startRawSession(set, connection, sessionId, options);
+  const raw = startRawSession(set, connection, sessionId, options, options.initialCwd);
   if (raw) {
     await raw;
     return sessionId;
@@ -1046,7 +1203,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     refuseOrThrow();
     const sessionId = crypto.randomUUID();
     addSession(set as SessionSetter, localSessionDraft(sessionId, shell));
-    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, shell, cwd, getToggle("shell-integration"))).catch(() => {});
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell, cwd, shellIntegration: getToggle("shell-integration") })).catch(() => {});
     return sessionId;
   },
 
@@ -1058,7 +1215,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
       localCommand: command,
       localArgs: args,
     });
-    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, command, cwd, false, args, env, keyContent)).catch(() => {});
+    settleLocalSpawn(sessionId, spawnLocalSession(sessionId, { shell: command, cwd, shellIntegration: false, args, env, keyContent })).catch(() => {});
     return sessionId;
   },
 
@@ -1204,7 +1361,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
             import("./crossDeviceSessionsStore"),
             import("@/services/liveSessionPublisher"),
           ]);
-          useCrossDeviceSessionsStore.getState().markClosed(sessionId);
+          useCrossDeviceSessionsStore.getState().markClosed(sessionId, "closed");
           publishLiveSessionsNow();
         }
         if (connection) reportConnectionAudit(connection, "connection.ended");
@@ -1284,7 +1441,27 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
   reconnect: async (sessionId, options) => {
     const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session || (session.type !== "ssh" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
+    if (!session || (session.type !== "ssh" && session.type !== "local" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
+
+    if (session.type === "local") {
+      if (session.localCommand) return;
+      markSessionConnecting(set, sessionId);
+      if (session.connectionId && session.connectionId !== "local") {
+        const connection = findConnection(session.connectionId);
+        if (!connection || connection.connection_type !== "local") {
+          markSessionError(set, sessionId, i18n.t("common.error.connectionConfigNotFound"));
+          return;
+        }
+        await connectLocalConnectionSession(connection, sessionId, session.localFallbackCwd);
+      } else {
+        await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, {
+          shell: session.localShell,
+          cwd: useTerminalCwdStore.getState().cwds[sessionId] ?? session.localFallbackCwd,
+          shellIntegration: getToggle("shell-integration"),
+        })).catch(() => {});
+      }
+      return;
+    }
 
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
@@ -1326,9 +1503,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         session,
         connection,
         () => resolveSessionCredentials(connection, sessionId),
-        options?.restore ?? false,
-        options?.joinShared ?? false,
-        !(options?.restore || options?.joinShared),
+        options ?? {},
       );
       setSkipPick(set, sessionId, false);
       markSshConnected(set, sessionId, credentials?.username ?? session.connectedUsername);
@@ -1337,8 +1512,14 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isSessionEnded(msg)) {
+        // A reconnect the user asked for never makes the tab vanish.
+        const askedByUser = !options?.restore && !options?.joinShared;
+        if (options?.createIfGone || askedByUser) {
+          await recreateGoneSession(set, get, session, connection, (id) => resolveSessionCredentials(connection, id), { ...options, askedByUser });
+          return;
+        }
         const { sessionEnded } = await import("@/services/crossDeviceSessions");
-        sessionEnded(sessionId);
+        sessionEnded(sessionId, "gone");
         return;
       }
       markSessionError(set, sessionId, err);
@@ -1369,17 +1550,22 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         return { ok: true };
       }
       // A dropped tab's xterm buffer still holds its output: replaying history would duplicate it.
-      const { credentials, freshShell } = await redialSsh(
-        session,
-        connection,
-        () => resolveConnectionCredentials(connection),
-        options?.restore ?? false,
-        true,
-      );
-      setSkipPick(set, sessionId, false);
-      patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
-      afterSshConnected(connection, sessionId, freshShell);
-      return { ok: true };
+      try {
+        const { credentials, freshShell } = await redialSsh(
+          session,
+          connection,
+          () => resolveConnectionCredentials(connection),
+          { ...options, joinShared: true },
+        );
+        setSkipPick(set, sessionId, false);
+        patchSession(set, sessionId, { connectedUsername: credentials?.username ?? session.connectedUsername });
+        afterSshConnected(connection, sessionId, freshShell);
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!isSessionEnded(msg)) throw err;
+        return await recreateGoneSession(set, get, session, connection, () => resolveConnectionCredentials(connection), { ...options, joinShared: true, keepTrying: true });
+      }
     } catch (err) {
       return {
         ok: false,
@@ -1531,6 +1717,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     }
     connectOverrides.delete(sessionId);
     skipPickOnce.delete(sessionId);
+    replacementShells.delete(sessionId);
     set({
       sessions: remaining,
       activeSessionId:

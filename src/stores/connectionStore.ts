@@ -57,6 +57,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     vnc: c.vnc,
     rdp: c.rdp,
     rdp_gateway: c.rdp_gateway,
+    local: c.local,
     notes: c.notes,
     port_knock: c.port_knock,
     netbird: c.netbird,

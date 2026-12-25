@@ -56,5 +56,6 @@ describe("pgpassLabel", () => {
   it("shows wildcards as * and never a password", () => {
     expect(pgpassLabel(exact)).toEqual({ name: "app@db.internal", sub: "db.internal:5433/orders" });
     expect(pgpassLabel(wild)).toEqual({ name: "admin@*", sub: "*:*/*" });
+    expect(pgpassLabel({ ...exact, host: "fd00::5" }).sub).toBe("[fd00::5]:5433/orders");
   });
 });

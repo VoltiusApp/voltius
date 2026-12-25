@@ -326,7 +326,13 @@
         "allowProxyCommandAndRetry": "このデバイスでこのコマンドを許可して接続",
         "proxyCommandNotAllowed": "このホストは、このデバイス上のコマンド経由で接続しますが、そのコマンドはここではまだ許可されていません：",
         "allowProxyCommandFailed": "承認を保存できませんでした：{{error}}",
-        "dismiss": "閉じる"
+        "dismiss": "閉じる",
+        "allowLocalHostAndRetry": "このデバイスでこれらの設定を許可して接続",
+        "localHostTitle": "このローカルターミナルを許可しますか？",
+        "localHostHomeDirectory": "ホームディレクトリ",
+        "localHostNone": "なし",
+        "localHostNotAllowed": "このローカルホストは、このデバイスでまだ許可されていないコマンドを実行します:",
+        "allowLocalHostFailed": "承認を保存できませんでした: {{error}}"
       },
       "hostKeyConflict": {
         "title": "ホスト鍵が変更されました",
@@ -447,7 +453,8 @@
     "xterm": {
       "linkTooltip": "Alt+クリックで開く",
       "sessionClosed": "セッションを閉じました",
-      "serialClosed": "シリアル接続を閉じました"
+      "serialClosed": "シリアル接続を閉じました",
+      "restoredNewShell": "以前のセッションはサーバー上で終了しました。新しいシェルを開始しました。"
     },
     "pasteImage": {
       "uploading": "スクリーンショットをアップロード中",

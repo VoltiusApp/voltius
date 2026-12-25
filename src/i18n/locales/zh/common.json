@@ -79,7 +79,9 @@
       "sessionRevoked": "此设备已退出您的 Voltius 账户。请重新登录以继续同步。",
       "signInAgain": "登录",
       "undone": "已撤销：{{action}}",
-      "redone": "已重做：{{action}}"
+      "redone": "已重做：{{action}}",
+      "localHostDesktopOnly": "本地终端请在桌面应用中打开。",
+      "localStartupSkipped": "shell 始终未显示提示符，启动命令未执行。"
     },
     "objectSync": {
       "notSynced": "未同步 · 仅保留在本设备",

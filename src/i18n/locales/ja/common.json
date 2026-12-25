@@ -79,7 +79,9 @@
       "sessionRevoked": "このデバイスは Voltius アカウントからサインアウトされました。同期を続けるには再度サインインしてください。",
       "signInAgain": "サインイン",
       "undone": "元に戻しました：{{action}}",
-      "redone": "やり直しました：{{action}}"
+      "redone": "やり直しました：{{action}}",
+      "localHostDesktopOnly": "ローカルターミナルはデスクトップアプリで開きます。",
+      "localStartupSkipped": "シェルがプロンプトを表示しなかったため、起動コマンドは実行されませんでした。"
     },
     "objectSync": {
       "notSynced": "未同期 · このデバイスにのみ保存されます",

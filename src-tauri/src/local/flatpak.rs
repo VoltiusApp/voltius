@@ -30,6 +30,17 @@ pub fn spawns_on_host() -> bool {
     })
 }
 
+/// `test <flag> <path>` on the host, whose files the sandbox may not see.
+pub async fn host_test(flag: &str, path: &str) -> bool {
+    tokio::process::Command::new("flatpak-spawn")
+        .args(["--host", "test", flag, path])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .await
+        .is_ok_and(|s| s.success())
+}
+
 // The sandbox's /tmp is private; its XDG cache dir is the same path on the host.
 pub fn host_visible_temp_dir() -> Option<PathBuf> {
     if !spawns_on_host() {

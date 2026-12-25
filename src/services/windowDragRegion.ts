@@ -1,8 +1,10 @@
+import { invoke } from "@/lib/invoke";
 import { getPlatformSync } from "@/utils/platform";
 
 export interface DraggableWindow {
   startDragging(): Promise<void>;
   toggleMaximize(): Promise<void>;
+  minimize(): Promise<void>;
 }
 
 const ATTR = "data-tauri-drag-region";
@@ -38,17 +40,21 @@ export function isDragRegion(path: EventTarget[]): boolean {
 }
 
 export function bindWindowDragRegions(doc: Document, nativeWindow: () => Promise<DraggableWindow | null>): () => void {
-  const view = doc.defaultView;
-  if (!view) return () => {};
+  const root = doc.documentElement;
   const mac = getPlatformSync() === "macos";
   let pendingMaximize: { x: number; y: number } | null = null;
+  const doubleClick = async (w: DraggableWindow | null) => {
+    const action = mac ? await invoke<string | null>("title_bar_double_click_action") : null;
+    if (action === "None") return;
+    await (action === "Minimize" ? w?.minimize() : w?.toggleMaximize());
+  };
   const run = (action: "drag" | "maximize") =>
-    void nativeWindow().then((w) => (action === "drag" ? w?.startDragging() : w?.toggleMaximize())).catch(() => {});
+    void nativeWindow().then((w) => (action === "drag" ? w?.startDragging() : doubleClick(w))).catch(() => {});
 
   const onDown = (e: MouseEvent) => {
     if (e.button !== 0 || (e.detail !== 1 && e.detail !== 2) || !isDragRegion(e.composedPath())) return;
-    // Captured on the window so the webview's own drag script never acts on the same press.
-    e.stopImmediatePropagation();
+    // Tauri's own drag script listens on `document`; other listeners on <html> still see the press.
+    e.stopPropagation();
     if (mac && e.detail === 2) {
       pendingMaximize = { x: e.clientX, y: e.clientY };
       return;
@@ -63,10 +69,10 @@ export function bindWindowDragRegions(doc: Document, nativeWindow: () => Promise
     if (e.clientX === pressed.x && e.clientY === pressed.y && isDragRegion(e.composedPath())) run("maximize");
   };
 
-  view.addEventListener("mousedown", onDown, true);
-  view.addEventListener("mouseup", onUp, true);
+  root.addEventListener("mousedown", onDown);
+  root.addEventListener("mouseup", onUp);
   return () => {
-    view.removeEventListener("mousedown", onDown, true);
-    view.removeEventListener("mouseup", onUp, true);
+    root.removeEventListener("mousedown", onDown);
+    root.removeEventListener("mouseup", onUp);
   };
 }

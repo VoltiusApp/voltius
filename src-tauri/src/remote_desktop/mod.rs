@@ -28,7 +28,7 @@ use crate::connect_cancel::ConnectCancels;
 use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
-use crate::proxy::ProxySpec;
+use crate::proxy::{authority, ProxySpec};
 use crate::sftp::backend::TransferEvents;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use crate::ssh::client::{emit_step, hop_detail, HopRoute, JumpHostConnect, Progress, SshStep};
@@ -369,7 +369,7 @@ impl Via<'_> {
 }
 
 fn maybe_gateway(host: &str, port: u16) -> AppError {
-    let address = format!("{host}:{port}");
+    let address = authority(host, port);
     let message = format!(
         "{address} closed the connection. If it is an RD Gateway, enter it in the host's \
          Gateway field and use the computer behind it as the host."
@@ -525,7 +525,7 @@ async fn connect(
         port,
         user: &user,
     };
-    step(SshStep::Authenticating, format!("{host}:{port}"));
+    step(SshStep::Authenticating, authority(&host, port));
     let (session, info) = match protocol {
         DesktopProtocol::Vnc => {
             let auth = Auth {

@@ -10,7 +10,7 @@ import { TerminalSearch } from "@/components/terminal/TerminalSearch";
 import { MultiplayerBar } from "@/components/terminal/MultiplayerBar";
 import { TerminalStatusBar } from "@/components/terminal/TerminalStatusBar";
 import { useMultiplayerHostBroadcast } from "@/hooks/useMultiplayerHostBroadcast";
-import ConnectionOverlay, { getDatabaseSteps, getSshSteps, getSerialSteps, getTelnetSteps } from "@/components/terminal/connection-overlay";
+import ConnectionOverlay, { getDatabaseSteps, getLocalSteps, getSshSteps, getSerialSteps, getTelnetSteps } from "@/components/terminal/connection-overlay";
 import { isTerminalTransport } from "@/utils/sessionType";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
@@ -22,6 +22,8 @@ import { knocksOnConnect } from "@/services/portKnock";
 import { databaseSubtitle, hostAndPort } from "@/utils/connectionType";
 import { needsConnectionOverlay, sshOverlaySubtitle } from "./sessionOverlay";
 import { proxyCommandPromptOf } from "@/services/proxyCommandTrust";
+import { localHostPromptOf } from "@/services/localHostTrust";
+import { localHostSummary } from "@/utils/localHost";
 import { closeSessionTabs } from "@/services/closeSession";
 
 export function HostAwareTerminalView({
@@ -105,14 +107,16 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const database = session.type === "database";
   const desktop = session.type === "desktop";
   const telnet = session.type === "telnet";
+  const local = session.type === "local";
+  const localRetryable = local && !session.localCommand;
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
   const container = !!connection?.database?.container;
   const socket = !container && isUnixSocketPath(connection?.host ?? "");
   // A new array resets the step listener. Rebuild only when its labels or steps change.
   const steps = useMemo(
-    () => serial ? getSerialSteps() : telnet ? getTelnetSteps(knocks) : desktop ? getDatabaseSteps(knocks) : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
-    [serial, telnet, database, desktop, sqlite, knocks, container, socket, t],
+    () => local ? getLocalSteps() : serial ? getSerialSteps() : telnet ? getTelnetSteps(knocks) : desktop ? getDatabaseSteps(knocks) : !database ? getSshSteps(knocks) : sqlite ? [] : getDatabaseSteps(knocks, container, socket),
+    [local, serial, telnet, database, desktop, sqlite, knocks, container, socket, t],
   );
   const { plan } = useCredentialPlan(connection ?? NO_CONNECTION);
   const connectSerialEphemeralFinalize = useSessionStore((s) => s.connectSerialEphemeralFinalize);
@@ -168,8 +172,12 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   }
 
   const displayIcon = connection ? connectionIconKey(connection) : null;
-  const icon = displayIcon ? (getConnectionIcon(displayIcon) ?? "lucide:monitor") : "lucide:monitor";
-  const subtitle = !connection ? undefined : database ? databaseSubtitle(connection) : desktop || telnet ? hostAndPort(connection) : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
+  const icon = displayIcon ? (getConnectionIcon(displayIcon) ?? "lucide:monitor") : local ? "lucide:terminal" : "lucide:monitor";
+  const subtitle = !connection ? undefined
+    : local ? (localHostSummary(connection.local) || connection.local?.cwd?.trim() || undefined)
+    : database ? databaseSubtitle(connection)
+    : desktop || telnet ? hostAndPort(connection)
+    : sshOverlaySubtitle(connection, plan, session.skipIdentityPick);
   return (
     <ConnectionOverlay
       sessionId={session.id}
@@ -190,7 +198,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       onNetbirdLogin={session.type === "ssh" ? (netbird) => void reconnectWithHostPatch(session.id, { netbird }) : undefined}
       conflictEventName={`ssh-host-key-conflict-${session.id}`}
       onDismiss={onDismiss}
-      onRetry={session.type === "ssh" || database || desktop ? onRetry : undefined}
+      onRetry={session.type === "ssh" || localRetryable || database || desktop ? onRetry : undefined}
       {...reconnectProps}
       onRetryWithPassphrase={
         session.type === "ssh" ? (passphrase, save) => void reconnectWithPassphrase(session.id, passphrase, save) : undefined
@@ -202,6 +210,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       }
       onEnableLegacyAlgorithms={session.type === "ssh" ? () => void reconnectWithHostPatch(session.id, { legacy_algorithms: true }) : undefined}
       proxyCommandPrompt={session.type === "ssh" ? proxyCommandPromptOf(session, () => reconnect(session.id)) : undefined}
+      localHostPrompt={localRetryable ? localHostPromptOf(session, () => reconnect(session.id)) : undefined}
     />
   );
 }

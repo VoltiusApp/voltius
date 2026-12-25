@@ -99,7 +99,7 @@ error_codes! {
     SshNetbirdRejected,
     SshNetbirdAuthFailed,
     SshNetbirdPinMismatch,
-    // SSH host certificates. Params: `host`, `port`, and `authority` where one signed it.
+    // SSH host certificates. Params: `host` (IPv6 in brackets, for display), `port`, and `authority` where one signed it.
     SshHostCertificateRequired,
     SshHostCertificateExpired,
     SshHostCertificateWrongHost,
@@ -136,6 +136,13 @@ error_codes! {
     ProxyCommandName,
     ProxyCommandStartFailed,
     ProxyCommandQuitEarly,
+    // Local terminal hosts. Params: `command` for
+    // LocalHostNotTrusted, `path` for LocalHostWorkingDirectoryNotFound,
+    // `field` for LocalHostSettingsInvalid.
+    LocalHostNotTrusted,
+    LocalHostSettingsHiddenCharacters,
+    LocalHostSettingsInvalid,
+    LocalHostWorkingDirectoryNotFound,
     // My devices file access.
     DeviceFileAccessOff,
     DeviceAccessDenied,

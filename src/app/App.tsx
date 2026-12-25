@@ -9,6 +9,8 @@ import SplashScreen from "@/components/layout/SplashScreen";
 import AppLockOverlay from "@/components/layout/AppLockOverlay";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { PendingSequenceModal } from "@/components/terminal/PendingSequenceModal";
+import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
+import { bindWindowDragRegions } from "@/services/windowDragRegion";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useInputUndo } from "@/hooks/useInputUndo";
 import { useSessionExpiration } from "@/hooks/useSessionExpiration";
@@ -97,6 +99,8 @@ function App() {
   useEffect(() => (ready ? startSshConfigOnboarding() : undefined), [ready]);
   const platform = usePlatform();
   useEffect(() => (platform && !isMobilePlatform(platform) ? holdQuitWhileTransactionsOpen() : undefined), [platform]);
+  // Tauri's own drag script always zooms on a double click, whatever System Settings says.
+  useEffect(() => (platform === "macos" ? bindWindowDragRegions(document, () => nativeWindowOf()) : undefined), [platform]);
   useEffect(() => watchSessionConnections(), []);
   const globalPendingInject = useSnippetStore((s) => s.globalPendingInject);
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);

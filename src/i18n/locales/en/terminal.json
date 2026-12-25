@@ -326,7 +326,13 @@
         "allowProxyCommandAndRetry": "Allow this command on this device and connect",
         "proxyCommandNotAllowed": "This host connects through a command on this device that hasn't been allowed here yet:",
         "allowProxyCommandFailed": "Couldn't save the approval: {{error}}",
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "allowLocalHostAndRetry": "Allow these settings on this device and connect",
+        "localHostTitle": "Allow this local terminal?",
+        "localHostHomeDirectory": "home directory",
+        "localHostNone": "none",
+        "localHostNotAllowed": "This local host runs commands on this device that haven't been allowed here yet:",
+        "allowLocalHostFailed": "Couldn't save the approval: {{error}}"
       },
       "hostKeyConflict": {
         "title": "HOST KEY CHANGED",
@@ -447,7 +453,8 @@
     "xterm": {
       "linkTooltip": "Alt+click to open",
       "sessionClosed": "Session closed",
-      "serialClosed": "Serial connection closed"
+      "serialClosed": "Serial connection closed",
+      "restoredNewShell": "Previous session ended on the server. New shell started."
     },
     "pasteImage": {
       "uploading": "Uploading screenshot",

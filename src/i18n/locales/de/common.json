@@ -79,7 +79,9 @@
       "sessionRevoked": "Dieses Gerät wurde von deinem Voltius-Konto abgemeldet. Melde dich erneut an, um weiter zu synchronisieren.",
       "signInAgain": "Anmelden",
       "undone": "Rückgängig gemacht: {{action}}",
-      "redone": "Wiederholt: {{action}}"
+      "redone": "Wiederholt: {{action}}",
+      "localHostDesktopOnly": "Lokale Terminals öffnen in der Desktop-App.",
+      "localStartupSkipped": "Der Startbefehl wurde nicht ausgeführt, weil die Shell keine Eingabeaufforderung angezeigt hat."
     },
     "objectSync": {
       "notSynced": "Nicht synchronisiert · bleibt auf diesem Gerät",

@@ -18,6 +18,7 @@ vi.mock("@/services/ssh", () => ({
 vi.mock("@/services/local", () => ({
   localSendInput: vi.fn(), localResize: vi.fn(), localReady: vi.fn(async () => {}),
   onLocalOutput: vi.fn(async () => () => {}), onLocalClosed: vi.fn(async () => () => {}),
+  onLocalStartupSkipped: vi.fn(async () => () => {}),
 }));
 vi.mock("@/services/serial", () => ({
   serialWrite: vi.fn(), onSerialOutput: vi.fn(async () => () => {}), onSerialClosed: vi.fn(async () => () => {}),

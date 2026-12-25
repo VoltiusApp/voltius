@@ -3,9 +3,15 @@ import { useTranslation } from "react-i18next";
 import { useRipple } from "@/hooks/useRipple";
 import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
 import type { WindowScope } from "@/stores/workspaceWindowScope";
+import { usePlatform } from "@/utils/platform";
+
+export function TrafficLightGap() {
+  return <div data-testid="traffic-light-gap" className="shrink-0 w-[calc(84px/var(--t-ui-scale,1))]" />;
+}
 
 export function WindowControls({ scope }: { scope?: WindowScope | null }) {
   const { t } = useTranslation();
+  if (usePlatform() === "macos") return <div className="w-2 shrink-0" />;
   return (
     <div className="flex items-center gap-0.5 px-2 shrink-0">
       <WindowButton onClick={() => void nativeWindowOf(scope).then((w) => w?.minimize())} title={t("layout.titleBar.minimize")}>

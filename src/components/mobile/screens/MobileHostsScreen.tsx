@@ -43,7 +43,8 @@ import { compareStrings } from "@/utils/localeFormat";
 import { searchMatcher } from "@/utils/search";
 import { ManagedBadge } from "@/components/sshConfig/ManagedHost";
 import { EnvironmentPill } from "@/components/shared/HostPill";
-import { databaseSubtitle, isDatabaseProtocol } from "@/utils/connectionType";
+import { databaseSubtitle, isDatabaseProtocol, hostAndPort } from "@/utils/connectionType";
+import { localHostSummary } from "@/utils/localHost";
 
 function MobileHostRow({
   c,
@@ -68,7 +69,9 @@ function MobileHostRow({
   const named = !!c.name?.trim();
   const name = connectionDisplayName(c);
   // Unnamed hosts already show "user@host" as their display name — don't repeat it.
-  const subtitle = isDatabaseProtocol(c) ? databaseSubtitle(c) : named ? `${c.username ? `${c.username}@` : ""}${c.host}${c.port !== 22 ? `:${c.port}` : ""}` : "";
+  const subtitle = isDatabaseProtocol(c) ? databaseSubtitle(c)
+    : c.connection_type === "local" ? (localHostSummary(c.local) ?? "")
+    : named ? `${c.username ? `${c.username}@` : ""}${c.port !== 22 ? hostAndPort(c) : c.host}` : "";
   const latency = showPingDot && pingStatus === "up" && pingLatency !== undefined ? `${pingLatency} ms` : null;
 
   return (
