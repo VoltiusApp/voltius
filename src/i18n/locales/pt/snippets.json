@@ -290,6 +290,9 @@
         "choice": "Escolha"
       }
     },
+    "local": {
+      "startupNotRun": "Não enviado, porque o comando de inicialização não foi executado."
+    },
     "sudo": {
       "sent": "Senha do sudo enviada para {{targets}}.",
       "skipped": {

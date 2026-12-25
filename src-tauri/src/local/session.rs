@@ -214,7 +214,7 @@ fn cancel_startup(gate: &SharedStartupGate) {
 /// without a marker hook still gets it after `wait`. With a marker expected,
 /// a timeout drops the command (it could land in an editor or password prompt)
 /// and calls `on_skipped`; any user input before then also skips the command.
-/// The returned channel closes once the command was typed or dropped.
+/// The returned channel gets a value once the command was typed and closes either way.
 fn send_startup_command(
     input_tx: std::sync::mpsc::SyncSender<Vec<u8>>,
     gate: SharedStartupGate,
@@ -225,7 +225,6 @@ fn send_startup_command(
 ) -> sync::watch::Receiver<()> {
     let (done_tx, done_rx) = sync::watch::channel(());
     std::thread::spawn(move || {
-        let _done = done_tx;
         let (lock, wake) = &*gate;
         let mut state = lock.lock().unwrap();
         let deadline = Instant::now() + wait;
@@ -247,12 +246,19 @@ fn send_startup_command(
             return;
         }
         if ready || !expect_marker {
-            let _ = input_tx.try_send(startup_command_input(&command));
+            if input_tx.try_send(startup_command_input(&command)).is_ok() {
+                let _ = done_tx.send(());
+            }
         } else {
             on_skipped();
         }
     });
     done_rx
+}
+
+/// False when the startup command was dropped during this wait; an earlier drop no longer matters.
+async fn startup_not_dropped(mut done: sync::watch::Receiver<()>) -> bool {
+    done.has_changed().is_err() || done.changed().await.is_ok()
 }
 
 /// Replaced with the path of the temporary key file when a local command tab
@@ -689,17 +695,19 @@ impl LocalSessionManager {
         Ok(())
     }
 
-    /// Resolves once no startup command is waiting to be typed.
-    pub async fn startup_settled(&self, id: &str) {
+    /// Resolves once no startup command is waiting to be typed: false when this
+    /// wait ended because an open session dropped it.
+    pub async fn startup_settled(&self, id: &str) -> bool {
         let done = self
             .sessions
             .lock()
             .await
             .get(id)
             .and_then(|s| s.startup_done.clone());
-        if let Some(mut done) = done {
-            while done.changed().await.is_ok() {}
-        }
+        let Some(done) = done else {
+            return true;
+        };
+        startup_not_dropped(done).await || !self.sessions.lock().await.contains_key(id)
     }
 
     pub async fn send_data(&self, id: &str, data: Vec<u8>) -> Result<(), String> {
@@ -924,16 +932,17 @@ mod rule_tests {
 
         gate.0.lock().unwrap().ready = true;
         gate.1.notify_all();
-        assert!(done.changed().await.is_err());
+        assert!(startup_not_dropped(done.clone()).await);
         assert_eq!(rx.try_recv().unwrap(), b"tmux attach\r");
+        assert!(startup_not_dropped(done).await);
     }
 
     #[tokio::test]
-    async fn cancelling_the_startup_settles_it_without_typing() {
+    async fn only_a_wait_that_saw_the_drop_reports_it() {
         let (tx, rx) = std::sync::mpsc::sync_channel(4);
         let gate: SharedStartupGate =
             Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
-        let mut done = send_startup_command(
+        let done = send_startup_command(
             tx,
             Arc::clone(&gate),
             "tmux attach".into(),
@@ -941,9 +950,12 @@ mod rule_tests {
             Duration::from_secs(30),
             || panic!("a closed session has nobody to tell"),
         );
+        let waiting = tokio::spawn(startup_not_dropped(done.clone()));
+        tokio::time::sleep(Duration::from_millis(50)).await;
         cancel_startup(&gate);
-        assert!(done.changed().await.is_err());
+        assert!(!waiting.await.unwrap());
         assert!(rx.try_recv().is_err());
+        assert!(startup_not_dropped(done).await);
     }
 
     #[test]

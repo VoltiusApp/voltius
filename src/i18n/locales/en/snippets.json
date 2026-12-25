@@ -279,6 +279,9 @@
         "choice": "Choice"
       }
     },
+    "local": {
+      "startupNotRun": "Not sent, because the startup command did not run."
+    },
     "sudo": {
       "sent": "Sudo password sent to {{targets}}.",
       "skipped": {

@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   targets: [] as Target[],
   paste: vi.fn(async (_id: string, _text: string) => true),
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
-  settled: vi.fn(async (_id: string) => {}),
+  settled: vi.fn(async (_id: string) => true),
   sessions: [] as Pick<TerminalSession, "id" | "encoding">[],
   notify: vi.fn(),
 }));
@@ -46,7 +46,7 @@ describe("snippetInject", () => {
 
   it.each([true, false])("a local session gets nothing before its startup command settled (execute: %s)", async (execute) => {
     let settle = () => {};
-    h.settled.mockImplementationOnce(() => new Promise<void>((resolve) => { settle = resolve; }));
+    h.settled.mockImplementationOnce(() => new Promise<boolean>((resolve) => { settle = () => resolve(true); }));
     const run = snippetInject("l1", "local", "ls", execute);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.send).not.toHaveBeenCalled();
@@ -54,6 +54,13 @@ describe("snippetInject", () => {
     settle();
     await run;
     expect(h.send.mock.calls.length + h.paste.mock.calls.length).toBe(1);
+  });
+
+  it.each([true, false])("a dropped startup command drops the waiting text too (execute: %s)", async (execute) => {
+    h.settled.mockResolvedValueOnce(false);
+    await expect(snippetInject("l1", "local", "ls", execute)).rejects.toThrow("snippets.local.startupNotRun");
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.paste).not.toHaveBeenCalled();
   });
 
   it("execute encodes the command in the session's terminal encoding", async () => {
@@ -149,6 +156,14 @@ describe("broadcastSnippetInject", () => {
     await broadcastSnippetInject([t("a", "ssh")], "uptime", false);
     expect(h.send).not.toHaveBeenCalled();
     expect(h.paste).not.toHaveBeenCalled();
+  });
+
+  it("names a target whose startup command was dropped, while the others still get the command", async () => {
+    h.notify.mockClear();
+    h.settled.mockResolvedValueOnce(false);
+    await broadcastSnippetInject([t("l", "local"), t("c", "ssh")], "make", true);
+    expect(sent()).toEqual([["c", "ssh", "make\n"]]);
+    expect(h.notify.mock.calls).toEqual([[expect.stringMatching(/^l: snippets\.local\.startupNotRun/), "warning"]]);
   });
 
   it("skips a target missing a required value and names it, while the others still get the command", async () => {

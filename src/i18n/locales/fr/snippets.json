@@ -279,6 +279,9 @@
         "choice": "Choix"
       }
     },
+    "local": {
+      "startupNotRun": "Non envoyé, car la commande de démarrage n'a pas été exécutée."
+    },
     "sudo": {
       "sent": "Mot de passe sudo envoyé à {{targets}}.",
       "skipped": {

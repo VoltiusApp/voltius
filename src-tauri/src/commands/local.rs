@@ -301,9 +301,8 @@ pub async fn local_disconnect(
 pub async fn local_startup_settled(
     state: tauri::State<'_, LocalSessionManager>,
     session_id: String,
-) -> Result<(), String> {
-    state.startup_settled(&session_id).await;
-    Ok(())
+) -> Result<bool, String> {
+    Ok(state.startup_settled(&session_id).await)
 }
 
 #[tauri::command]

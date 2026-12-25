@@ -267,6 +267,9 @@
         "choice": "选项"
       }
     },
+    "local": {
+      "startupNotRun": "未发送，因为启动命令未执行。"
+    },
     "sudo": {
       "sent": "已向 {{targets}} 发送 sudo 密码。",
       "skipped": {
