@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { chordOfDefault, getDefaultShortcut, isTabShortcutId, sameChord, UNBOUND_ALIAS, useShortcutStore, type ShortcutAlias } from "@/stores/shortcutStore";
+import { chordHeld, chordOfDefault, getDefaultShortcut, isTabShortcutId, sameChord, UNBOUND_ALIAS, useShortcutStore, type ShortcutAlias } from "@/stores/shortcutStore";
 import { pushSettingsChange, settingsStamp } from "@/stores/remoteApplyGuard";
 import { MAC_WEBVIEW } from "@/utils/macWebview";
 import { lastWriteWins, type UserDataHandler } from "../handler";
@@ -8,7 +8,7 @@ type TabDefaults = "mac" | "other";
 
 const TAB_DEFAULTS: TabDefaults = MAC_WEBVIEW ? "mac" : "other";
 
-interface ShortcutOverride {
+type ShortcutOverride = {
   id: string;
   key: string;
   ctrl: boolean;
@@ -20,10 +20,11 @@ interface ShortcutOverride {
   defaultOn?: TabDefaults;
   /** A plugin shortcut put back to its default. */
   reset?: true;
-}
+};
 
-const atTabDefault = (id: string, alias: ShortcutAlias) =>
-  isTabShortcutId(id) && sameChord(alias, chordOfDefault(getDefaultShortcut(id)!));
+const tabDefault = (id: string) => chordOfDefault(getDefaultShortcut(id)!);
+
+const atTabDefault = (id: string, alias: ShortcutAlias) => isTabShortcutId(id) && sameChord(alias, tabDefault(id));
 
 export const shortcutsHandler: UserDataHandler = {
   key: "shortcuts",
@@ -57,13 +58,18 @@ export const shortcutsHandler: UserDataHandler = {
         store.reset(o.id);
         continue;
       }
-      const primary: ShortcutAlias = { key: o.key, ctrl: o.ctrl, shift: o.shift, alt: o.alt ?? false };
+      let primary: ShortcutAlias = { key: o.key, ctrl: o.ctrl, shift: o.shift, alt: o.alt ?? false };
       const aliases = o.secondary ? [primary, o.secondary] : [primary];
       // An older client does not know the tab defaults; its explicit binding
       // must win over a tab chord instead of being shadowed by one.
       clearTabConflicts(o.id, aliases);
-      // Another platform's default is no choice of the user's.
-      if (!o.defaultOn || o.defaultOn === TAB_DEFAULTS) store.setKey(o.id, primary.key, primary.ctrl, primary.shift, primary.alt);
+      const local = store.shortcuts.find((sc) => sc.id === o.id);
+      // Another platform's default means this one's, unless the user picked that same chord here.
+      if (isTabShortcutId(o.id) && o.defaultOn && o.defaultOn !== TAB_DEFAULTS && !(local && sameChord(local, primary))) {
+        const own = tabDefault(o.id);
+        primary = chordHeld(overrides, undefined, own, o.id) ? UNBOUND_ALIAS : own;
+      }
+      store.setKey(o.id, primary.key, primary.ctrl, primary.shift, primary.alt);
       if (o.secondary) store.setKey(o.id, o.secondary.key, o.secondary.ctrl, o.secondary.shift, o.secondary.alt ?? false, 2);
     }
   },
