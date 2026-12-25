@@ -15,6 +15,7 @@ import {
   sameChord,
   TAB_SHORTCUT_COUNT,
   tabShortcutId,
+  terminalSearchAlias,
   UNBOUND_ALIAS,
   type ShortcutAlias,
   type ShortcutSlot,
@@ -77,6 +78,8 @@ export default function ShortcutsSection() {
   useFilterShortcut(searchRef);
 
   const rows = useMemo<Row[]>(() => {
+    const bindings = { shortcuts, pluginShortcuts, pluginBindings };
+    const searchAlias = terminalSearchAlias(bindings);
     const core: Row[] = shortcuts.map((sc) => {
       const def = getDefaultShortcut(sc.id);
       const params = shortcutParams(sc.id);
@@ -90,10 +93,9 @@ export default function ShortcutsSection() {
           : sc,
         secondary: sc.secondary ?? UNBOUND_ALIAS,
         supportsSecondary: isTabShortcutId(sc.id),
-        aliases: getAliases(sc.id) ?? [],
+        aliases: sc.id === "terminal-search" && searchAlias ? [searchAlias] : getAliases(sc.id) ?? [],
       };
     });
-    const bindings = { shortcuts, pluginShortcuts, pluginBindings };
     const plugins: Row[] = pluginShortcuts.map((def) => ({
       id: def.id,
       label: def.label(),
@@ -174,7 +176,7 @@ export default function ShortcutsSection() {
       const existing = rows.find((row) => {
         const chords = row.id === recording.id
           ? [recording.slot === 1 ? row.secondary : row.alias]
-          : [row.alias, row.secondary, ...row.aliases];
+          : [row.alias, row.secondary, ...(getAliases(row.id) ?? [])];
         return chords.some((alias) => sameChord(alias, chord));
       });
       if (existing) {

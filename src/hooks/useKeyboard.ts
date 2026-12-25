@@ -9,7 +9,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { closeSessionTabs } from "@/services/closeSession";
 import { handleTabHotkey } from "@/services/tabHotkeys";
 import { sessionsPinnedFirst } from "@/services/tabLock";
-import { matchShortcut } from "@/stores/shortcutStore";
+import { matchShortcut, matchTerminalShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useHistoryStore } from "@/stores/historyStore";
@@ -35,7 +35,10 @@ export function useKeyboard() {
       const tag = target.tagName;
       const isInput = tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 
-      if (matchShortcut("omni", e)) {
+      // xterm lets some keys bubble (F1 in screen reader mode) after sending them to the shell.
+      const matchSearch = target.closest?.(".xterm") ? matchTerminalShortcut : matchShortcut;
+
+      if (matchSearch("omni", e)) {
         e.preventDefault();
         const { omniOpen, setOmniOpen } = useUIStore.getState();
         setOmniOpen(!omniOpen);
@@ -65,7 +68,7 @@ export function useKeyboard() {
       // instead. Otherwise open the in-terminal search widget (when the terminal
       // canvas itself has focus, useTerminal's attachCustomKeyEventHandler
       // handles it instead).
-      if (matchShortcut("terminal-search", e)) {
+      if (matchSearch("terminal-search", e)) {
         e.preventDefault();
         const { rightPanelOpen, rightPanelSection, activeNav } = useUIStore.getState();
         const BUILTIN_SEARCHABLE_SECTIONS = ["snippets", "history"];

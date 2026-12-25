@@ -45,6 +45,10 @@
         "title": "画像をファイルパスとして貼り付け",
         "desc": "クリップボードに画像があるとき、SSH ホスト（~/.cache/voltius/pastes、所有者のみアクセス可、7 日後に削除）へアップロードし、そのパスを貼り付けます。ホスト上の Claude Code などのツールでスクリーンショットを添付できます。そこからさらに SSH 接続する場合、パスは最初のホストを指します。"
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Ctrl+C と Ctrl+V をターミナルに送る",
+        "desc": "Ctrl+C は常に割り込みになり、Ctrl+V は vim などのプログラムに届きます。コピーと貼り付けは Ctrl+Shift+C と Ctrl+Shift+V を使います。macOS では Ctrl はもともとターミナルに送られます。"
+      },
       "volumeDownCtrl": {
         "title": "音量下げキーを Ctrl として使用",
         "desc": "ターミナルで入力中に音量下げボタンを押し続けると、押したキーに Ctrl が加わります。音量下げ + C で Ctrl+C を送信します。ターミナル以外では、ボタンは通常どおり音量を変更します。"
@@ -1525,6 +1529,9 @@
       "pasteImageAsPath": {
         "label": "画像をファイルパスとして貼り付け"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Ctrl+C と Ctrl+V をターミナルに送る"
+      },
       "volumeDownCtrl": {
         "label": "音量下げキーを Ctrl として使用"
       },
@@ -1598,7 +1605,7 @@
       "modifierRequired": "ショートカットには Ctrl、Cmd、Alt またはファンクションキーが必要です",
       "clearShortcut": "ショートカットをクリア",
       "conflict": "競合",
-      "aliasTitle": "固定ショートカット — 常に有効",
+      "aliasTitle": "固定ショートカット",
       "group": {
         "global": "グローバル",
         "tabs": "タブ",

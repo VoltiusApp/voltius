@@ -49,8 +49,6 @@ function Harness({ sessionId }: { sessionId: string }) {
 const ctrlG = (type: "keydown" | "keyup", shiftKey = false) =>
   new KeyboardEvent(type, { key: shiftKey ? "G" : "g", ctrlKey: true, shiftKey });
 
-const ctrlF = () => new KeyboardEvent("keydown", { key: "f", ctrlKey: true });
-
 /** Both spies on one event, so a claim can be asserted as a pair. */
 function watchClaim(e: KeyboardEvent) {
   return {
@@ -126,27 +124,40 @@ describe("terminal search chords", () => {
     expect(passThrough.prevented).not.toHaveBeenCalled();
   });
 
-  it("claims Ctrl+F, so only the terminal widget opens", () => {
-    render(<Harness sessionId="ctrl-f-claims" />);
-    const handler = lastKeyHandler();
-    const search = getTerminalSearchController("ctrl-f-claims")!;
-
-    const e = ctrlF();
+  it.each([
+    ["Ctrl+K", { key: "k", ctrlKey: true }],
+    ["Ctrl+F", { key: "f", ctrlKey: true }],
+    ["F1", { key: "F1" }],
+  ])("leaves %s to the shell", (_name, init) => {
+    useUIStore.getState().setOmniOpen(false);
+    const sessionId = `shell-key-${init.key}`;
+    render(<Harness sessionId={sessionId} />);
+    const e = new KeyboardEvent("keydown", init);
     const claim = watchClaim(e);
-    expect(handler(e)).toBe(false);
-    expect(search.getSnapshot().open).toBe(true);
+
+    expect(lastKeyHandler()(e)).toBe(true);
+    expect(useUIStore.getState().omniOpen).toBe(false);
+    expect(getTerminalSearchController(sessionId)!.getSnapshot().open).toBe(false);
+    expect(claim.stopped).not.toHaveBeenCalled();
+    expect(claim.prevented).not.toHaveBeenCalled();
+  });
+
+  it("claims Ctrl+Shift+F, so only the terminal widget opens", () => {
+    render(<Harness sessionId="search-claims" />);
+    const e = new KeyboardEvent("keydown", { key: "F", ctrlKey: true, shiftKey: true });
+    const claim = watchClaim(e);
+    expect(lastKeyHandler()(e)).toBe(false);
+    expect(getTerminalSearchController("search-claims")!.getSnapshot().open).toBe(true);
     expect(claim.stopped).toHaveBeenCalled();
     expect(claim.prevented).toHaveBeenCalled();
   });
 
-  it("claims Ctrl+K, so the window listener cannot toggle the palette shut again", () => {
-    render(<Harness sessionId="ctrl-k-claims" />);
-    const handler = lastKeyHandler();
+  it("claims Ctrl+Shift+P, so the window listener cannot toggle the palette shut again", () => {
+    render(<Harness sessionId="omni-claims" />);
     useUIStore.getState().setOmniOpen(false);
-
-    const e = new KeyboardEvent("keydown", { key: "k", ctrlKey: true });
+    const e = new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true });
     const claim = watchClaim(e);
-    expect(handler(e)).toBe(false);
+    expect(lastKeyHandler()(e)).toBe(false);
     expect(useUIStore.getState().omniOpen).toBe(true);
     expect(claim.stopped).toHaveBeenCalled();
     expect(claim.prevented).toHaveBeenCalled();
@@ -161,7 +172,7 @@ describe("terminal search chords", () => {
     expect(handler(new KeyboardEvent("keydown", { key: "A", ctrlKey: true, shiftKey: true }))).toBe(false);
     expect(handler(new KeyboardEvent("keyup", { key: "A", ctrlKey: true, shiftKey: true }))).toBe(false);
     expect(term.actions).toEqual(["clear", "selectAll"]);
-    expect(handler(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(false);
+    expect(handler(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(true);
     expect(handler(new KeyboardEvent("keydown", { key: "a", ctrlKey: true }))).toBe(true);
   });
 

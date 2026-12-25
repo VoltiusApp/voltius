@@ -45,6 +45,10 @@
         "title": "以文件路径粘贴图片",
         "desc": "剪贴板中是图片时，将其上传到 SSH 主机（~/.cache/voltius/pastes，仅所有者可访问，7 天后清理）并粘贴其路径。让主机上的工具（如 Claude Code）可以附加截图。若从该主机再 SSH 到其他主机，路径仍指向这第一台主机。"
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "将 Ctrl+C 和 Ctrl+V 发送到终端",
+        "desc": "Ctrl+C 始终中断程序，Ctrl+V 会传给 vim 等程序。使用 Ctrl+Shift+C 和 Ctrl+Shift+V 复制和粘贴。在 macOS 上，Ctrl 本来就会发送到终端。"
+      },
       "volumeDownCtrl": {
         "title": "将音量减键用作 Ctrl",
         "desc": "在终端中输入时，按住音量减键即可为所按的键加上 Ctrl：音量减 + C 发送 Ctrl+C。在终端之外，该按键照常调节音量。"
@@ -1539,6 +1543,9 @@
       "sideTabs": { "label": "侧边标签栏" },
       "ignoreBracketedPaste": { "label": "纯文本粘贴（无括号粘贴）" },
       "pasteImageAsPath": { "label": "以文件路径粘贴图片" },
+      "ctrlCopyPasteToTerminal": {
+        "label": "将 Ctrl+C 和 Ctrl+V 发送到终端"
+      },
       "volumeDownCtrl": { "label": "将音量减键用作 Ctrl" },
       "keywordHighlight": { "label": "关键词高亮" },
       "forwardingNotifications": { "label": "端口转发通知" },
@@ -1586,7 +1593,7 @@
       "modifierRequired": "快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
       "clearShortcut": "清除快捷键",
       "conflict": "冲突",
-      "aliasTitle": "固定快捷键——始终活跃",
+      "aliasTitle": "固定快捷键",
       "group": {
         "global": "全局",
         "tabs": "标签页",

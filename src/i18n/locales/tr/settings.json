@@ -45,6 +45,10 @@
         "title": "Görüntüleri dosya yolu olarak yapıştır",
         "desc": "Pano bir görüntü içerdiğinde onu SSH sunucusuna yükler (~/.cache/voltius/pastes, yalnızca sahibi erişebilir, 7 gün sonra silinir) ve yolunu yapıştırır. Claude Code gibi sunucudaki araçların ekran görüntüsü eklemesini sağlar. Oradan başka bir sunucuya SSH ile geçerseniz yol bu ilk sunucuyu gösterir."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Ctrl+C ve Ctrl+V tuşlarını terminale gönder",
+        "desc": "Ctrl+C her zaman programı keser, Ctrl+V ise vim gibi programlara ulaşır. Kopyalamak ve yapıştırmak için Ctrl+Shift+C ve Ctrl+Shift+V kullanın. macOS'ta Ctrl zaten terminale gider."
+      },
       "volumeDownCtrl": {
         "title": "Ses kısma tuşunu Ctrl olarak kullan",
         "desc": "Terminalde yazarken basılan tuşlara Ctrl eklemek için ses kısma tuşunu basılı tutun: ses kısma + C, Ctrl+C gönderir. Terminal dışında tuş her zamanki gibi sesi ayarlar."
@@ -1358,6 +1362,9 @@
       "pasteImageAsPath": {
         "label": "Görüntüleri Dosya Yolu Olarak Yapıştır"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Ctrl+C ve Ctrl+V tuşlarını terminale gönder"
+      },
       "volumeDownCtrl": {
         "label": "Ses Kısma Tuşunu Ctrl Olarak Kullan"
       },
@@ -1431,7 +1438,7 @@
       "modifierRequired": "Kısayollar Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
       "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
-      "aliasTitle": "Sabit kısayol — her zaman etkin",
+      "aliasTitle": "Sabit kısayol",
       "group": {
         "global": "Genel",
         "tabs": "Sekmeler",

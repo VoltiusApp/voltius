@@ -106,6 +106,13 @@ export const TOGGLE_DEFS = {
     keywords: ["paste", "image", "screenshot", "clipboard", "upload", "claude", "terminal", "ssh"],
     default: true,
   },
+  "ctrl-copy-paste-to-terminal": {
+    labelKey: "settings.toggleDefs.ctrlCopyPasteToTerminal.label",
+    icon: "lucide:keyboard",
+    section: "terminal",
+    keywords: ["ctrl", "copy", "paste", "interrupt", "vim", "visual block", "shortcut", "terminal", "clipboard"],
+    default: false,
+  },
   "volume-down-ctrl": {
     labelKey: "settings.toggleDefs.volumeDownCtrl.label",
     icon: "lucide:volume-1",

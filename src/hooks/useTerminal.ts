@@ -19,7 +19,7 @@ import { log } from "@/lib/logger";
 import { useThemeStore } from "@/stores/themeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
+import { matchTerminalShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -1006,13 +1006,13 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           }
           return false;
         }
-        if (matchShortcut("omni", e)) {
+        if (matchTerminalShortcut("omni", e)) {
           if (e.type === "keydown") useUIStore.getState().setOmniOpen(true);
           return claimChord(e);
         }
         const clipResult = entry.clip?.handleKeyEvent(e);
         if (clipResult != null) return clipResult;
-        if (matchShortcut("terminal-search", e)) {
+        if (matchTerminalShortcut("terminal-search", e)) {
           if (e.type === "keydown") getTerminalSearchController(sessionId)?.open();
           return claimChord(e);
         }

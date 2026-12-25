@@ -32,6 +32,11 @@ export function primaryOnly(e: ModifierEvent): boolean {
   return primaryModifier(e) && !secondaryModifier(e);
 }
 
+/** Whether the app modifier is Ctrl for this key, so its chord also means something to a shell. */
+export function sharesCtrlWithShell(key: string): boolean {
+  return !usesCmd(key, false);
+}
+
 export function primaryModifierLabel(key: string, alt = false): string {
   return usesCmd(key, alt) ? "Cmd" : "Ctrl";
 }

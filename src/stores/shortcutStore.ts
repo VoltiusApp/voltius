@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
-import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier } from "@/utils/primaryModifier";
+import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier, sharesCtrlWithShell } from "@/utils/primaryModifier";
 import { isMobileShell } from "@/utils/platform";
 import { MAC_WEBVIEW } from "@/utils/macWebview";
 
@@ -191,6 +191,20 @@ export function pluginDefaultAlias(state: ShortcutBindings, def: PluginShortcut)
 /** The chord currently in effect for a plugin shortcut (user binding wins over the default). */
 export function pluginShortcutAlias(state: ShortcutBindings, def: PluginShortcut): ShortcutAlias {
   return state.pluginBindings[def.id] ?? pluginDefaultAlias(state, def);
+}
+
+const TERMINAL_SEARCH_CHORD: ShortcutAlias = { key: "f", ctrl: true, shift: true, alt: false };
+
+const atDefaultChord = (sc: Shortcut) => sameChord(sc, chordOfDefault(getDefaultShortcut(sc.id)!));
+
+/** Ctrl+Shift+F stands in for the default Ctrl+F, unless a shortcut or plugin holds it. */
+export function terminalSearchAlias(state: ShortcutBindings): ShortcutAlias | undefined {
+  const search = state.shortcuts.find((sc) => sc.id === "terminal-search");
+  if (!search || !atDefaultChord(search) || !sharesCtrlWithShell(TERMINAL_SEARCH_CHORD.key)) return undefined;
+  const holds = (alias: ShortcutAlias) => sameChord(alias, TERMINAL_SEARCH_CHORD);
+  const taken = state.shortcuts.some((sc) => holds(sc) || holds(sc.secondary ?? UNBOUND_ALIAS))
+    || state.pluginShortcuts.some((p) => holds(pluginShortcutAlias(state, p)));
+  return taken ? undefined : TERMINAL_SEARCH_CHORD;
 }
 
 function toShortcut(s: ShortcutDefault): Shortcut {
@@ -417,7 +431,16 @@ export function matchShortcut(id: string, e: KeyboardEvent): boolean {
   if (!sc || secondaryModifier(e)) return false;
   return matchShortcutAlias(sc, e)
     || matchShortcutAlias(sc.secondary ?? UNBOUND_ALIAS, e)
-    || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false);
+    || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false)
+    || (id === "terminal-search" && matchShortcutAlias(TERMINAL_SEARCH_CHORD, e) && !!terminalSearchAlias(state));
+}
+
+/** matchShortcut for a focused terminal: default Ctrl+key chords and F1 go to the shell, a chord the user chose does not. */
+export function matchTerminalShortcut(id: "omni" | "terminal-search", e: KeyboardEvent): boolean {
+  if (!matchShortcut(id, e)) return false;
+  if (e.shiftKey || e.metaKey) return true;
+  const sc = useShortcutStore.getState().shortcuts.find((s) => s.id === id)!;
+  return !atDefaultChord(sc) && matchShortcutAlias(sc, e);
 }
 
 export type SessionShortcut = readonly [id: string, run: (sessionId: string) => void];
