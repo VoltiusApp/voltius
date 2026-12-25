@@ -50,7 +50,10 @@ fn remove_close_window(
     menu: &tauri::menu::Menu<tauri::Wry>,
 ) -> tauri::Result<()> {
     use tauri::menu::{MenuItemKind, PredefinedMenuItem};
-    let label = PredefinedMenuItem::close_window(app, None)?.text()?;
+    // Only an item already in a menu reports its text without the `&` mnemonic.
+    let label = PredefinedMenuItem::close_window(app, None)?
+        .text()?
+        .replace('&', "");
     for entry in menu.items()? {
         let MenuItemKind::Submenu(submenu) = entry else {
             continue;
