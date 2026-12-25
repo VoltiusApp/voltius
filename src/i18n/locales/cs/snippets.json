@@ -301,6 +301,9 @@
         "choice": "Výběr"
       }
     },
+    "local": {
+      "startupNotRun": "Neodesláno, protože spouštěcí příkaz nebyl spuštěn."
+    },
     "sudo": {
       "sent": "Heslo pro sudo odesláno: {{targets}}.",
       "skipped": {

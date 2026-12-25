@@ -279,6 +279,9 @@
         "choice": "選択"
       }
     },
+    "local": {
+      "startupNotRun": "起動コマンドが実行されなかったため、送信されませんでした。"
+    },
     "sudo": {
       "sent": "sudo パスワードを {{targets}} に送信しました。",
       "skipped": {

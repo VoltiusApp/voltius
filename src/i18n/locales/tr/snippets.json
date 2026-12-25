@@ -279,6 +279,9 @@
         "choice": "Seçim"
       }
     },
+    "local": {
+      "startupNotRun": "Başlatma komutu çalıştırılmadığı için gönderilmedi."
+    },
     "sudo": {
       "sent": "Sudo parolası gönderildi: {{targets}}.",
       "skipped": {

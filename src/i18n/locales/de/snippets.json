@@ -279,6 +279,9 @@
         "choice": "Auswahl"
       }
     },
+    "local": {
+      "startupNotRun": "Nicht gesendet, weil der Startbefehl nicht ausgeführt wurde."
+    },
     "sudo": {
       "sent": "Sudo-Passwort gesendet an {{targets}}.",
       "skipped": {

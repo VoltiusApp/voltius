@@ -186,8 +186,8 @@ export async function localDisconnect(sessionId: string): Promise<void> {
   return invoke("local_disconnect", { sessionId });
 }
 
-/** Resolves once the session has no startup command waiting to be typed. */
-export async function localStartupSettled(sessionId: string): Promise<void> {
+/** Resolves once the session has no startup command waiting to be typed: false when it was dropped during this wait. */
+export async function localStartupSettled(sessionId: string): Promise<boolean> {
   return invoke("local_startup_settled", { sessionId });
 }
 

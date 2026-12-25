@@ -290,6 +290,9 @@
         "choice": "Escolha"
       }
     },
+    "local": {
+      "startupNotRun": "Não enviado, porque o comando de arranque não foi executado."
+    },
     "sudo": {
       "sent": "Palavra-passe do sudo enviada para {{targets}}.",
       "skipped": {
