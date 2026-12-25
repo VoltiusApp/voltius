@@ -484,14 +484,14 @@ mod tests {
         Declines,
         Dawdles,
         NeverAnswers,
-        /// Has only the key with this seed plugged in.
-        Holds(u8),
+        /// The first key asked for isn't plugged in, the next one is.
+        PluggedInSecond,
     }
 
     impl server::Agent for User {
         fn confirm(
             self,
-            asked: Arc<PrivateKey>,
+            _: Arc<PrivateKey>,
         ) -> Box<dyn std::future::Future<Output = (Self, bool)> + Unpin + Send> {
             Box::new(Box::pin(async move {
                 match self {
@@ -501,12 +501,7 @@ mod tests {
                         (self, true)
                     }
                     User::NeverAnswers => std::future::pending().await,
-                    User::Holds(seed) => {
-                        let plugged_in = key(seed);
-                        let held =
-                            asked.public_key().key_data() == plugged_in.public_key().key_data();
-                        (self, held)
-                    }
+                    User::PluggedInSecond => (User::Dawdles, false),
                 }
             }))
         }
@@ -724,7 +719,7 @@ mod tests {
     #[tokio::test]
     async fn a_key_that_is_not_plugged_in_leaves_the_next_one_to_sign() {
         let keys = [key(1), key(2)];
-        let agent = agent(&keys, Some(User::Holds(2))).await;
+        let agent = agent(&keys, Some(User::PluggedInSecond)).await;
         let (outcome, offered) = sign_in_to(&keys, false, 100, agent, MATERIAL, None).await;
         assert!(signed_in(&outcome.unwrap()));
         assert_eq!(offered, 2);
