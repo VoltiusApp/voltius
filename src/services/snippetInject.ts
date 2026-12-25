@@ -63,7 +63,7 @@ export async function injectEach(targets: InjectTarget[], text: InjectText, exec
   const textFor = typeof text === "string" ? () => text : text;
   const skipped: { name: string; unknown: string[] }[] = [];
   const notRun: string[] = [];
-  await Promise.all(targets.map(async (t) => {
+  const writes = targets.map(async (t) => {
     const name = t.connectionName || t.id;
     const resolved = textFor(t);
     if (typeof resolved !== "string") {
@@ -76,10 +76,15 @@ export async function injectEach(targets: InjectTarget[], text: InjectText, exec
       if (!(e instanceof StartupNotRunError)) throw e;
       notRun.push(name);
     }
-  }));
-  if (notRun.length) notifySnippets(`${notRun.join(", ")}: ${i18n.t("snippets.local.startupNotRun")}`, "warning");
+  });
   if (skipped.length) {
     const variables = [...new Set(skipped.flatMap((s) => s.unknown))].map((v) => `{{${v}}}`).join(", ");
     notifySnippets(i18n.t("snippets.variable.unknown", { targets: skipped.map((s) => s.name).join(", "), variables }), "warning");
   }
+  // A failed write is reported at once; a snippet waiting for its startup command can take minutes.
+  const noticed = Promise.allSettled(writes).then(() => {
+    if (notRun.length) notifySnippets(`${notRun.join(", ")}: ${i18n.t("snippets.local.startupNotRun")}`, "warning");
+  });
+  await Promise.all(writes);
+  await noticed;
 }
