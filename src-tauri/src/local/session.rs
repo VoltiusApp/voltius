@@ -31,6 +31,8 @@ pub(crate) struct StartupGate {
 }
 
 type SharedStartupGate = Arc<(Mutex<StartupGate>, Condvar)>;
+/// The spawn each open session id currently belongs to.
+type Generations = Arc<Mutex<HashMap<String, u64>>>;
 
 type SharedChild = Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
@@ -159,11 +161,7 @@ async fn saved_host_cwd(
 
 /// Generation-aware guard so a stale reader thread of a replaced session never
 /// emits output or a close event for the new one.
-fn is_current(
-    generations: &Arc<std::sync::Mutex<HashMap<String, u64>>>,
-    session_id: &str,
-    generation: u64,
-) -> bool {
+fn is_current(generations: &Generations, session_id: &str, generation: u64) -> bool {
     generations
         .lock()
         .map(|g| g.get(session_id) == Some(&generation))
@@ -257,8 +255,16 @@ fn send_startup_command(
 }
 
 /// False when the startup command was dropped during this wait; an earlier drop no longer matters.
-async fn startup_not_dropped(mut done: sync::watch::Receiver<()>) -> bool {
-    done.has_changed().is_err() || done.changed().await.is_ok()
+/// Closing the session is no drop. `generations` tells that from a reconnect, which has
+/// no entry in the session map while it replaces the old session.
+async fn startup_not_dropped(
+    mut done: sync::watch::Receiver<()>,
+    generations: &Generations,
+    id: &str,
+) -> bool {
+    done.has_changed().is_err()
+        || done.changed().await.is_ok()
+        || !generations.lock().unwrap().contains_key(id)
 }
 
 /// Replaced with the path of the temporary key file when a local command tab
@@ -381,7 +387,7 @@ fn close_console_on_exit(child: &SharedChild, master: SharedMaster) {
 
 pub struct LocalSessionManager {
     sessions: Arc<sync::Mutex<HashMap<String, LocalSession>>>,
-    generations: Arc<std::sync::Mutex<HashMap<String, u64>>>,
+    generations: Generations,
 }
 
 /// Boot the default WSL distro before attaching so an interactive session doesn't
@@ -704,10 +710,10 @@ impl LocalSessionManager {
             .await
             .get(id)
             .and_then(|s| s.startup_done.clone());
-        let Some(done) = done else {
-            return true;
-        };
-        startup_not_dropped(done).await || !self.sessions.lock().await.contains_key(id)
+        match done {
+            Some(done) => startup_not_dropped(done, &self.generations, id).await,
+            None => true,
+        }
     }
 
     pub async fn send_data(&self, id: &str, data: Vec<u8>) -> Result<(), String> {
@@ -911,34 +917,13 @@ mod rule_tests {
         );
     }
 
-    #[tokio::test]
-    async fn startup_is_settled_only_after_the_command_is_queued() {
-        let (tx, rx) = std::sync::mpsc::sync_channel(4);
-        let gate: SharedStartupGate =
-            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
-        let mut done = send_startup_command(
-            tx,
-            Arc::clone(&gate),
-            "tmux attach".into(),
-            true,
-            Duration::from_secs(30),
-            || {},
-        );
-        assert!(
-            tokio::time::timeout(Duration::from_millis(50), done.changed())
-                .await
-                .is_err()
-        );
-
-        gate.0.lock().unwrap().ready = true;
-        gate.1.notify_all();
-        assert!(startup_not_dropped(done.clone()).await);
-        assert_eq!(rx.try_recv().unwrap(), b"tmux attach\r");
-        assert!(startup_not_dropped(done).await);
-    }
-
-    #[tokio::test]
-    async fn only_a_wait_that_saw_the_drop_reports_it() {
+    /// An open session "s" whose startup command still waits for the prompt.
+    fn pending_startup() -> (
+        SharedStartupGate,
+        std::sync::mpsc::Receiver<Vec<u8>>,
+        sync::watch::Receiver<()>,
+        Generations,
+    ) {
         let (tx, rx) = std::sync::mpsc::sync_channel(4);
         let gate: SharedStartupGate =
             Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
@@ -948,14 +933,64 @@ mod rule_tests {
             "tmux attach".into(),
             true,
             Duration::from_secs(30),
-            || panic!("a closed session has nobody to tell"),
+            || panic!("the marker wait must not time out"),
         );
-        let waiting = tokio::spawn(startup_not_dropped(done.clone()));
+        let generations = Arc::new(Mutex::new(HashMap::from([("s".to_string(), 1u64)])));
+        (gate, rx, done, generations)
+    }
+
+    /// A snippet that is already waiting for the startup command when this returns.
+    async fn waiting_snippet(
+        done: &sync::watch::Receiver<()>,
+        generations: &Generations,
+    ) -> tokio::task::JoinHandle<bool> {
+        let (done, generations) = (done.clone(), Arc::clone(generations));
+        let waiting =
+            tokio::spawn(async move { startup_not_dropped(done, &generations, "s").await });
         tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished());
+        waiting
+    }
+
+    #[tokio::test]
+    async fn startup_is_settled_only_after_the_command_is_queued() {
+        let (gate, rx, done, generations) = pending_startup();
+        let waiting = waiting_snippet(&done, &generations).await;
+
+        gate.0.lock().unwrap().ready = true;
+        gate.1.notify_all();
+        assert!(waiting.await.unwrap());
+        assert_eq!(rx.try_recv().unwrap(), b"tmux attach\r");
+        assert!(startup_not_dropped(done, &generations, "s").await);
+    }
+
+    #[tokio::test]
+    async fn only_a_wait_that_saw_the_drop_reports_it() {
+        let (gate, rx, done, generations) = pending_startup();
+        let waiting = waiting_snippet(&done, &generations).await;
+
         cancel_startup(&gate);
         assert!(!waiting.await.unwrap());
         assert!(rx.try_recv().is_err());
-        assert!(startup_not_dropped(done).await);
+        assert!(startup_not_dropped(done, &generations, "s").await);
+    }
+
+    #[tokio::test]
+    async fn a_reconnect_drops_a_waiting_snippet_but_a_close_does_not() {
+        // Same order as `spawn` and `disconnect`: the generation first, then the cancel.
+        for (next, sent) in [(Some(2), false), (None, true)] {
+            let (gate, _rx, done, generations) = pending_startup();
+            let waiting = waiting_snippet(&done, &generations).await;
+            {
+                let mut generations = generations.lock().unwrap();
+                match next {
+                    Some(generation) => generations.insert("s".to_string(), generation),
+                    None => generations.remove("s"),
+                };
+            }
+            cancel_startup(&gate);
+            assert_eq!(waiting.await.unwrap(), sent, "{next:?}");
+        }
     }
 
     #[test]

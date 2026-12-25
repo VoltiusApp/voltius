@@ -166,6 +166,17 @@ describe("broadcastSnippetInject", () => {
     expect(h.notify.mock.calls).toEqual([[expect.stringMatching(/^l: snippets\.local\.startupNotRun/), "warning"]]);
   });
 
+  it("a failing target is reported at once and does not hide what else was skipped", async () => {
+    let drop = () => {};
+    h.settled.mockImplementationOnce(() => new Promise<boolean>((resolve) => { drop = () => resolve(false); }));
+    h.send.mockRejectedValueOnce(new Error("Session not found"));
+    const text = (x: Target) => (x.id === "u" ? { unknown: ["terminal.cwd"] } : "make");
+    await expect(broadcastSnippetInject([t("l", "local"), t("c", "ssh"), t("u", "ssh")], text, true)).rejects.toThrow("Session not found");
+    expect(h.notify.mock.calls).toEqual([[expect.stringContaining("{{terminal.cwd}}"), "warning"]]);
+    drop();
+    await vi.waitFor(() => expect(h.notify).toHaveBeenLastCalledWith(expect.stringMatching(/^l: snippets\.local\.startupNotRun/), "warning"));
+  });
+
   it("skips a target missing a required value and names it, while the others still get the command", async () => {
     await broadcastSnippetInject([t("a", "ssh"), t("b", "ssh")], (x) => (x.id === "b" ? { unknown: ["terminal.cwd"] } : "make"), true);
     expect(sent()).toEqual([["a", "ssh", "make\n"]]);
