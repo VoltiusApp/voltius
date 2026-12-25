@@ -1,26 +1,40 @@
 import { create } from "zustand";
 import type { TerminalSession } from "@/types";
+import type { WindowScope } from "@/stores/workspaceWindowScope";
 import { stackGroupKey } from "@/utils/titlebarItems";
 
 interface LastActiveByHostState {
-  byHost: Record<string, string>;
+  byWindow: Record<string, Record<string, string>>;
 }
 
-export const useLastActiveByHostStore = create<LastActiveByHostState>(() => ({ byHost: {} }));
+const MAIN_WINDOW_KEY = "main";
 
-/** Remember the last active session for each host stack and prune hosts that closed. */
-export function touchLastActiveByHost(activeSession: TerminalSession | undefined, sessions: TerminalSession[]): void {
+export const windowStateKey = (scope: WindowScope | null | undefined): string => scope?.id ?? MAIN_WINDOW_KEY;
+
+export const useLastActiveByHostStore = create<LastActiveByHostState>(() => ({ byWindow: {} }));
+
+/** Remember the last active session for each host stack in this window and prune closed hosts. */
+export function touchLastActiveByHost(
+  scope: WindowScope | null | undefined,
+  activeSession: TerminalSession | undefined,
+  sessions: TerminalSession[],
+): void {
+  const key = windowStateKey(scope);
   useLastActiveByHostStore.setState((state) => {
+    const current = state.byWindow[key] ?? {};
     const liveHosts = new Set(sessions.map(stackGroupKey));
     const next: Record<string, string> = {};
-    for (const [host, id] of Object.entries(state.byHost)) if (liveHosts.has(host)) next[host] = id;
+    for (const [host, id] of Object.entries(current)) if (liveHosts.has(host)) next[host] = id;
     if (activeSession) next[stackGroupKey(activeSession)] = activeSession.id;
     const keys = Object.keys(next);
-    const unchanged = keys.length === Object.keys(state.byHost).length && keys.every((k) => state.byHost[k] === next[k]);
-    return unchanged ? state : { byHost: next };
+    const unchanged = keys.length === Object.keys(current).length && keys.every((k) => current[k] === next[k]);
+    return unchanged ? state : { byWindow: { ...state.byWindow, [key]: next } };
   });
 }
 
-export function lastActiveSessionForHost(groupKey: string): string | undefined {
-  return useLastActiveByHostStore.getState().byHost[groupKey];
+export function lastActiveSessionForHost(
+  groupKey: string,
+  scope: WindowScope | null | undefined,
+): string | undefined {
+  return useLastActiveByHostStore.getState().byWindow[windowStateKey(scope)]?.[groupKey];
 }

@@ -3,15 +3,19 @@ import type { TFunction } from "i18next";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 import { buildSessionTabHandlers } from "@/components/layout/TitlebarTab";
 import { useSessionStore } from "@/stores/sessionStore";
-import { touchLastActiveByHost, useLastActiveByHostStore } from "@/stores/lastActiveByHostStore";
+import { touchLastActiveByHost, useLastActiveByHostStore, windowStateKey } from "@/stores/lastActiveByHostStore";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import type { TerminalSession } from "@/types";
 
+const EMPTY_HOSTS: Record<string, string> = {};
+
 export function useLastActiveByHost(activeSession: TerminalSession | undefined, sessions: TerminalSession[]): Record<string, string> {
-  const byHost = useLastActiveByHostStore((s) => s.byHost);
+  const scope = useWorkspaceWindow();
+  const byHost = useLastActiveByHostStore((s) => s.byWindow[windowStateKey(scope)] ?? EMPTY_HOSTS);
 
   useEffect(() => {
-    touchLastActiveByHost(activeSession, sessions);
-  }, [activeSession?.id, sessions]);
+    touchLastActiveByHost(scope, activeSession, sessions);
+  }, [scope, activeSession?.id, sessions]);
 
   return byHost;
 }

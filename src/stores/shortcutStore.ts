@@ -402,6 +402,8 @@ export function matchShortcutAliasExact(alias: ShortcutAlias, e: KeyboardEvent):
 export function matchShortcutAlias(alias: ShortcutAlias, e: KeyboardEvent): boolean {
   if (matchShortcutAliasExact(alias, e)) return true;
   if (!aliasModifiersMatch(alias, e) || alias.shift || !/^[0-9]$/.test(alias.key)) return false;
+  // With Shift only when it types the digit itself (AZERTY, Czech). On QWERTY, Ctrl+Shift+2 is Ctrl+@.
+  if (e.shiftKey && e.key !== alias.key) return false;
   return e.code === `Digit${alias.key}`;
 }
 

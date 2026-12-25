@@ -45,6 +45,7 @@ describe("tab-position shortcuts", () => {
     useShortcutStore.getState().resetAll();
     expect(matchShortcut("tab-1", new KeyboardEvent("keydown", { key: "&", code: "Digit1", ctrlKey: true }))).toBe(true);
     expect(matchShortcut("tab-1", new KeyboardEvent("keydown", { key: "1", code: "Digit1", ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(matchShortcut("tab-2", new KeyboardEvent("keydown", { key: "@", code: "Digit2", ctrlKey: true, shiftKey: true }))).toBe(false);
   });
 
   test("a v12 persisted state gains the tab shortcuts and a secondary slot on migration", () => {

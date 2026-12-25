@@ -10,10 +10,11 @@ vi.mock("@/utils/platform", async () => {
 import { useShortcutStore } from "@/stores/shortcutStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore, type SplitTab } from "@/stores/layoutStore";
-import { useTerminalWindows } from "@/stores/terminalWindowStore";
+import { useTerminalWindows, type TerminalWindow } from "@/stores/terminalWindowStore";
+import { createWindowScope, disposeWindowScope } from "@/stores/workspaceWindowScope";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
-import { useLastActiveByHostStore } from "@/stores/lastActiveByHostStore";
+import { lastActiveSessionForHost, touchLastActiveByHost, useLastActiveByHostStore } from "@/stores/lastActiveByHostStore";
 import { activateTabIndex, handleTabHotkey, matchTabHotkey, windowTabItems } from "./tabHotkeys";
 
 const session = (id: string, connectionId = id) => ({
@@ -37,7 +38,7 @@ beforeEach(() => {
   useTerminalWindows.setState({ windows: [] });
   useToggleSettingsStore.setState({ values: {} });
   useUIStore.setState({ activeNav: "hosts", sftpPanelOpen: false });
-  useLastActiveByHostStore.setState({ byHost: {} });
+  useLastActiveByHostStore.setState({ byWindow: {} });
   useSessionStore.setState({ sessions: [session("s1"), session("s2"), session("s3")], activeSessionId: "s1" });
   useLayoutStore.setState({
     splitTabs: [], activeSplitTabId: null, root: null, activePaneId: null, maximizedPaneId: null,
@@ -87,20 +88,46 @@ describe("Tab N hotkeys", () => {
 
   test("a grouped host tab opens the same member a click would", () => {
     useToggleSettingsStore.setState({ values: { "group-tabs-by-host": true } });
-    useSessionStore.setState({
-      sessions: [session("w1", "web"), session("w2", "web"), session("db", "db")],
-      activeSessionId: "db",
-    });
+    const sessions = [session("w1", "web"), session("w2", "web"), session("db", "db")];
+    useSessionStore.setState({ sessions, activeSessionId: "db" });
     useLayoutStore.setState({ titlebarOrder: ["session:w1", "session:w2", "session:db"] });
-    useLastActiveByHostStore.setState({ byHost: { web: "w2" } });
+    touchLastActiveByHost(null, sessions[1], sessions);
+    touchLastActiveByHost(null, sessions[2], sessions);
     expect(windowTabItems(null).map((item) => item.key)).toEqual(["stack:web", "session:db"]);
     expect(activateTabIndex(1)).toBe(true);
     expect(useSessionStore.getState().activeSessionId).toBe("w2");
   });
 
+  test("last-active host memory is kept per window", () => {
+    useToggleSettingsStore.setState({ values: { "group-tabs-by-host": true } });
+    const mainSessions = [session("w1", "web"), session("w2", "web")];
+    const detached = session("db", "db");
+    const scope = createWindowScope("detached-last-active", document);
+    useTerminalWindows.setState({
+      windows: [{ id: scope.id, sessionIds: [detached.id], activeSessionId: detached.id } as unknown as TerminalWindow],
+    });
+    try {
+      useSessionStore.setState({ sessions: [...mainSessions, detached], activeSessionId: detached.id });
+      useLayoutStore.setState({ titlebarOrder: ["session:w1", "session:w2"] });
+      touchLastActiveByHost(null, mainSessions[1], mainSessions);
+      touchLastActiveByHost(scope, detached, [detached]);
+      expect(lastActiveSessionForHost("web", null)).toBe("w2");
+      expect(lastActiveSessionForHost("db", scope)).toBe("db");
+      expect(activateTabIndex(1, null)).toBe(true);
+      expect(useSessionStore.getState().activeSessionId).toBe("w2");
+    } finally {
+      disposeWindowScope(scope.id);
+    }
+  });
+
   test("matches digits by physical Digit code on non-QWERTY layouts", () => {
     expect(matchTabHotkey(new KeyboardEvent("keydown", { key: "&", code: "Digit1", ctrlKey: true }))).toBe(1);
     expect(matchTabHotkey(new KeyboardEvent("keydown", { key: "1", code: "Digit1", ctrlKey: true, shiftKey: true }))).toBe(1);
+  });
+
+  test("does not claim Ctrl+Shift+digit symbols on QWERTY", () => {
+    expect(matchTabHotkey(new KeyboardEvent("keydown", { key: "@", code: "Digit2", ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(matchTabHotkey(new KeyboardEvent("keydown", { key: "^", code: "Digit6", ctrlKey: true, shiftKey: true }))).toBeNull();
   });
 
   test("an exact binding wins over the physical-digit fallback", () => {

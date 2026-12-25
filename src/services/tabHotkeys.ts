@@ -70,7 +70,7 @@ function activateTitlebarItem(item: TitlebarItem, scope: WindowScope | null): vo
   }
   if (item.type === "stack") {
     const activeId = useSessionStore.forWindow(scope).getState().activeSessionId;
-    const target = shownMember(item.members, activeId, lastActiveSessionForHost(item.groupKey));
+    const target = shownMember(item.members, activeId, lastActiveSessionForHost(item.groupKey, scope));
     if (target) activateSessionTab(target.id);
     return;
   }
