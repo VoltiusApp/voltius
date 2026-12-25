@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use super::{ActiveTunnel, SessionPfState, TunnelState};
+use crate::proxy::authority;
 use crate::storage::config::TunnelType;
 
 /// Android freezes a backgrounded app and cuts its network shortly after, which
@@ -45,10 +46,14 @@ fn tunnel_line(t: &ActiveTunnel) -> String {
         TunnelType::Local if super::tunnel::is_unix_socket(&t.remote_host) => {
             format!("L {} → {}", t.local_port, t.remote_host)
         }
-        TunnelType::Local => format!("L {} → {}:{}", t.local_port, t.remote_host, t.remote_port),
+        TunnelType::Local => format!(
+            "L {} → {}",
+            t.local_port,
+            authority(&t.remote_host, t.remote_port)
+        ),
         TunnelType::Remote => {
             let target = t.target_host.as_deref().unwrap_or(&t.remote_host);
-            format!("R {} → {}:{}", t.remote_port, target, t.local_port)
+            format!("R {} → {}", t.remote_port, authority(target, t.local_port))
         }
         TunnelType::Dynamic => format!("D {} (SOCKS)", t.local_port),
     }
@@ -170,5 +175,14 @@ mod tests {
         t.tunnel_type = TunnelType::Dynamic;
         t.local_port = 1080;
         assert_eq!(tunnel_line(&t), "D 1080 (SOCKS)");
+    }
+
+    #[test]
+    fn an_ipv6_target_keeps_its_address_and_port_apart() {
+        let mut t = entry(TunnelState::Active).tunnel;
+        t.local_port = 8080;
+        t.remote_host = "fd00::5".into();
+        t.remote_port = 80;
+        assert_eq!(tunnel_line(&t), "L 8080 → [fd00::5]:80");
     }
 }

@@ -20,7 +20,7 @@ import { usePluginInstaller } from "@/components/settings/usePluginInstaller";
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
-import { WindowControls } from "./WindowControls";
+import { TITLE_BAR_HEIGHT, WindowControls } from "./WindowControls";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { GREYED_CLASS } from "@/components/shared/greyed";
@@ -84,7 +84,7 @@ export default function TitleBar() {
   return (
     <div
       data-tauri-drag-region="deep"
-      className="flex items-center h-[4.133rem] shrink-0 select-none bg-transparent"
+      className={`flex items-center ${TITLE_BAR_HEIGHT} shrink-0 select-none bg-transparent`}
     >
       {/* Tabs row */}
       <div

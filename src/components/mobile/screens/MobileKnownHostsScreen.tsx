@@ -11,6 +11,7 @@ import { fingerprintLabel } from "@/services/knownHosts";
 import type { KnownHost } from "@/types";
 import { compareStrings } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
+import { hostAndPort } from "@/utils/connectionType";
 
 export default function MobileKnownHostsScreen() {
   const { t } = useTranslation();
@@ -41,7 +42,7 @@ export default function MobileKnownHostsScreen() {
             <AvatarTile icon="lucide:fingerprint-pattern" iconSize={18} className="w-10 h-10 rounded-xl shrink-0" />
             <span className="flex flex-col min-w-0 flex-1">
               <span className="flex items-center gap-1 min-w-0">
-                <span className="text-sm font-medium text-(--t-text-primary) truncate">{h.name ?? `${h.host}:${h.port}`}</span>
+                <span className="text-sm font-medium text-(--t-text-primary) truncate">{h.name ?? hostAndPort(h)}</span>
                 <KnownHostBadges host={h} />
               </span>
               <span className="text-xs text-(--t-text-dim) font-mono truncate">{fingerprintLabel(h.fingerprint, t)}</span>

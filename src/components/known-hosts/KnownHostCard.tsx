@@ -7,6 +7,7 @@ import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import type { KnownHost, VaultOption } from "@/types";
 import { CardActionButton, CardMenuButton } from "@/components/shared/CardActionButton";
+import { hostAndPort } from "@/utils/connectionType";
 
 interface KnownHostCardProps {
   host: KnownHost;
@@ -35,7 +36,7 @@ export function KnownHostCard({
 }: KnownHostCardProps) {
   const { t } = useTranslation();
   const fingerprint = fingerprintLabel(host.fingerprint, t);
-  const address = `${host.host}:${host.port}`;
+  const address = hostAndPort(host);
   const title = host.name ?? address;
   const contextMenuItems = [
     ...vaultMenuItems(otherVaults, canEdit, onMoveVault, onCopyVault, t),

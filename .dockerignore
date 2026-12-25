@@ -1,8 +1,8 @@
-# Dockerfile.tauri-headless has no COPY or ADD — the repo arrives as a bind
+# Dockerfile.tauri-headless copies nothing from here — the repo arrives as a bind
 # mount at run time, not baked into the image. Without this, every build tars
 # the whole worktree, which carries a multi-gigabyte cargo target/ and
 # node_modules and takes minutes before the first instruction runs.
-# Dockerfile.android:42 does COPY rust-toolchain.toml, so it has to survive
+# Dockerfile.android and Dockerfile.cross-compile COPY rust-toolchain.toml, so it has to survive
 # the blanket ignore below.
 *
 !rust-toolchain.toml

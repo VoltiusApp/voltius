@@ -38,6 +38,20 @@
         "searchPlaceholder": "搜尋指令片段……"
       }
     },
+    "loginScripts": {
+      "title": "自動應答",
+      "purpose": "適用於登入後會提問的伺服器，例如顯示選單。如果只想執行指令，請使用「工作階段開始前指令」。",
+      "hint": "Voltius 會等待文字出現，輸入你的回答並按下 Enter。僅在新 shell 中執行。「等待文字」是區分大小寫的正規表示式：`$` 需寫成 `\\$`。回答以純文字儲存並同步，請勿填入密碼。",
+      "expectPlaceholder": "留空：立即輸入",
+      "sendPlaceholder": "指令或回答",
+      "expectLabel": "等待文字",
+      "sendLabel": "然後輸入",
+      "add": "新增應答",
+      "remove": "移除應答",
+      "invalidRegex": "無效的正規表示式",
+      "notifyTimeout": "{{host}} 的自動應答已停止：等待的文字未出現",
+      "notifyInvalid": "{{host}} 的自動應答已停止：「等待文字」的正規表示式無效"
+    },
     "form": {
       "titleEdit": "編輯主機",
       "titleNew": "新增主機",

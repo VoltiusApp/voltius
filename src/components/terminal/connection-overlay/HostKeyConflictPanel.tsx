@@ -2,6 +2,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { DecisionPanel } from "./DecisionPanel";
 import type { DecisionPanelAction, HostKeyConflictAction, HostKeyConflictEvent } from "./types";
 import { fingerprintLabel, isTlsPin } from "@/services/knownHosts";
+import { hostAndPort } from "@/utils/connectionType";
 
 const FP_KEEP = 20;
 
@@ -33,7 +34,7 @@ export function HostKeyConflictPanel({
       description={(
         <Trans
           i18nKey={worded(firstSight ? "unknownDescription" : "description")}
-          values={{ address: `${conflict.host}:${conflict.port}` }}
+          values={{ address: hostAndPort(conflict) }}
           components={{ host: <span className="font-mono text-text-primary" /> }}
         />
       )}

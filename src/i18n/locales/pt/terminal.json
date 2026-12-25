@@ -100,6 +100,15 @@
       "sectionSaved": "SALVAS",
       "sectionActive": "ATIVAS",
       "sectionSuppressed": "SUPRIMIDAS",
+      "sectionDetected": "DETECTADAS",
+      "notForwarded": "não encaminhada",
+      "forward": "Encaminhar",
+      "alwaysForward": "Sempre encaminhar neste host",
+      "alwaysForwardUnavailable": "As configurações deste host não podem ser alteradas aqui",
+      "pauseAuto": "Pausar o encaminhamento automático",
+      "resumeAuto": "Retomar o encaminhamento automático",
+      "pauseUnavailable": "Este host não encaminha portas automaticamente",
+      "paused": "pausado",
       "header": {
         "title": "Portas",
         "activeCount": "{{count}} ativas",
@@ -114,6 +123,15 @@
       },
       "toast": {
         "viewPorts": "Ver portas →",
+        "always": "Sempre",
+        "detectedOne": "Porta {{port}} detectada",
+        "detectedOneOn": "Porta {{port}} detectada em {{host}}",
+        "detectedMany_one": "{{count}} porta detectada",
+        "detectedMany_many": "{{count}} portas detectadas",
+        "detectedMany_other": "{{count}} portas detectadas",
+        "detectedManyOn_one": "{{count}} porta detectada em {{host}}",
+        "detectedManyOn_many": "{{count}} portas detectadas em {{host}}",
+        "detectedManyOn_other": "{{count}} portas detectadas em {{host}}",
         "forwardedOne": "Porta {{port}} → localhost:{{localPort}} encaminhada",
         "forwardedMany_one": "{{count}} porta encaminhada",
         "forwardedMany_many": "{{count}} portas encaminhadas",
@@ -421,6 +439,10 @@
       "serialRtsFlowControlled": "RTS é controlado pelo fluxo RTS/CTS",
       "serialBreak": "Enviar sinal de break",
       "systemMetricsTitle": "Métricas do sistema",
+      "detectedPorts_one": "{{count}} detectada",
+      "detectedPorts_many": "{{count}} detectadas",
+      "detectedPorts_other": "{{count}} detectadas",
+      "detectionOff": "desativado",
       "activeTunnels_one": "{{count}} túnel ativo",
       "activeTunnels_many": "{{count}} túneis ativos",
       "activeTunnels_other": "{{count}} túneis ativos",
@@ -434,7 +456,8 @@
     "xterm": {
       "linkTooltip": "Alt+clique para abrir",
       "sessionClosed": "Sessão encerrada",
-      "serialClosed": "Conexão serial encerrada"
+      "serialClosed": "Conexão serial encerrada",
+      "restoredNewShell": "A sessão anterior foi encerrada no servidor. Novo shell iniciado."
     },
     "pasteImage": {
       "uploading": "Enviando captura de tela",

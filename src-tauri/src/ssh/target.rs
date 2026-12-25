@@ -11,7 +11,7 @@ use crate::docker::discover::{container_address, ContainerRef};
 use crate::error::AppError;
 use crate::known_hosts::KnownHostsStore;
 use crate::port_forward::tunnel::open_target;
-use crate::proxy::{self, ProxySpec};
+use crate::proxy::{self, authority, ProxySpec};
 
 const TUNNEL_KEEPALIVE_SECS: u64 = 15;
 const TUNNEL_KEEPALIVE_MAX: usize = 3;
@@ -69,14 +69,14 @@ pub(crate) async fn through_jumps(
         TargetAt::Container(container) => {
             step(SshStep::ResolvingContainer, container.name.clone());
             let at = container_address(Arc::clone(&handle), container).await?;
-            let detail = format!("{} → {}:{}", at.name, at.ip, container.port);
+            let detail = format!("{} → {}", at.name, authority(&at.ip, container.port));
             (at.ip, container.port, (SshStep::ResolvingContainer, detail))
         }
         TargetAt::Socket(path) => (path.clone(), port, (SshStep::OpeningSocket, path)),
         TargetAt::Address => (
             host.to_owned(),
             port,
-            (SshStep::TcpConnected, format!("{host}:{port}")),
+            (SshStep::TcpConnected, authority(host, port)),
         ),
     };
     hops.push(Arc::clone(&handle));
@@ -141,7 +141,7 @@ impl Redial {
         port: u16,
         user: &str,
     ) -> Result<BoxedStream, AppError> {
-        let failed = format!("Failed to reach {label} {host}:{port}");
+        let failed = format!("Failed to reach {label} {}", authority(host, port));
         let dialed = match self {
             Self::Direct => proxy::dial(None, host, port).await,
             Self::Route(route) => dial_through(route, host, port, user).await,

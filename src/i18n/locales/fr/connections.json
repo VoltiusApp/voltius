@@ -38,6 +38,20 @@
         "searchPlaceholder": "Rechercher un snippet…"
       }
     },
+    "loginScripts": {
+      "title": "Réponses automatiques",
+      "purpose": "Pour les serveurs qui posent une question après la connexion, comme un menu. Pour simplement lancer une commande, utilisez plutôt « Commande de session avant ».",
+      "hint": "Voltius attend le texte, tape votre réponse et appuie sur Entrée. Ne s'exécute que dans un nouveau shell. « Attendre » est une expression régulière sensible à la casse : écrivez `\\$` pour `$`. Les réponses sont enregistrées et synchronisées en texte brut : n'y mettez pas de mots de passe.",
+      "expectPlaceholder": "Vide : taper tout de suite",
+      "sendPlaceholder": "Commande ou réponse",
+      "expectLabel": "Attendre",
+      "sendLabel": "Puis taper",
+      "add": "Ajouter une réponse",
+      "remove": "Supprimer la réponse",
+      "invalidRegex": "Expression régulière invalide",
+      "notifyTimeout": "Réponses automatiques pour {{host}} arrêtées : le texte attendu n'est pas apparu",
+      "notifyInvalid": "Réponses automatiques pour {{host}} arrêtées : une expression « Attendre » est invalide"
+    },
     "form": {
       "titleEdit": "Modifier l'hôte",
       "titleNew": "Nouvel hôte",

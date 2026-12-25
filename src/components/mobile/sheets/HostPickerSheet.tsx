@@ -11,6 +11,7 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import type { Connection } from "@/types";
 import BottomSheet from "./BottomSheet";
 import MobileFilterBar from "../MobileFilterBar";
+import { hostAndPort } from "@/utils/connectionType";
 
 function PickRow({ c, attr, pingEnabled, onPick }: { c: Connection; attr: string; pingEnabled: boolean; onPick: (id: string) => void }) {
   const pingStatus = useHostPingStore((s) => s.statuses[c.id]);
@@ -34,7 +35,7 @@ function PickRow({ c, attr, pingEnabled, onPick }: { c: Connection; attr: string
       </span>
       <span className="flex flex-col min-w-0">
         <span className="text-sm font-medium text-(--t-text-primary) truncate">{connectionDisplayName(c)}</span>
-        <span className="text-xs text-(--t-text-dim) truncate">{c.username}@{c.host}{c.port !== 22 ? `:${c.port}` : ""}{latency}</span>
+        <span className="text-xs text-(--t-text-dim) truncate">{c.username}@{c.port !== 22 ? hostAndPort(c) : c.host}{latency}</span>
       </span>
     </button>
   );

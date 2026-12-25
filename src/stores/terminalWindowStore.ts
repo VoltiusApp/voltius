@@ -12,6 +12,7 @@ export interface TerminalWindow extends SavedTerminalWindow {
 interface WindowState {
   windows: TerminalWindow[];
   move: (ids: string[], active: string | null, dest: TerminalWindow | null) => void;
+  rekeySession: (oldSessionId: string, newSessionId: string) => void;
   activate: (windowId: string, sessionId: string) => void;
   setView: (windowId: string, view: WindowView) => void;
   setPlacement: (windowId: string, placement: WindowPlacement) => void;
@@ -31,6 +32,13 @@ export const useTerminalWindows = create<WindowState>((set) => ({
     if (dest && !next.some((w) => w.id === dest.id)) next.push({ ...dest, sessionIds: ids, activeSessionId: active });
     return { windows: next };
   }),
+  rekeySession: (oldSessionId, newSessionId) => set(({ windows }) => ({
+    windows: windows.map((w) => w.sessionIds.includes(oldSessionId) ? {
+      ...w,
+      sessionIds: w.sessionIds.map((id) => (id === oldSessionId ? newSessionId : id)),
+      activeSessionId: w.activeSessionId === oldSessionId ? newSessionId : w.activeSessionId,
+    } : w),
+  })),
   activate: (windowId, sessionId) => set(({ windows }) => ({
     windows: windows.map((w) => w.id === windowId && w.sessionIds.includes(sessionId) ? { ...w, activeSessionId: sessionId } : w),
   })),

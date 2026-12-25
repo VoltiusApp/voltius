@@ -1,5 +1,5 @@
 import type { TunnelType } from "@/types";
-import { bareHost, isSocketTarget, isUnixSocketPath, isLoopbackHost, isWildcardHost, unixSocketPathProblem } from "@/utils/tunnelFormat";
+import { bracketHost, isSocketTarget, isUnixSocketPath, isLoopbackHost, isWildcardHost, unixSocketPathProblem } from "@/utils/tunnelFormat";
 
 export type Audience = "private" | "network" | "custom";
 
@@ -40,8 +40,7 @@ export function tunnelTarget(host: string, port: string | number): string {
 }
 
 function endpoint(host: string, port: string): string {
-  const bare = bareHost(host) || LOOPBACK;
-  return `${bare.includes(":") ? `[${bare}]` : bare}:${port}`;
+  return `${bracketHost(host) || LOOPBACK}:${port}`;
 }
 
 const isPort = (value: string) => /^\d+$/.test(value.trim());

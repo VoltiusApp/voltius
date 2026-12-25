@@ -97,6 +97,15 @@
       "sectionSaved": "KAYITLI",
       "sectionActive": "ETKİN",
       "sectionSuppressed": "GİZLENEN",
+      "sectionDetected": "ALGILANAN",
+      "notForwarded": "yönlendirilmedi",
+      "forward": "Yönlendir",
+      "alwaysForward": "Bu sunucuda her zaman yönlendir",
+      "alwaysForwardUnavailable": "Bu sunucunun ayarları buradan değiştirilemez",
+      "pauseAuto": "Otomatik yönlendirmeyi duraklat",
+      "resumeAuto": "Otomatik yönlendirmeyi sürdür",
+      "pauseUnavailable": "Bu sunucu portları otomatik yönlendirmiyor",
+      "paused": "duraklatıldı",
       "header": {
         "title": "Portlar",
         "activeCount": "{{count}} etkin",
@@ -111,6 +120,13 @@
       },
       "toast": {
         "viewPorts": "Portları görüntüle →",
+        "always": "Her zaman",
+        "detectedOne": "{{port}} portu algılandı",
+        "detectedOneOn": "{{host}} üzerinde {{port}} portu algılandı",
+        "detectedMany_one": "{{count}} port algılandı",
+        "detectedMany_other": "{{count}} port algılandı",
+        "detectedManyOn_one": "{{host}} üzerinde {{count}} port algılandı",
+        "detectedManyOn_other": "{{host}} üzerinde {{count}} port algılandı",
         "forwardedOne": "{{port}} portu → localhost:{{localPort}} yönlendirildi",
         "forwardedMany_one": "{{count}} port yönlendirildi",
         "forwardedMany_other": "{{count}} port yönlendirildi",
@@ -412,6 +428,9 @@
       "serialRtsFlowControlled": "RTS, RTS/CTS akış denetimi tarafından yönetiliyor",
       "serialBreak": "Break sinyali gönder",
       "systemMetricsTitle": "Sistem ölçümleri",
+      "detectedPorts_one": "{{count}} algılandı",
+      "detectedPorts_other": "{{count}} algılandı",
+      "detectionOff": "kapalı",
       "activeTunnels_one": "{{count}} etkin tünel",
       "activeTunnels_other": "{{count}} etkin tünel",
       "cpu": "CPU %{{pct}}",
@@ -424,7 +443,8 @@
     "xterm": {
       "linkTooltip": "Açmak için Alt+tıklayın",
       "sessionClosed": "Oturum kapandı",
-      "serialClosed": "Seri bağlantı kapandı"
+      "serialClosed": "Seri bağlantı kapandı",
+      "restoredNewShell": "Önceki oturum sunucuda sona erdi. Yeni kabuk başlatıldı."
     },
     "pasteImage": {
       "uploading": "Ekran görüntüsü yükleniyor",

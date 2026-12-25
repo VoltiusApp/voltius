@@ -12,7 +12,7 @@ import { useDesktopKeys } from "@/components/desktop/useDesktopKeys";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useHardwareKeyboard } from "@/utils/platform";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
-import { protocolLabel } from "@/utils/connectionType";
+import { protocolLabel, hostAndPort } from "@/utils/connectionType";
 
 export function MobileDesktopScreen({ sessionId, connectionId, active }: { sessionId: string; connectionId: string; active: boolean }) {
   const session = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
@@ -32,7 +32,7 @@ export function MobileDesktopScreen({ sessionId, connectionId, active }: { sessi
     >
       <MobileScreenHeader
         title={connection ? connectionDisplayName(connection) : session?.connectionName ?? ""}
-        subtitle={connection && `${protocolLabel(connection)} · ${connection.host}:${connection.port}`}
+        subtitle={connection && `${protocolLabel(connection)} · ${hostAndPort(connection)}`}
         onBack={pop}
       />
       <div className="relative flex-1 min-h-0">

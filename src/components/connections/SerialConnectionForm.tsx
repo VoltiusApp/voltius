@@ -108,6 +108,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
         ask_vars_each_time: hostCommands.askVarsEachTime,
+        login_scripts: initial?.login_scripts,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         notes: normalizeNotes(notes),
         // Serial connections don't use these SSH fields; provide empty defaults

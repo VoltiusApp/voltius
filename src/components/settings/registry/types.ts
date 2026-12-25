@@ -31,6 +31,7 @@ export type SettingControl =
   | ({ kind: "stepper" } & NumericControl)
   | ({ kind: "number" } & NumericControl)
   | { kind: "time" }
+  | { kind: "portList" }
   | { kind: "value"; format?(value: unknown): string }
   | { kind: "open" };
 

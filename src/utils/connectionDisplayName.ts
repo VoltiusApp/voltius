@@ -21,6 +21,6 @@ export function connectionDisplayName(c: {
     return c.name?.trim() || hostAndPort(c);
   }
   const host = c.host ?? "";
-  const address = isUnixSocketPath(host) ? host : `${host}:${c.port ?? ""}`;
+  const address = isUnixSocketPath(host) ? host : hostAndPort(c);
   return c.name?.trim() || `${c.username ?? ""}@${address}`;
 }

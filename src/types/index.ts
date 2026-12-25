@@ -1,4 +1,5 @@
 import type { KeepalivePreset } from "@/utils/keepalive";
+import type { DetectedPortsMode } from "@/utils/detectedPorts";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import type { IdentityPickIssue } from "@/services/credentialPlan";
 
@@ -205,6 +206,14 @@ export interface DatabaseContainer {
   port: number;
 }
 
+/** One Tabby-style SSH login script: wait for output matching `expect`, then send `send`. */
+export interface LoginScript {
+  id: string;
+  /** Case-sensitive regular expression; empty sends right after the connection opens. */
+  expect: string;
+  send: string;
+}
+
 export interface Connection {
   id: string;
   name?: string;
@@ -230,6 +239,7 @@ export interface Connection {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
@@ -238,6 +248,8 @@ export interface Connection {
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   auth_timeout_secs?: number;
+  detected_ports?: DetectedPortsMode;
+  forward_ports?: string;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;
@@ -287,6 +299,7 @@ export interface ConnectionFormData {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   distro?: string;
   icon?: string;
@@ -297,6 +310,8 @@ export interface ConnectionFormData {
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
   auth_timeout_secs?: number;
+  detected_ports?: DetectedPortsMode;
+  forward_ports?: string;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;
@@ -539,6 +554,7 @@ export interface PortForwardingRuleFormData {
 
 export type TunnelOrigin =
   | { type: "auto" }
+  | { type: "detected" }
   | { type: "ad_hoc" }
   | { type: "rule"; rule_id: string; rule_name: string };
 
