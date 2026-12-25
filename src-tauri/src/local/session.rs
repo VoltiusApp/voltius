@@ -155,6 +155,19 @@ fn startup_command_input(command: &str) -> Vec<u8> {
     bytes
 }
 
+/// Record input that waited on the startup command. Terminal replies (cursor
+/// position, focus reports) also arrive here, but start with ESC and must not
+/// count as the user typing.
+fn note_user_input(gate: &SharedStartupGate, data: &[u8]) {
+    if data.first() == Some(&0x1b) {
+        return;
+    }
+    let (lock, wake) = &**gate;
+    let mut state = lock.lock().unwrap();
+    state.user_typed = true;
+    wake.notify_all();
+}
+
 /// Type the startup command once the shell is ready for input: its real prompt
 /// marker when shell integration provides one, else its first output. A shell
 /// without a marker hook still gets it after `wait`. With a marker expected,
@@ -631,12 +644,7 @@ impl LocalSessionManager {
     pub async fn send_data(&self, id: &str, data: Vec<u8>) -> Result<(), String> {
         let sessions = self.sessions.lock().await;
         let session = sessions.get(id).ok_or("Session not found")?;
-        {
-            let (lock, wake) = &*session.startup_gate;
-            let mut state = lock.lock().unwrap();
-            state.user_typed = true;
-            wake.notify_all();
-        }
+        note_user_input(&session.startup_gate, &data);
         session
             .input_tx
             .try_send(data)
@@ -780,12 +788,38 @@ mod rule_tests {
             move || skipped_c.store(true, std::sync::atomic::Ordering::SeqCst),
         );
         std::thread::sleep(Duration::from_millis(30));
-        let (lock, wake) = &*gate;
-        lock.lock().unwrap().user_typed = true;
-        wake.notify_all();
+        note_user_input(&gate, b"a");
         std::thread::sleep(Duration::from_millis(80));
         assert!(rx.try_recv().is_err());
         assert!(!skipped.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn terminal_replies_do_not_skip_the_startup_command() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let gate: SharedStartupGate =
+            Arc::new((Mutex::new(StartupGate::default()), Condvar::new()));
+        send_startup_command(
+            tx,
+            Arc::clone(&gate),
+            "tmux attach -t first".into(),
+            true,
+            Duration::from_secs(5),
+            || panic!("terminal replies are not user input"),
+        );
+        // ConPTY sends ESC[6n before the shell starts and xterm.js answers
+        // ESC[1;1R; focus reports arrive as ESC[I.
+        note_user_input(&gate, b"\x1b[1;1R");
+        note_user_input(&gate, b"\x1b[I");
+        {
+            let (lock, wake) = &*gate;
+            lock.lock().unwrap().ready = true;
+            wake.notify_all();
+        }
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            b"tmux attach -t first\r"
+        );
     }
 
     #[test]

@@ -1979,11 +1979,11 @@ esac
 
     #[test]
     fn bash_ready_hook_survives_a_trailing_semicolon_in_prompt_command() {
-        if std::process::Command::new("bash")
+        let available = std::process::Command::new("bash")
             .arg("--version")
             .output()
-            .is_err()
-        {
+            .is_ok_and(|out| out.status.success());
+        if !available {
             return;
         }
         use std::io::Write as _;
