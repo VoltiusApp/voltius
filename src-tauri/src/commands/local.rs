@@ -246,6 +246,7 @@ pub async fn local_connect(
     rows: u16,
     shell: Option<String>,
     cwd: Option<String>,
+    fallback_cwd: Option<String>,
     shell_integration: Option<bool>,
     args: Option<Vec<String>>,
     env: Option<HashMap<String, String>>,
@@ -254,6 +255,7 @@ pub async fn local_connect(
     saved_host: Option<bool>,
 ) -> Result<(), AppError> {
     let saved_host = saved_host.unwrap_or(false);
+    crate::local::trust::ensure_startup_allowed(saved_host, startup_command.as_deref())?;
     let (shell, cwd, env, startup_command) = if saved_host {
         let spec = crate::local::trust::require_trusted(shell, cwd, env, startup_command)?;
         let env = if spec.env.is_empty() {
@@ -273,6 +275,7 @@ pub async fn local_connect(
             rows,
             shell,
             cwd,
+            fallback_cwd,
             shell_integration.unwrap_or(true),
             args,
             env,

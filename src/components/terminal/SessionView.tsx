@@ -108,6 +108,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
   const desktop = session.type === "desktop";
   const telnet = session.type === "telnet";
   const local = session.type === "local";
+  const localRetryable = local && !session.localCommand;
   const knocks = !!connection && knocksOnConnect(connection);
   const sqlite = connection?.database?.engine === "sqlite";
   const container = !!connection?.database?.container;
@@ -197,7 +198,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       onNetbirdLogin={session.type === "ssh" ? (netbird) => void reconnectWithHostPatch(session.id, { netbird }) : undefined}
       conflictEventName={`ssh-host-key-conflict-${session.id}`}
       onDismiss={onDismiss}
-      onRetry={session.type === "ssh" || session.type === "local" || database || desktop ? onRetry : undefined}
+      onRetry={session.type === "ssh" || localRetryable || database || desktop ? onRetry : undefined}
       {...reconnectProps}
       onRetryWithPassphrase={
         session.type === "ssh" ? (passphrase, save) => void reconnectWithPassphrase(session.id, passphrase, save) : undefined
@@ -209,7 +210,7 @@ function SessionConnectionOverlayPanel({ session, banner, autoOpenCheck }: Sessi
       }
       onEnableLegacyAlgorithms={session.type === "ssh" ? () => void reconnectWithHostPatch(session.id, { legacy_algorithms: true }) : undefined}
       proxyCommandPrompt={session.type === "ssh" ? proxyCommandPromptOf(session, () => reconnect(session.id)) : undefined}
-      localHostPrompt={local ? localHostPromptOf(session, () => reconnect(session.id)) : undefined}
+      localHostPrompt={localRetryable ? localHostPromptOf(session, () => reconnect(session.id)) : undefined}
     />
   );
 }

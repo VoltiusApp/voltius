@@ -8,9 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
-/// Emitted by the real prompt hook (not the rc file's initial OSC 7), so a
-/// startup command can wait until rc files have finished and the shell is ready.
-pub const PROMPT_READY_MARKER: &[u8] = b"\x1b]133;B\x07";
+/// Private OSC emitted only by a local prompt hook when a startup command is
+/// waiting. Deliberately not OSC 133;B: that means "prompt finished", and the
+/// command history anchors there before the prompt has been printed.
+pub const PROMPT_READY_MARKER: &[u8] = b"\x1b]7770;voltius-ready\x07";
 
 /// Files/dirs to clean up when the session ends.
 pub struct LocalIntegration {
@@ -18,16 +19,48 @@ pub struct LocalIntegration {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub tempfiles: Vec<PathBuf>,
-    /// Set when the shell's real prompt hook emits [`PROMPT_READY_MARKER`].
+    /// Set when the local rc file was given the prompt-ready hook.
     pub prompt_marker: Option<&'static [u8]>,
 }
+
+/// Appended to the local rc file only when a startup command is waiting.
+const BASH_READY_RC: &str = r##"__voltius_ready() { printf '\e]7770;voltius-ready\a'; }
+case ";${PROMPT_COMMAND-};" in
+  *";__voltius_ready;"*) ;;
+  *) PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND};}__voltius_ready" ;;
+esac
+"##;
+
+const ZSH_READY_HOOKS: &str = r##"__voltius_ready() { printf '\e]7770;voltius-ready\a'; }
+typeset -ag precmd_functions
+(($precmd_functions[(I)__voltius_ready])) || precmd_functions+=(__voltius_ready)
+"##;
+
+const PWSH_READY_HOOK: &str = r##"$global:__voltiusReadyPrompt = $function:prompt
+function global:prompt {
+  [Console]::Write([char]27 + ']7770;voltius-ready' + [char]7)
+  & $global:__voltiusReadyPrompt
+}
+"##;
 
 /// Inspect a shell path and prepare a local PTY spawn that injects OSC 7
 /// emission on every prompt. Returns `Ok(None)` for shells that need no
 /// injection (fish already emits OSC 7) or can't be hooked (cmd, wsl).
 // Spawns a local desktop shell; Android has no local shell to hook.
 #[allow(clippy::disallowed_methods)]
-pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<LocalIntegration>> {
+pub fn prepare_local(
+    shell: &str,
+    session_id: &str,
+    prompt_ready: bool,
+) -> std::io::Result<Option<LocalIntegration>> {
+    let marker = prompt_ready.then_some(PROMPT_READY_MARKER);
+    let with = |base: &str, extra: &str| {
+        let mut script = base.to_string();
+        if prompt_ready {
+            script.push_str(extra);
+        }
+        script
+    };
     let shell_name = Path::new(shell)
         .file_stem()
         .and_then(|s| s.to_str())
@@ -39,7 +72,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
     match shell_name.as_str() {
         "bash" | "sh" => {
             let rc_path = temp_dir.join(format!("voltius-bashrc-{session_id}"));
-            std::fs::write(&rc_path, BASH_RC)?;
+            std::fs::write(&rc_path, with(BASH_RC, BASH_READY_RC))?;
             Ok(Some(LocalIntegration {
                 program: shell.to_string(),
                 // GNU bash requires long options before short options;
@@ -51,13 +84,13 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![rc_path],
-                prompt_marker: Some(PROMPT_READY_MARKER),
+                prompt_marker: marker,
             }))
         }
         "zsh" => {
             let zdotdir = temp_dir.join(format!("voltius-zdotdir-{session_id}"));
             std::fs::create_dir_all(&zdotdir)?;
-            std::fs::write(zdotdir.join(".zshenv"), ZSH_ZSHENV)?;
+            std::fs::write(zdotdir.join(".zshenv"), with(ZSH_ZSHENV, ZSH_READY_HOOKS))?;
             let orig = std::env::var("ZDOTDIR")
                 .or_else(|_| std::env::var("HOME"))
                 .unwrap_or_default();
@@ -69,12 +102,12 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                     ("ZDOTDIR_ORIG".into(), orig),
                 ],
                 tempfiles: vec![zdotdir],
-                prompt_marker: Some(PROMPT_READY_MARKER),
+                prompt_marker: marker,
             }))
         }
         "pwsh" | "powershell" => {
             let script_path = temp_dir.join(format!("voltius-pwsh-{session_id}.ps1"));
-            std::fs::write(&script_path, PWSH_SCRIPT)?;
+            std::fs::write(&script_path, with(PWSH_SCRIPT, PWSH_READY_HOOK))?;
             Ok(Some(LocalIntegration {
                 program: shell.to_string(),
                 args: vec![
@@ -84,7 +117,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![script_path],
-                prompt_marker: Some(PROMPT_READY_MARKER),
+                prompt_marker: marker,
             }))
         }
         "cmd" => {
@@ -166,10 +199,9 @@ macro_rules! bash_hooks {
                 $url,
                 $host
             ),
-            r##"__voltius_prompt() { __voltius_pwd; printf '\e]133;B\a'; }
-case ";${PROMPT_COMMAND-};" in
-  *";__voltius_prompt;"*) ;;
-  *) PROMPT_COMMAND="__voltius_prompt${PROMPT_COMMAND:+;${PROMPT_COMMAND}}" ;;
+            r##"case ";${PROMPT_COMMAND-};" in
+  *";__voltius_pwd;"*) ;;
+  *) PROMPT_COMMAND="__voltius_pwd${PROMPT_COMMAND:+;${PROMPT_COMMAND}}" ;;
 esac
 shopt -s checkwinsize
 PS0='\e]133;C\a'"${PS0-}"
@@ -199,10 +231,9 @@ macro_rules! zsh_hooks {
     ($url:literal, $host:literal) => {
         concat!(
             pwd_fn!("", "", $url, $host),
-            r##"__voltius_prompt() { __voltius_pwd; printf '\e]133;B\a'; }
-__voltius_run() { printf '\e]133;C\a'; }
+            r##"__voltius_run() { printf '\e]133;C\a'; }
 typeset -ag precmd_functions preexec_functions
-(($precmd_functions[(I)__voltius_prompt])) || precmd_functions+=(__voltius_prompt)
+(($precmd_functions[(I)__voltius_pwd])) || precmd_functions+=(__voltius_pwd)
 (($preexec_functions[(I)__voltius_run])) || preexec_functions+=(__voltius_run)
 __voltius_pwd 2>/dev/null
 "##
@@ -264,7 +295,7 @@ function global:prompt {
   }
   $cwd = (Get-Location).Path -replace '\\', '/'
   $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'localhost' }
-  [Console]::Write([char]27 + ']133;D;' + $code + [char]7 + [char]27 + ']133;A' + [char]7 + [char]27 + ']7;file://' + $hostName + '/' + $cwd + [char]7 + [char]27 + ']133;B' + [char]7)
+  [Console]::Write([char]27 + ']133;D;' + $code + [char]7 + [char]27 + ']133;A' + [char]7 + [char]27 + ']7;file://' + $hostName + '/' + $cwd + [char]7)
   if ($global:__voltiusOldPrompt) { & $global:__voltiusOldPrompt } else { "PS $cwd> " }
 }
 "##;
@@ -1861,7 +1892,7 @@ esac
     #[test]
     fn prepare_local_zsh_writes_zshenv() {
         let session_id = format!("test-zshenv-{}", std::process::id());
-        let result = prepare_local("/bin/zsh", &session_id).expect("prepare_local failed");
+        let result = prepare_local("/bin/zsh", &session_id, false).expect("prepare_local failed");
         let integration = result.expect("expected Some(LocalIntegration) for zsh");
 
         let zdotdir = integration
@@ -1897,12 +1928,60 @@ esac
     }
 
     #[test]
+    fn prompt_ready_marker_is_only_in_local_scripts_when_asked() {
+        let id = format!("test-ready-{}", std::process::id());
+        let plain = prepare_local("/bin/zsh", &id, false)
+            .unwrap()
+            .expect("zsh integration");
+        assert_eq!(plain.prompt_marker, None);
+        let dir = plain
+            .env
+            .iter()
+            .find(|(k, _)| k == "ZDOTDIR")
+            .map(|(_, v)| std::path::PathBuf::from(v))
+            .unwrap();
+        assert!(!std::fs::read_to_string(dir.join(".zshenv"))
+            .unwrap()
+            .contains("7770"));
+        cleanup(&plain.tempfiles);
+
+        let ready = prepare_local("/bin/zsh", &format!("{id}-z"), true)
+            .unwrap()
+            .expect("zsh integration");
+        assert_eq!(ready.prompt_marker, Some(PROMPT_READY_MARKER));
+        let dir = ready
+            .env
+            .iter()
+            .find(|(k, _)| k == "ZDOTDIR")
+            .map(|(_, v)| std::path::PathBuf::from(v))
+            .unwrap();
+        let script = std::fs::read_to_string(dir.join(".zshenv")).unwrap();
+        assert!(script.contains("7770;voltius-ready"), "{script}");
+        cleanup(&ready.tempfiles);
+
+        for shell in ["/bin/bash", "pwsh"] {
+            let shell_id = format!("{id}-{}", shell.trim_start_matches('/').replace('/', "-"));
+            let integration = prepare_local(shell, &shell_id, true).unwrap().unwrap();
+            assert_eq!(integration.prompt_marker, Some(PROMPT_READY_MARKER));
+            let path = integration
+                .args
+                .iter()
+                .find(|a| a.contains(&shell_id) && std::path::Path::new(a).exists())
+                .expect("script path in args");
+            assert!(std::fs::read_to_string(path)
+                .unwrap()
+                .contains("7770;voltius-ready"));
+            cleanup(&integration.tempfiles);
+        }
+    }
+
+    #[test]
     fn prepare_local_bash_passes_long_option_before_short() {
         // GNU bash rejects a `--long` option that appears after a short option
         // (`bash -i --rcfile FILE` => "bash: --: invalid option"). The rcfile
         // long option must come before `-i`.
         let session_id = format!("test-bashrc-{}", std::process::id());
-        let integration = prepare_local("/usr/bin/bash", &session_id)
+        let integration = prepare_local("/usr/bin/bash", &session_id, false)
             .expect("prepare_local failed")
             .expect("expected Some(LocalIntegration) for bash");
 
@@ -1958,12 +2037,14 @@ esac
         }
         assert!(BASH_RC.contains("PS0="));
         assert!(ZSH_ZSHENV.contains("preexec_functions+=(__voltius_run)"));
-        assert!(BASH_RC.contains(r"\e]133;B\a"));
-        assert!(ZSH_ZSHENV.contains(r"\e]133;B\a"));
+        assert!(!BASH_RC.contains("133;B"));
+        assert!(!ZSH_ZSHENV.contains("133;B"));
+        assert!(!PWSH_SCRIPT.contains("133;B"));
         assert!(!sh_hooks!().contains("133;"));
         assert!(PWSH_SCRIPT.contains("']133;D;' + $code"));
         assert!(PWSH_SCRIPT.contains("']133;C'"));
-        assert!(PWSH_SCRIPT.contains("']133;B'"));
+        assert!(!BASH_RC.contains("7770"));
+        assert!(!PWSH_SCRIPT.contains("7770"));
     }
 
     #[cfg(target_os = "linux")]
@@ -1996,10 +2077,10 @@ esac
     }
 
     // One D;A pair from the rc's own call, then per line: C when a command
-    // ran, and the D/A/B the prompt hook emits. The empty line re-reports the last status.
+    // ran, and the D/A that reports it. The empty line re-reports the last status.
     #[cfg(target_os = "linux")]
-    const EXPECTED_MARKS: [&str; 16] = [
-        "D;0", "A", "D;0", "A", "B", "C", "D;0", "A", "B", "C", "D;1", "A", "B", "D;1", "A", "B",
+    const EXPECTED_MARKS: [&str; 12] = [
+        "D;0", "A", "D;0", "A", "C", "D;0", "A", "C", "D;1", "A", "D;1", "A",
     ];
 
     #[cfg(target_os = "linux")]

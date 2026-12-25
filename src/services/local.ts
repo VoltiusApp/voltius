@@ -122,6 +122,8 @@ export interface LocalConnectOptions {
   rows?: number;
   shell?: string;
   cwd?: string;
+  /** Saved hosts only: tracked directory used when no configured cwd exists; not part of approval. */
+  fallbackCwd?: string;
   shellIntegration?: boolean;
   args?: string[];
   env?: Record<string, string>;
@@ -140,6 +142,7 @@ export async function localConnect(
     rows = 24,
     shell,
     cwd,
+    fallbackCwd,
     shellIntegration,
     args,
     env,
@@ -161,6 +164,7 @@ export async function localConnect(
     sessionId, cols, rows,
     shell: spawned ?? null,
     cwd: cwd ?? null,
+    fallbackCwd: fallbackCwd ?? null,
     shellIntegration: shellIntegration ?? null,
     args: args ?? null,
     env: env ?? null,

@@ -15,6 +15,7 @@ import { applyWindowView } from "./workspaceWindowView";
 import { inBackground } from "@/services/authPrompt";
 import { isReplaceSyncPending, whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { setRestoreScrollOffset } from "@/hooks/useTerminal";
+import i18n from "@/i18n";
 import type { SerialConnectParams, TerminalSession } from "@/types";
 import type { SnapshotSession } from "./workspaceSnapshotCore";
 
@@ -32,6 +33,7 @@ function toTerminalSession(s: SnapshotSession): TerminalSession {
     type: s.type,
     encoding: s.encoding,
     localShell: s.localShell,
+    localFallbackCwd: s.type === "local" ? s.cwd : undefined,
     serialConfig: s.serialConfig as SerialConnectParams | undefined,
     webUrl: s.webUrl,
     locked: s.locked,
@@ -154,11 +156,14 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
         // Launched offline, the `online` event may never come: the loop must own the retry.
         resumeIfStranded(s.id, { restore: s.persist, ...cwd });
       } else {
-        const connection = s.connectionId && s.connectionId !== "local" ? findAnyConnection(s.connectionId) : undefined;
+        const savedHost = !!s.connectionId && s.connectionId !== "local";
+        const connection = savedHost ? findAnyConnection(s.connectionId) : undefined;
         await settleLocalSpawn(
           s.id,
-          connection?.connection_type === "local"
-            ? spawnLocalConnection(s.id, connection, s.cwd)
+          savedHost
+            ? connection?.connection_type === "local"
+              ? spawnLocalConnection(s.id, connection, s.cwd)
+              : Promise.reject(new Error(i18n.t("common.error.connectionConfigNotFound")))
             : spawnLocalSession(s.id, { shell: s.localShell, cwd: s.cwd, shellIntegration: getToggle("shell-integration") }),
         );
       }

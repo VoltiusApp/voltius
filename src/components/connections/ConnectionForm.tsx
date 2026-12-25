@@ -367,6 +367,15 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const buildSubmit = () => {
+    const local = {
+      shell: localShell.trim() || undefined,
+      cwd: localCwd.trim() || undefined,
+      startup_command: localStartupCommand.trim() || undefined,
+    };
+    const localSettings = local.shell || local.cwd || local.startup_command ? local : undefined;
+    const cleanEnvVars = envVars
+      .map((e) => ({ ...e, key: e.key.trim() }))
+      .filter((e) => e.key !== "");
     const common = {
       name: name.trim() || undefined,
       tags,
@@ -374,6 +383,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       vault_id: resolveVaultIdForSave(vaultId),
       icon,
       notes: normalizeNotes(notes),
+      // Preserve local terminal settings across protocol switches in either direction.
+      local: localSettings,
     };
     const identityUsername = identityId && selectedIdentity ? selectedIdentity.username : username;
     const passwordSignIn = {
@@ -433,7 +444,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       identity_id: identityId ?? undefined,
       key_id: !identityId ? (keyId ?? undefined) : undefined,
       ...route,
-      env_vars: envVars.length > 0 ? envVars : undefined,
+      env_vars: cleanEnvVars.length > 0 ? cleanEnvVars : undefined,
       agent_forwarding: agentForwarding,
       legacy_algorithms: legacyAlgorithms,
       pre_command: hostCommands.preCommand.trim() || undefined,
@@ -455,11 +466,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
     };
     if (isLocal) {
-      const local = {
-        shell: localShell.trim() || undefined,
-        cwd: localCwd.trim() || undefined,
-        startup_command: localStartupCommand.trim() || undefined,
-      };
       return {
         data: {
           // Hidden SSH fields stay intact across a switch to Local, so switching
@@ -468,7 +474,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           port: port === "" ? (initial?.port ?? 0) : port,
           connection_type: "local",
           shell_integration: shellIntegration === "" ? initial?.shell_integration : shellIntegration === "on",
-          local: local.shell || local.cwd || local.startup_command ? local : undefined,
+          local: localSettings,
         } as ConnectionFormData,
         secrets: { ...emptyHostSecrets() },
       };

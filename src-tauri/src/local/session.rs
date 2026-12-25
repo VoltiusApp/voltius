@@ -6,6 +6,7 @@ use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -22,8 +23,12 @@ type SharedChild = Arc<Mutex<Box<dyn portable_pty::Child + Send + Sync>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>>;
 
 const EXIT_REAP_WAIT: Duration = Duration::from_secs(2);
-/// A shell whose prompt marker never arrives still gets its startup command after this long.
+/// A shell without a prompt marker still gets its startup command after its first output.
 const STARTUP_COMMAND_FALLBACK: Duration = Duration::from_millis(5000);
+/// A shell that is expected to send a prompt marker may be waiting on rc input
+/// (e.g. an ssh-add passphrase), so wait much longer before falling back.
+const STARTUP_COMMAND_MARKER_WAIT: Duration = Duration::from_secs(300);
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 fn replace_home_var(input: &str, var: &str, home: &str) -> String {
     let mut out = String::with_capacity(input.len() + home.len());
@@ -77,21 +82,44 @@ fn home_dir() -> Option<String> {
 }
 
 /// Expand and check a saved host's configured working directory. A missing
-/// directory stops the spawn instead of running its startup command elsewhere.
-fn saved_host_cwd(cwd: Option<String>) -> Result<Option<String>, AppError> {
-    let cwd = cwd
-        .map(|dir| expand_home(&dir, home_dir().as_deref()))
-        .filter(|dir| !dir.is_empty());
-    if let Some(dir) = cwd.as_deref() {
-        if !std::path::Path::new(dir).is_dir() {
+/// configured directory stops the spawn; an absent configured directory falls
+/// back to the tracked one when it exists, else to home.
+fn saved_host_cwd(
+    configured: Option<String>,
+    tracked: Option<String>,
+) -> Result<Option<String>, AppError> {
+    let home = home_dir();
+    let expand = |dir: String| expand_home(&dir, home.as_deref()).trim().to_string();
+    if let Some(dir) = configured.map(expand).filter(|dir| !dir.is_empty()) {
+        if !std::path::Path::new(&dir).is_dir() {
             return Err(AppError::coded(
                 ErrorCode::LocalHostWorkingDirectoryNotFound,
                 format!("The local host's working directory does not exist: {dir}"),
             )
             .with_param("path", dir));
         }
+        return Ok(Some(dir));
     }
-    Ok(cwd)
+    if let Some(dir) = tracked
+        .map(expand)
+        .filter(|dir| !dir.is_empty() && std::path::Path::new(dir).is_dir())
+    {
+        return Ok(Some(dir));
+    }
+    Ok(home.filter(|home| std::path::Path::new(home).is_dir()))
+}
+
+/// Generation-aware guard so a stale reader thread of a replaced session never
+/// emits output or a close event for the new one.
+fn is_current(
+    generations: &Arc<std::sync::Mutex<HashMap<String, u64>>>,
+    session_id: &str,
+    generation: u64,
+) -> bool {
+    generations
+        .lock()
+        .map(|g| g.get(session_id) == Some(&generation))
+        .unwrap_or(false)
 }
 
 /// Feed a chunk into `probe` and report whether `marker` has now appeared,
@@ -265,6 +293,7 @@ fn close_console_on_exit(child: &SharedChild, master: SharedMaster) {
 
 pub struct LocalSessionManager {
     sessions: Arc<sync::Mutex<HashMap<String, LocalSession>>>,
+    generations: Arc<std::sync::Mutex<HashMap<String, u64>>>,
 }
 
 /// Boot the default WSL distro before attaching so an interactive session doesn't
@@ -282,6 +311,7 @@ impl LocalSessionManager {
     pub fn new() -> Self {
         Self {
             sessions: Arc::new(sync::Mutex::new(HashMap::new())),
+            generations: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
 
@@ -293,6 +323,7 @@ impl LocalSessionManager {
         rows: u16,
         shell: Option<String>,
         cwd: Option<String>,
+        fallback_cwd: Option<String>,
         shell_integration_enabled: bool,
         args: Option<Vec<String>>,
         env_extra: Option<HashMap<String, String>>,
@@ -300,14 +331,8 @@ impl LocalSessionManager {
         startup_command: Option<String>,
         saved_host: bool,
     ) -> Result<(), AppError> {
-        // A retry reuses the session id: drop any old PTY before starting a new one.
-        let previous = self.sessions.lock().await.remove(&session_id);
-        if let Some(s) = previous {
-            let _ = s.child.lock().unwrap().kill();
-            shell_integration::cleanup(&s.tempfiles);
-        }
         let cwd = if saved_host {
-            saved_host_cwd(cwd)?
+            saved_host_cwd(cwd, fallback_cwd)?
         } else {
             cwd
         };
@@ -358,8 +383,11 @@ impl LocalSessionManager {
         // args. Falls back silently if the rcfile can't be written. A custom
         // command (args given) is not a shell, so it is spawned as-is.
         let command_mode = args.is_some();
+        let wants_startup = startup_command
+            .as_deref()
+            .is_some_and(|c| !c.trim().is_empty());
         let integration = if shell_integration_enabled && !command_mode {
-            shell_integration::prepare_local(&shell, &session_id)
+            shell_integration::prepare_local(&shell, &session_id, wants_startup)
                 .ok()
                 .flatten()
         } else {
@@ -460,6 +488,25 @@ impl LocalSessionManager {
         close_console_on_exit(&child, Arc::clone(&master));
 
         let (input_tx, input_rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(256);
+        let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.generations
+            .lock()
+            .unwrap()
+            .insert(session_id.clone(), generation);
+        // The new PTY is up: now replace any old session for this id. Its reader
+        // sees the new generation and drops stale output/close events.
+        let previous = self.sessions.lock().await.remove(&session_id);
+        if let Some(s) = previous {
+            let _ = s.child.lock().unwrap().kill();
+            // A retry reuses the session id, so the new spawn's temp files live at
+            // the same paths; only remove files the new session does not own.
+            let stale: Vec<PathBuf> = s
+                .tempfiles
+                .into_iter()
+                .filter(|f| !tempfiles.contains(f))
+                .collect();
+            shell_integration::cleanup(&stale);
+        }
 
         // The banner and first prompt arrive before the terminal has subscribed.
         app.state::<TerminalOutputs>().gate(&session_id);
@@ -469,18 +516,30 @@ impl LocalSessionManager {
         let id_r = session_id.clone();
         let child_r = Arc::clone(&child);
         let cleanup_files = tempfiles.clone();
+        let generations_r = Arc::clone(&self.generations);
+        let marker_expected = startup_marker.is_some();
         std::thread::spawn(move || {
             let mut buf = vec![0u8; 8192];
             let mut probe = Vec::new();
             loop {
+                if !is_current(&generations_r, &id_r, generation) {
+                    break;
+                }
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => {
-                        emit_closed(&app_r, &id_r, exited_cleanly(&child_r, EXIT_REAP_WAIT));
-                        // The child is gone: remove its key file even if the tab stays open.
-                        shell_integration::cleanup(&cleanup_files);
+                        // A stale reader shares temp paths with its replacement and
+                        // must not remove them.
+                        if is_current(&generations_r, &id_r, generation) {
+                            emit_closed(&app_r, &id_r, exited_cleanly(&child_r, EXIT_REAP_WAIT));
+                            // The child is gone: remove its key file even if the tab stays open.
+                            shell_integration::cleanup(&cleanup_files);
+                        }
                         break;
                     }
                     Ok(n) => {
+                        if !is_current(&generations_r, &id_r, generation) {
+                            break;
+                        }
                         emit_output(&app_r, &id_r, &buf[..n]);
                         let (lock, wake) = &*prompt_ready_r;
                         let mut seen = lock.lock().unwrap();
@@ -519,7 +578,11 @@ impl LocalSessionManager {
                 input_tx.clone(),
                 Arc::clone(&prompt_ready),
                 command,
-                STARTUP_COMMAND_FALLBACK,
+                if marker_expected {
+                    STARTUP_COMMAND_MARKER_WAIT
+                } else {
+                    STARTUP_COMMAND_FALLBACK
+                },
             );
         }
 
@@ -566,6 +629,7 @@ impl LocalSessionManager {
             let mut sessions = self.sessions.lock().await;
             sessions.remove(id)
         };
+        self.generations.lock().unwrap().remove(id);
         app.state::<TerminalOutputs>().remove(id);
         if let Some(s) = removed {
             let _ = s.child.lock().unwrap().kill();
@@ -640,21 +704,36 @@ mod rule_tests {
     }
 
     #[test]
+    #[allow(clippy::disallowed_methods)]
     fn saved_host_cwd_must_exist() {
         let missing =
             std::env::temp_dir().join(format!("voltius-missing-cwd-{}", uuid::Uuid::new_v4()));
-        let err = saved_host_cwd(Some(missing.to_string_lossy().into_owned())).unwrap_err();
+        let err = saved_host_cwd(Some(missing.to_string_lossy().into_owned()), None).unwrap_err();
         assert_eq!(
             err.code(),
             Some(ErrorCode::LocalHostWorkingDirectoryNotFound)
         );
-        assert!(saved_host_cwd(None).unwrap().is_none());
 
         let dir = std::env::temp_dir();
+        let dir_str = dir.to_string_lossy().into_owned();
+        // A configured directory wins and must exist.
         assert_eq!(
-            saved_host_cwd(Some(dir.to_string_lossy().into_owned())).unwrap(),
-            Some(dir.to_string_lossy().into_owned())
+            saved_host_cwd(Some(dir_str.clone()), Some("/definitely/missing".into())).unwrap(),
+            Some(dir_str.clone())
         );
+        // Without a configured directory the tracked one is used when it exists.
+        assert_eq!(
+            saved_host_cwd(None, Some(dir_str.clone())).unwrap(),
+            Some(dir_str)
+        );
+    }
+
+    #[test]
+    fn stale_generation_is_not_current() {
+        let generations = Arc::new(Mutex::new(HashMap::from([("s".to_string(), 2u64)])));
+        assert!(is_current(&generations, "s", 2));
+        assert!(!is_current(&generations, "s", 1));
+        assert!(!is_current(&generations, "other", 2));
     }
 
     #[test]

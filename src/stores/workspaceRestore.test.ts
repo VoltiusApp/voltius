@@ -207,3 +207,21 @@ test("a restored local terminal uses its saved connection settings and current d
   expect(h.spawnLocalSession).not.toHaveBeenCalled();
   expect(h.settleLocalSpawn).toHaveBeenCalledWith("l1", expect.any(Promise));
 });
+
+test("a restored local session whose saved host is gone does not fall back to its old shell", async () => {
+  const { setLoginSyncPending } = await import("@/services/loginSyncGate");
+  const { restoreWorkspaceOnLaunch } = await import("./workspaceRestore");
+  setLoginSyncPending();
+  const sessions = h.snapshot.sessions;
+  h.snapshot.sessions = [{ id: "l2", connectionId: "deleted-host", connectionName: "gone", title: "", type: "local", persist: false, cwd: "/tmp" }];
+  h.savedConnection = null;
+  try {
+    await restoreWorkspaceOnLaunch();
+  } finally {
+    h.snapshot.sessions = sessions;
+  }
+
+  expect(h.spawnLocalConnection).not.toHaveBeenCalled();
+  expect(h.spawnLocalSession).not.toHaveBeenCalled();
+  expect(h.settleLocalSpawn).toHaveBeenCalledWith("l2", expect.any(Promise));
+});

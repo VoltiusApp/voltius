@@ -52,7 +52,12 @@ impl LocalHostSpec {
             shell: trimmed(shell),
             cwd: trimmed(cwd),
             startup_command: trimmed(startup_command),
-            env: env.unwrap_or_default().into_iter().collect(),
+            // A half-filled environment row is ignored, not turned into a refusal to open.
+            env: env
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(k, _)| !k.trim().is_empty())
+                .collect(),
         };
         spec.validate()?;
         Ok(spec)
@@ -149,6 +154,20 @@ fn require_in(store: &DeviceTrust, spec: &LocalHostSpec) -> Result<(), AppError>
     .with_param("details", spec.details()))
 }
 
+/// A startup command only runs inside the saved-host trust check. Refuse it
+/// when a caller forgets to mark its request as a saved host.
+pub fn ensure_startup_allowed(
+    saved_host: bool,
+    startup_command: Option<&str>,
+) -> Result<(), AppError> {
+    if !saved_host && startup_command.is_some_and(|c| !c.trim().is_empty()) {
+        return Err(AppError::Msg(
+            "A startup command can only be used for a saved local host".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Normalizes and validates a saved host's settings, then checks this device's
 /// allow list. Returns the normalized settings so the caller spawns exactly what
 /// the user approved.
@@ -205,6 +224,7 @@ mod tests {
     use super::*;
     use crate::error::AppError;
 
+    #[allow(clippy::disallowed_methods)]
     fn scratch() -> std::path::PathBuf {
         std::env::temp_dir().join(format!("voltius-local-trust-{}", uuid::Uuid::new_v4()))
     }
@@ -309,6 +329,31 @@ mod tests {
     }
 
     #[test]
+    fn half_filled_environment_rows_are_ignored() {
+        let spec = LocalHostSpec::from_parts(
+            None,
+            None,
+            Some(HashMap::from([
+                ("".to_string(), "ignored".to_string()),
+                ("  ".to_string(), "also ignored".to_string()),
+                ("KEEP".to_string(), "v".to_string()),
+            ])),
+            None,
+        )
+        .unwrap();
+        assert_eq!(spec.env.len(), 1);
+        assert!(spec.env.contains_key("KEEP"));
+    }
+
+    #[test]
+    fn a_startup_command_requires_a_saved_host() {
+        assert!(ensure_startup_allowed(true, Some("tmux attach")).is_ok());
+        assert!(ensure_startup_allowed(false, None).is_ok());
+        assert!(ensure_startup_allowed(false, Some("  ")).is_ok());
+        assert!(ensure_startup_allowed(false, Some("tmux attach")).is_err());
+    }
+
+    #[test]
     fn hidden_or_control_characters_are_refused() {
         for result in [
             LocalHostSpec::from_parts(Some("/bin/zsh\nrm -rf ~".into()), None, None, None),
@@ -324,12 +369,6 @@ mod tests {
                 None,
                 Some(HashMap::from([("A\nB".into(), "x".into())])),
                 Some("ok".into()),
-            ),
-            LocalHostSpec::from_parts(
-                None,
-                None,
-                Some(HashMap::from([("".into(), "x".into())])),
-                None,
             ),
         ] {
             assert!(result.is_err());

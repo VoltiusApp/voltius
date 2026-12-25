@@ -432,6 +432,8 @@ export interface TerminalSession {
   reconnectWait?: "offline" | "slow";
   encoding?: string;
   localShell?: string;
+  /** Local saved host only: tracked directory used when the host sets no cwd. Not part of trust. */
+  localFallbackCwd?: string;
   /** Local only: a non-shell command tab (e.g. the local sftp client). Never snapshot-restored. */
   localCommand?: string;
   localArgs?: string[];

@@ -57,7 +57,7 @@ export function RefusedCommand({ text, testId, error }: { text: string; testId: 
     <>
       <code
         data-testid={testId}
-        className="block mt-2 px-2 py-1.5 rounded text-left text-xs font-mono break-all whitespace-pre-wrap text-(--t-text-primary) bg-(--t-bg-card)"
+        className="block mt-2 px-2 py-1.5 rounded text-left text-xs font-mono break-all whitespace-pre-wrap max-h-48 overflow-y-auto text-(--t-text-primary) bg-(--t-bg-card)"
       >
         {text}
       </code>

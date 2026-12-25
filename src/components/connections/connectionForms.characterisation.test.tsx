@@ -1243,6 +1243,19 @@ test("switching an SSH host to Local keeps its address, username and identity", 
   });
 });
 
+test("switching a local host to SSH keeps its local settings", async () => {
+  const local = { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" };
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "local", host: "local.example", port: 22, username: "root", local }),
+  });
+  pickProtocol("protocolLocal", "protocolSsh");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ local });
+});
+
 test("editing a local host keeps its stored shell integration override", async () => {
   const { onSubmit, ref } = renderSsh({
     initial: conn({

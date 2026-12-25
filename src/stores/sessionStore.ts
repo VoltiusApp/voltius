@@ -303,29 +303,34 @@ export async function settleLocalSpawn(sessionId: string, spawn: Promise<unknown
 export async function spawnLocalConnection(sessionId: string, connection: Connection, initialCwd?: string): Promise<void> {
   const local = connection.local ?? {};
   const shell = local.shell?.trim() || preferredShellSetting.get() || undefined;
-  // A configured directory wins over the tracked one: a startup command must
-  // run where the host says, not wherever the last session cd'd to.
-  const cwd = local.cwd?.trim() || initialCwd?.trim() || "~";
+  const configuredCwd = local.cwd?.trim() || undefined;
+  const startupCommand = local.startup_command?.trim() || undefined;
+  // A tracked directory is used only when the host has neither a configured cwd
+  // nor a startup command, and it is passed outside the trust approval so moving
+  // between directories never asks for approval again.
+  const fallbackCwd = !configuredCwd && !startupCommand ? initialCwd?.trim() || undefined : undefined;
   const env = connection.env_vars?.length
     ? Object.fromEntries(connection.env_vars.map((e) => [e.key, e.value]))
     : undefined;
   await spawnLocalSession(sessionId, {
     shell,
-    cwd,
+    cwd: configuredCwd,
+    fallbackCwd,
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),
     env,
-    startupCommand: local.startup_command?.trim() || undefined,
+    startupCommand,
     savedHost: true,
   });
 }
 
-function createLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string, options: OpenOptions = {}) {
+function createLocalConnectionSession(set: SessionSetter, connection: Connection, sessionId: string, options: OpenOptions = {}, initialCwd?: string) {
   addSession(set, {
     id: sessionId,
     connectionId: connection.id,
     connectionName: connectionDisplayName(connection),
     status: "connecting",
     type: "local",
+    localFallbackCwd: initialCwd,
   }, options);
 }
 
@@ -773,7 +778,7 @@ function startRawSession(
       appToast("info", i18n.t("common.toast.localHostDesktopOnly"));
       return Promise.resolve();
     }
-    createLocalConnectionSession(set, connection, sessionId, options);
+    createLocalConnectionSession(set, connection, sessionId, options, initialCwd);
     return connectLocalConnectionSession(connection, sessionId, initialCwd);
   }
   if (connection.connection_type === "serial") return startSerialSession(set, connection, sessionId, options);
@@ -1435,14 +1440,19 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     if (!session || (session.type !== "ssh" && session.type !== "local" && session.type !== "serial" && session.type !== "telnet" && !isPaneSessionType(session.type))) return;
 
     if (session.type === "local") {
+      if (session.localCommand) return;
       markSessionConnecting(set, sessionId);
-      const connection = findConnection(session.connectionId);
-      if (connection?.connection_type === "local") {
-        await connectLocalConnectionSession(connection, sessionId);
+      if (session.connectionId && session.connectionId !== "local") {
+        const connection = findConnection(session.connectionId);
+        if (!connection || connection.connection_type !== "local") {
+          markSessionError(set, sessionId, i18n.t("common.error.connectionConfigNotFound"));
+          return;
+        }
+        await connectLocalConnectionSession(connection, sessionId, session.localFallbackCwd);
       } else {
         await settleLocalSpawn(sessionId, spawnLocalSession(sessionId, {
           shell: session.localShell,
-          cwd: useTerminalCwdStore.getState().cwds[sessionId],
+          cwd: useTerminalCwdStore.getState().cwds[sessionId] ?? session.localFallbackCwd,
           shellIntegration: getToggle("shell-integration"),
         })).catch(() => {});
       }
