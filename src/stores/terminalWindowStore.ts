@@ -58,15 +58,34 @@ export function sessionWindowScope(id: string) {
   return owner && windowScope(owner.id);
 }
 
+function sessionsInWindowIds(sessions: TerminalSession[], ids: string[], detached: boolean): TerminalSession[] {
+  const listed = new Set(ids);
+  return sessions.filter((s) => listed.has(s.id) === detached);
+}
+
+/**
+ * The sessions shown as tabs in a workspace window. `scopeId` null is the main
+ * window; every other id is a detached window in `windows`.
+ */
+export function sessionsOfWindow(
+  sessions: TerminalSession[],
+  windows: { id: string; sessionIds: string[] }[],
+  scopeId: string | null,
+): TerminalSession[] {
+  const ids = scopeId
+    ? windows.find((w) => w.id === scopeId)?.sessionIds ?? []
+    : windows.flatMap((w) => w.sessionIds);
+  return sessionsInWindowIds(sessions, ids, !!scopeId);
+}
+
 /** The sessions whose tabs this window shows. */
 export function useWindowSessions(sessions: TerminalSession[]) {
   const scope = useWorkspaceWindow();
   const ids = useTerminalWindows(useShallow((s) => scope
     ? s.windows.find((w) => w.id === scope.id)?.sessionIds ?? []
     : s.windows.flatMap((w) => w.sessionIds)));
-  return useMemo(() => {
-    if (!scope && !ids.length) return sessions;
-    const listed = new Set(ids);
-    return sessions.filter((s) => listed.has(s.id) === !!scope);
-  }, [sessions, ids, scope]);
+  return useMemo(
+    () => sessionsInWindowIds(sessions, ids, !!scope),
+    [sessions, ids, scope],
+  );
 }

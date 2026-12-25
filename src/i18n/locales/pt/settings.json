@@ -1609,7 +1609,7 @@
       "pressKey": "Pressione a tecla…",
       "unbound": "Não definido",
       "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
-      "modifierRequired": "Atalhos de plugins precisam de Ctrl, Cmd, Alt ou uma tecla de função",
+      "modifierRequired": "Atalhos precisam de Ctrl, Cmd, Alt ou uma tecla de função",
       "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo — sempre ativo",
@@ -1720,6 +1720,10 @@
         "panelNotes": {
           "label": "Painel de notas",
           "desc": "Abrir notas do host no painel direito"
+        },
+        "tab": {
+          "label": "Aba {{n}}",
+          "desc": "Mudar para a aba {{n}}"
         }
       }
     },

@@ -1828,7 +1828,7 @@
       "pressKey": "請按鍵……",
       "unbound": "尚未設定",
       "unsupportedModifier": "不支援此組合鍵，請使用 Cmd（macOS）或 Ctrl 作為修飾鍵",
-      "modifierRequired": "外掛程式快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
+      "modifierRequired": "快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
       "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
       "aliasTitle": "固定快速鍵——一律啟用",
@@ -1948,6 +1948,10 @@
         "panelNotes": {
           "label": "備註面板",
           "desc": "在右側面板開啟主機備註"
+        },
+        "tab": {
+          "label": "分頁 {{n}}",
+          "desc": "切換到第 {{n}} 個分頁"
         }
       }
     },

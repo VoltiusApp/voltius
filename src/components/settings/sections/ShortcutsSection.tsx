@@ -7,11 +7,17 @@ import {
   getAliases,
   getDefaultShortcut,
   isPluginChordAllowed,
+  isTabShortcutId,
   normalizeShortcutKey,
   pluginDefaultAlias,
   pluginShortcutAlias,
+  shortcutParams,
   sameChord,
+  TAB_SHORTCUT_COUNT,
+  tabShortcutId,
+  UNBOUND_ALIAS,
   type ShortcutAlias,
+  type ShortcutSlot,
 } from "@/stores/shortcutStore";
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { REVEAL } from "@/components/shared/CardActionButton";
@@ -24,9 +30,11 @@ const BLOCKED_KEYS = new Set(["Escape", "Tab"]);
 
 type Group = { id: string; ids: string[]; pluginName?: string };
 
+const TAB_POSITION_IDS = Array.from({ length: TAB_SHORTCUT_COUNT }, (_, i) => tabShortcutId(i + 1));
+
 const GROUPS: Group[] = [
   { id: "global",     ids: ["omni", "shortcuts", "themes", "new-window"] },
-  { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab"] },
+  { id: "tabs",       ids: ["new-tab", "open-local-terminal", "duplicate-session", "duplicate-session-split", "close-tab", "next-tab", "prev-tab", ...TAB_POSITION_IDS] },
   { id: "navigation", ids: ["sidebar", "filter"] },
   { id: "editing",    ids: ["delete", "rename", "undo", "redo"] },
 ];
@@ -37,7 +45,14 @@ interface Row {
   description: string;
   alias: ShortcutAlias;
   defaultAlias: ShortcutAlias;
+  secondary: ShortcutAlias;
+  supportsSecondary: boolean;
   aliases: ShortcutAlias[];
+}
+
+interface Recording {
+  id: string;
+  slot: ShortcutSlot;
 }
 
 function matchesSearch(row: Row, q: string): boolean {
@@ -45,6 +60,7 @@ function matchesSearch(row: Row, q: string): boolean {
     row.label,
     row.description,
     formatShortcut(row.alias),
+    formatShortcut(row.secondary),
     ...row.aliases.map(formatShortcut),
   );
 }
@@ -54,8 +70,8 @@ export default function ShortcutsSection() {
   const { t, i18n } = useTranslation();
   const { shortcuts, pluginShortcuts, pluginBindings, setKey, reset, resetAll } = useShortcutStore();
   const [query, setQuery] = useState("");
-  const [recording, setRecording] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<string | null>(null);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [conflict, setConflict] = useState<Recording | null>(null);
   const [conflictNote, setConflictNote] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(searchRef);
@@ -63,14 +79,17 @@ export default function ShortcutsSection() {
   const rows = useMemo<Row[]>(() => {
     const core: Row[] = shortcuts.map((sc) => {
       const def = getDefaultShortcut(sc.id);
+      const params = shortcutParams(sc.id);
       return {
         id: sc.id,
-        label: t(sc.labelKey),
-        description: t(sc.descriptionKey),
+        label: params ? t(sc.labelKey, params) : t(sc.labelKey),
+        description: params ? t(sc.descriptionKey, params) : t(sc.descriptionKey),
         alias: sc,
         defaultAlias: def
           ? { key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt }
           : sc,
+        secondary: sc.secondary ?? UNBOUND_ALIAS,
+        supportsSecondary: isTabShortcutId(sc.id),
         aliases: getAliases(sc.id) ?? [],
       };
     });
@@ -81,6 +100,8 @@ export default function ShortcutsSection() {
       description: def.description(),
       alias: pluginShortcutAlias(bindings, def),
       defaultAlias: pluginDefaultAlias(bindings, def),
+      secondary: UNBOUND_ALIAS,
+      supportsSecondary: false,
       aliases: [],
     }));
     return [...core, ...plugins];
@@ -144,21 +165,24 @@ export default function ShortcutsSection() {
       const chord: ShortcutAlias = {
         key: normalizeShortcutKey(chordKey(e)), ctrl: primaryModifier(e), shift: e.shiftKey, alt: e.altKey,
       };
-      if (pluginShortcuts.some((p) => p.id === recording) && !isPluginChordAllowed(chord)) {
+      const isPlugin = pluginShortcuts.some((p) => p.id === recording.id);
+      if ((isPlugin || isTabShortcutId(recording.id)) && !isPluginChordAllowed(chord)) {
         refuse(t("settings.shortcuts.modifierRequired"));
         return;
       }
 
       const existing = rows.find((row) => {
-        if (row.id === recording) return false;
-        return sameChord(row.alias, chord) || row.aliases.some((a) => sameChord(a, chord));
+        const chords = row.id === recording.id
+          ? [recording.slot === 1 ? row.secondary : row.alias]
+          : [row.alias, row.secondary, ...row.aliases];
+        return chords.some((alias) => sameChord(alias, chord));
       });
       if (existing) {
         refuse(`${t("settings.shortcuts.conflict")}: ${existing.label}`);
         return;
       }
 
-      setKey(recording, chord.key, chord.ctrl, chord.shift, chord.alt);
+      setKey(recording.id, chord.key, chord.ctrl, chord.shift, chord.alt, recording.slot);
       setRecording(null);
       setConflict(null);
       setConflictNote(null);
@@ -261,23 +285,27 @@ export default function ShortcutsSection() {
                 className={`overflow-hidden ${SETTINGS_SURFACE}`}
               >
                 {group.items.map((row, idx) => {
-                  const isRecording = recording === row.id;
-                  const isConflict = conflict === row.id;
-                  const modified = !sameChord(row.alias, row.defaultAlias);
+                  const rowRecording = recording?.id === row.id;
+                  const modified = !sameChord(row.alias, row.defaultAlias)
+                    || !sameChord(row.secondary, UNBOUND_ALIAS);
                   const aliases = row.aliases;
+                  const slots: Array<{ slot: ShortcutSlot; alias: ShortcutAlias }> = row.supportsSecondary
+                    ? [{ slot: 1, alias: row.alias }, { slot: 2, alias: row.secondary }]
+                    : [{ slot: 1, alias: row.alias }];
                   return (
                     <div
                       key={row.id}
+                      data-shortcut-row={row.id}
                       className="flex items-center gap-3 px-4 py-3 group transition-colors"
                       style={{
                         borderTop: idx === 0 ? undefined : "1px solid var(--t-bg-base)",
-                        background: isRecording ? "var(--t-bg-card-hover)" : undefined,
+                        background: rowRecording ? "var(--t-bg-card-hover)" : undefined,
                       }}
                       onMouseEnter={(e) => {
-                        if (!isRecording) e.currentTarget.style.background = "var(--t-bg-card-hover)";
+                        if (!rowRecording) e.currentTarget.style.background = "var(--t-bg-card-hover)";
                       }}
                       onMouseLeave={(e) => {
-                        if (!isRecording) e.currentTarget.style.background = "";
+                        if (!rowRecording) e.currentTarget.style.background = "";
                       }}
                     >
                       <div className="flex-1 min-w-0">
@@ -290,64 +318,75 @@ export default function ShortcutsSection() {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {row.alias.key && !isRecording && (
-                          <button
-                            type="button"
-                            onClick={() => { setKey(row.id, "", false, false, false); setConflict(null); setConflictNote(null); }}
-                            className={`p-1 rounded-sm transition-opacity ${REVEAL} text-(--t-text-muted)`}
-                            title={t("settings.shortcuts.clearShortcut")}
-                            aria-label={t("settings.shortcuts.clearShortcut")}
-                            onMouseEnter={(e) => { e.currentTarget.style.color = "var(--t-text-bright)"; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.color = "var(--t-text-muted)"; }}
-                          >
-                            <Icon icon="lucide:x" width={11} />
-                          </button>
-                        )}
                         {modified && <ResetButton onReset={() => reset(row.id)} />}
                         {modified && <DirtyDot />}
 
-                        <button
-                          onClick={() => {
-                            setRecording(isRecording ? null : row.id);
-                            setConflict(null);
-                            setConflictNote(null);
-                          }}
-                          className={`rounded-md text-2xs font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
-                          style={{
-                            background: isRecording || isConflict
-                              ? "transparent"
-                              : "var(--t-bg-base)",
-                            border: `1px solid ${
-                              isConflict
-                                ? "var(--t-status-error)"
-                                : isRecording
-                                  ? "var(--t-accent)"
-                                  : "var(--t-border)"
-                            }`,
-                            color: isConflict
-                              ? "var(--t-status-error)"
-                              : isRecording
-                                ? "var(--t-accent)"
-                                : "var(--t-text-primary)",
-                            padding: "5px 9px",
-                            minWidth: "92px",
-                            textAlign: "center",
-                            letterSpacing: "0.02em",
-                          }}
-                          onMouseEnter={(e) => {
-                            if (!isRecording && !isConflict) {
-                              e.currentTarget.style.color = "var(--t-text-bright)";
-                            }
-                          }}
-                          onMouseLeave={(e) => {
-                            if (!isRecording && !isConflict) {
-                              e.currentTarget.style.color = "var(--t-text-primary)";
-                            }
-                          }}
-                          title={isConflict ? (conflictNote ?? t("settings.shortcuts.conflict")) : isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
-                        >
-                          {isConflict ? t("settings.shortcuts.conflict") : isRecording ? t("settings.shortcuts.pressKey") : formatShortcut(row.alias) || t("settings.shortcuts.unbound")}
-                        </button>
+                        {slots.map(({ slot, alias }) => {
+                          const isRecording = recording?.id === row.id && recording.slot === slot;
+                          const isConflict = conflict?.id === row.id && conflict.slot === slot;
+                          return (
+                            <div key={slot} className="flex items-center gap-1">
+                              {alias.key && !isRecording && (
+                                <button
+                                  type="button"
+                                  onClick={() => { setKey(row.id, "", false, false, false, slot); setConflict(null); setConflictNote(null); }}
+                                  className={`p-1 rounded-sm transition-opacity ${REVEAL} text-(--t-text-muted)`}
+                                  title={t("settings.shortcuts.clearShortcut")}
+                                  aria-label={t("settings.shortcuts.clearShortcut")}
+                                  onMouseEnter={(e) => { e.currentTarget.style.color = "var(--t-text-bright)"; }}
+                                  onMouseLeave={(e) => { e.currentTarget.style.color = "var(--t-text-muted)"; }}
+                                >
+                                  <Icon icon="lucide:x" width={11} />
+                                </button>
+                              )}
+                              <button
+                                data-shortcut-id={row.id}
+                                data-shortcut-slot={slot}
+                                onClick={() => {
+                                  const next = isRecording ? null : { id: row.id, slot };
+                                  setRecording(next);
+                                  setConflict(null);
+                                  setConflictNote(null);
+                                }}
+                                className={`rounded-md text-2xs font-mono leading-none transition-colors${isRecording || isConflict ? "" : " hover-edge"}`}
+                                style={{
+                                  background: isRecording || isConflict
+                                    ? "transparent"
+                                    : "var(--t-bg-base)",
+                                  border: `1px solid ${
+                                    isConflict
+                                      ? "var(--t-status-error)"
+                                      : isRecording
+                                        ? "var(--t-accent)"
+                                        : "var(--t-border)"
+                                  }`,
+                                  color: isConflict
+                                    ? "var(--t-status-error)"
+                                    : isRecording
+                                      ? "var(--t-accent)"
+                                      : "var(--t-text-primary)",
+                                  padding: "5px 9px",
+                                  minWidth: "92px",
+                                  textAlign: "center",
+                                  letterSpacing: "0.02em",
+                                }}
+                                onMouseEnter={(e) => {
+                                  if (!isRecording && !isConflict) {
+                                    e.currentTarget.style.color = "var(--t-text-bright)";
+                                  }
+                                }}
+                                onMouseLeave={(e) => {
+                                  if (!isRecording && !isConflict) {
+                                    e.currentTarget.style.color = "var(--t-text-primary)";
+                                  }
+                                }}
+                                title={isConflict ? (conflictNote ?? t("settings.shortcuts.conflict")) : isRecording ? t("settings.shortcuts.bindingRecordingTitle") : t("settings.shortcuts.bindingIdleTitle")}
+                              >
+                                {isConflict ? t("settings.shortcuts.conflict") : isRecording ? t("settings.shortcuts.pressKey") : formatShortcut(alias) || t("settings.shortcuts.unbound")}
+                              </button>
+                            </div>
+                          );
+                        })}
 
                         {aliases.map((alias) => (
                           <span

@@ -1428,7 +1428,7 @@
       "pressKey": "Tuşa basın…",
       "unbound": "Atanmadı",
       "unsupportedModifier": "Bu tuş kombinasyonu desteklenmiyor — uygulama değiştiricisini kullanın (macOS'ta Cmd, diğerlerinde Ctrl)",
-      "modifierRequired": "Eklenti kısayolları Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
+      "modifierRequired": "Kısayollar Ctrl, Cmd, Alt veya bir işlev tuşu gerektirir",
       "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol — her zaman etkin",
@@ -1548,6 +1548,10 @@
         "panelNotes": {
           "label": "Notlar paneli",
           "desc": "Sunucu notlarını sağ panelde aç"
+        },
+        "tab": {
+          "label": "Sekme {{n}}",
+          "desc": "{{n}}. sekmeye geç"
         }
       }
     },

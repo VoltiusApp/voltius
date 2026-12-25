@@ -1595,7 +1595,7 @@
       "pressKey": "キーを押してください…",
       "unbound": "未設定",
       "unsupportedModifier": "このキーの組み合わせは使用できません（macOS は Cmd、その他は Ctrl を使用）",
-      "modifierRequired": "プラグインのショートカットには Ctrl、Cmd、Alt またはファンクションキーが必要です",
+      "modifierRequired": "ショートカットには Ctrl、Cmd、Alt またはファンクションキーが必要です",
       "clearShortcut": "ショートカットをクリア",
       "conflict": "競合",
       "aliasTitle": "固定ショートカット — 常に有効",
@@ -1706,6 +1706,10 @@
         "panelNotes": {
           "label": "メモパネル",
           "desc": "ホストのメモを右パネルで開く"
+        },
+        "tab": {
+          "label": "タブ {{n}}",
+          "desc": "タブ {{n}} に切り替え"
         }
       }
     },

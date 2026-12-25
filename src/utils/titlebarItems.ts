@@ -1,6 +1,8 @@
 import type { TerminalSession } from "@/types";
 import { getPaneSessionIds, type SplitTab } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { mergeTitlebarItems } from "@/utils/titlebarOrder";
+import { orderPinnedFirst } from "@/utils/pinnedOrder";
 
 export type TitlebarItem =
   | { key: string; type: "session"; session: TerminalSession }
@@ -138,6 +140,20 @@ export function visibleTitlebarKeys(sessions: TerminalSession[], splitTabs: Spli
     ...splitTabs.map((tab) => `split:${tab.id}`),
     ...sessions.filter((session) => !splitIds.has(session.id)).map((session) => `session:${session.id}`),
   ];
+}
+
+/** The titlebar's visible tabs in the order the strip renders them. */
+export function windowTitlebarItems(
+  sessions: TerminalSession[],
+  splitTabs: SplitTab[],
+  titlebarOrder: string[],
+  pinnedKeys: string[],
+  grouped: boolean,
+): TitlebarItem[] {
+  const isPinned = (key: string) => pinnedKeys.includes(key);
+  const visibleKeys = visibleTitlebarKeys(sessions, splitTabs);
+  const orderedKeys = orderPinnedFirst(mergeTitlebarItems(titlebarOrder, visibleKeys), isPinned);
+  return buildTitlebarItems(orderedKeys, sessions, splitTabs, grouped, isPinned);
 }
 
 export function titlebarGroupOf(sessionId: string): string | undefined {

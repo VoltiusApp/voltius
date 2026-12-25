@@ -14,8 +14,6 @@ import { shouldSuppressDragClick } from "@/components/panes/usePaneDragControlle
 import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { terminalWindowMenu } from "@/services/terminalWindows";
-import { mergeTitlebarItems } from "@/utils/titlebarOrder";
-import { orderPinnedFirst } from "@/utils/pinnedOrder";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { closeSessionTabs, closeSplitTabSessions } from "@/services/closeSession";
@@ -32,7 +30,7 @@ import { splitTabMenuItems } from "@/utils/splitTabMenuItems";
 import { fadeMask, useTabStripScroll, type TabStripOrientation } from "@/hooks/useTabStripScroll";
 import { TitlebarTab, sessionTabIcon, tabSurfaceStyle } from "@/components/layout/TitlebarTab";
 import { StackTab } from "@/components/layout/StackTab";
-import { buildTitlebarItems, stackGroupKey, titlebarKeyGroupOf, visibleTitlebarKeys } from "@/utils/titlebarItems";
+import { stackGroupKey, titlebarKeyGroupOf, visibleTitlebarKeys, windowTitlebarItems } from "@/utils/titlebarItems";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
 import { titlebarDropSlot } from "@/utils/titlebarDrop";
@@ -126,8 +124,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
   const draggedSession = titlebarDropActive ? sessions.find((session) => session.id === draggedSessionId) : null;
   const allKeys = visibleTitlebarKeys(allSessions, allSplitTabs);
   const visibleItemKeys = visibleTitlebarKeys(sessions, splitTabs);
-  const orderedItemKeys = orderPinnedFirst(mergeTitlebarItems(titlebarOrder, visibleItemKeys), isPinned);
-  const titlebarItems = buildTitlebarItems(orderedItemKeys, sessions, splitTabs, grouped, isPinned);
+  const titlebarItems = windowTitlebarItems(sessions, splitTabs, titlebarOrder, pinnedKeys, grouped);
 
   const activeItemKey = activeNav !== "terminal" || sftpPanelOpen
     ? null
