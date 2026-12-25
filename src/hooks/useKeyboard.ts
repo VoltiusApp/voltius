@@ -9,7 +9,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { closeSessionTabs } from "@/services/closeSession";
 import { handleTabHotkey } from "@/services/tabHotkeys";
 import { sessionsPinnedFirst } from "@/services/tabLock";
-import { matchShortcut, matchTerminalShortcut } from "@/stores/shortcutStore";
+import { matchShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useHistoryStore } from "@/stores/historyStore";
@@ -35,10 +35,7 @@ export function useKeyboard() {
       const tag = target.tagName;
       const isInput = tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 
-      // xterm lets some keys bubble (F1 in screen reader mode) after sending them to the shell.
-      const matchSearch = target.closest?.(".xterm") ? matchTerminalShortcut : matchShortcut;
-
-      if (matchSearch("omni", e)) {
+      if (matchShortcut("omni", e)) {
         e.preventDefault();
         const { omniOpen, setOmniOpen } = useUIStore.getState();
         setOmniOpen(!omniOpen);
@@ -65,10 +62,9 @@ export function useKeyboard() {
 
       // Ctrl+F: always prevent the native webview find dialog.
       // If the right panel is open on a section with a search bar, focus that
-      // instead. Otherwise open the in-terminal search widget (when the terminal
-      // canvas itself has focus, useTerminal's attachCustomKeyEventHandler
-      // handles it instead).
-      if (matchSearch("terminal-search", e)) {
+      // instead. Otherwise open the in-terminal search widget. A focused terminal
+      // never gets here: xterm cancels Ctrl+F, useTerminal claims Ctrl+Shift+F.
+      if (matchShortcut("terminal-search", e)) {
         e.preventDefault();
         const { rightPanelOpen, rightPanelSection, activeNav } = useUIStore.getState();
         const BUILTIN_SEARCHABLE_SECTIONS = ["snippets", "history"];
