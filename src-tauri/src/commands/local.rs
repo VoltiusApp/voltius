@@ -255,7 +255,13 @@ pub async fn local_connect(
 ) -> Result<(), AppError> {
     let saved_host = saved_host.unwrap_or(false);
     let (shell, cwd, env, startup_command) = if saved_host {
-        crate::local::trust::require_trusted(shell, cwd, env, startup_command)?
+        let spec = crate::local::trust::require_trusted(shell, cwd, env, startup_command)?;
+        let env = if spec.env.is_empty() {
+            None
+        } else {
+            Some(spec.env.into_iter().collect())
+        };
+        (spec.shell, spec.cwd, env, spec.startup_command)
     } else {
         (shell, cwd, env, startup_command)
     };

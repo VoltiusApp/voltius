@@ -157,24 +157,11 @@ pub fn require_trusted(
     cwd: Option<String>,
     env: Option<HashMap<String, String>>,
     startup_command: Option<String>,
-) -> Result<
-    (
-        Option<String>,
-        Option<String>,
-        Option<HashMap<String, String>>,
-        Option<String>,
-    ),
-    AppError,
-> {
+) -> Result<LocalHostSpec, AppError> {
     let spec = LocalHostSpec::from_parts(shell, cwd, env, startup_command)?;
     let store = store();
     require_in(&store, &spec)?;
-    Ok((
-        spec.shell,
-        spec.cwd,
-        Some(spec.env.into_iter().collect()).filter(|m: &HashMap<_, _>| !m.is_empty()),
-        spec.startup_command,
-    ))
+    Ok(spec)
 }
 
 #[derive(Debug, Serialize)]

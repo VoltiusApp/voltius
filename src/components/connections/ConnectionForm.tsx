@@ -424,6 +424,36 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
       };
     }
+    const sshData: ConnectionFormData = {
+      ...common,
+      host,
+      port: port || 22,
+      username: identityUsername,
+      auth_type: submitAuthType,
+      identity_id: identityId ?? undefined,
+      key_id: !identityId ? (keyId ?? undefined) : undefined,
+      ...route,
+      env_vars: envVars.length > 0 ? envVars : undefined,
+      agent_forwarding: agentForwarding,
+      legacy_algorithms: legacyAlgorithms,
+      pre_command: hostCommands.preCommand.trim() || undefined,
+      post_command: hostCommands.postCommand.trim() || undefined,
+      pre_snippet_id: hostCommands.preSnippetId,
+      post_snippet_id: hostCommands.postSnippetId,
+      ask_vars_each_time: hostCommands.askVarsEachTime,
+      login_scripts: filledLoginScripts.length > 0 ? filledLoginScripts : undefined,
+      terminal_encoding: hostCommands.terminalEncoding || undefined,
+      distro: distro || undefined,
+      ping_disabled: pingDisabled || undefined,
+      share_connection: shareConnection || undefined,
+      shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
+      keepalive_preset: keepalivePreset || undefined,
+      auth_timeout_secs: parseAuthTimeout(authTimeoutSecs),
+      detected_ports: detectedPorts || undefined,
+      forward_ports: forwardPorts || undefined,
+      persist_session: persistSession === "" ? undefined : persistSession === "on",
+      netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
+    };
     if (isLocal) {
       const local = {
         shell: localShell.trim() || undefined,
@@ -432,19 +462,13 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       };
       return {
         data: {
-          ...common,
           // Hidden SSH fields stay intact across a switch to Local, so switching
-          // back does not lose the address, username or identity.
-          host,
+          // back does not lose the address, username, identity or login scripts.
+          ...sshData,
           port: port === "" ? (initial?.port ?? 0) : port,
-          username: identityUsername,
-          auth_type: submitAuthType,
-          identity_id: identityId ?? undefined,
-          key_id: !identityId ? (keyId ?? undefined) : undefined,
           connection_type: "local",
           shell_integration: shellIntegration === "" ? initial?.shell_integration : shellIntegration === "on",
           local: local.shell || local.cwd || local.startup_command ? local : undefined,
-          env_vars: envVars.length > 0 ? envVars : undefined,
         } as ConnectionFormData,
         secrets: { ...emptyHostSecrets() },
       };
@@ -472,36 +496,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       };
     }
     return {
-      data: {
-        ...common,
-        host,
-        port: port || 22,
-        username: identityUsername,
-        auth_type: submitAuthType,
-        identity_id: identityId ?? undefined,
-        key_id: !identityId ? (keyId ?? undefined) : undefined,
-        ...route,
-        env_vars: envVars.length > 0 ? envVars : undefined,
-        agent_forwarding: agentForwarding,
-        legacy_algorithms: legacyAlgorithms,
-        pre_command: hostCommands.preCommand.trim() || undefined,
-        post_command: hostCommands.postCommand.trim() || undefined,
-        pre_snippet_id: hostCommands.preSnippetId,
-        post_snippet_id: hostCommands.postSnippetId,
-        ask_vars_each_time: hostCommands.askVarsEachTime,
-        login_scripts: filledLoginScripts.length > 0 ? filledLoginScripts : undefined,
-        terminal_encoding: hostCommands.terminalEncoding || undefined,
-        distro: distro || undefined,
-        ping_disabled: pingDisabled || undefined,
-        share_connection: shareConnection || undefined,
-        shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
-        keepalive_preset: keepalivePreset || undefined,
-        auth_timeout_secs: parseAuthTimeout(authTimeoutSecs),
-        detected_ports: detectedPorts || undefined,
-        forward_ports: forwardPorts || undefined,
-        persist_session: persistSession === "" ? undefined : persistSession === "on",
-        netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
-      } as ConnectionFormData,
+      data: sshData,
       secrets: {
         ...emptyHostSecrets(),
         password: passwordDirty.current ? password : null,
