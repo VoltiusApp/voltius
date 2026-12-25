@@ -366,7 +366,7 @@ function holdsDefault(sc: StoredShortcut, def: ShortcutDefault) {
 }
 
 /** Whether any stored shortcut, fixed alias, secondary slot or plugin binding holds `chord`. */
-function chordHeld(
+export function chordHeld(
   shortcuts: StoredShortcut[],
   pluginBindings: StoredPluginBindings | undefined,
   chord: ShortcutAlias,
