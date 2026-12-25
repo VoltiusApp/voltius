@@ -97,6 +97,15 @@
       "sectionSaved": "GESPEICHERT",
       "sectionActive": "AKTIV",
       "sectionSuppressed": "UNTERDRÜCKT",
+      "sectionDetected": "ERKANNT",
+      "notForwarded": "nicht weitergeleitet",
+      "forward": "Weiterleiten",
+      "alwaysForward": "Auf diesem Host immer weiterleiten",
+      "alwaysForwardUnavailable": "Die Einstellungen dieses Hosts können hier nicht geändert werden",
+      "pauseAuto": "Automatische Weiterleitung pausieren",
+      "resumeAuto": "Automatische Weiterleitung fortsetzen",
+      "pauseUnavailable": "Dieser Host leitet Ports nicht automatisch weiter",
+      "paused": "pausiert",
       "header": {
         "title": "Ports",
         "activeCount": "{{count}} aktiv",
@@ -111,6 +120,13 @@
       },
       "toast": {
         "viewPorts": "Ports anzeigen →",
+        "always": "Immer",
+        "detectedOne": "Port {{port}} erkannt",
+        "detectedOneOn": "Port {{port}} auf {{host}} erkannt",
+        "detectedMany_one": "{{count}} Port erkannt",
+        "detectedMany_other": "{{count}} Ports erkannt",
+        "detectedManyOn_one": "{{count}} Port auf {{host}} erkannt",
+        "detectedManyOn_other": "{{count}} Ports auf {{host}} erkannt",
         "forwardedOne": "Port {{port}} → localhost:{{localPort}} weitergeleitet",
         "forwardedMany_one": "{{count}} Port weitergeleitet",
         "forwardedMany_other": "{{count}} Ports weitergeleitet",
@@ -415,6 +431,9 @@
       "serialRtsFlowControlled": "RTS wird über die RTS/CTS-Flusssteuerung gesteuert",
       "serialBreak": "Break-Signal senden",
       "systemMetricsTitle": "Systemmetriken",
+      "detectedPorts_one": "{{count}} erkannt",
+      "detectedPorts_other": "{{count}} erkannt",
+      "detectionOff": "aus",
       "activeTunnels_one": "{{count}} aktiver Tunnel",
       "activeTunnels_other": "{{count}} aktive Tunnel",
       "cpu": "CPU {{pct}}%",
@@ -427,7 +446,8 @@
     "xterm": {
       "linkTooltip": "Alt+Klick zum Öffnen",
       "sessionClosed": "Sitzung beendet",
-      "serialClosed": "Serielle Verbindung beendet"
+      "serialClosed": "Serielle Verbindung beendet",
+      "restoredNewShell": "Die vorherige Sitzung wurde auf dem Server beendet. Neue Shell gestartet."
     },
     "pasteImage": {
       "uploading": "Screenshot wird hochgeladen",

@@ -311,6 +311,18 @@ pub struct FolderFormData {
     pub icon: Option<String>,
 }
 
+/// One Tabby-style SSH login script: wait for output matching `expect`, then send `send`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LoginScript {
+    #[serde(default)]
+    pub id: String,
+    /// Case-sensitive regular expression; empty sends right after the connection opens.
+    #[serde(default)]
+    pub expect: String,
+    #[serde(default)]
+    pub send: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Connection {
     pub id: String,
@@ -358,6 +370,8 @@ pub struct Connection {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -378,6 +392,12 @@ pub struct Connection {
     /// Per-host authentication timeout in seconds; None inherits the global setting.
     #[serde(default)]
     pub auth_timeout_secs: Option<u32>,
+    /// Per-host detected-ports mode; None inherits the global setting.
+    #[serde(default)]
+    pub detected_ports: Option<String>,
+    /// Ports and ranges the `selected` mode forwards; None uses the global list.
+    #[serde(default)]
+    pub forward_ports: Option<String>,
     /// Per-host session persistence override. None inherits the global setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub persist_session: Option<bool>,
@@ -482,6 +502,8 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub ask_vars_each_time: bool,
     #[serde(default)]
+    pub login_scripts: Option<Vec<LoginScript>>,
+    #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
     pub distro: Option<String>,
@@ -501,6 +523,10 @@ pub struct ConnectionFormData {
     pub keepalive_preset: Option<String>,
     #[serde(default)]
     pub auth_timeout_secs: Option<u32>,
+    #[serde(default)]
+    pub detected_ports: Option<String>,
+    #[serde(default)]
+    pub forward_ports: Option<String>,
     #[serde(default)]
     pub persist_session: Option<bool>,
     #[serde(default)]
@@ -1475,6 +1501,7 @@ mod tests {
             pre_snippet_id: None,
             post_snippet_id: None,
             ask_vars_each_time: false,
+            login_scripts: None,
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,
@@ -1482,6 +1509,8 @@ mod tests {
             shell_integration: None,
             keepalive_preset: None,
             auth_timeout_secs: None,
+            detected_ports: None,
+            forward_ports: None,
             persist_session: None,
             proxy: None,
             port_knock: None,

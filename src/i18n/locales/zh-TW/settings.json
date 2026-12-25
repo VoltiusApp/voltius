@@ -1510,9 +1510,20 @@
     },
     "portForwarding": {
       "automationTitle": "自動化",
-      "autoForward": {
-        "title": "自動連接埠轉送",
-        "desc": "在 SSH 工作階段期間自動轉送偵測到的監聽連接埠"
+      "detectedPorts": {
+        "title": "偵測到的連接埠",
+        "desc": "伺服器在 SSH 工作階段期間開始監聽連接埠時的處理方式。每台主機都可以個別設定。",
+        "options": {
+          "ask": "詢問",
+          "selected": "選取的連接埠",
+          "auto": "所有連接埠",
+          "off": "關閉"
+        }
+      },
+      "forwardPorts": {
+        "title": "要轉送的連接埠",
+        "desc": "以逗號分隔的連接埠或範圍。其他偵測到的連接埠會列出，但保持關閉。",
+        "hint": "以逗號分隔的連接埠或範圍。"
       },
       "notifications": {
         "title": "轉送通知",
@@ -1753,9 +1764,6 @@
       },
       "keywordHighlight": {
         "label": "關鍵字醒目提示"
-      },
-      "autoForward": {
-        "label": "自動連接埠轉送"
       },
       "forwardingNotifications": {
         "label": "連接埠轉送通知"

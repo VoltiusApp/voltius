@@ -14,6 +14,11 @@ describe("connectionDisplayName", () => {
     expect(connectionDisplayName({ username: "root", host: "db.internal", port: 3306 })).toBe("root@db.internal:3306");
   });
 
+  test("an unnamed IPv6 host keeps its address and port apart", () => {
+    expect(connectionDisplayName({ username: "bob", host: "2001:db8::1", port: 22 })).toBe("bob@[2001:db8::1]:22");
+    expect(connectionDisplayName({ connection_type: "telnet", host: "2001:db8::1", port: 23 })).toBe("[2001:db8::1]:23");
+  });
+
   test("an unnamed remote desktop host shows its address without a user", () => {
     expect(connectionDisplayName({ connection_type: "vnc", username: "admin", host: "10.0.0.9", port: 5900 })).toBe("10.0.0.9:5900");
     expect(connectionDisplayName({ connection_type: "vnc", name: "Lab", host: "10.0.0.9", port: 5900 })).toBe("Lab");

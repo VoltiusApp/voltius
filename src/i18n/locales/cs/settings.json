@@ -1521,9 +1521,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automatizace",
-      "autoForward": {
-        "title": "Automatické přesměrování portů",
-        "desc": "Zjištěné naslouchající porty se během SSH relací přesměrují automaticky"
+      "detectedPorts": {
+        "title": "Zjištěné porty",
+        "desc": "Co se stane, když server během SSH relace začne naslouchat na portu. Každý hostitel to může přepsat.",
+        "options": {
+          "ask": "Zeptat se",
+          "selected": "Vybrané porty",
+          "auto": "Všechny porty",
+          "off": "Vypnuto"
+        }
+      },
+      "forwardPorts": {
+        "title": "Porty k přesměrování",
+        "desc": "Porty nebo rozsahy oddělené čárkami. Ostatní zjištěné porty se zobrazí, ale zůstanou zavřené.",
+        "hint": "Porty nebo rozsahy oddělené čárkami."
       },
       "notifications": {
         "title": "Oznámení o přesměrování",
@@ -1776,9 +1787,6 @@
       },
       "keywordHighlight": {
         "label": "Zvýrazňování klíčových slov"
-      },
-      "autoForward": {
-        "label": "Automatické přesměrování portů"
       },
       "forwardingNotifications": {
         "label": "Oznámení o přesměrování portů"

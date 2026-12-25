@@ -100,6 +100,15 @@
       "sectionSaved": "ENREGISTRÉES",
       "sectionActive": "ACTIVES",
       "sectionSuppressed": "SUPPRIMÉS",
+      "sectionDetected": "DÉTECTÉS",
+      "notForwarded": "non redirigé",
+      "forward": "Rediriger",
+      "alwaysForward": "Toujours rediriger sur cet hôte",
+      "alwaysForwardUnavailable": "Les réglages de cet hôte ne peuvent pas être modifiés ici",
+      "pauseAuto": "Suspendre la redirection automatique",
+      "resumeAuto": "Reprendre la redirection automatique",
+      "pauseUnavailable": "Cet hôte ne redirige pas de ports automatiquement",
+      "paused": "en pause",
       "header": {
         "title": "Ports",
         "activeCount": "{{count}} active",
@@ -114,6 +123,15 @@
       },
       "toast": {
         "viewPorts": "Voir les ports →",
+        "always": "Toujours",
+        "detectedOne": "Port {{port}} détecté",
+        "detectedOneOn": "Port {{port}} détecté sur {{host}}",
+        "detectedMany_one": "{{count}} port détecté",
+        "detectedMany_many": "{{count}} ports détectés",
+        "detectedMany_other": "{{count}} ports détectés",
+        "detectedManyOn_one": "{{count}} port détecté sur {{host}}",
+        "detectedManyOn_many": "{{count}} ports détectés sur {{host}}",
+        "detectedManyOn_other": "{{count}} ports détectés sur {{host}}",
         "forwardedOne": "Port {{port}} → localhost:{{localPort}} redirigé",
         "forwardedMany_one": "{{count}} port redirigé",
         "forwardedMany_many": "{{count}} ports redirigés",
@@ -424,6 +442,10 @@
       "serialRtsFlowControlled": "RTS est piloté par le contrôle de flux RTS/CTS",
       "serialBreak": "Envoyer un signal break",
       "systemMetricsTitle": "Métriques système",
+      "detectedPorts_one": "{{count}} détecté",
+      "detectedPorts_many": "{{count}} détectés",
+      "detectedPorts_other": "{{count}} détectés",
+      "detectionOff": "désactivé",
       "activeTunnels_one": "{{count}} tunnel actif",
       "activeTunnels_many": "{{count}} tunnels actifs",
       "activeTunnels_other": "{{count}} tunnels actifs",
@@ -437,7 +459,8 @@
     "xterm": {
       "linkTooltip": "Alt+clic pour ouvrir",
       "sessionClosed": "Session fermée",
-      "serialClosed": "Connexion série fermée"
+      "serialClosed": "Connexion série fermée",
+      "restoredNewShell": "La session précédente a pris fin sur le serveur. Nouveau shell démarré."
     },
     "pasteImage": {
       "uploading": "Envoi de la capture",

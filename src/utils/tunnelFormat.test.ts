@@ -17,6 +17,12 @@ describe("formatActiveTunnelLabel", () => {
     expect(formatActiveTunnelLabel(tunnel({ bind_host: "0.0.0.0" }))).toBe("0.0.0.0:8080 → db:80");
     expect(formatActiveTunnelLabel(tunnel({ tunnel_type: "dynamic", local_port: 1080, bind_host: "192.168.1.2" }))).toBe("192.168.1.2:1080 (SOCKS5)");
   });
+
+  it("puts IPv6 addresses in brackets on both ends", () => {
+    expect(formatActiveTunnelLabel(tunnel({ bind_host: "fd00::2", remote_host: "fd00::5" }))).toBe("[fd00::2]:8080 → [fd00::5]:80");
+    expect(formatActiveTunnelLabel(tunnel({ tunnel_type: "remote", bind_host: "::", target_host: "fd00::5" }))).toBe("[::]:80 → [fd00::5]:8080");
+    expect(formatActiveTunnelLabel(tunnel({ tunnel_type: "dynamic", local_port: 1080, bind_host: "fd00::2" }))).toBe("[fd00::2]:1080 (SOCKS5)");
+  });
 });
 
 describe("getLocalTunnelHttpUrl", () => {

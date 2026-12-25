@@ -14,11 +14,13 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useConnectedSince } from "@/services/sessionUptime";
 import { serialAutoReconnectEnabled } from "@/stores/serialAutoReconnect";
 import { useConnection } from "@/hooks/useAllConnections";
-import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { sessionAddress, sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { HostPortLabel } from "./HostPortLabel";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { useHoverPopover } from "@/hooks/useHoverPopover";
 import { usePfState } from "@/hooks/usePfStates";
+import { forwardingPause } from "@/services/detectedPorts";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } from "@/services/metrics";
 import { getDistroIcon, getDistroColor, getDistroLabel } from "@/utils/icons";
@@ -201,8 +203,14 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
   const session = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
   const serialAutoReconnect = session ? serialAutoReconnectEnabled(session, connection) : true;
   const userAtHost = connection ? sessionUserAtHost(session, connection) : "";
+  const address = connection ? sessionAddress(session, connection) : "";
 
-  const tunnels = usePfState(sessionType === "ssh" ? sessionId : null)?.tunnels ?? [];
+  const pfState = usePfState(sessionType === "ssh" ? sessionId : null);
+  const tunnels = pfState?.tunnels ?? [];
+  const detectedCount = pfState?.detected_ports?.length ?? 0;
+  const detectionLabel = pfState?.detect_mode === "off"
+    ? t("terminal.statusBar.detectionOff")
+    : detectedCount > 0 && t("terminal.statusBar.detectedPorts", { count: detectedCount });
   const [pulse, setPulse] = useState(false);
   const prevCountRef = useRef(0);
 
@@ -385,6 +393,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       onClick: () => closeSessionTabs([sessionId]),
     };
     if (sessionType === "ssh" && connection) {
+      const autoForward = forwardingPause(t, sessionId, pfState);
       return [
         {
           label: t("terminal.statusBar.copyLabel", { text: userAtHost }),
@@ -400,6 +409,12 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
           label: t("terminal.statusBar.openPortsPanel"),
           icon: PORT_FORWARDING_ICON,
           onClick: () => toggleRightPanel("ports"),
+        },
+        {
+          label: autoForward.label,
+          icon: autoForward.icon,
+          disabledReason: autoForward.disabledReason,
+          onClick: () => void autoForward.toggle(),
         },
         disconnectItem,
       ];
@@ -421,7 +436,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       ];
     }
     return [];
-  }, [sessionType, connection, userAtHost, copyHostText, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, t]);
+  }, [sessionType, connection, userAtHost, copyHostText, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, pfState, t]);
 
   const statusBarContributionContext = useMemo<TerminalStatusBarContributionContext>(() => ({
     sessionId,
@@ -643,18 +658,18 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   </div>
                 )}
                 <span
-                  title={userAtHost}
+                  title={address}
                   onClick={handleCopyHost}
                   className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                   style={{
-                    maxWidth: 160,
+                    maxWidth: 200,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                     cursor: "pointer",
                   }}
                 >
-                  {copied ? t("terminal.statusBar.copiedBang") : userAtHost}
+                  {copied ? t("terminal.statusBar.copiedBang") : <HostPortLabel address={address} />}
                 </span>
               </div>
               {isDisconnectedOrError && (
@@ -847,6 +862,13 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
             >
               <Icon icon={PORT_FORWARDING_ICON} width={11} />
               {activeTunnelCount > 0 && <span>{activeTunnelCount}</span>}
+              {pfState?.paused ? (
+                <span className="flex items-center gap-1 text-(--t-status-warning)">
+                  {activeTunnelCount > 0 && <span className="text-(--t-text-dim)">·</span>}
+                  <Icon icon="lucide:pause" width={10} />
+                  {t("terminal.ports.paused")}
+                </span>
+              ) : detectionLabel && <span>{activeTunnelCount > 0 && "· "}{detectionLabel}</span>}
             </button>
           )}
         </div>

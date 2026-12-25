@@ -99,11 +99,9 @@ jobs:
           VITE_DEMO_SEED: ${{ inputs.store && '1' || '' }}
         run: pnpm tauri ios build --target aarch64-sim --ci --features tauri/devtools
 
+      # The versions in scripts/ios-e2e/package.json are bumped by hand.
       - name: Install Appium and the XCUITest driver
-        run: |
-          npm install --global appium@3
-          appium driver install xcuitest
-          npm install --prefix scripts/ios-e2e --no-package-lock --no-audit --no-fund
+        run: npm install --prefix scripts/ios-e2e --no-package-lock --no-audit --no-fund
 
       # Store and video runs: the remote shell and SFTP open in a small demo project.
       - name: Make the demo folder
@@ -182,9 +180,11 @@ jobs:
           echo "APP_PATH=$GITHUB_WORKSPACE/$app" >> "$GITHUB_ENV"
           echo "device $device, app $app"
 
+      # Appium finds the driver through the package.json of the folder it starts in.
       - name: Start Appium
+        working-directory: scripts/ios-e2e
         run: |
-          nohup appium --address 127.0.0.1 --port 4723 --log "$OUT_DIR/appium.log" --log-no-colors > /dev/null 2>&1 &
+          nohup npx --no-install appium --address 127.0.0.1 --port 4723 --log "$OUT_DIR/appium.log" --log-no-colors > /dev/null 2>&1 &
           for _ in $(seq 1 60); do curl -fs http://127.0.0.1:4723/status > /dev/null && break; sleep 1; done
           curl -fs http://127.0.0.1:4723/status
 

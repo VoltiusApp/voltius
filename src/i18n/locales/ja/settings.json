@@ -1272,9 +1272,20 @@
     },
     "portForwarding": {
       "automationTitle": "自動化",
-      "autoForward": {
-        "title": "自動ポートフォワーディング",
-        "desc": "SSH セッション中に検出された待ち受けポートを自動的にフォワードします"
+      "detectedPorts": {
+        "title": "検出されたポート",
+        "desc": "SSH セッション中にサーバーがポートで待ち受けを開始したときの動作です。ホストごとに変更できます。",
+        "options": {
+          "ask": "確認する",
+          "selected": "選択したポート",
+          "auto": "すべてのポート",
+          "off": "オフ"
+        }
+      },
+      "forwardPorts": {
+        "title": "転送するポート",
+        "desc": "ポートまたは範囲をカンマ区切りで入力します。その他の検出されたポートは一覧に表示されますが、開かれません。",
+        "hint": "ポートまたは範囲をカンマ区切りで入力します。"
       },
       "notifications": {
         "title": "フォワーディングの通知",
@@ -1519,9 +1530,6 @@
       },
       "keywordHighlight": {
         "label": "キーワードのハイライト"
-      },
-      "autoForward": {
-        "label": "自動ポートフォワーディング"
       },
       "forwardingNotifications": {
         "label": "ポートフォワーディングの通知"

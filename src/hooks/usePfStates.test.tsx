@@ -25,6 +25,9 @@ let usePfState: typeof import("./usePfStates").usePfState;
 const state = (...ids: string[]): PfSessionState => ({
   tunnels: ids.map((id) => ({ id }) as ActiveTunnel),
   suppressed_ports: [],
+  detected_ports: [],
+  detect_mode: "auto",
+  paused: false,
 });
 const tunnelIds = (s: PfSessionState | undefined) => s?.tunnels.map((t) => t.id);
 

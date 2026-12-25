@@ -4,6 +4,8 @@
   "type": "module",
   "description": "Drives the Voltius iOS app in the simulator through Appium (XCUITest + WebView context).",
   "dependencies": {
+    "appium": "3.9.1",
+    "appium-xcuitest-driver": "12.22.8",
     "webdriverio": "10.2.0"
   }
 }

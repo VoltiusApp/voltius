@@ -82,6 +82,7 @@ describe("parseQuickConnect: telnet", () => {
     const c = buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 2323 });
     expect(c).toMatchObject({ connection_type: "telnet", host: "olt.lab", port: 2323, username: "", name: "olt.lab:2323" });
     expect(buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 23 }).name).toBe("olt.lab");
+    expect(buildAddressQuickConnectConnection({ kind: "telnet", host: "fd00::5", port: 2323 }).name).toBe("[fd00::5]:2323");
     expect(buildAddressQuickConnectConnection({ kind: "telnet", host: "olt.lab", port: 23, user: "admin" }).username).toBe("admin");
   });
 });

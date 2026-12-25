@@ -1,8 +1,12 @@
 import type { TFunction } from "i18next";
 import type { QuickConnectInvalidPort, QuickConnectTarget } from "@/services/quickConnect";
 import { DESKTOP_ICON } from "@/lib/conceptIcons";
+import { bracketHost } from "@/utils/tunnelFormat";
 
 export type QuickConnectRowIntent = QuickConnectTarget | QuickConnectInvalidPort;
+
+const openAddress = ({ host, port }: { host: string; port: number }, t: TFunction) =>
+  t("omni.quickConnect.openWeb", { host: bracketHost(host), port });
 
 export function quickConnectLabel(
   intent: QuickConnectRowIntent,
@@ -19,19 +23,19 @@ export function quickConnectLabel(
       };
     case "web":
       return {
-        title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
+        title: openAddress(intent, t),
         subtitle: t("omni.quickConnect.portWeb", { protocol: intent.secure ? "HTTPS" : "HTTP" }),
         icon: "lucide:globe",
       };
     case "desktop":
       return {
-        title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
+        title: openAddress(intent, t),
         subtitle: t("omni.quickConnect.remoteDesktop", { protocol: intent.protocol.toUpperCase() }),
         icon: DESKTOP_ICON,
       };
     case "telnet":
       return {
-        title: t("omni.quickConnect.openWeb", { host: intent.host, port: intent.port }),
+        title: openAddress(intent, t),
         subtitle: t("omni.quickConnect.telnetConnection"),
         icon: "lucide:cable",
       };

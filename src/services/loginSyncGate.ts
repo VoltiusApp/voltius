@@ -29,11 +29,15 @@ export function whenLoginSyncSettled(): Promise<void> {
   return ready;
 }
 
-/** Like whenLoginSyncSettled, but gives up after `ms` so a slow server never holds the caller. */
-export function whenLoginSyncSettledWithin(ms: number): Promise<void> {
+/** Waits for `work`, but gives up after `ms` so a slow server never holds the caller. */
+export function settledWithin(work: Promise<void>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const capped = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
-  return Promise.race([ready, capped]).finally(() => clearTimeout(timer));
+  return Promise.race([work, capped]).finally(() => clearTimeout(timer));
+}
+
+export function whenLoginSyncSettledWithin(ms: number): Promise<void> {
+  return settledWithin(ready, ms);
 }
 
 /** True while a wiped local cache is still waiting to be refilled from the cloud. */

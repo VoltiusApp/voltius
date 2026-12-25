@@ -30,6 +30,7 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
 import { useIsMobile } from "@/utils/platform";
 import { discoveryFooter, discoveryFootnote, discoveryRows, foundName, importable, type DiscoveryChoice, type DiscoveryPhase, type DiscoveryRow } from "./discovery";
+import { hostAndPort } from "@/utils/connectionType";
 
 const FOOTER_BUTTON = "px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5";
 
@@ -240,7 +241,7 @@ function DiscoveryRowCard({ row, via, onChange }: { row: DiscoveryRow; via: stri
             : <div className="text-xs font-mono text-(--t-text-dim) truncate">{[title !== found.container && found.container, found.image].filter(Boolean).join(" · ")}</div>}
           <div className="grid gap-1 text-xs text-(--t-text-secondary)">
             {target
-              ? detail("lucide:route", <><span className="font-mono">{target.via !== "container" && target.host}:{target.port}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>, "line-clamp-3 sm:line-clamp-2 wrap-anywhere")
+              ? detail("lucide:route", <><span className="font-mono">{hostAndPort(target.via === "container" ? { port: target.port } : target)}</span> · {t(`database.discover.via.${target.via}`, { host: via, network: target.network ?? "" })}</>, "line-clamp-3 sm:line-clamp-2 wrap-anywhere")
               : detail("lucide:circle-off", found.rootless
                 ? <>{t("database.discover.rootless")}<CopyCommand command={`-p 127.0.0.1:${publishPort}:${publishPort}`} /></>
                 : t("database.discover.noAddress"), "wrap-anywhere")}

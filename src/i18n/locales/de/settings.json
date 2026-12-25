@@ -1272,9 +1272,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automatisierung",
-      "autoForward": {
-        "title": "Automatische Portweiterleitung",
-        "desc": "Erkannte lauschende Ports werden während SSH-Sitzungen automatisch weitergeleitet"
+      "detectedPorts": {
+        "title": "Erkannte Ports",
+        "desc": "Was passiert, wenn ein Server während einer SSH-Sitzung an einem Port lauscht. Jeder Host kann dies überschreiben.",
+        "options": {
+          "ask": "Fragen",
+          "selected": "Ausgewählte Ports",
+          "auto": "Alle Ports",
+          "off": "Aus"
+        }
+      },
+      "forwardPorts": {
+        "title": "Weiterzuleitende Ports",
+        "desc": "Ports oder Bereiche, durch Kommas getrennt. Andere erkannte Ports werden aufgelistet, bleiben aber geschlossen.",
+        "hint": "Ports oder Bereiche, durch Kommas getrennt."
       },
       "notifications": {
         "title": "Benachrichtigungen zur Weiterleitung",
@@ -1519,9 +1530,6 @@
       },
       "keywordHighlight": {
         "label": "Stichwort-Hervorhebung"
-      },
-      "autoForward": {
-        "label": "Automatische Portweiterleitung"
       },
       "forwardingNotifications": {
         "label": "Benachrichtigungen zur Portweiterleitung"

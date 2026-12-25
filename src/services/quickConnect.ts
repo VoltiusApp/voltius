@@ -1,5 +1,5 @@
 import type { Connection } from "@/types";
-import { DESKTOP_DEFAULT_PORT, desktopProtocol, type DesktopProtocol, TELNET_DEFAULT_PORT, webDefaultPort } from "@/utils/connectionType";
+import { DESKTOP_DEFAULT_PORT, desktopProtocol, type DesktopProtocol, TELNET_DEFAULT_PORT, webDefaultPort, hostAndPort } from "@/utils/connectionType";
 
 export type QuickConnectTarget =
   | { kind: "ssh"; user: string; host: string; port: number }
@@ -149,7 +149,7 @@ export function buildAddressQuickConnectConnection(
     : intent.kind === "telnet"
       ? [{ connection_type: "telnet" } as const, TELNET_DEFAULT_PORT]
       : [{ connection_type: intent.protocol }, DESKTOP_DEFAULT_PORT[intent.protocol]];
-  const name = intent.port === defaultPort ? intent.host : `${intent.host}:${intent.port}`;
+  const name = intent.port === defaultPort ? intent.host : hostAndPort(intent);
   const username = intent.kind === "telnet" ? (intent.user ?? "") : "";
   return ephemeralConnection({ name, host: intent.host, port: intent.port, username, ...type });
 }

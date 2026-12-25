@@ -539,7 +539,8 @@ pub fn tmux_session_key(session_id: &str) -> String {
 /// still expands in this outer shell exactly as when it was inlined.
 ///
 /// tmux writes to stderr only when it cannot start (no terminfo for `$TERM`); the session
-/// then falls back to a plain shell instead of closing.
+/// then falls back to a plain shell instead of closing. That shell's own status is dropped:
+/// a non-zero exit means the multiplexer was killed.
 pub fn persistent_exec_command(session_key: &str, inner: &str) -> String {
     let script = format!(
         r#"{raw_fn}
@@ -577,7 +578,8 @@ EOF
     [ -n "$CC" ] && R none
     cat "$E" >&2
     rm -f "$E"
-    exec sh -c "$V" <&2
+    sh -c "$V" <&2
+    exit 0
   fi
   [ "$E" = /dev/null ] || rm -f "$E"
   exit $X
@@ -648,7 +650,7 @@ exit 97
 /// One-shot existence probe mirroring the wrapper's tmux-first order. Prints
 /// VOLTIUS_PRESENT when the session is alive, VOLTIUS_NOMUX when the host has
 /// neither multiplexer (a Voltius-installed tmux counts as one); `screen -wipe` first so a
-/// dead entry doesn't read as present.
+/// dead entry doesn't read as present. VOLTIUS_STOPPING: the host is going down.
 pub fn persistent_probe_command(session_key: &str) -> String {
     let script = format!(
         r#"{TMUX_FIND}{TMUX_PICK}if F {session_key}; then
@@ -659,6 +661,7 @@ elif command -v screen >/dev/null 2>&1; then
 elif P; [ -z "$T" ]; then
   printf VOLTIUS_NOMUX
 fi
+[ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && printf VOLTIUS_STOPPING
 true"#
     );
     encode_wrapper(&script)
@@ -1433,6 +1436,32 @@ mod tests {
         assert!(script.trim_end().ends_with("true"));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn persistent_probe_reports_a_host_that_is_shutting_down() {
+        let dir = ttl_scratch("stopping");
+        let path = fake_bin_path(
+            &dir.join("bin"),
+            &[
+                ("tmux", "#!/bin/sh\n[ \"$1\" = -V ] && echo 'tmux 3.4'\n"),
+                ("systemctl", "#!/bin/sh\necho \"$STATE\"\n"),
+            ],
+        );
+        for (state, stopping) in [("stopping", true), ("running", false), ("degraded", false)] {
+            let out = std::process::Command::new("sh")
+                .arg("-c")
+                .arg(decode_bootstrap(&persistent_probe_command("voltius_s1")))
+                .env("PATH", &path)
+                .env("HOME", &dir)
+                .env("STATE", state)
+                .output()
+                .expect("sh runs");
+            let out = String::from_utf8_lossy(&out.stdout).into_owned();
+            assert_eq!(out.contains("VOLTIUS_STOPPING"), stopping, "{state}: {out}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn test_colors() -> crate::ssh::control_mode::TerminalColors {
         crate::ssh::control_mode::TerminalColors {
             fg: "#101820".into(),
@@ -1466,7 +1495,10 @@ mod tests {
         let failed = script
             .find(r#"if [ $X -ne 0 ] && [ -s "$E" ]; then"#)
             .unwrap();
-        let shell = script[failed..].find(r#"exec sh -c "$V" <&2"#).unwrap() + failed;
+        let shell = script[failed..]
+            .find("sh -c \"$V\" <&2\n    exit 0")
+            .unwrap()
+            + failed;
         let screen = script.find("elif command -v screen").unwrap();
         assert!(run < failed && shell < screen, "{script}");
         assert!(script[failed..shell].contains(r#"[ -n "$CC" ] && R none"#));

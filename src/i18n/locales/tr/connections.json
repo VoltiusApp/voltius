@@ -38,6 +38,20 @@
         "searchPlaceholder": "Kod parçacıklarında ara…"
       }
     },
+    "loginScripts": {
+      "title": "Otomatik yanıtlar",
+      "purpose": "Oturum açıldıktan sonra menü gibi bir soru soran sunucular içindir. Yalnızca komut çalıştırmak için \"Oturum ön komutu\" kullanın.",
+      "hint": "Voltius metni bekler, yanıtınızı yazar ve Enter'a basar. Yalnızca yeni bir kabukta çalışır. \"Bekle\" büyük/küçük harfe duyarlı bir düzenli ifadedir: `$` için `\\$` yazın. Yanıtlar düz metin olarak saklanır ve eşitlenir, içine parola koymayın.",
+      "expectPlaceholder": "Boş: hemen yaz",
+      "sendPlaceholder": "Komut veya yanıt",
+      "expectLabel": "Bekle",
+      "sendLabel": "Sonra yaz",
+      "add": "Yanıt ekle",
+      "remove": "Yanıtı kaldır",
+      "invalidRegex": "Geçersiz düzenli ifade",
+      "notifyTimeout": "{{host}} için otomatik yanıtlar durduruldu: beklenen metin görünmedi",
+      "notifyInvalid": "{{host}} için otomatik yanıtlar durduruldu: bir \"Bekle\" ifadesi geçersiz"
+    },
     "form": {
       "titleEdit": "Sunucuyu düzenle",
       "titleNew": "Yeni sunucu",

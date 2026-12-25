@@ -38,6 +38,20 @@
         "searchPlaceholder": "Snippets durchsuchen…"
       }
     },
+    "loginScripts": {
+      "title": "Automatische Antworten",
+      "purpose": "Für Server, die nach dem Login etwas fragen, zum Beispiel mit einem Menü. Um nur einen Befehl auszuführen, verwenden Sie „Befehl beim Sitzungsstart“.",
+      "hint": "Voltius wartet auf den Text, tippt Ihre Antwort und drückt die Eingabetaste. Läuft nur in einer neuen Shell. „Warten auf“ ist ein regulärer Ausdruck mit Groß-/Kleinschreibung: Schreiben Sie `\\$` für `$`. Antworten werden als Klartext gespeichert und synchronisiert, tragen Sie also keine Passwörter ein.",
+      "expectPlaceholder": "Leer: sofort tippen",
+      "sendPlaceholder": "Befehl oder Antwort",
+      "expectLabel": "Warten auf",
+      "sendLabel": "Dann tippen",
+      "add": "Antwort hinzufügen",
+      "remove": "Antwort entfernen",
+      "invalidRegex": "Ungültiger regulärer Ausdruck",
+      "notifyTimeout": "Automatische Antworten für {{host}} gestoppt: Der erwartete Text ist nicht erschienen",
+      "notifyInvalid": "Automatische Antworten für {{host}} gestoppt: Ein Muster unter „Warten auf“ ist ungültig"
+    },
     "form": {
       "titleEdit": "Host bearbeiten",
       "titleNew": "Neuer Host",

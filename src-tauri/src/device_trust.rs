@@ -17,6 +17,7 @@ impl DeviceTrust {
         Self { path }
     }
 
+    #[cfg(test)]
     pub fn path(&self) -> &std::path::Path {
         &self.path
     }

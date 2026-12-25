@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { ToastEntry } from "@/stores/notificationStore";
 import { NotificationBadge, NotificationSourceLabel } from "./NotificationBadge";
-import { STRIP_SURFACE, StripDismissButton, StripTextButton, ToastStrip } from "./ToastStrip";
+import { STRIP_SURFACE, StripDismissButton, ToastStrip } from "./ToastStrip";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 
 interface Props {
   toast: ToastEntry;
@@ -31,9 +32,9 @@ export function ProgressToast({ toast, onDismiss, pluginUnloaded, leaving }: Pro
           <span className="text-xs tabular-nums shrink-0 text-(--t-text-muted)">{Math.round(toast.progress!)}%</span>
         )}
         {toast.cancellable && !isFinished && (
-          <StripTextButton label={t("common.action.cancel")} onClick={onDismiss} disabled={pluginUnloaded} tone="muted" />
+          <TextActionButton size="strip" label={t("common.action.cancel")} onClick={onDismiss} disabled={pluginUnloaded} tone="muted" />
         )}
-        {isFinished && toast.action && <StripTextButton label={toast.action.label} onClick={toast.action.onClick} />}
+        {isFinished && toast.action && <TextActionButton size="strip" label={toast.action.label} onClick={toast.action.onClick} />}
         {isFinished ? <StripDismissButton onClick={onDismiss} /> : !toast.cancellable && <span className="w-1 shrink-0" />}
       </div>
 

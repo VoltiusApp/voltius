@@ -25,6 +25,7 @@ import { useSettingState } from "@/components/settings/registry/useSettingState"
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
 import { LocalHostTrustGroup, ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
+import { bracketHost } from "@/utils/tunnelFormat";
 
 function SshLinkHandlerRow() {
   const { t } = useTranslation();
@@ -226,7 +227,7 @@ export default function HostsSection() {
               {detectedProxy
                 ? t("settings.hosts.proxy.detected", {
                   kind: t(`settings.hosts.proxy.modes.${detectedProxy.kind}`),
-                  host: detectedProxy.host,
+                  host: bracketHost(detectedProxy.host),
                   port: detectedProxy.port,
                 })
                 : t("settings.hosts.proxy.detectedNone")}

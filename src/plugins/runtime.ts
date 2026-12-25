@@ -168,6 +168,7 @@ import { base64ToByteArray } from "@/services/teamVaultSyncCore";
 import { closeSessionTabs } from "@/services/closeSession";
 import { addQuitHook } from "@/services/appQuit";
 import { primaryModifierLabel, primaryOnly } from "@/utils/primaryModifier";
+import { hostAndPort } from "@/utils/connectionType";
 
 function pluginSource(manifest: PluginManifest): NotificationSource {
   return { kind: "plugin", id: manifest.id, name: manifest.name.slice(0, 20), icon: catalogIcon(manifest.icon, "lucide:puzzle") };
@@ -1586,7 +1587,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           ? useTeamStore.getState().teams.find((t) => t.id === context.teamId)?.name?.trim()
           : undefined;
         const targetName = conn
-          ? conn.name?.trim() || `${conn.username}@${conn.host}:${conn.port}`
+          ? conn.name?.trim() || `${conn.username}@${hostAndPort(conn)}`
           : (teamName || connectionId || "local");
 
         reportPluginAuditEvent(context, action, {

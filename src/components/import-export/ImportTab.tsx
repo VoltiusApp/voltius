@@ -25,7 +25,7 @@ import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
 import { DESKTOP_ICON, PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
-import { isDesktopProtocol } from "@/utils/connectionType";
+import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
 
 type ItemMeta = { isDupe: boolean };
 type RefMeta = { icon: string; title: string; linkedTo?: string };
@@ -541,7 +541,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           const local = c.connection_type === "local";
           const address = serial ? c.serial_port ?? ""
             : local ? (c.local?.startup_command?.trim() || c.local?.shell?.trim() || t("connections.form.protocolLocal"))
-            : `${c.host}:${c.port}`;
+            : hostAndPort(c);
           const localDetails = local ? [
             c.local?.shell?.trim() && `${t("connections.form.localShell")}: ${c.local.shell.trim()}`,
             c.local?.cwd?.trim() && `${t("connections.form.localCwd")}: ${c.local.cwd.trim()}`,

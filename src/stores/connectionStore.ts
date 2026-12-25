@@ -45,9 +45,10 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     folder_id: c.folder_id, vault_id: c.vault_id, jump_hosts: c.jump_hosts, env_vars: c.env_vars,
     agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
     pre_snippet_id: c.pre_snippet_id, post_snippet_id: c.post_snippet_id, ask_vars_each_time: c.ask_vars_each_time,
+    login_scripts: c.login_scripts,
     terminal_encoding: c.terminal_encoding, distro: c.distro, icon: c.icon, pinned: c.pinned,
     ping_disabled: c.ping_disabled, share_connection: c.share_connection, shell_integration: c.shell_integration,
-    keepalive_preset: c.keepalive_preset, auth_timeout_secs: c.auth_timeout_secs, persist_session: c.persist_session, proxy: c.proxy,
+    keepalive_preset: c.keepalive_preset, auth_timeout_secs: c.auth_timeout_secs, detected_ports: c.detected_ports, forward_ports: c.forward_ports, persist_session: c.persist_session, proxy: c.proxy,
     connection_type: c.connection_type, serial_port: c.serial_port, serial_baud: c.serial_baud,
     serial_data_bits: c.serial_data_bits, serial_parity: c.serial_parity, serial_stop_bits: c.serial_stop_bits,
     serial_flow_control: c.serial_flow_control, serial_auto_reconnect: c.serial_auto_reconnect, telnet_local_echo: c.telnet_local_echo, ftp_secure: c.ftp_secure, web_secure: c.web_secure,
@@ -108,8 +109,10 @@ export function connectionFromForm(
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
-const saveMigratedNetbird = (c: Connection, netbird: NetbirdSettings) =>
-  useConnectionStore.getState().updateConnection(c.id, { ...connectionToFormData(c), netbird });
+export const patchConnection = (c: Connection, patch: Partial<ConnectionFormData>) =>
+  useConnectionStore.getState().updateConnection(c.id, { ...connectionToFormData(c), ...patch });
+
+const saveMigratedNetbird = (c: Connection, netbird: NetbirdSettings) => patchConnection(c, { netbird });
 
 interface ConnectionStore {
   connections: Connection[];

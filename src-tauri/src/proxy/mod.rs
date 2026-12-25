@@ -8,6 +8,7 @@ mod tests;
 
 use http::PrefixedStream;
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::fmt;
 use std::io;
 use std::pin::Pin;
@@ -240,12 +241,17 @@ impl fmt::Debug for ProxyEndpoint {
     }
 }
 
-pub(crate) fn authority(host: &str, port: u16) -> String {
+/// The host as it goes in front of `:port`: an IPv6 literal gets brackets.
+pub(crate) fn bracketed(host: &str) -> Cow<'_, str> {
     if host.contains(':') && !host.starts_with('[') {
-        format!("[{host}]:{port}")
+        Cow::Owned(format!("[{host}]"))
     } else {
-        format!("{host}:{port}")
+        Cow::Borrowed(host)
     }
+}
+
+pub(crate) fn authority(host: &str, port: u16) -> String {
+    format!("{}:{port}", bracketed(host))
 }
 
 #[derive(Debug)]

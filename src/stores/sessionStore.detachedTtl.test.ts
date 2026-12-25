@@ -45,6 +45,7 @@ vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.f
 
 import { useSessionStore } from "./sessionStore";
 import { useToggleSettingsStore } from "./toggleSettingsStore";
+import { useConnectivitySettingsStore } from "./connectivitySettingsStore";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -70,4 +71,14 @@ describe("detached-session TTL on connect", () => {
 
     expect(sshConnect.mock.calls[0][0].detachedTtlSecs).toBeNull();
   });
+});
+
+test("the detected ports mode and list in use are sent on connect", async () => {
+  useConnectivitySettingsStore.setState({ detectedPorts: "off", forwardPorts: "" });
+  await useSessionStore.getState().connect("c1");
+  expect(sshConnect.mock.calls[0][0]).toMatchObject({ detectedPorts: "off", forwardPorts: [] });
+
+  useConnectivitySettingsStore.setState({ detectedPorts: "selected", forwardPorts: "3000, 8000-8999" });
+  await useSessionStore.getState().connect("c1");
+  expect(sshConnect.mock.calls[1][0]).toMatchObject({ detectedPorts: "selected", forwardPorts: [[3000, 3000], [8000, 8999]] });
 });

@@ -1,4 +1,5 @@
 use crate::host_authorities::{self, HostAuthority};
+use crate::proxy::authority;
 use crate::recent_ids::RecentIds;
 use crate::storage::config::{
     config_dir, load_host_authorities, load_known_hosts, save_host_authorities, save_known_hosts,
@@ -126,11 +127,12 @@ impl ConflictPrompt {
 fn changed_warning(host: &str, port: u16, stored: &[KnownHost], received: &str) -> String {
     let stored_fps: Vec<&str> = stored.iter().map(|e| e.fingerprint.as_str()).collect();
     format!(
-        "WARNING: Host key changed for {host}:{port}!\n\
+        "WARNING: Host key changed for {}!\n\
          Stored   : {}\n\
          Received : {received}\n\n\
          This may indicate a MITM attack. \
          Remove the host from Known Hosts to reconnect.",
+        authority(host, port),
         stored_fps.join(", "),
     )
 }
@@ -359,13 +361,15 @@ impl KnownHostsStore {
         let Some(prompt) = prompt else {
             if stored.is_empty() && first_sight == FirstSight::Ask {
                 return Err(format!(
-                    "{host}:{port} presented a certificate this device does not trust yet."
+                    "{} presented a certificate this device does not trust yet.",
+                    authority(host, port)
                 ));
             }
             if stored.is_empty() {
                 return Err(format!(
-                    "{host}:{port} is covered by a certificate authority but presented no valid \
-                     certificate from it."
+                    "{} is covered by a certificate authority but presented no valid \
+                     certificate from it.",
+                    authority(host, port)
                 ));
             }
             return Err(changed_warning(host, port, &stored, &fingerprint));
@@ -570,8 +574,8 @@ impl KnownHostsStore {
                 .collect::<Vec<_>>()
                 .join(", ");
             return Err(format!(
-                "{}:{} already trusts {}. Superseding a stored key requires replace: true.",
-                host, port, stored
+                "{} already trusts {stored}. Superseding a stored key requires replace: true.",
+                authority(host, port)
             ));
         }
         Ok((

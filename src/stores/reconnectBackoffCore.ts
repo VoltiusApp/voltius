@@ -161,9 +161,6 @@ export interface BackoffStore {
   online(sessionId: string): boolean;
   /** Silent connect attempt: mutates no visible status, returns the outcome. */
   attempt(sessionId: string): Promise<ReconnectAttemptResult>;
-  /** The multiplexer session is gone on the host (attach-only probe failed):
-   * tear the session down — retrying can never succeed. */
-  sessionEnded(sessionId: string): void;
 }
 
 /** Per-session generation counter: a newer loop supersedes any older one. */
@@ -224,11 +221,6 @@ export async function runBackoff(
     if (ok) {
       store.markConnected(sessionId);
       return true;
-    }
-    // The session no longer exists on the host: terminal, tear down.
-    if (isSessionEnded(errorMessage)) {
-      store.sessionEnded(sessionId);
-      return false;
     }
     // Nothing a retry can fix. The code must travel with the message, or the overlay
     // falls back to the generic panel.

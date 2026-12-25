@@ -4,7 +4,7 @@ import {
   startWorkspaceSnapshotSync,
 } from "./workspaceSnapshotStore";
 import { getToggle } from "./toggleSettingsStore";
-import { resolveRemoteSessions } from "./liveSessionManifestCore";
+import { resolveRemoteSessions, tombstoneReason } from "./liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
 import { useSessionStore, settleLocalSpawn, spawnLocalConnection, spawnLocalSession } from "./sessionStore";
 import { findAnyConnection } from "./connectionStore";
@@ -126,14 +126,19 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
   // was killed — drop it instead of restoring a dead tab. (Attach-only
   // reconnects also catch this server-side; the tombstone just saves a probe.)
   const cds = useCrossDeviceSessionsStore.getState();
+  const manifests = Object.values(cds.manifests);
+  const myDeviceId = localStorage.getItem("voltius.device_id") ?? "";
   const { closedIds } = resolveRemoteSessions({
-    manifests: Object.values(cds.manifests),
-    myDeviceId: localStorage.getItem("voltius.device_id") ?? "",
+    manifests,
+    myDeviceId,
     myTombstones: cds.tombstones,
     myOpenSessionIds: snapshot.sessions.map((s) => s.id),
   });
-  const closed = new Set(closedIds);
-  for (const id of closedIds) useSessionStore.getState().removeSession(id);
+  // A "gone" tombstone still lets restore recreate the shell under a fresh id.
+  const closed = new Set(
+    closedIds.filter((id) => tombstoneReason(id, cds.tombstones, manifests, myDeviceId) === "closed"),
+  );
+  for (const id of closed) useSessionStore.getState().removeSession(id);
 
   await Promise.allSettled(
     snapshot.sessions.map(async (s) => {
@@ -142,9 +147,12 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
       if (s.type === "desktop" || s.type === "telnet") {
         await inBackground(s.id, () => reconnect(s.id));
       } else if (s.type === "ssh" || s.type === "serial") {
-        await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));
+        const cwd = s.cwd ? { initialCwd: s.cwd } : {};
+        await inBackground(s.id, () =>
+          reconnect(s.id, { restore: s.persist, joinShared: true, createIfGone: true, ...cwd }),
+        );
         // Launched offline, the `online` event may never come: the loop must own the retry.
-        resumeIfStranded(s.id, { restore: s.persist });
+        resumeIfStranded(s.id, { restore: s.persist, ...cwd });
       } else {
         const connection = s.connectionId && s.connectionId !== "local" ? findAnyConnection(s.connectionId) : undefined;
         await settleLocalSpawn(

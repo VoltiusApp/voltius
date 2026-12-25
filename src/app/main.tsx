@@ -7,19 +7,25 @@ import { i18nReady } from "@/i18n";
 import { preloadIcons } from "@/utils/icons";
 import { installGlobalErrorLogging } from "@/lib/logger";
 import { registerMcpConsumer } from "@/mcp/register";
+import { answerCloseAfterReload } from "@/services/appQuit";
 import { installGreyedTapReasons } from "@/services/greyedReason";
 import { inEveryWindow } from "@/stores/workspaceWindowScope";
+import { migrateAutoForwardToggle } from "@/stores/autoForwardMigration";
 
 // Chromium/WebView2 on Windows can't render country flag emoji natively
 // (regional indicator pairs show as letter codes, e.g. "DE"); this loads a
 // self-hosted font subset only when the OS lacks native flag support.
 polyfillCountryFlagEmojis(undefined, "/fonts/TwemojiCountryFlags.woff2");
 
+migrateAutoForwardToggle();
+
 preloadIcons();
 
 installGlobalErrorLogging();
 
 registerMcpConsumer();
+
+answerCloseAfterReload();
 
 inEveryWindow(installGreyedTapReasons);
 
