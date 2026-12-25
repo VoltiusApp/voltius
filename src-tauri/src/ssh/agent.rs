@@ -210,10 +210,21 @@ fn rejected(tried: usize, untried: usize) -> AppError {
     .with_param("count", tried)
 }
 
+/// The server knew a declined key, so that says more than the keys it refused.
+fn unaccepted(declined: &[String], tried: usize, untried: usize) -> AppError {
+    if declined.is_empty() {
+        rejected(tried, untried)
+    } else {
+        refused()
+    }
+}
+
 enum SignFailure {
     /// The connection to the server is gone, or the user cancelled.
     Stop(AppError),
-    /// The agent gave no signature; a password may still sign in.
+    /// The agent won't use this key, for example because it isn't plugged in.
+    Declined,
+    /// The agent gave no answer; a password may still sign in.
     Unsigned(AppError),
 }
 
@@ -242,9 +253,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> russh::Signer for Signer<'_, S> {
         match patiently(self.ask, signing).await {
             Err(cancelled) => Err(SignFailure::Stop(cancelled)),
             Ok(Some(Ok(signature))) => Ok(signature),
-            Ok(None | Some(Err(russh::keys::Error::AgentFailure))) => {
-                Err(SignFailure::Unsigned(refused()))
-            }
+            Ok(Some(Err(russh::keys::Error::AgentFailure))) => Err(SignFailure::Declined),
+            Ok(None) => Err(SignFailure::Unsigned(refused())),
             Ok(Some(Err(e))) => Err(SignFailure::Unsigned(unavailable(e))),
         }
     }
@@ -317,7 +327,13 @@ async fn authenticate_with<H: client::Handler, S: AsyncRead + AsyncWrite + Unpin
     let mut result = None;
     // An RSA key can take two tries, and each one counts for the server.
     let mut offers = 0;
+    let mut declined: Vec<String> = Vec::new();
     for (tried, identity) in identities.iter().enumerate() {
+        let id = openssh(&public_key(identity));
+        // A key and its certificate need the same signature.
+        if declined.contains(&id) {
+            continue;
+        }
         let algorithm = match identity {
             AgentIdentity::PublicKey { key, .. } => key.algorithm(),
             AgentIdentity::Certificate { certificate, .. } => certificate.algorithm(),
@@ -327,7 +343,7 @@ async fn authenticate_with<H: client::Handler, S: AsyncRead + AsyncWrite + Unpin
             if offers == MAX_KEYS {
                 return Ok(Outcome {
                     result,
-                    failure: rejected(tried, count - tried),
+                    failure: unaccepted(&declined, tried, count - tried),
                 });
             }
             offers += 1;
@@ -351,6 +367,10 @@ async fn authenticate_with<H: client::Handler, S: AsyncRead + AsyncWrite + Unpin
             let answer = match signed {
                 Ok(answer) => answer,
                 Err(SignFailure::Stop(e)) => return Err(e),
+                Err(SignFailure::Declined) => {
+                    declined.push(id);
+                    break;
+                }
                 // The server knows this key, so the agent is what went wrong.
                 Err(SignFailure::Unsigned(failure)) => return Ok(Outcome { result, failure }),
             };
@@ -366,14 +386,14 @@ async fn authenticate_with<H: client::Handler, S: AsyncRead + AsyncWrite + Unpin
             if last {
                 return Ok(Outcome {
                     result,
-                    failure: rejected(tried + 1, count - tried - 1),
+                    failure: unaccepted(&declined, tried + 1, count - tried - 1),
                 });
             }
         }
     }
     Ok(Outcome {
         result,
-        failure: rejected(count, 0),
+        failure: unaccepted(&declined, count, 0),
     })
 }
 
@@ -464,12 +484,14 @@ mod tests {
         Declines,
         Dawdles,
         NeverAnswers,
+        /// Has only the key with this seed plugged in.
+        Holds(u8),
     }
 
     impl server::Agent for User {
         fn confirm(
             self,
-            _: Arc<PrivateKey>,
+            asked: Arc<PrivateKey>,
         ) -> Box<dyn std::future::Future<Output = (Self, bool)> + Unpin + Send> {
             Box::new(Box::pin(async move {
                 match self {
@@ -479,6 +501,12 @@ mod tests {
                         (self, true)
                     }
                     User::NeverAnswers => std::future::pending().await,
+                    User::Holds(seed) => {
+                        let plugged_in = key(seed);
+                        let held =
+                            asked.public_key().key_data() == plugged_in.public_key().key_data();
+                        (self, held)
+                    }
                 }
             }))
         }
@@ -503,9 +531,9 @@ mod tests {
 
     type Offered = Arc<Mutex<Vec<PublicKey>>>;
 
-    /// Takes one key and records every key it is offered.
+    /// Takes some keys and records every key it is offered.
     struct Server {
-        takes: PublicKey,
+        takes: Vec<PublicKey>,
         /// Predates RFC 8332: no `server-sig-algs`, and no RSA signature but ssh-rsa.
         old: bool,
         offered: Offered,
@@ -525,13 +553,13 @@ mod tests {
                     offer.algorithm,
                     russh::keys::Algorithm::Rsa { hash: Some(_) }
                 );
-            Ok(
-                if offer.public_key.key_data() == self.takes.key_data() && !too_new {
-                    Auth::Accept
-                } else {
-                    Auth::reject()
-                },
-            )
+            let offered = offer.public_key.key_data();
+            let known = self.takes.iter().any(|key| key.key_data() == offered);
+            Ok(if known && !too_new {
+                Auth::Accept
+            } else {
+                Auth::reject()
+            })
         }
 
         async fn auth_publickey(
@@ -549,11 +577,12 @@ mod tests {
         material: &str,
         ask: Option<&AuthAsk>,
     ) -> (Result<Outcome, AppError>, usize) {
+        let takes = std::slice::from_ref(takes);
         sign_in_to(takes, false, 100, agent, material, ask).await
     }
 
     async fn sign_in_to(
-        takes: &PrivateKey,
+        takes: &[PrivateKey],
         old: bool,
         max_auth_attempts: usize,
         mut agent: AgentClient<DuplexStream>,
@@ -562,7 +591,7 @@ mod tests {
     ) -> (Result<Outcome, AppError>, usize) {
         let offered = Offered::default();
         let server = Server {
-            takes: takes.public_key().clone(),
+            takes: takes.iter().map(|key| key.public_key().clone()).collect(),
             old,
             offered: Arc::clone(&offered),
         };
@@ -630,7 +659,7 @@ mod tests {
     async fn a_server_that_hangs_up_early_still_asks_for_the_right_key() {
         let keys: Vec<_> = (1..=4).map(key).collect();
         let agent = agent(&keys, None).await;
-        let (outcome, offered) = sign_in_to(&key(99), false, 2, agent, MATERIAL, None).await;
+        let (outcome, offered) = sign_in_to(&[key(99)], false, 2, agent, MATERIAL, None).await;
         let failure = outcome.unwrap().failure;
         assert_eq!(failure.code(), Some(ErrorCode::SshAgentTooManyKeys));
         // It hangs up on the third key instead of looking at it.
@@ -642,9 +671,9 @@ mod tests {
     async fn an_rsa_key_signs_in_to_a_server_older_than_rsa_sha2() {
         let mut rng = russh::keys::key::safe_rng();
         let rsa = PrivateKey::random(&mut rng, russh::keys::Algorithm::Rsa { hash: None }).unwrap();
-        let keys = [rsa.clone()];
+        let keys = [rsa];
         let (outcome, offered) =
-            sign_in_to(&rsa, true, 100, agent(&keys, None).await, MATERIAL, None).await;
+            sign_in_to(&keys, true, 100, agent(&keys, None).await, MATERIAL, None).await;
         assert!(signed_in(&outcome.unwrap()));
         assert_eq!(offered, 2);
     }
@@ -690,6 +719,25 @@ mod tests {
         let outcome = outcome.unwrap();
         assert!(!signed_in(&outcome));
         assert_eq!(outcome.failure.code(), Some(ErrorCode::SshAgentRefused));
+    }
+
+    #[tokio::test]
+    async fn a_key_that_is_not_plugged_in_leaves_the_next_one_to_sign() {
+        let keys = [key(1), key(2)];
+        let agent = agent(&keys, Some(User::Holds(2))).await;
+        let (outcome, offered) = sign_in_to(&keys, false, 100, agent, MATERIAL, None).await;
+        assert!(signed_in(&outcome.unwrap()));
+        assert_eq!(offered, 2);
+    }
+
+    #[tokio::test]
+    async fn a_declined_key_is_named_even_if_the_server_refuses_the_rest() {
+        let keys = [key(1), key(2)];
+        let agent = agent(&keys, Some(User::Declines)).await;
+        let (outcome, offered) = sign_in(&keys[0], agent, MATERIAL, None).await;
+        let failure = outcome.unwrap().failure;
+        assert_eq!(failure.code(), Some(ErrorCode::SshAgentRefused));
+        assert_eq!(offered, 2);
     }
 
     fn waits(seen: &Mutex<Vec<AuthPromptEvent>>) -> Vec<Option<AgentWait>> {
