@@ -1,10 +1,12 @@
 import { readClipboard } from "../../utils/clipboard";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { useFileDropZone } from "@/hooks/useFileDropZone";
+import { formatFileDropError, useFileDropZone } from "@/hooks/useFileDropZone";
 import { appToast } from "@/services/appToast";
 import { decodeLegacyText } from "@/utils/decodeLegacyText";
 import { ActionBtn } from "./shared";
+
+export const IMPORT_FILE_MAX_BYTES = 100 * 1024 * 1024;
 
 interface FileInputAreaProps {
   text: string;
@@ -24,8 +26,9 @@ export function FileInputArea({
   const { t } = useTranslation();
   const resolvedOpenLabel = openLabel ?? t("importExport.fileInput.openFileDefault");
   const { ref, dragging, dropProps, loadWebFiles } = useFileDropZone({
+    maxBytes: IMPORT_FILE_MAX_BYTES,
     onFiles: ([file]) => onChange(decodeLegacyText(file.bytes), file.name),
-    onError: () => appToast("error", t("keychain.dropZone.error")),
+    onError: (err) => appToast("error", formatFileDropError(err, t)),
   });
 
   const handleFileOpen = () => {

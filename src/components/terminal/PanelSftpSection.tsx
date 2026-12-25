@@ -10,6 +10,7 @@ import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
 import { openInEditorPane, usePanelSessionId } from "@/services/editorPane";
 import { isMobileShell } from "@/utils/platform";
+import { tauriDropPoint } from "@/utils/tauriDropPoint";
 import { useUIStore } from "@/stores/uiStore";
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import {
@@ -116,17 +117,18 @@ export default function PanelSftpSection() {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
+      const hitAt = (pos: { x: number; y: number }) => {
+        const { x, y } = tauriDropPoint(pos);
+        return hitTestDropTarget(x, y, null);
+      };
       const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
         const p = event.payload;
-        const dpr = window.devicePixelRatio || 1;
         if (p.type === "enter" || p.type === "over") {
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if (hit.side === "panel") setExternalDragHover("panel", hit.folder);
         } else if (p.type === "drop") {
           clearExternalDragHover();
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if (hit.side === "panel" && p.paths.length > 0 && panelState.tag === "connected") {
             void triggerOsDrop(p.paths, {
               isLocal: panelState.isLocal,

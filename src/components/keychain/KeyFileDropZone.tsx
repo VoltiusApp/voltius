@@ -2,33 +2,37 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useFieldsReadOnly } from "@/components/shared/editAccess";
-import { useFileDropZone, type DroppedFileBytes } from "@/hooks/useFileDropZone";
+import { formatFileDropError, useFileDropZone, type DroppedFileBytes } from "@/hooks/useFileDropZone";
+import { isCertificateText } from "@/services/credentialLogic";
 import { pickWithFileInput } from "@/services/systemDialog";
+import { decodeLegacyText } from "@/utils/decodeLegacyText";
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
+type FlashState = { kind: "idle" } | { kind: "ok" } | { kind: "err"; message: string };
 
 function decodeKeyText(bytes: Uint8Array): string {
   if (bytes.includes(0)) throw new Error("binary");
-  return utf8.decode(bytes);
+  return decodeLegacyText(bytes);
 }
 
 export function KeyFileDropZone({
   onPrivateKey,
   onPublicKey,
+  onCertificate,
 }: {
   onPrivateKey: (v: string) => void;
   onPublicKey: (v: string) => void;
+  onCertificate?: (v: string) => void;
 }) {
   const { t } = useTranslation();
   const readOnly = useFieldsReadOnly();
-  const [status, setStatus] = useState<"idle" | "ok" | "err">("idle");
+  const [flashState, setFlashState] = useState<FlashState>({ kind: "idle" });
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const flash = (next: "ok" | "err") => {
+  const flash = (next: Exclude<FlashState, { kind: "idle" }>) => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    setStatus(next);
-    timerRef.current = setTimeout(() => setStatus("idle"), 2000);
+    setFlashState(next);
+    timerRef.current = setTimeout(() => setFlashState({ kind: "idle" }), 2000);
   };
 
   useEffect(() => () => {
@@ -36,31 +40,49 @@ export function KeyFileDropZone({
   }, []);
 
   const handleFiles = (files: DroppedFileBytes[]) => {
-    try {
-      const parsed = files.map(({ name, bytes }) => ({ name, text: decodeKeyText(bytes) }));
-      for (const { name, text } of parsed) {
-        const isPublic = name.endsWith(".pub") || /^(ssh-|ecdsa-|sk-)/.test(text.trimStart());
-        if (isPublic) onPublicKey(text.trim());
-        else onPrivateKey(text.trim());
+    if (!files.length) return;
+    const slots: { private?: string; public?: string; certificate?: string } = {};
+    for (const { name, bytes } of files) {
+      let text: string;
+      try {
+        text = decodeKeyText(bytes).trim();
+      } catch {
+        flash({ kind: "err", message: t("keychain.dropZone.errorNamed", { name }) });
+        return;
       }
-      flash("ok");
-    } catch {
-      flash("err");
+      const slot = isCertificateText(text) || /-cert\.pub$/i.test(name)
+        ? "certificate"
+        : name.endsWith(".pub") || /^(ssh-|ecdsa-|sk-)/.test(text)
+        ? "public"
+        : "private";
+      if (slots[slot] !== undefined) {
+        flash({ kind: "err", message: t("keychain.dropZone.multiplePerField") });
+        return;
+      }
+      slots[slot] = text;
     }
+    if (slots.certificate !== undefined && !onCertificate && slots.private === undefined && slots.public === undefined) {
+      flash({ kind: "err", message: t("keychain.dropZone.errorNamed", { name: files[0].name }) });
+      return;
+    }
+    if (slots.private !== undefined) onPrivateKey(slots.private);
+    if (slots.public !== undefined) onPublicKey(slots.public);
+    if (slots.certificate !== undefined) onCertificate?.(slots.certificate);
+    flash({ kind: "ok" });
   };
 
   const { ref, dragging, dropProps, loadWebFiles } = useFileDropZone({
     disabled: readOnly,
     multiple: true,
     onFiles: handleFiles,
-    onError: () => flash("err"),
+    onError: (err) => flash({ kind: "err", message: formatFileDropError(err, t) }),
   });
 
   const toneColor = dragging
     ? "var(--t-accent)"
-    : status === "ok"
+    : flashState.kind === "ok"
     ? "var(--t-status-connected)"
-    : status === "err"
+    : flashState.kind === "err"
     ? "var(--t-status-error)"
     : null;
   const borderColor = toneColor ?? "var(--t-border)";
@@ -91,9 +113,9 @@ export function KeyFileDropZone({
       />
       <Icon
         icon={
-          status === "ok"
+          flashState.kind === "ok"
             ? "lucide:circle-check-big"
-            : status === "err"
+            : flashState.kind === "err"
             ? "lucide:circle-x"
             : dragging
             ? "lucide:file-down"
@@ -103,15 +125,15 @@ export function KeyFileDropZone({
         style={{ color: iconColor, transition: "color 0.15s" }}
       />
       <p className="text-xs text-center" style={{ color: iconColor, transition: "color 0.15s" }}>
-        {status === "ok"
+        {flashState.kind === "ok"
           ? t("keychain.dropZone.loaded")
-          : status === "err"
-          ? t("keychain.dropZone.error")
+          : flashState.kind === "err"
+          ? flashState.message
           : dragging
           ? t("keychain.dropZone.dropToLoad")
           : t("keychain.dropZone.dropHere")}
       </p>
-      {status === "idle" && (
+      {flashState.kind === "idle" && (
         <p className="text-xs text-(--t-text-muted)">
           {t("keychain.dropZone.hint")}
         </p>

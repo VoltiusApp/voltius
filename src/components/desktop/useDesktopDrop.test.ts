@@ -45,7 +45,12 @@ function setup(source: DesktopDropSource | null = "tauri", reason?: string, area
   canvas.height = 100;
   canvas.getBoundingClientRect = () => box;
   const area = document.createElement("div");
+  area.appendChild(canvas);
   area.getBoundingClientRect = () => ({ ...box, left: 0, top: 0, x: 0, y: 0, ...areaBox });
+  document.elementFromPoint = vi.fn((x: number, y: number) => {
+    const r = area.getBoundingClientRect();
+    return x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height ? canvas : document.body;
+  });
   const desk = { offerFiles: vi.fn(async () => {}), sendContent: vi.fn(async () => {}) };
   const canvasRef = { current: canvas };
   const areaRef = { current: area };
@@ -77,12 +82,35 @@ describe("useDesktopDrop", () => {
     expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
   });
 
-  it("converts physical pixels with the device pixel ratio", async () => {
+  it("converts physical pixels with the device pixel ratio on Windows", async () => {
+    h.platform = "windows";
     Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
     const { desk } = setup();
     await waitFor(() => expect(h.handler).not.toBeNull());
     await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 420, y: 340 } });
     expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
+  });
+
+  it("keeps logical drop coordinates unscaled on Linux and macOS HiDPI", async () => {
+    h.platform = "linux";
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    const { desk } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    await emit({ type: "drop", paths: ["/a/x.txt"], position: { x: 210, y: 170 } });
+    expect(desk.offerFiles).toHaveBeenCalledWith(["/a/x.txt"], { x: 100, y: 50 });
+  });
+
+  it("ignores hover and drop when a dialog covers the desktop area", async () => {
+    const { desk, view } = setup();
+    await waitFor(() => expect(h.handler).not.toBeNull());
+    const dialog = document.createElement("div");
+    document.body.appendChild(dialog);
+    document.elementFromPoint = vi.fn(() => dialog);
+    await emit({ type: "enter", paths: ["/a/export.json"], position: { x: 210, y: 170 } });
+    expect(view.result.current).toBeNull();
+    await emit({ type: "drop", paths: ["/a/export.json"], position: { x: 210, y: 170 } });
+    expect(desk.offerFiles).not.toHaveBeenCalled();
+    dialog.remove();
   });
 
   it("ignores a drop outside the remote image", async () => {
@@ -141,7 +169,8 @@ describe("useDesktopDrop", () => {
     expect(view.result.current).toEqual({ count: null, marker: { left: 210, top: 170 } });
   });
 
-  it("reads the device pixel ratio for each event", async () => {
+  it("reads the device pixel ratio for each event on Windows", async () => {
+    h.platform = "windows";
     const { desk } = setup();
     await waitFor(() => expect(h.handler).not.toBeNull());
     Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });

@@ -157,6 +157,9 @@
     "dropZone": {
       "loaded": "密钥文件已加载",
       "error": "无法读取文件",
+      "errorNamed": "无法读取 {{name}}",
+      "tooLarge": "{{name}} 过大（上限 {{limit}}）",
+      "multiplePerField": "每次最多拖入一个私钥、公钥和证书",
       "dropToLoad": "拖放以加载密钥文件",
       "dropHere": "将密钥文件拖放到此处",
       "hint": ".pem、.key、.pub 或任何 SSH 密钥文件"

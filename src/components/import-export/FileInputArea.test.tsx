@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 
 type DragPayload =
   | { type: "over"; position: { x: number; y: number } }
@@ -12,7 +12,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) =>
+      opts ? `${key}:${Object.entries(opts).map(([k, v]) => `${k}=${v}`).join(",")}` : key,
+  }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
@@ -39,7 +42,7 @@ vi.mock("@/utils/platform", async (orig) => ({
   getPlatformSync: () => "linux",
 }));
 
-import { FileInputArea } from "./FileInputArea";
+import { FileInputArea, IMPORT_FILE_MAX_BYTES } from "./FileInputArea";
 
 let hitTarget: Element | null = null;
 
@@ -68,7 +71,7 @@ afterEach(() => {
 });
 
 describe("FileInputArea", () => {
-  it("decodes UTF-16LE files dropped via Tauri onDragDropEvent and reads only the first dropped path", async () => {
+  it("decodes UTF-16LE files dropped via Tauri onDragDropEvent with the raised import cap", async () => {
     const regText = "Windows Registry Editor Version 5.00\r\n";
     h.fsReadBytes.mockResolvedValue(utf16le(regText));
     const onChange = vi.fn();
@@ -90,15 +93,21 @@ describe("FileInputArea", () => {
     });
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(regText, "putty.reg"));
-    expect(h.fsReadBytes).toHaveBeenCalledTimes(1);
+    expect(h.fsReadBytes).toHaveBeenCalledExactlyOnceWith("C:\\Exports\\putty.reg", IMPORT_FILE_MAX_BYTES);
   });
 
-  it("ignores drops occluded by an overlay and shows an error toast when reading fails", async () => {
+  it("loads 6 MB exports via web drop and reports oversized or unreadable files by name", async () => {
     const onChange = vi.fn();
     const { container } = render(
       <FileInputArea text="" onChange={onChange} placeholder="paste" fileAccept=".json" />,
     );
+    const zone = container.querySelector("textarea")!.parentElement!;
     await waitFor(() => expect(h.handler).not.toBeNull());
+
+    const sixMb = new File(['{"version":1}'], "export-6mb.json", { type: "application/json" });
+    Object.defineProperty(sixMb, "size", { value: 6 * 1024 * 1024 });
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], files: [sixMb] } });
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('{"version":1}', "export-6mb.json"));
 
     const overlay = document.createElement("div");
     document.body.appendChild(overlay);
@@ -109,13 +118,21 @@ describe("FileInputArea", () => {
     expect(h.fsReadBytes).not.toHaveBeenCalled();
     overlay.remove();
 
-    h.fsReadBytes.mockRejectedValueOnce({ kind: "too_large", size: 6 * 1024 * 1024, limit: 5 * 1024 * 1024 });
+    h.fsReadBytes.mockRejectedValueOnce({ kind: "too_large", size: 120 * 1024 * 1024, limit: IMPORT_FILE_MAX_BYTES });
     hitTarget = container.querySelector("textarea");
     act(() => {
       h.handler?.({ payload: { type: "drop", paths: ["/tmp/huge.json"], position: { x: 20, y: 20 } } });
     });
+    await waitFor(() =>
+      expect(h.appToast).toHaveBeenCalledWith("error", "keychain.dropZone.tooLarge:name=huge.json,limit=100.0 MB"),
+    );
 
-    await waitFor(() => expect(h.appToast).toHaveBeenCalledWith("error", "keychain.dropZone.error"));
-    expect(onChange).not.toHaveBeenCalled();
+    h.fsReadBytes.mockRejectedValueOnce(new Error("EACCES"));
+    act(() => {
+      h.handler?.({ payload: { type: "drop", paths: ["/tmp/broken.json"], position: { x: 20, y: 20 } } });
+    });
+    await waitFor(() =>
+      expect(h.appToast).toHaveBeenCalledWith("error", "keychain.dropZone.errorNamed:name=broken.json"),
+    );
   });
 });

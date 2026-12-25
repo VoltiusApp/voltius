@@ -157,6 +157,9 @@
     "dropZone": {
       "loaded": "Key file loaded",
       "error": "Could not read file",
+      "errorNamed": "Could not read {{name}}",
+      "tooLarge": "{{name}} is too large (max {{limit}})",
+      "multiplePerField": "Drop at most one private key, public key and certificate",
       "dropToLoad": "Drop to load key file",
       "dropHere": "Drop a key file here",
       "hint": ".pem, .key, .pub or any SSH key file"

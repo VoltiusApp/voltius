@@ -24,7 +24,11 @@ const h = vi.hoisted(() => ({
   identities: [] as unknown[],
   teamIdentities: {} as Record<string, unknown[]>,
   setKeychainPendingAction: vi.fn(),
-  dropZone: null as null | { onPrivateKey: (v: string) => void; onPublicKey: (v: string) => void },
+  dropZone: null as null | {
+    onPrivateKey: (v: string) => void;
+    onPublicKey: (v: string) => void;
+    onCertificate?: (v: string) => void;
+  },
 }));
 
 vi.mock("react-i18next", () => ({
@@ -142,7 +146,11 @@ vi.mock("@/components/shared/PanelActionsMenu", () => ({
 }));
 vi.mock("./KeyGenFields", () => ({ KeyGenFields: () => <div data-keygen /> }));
 vi.mock("./KeyFileDropZone", () => ({
-  KeyFileDropZone: (props: { onPrivateKey: (v: string) => void; onPublicKey: (v: string) => void }) => {
+  KeyFileDropZone: (props: {
+    onPrivateKey: (v: string) => void;
+    onPublicKey: (v: string) => void;
+    onCertificate?: (v: string) => void;
+  }) => {
     h.dropZone = props;
     return <div data-dropzone />;
   },
@@ -570,7 +578,7 @@ test("the key form routes dropped private, public and certificate files to their
   await act(async () => {
     h.dropZone!.onPrivateKey(COMPLETE_PRIV);
     h.dropZone!.onPublicKey(VALID_PUB);
-    h.dropZone!.onPublicKey(cert);
+    h.dropZone!.onCertificate!(cert);
   });
   await act(async () => {
     flushRef.current!();

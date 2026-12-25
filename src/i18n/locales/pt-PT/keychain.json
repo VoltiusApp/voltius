@@ -165,6 +165,9 @@
     "dropZone": {
       "loaded": "Ficheiro de chave carregado",
       "error": "Não foi possível ler o ficheiro",
+      "errorNamed": "Não foi possível ler {{name}}",
+      "tooLarge": "{{name}} é demasiado grande (máx. {{limit}})",
+      "multiplePerField": "Solte no máximo uma chave privada, uma chave pública e um certificado",
       "dropToLoad": "Solte o ficheiro de chave para carregar",
       "dropHere": "Solte um ficheiro de chave aqui",
       "hint": ".pem, .key, .pub ou qualquer ficheiro de chave SSH"

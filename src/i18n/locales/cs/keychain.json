@@ -173,6 +173,9 @@
     "dropZone": {
       "loaded": "Soubor klíče načten",
       "error": "Soubor nelze přečíst",
+      "errorNamed": "Nelze přečíst {{name}}",
+      "tooLarge": "Soubor {{name}} je příliš velký (max. {{limit}})",
+      "multiplePerField": "Přetáhněte nejvýše jeden soukromý klíč, veřejný klíč a certifikát",
       "dropToLoad": "Puštěním načtete soubor klíče",
       "dropHere": "Přetáhněte sem soubor klíče",
       "hint": ".pem, .key, .pub nebo jakýkoli soubor SSH klíče"
