@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@/test/macUserAgent";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { getShortcutHint, parseShortcutAlias, useShortcutStore } from "@/stores/shortcutStore";
 import { shortcutsHandler } from "./shortcuts";

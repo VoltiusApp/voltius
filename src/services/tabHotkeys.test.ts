@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@/test/macUserAgent";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const platform = vi.hoisted(() => ({ os: null as string | null }));

@@ -2,11 +2,12 @@ import { EditorSelection, type EditorState, type StateCommand, type Transaction 
 import type { KeyBinding } from "@codemirror/view";
 import { indentLess, indentMore } from "@codemirror/commands";
 import { pickedCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSource } from "@codemirror/autocomplete";
+import { MAC_WEBVIEW } from "@/utils/macWebview";
 import { toggleTaskAtLine } from "./notesText";
 
 export type LineKind = "h1" | "h2" | "h3" | "bullet" | "ordered" | "task";
 
-export const MOD_LABEL = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+export const MOD_LABEL = MAC_WEBVIEW ? "⌘" : "Ctrl";
 
 const LINE_PREFIX_RE = /^(\s*)(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)?/;
 

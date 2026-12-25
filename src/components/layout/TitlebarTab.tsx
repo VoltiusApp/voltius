@@ -13,7 +13,6 @@ import { sessionLabel } from "@/utils/sessionLabel";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 import { DESKTOP_ICON, EDITOR_ICON } from "@/lib/conceptIcons";
 import type { TabStripOrientation } from "@/hooks/useTabStripScroll";
-import { TAB_SHORTCUT_COUNT } from "@/stores/shortcutStore";
 
 export function sessionTabIcon(
   session: TerminalSession,
@@ -100,7 +99,6 @@ export function buildSessionTabHandlers(deps: SessionTabHandlerDeps) {
 
 export function TitlebarTab({
   itemKey,
-  index,
   active,
   icon,
   label,
@@ -129,8 +127,6 @@ export function TitlebarTab({
   showTrailingInCompact = false,
 }: {
   itemKey: string;
-  /** 1-based visual position in the titlebar strip. */
-  index?: number;
   active: boolean;
   icon: ReactNode;
   label: ReactNode;
@@ -167,7 +163,6 @@ export function TitlebarTab({
         className={`relative flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 overflow-hidden ${vertical ? "w-full min-w-0" : ""}`}
         style={tabSurfaceStyle(active)}
       >
-        <TabIndex index={index} compact={compact} />
         {icon}
         <InlineNameEditor
           value={renameValue}
@@ -221,7 +216,6 @@ export function TitlebarTab({
       }}
     >
       {mcpBar}
-      <TabIndex index={index} compact={compact} />
       {compact ? (
         <span className="relative inline-flex">
           {icon}
@@ -247,18 +241,5 @@ export function TitlebarTab({
         />
       )}
     </button>
-  );
-}
-
-function TabIndex({ index, compact }: { index?: number; compact: boolean }) {
-  if (index === undefined || compact || index > TAB_SHORTCUT_COUNT) return null;
-  return (
-    <span
-      data-tab-number={index}
-      aria-hidden="true"
-      className="shrink-0 text-2xs font-mono tabular-nums opacity-60"
-    >
-      {index}
-    </span>
   );
 }

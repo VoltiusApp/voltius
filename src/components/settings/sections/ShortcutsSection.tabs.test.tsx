@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@/test/macUserAgent";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ShortcutsSection from "./ShortcutsSection";

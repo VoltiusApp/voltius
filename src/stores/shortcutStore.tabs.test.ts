@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@/test/macUserAgent";
 import { describe, expect, test } from "vitest";
 import {
   getDefaultShortcut, isTabShortcutId, matchShortcut, TAB_SHORTCUT_COUNT,
@@ -8,7 +9,7 @@ import {
 const press = (key: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key, ...mods });
 
 describe("tab-position shortcuts", () => {
-  test("Tab 1..20 exist with digits 1..9 and 0 bound, the rest unbound", () => {
+  test("on macOS, Tab 1..20 exist with digits 1..9 and 0 bound, the rest unbound", () => {
     useShortcutStore.getState().resetAll();
     for (let n = 1; n <= TAB_SHORTCUT_COUNT; n++) {
       expect(isTabShortcutId(tabShortcutId(n))).toBe(true);

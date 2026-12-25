@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@/test/macUserAgent";
 import { afterEach, beforeEach, test, expect } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
 import { useKeyboard } from "./useKeyboard";

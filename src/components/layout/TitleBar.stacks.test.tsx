@@ -324,23 +324,21 @@ describe("refused close on a grouped tab", () => {
     useSessionStore.setState({ sessions: [s("w1", "web", { locked: true }), s("w2", "web"), s("d1", "db")] });
     render(<TitleBar />);
     expect(cue()).toBeNull();
-    const pill = document.querySelector("[data-titlebar-key='stack:web']")!;
-    expect(within(pill as HTMLElement).getByText("2").className).not.toContain("invisible");
+    expect(screen.getByText("2").className).not.toContain("invisible");
   });
 
   it("swaps the count for a wiggling lock when a member is nudged, then restores it", () => {
     useSessionStore.setState({ sessions: [s("w1", "web", { locked: true }), s("w2", "web"), s("d1", "db")] });
     render(<TitleBar />);
     act(() => { useLockNudgeStore.getState().nudge(["w1"]); });
-    const pill = document.querySelector("[data-titlebar-key='stack:web']")!;
-    expect(within(pill as HTMLElement).getByText("2").className).toContain("invisible");
+    expect(screen.getByText("2").className).toContain("invisible");
     const wiggle = cue()!.querySelector(".animate-tab-lock-wiggle")!;
     expect(wiggle).not.toBeNull();
     animationEnd(wiggle);
     expect(cue()).not.toBeNull();
     animationEnd(cue()!);
     expect(cue()).toBeNull();
-    expect(within(pill as HTMLElement).getByText("2").className).not.toContain("invisible");
+    expect(screen.getByText("2").className).not.toContain("invisible");
   });
 
   it("ignores a nudge for a session outside the group", () => {

@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier } from "@/utils/primaryModifier";
 import { isMobileShell } from "@/utils/platform";
+import { MAC_WEBVIEW } from "@/utils/macWebview";
 
 export interface ShortcutAlias {
   key: string;
@@ -88,7 +89,8 @@ const DEFAULTS: ShortcutDefault[] = [
   { id: "prev-tab",        labelKey: "settings.shortcuts.items.prevTab.label",         descriptionKey: "settings.shortcuts.items.prevTab.desc",         defaultKey: "Tab",    ctrl: true,  shift: true,  alt: false },
   ...Array.from({ length: TAB_SHORTCUT_COUNT }, (_, i): ShortcutDefault => {
     const n = i + 1;
-    const defaultKey = n <= 9 ? String(n) : n === 10 ? "0" : "";
+    // Ctrl+digit belongs to the shell; ⌘+digit does not.
+    const defaultKey = MAC_WEBVIEW && n <= 10 ? String(n % 10) : "";
     const bound = defaultKey !== "";
     return {
       id: tabShortcutId(n),
@@ -346,7 +348,7 @@ const aliasOfStored = (sc: Record<string, unknown>): ShortcutAlias => ({
   alt: sc.alt === true,
 });
 
-const chordOfDefault = (def: ShortcutDefault): ShortcutAlias =>
+export const chordOfDefault = (def: ShortcutDefault): ShortcutAlias =>
   ({ key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt });
 
 function holdsDefault(sc: StoredShortcut, def: ShortcutDefault) {

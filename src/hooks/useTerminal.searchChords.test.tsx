@@ -1,3 +1,4 @@
+import "@/test/macUserAgent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { getTerminalSearchController, useTerminal } from "@/hooks/useTerminal";

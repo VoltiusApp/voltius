@@ -250,7 +250,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
           }
           style={fadeMask(tabStrip.overflow, orientation)}
         >
-          {titlebarItems.map((item, index) => {
+          {titlebarItems.map((item) => {
             if (item.type === "split") {
               const tab = item.tab;
               const tabSessionIds = getPaneSessionIds(tab.root);
@@ -266,7 +266,6 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                   {renderTitlebarDropCue(item.key, "before")}
                   <TitlebarTab
                     itemKey={item.key}
-                    index={index + 1}
                     active={isActiveSplitTab}
                     icon={<Icon icon="lucide:layout-dashboard" width={18} />}
                     label={splitTitle(t, splitLabel, tabSessionIds.length - 1)}
@@ -303,7 +302,6 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                   {renderTitlebarDropCue(item.key, "before")}
                   <StackTab
                     itemKey={item.key}
-                    index={index + 1}
                     groupKey={item.groupKey}
                     members={item.members}
                     mcpBar={renderMcpBar(item.key, item.members.map((m) => m.id))}
@@ -329,7 +327,6 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                 {renderTitlebarDropCue(item.key, "before")}
                 <TitlebarTab
                   itemKey={item.key}
-                  index={index + 1}
                   active={isActive}
                   icon={tabIcon}
                   label={sessionLabel(session)}
