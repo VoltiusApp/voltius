@@ -45,6 +45,10 @@
         "title": "將圖片貼上為檔案路徑",
         "desc": "當剪貼簿內容為圖片時，將其上傳至 SSH 主機（~/.cache/voltius/pastes，僅擁有者可存取，7 天後自動清理）並貼上路徑。讓主機上的工具（如 Claude Code）能附加螢幕截圖。若從該主機再透過 SSH 連線至其他主機，路徑仍指向此第一部主機。"
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "將 Ctrl+C 和 Ctrl+V 傳送到終端機",
+        "desc": "Ctrl+C 一律中斷程式，Ctrl+V 會傳給 vim 等程式。使用 Ctrl+Shift+C 和 Ctrl+Shift+V 複製和貼上。在 macOS 上，Ctrl 原本就會傳送到終端機。"
+      },
       "volumeDownCtrl": {
         "title": "將降低音量鍵作為 Ctrl 使用",
         "desc": "在終端機中輸入時，按住降低音量鍵可為按鍵加上 Ctrl：降低音量鍵 + C 會傳送 Ctrl+C。在終端機以外則照常調整音量。"
@@ -1759,6 +1763,9 @@
       "pasteImageAsPath": {
         "label": "將圖片貼上為檔案路徑"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "將 Ctrl+C 和 Ctrl+V 傳送到終端機"
+      },
       "volumeDownCtrl": {
         "label": "將降低音量鍵作為 Ctrl 使用"
       },
@@ -1831,7 +1838,8 @@
       "modifierRequired": "快速鍵需要包含 Ctrl、Cmd、Alt 或功能鍵",
       "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
-      "aliasTitle": "固定快速鍵——一律啟用",
+      "aliasTitle": "固定快速鍵",
+      "descInTerminal": "{{desc}}。在終端機中請使用 {{chord}}",
       "group": {
         "global": "全域",
         "tabs": "分頁",

@@ -45,6 +45,10 @@
         "title": "Coller les images comme chemin de fichier",
         "desc": "Quand le presse-papiers contient une image, l'envoyer sur l'hôte SSH (~/.cache/voltius/pastes, accessible au seul propriétaire, supprimée après 7 jours) et coller son chemin. Permet aux outils de l'hôte comme Claude Code de joindre une capture d'écran. Si vous rebondissez en SSH depuis cet hôte, le chemin désigne ce premier hôte."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Envoyer Ctrl+C et Ctrl+V au terminal",
+        "desc": "Ctrl+C interrompt toujours et Ctrl+V atteint les programmes comme vim. Copiez et collez avec Ctrl+Shift+C et Ctrl+Shift+V. Sur macOS, Ctrl va déjà au terminal."
+      },
       "volumeDownCtrl": {
         "title": "Utiliser Volume bas comme Ctrl",
         "desc": "Dans un terminal, maintenez le bouton Volume bas pour ajouter Ctrl aux touches tapées : Volume bas + C envoie Ctrl+C. Hors d'un terminal, le bouton règle le volume comme d'habitude."
@@ -1538,6 +1542,9 @@
       "pasteImageAsPath": {
         "label": "Coller les images comme chemin de fichier"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Envoyer Ctrl+C et Ctrl+V au terminal"
+      },
       "volumeDownCtrl": {
         "label": "Utiliser Volume bas comme Ctrl"
       },
@@ -1612,7 +1619,8 @@
       "modifierRequired": "Les raccourcis nécessitent Ctrl, Cmd, Alt ou une touche de fonction",
       "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
-      "aliasTitle": "Raccourci fixe — toujours actif",
+      "aliasTitle": "Raccourci fixe",
+      "descInTerminal": "{{desc}}. Dans un terminal, utilisez {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Onglets",

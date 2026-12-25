@@ -44,6 +44,7 @@ import {
 } from "@/stores/connectivitySettingsStore";
 import { DEFAULT_DETECTED_PORTS, DETECTED_PORTS_LABEL_KEYS, DETECTED_PORTS_MODES, isAutomaticMode, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
+import { usePlatform } from "@/utils/platform";
 import { useThemeStore } from "@/stores/themeStore";
 import { effectiveShell } from "@/services/local";
 import { BUILT_IN_THEMES, DEFAULT_THEME_ID, DEFAULT_LIGHT_THEME_ID } from "@/themes/presets";
@@ -116,6 +117,7 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "ignore-bracketed-paste": { titleKey: "settings.terminal.ignoreBracketedPaste.title", descKey: "settings.terminal.ignoreBracketedPaste.desc" },
   "command-history": { titleKey: "settings.terminal.commandHistory.title", descKey: "settings.terminal.commandHistory.desc" },
   "paste-image-as-path": { titleKey: "settings.terminal.pasteImageAsPath.title", descKey: "settings.terminal.pasteImageAsPath.desc" },
+  "ctrl-copy-paste-to-terminal": { titleKey: "settings.terminal.ctrlCopyPasteToTerminal.title", descKey: "settings.terminal.ctrlCopyPasteToTerminal.desc", useActive: () => usePlatform() !== "macos" },
   "volume-down-ctrl": { titleKey: "settings.terminal.volumeDownCtrl.title", descKey: "settings.terminal.volumeDownCtrl.desc", platform: "android" },
   "keyword-highlight": {
     titleKey: "settings.terminal.keywordHighlight.title",

@@ -349,6 +349,7 @@ export function attachTerminalClipboard(
     if (e.type === "keydown" && plainCtrl && (key === "c" || key === "x")) {
       pasteFromApp = appReceivedDrag && inMouseApp();
     }
+    if (plainCtrl && (key === "c" || key === "v") && getToggle("ctrl-copy-paste-to-terminal")) return true;
     if (key === "c") {
       const sel = selectionText();
       if (sel) {

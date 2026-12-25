@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
-import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier } from "@/utils/primaryModifier";
+import { chordKey, primaryModifier, primaryModifierLabel, secondaryModifier, sharesCtrlWithShell } from "@/utils/primaryModifier";
 import { isMobileShell } from "@/utils/platform";
 import { MAC_WEBVIEW } from "@/utils/macWebview";
 
@@ -191,6 +191,16 @@ export function pluginDefaultAlias(state: ShortcutBindings, def: PluginShortcut)
 /** The chord currently in effect for a plugin shortcut (user binding wins over the default). */
 export function pluginShortcutAlias(state: ShortcutBindings, def: PluginShortcut): ShortcutAlias {
   return state.pluginBindings[def.id] ?? pluginDefaultAlias(state, def);
+}
+
+const atDefaultChord = (sc: Shortcut) => sameChord(sc, chordOfDefault(getDefaultShortcut(sc.id)!));
+
+const omniOf = (shortcuts: Shortcut[]) => shortcuts.find((sc) => sc.id === "omni")!;
+
+/** The chord that opens Omni Search in a focused terminal while its default Ctrl+K goes to the shell. */
+export function omniTerminalAlias(shortcuts: Shortcut[]): ShortcutAlias | undefined {
+  const omni = omniOf(shortcuts);
+  return atDefaultChord(omni) && sharesCtrlWithShell(omni.key) ? ALIASES.omni[0] : undefined;
 }
 
 function toShortcut(s: ShortcutDefault): Shortcut {
@@ -418,6 +428,14 @@ export function matchShortcut(id: string, e: KeyboardEvent): boolean {
   return matchShortcutAlias(sc, e)
     || matchShortcutAlias(sc.secondary ?? UNBOUND_ALIAS, e)
     || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false);
+}
+
+/** Omni Search in a focused terminal: the default Ctrl+K and F1 go to the shell, a chord the user chose does not. */
+export function matchOmniInTerminal(e: KeyboardEvent): boolean {
+  if (!matchShortcut("omni", e)) return false;
+  if (e.shiftKey || e.metaKey) return true;
+  const omni = omniOf(useShortcutStore.getState().shortcuts);
+  return !atDefaultChord(omni) && matchShortcutAlias(omni, e);
 }
 
 export type SessionShortcut = readonly [id: string, run: (sessionId: string) => void];

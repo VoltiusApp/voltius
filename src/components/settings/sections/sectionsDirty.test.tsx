@@ -76,7 +76,7 @@ const ROWS: [string, ComponentType, string[]][] = [
   ["terminal", TerminalSection, [
     "terminal.scrollbackLines", "terminal.cursorStyle", "toggles.cursor-blink", "toggles.scroll-minimap",
     "toggles.select-to-copy", "toggles.drag-selects-text", "toggles.ignore-bracketed-paste",
-    "toggles.paste-image-as-path", "toggles.command-history", "toggles.keyword-highlight",
+    "toggles.paste-image-as-path", "toggles.ctrl-copy-paste-to-terminal", "toggles.command-history", "toggles.keyword-highlight",
   ]],
   ["sftp", SFTPSection, ["toggles.sftp-tar", "sftp.parallelTransfers", "toggles.sftp-autorefresh", "sftp.autoRefreshIntervalMs", "sftp.editorAutoSave"]],
   ["portForwarding", PortForwardingSection, ["connectivity.detectedPorts", "connectivity.forwardPorts", "toggles.forwarding-notifications"]],

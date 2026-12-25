@@ -45,6 +45,10 @@
         "title": "Vkládat obrázky jako cestu k souboru",
         "desc": "Když schránka obsahuje obrázek, nahraje se na SSH host (~/.cache/voltius/pastes, jen pro vlastníka, mazáno po 7 dnech) a vloží se jeho cesta. Nástroje na hostu jako Claude Code tak mohou přiložit snímek obrazovky. Pokud se odtud připojíte dál přes SSH, cesta ukazuje na tento první host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Posílat Ctrl+C a Ctrl+V do terminálu",
+        "desc": "Ctrl+C vždy přeruší program a Ctrl+V dostanou programy jako vim. Kopírujte a vkládejte pomocí Ctrl+Shift+C a Ctrl+Shift+V. V systému macOS jde Ctrl do terminálu vždy."
+      },
       "volumeDownCtrl": {
         "title": "Tlačítko Snížit hlasitost jako Ctrl",
         "desc": "Při psaní v terminálu podržte tlačítko snížení hlasitosti a ke stisknutým klávesám se přidá Ctrl: Snížit hlasitost + C odešle Ctrl+C. Mimo terminál tlačítko mění hlasitost jako obvykle."
@@ -1782,6 +1786,9 @@
       "pasteImageAsPath": {
         "label": "Vkládat obrázky jako cestu k souboru"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Posílat Ctrl+C a Ctrl+V do terminálu"
+      },
       "volumeDownCtrl": {
         "label": "Tlačítko Snížit hlasitost jako Ctrl"
       },
@@ -1857,7 +1864,8 @@
       "modifierRequired": "Zkratky vyžadují Ctrl, Cmd, Alt nebo funkční klávesu",
       "clearShortcut": "Vymazat zkratku",
       "conflict": "Konflikt",
-      "aliasTitle": "Pevná zkratka — vždy aktivní",
+      "aliasTitle": "Pevná zkratka",
+      "descInTerminal": "{{desc}}. V terminálu použijte {{chord}}",
       "group": {
         "global": "Globální",
         "tabs": "Karty",

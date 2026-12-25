@@ -17,6 +17,7 @@ const TERMINAL_ROWS = [
   "toggles.drag-selects-text",
   "toggles.ignore-bracketed-paste",
   "toggles.paste-image-as-path",
+  "toggles.ctrl-copy-paste-to-terminal",
   "toggles.command-history",
   "toggles.volume-down-ctrl",
   "toggles.keyword-highlight",

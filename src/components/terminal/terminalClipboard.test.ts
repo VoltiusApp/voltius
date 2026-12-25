@@ -161,7 +161,7 @@ function copyShortcut(h: Harness) {
 const badge = () => document.body.querySelector("div[style*='position: fixed']");
 
 beforeEach(() => {
-  toggles.values = {};
+  toggles.values = { "ctrl-copy-paste-to-terminal": false };
   writeClipboard.mockReset();
   readClipboard.mockReset();
   readClipboard.mockImplementation(async () => "");
@@ -525,6 +525,21 @@ describe("paste", () => {
     h.clip.handleKeyEvent(new KeyboardEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true }));
     await vi.waitFor(() => expect(h.pasteImage).toHaveBeenCalledOnce());
     expect(h.pasted).toEqual([]);
+  });
+
+  it("sends plain Ctrl+C and Ctrl+V to the terminal when the setting is on", async () => {
+    toggles.values["ctrl-copy-paste-to-terminal"] = true;
+    const h = pasteHarness("ls", "selected");
+    const key = (k: string, shiftKey = false) => new KeyboardEvent("keydown", { key: k, ctrlKey: true, shiftKey });
+    expect(h.clip.handleKeyEvent(key("c"))).toBe(true);
+    expect(h.clip.handleKeyEvent(key("v"))).toBe(true);
+    expect(writeClipboard).not.toHaveBeenCalled();
+    expect(readClipboard).not.toHaveBeenCalled();
+
+    expect(h.clip.handleKeyEvent(key("C", true))).toBe(false);
+    expect(writeClipboard).toHaveBeenCalledWith("selected");
+    expect(h.clip.handleKeyEvent(key("V", true))).toBe(false);
+    await vi.waitFor(() => expect(h.pasted).toEqual(["ls"]));
   });
 
   it("leaves Ctrl+C and Ctrl+V to the shell on macOS", () => {

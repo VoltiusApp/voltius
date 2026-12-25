@@ -45,6 +45,10 @@
         "title": "Bilder als Dateipfad einfügen",
         "desc": "Liegt ein Bild in der Zwischenablage, wird es auf den SSH-Host hochgeladen (~/.cache/voltius/pastes, nur für den Eigentümer lesbar, nach 7 Tagen gelöscht) und sein Pfad eingefügt. So können Tools auf dem Host wie Claude Code einen Screenshot anhängen. Verbindest du dich von dort per SSH weiter, zeigt der Pfad auf diesen ersten Host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Strg+C und Strg+V an das Terminal senden",
+        "desc": "Strg+C bricht immer ab und Strg+V erreicht Programme wie vim. Kopieren und Einfügen mit Strg+Umschalt+C und Strg+Umschalt+V. Unter macOS geht Strg bereits an das Terminal."
+      },
       "volumeDownCtrl": {
         "title": "Leiser-Taste als Strg verwenden",
         "desc": "Halte beim Tippen in einem Terminal die Leiser-Taste gedrückt, um den gedrückten Tasten Strg hinzuzufügen: Leiser + C sendet Strg+C. Außerhalb eines Terminals ändert die Taste wie gewohnt die Lautstärke."
@@ -1525,6 +1529,9 @@
       "pasteImageAsPath": {
         "label": "Bilder als Dateipfad einfügen"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Strg+C und Strg+V an das Terminal senden"
+      },
       "volumeDownCtrl": {
         "label": "Leiser-Taste als Strg verwenden"
       },
@@ -1598,7 +1605,8 @@
       "modifierRequired": "Tastenkürzel brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
       "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
-      "aliasTitle": "Festes Tastenkürzel, immer aktiv",
+      "aliasTitle": "Festes Tastenkürzel",
+      "descInTerminal": "{{desc}}. Im Terminal: {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Tabs",

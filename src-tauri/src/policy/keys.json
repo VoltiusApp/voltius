@@ -344,6 +344,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.ctrl-copy-paste-to-terminal",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.volume-down-ctrl",
     "type": "bool",
     "enforced": true,
@@ -743,6 +749,12 @@
   },
   {
     "id": "appSettings.toggles.paste-image-as-path",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.ctrl-copy-paste-to-terminal",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true

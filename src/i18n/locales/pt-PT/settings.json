@@ -45,6 +45,10 @@
         "title": "Colar imagens como caminho de ficheiro",
         "desc": "Quando a área de transferência contém uma imagem, enviá-la ao host SSH (~/.cache/voltius/pastes, somente para o proprietário, removida após 7 dias) e colar o caminho dela. Permite que ferramentas no host, como o Claude Code, anexem uma captura de tela. Se você fizer SSH a partir dali, o caminho aponta para este primeiro host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Enviar Ctrl+C e Ctrl+V para o terminal",
+        "desc": "Ctrl+C interrompe sempre e Ctrl+V chega a programas como o vim. Copie e cole com Ctrl+Shift+C e Ctrl+Shift+V. No macOS, Ctrl já vai para o terminal."
+      },
       "volumeDownCtrl": {
         "title": "Usar Volume Down como Ctrl",
         "desc": "Ao digitar em um terminal, segure o botão Volume Down para adicionar Ctrl às teclas que pressiona: Volume Down + C envia Ctrl+C. Fora de um terminal, o botão altera o volume normalmente."
@@ -1769,6 +1773,9 @@
       "pasteImageAsPath": {
         "label": "Colar imagens como caminho de ficheiro"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Enviar Ctrl+C e Ctrl+V para o terminal"
+      },
       "volumeDownCtrl": {
         "label": "Usar Volume Down como Ctrl"
       },
@@ -1843,7 +1850,8 @@
       "modifierRequired": "Os atalhos precisam de Ctrl, Cmd, Alt ou de uma tecla de função",
       "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
-      "aliasTitle": "Atalho fixo — sempre ativo",
+      "aliasTitle": "Atalho fixo",
+      "descInTerminal": "{{desc}}. Num terminal, use {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Abas",

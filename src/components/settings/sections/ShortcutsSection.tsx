@@ -9,6 +9,7 @@ import {
   isPluginChordAllowed,
   isTabShortcutId,
   normalizeShortcutKey,
+  omniTerminalAlias,
   pluginDefaultAlias,
   pluginShortcutAlias,
   shortcutParams,
@@ -77,13 +78,17 @@ export default function ShortcutsSection() {
   useFilterShortcut(searchRef);
 
   const rows = useMemo<Row[]>(() => {
+    const omniInTerminal = omniTerminalAlias(shortcuts);
     const core: Row[] = shortcuts.map((sc) => {
       const def = getDefaultShortcut(sc.id);
       const params = shortcutParams(sc.id);
+      const description = params ? t(sc.descriptionKey, params) : t(sc.descriptionKey);
       return {
         id: sc.id,
         label: params ? t(sc.labelKey, params) : t(sc.labelKey),
-        description: params ? t(sc.descriptionKey, params) : t(sc.descriptionKey),
+        description: sc.id === "omni" && omniInTerminal
+          ? t("settings.shortcuts.descInTerminal", { desc: description, chord: formatShortcut(omniInTerminal) })
+          : description,
         alias: sc,
         defaultAlias: def
           ? { key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt }
