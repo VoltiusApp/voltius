@@ -280,6 +280,15 @@
       "removeAriaLabel": "Odebrat jump host",
       "addButton": "Přidat jump host"
     },
+    "sshAgent": {
+      "option": "SSH agent",
+      "identityHint": "Chcete-li použít SSH agenta, zvolte „Bez identity“.",
+      "anyKey": "Jakýkoli klíč, který agent nabídne",
+      "notHeld": "Momentálně není v agentovi",
+      "hint": "Klíč zůstává v agentovi zařízení, které se připojuje, a agent jím podepisuje. Funguje i s hardwarovými klíči.",
+      "reload": "Znovu načíst klíče",
+      "desktopOnly": "Přihlášení přes SSH agenta funguje jen v desktopové aplikaci."
+    },
     "keySelector": {
       "inlinePrivateKey": "Přímo vložený soukromý klíč",
       "unnamedKey": "Klíč bez názvu"

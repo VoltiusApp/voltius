@@ -99,13 +99,8 @@ impl LocalHostSpec {
     }
 }
 
-static LOCAL_HOST_TRUST: LazyLock<Mutex<DeviceTrust>> = LazyLock::new(|| {
-    Mutex::new(DeviceTrust::new(
-        crate::storage::config::config_dir_peek()
-            .join("local")
-            .join(TRUST_FILE),
-    ))
-});
+static LOCAL_HOST_TRUST: LazyLock<Mutex<DeviceTrust>> =
+    LazyLock::new(|| Mutex::new(DeviceTrust::new(crate::storage::device::path(TRUST_FILE))));
 
 fn store() -> std::sync::MutexGuard<'static, DeviceTrust> {
     LOCAL_HOST_TRUST.lock().unwrap_or_else(|e| e.into_inner())

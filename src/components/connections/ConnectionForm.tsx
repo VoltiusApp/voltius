@@ -1,7 +1,7 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createHostShortcut } from "@/services/hostLinks";
 import { keyCertificate } from "@/services/keyCertificate";
-import { keyMaterial } from "@/services/credentialLogic";
+import { agentKeyMaterial, keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
 import EncodingSelector from "./EncodingSelector";
 import LocalEchoSelector from "./LocalEchoSelector";
@@ -40,6 +40,7 @@ import { useUIContributions } from "@/hooks/useUIContributions";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import IdentitySelector from "./IdentitySelector";
+import { AgentKeyField } from "./AgentKeyField";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
@@ -210,6 +211,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [identityId, setIdentityId] = useState<string | null>(initial?.identity_id ?? null);
   const [keyId, setKeyId] = useState<string | null>(initial?.key_id ?? null);
+  const [agentLogin, setAgentLogin] = useState(initial?.key_id ? undefined : initial?.ssh_agent);
   const [jumpHosts, setJumpHosts] = useState<JumpHost[]>(initial?.jump_hosts ?? []);
   const [showChaining, setShowChaining] = useState(false);
   const [showImportHost, setShowImportHost] = useState(false);
@@ -366,6 +368,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     return formatKnockSequence(knockSteps);
   };
 
+  /** The host signs in with the key pasted into this form, if any. */
+  const typedKey = !identityId && !keyId && !agentLogin;
+
   const buildSubmit = () => {
     const local = {
       shell: localShell.trim() || undefined,
@@ -405,7 +410,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     };
     const submitAuthType: AuthType = identityId && selectedIdentity
       ? (selectedIdentity.key_id ? "key" : "password")
-      : (keyId || privateKey.trim()) ? "key" : "password";
+      : (keyId || agentLogin || privateKey.trim()) ? "key" : "password";
     if (isDb) {
       return {
         data: {
@@ -443,6 +448,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       auth_type: submitAuthType,
       identity_id: identityId ?? undefined,
       key_id: !identityId ? (keyId ?? undefined) : undefined,
+      ssh_agent: !identityId ? agentLogin : undefined,
       ...route,
       env_vars: cleanEnvVars.length > 0 ? cleanEnvVars : undefined,
       agent_forwarding: agentForwarding,
@@ -506,8 +512,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       secrets: {
         ...emptyHostSecrets(),
         password: passwordDirty.current ? password : null,
-        private_key: (!identityId && !keyId && privateKeyDirty.current) ? privateKey : null,
-        passphrase: (!identityId && !keyId && passphraseDirty.current) ? passphrase : null,
+        private_key: (typedKey && privateKeyDirty.current) ? privateKey : null,
+        passphrase: (typedKey && passphraseDirty.current) ? passphrase : null,
         ...routeSecrets,
         totp: totp.edited(),
         sudo_password: sudo.edited(),
@@ -523,7 +529,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     : !!host.trim() && (port === "" || (port >= 1 && port <= 65535)))
     && (protocol !== "ssh" || loginScriptsValid);
 
-  const usesSecurityKey = protocol === "ssh" && !identityId && !keyId && isSecurityKeyFile(privateKey);
+  const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
@@ -540,7 +546,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -702,6 +708,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         detectPrivateKey = privateKeyDirty.current ? (privateKey || undefined) : ((await getSecret(`key:${initial.id}`).catch(() => null)) ?? undefined);
         detectPassphrase = passphraseDirty.current ? (passphrase || undefined) : ((await getSecret(`passphrase:${initial.id}`).catch(() => null)) ?? undefined);
       }
+      if (!identityId && agentLogin) {
+        detectPrivateKey = agentKeyMaterial(agentLogin);
+        detectPassphrase = undefined;
+      }
 
       const detected = await sshDetectDistroDirect({
         host: host.trim(),
@@ -724,7 +734,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     } finally {
       setDetectingDistro(false);
     }
-  }, [applyDetectedDistro, host, identityId, keyId, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
+  }, [applyDetectedDistro, host, identityId, keyId, agentLogin, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
 
   const canConnect = useCanConnect({ id: initial?.id ?? "", vault_id: initial?.vault_id ?? "" });
   const credential = useCredentialPlan(initial ?? NO_CONNECTION);
@@ -1196,6 +1206,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 onChange={(id) => { markDirty(); setIdentityId(id); }}
                 onGoToKeychain={() => setActiveNav("keychain")}
               />
+              {identityId && protocol === "ssh" && !isMobile && !locks("identity_id") && (
+                <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.sshAgent.identityHint")}</p>
+              )}
             </LockedField>
             )}
 
@@ -1251,11 +1264,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   <KeySelector
                     value={keyId}
                     keys={relevantKeys}
-                    onChange={(id) => { markDirty(); setKeyId(id); if (id) { privateKeyDirty.current = false; setPrivateKey(""); } }}
+                    onChange={(id) => { markDirty(); setAgentLogin(undefined); setKeyId(id); if (id) { privateKeyDirty.current = false; setPrivateKey(""); } }}
                     onGoToKeychain={() => setActiveNav("keychain")}
+                    agent={protocol === "ssh" && (!isMobile || agentLogin) ? {
+                      chosen: !!agentLogin,
+                      onChoose: () => { markDirty(); setKeyId(null); setAgentLogin((current) => current ?? {}); },
+                    } : undefined}
                   />
+                  {agentLogin && protocol === "ssh" && (
+                    <AgentKeyField value={agentLogin} onChange={(v) => { markDirty(); setAgentLogin(v); }} />
+                  )}
                   </LockedField>
-                  {!keyId && !secretsHidden && !locks("key_id") && (
+                  {typedKey && !secretsHidden && !locks("key_id") && (
                     <>
                       <textarea
                         className={`${formInputClass} font-mono text-xs h-28 resize-none mt-2`}

@@ -23,6 +23,7 @@ vi.mock("@/services/local", () => ({
   policyShell: async (s: string | undefined) => s,
 }));
 
+import { agentKeyMaterial } from "@/services/credentialLogic";
 import { KEY_FILE_PLACEHOLDER, openLocalCommandTab } from "./localCommandTab";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -52,6 +53,15 @@ beforeEach(() => {
 });
 
 describe("openLocalCommandTab", () => {
+  test("a host on the SSH agent leaves no key file and no key argument", async () => {
+    h.creds = { username: "alice", privateKey: agentKeyMaterial({}) };
+    await openLocalCommandTab({ program: "/usr/bin/sftp", args: ["-i", KEY_FILE_PLACEHOLDER, "alice@example.com"], keyFromConnectionId: "c1" });
+    const tab = useSessionStore.getState().sessions.find((x) => x.id !== "ssh1");
+    expect(JSON.stringify(tab)).not.toContain("voltius-ssh-agent");
+    expect(JSON.stringify(h.localConnect.mock.calls)).not.toContain("voltius-ssh-agent");
+    expect(JSON.stringify(tab)).not.toContain(KEY_FILE_PLACEHOLDER);
+  });
+
   test("opens a local command tab after the source tab and activates it", async () => {
     const args = ["-oX", "-i", KEY_FILE_PLACEHOLDER, "alice@example.com"];
     const id = await openLocalCommandTab({

@@ -30,6 +30,8 @@ export interface AuthPromptEvent {
   name: string;
   instruction: string;
   prompts: AuthPromptItem[];
+  /** Set when nothing is asked: the SSH agent waits for a touch, a PIN or a confirmation, or no longer does. */
+  agent?: "waiting" | "done";
 }
 
 /** `background`: nobody started this connect, so it may fill a code but never ask. */
@@ -170,6 +172,9 @@ export async function withAuthPrompts<T>(
 ): Promise<T> {
   const { useAuthPromptStore } = await import("@/stores/authPromptStore");
   const handle = async (ev: AuthPromptEvent) => {
+    // Shown in the background too: the key blinks, and only the user can touch it.
+    if (ev.agent === "waiting") return useAuthPromptStore.getState().open(id, { event: ev, fillCode: null });
+    if (ev.agent) return useAuthPromptStore.getState().close(id);
     try {
       const source = await totpSourceFor(await connection(), ev.hop);
       const mode: PromptMode = isInBackground(id) ? "background" : "interactive";

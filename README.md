@@ -26,7 +26,7 @@
 No account required. Everything below is free, forever.
 
 **Terminal**
-- **SSH, your way** — Jump hosts, agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
+- **SSH, your way** — Jump hosts, sign-in through your SSH agent (FIDO2 security keys included), agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
 - **Persistent sessions** — tmux/screen on the host; tabs, splits and scrollback survive app restarts. [More →](https://voltius.app/blog/cross-device-session-pickup)
 - **Multiple desktop windows** — Open **New window** from the + menu or **New Window** from the Windows taskbar with the standalone installer. Each window has its own Vault view, SFTP browser and terminal tabs. Drag a running terminal tab or split outside the window, or use **Move tab to window** to send it to an existing window. Closing a secondary window returns its terminals to the main window. With **Restore workspace on launch** enabled, quitting from the main window saves each window’s monitor, size, position, selected view, tabs and split layout. Local shells reopen in their saved working directories.
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
@@ -243,6 +243,10 @@ on macOS and Windows after installation.
 
 ## 🛡️ Architecture & Security
 Voltius is built on a **Local-First, Zero-Knowledge** architecture. Your sensitive data (private keys, passwords, and server metadata) is encrypted on your machine before it ever touches a disk or a network.
+
+### Signing in with an SSH agent
+
+Set a host's key to **SSH agent** and the agent on the connecting device signs the login, so the key itself never reaches Voltius. That is also how a FIDO2 security key such as a YubiKey works. [Setup, including macOS →](docs/ssh-agent.md)
 
 ### NetBird SSH
 

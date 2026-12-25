@@ -334,7 +334,7 @@ async fn open_agent_channel(
             .await;
         return;
     }
-    match connect_local_agent().await {
+    match super::agent::connect().await {
         Ok(agent) => {
             reply.accept().await;
             tokio::spawn(crate::port_forward::pipe::pump(
@@ -346,18 +346,6 @@ async fn open_agent_channel(
         }
         Err(_) => reply.reject(russh::ChannelOpenFailure::ConnectFailed).await,
     }
-}
-
-#[cfg(unix)]
-async fn connect_local_agent() -> std::io::Result<tokio::net::UnixStream> {
-    let path = std::env::var_os("SSH_AUTH_SOCK").ok_or(std::io::ErrorKind::NotFound)?;
-    tokio::net::UnixStream::connect(path).await
-}
-
-#[cfg(windows)]
-async fn connect_local_agent() -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient>
-{
-    tokio::net::windows::named_pipe::ClientOptions::new().open(r"\\.\pipe\openssh-ssh-agent")
 }
 
 pub struct ConnectedSession {
@@ -561,7 +549,7 @@ fn choose_rsa_hash(reported: Option<Option<HashAlg>>) -> Option<HashAlg> {
 
 const KEY_REJECTED: &str = "Public key authentication rejected.";
 const SECURITY_KEY_UNSUPPORTED: &str =
-    "The key is a FIDO2 security key (such as a YubiKey), which Voltius can't sign in with yet.";
+    "The key is a FIDO2 security key (such as a YubiKey), which can only sign in through an SSH agent.";
 const PASSWORD_REJECTED: &str =
     "Password authentication rejected — check the username and password.";
 const KBD_INT_REJECTED: &str =
@@ -832,6 +820,21 @@ fn key_rejected(issue: Option<CertificateIssue>) -> AppError {
     }
 }
 
+/// Only RSA has a choice of signature hash. Ask the server which it accepts
+/// (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
+/// True when the server didn't say: too old for that, it may be too old for
+/// rsa-sha2-* as well, and ssh-rsa is worth a second try.
+pub(super) async fn rsa_hash<H: client::Handler>(
+    handle: &client::Handle<H>,
+    algorithm: &russh::keys::Algorithm,
+) -> (Option<HashAlg>, bool) {
+    if !matches!(algorithm, russh::keys::Algorithm::Rsa { .. }) {
+        return (None, false);
+    }
+    let reported = handle.best_supported_rsa_hash().await.ok().flatten();
+    (choose_rsa_hash(reported), reported.is_none())
+}
+
 async fn authenticate_key<H: client::Handler>(
     handle: &mut client::Handle<H>,
     username: &str,
@@ -843,14 +846,7 @@ async fn authenticate_key<H: client::Handler>(
         russh::keys::decode_secret_key(key_str, passphrase)
             .map_err(|e| format!("Invalid private key: {}", e))?,
     );
-    // Only RSA has a choice of signature hash. Ask the server which it accepts
-    // (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
-    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
-    let hash = if is_rsa {
-        choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
-    } else {
-        None
-    };
+    let (hash, sha1_too) = rsa_hash(handle, &key_pair.algorithm()).await;
 
     let signing = PrivateKeyWithHashAlg::new(Arc::clone(&key_pair), hash);
 
@@ -875,9 +871,7 @@ async fn authenticate_key<H: client::Handler>(
         .await
         .map_err(auth_err)?;
 
-    // A server too old to advertise `server-sig-algs` is also too old to accept
-    // rsa-sha2-*. Retrying costs one round trip and only on an already-failed auth.
-    if !res.success() && is_rsa && hash.is_some() {
+    if !res.success() && sha1_too {
         res = handle
             .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key_pair, None))
             .await
@@ -950,11 +944,23 @@ async fn authenticate_handle_inner<H: client::Handler>(
     if let Some(key) =
         private_key.filter(|_| !security_key && remaining.contains(&MethodKind::PublicKey))
     {
-        let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
-        let Some((m, partial)) = rejected(res) else {
-            return Ok(());
+        let (res, failure) = match super::agent::Choice::parse(key) {
+            Some(choice) => {
+                let tried = super::agent::authenticate(handle, username, choice, ask).await?;
+                (tried.result, tried.failure)
+            }
+            None => {
+                let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
+                (Some(res), key_rejected(issue))
+            }
         };
-        (remaining, key_failure, first_factor) = (m, (!partial).then_some(issue), partial);
+        if let Some(res) = res {
+            match rejected(res) {
+                None => return Ok(()),
+                Some((m, partial)) => (remaining, first_factor) = (m, partial),
+            }
+        }
+        key_failure = (!first_factor).then_some(failure);
     }
     if let Some(pwd) = password.filter(|_| remaining.contains(&MethodKind::Password)) {
         // A password rejected here would fail keyboard-interactive too; trying both
@@ -987,8 +993,8 @@ async fn authenticate_handle_inner<H: client::Handler>(
             SECURITY_KEY_UNSUPPORTED,
         ));
     }
-    if let Some(issue) = key_failure {
-        return Err(key_rejected(issue));
+    if let Some(failure) = key_failure {
+        return Err(failure);
     }
     let accepted = remaining
         .iter()
@@ -2472,7 +2478,7 @@ pub(crate) fn offered_algorithms(theirs: &[String]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
         connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
@@ -2498,7 +2504,10 @@ mod tests {
         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
     }
 
-    fn certificate(key: &russh::keys::PrivateKey, ca: &russh::keys::PrivateKey) -> String {
+    pub(crate) fn certificate(
+        key: &russh::keys::PrivateKey,
+        ca: &russh::keys::PrivateKey,
+    ) -> String {
         certificate_until(key, ca, u64::MAX)
     }
 
@@ -3325,6 +3334,28 @@ mod tests {
             .to_openssh(LineEnding::LF)
             .unwrap()
             .to_string()
+    }
+
+    #[tokio::test]
+    async fn an_agent_out_of_reach_is_named_but_leaves_the_password_usable() {
+        const KEY: &[MethodKind] = &[PublicKey];
+        const BOTH: &[MethodKind] = &[PublicKey, Password];
+        let cases = [
+            (KEY, None, Some(ErrorCode::SshAgentUnavailable)),
+            (KEY, Some(SECRET), Some(ErrorCode::SshAgentUnavailable)),
+            (BOTH, None, Some(ErrorCode::SshAgentUnavailable)),
+            (BOTH, Some(SECRET), None),
+        ];
+        for (methods, password, want) in cases {
+            let server = AuthServer {
+                methods,
+                kbd_prompt: "",
+                accept_key: true,
+            };
+            let result = auth(server, password, Some("voltius-ssh-agent")).await;
+            assert_eq!(result.is_ok(), want.is_none());
+            assert_eq!(result.err().and_then(|e| e.code()), want);
+        }
     }
 
     #[tokio::test]

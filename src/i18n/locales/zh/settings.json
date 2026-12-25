@@ -1399,6 +1399,14 @@
         "detectedNone": "已检测到：无（直接连接）",
         "passwordSaveFailed": "无法保存代理密码：{{error}}"
       },
+      "sshAgent": {
+        "title": "SSH 代理",
+        "path": "代理路径",
+        "desc": "此设备用于登录和代理转发的套接字或管道。不会同步。留空则使用系统代理。",
+        "test": "测试",
+        "reachable": "可连接。密钥数：{{count}}",
+        "desktopOnly": "SSH 代理仅适用于桌面应用。"
+      },
       "proxyCommands": {
         "title": "已允许的代理命令",
         "empty": "此设备上尚未允许任何代理命令。",

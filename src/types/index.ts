@@ -210,6 +210,12 @@ export interface RdpGateway {
   identity_id?: string;
 }
 
+/** Signs in with the SSH agent of the device that connects, not with a stored key. */
+export interface SshAgentLogin {
+  /** `algorithm base64` of the key to use; unset offers what the agent holds. */
+  key?: string;
+}
+
 export interface DatabaseContainer {
   name: string;
   runtime: ContainerEngine;
@@ -242,6 +248,7 @@ export interface Connection {
   vault_id: string;
   jump_hosts?: JumpHost[];
   env_vars?: EnvVar[];
+  ssh_agent?: SshAgentLogin;
   agent_forwarding?: boolean;
   legacy_algorithms?: boolean;
   pre_command?: string;
@@ -304,6 +311,7 @@ export interface ConnectionFormData {
   vault_id?: string;
   jump_hosts?: JumpHost[];
   env_vars?: EnvVar[];
+  ssh_agent?: SshAgentLogin;
   agent_forwarding?: boolean;
   legacy_algorithms?: boolean;
   pre_command?: string;

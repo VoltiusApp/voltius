@@ -1599,6 +1599,14 @@
         "detectedNone": "偵測到：無（直接連線）",
         "passwordSaveFailed": "無法儲存代理伺服器密碼：{{error}}"
       },
+      "sshAgent": {
+        "title": "SSH 代理程式",
+        "path": "代理程式路徑",
+        "desc": "此裝置用於登入和代理程式轉送的通訊端或管道。不會同步。留空則使用系統的代理程式。",
+        "test": "測試",
+        "reachable": "可連線。金鑰數：{{count}}",
+        "desktopOnly": "SSH 代理程式僅適用於桌面應用程式。"
+      },
       "proxyCommands": {
         "title": "允許的代理指令",
         "empty": "此裝置尚未允許任何代理指令。",

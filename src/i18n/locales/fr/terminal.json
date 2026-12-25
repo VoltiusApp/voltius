@@ -411,6 +411,10 @@
         "ownNote": "Vous seul. Vos coéquipiers gardent les réglages de l'hôte.",
         "teamNote": "« Tout le monde » modifie {{host}} pour toute l'équipe. « Moi seulement » laisse l'hôte tel quel."
       },
+      "agentWait": {
+        "title": "En attente de l'agent SSH",
+        "description": "Saisissez le code PIN de votre clé de sécurité si on vous le demande, puis touchez la clé quand elle clignote. Ou approuvez la demande dans votre agent."
+      },
       "authQuestion": {
         "title": "Le serveur demande",
         "host": "Connexion à {{host}}",

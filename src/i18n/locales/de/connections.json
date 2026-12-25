@@ -280,6 +280,15 @@
       "removeAriaLabel": "Jump-Host entfernen",
       "addButton": "Jump-Host hinzufügen"
     },
+    "sshAgent": {
+      "option": "SSH-Agent",
+      "identityHint": "Für einen SSH-Agent „Keine Identität“ wählen.",
+      "anyKey": "Jeder Schlüssel, den der Agent anbietet",
+      "notHeld": "Derzeit nicht im Agent",
+      "hint": "Der Schlüssel bleibt im Agent des Geräts, das verbindet. Der Agent signiert damit. Funktioniert auch mit Hardware-Schlüsseln.",
+      "reload": "Schlüssel neu laden",
+      "desktopOnly": "Die Anmeldung über einen SSH-Agent funktioniert nur in der Desktop-App."
+    },
     "keySelector": {
       "inlinePrivateKey": "Direkt eingegebener privater Schlüssel",
       "unnamedKey": "Unbenannter Schlüssel"

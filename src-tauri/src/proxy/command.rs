@@ -442,9 +442,7 @@ impl std::ops::Deref for Trust {
 
 static DEVICE_TRUST: LazyLock<Mutex<Trust>> = LazyLock::new(|| {
     Mutex::new(Trust(crate::device_trust::DeviceTrust::new(
-        crate::storage::config::config_dir_peek()
-            .join("local")
-            .join("proxy_command_trust.json"),
+        crate::storage::device::path("proxy_command_trust.json"),
     )))
 });
 

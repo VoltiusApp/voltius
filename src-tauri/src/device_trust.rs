@@ -4,6 +4,7 @@
 //! The list lives in this device's config dir, below `local/`, which neither
 //! sync, the backup blob nor an account switch touches.
 
+use crate::storage::device;
 use std::path::PathBuf;
 
 /// A JSON array of exact, already-validated values, read from disk on every use
@@ -23,10 +24,7 @@ impl DeviceTrust {
     }
 
     pub fn list(&self) -> Vec<String> {
-        std::fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        device::read(&self.path)
     }
 
     pub fn contains(&self, value: &str) -> bool {
@@ -34,11 +32,7 @@ impl DeviceTrust {
     }
 
     fn save(&self, values: &[String]) -> Result<(), String> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let text = serde_json::to_string_pretty(values).map_err(|e| e.to_string())?;
-        crate::storage::secrets::write_atomic(&self.path, text.as_bytes()).map_err(String::from)
+        device::write(&self.path, values)
     }
 
     pub fn add(&self, value: &str) -> Result<(), String> {

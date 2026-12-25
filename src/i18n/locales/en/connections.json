@@ -280,6 +280,15 @@
       "removeAriaLabel": "Remove jump host",
       "addButton": "Add Jump Host"
     },
+    "sshAgent": {
+      "option": "SSH agent",
+      "identityHint": "To use an SSH agent, choose “No identity”.",
+      "anyKey": "Any key the agent offers",
+      "notHeld": "Not in the agent right now",
+      "hint": "The key stays in the agent of the device that connects, which signs for it. Works with hardware keys.",
+      "reload": "Reload keys",
+      "desktopOnly": "Signing in through an SSH agent works only in the desktop app."
+    },
     "keySelector": {
       "inlinePrivateKey": "Inline private key",
       "unnamedKey": "Unnamed Key"

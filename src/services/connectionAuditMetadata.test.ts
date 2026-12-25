@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/services/vault", () => ({ getSecret: h.getSecret, storeSecret: h.storeSecret }));
 vi.mock("@/services/publicKeyStore", () => ({ derivePublicKey: h.derivePublicKey }));
 
+import { agentKeyMaterial } from "@/services/credentialLogic";
 import { connectionAuditMetadata, sshPublicKeyFingerprint } from "./connectionAuditMetadata";
 
 const PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGrSaGvq7gF8+ggYkHAkB5T/9DsWjY2QeMdohYMJr1bO";
@@ -43,4 +44,11 @@ test("team identity carries its id; the public key is derived in memory when not
 test("a password on the host is the host source without fingerprint", async () => {
   expect(await connectionAuditMetadata({ username: "root", password: "pw" }, isOwn)).toEqual({ identity_source: "host" });
   expect(await connectionAuditMetadata(undefined, isOwn)).toBeUndefined();
+});
+
+test("a key in the SSH agent is named by the public key the host asks for, if it asks for one", async () => {
+  expect(await connectionAuditMetadata({ username: "root", privateKey: agentKeyMaterial({ key: PUB }) }, isOwn))
+    .toEqual({ identity_source: "host", key_fingerprint: FP });
+  expect(await connectionAuditMetadata({ username: "root", privateKey: agentKeyMaterial({}) }, isOwn)).toEqual({ identity_source: "host" });
+  expect(h.derivePublicKey).not.toHaveBeenCalled();
 });

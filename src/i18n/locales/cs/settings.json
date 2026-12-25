@@ -1610,6 +1610,14 @@
         "detectedNone": "Zjištěno: žádná (přímé připojení)",
         "passwordSaveFailed": "Heslo proxy se nepodařilo uložit: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH agent",
+        "path": "Cesta k agentovi",
+        "desc": "Socket nebo roura pro přihlášení a přeposílání agenta na tomto zařízení. Nesynchronizuje se. Prázdné pole použije agenta systému.",
+        "test": "Otestovat",
+        "reachable": "Dostupný. Klíče: {{count}}",
+        "desktopOnly": "SSH agent funguje jen v desktopové aplikaci."
+      },
       "proxyCommands": {
         "title": "Povolené příkazy proxy",
         "empty": "Na tomto zařízení zatím není povolen žádný příkaz proxy.",

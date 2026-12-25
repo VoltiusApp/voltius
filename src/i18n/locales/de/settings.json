@@ -1361,6 +1361,14 @@
         "detectedNone": "Erkannt: keiner (direkte Verbindung)",
         "passwordSaveFailed": "Das Proxy-Passwort konnte nicht gespeichert werden: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH-Agent",
+        "path": "Pfad des Agents",
+        "desc": "Socket oder Pipe für die Anmeldung und die Agent-Weiterleitung auf diesem Gerät. Wird nicht synchronisiert. Leer lassen für den Agent des Systems.",
+        "test": "Testen",
+        "reachable": "Erreichbar. Schlüssel: {{count}}",
+        "desktopOnly": "Der SSH-Agent funktioniert nur in der Desktop-App."
+      },
       "proxyCommands": {
         "title": "Erlaubte Proxy-Befehle",
         "empty": "Auf diesem Gerät wurde noch kein Proxy-Befehl erlaubt.",

@@ -400,6 +400,10 @@
         "ownNote": "Nur für dich. Teammitglieder behalten die Einstellungen des Hosts.",
         "teamNote": "„Alle“ ändert {{host}} für das ganze Team. „Nur mich“ lässt den Host, wie er ist."
       },
+      "agentWait": {
+        "title": "Warte auf den SSH-Agent",
+        "description": "Gib die PIN deines Sicherheitsschlüssels ein, falls danach gefragt wird, und berühre den Schlüssel, sobald er blinkt. Oder bestätige die Anfrage in deinem Agent."
+      },
       "authQuestion": {
         "title": "Der Server fragt",
         "host": "Anmeldung bei {{host}}",

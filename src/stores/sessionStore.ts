@@ -912,14 +912,17 @@ async function persistConnectAuth(connection: Connection, override: ConnectRetry
 
   if (override.identityId) {
     const identity = findLoadedIdentity(override.identityId);
+    data.ssh_agent = undefined;
     data.identity_id = override.identityId;
     data.key_id = undefined;
     data.auth_type = identity?.key_id ? "key" : "password";
   } else if (override.keyId) {
+    data.ssh_agent = undefined;
     data.identity_id = undefined;
     data.key_id = override.keyId;
     data.auth_type = "key";
   } else if (override.privateKey?.trim()) {
+    data.ssh_agent = undefined;
     data.identity_id = undefined;
     data.key_id = undefined;
     data.auth_type = "key";
@@ -928,6 +931,7 @@ async function persistConnectAuth(connection: Connection, override: ConnectRetry
       await storeSecret(`passphrase:${connection.id}`, override.passphrase).catch(reportUploadFailure("persistConnectAuth"));
     }
   } else if (override.password) {
+    data.ssh_agent = undefined;
     data.identity_id = undefined;
     data.key_id = undefined;
     data.auth_type = "password";

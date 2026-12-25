@@ -400,6 +400,10 @@
         "ownNote": "Only you. Teammates keep the host's own settings.",
         "teamNote": "Everyone updates {{host}} for the whole team. Only me leaves the host as it is."
       },
+      "agentWait": {
+        "title": "Waiting for the SSH agent",
+        "description": "Enter your security key's PIN if asked, then touch the key when it blinks. Or approve the request in your agent."
+      },
       "authQuestion": {
         "title": "The server asks",
         "host": "Sign-in to {{host}}",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { DecisionPanel } from "./DecisionPanel";
+import { useAskingHost } from "./hooks";
 import type { AuthPromptEvent } from "@/services/authPrompt";
 
 /** A server's sign-in questions (a verification code, a password it was not given), answered by the user. */
@@ -23,10 +24,7 @@ export function AuthQuestionPanel({
   const codeIndex = event.prompts.findIndex((p) => p.kind === "code");
   const complete = answers.every((a) => a.length > 0);
   const set = (i: number, value: string) => setAnswers((prev) => prev.map((a, j) => (j === i ? value : a)));
-  const asker =
-    event.hop.jump_index === null
-      ? t("terminal.overlay.authQuestion.host", { host: event.hop.host })
-      : t("terminal.overlay.authQuestion.jumpHost", { host: event.hop.host });
+  const asker = useAskingHost(event.hop);
 
   const insertCode = async () => {
     if (!fillCode || codeIndex < 0) return;

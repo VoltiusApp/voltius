@@ -411,6 +411,10 @@
         "ownNote": "Apenas você. Os colegas de equipe mantêm as configurações do próprio host.",
         "teamNote": "Todos atualizam {{host}} para toda a equipe. \"Apenas eu\" deixa o host como está."
       },
+      "agentWait": {
+        "title": "A aguardar o agente SSH",
+        "description": "Introduza o PIN da sua chave de segurança, se for pedido, e toque na chave quando ela piscar. Ou aprove o pedido no seu agente."
+      },
       "authQuestion": {
         "title": "O servidor pergunta",
         "host": "Início de sessão em {{host}}",

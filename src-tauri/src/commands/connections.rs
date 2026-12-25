@@ -77,6 +77,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         port_knock: data.port_knock,
         netbird: data.netbird,
         wake_on_lan: data.wake_on_lan,
+        ssh_agent: data.ssh_agent,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -154,7 +155,7 @@ connection_clocks! {
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
         pre_snippet_id, post_snippet_id, ask_vars_each_time, login_scripts,
         terminal_encoding, distro, icon, ping_disabled, share_connection,
-        shell_integration, keepalive_preset, auth_timeout_secs, detected_ports, forward_ports, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
+        shell_integration, keepalive_preset, auth_timeout_secs, detected_ports, forward_ports, persist_session, proxy, port_knock, netbird, wake_on_lan, ssh_agent, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
         serial_auto_reconnect, telnet_local_echo, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
         local, notes, sort_key,
@@ -233,6 +234,7 @@ fn build_connection(
         port_knock: data.port_knock,
         netbird: data.netbird,
         wake_on_lan: data.wake_on_lan,
+        ssh_agent: data.ssh_agent,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -355,7 +357,7 @@ mod tests {
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
         JumpHost, LocalSettings, LoginScript, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode,
-        ProxyOverride, RdpGateway, RdpSettings, VncSettings, WakeOnLan,
+        ProxyOverride, RdpGateway, RdpSettings, SshAgentLogin, VncSettings, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -417,6 +419,7 @@ mod tests {
             port_knock: None,
             netbird: None,
             wake_on_lan: None,
+            ssh_agent: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),
@@ -520,6 +523,9 @@ mod tests {
                 port: Some(7),
                 on_connect: true,
                 wait_secs: Some(20),
+            }),
+            ssh_agent: Some(SshAgentLogin {
+                key: Some("ssh-ed25519 AAAA".into()),
             }),
             connection_type: ConnectionType::Serial,
             serial_port: Some("/dev/ttyU1".into()),
@@ -882,6 +888,7 @@ mod tests {
             "share_connection",
             "shell_integration",
             "sort_key",
+            "ssh_agent",
             "tags",
             "telnet_local_echo",
             "terminal_encoding",
@@ -894,7 +901,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 54);
+        assert_eq!(keys.len(), 55);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -915,6 +922,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 54);
+        assert_eq!(seeded.len(), 55);
     }
 }

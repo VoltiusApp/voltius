@@ -280,6 +280,15 @@
       "removeAriaLabel": "移除跳板机",
       "addButton": "添加跳板机"
     },
+    "sshAgent": {
+      "option": "SSH 代理",
+      "identityHint": "要使用 SSH 代理，请选择“无身份”。",
+      "anyKey": "代理提供的任意密钥",
+      "notHeld": "当前不在代理中",
+      "hint": "密钥保留在发起连接的设备的代理中，由代理签名。支持硬件密钥。",
+      "reload": "重新加载密钥",
+      "desktopOnly": "通过 SSH 代理登录仅适用于桌面应用。"
+    },
     "keySelector": {
       "inlinePrivateKey": "内联私钥",
       "unnamedKey": "未命名密钥"

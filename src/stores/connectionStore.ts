@@ -43,7 +43,7 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     name: c.name, host: c.host, port: c.port, username: c.username,
     auth_type: c.auth_type, tags: c.tags, identity_id: c.identity_id, key_id: c.key_id,
     folder_id: c.folder_id, vault_id: c.vault_id, jump_hosts: c.jump_hosts, env_vars: c.env_vars,
-    agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
+    ssh_agent: c.ssh_agent, agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
     pre_snippet_id: c.pre_snippet_id, post_snippet_id: c.post_snippet_id, ask_vars_each_time: c.ask_vars_each_time,
     login_scripts: c.login_scripts,
     terminal_encoding: c.terminal_encoding, distro: c.distro, icon: c.icon, pinned: c.pinned,
