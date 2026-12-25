@@ -1634,6 +1634,7 @@
       "clearShortcut": "Очистить сочетание клавиш",
       "conflict": "Конфликт",
       "aliasTitle": "Фиксированное сочетание",
+      "descInTerminal": "{{desc}}. В терминале: {{chord}}",
       "group": {
         "global": "Глобальные",
         "tabs": "Вкладки",

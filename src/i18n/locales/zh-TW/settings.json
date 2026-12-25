@@ -1839,6 +1839,7 @@
       "clearShortcut": "清除快速鍵",
       "conflict": "衝突",
       "aliasTitle": "固定快速鍵",
+      "descInTerminal": "{{desc}}。在終端機中請使用 {{chord}}",
       "group": {
         "global": "全域",
         "tabs": "分頁",

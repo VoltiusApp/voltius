@@ -1606,6 +1606,7 @@
       "clearShortcut": "ショートカットをクリア",
       "conflict": "競合",
       "aliasTitle": "固定ショートカット",
+      "descInTerminal": "{{desc}}。ターミナル内では {{chord}} を使います",
       "group": {
         "global": "グローバル",
         "tabs": "タブ",

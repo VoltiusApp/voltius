@@ -1620,6 +1620,7 @@
       "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
       "aliasTitle": "Raccourci fixe",
+      "descInTerminal": "{{desc}}. Dans un terminal, utilisez {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Onglets",

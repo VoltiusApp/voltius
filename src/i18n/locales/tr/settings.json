@@ -1439,6 +1439,7 @@
       "clearShortcut": "Kısayolu temizle",
       "conflict": "Çakışma",
       "aliasTitle": "Sabit kısayol",
+      "descInTerminal": "{{desc}}. Terminalde {{chord}} kullanın",
       "group": {
         "global": "Genel",
         "tabs": "Sekmeler",

@@ -126,7 +126,6 @@ describe("terminal search chords", () => {
 
   it.each([
     ["Ctrl+K", { key: "k", ctrlKey: true }],
-    ["Ctrl+F", { key: "f", ctrlKey: true }],
     ["F1", { key: "F1" }],
   ])("leaves %s to the shell", (_name, init) => {
     useUIStore.getState().setOmniOpen(false);
@@ -142,9 +141,9 @@ describe("terminal search chords", () => {
     expect(claim.prevented).not.toHaveBeenCalled();
   });
 
-  it("claims Ctrl+Shift+F, so only the terminal widget opens", () => {
+  it("claims Ctrl+F, so only the terminal widget opens", () => {
     render(<Harness sessionId="search-claims" />);
-    const e = new KeyboardEvent("keydown", { key: "F", ctrlKey: true, shiftKey: true });
+    const e = new KeyboardEvent("keydown", { key: "f", ctrlKey: true });
     const claim = watchClaim(e);
     expect(lastKeyHandler()(e)).toBe(false);
     expect(getTerminalSearchController("search-claims")!.getSnapshot().open).toBe(true);

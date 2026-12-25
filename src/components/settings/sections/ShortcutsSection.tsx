@@ -9,13 +9,13 @@ import {
   isPluginChordAllowed,
   isTabShortcutId,
   normalizeShortcutKey,
+  omniTerminalAlias,
   pluginDefaultAlias,
   pluginShortcutAlias,
   shortcutParams,
   sameChord,
   TAB_SHORTCUT_COUNT,
   tabShortcutId,
-  terminalSearchAlias,
   UNBOUND_ALIAS,
   type ShortcutAlias,
   type ShortcutSlot,
@@ -78,24 +78,27 @@ export default function ShortcutsSection() {
   useFilterShortcut(searchRef);
 
   const rows = useMemo<Row[]>(() => {
-    const bindings = { shortcuts, pluginShortcuts, pluginBindings };
-    const searchAlias = terminalSearchAlias(bindings);
+    const omniInTerminal = omniTerminalAlias(shortcuts);
     const core: Row[] = shortcuts.map((sc) => {
       const def = getDefaultShortcut(sc.id);
       const params = shortcutParams(sc.id);
+      const description = params ? t(sc.descriptionKey, params) : t(sc.descriptionKey);
       return {
         id: sc.id,
         label: params ? t(sc.labelKey, params) : t(sc.labelKey),
-        description: params ? t(sc.descriptionKey, params) : t(sc.descriptionKey),
+        description: sc.id === "omni" && omniInTerminal
+          ? t("settings.shortcuts.descInTerminal", { desc: description, chord: formatShortcut(omniInTerminal) })
+          : description,
         alias: sc,
         defaultAlias: def
           ? { key: def.defaultKey, ctrl: def.ctrl, shift: def.shift, alt: def.alt }
           : sc,
         secondary: sc.secondary ?? UNBOUND_ALIAS,
         supportsSecondary: isTabShortcutId(sc.id),
-        aliases: sc.id === "terminal-search" && searchAlias ? [searchAlias] : getAliases(sc.id) ?? [],
+        aliases: getAliases(sc.id) ?? [],
       };
     });
+    const bindings = { shortcuts, pluginShortcuts, pluginBindings };
     const plugins: Row[] = pluginShortcuts.map((def) => ({
       id: def.id,
       label: def.label(),
@@ -176,7 +179,7 @@ export default function ShortcutsSection() {
       const existing = rows.find((row) => {
         const chords = row.id === recording.id
           ? [recording.slot === 1 ? row.secondary : row.alias]
-          : [row.alias, row.secondary, ...(getAliases(row.id) ?? [])];
+          : [row.alias, row.secondary, ...row.aliases];
         return chords.some((alias) => sameChord(alias, chord));
       });
       if (existing) {

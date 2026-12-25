@@ -1606,6 +1606,7 @@
       "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
       "aliasTitle": "Fixed shortcut",
+      "descInTerminal": "{{desc}}. In a terminal, use {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Tabs",

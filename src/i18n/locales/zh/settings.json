@@ -1594,6 +1594,7 @@
       "clearShortcut": "清除快捷键",
       "conflict": "冲突",
       "aliasTitle": "固定快捷键",
+      "descInTerminal": "{{desc}}。在终端中请使用 {{chord}}",
       "group": {
         "global": "全局",
         "tabs": "标签页",

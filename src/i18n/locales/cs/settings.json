@@ -1865,6 +1865,7 @@
       "clearShortcut": "Vymazat zkratku",
       "conflict": "Konflikt",
       "aliasTitle": "Pevná zkratka",
+      "descInTerminal": "{{desc}}. V terminálu použijte {{chord}}",
       "group": {
         "global": "Globální",
         "tabs": "Karty",

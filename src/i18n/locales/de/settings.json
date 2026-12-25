@@ -1606,6 +1606,7 @@
       "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
       "aliasTitle": "Festes Tastenkürzel",
+      "descInTerminal": "{{desc}}. Im Terminal: {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Tabs",

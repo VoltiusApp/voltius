@@ -193,18 +193,14 @@ export function pluginShortcutAlias(state: ShortcutBindings, def: PluginShortcut
   return state.pluginBindings[def.id] ?? pluginDefaultAlias(state, def);
 }
 
-const TERMINAL_SEARCH_CHORD: ShortcutAlias = { key: "f", ctrl: true, shift: true, alt: false };
-
 const atDefaultChord = (sc: Shortcut) => sameChord(sc, chordOfDefault(getDefaultShortcut(sc.id)!));
 
-/** Ctrl+Shift+F stands in for the default Ctrl+F, unless a shortcut or plugin holds it. */
-export function terminalSearchAlias(state: ShortcutBindings): ShortcutAlias | undefined {
-  const search = state.shortcuts.find((sc) => sc.id === "terminal-search");
-  if (!search || !atDefaultChord(search) || !sharesCtrlWithShell(TERMINAL_SEARCH_CHORD.key)) return undefined;
-  const holds = (alias: ShortcutAlias) => sameChord(alias, TERMINAL_SEARCH_CHORD);
-  const taken = state.shortcuts.some((sc) => holds(sc) || holds(sc.secondary ?? UNBOUND_ALIAS))
-    || state.pluginShortcuts.some((p) => holds(pluginShortcutAlias(state, p)));
-  return taken ? undefined : TERMINAL_SEARCH_CHORD;
+const omniOf = (shortcuts: Shortcut[]) => shortcuts.find((sc) => sc.id === "omni")!;
+
+/** The chord that opens Omni Search in a focused terminal while its default Ctrl+K goes to the shell. */
+export function omniTerminalAlias(shortcuts: Shortcut[]): ShortcutAlias | undefined {
+  const omni = omniOf(shortcuts);
+  return atDefaultChord(omni) && sharesCtrlWithShell(omni.key) ? ALIASES.omni[0] : undefined;
 }
 
 function toShortcut(s: ShortcutDefault): Shortcut {
@@ -431,16 +427,15 @@ export function matchShortcut(id: string, e: KeyboardEvent): boolean {
   if (!sc || secondaryModifier(e)) return false;
   return matchShortcutAlias(sc, e)
     || matchShortcutAlias(sc.secondary ?? UNBOUND_ALIAS, e)
-    || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false)
-    || (id === "terminal-search" && matchShortcutAlias(TERMINAL_SEARCH_CHORD, e) && !!terminalSearchAlias(state));
+    || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false);
 }
 
-/** matchShortcut for a focused terminal: default Ctrl+key chords and F1 go to the shell, a chord the user chose does not. */
-export function matchTerminalShortcut(id: "omni" | "terminal-search", e: KeyboardEvent): boolean {
-  if (!matchShortcut(id, e)) return false;
+/** Omni Search in a focused terminal: the default Ctrl+K and F1 go to the shell, a chord the user chose does not. */
+export function matchOmniInTerminal(e: KeyboardEvent): boolean {
+  if (!matchShortcut("omni", e)) return false;
   if (e.shiftKey || e.metaKey) return true;
-  const sc = useShortcutStore.getState().shortcuts.find((s) => s.id === id)!;
-  return !atDefaultChord(sc) && matchShortcutAlias(sc, e);
+  const omni = omniOf(useShortcutStore.getState().shortcuts);
+  return !atDefaultChord(omni) && matchShortcutAlias(omni, e);
 }
 
 export type SessionShortcut = readonly [id: string, run: (sessionId: string) => void];

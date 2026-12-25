@@ -1620,6 +1620,7 @@
       "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
       "aliasTitle": "Atalho fixo",
+      "descInTerminal": "{{desc}}. Em um terminal, use {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Abas",
