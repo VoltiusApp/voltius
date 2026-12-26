@@ -5,6 +5,13 @@
       "expand": "Expandir barra de separadores",
       "resize": "Redimensionar barra de separadores"
     },
+    "hostTree": {
+      "show": "Mostrar hosts",
+      "hide": "Ocultar hosts",
+      "expandAll": "Expandir todas as pastas",
+      "collapseAll": "Recolher todas as pastas",
+      "resize": "Redimensionar árvore de hosts"
+    },
     "terminalWindows": {
       "move": "Mover separador para outra janela",
       "newWindow": "Nova janela",

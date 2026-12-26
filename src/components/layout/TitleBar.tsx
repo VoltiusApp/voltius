@@ -28,6 +28,7 @@ import { GREYED_CLASS } from "@/components/shared/greyed";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { useToggle } from "@/stores/toggleSettingsStore";
+import { toggleHostTree, useHostTreeStore } from "@/stores/hostTreeStore";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
 import { isTerminalSession } from "@/utils/sessionType";
 import { TabStrip } from "@/components/layout/TabStrip";
@@ -45,6 +46,8 @@ export default function TitleBar() {
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const setSftpPanelOpen = useUIStore((s) => s.setSftpPanelOpen);
   const [sideTabs] = useToggle("side-tabs");
+  const [hostTree] = useToggle("host-tree");
+  const hostTreeOpen = useHostTreeStore((s) => s.open);
   const activeThemeName = useThemeStore((s) => s.getActiveTheme().name);
   const { sessions: allSessions, activeSessionId } = useSessionStore();
   const sessions = useWindowSessions(allSessions);
@@ -151,6 +154,10 @@ export default function TitleBar() {
           <Icon icon={SFTP_TAB_ICON} width={20} />
           {!isSftpCompact && <span>{t("layout.titleBar.sftp")}</span>}
         </button>
+
+        {hostTree && showTerminal && (
+          <PanelToggle icon="lucide:panel-left" title={t(hostTreeOpen ? "layout.hostTree.hide" : "layout.hostTree.show")} open={hostTreeOpen} onClick={toggleHostTree} />
+        )}
 
         {/* Separator */}
         {sessions.length > 0 && !sideTabs && (
@@ -269,20 +276,7 @@ export default function TitleBar() {
       {/* Right panel toggle — only in terminal view */}
       {showTerminal && (
         <div className="flex items-center px-2 shrink-0">
-          <button
-            onClick={() => toggleRightPanel()}
-            className="p-1.5 rounded-md transition-all"
-            style={{
-              background: rightPanelOpen ? "var(--t-tab-active-bg)" : "transparent",
-              color: rightPanelOpen ? "var(--t-tab-active-text)" : "var(--t-text-secondary)",
-              border: rightPanelOpen ? "1px solid var(--t-tab-active-border)" : "1px solid transparent",
-            }}
-            title={t("layout.titleBar.themesTools", { theme: activeThemeName })}
-            onMouseEnter={(e) => { if (!rightPanelOpen) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)"; } }}
-            onMouseLeave={(e) => { if (!rightPanelOpen) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-secondary)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; } }}
-          >
-            <Icon icon="lucide:panel-right" width={16} />
-          </button>
+          <PanelToggle icon="lucide:panel-right" title={t("layout.titleBar.themesTools", { theme: activeThemeName })} open={rightPanelOpen} onClick={() => toggleRightPanel()} />
         </div>
       )}
 
@@ -381,5 +375,24 @@ function SyncIndicator({ anchorRef, sync, active, onClick }: {
         <EffectiveSyncIcon sync={sync} motion={motion} width={18} />
       </button>
     </div>
+  );
+}
+
+function PanelToggle({ icon, title, open, onClick }: { icon: string; title: string; open: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="p-1.5 rounded-md shrink-0 transition-all"
+      style={{
+        background: open ? "var(--t-tab-active-bg)" : "transparent",
+        color: open ? "var(--t-tab-active-text)" : "var(--t-text-secondary)",
+        border: open ? "1px solid var(--t-tab-active-border)" : "1px solid transparent",
+      }}
+      title={title}
+      onMouseEnter={(e) => { if (!open) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)"; } }}
+      onMouseLeave={(e) => { if (!open) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-secondary)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; } }}
+    >
+      <Icon icon={icon} width={16} />
+    </button>
   );
 }

@@ -5,6 +5,13 @@
       "expand": "タブバーを展開",
       "resize": "タブバーの幅を調整"
     },
+    "hostTree": {
+      "show": "ホストを表示",
+      "hide": "ホストを非表示",
+      "expandAll": "すべてのフォルダーを展開",
+      "collapseAll": "すべてのフォルダーを折りたたむ",
+      "resize": "ホストツリーの幅を調整"
+    },
     "terminalWindows": {
       "move": "タブをウィンドウに移動",
       "newWindow": "新しいウィンドウ",

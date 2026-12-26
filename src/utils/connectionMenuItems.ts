@@ -13,6 +13,8 @@ export interface ConnectionMenuOptions {
   vaults?: VaultOption[];
   isSynced: boolean;
   pingDisabled: boolean;
+  /** Cut and Copy; on unless the caller has no page selection for them to act on. */
+  clipboard?: boolean;
   connectShortcut?: string;
   duplicateShortcut?: string;
   onConnect?: () => void;
@@ -40,6 +42,7 @@ export function buildConnectionMenuItems({
   vaults,
   isSynced,
   pingDisabled,
+  clipboard = true,
   connectShortcut,
   duplicateShortcut,
   onConnect,
@@ -73,7 +76,7 @@ export function buildConnectionMenuItems({
       icon: pingDisabled ? "lucide:wifi" : "lucide:wifi-off",
       onClick: onTogglePing,
     },
-    ...clipboardMenuItems(t),
+    ...(clipboard ? clipboardMenuItems(t) : []),
     ...(onDelete ? [{ label: t("common.action.delete"), icon: "lucide:trash-2", onClick: onDelete, danger: true, divider: true, shortcut: getShortcutHint("delete") }] : []),
   ];
 }

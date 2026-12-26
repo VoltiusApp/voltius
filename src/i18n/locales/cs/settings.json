@@ -117,6 +117,10 @@
         "title": "Postranní lišta karet",
         "desc": "Zobrazit karty jako svislou lištu vlevo napříč terminálem, trezory a SFTP."
       },
+      "hostTree": {
+        "title": "Strom hostitelů",
+        "desc": "Zobrazit hostitele a složky v panelu vlevo od terminálu."
+      },
       "databaseCompactRows": {
         "title": "Kompaktní řádky tabulek",
         "desc": "Mřížky výsledků databáze zobrazí více řádků najednou, s menšími mezerami kolem každého."
@@ -1781,6 +1785,9 @@
       },
       "sideTabs": {
         "label": "Postranní lišta karet"
+      },
+      "hostTree": {
+        "label": "Strom hostitelů"
       },
       "databaseCompactRows": {
         "label": "Kompaktní řádky tabulek"

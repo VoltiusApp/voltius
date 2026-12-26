@@ -115,6 +115,10 @@
         "title": "Side tab bar",
         "desc": "Show tabs in a vertical rail on the left, across terminal, vault and SFTP views."
       },
+      "hostTree": {
+        "title": "Host tree",
+        "desc": "Show your hosts and folders in a panel on the left of the terminal."
+      },
       "databaseCompactRows": {
         "title": "Compact table rows",
         "desc": "Database result grids show more rows at once, with less space around each."
@@ -1524,6 +1528,9 @@
       },
       "sideTabs": {
         "label": "Side tab bar"
+      },
+      "hostTree": {
+        "label": "Host tree"
       },
       "databaseCompactRows": {
         "label": "Compact table rows"

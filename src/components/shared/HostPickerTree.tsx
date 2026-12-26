@@ -50,6 +50,16 @@ export function HostPickerTree({ rows, recent, onToggleFolder, renderHost, densi
   );
 }
 
+export function HostPickerEmpty({ hasHosts, hasMatches }: { hasHosts: boolean; hasMatches: boolean }) {
+  const { t } = useTranslation();
+  if (hasHosts && hasMatches) return null;
+  return (
+    <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">
+      {t(hasHosts ? "shared.hostPicker.noHostsMatch" : "shared.hostPicker.noHostsConfigured")}
+    </p>
+  );
+}
+
 /** `restHeading`: title the hosts that follow, when nothing else heads them. */
 export function RecentHostsGroup({ recent, renderHost, heading, restHeading }: {
   recent: Connection[];

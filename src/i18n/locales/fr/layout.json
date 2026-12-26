@@ -5,6 +5,13 @@
       "expand": "Développer la barre d'onglets",
       "resize": "Redimensionner la barre d'onglets"
     },
+    "hostTree": {
+      "show": "Afficher les hôtes",
+      "hide": "Masquer les hôtes",
+      "expandAll": "Développer tous les dossiers",
+      "collapseAll": "Réduire tous les dossiers",
+      "resize": "Redimensionner l'arborescence des hôtes"
+    },
     "terminalWindows": {
       "move": "Déplacer l’onglet vers une fenêtre",
       "newWindow": "Nouvelle fenêtre",

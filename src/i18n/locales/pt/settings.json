@@ -116,6 +116,10 @@
         "title": "Barra lateral de abas",
         "desc": "Mostra as abas numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
       },
+      "hostTree": {
+        "title": "Árvore de hosts",
+        "desc": "Mostra os seus hosts e pastas num painel à esquerda do terminal."
+      },
       "databaseCompactRows": {
         "title": "Linhas de tabela compactas",
         "desc": "As grades de resultados do banco de dados mostram mais linhas de uma vez, com menos espaço em volta de cada uma."
@@ -1537,6 +1541,9 @@
       },
       "sideTabs": {
         "label": "Barra lateral de abas"
+      },
+      "hostTree": {
+        "label": "Árvore de hosts"
       },
       "databaseCompactRows": {
         "label": "Linhas de tabela compactas"

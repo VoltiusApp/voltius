@@ -115,6 +115,10 @@
         "title": "Seitenleiste für Tabs",
         "desc": "Tabs in einer vertikalen Leiste links anzeigen – in Terminal-, Tresor- und SFTP-Ansichten."
       },
+      "hostTree": {
+        "title": "Host-Baum",
+        "desc": "Hosts und Ordner in einem Bereich links neben dem Terminal anzeigen."
+      },
       "databaseCompactRows": {
         "title": "Kompakte Tabellenzeilen",
         "desc": "Ergebnisraster von Datenbanken zeigen mehr Zeilen auf einmal, mit weniger Abstand um jede Zeile."
@@ -1524,6 +1528,9 @@
       },
       "sideTabs": {
         "label": "Seitenleiste für Tabs"
+      },
+      "hostTree": {
+        "label": "Host-Baum"
       },
       "databaseCompactRows": {
         "label": "Kompakte Tabellenzeilen"
