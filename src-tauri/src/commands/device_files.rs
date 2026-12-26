@@ -226,7 +226,7 @@ mod serving {
     fn alert(app: AppHandle, body: String) -> Alert {
         Arc::new(move |prompt: &ApprovalPrompt| {
             let focused = app
-                .webview_windows()
+                .windows()
                 .values()
                 .any(|w| w.is_focused().unwrap_or(false));
             if focused {
