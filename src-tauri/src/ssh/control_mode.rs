@@ -240,7 +240,7 @@ pub fn decode_octal(data: &[u8]) -> Vec<u8> {
 
 const SEND_KEYS_CHUNK: usize = 256;
 
-pub const STATE_FORMAT: &str = "#{pane_id} #{version} #{alternate_on} #{alternate_saved_x} #{alternate_saved_y} #{cursor_x} #{cursor_y} #{cursor_flag} #{insert_flag} #{keypad_cursor_flag} #{keypad_flag} #{mouse_standard_flag} #{mouse_button_flag} #{mouse_all_flag} #{mouse_sgr_flag} #{mouse_utf8_flag} #{wrap_flag} #{origin_flag} #{scroll_region_upper} #{scroll_region_lower} #{history_size} #{pane_height}";
+pub const STATE_FORMAT: &str = "#{pane_id} #{version} #{alternate_on} #{alternate_saved_x} #{alternate_saved_y} #{cursor_x} #{cursor_y} #{cursor_flag} #{insert_flag} #{keypad_cursor_flag} #{keypad_flag} #{mouse_standard_flag} #{mouse_button_flag} #{mouse_all_flag} #{mouse_sgr_flag} #{mouse_utf8_flag} #{wrap_flag} #{origin_flag} #{scroll_region_upper} #{scroll_region_lower} #{history_size} #{pane_height} #{session_created} #{client_created} #{bracket_paste_flag}";
 
 const SYNC_RESET: &str = "\x1b[?1049l\x1b[r\x1b[m\x1b[?6l\x1b[?7h\x1b[4l\x1b[?1l\x1b>\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1005l\x1b[?1006l\x1b[?25h\x1b[H\x1b[2J\x1b[3J";
 
@@ -317,13 +317,16 @@ pub struct PaneState {
     pub scroll_lower: u32,
     pub history_size: u32,
     pub pane_height: u32,
+    pub new_session: bool,
+    /// Unknown before tmux 3.7.
+    pub bracketed_paste: Option<bool>,
 }
 
 impl PaneState {
     pub fn parse(line: &[u8]) -> Option<Self> {
         let text = std::str::from_utf8(line).ok()?;
         let f: Vec<&str> = text.split(' ').collect();
-        if f.len() != 22 {
+        if !(24..=25).contains(&f.len()) {
             return None;
         }
         let n = |i: usize| f[i].parse::<u32>().unwrap_or(0);
@@ -351,6 +354,12 @@ impl PaneState {
             scroll_lower: n(19),
             history_size: n(20),
             pane_height: n(21),
+            new_session: n(22) >= n(23),
+            bracketed_paste: match f.get(24) {
+                Some(&"1") => Some(true),
+                Some(&"0") => Some(false),
+                _ => None,
+            },
         })
     }
 }
@@ -405,6 +414,16 @@ pub fn sync_bytes(
     rows: u32,
 ) -> Vec<u8> {
     let mut out = SYNC_RESET.as_bytes().to_vec();
+    // The client keeps both modes across a drop, so a new session must not inherit them.
+    if s.new_session {
+        out.extend_from_slice(b"\x1b[?1004l");
+    }
+    match s.bracketed_paste {
+        Some(true) => out.extend_from_slice(b"\x1b[?2004h"),
+        Some(false) => out.extend_from_slice(b"\x1b[?2004l"),
+        None if s.new_session => out.extend_from_slice(b"\x1b[?2004l"),
+        None => {}
+    }
     let history = if s.history_size == 0 {
         &[][..]
     } else {
@@ -927,7 +946,7 @@ mod tests {
     }
 
     const STATE_3_2A: &[u8] =
-        b"%0 3.2a 0 4294967295 4294967295 2 0 1 0 0 0 0 0 0 0 0 1 0 0 29 0 30";
+        b"%0 3.2a 0 4294967295 4294967295 2 0 1 0 0 0 0 0 0 0 0 1 0 0 29 0 30 100 100";
 
     #[test]
     fn encode_input_is_hex_send_keys_in_bounded_chunks() {
@@ -983,6 +1002,47 @@ mod tests {
         assert_eq!((s.scroll_upper, s.scroll_lower), (0, 29));
         assert_eq!((s.history_size, s.pane_height), (0, 30));
         assert!(PaneState::parse(b"%0 3.2a 0").is_none());
+    }
+
+    #[test]
+    fn bracketed_paste_is_read_from_tmux_3_7_and_unknown_before() {
+        let parse = |suffix: &str| {
+            let line = [STATE_3_2A, suffix.as_bytes()].concat();
+            PaneState::parse(&line).expect("parses").bracketed_paste
+        };
+        assert_eq!(parse(" 1"), Some(true));
+        assert_eq!(parse(" 0"), Some(false));
+        assert_eq!(parse(" "), None);
+        assert_eq!(parse(""), None);
+    }
+
+    #[test]
+    fn a_session_older_than_its_client_is_a_reattach() {
+        let new_session = |times: &str| {
+            let line = [&STATE_3_2A[..STATE_3_2A.len() - 7], times.as_bytes()].concat();
+            PaneState::parse(&line).expect("parses").new_session
+        };
+        assert!(new_session("200 200"));
+        assert!(new_session("201 200"));
+        assert!(!new_session("199 200"));
+    }
+
+    #[test]
+    fn sync_restores_bracketed_paste_and_leaves_an_unknown_one_alone() {
+        let sync = |bracketed_paste, new_session| {
+            let s = PaneState {
+                bracketed_paste,
+                new_session,
+                ..state(1)
+            };
+            String::from_utf8(sync_bytes(&s, &[], &[], &rows(&["$ "]), 1)).unwrap()
+        };
+        assert!(sync(Some(true), false).contains("\x1b[?2004h"));
+        assert!(sync(Some(false), false).contains("\x1b[?2004l"));
+        let reattached = sync(None, false);
+        assert!(!reattached.contains("?2004") && !reattached.contains("?1004"));
+        let created = sync(None, true);
+        assert!(created.contains("\x1b[?2004l") && created.contains("\x1b[?1004l"));
     }
 
     #[test]
@@ -1161,7 +1221,8 @@ mod tests {
         s
     }
 
-    const STATE_2_ROWS: &str = "%0 3.6 0 4294967295 4294967295 2 1 1 0 0 0 0 0 0 0 0 1 0 0 1 1 2";
+    const STATE_2_ROWS: &str =
+        "%0 3.6 0 4294967295 4294967295 2 1 1 0 0 0 0 0 0 0 0 1 0 0 1 1 2 100 200";
 
     fn finish_sync(s: &mut ControlSession, first: u32) -> Vec<Action> {
         let mut replies = begin_end(first, &[]);

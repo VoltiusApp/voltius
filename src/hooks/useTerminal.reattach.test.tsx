@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { DISCONNECT_MODE_RESET, EXIT_ALTERNATE_SCREEN, useTerminal, writeToSession } from "@/hooks/useTerminal";
+import {
+  DISCONNECT_MODE_RESET, EXIT_ALTERNATE_SCREEN, FOCUS_AND_PASTE_RESET, TMUX_DISCONNECT_MODE_RESET, useTerminal, writeToSession,
+} from "@/hooks/useTerminal";
+import { onSshMuxMode, type MuxModeEvent } from "@/services/ssh";
 import { localReady, localSendInput, onLocalClosed, onLocalOutput } from "@/services/local";
 import { useSessionStore } from "@/stores/sessionStore";
 import { FakeTerminal } from "@/hooks/__fixtures__/fakeXterm";
@@ -26,6 +29,9 @@ vi.mock("@/services/serial", () => ({
 vi.mock("@/components/terminal/terminalClipboard", () => ({
   attachTerminalClipboard: () => ({ dispose() {} }),
 }));
+
+vi.mock("@/components/terminal/terminalQueries", () => ({ suppressTerminalQueries: () => ({ dispose() {} }) }));
+vi.mock("@/services/tmuxOnConnect", () => ({ isPlainSsh: () => false, tmuxOnConnect: vi.fn() }));
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -167,6 +173,28 @@ describe("terminal mode reset on disconnect/reconnect", () => {
       write.mockClear();
       setStatus("drop-mouse", "connecting");
       expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("keeps focus and paste modes for tmux control mode, and clears them if tmux is gone afterwards", () => {
+    let muxMode!: (mode: MuxModeEvent) => void;
+    vi.mocked(onSshMuxMode).mockImplementationOnce(async (_id, callback) => {
+      muxMode = callback;
+      return () => {};
+    });
+    const write = mountConnected("tmux-drop");
+    try {
+      muxMode({ control: true, tmux: "3.5a", fallback: null });
+      setStatus("tmux-drop", "connecting");
+      expect(write.mock.calls).toEqual([[TMUX_DISCONNECT_MODE_RESET]]);
+      expect(TMUX_DISCONNECT_MODE_RESET).not.toMatch(/\?(1004|2004)/);
+
+      write.mockClear();
+      setStatus("tmux-drop", "connected");
+      muxMode({ control: false, tmux: "", fallback: "none" });
+      expect(write.mock.calls).toEqual([[FOCUS_AND_PASTE_RESET]]);
     } finally {
       write.mockRestore();
     }
