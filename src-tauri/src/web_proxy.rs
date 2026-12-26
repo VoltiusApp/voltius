@@ -1,5 +1,5 @@
 //! Serves a self-signed HTTPS host on `http://vt<hash>.localhost:<port>` using WebDAV's pinned-certificate TLS.
-//! Where that name does not resolve they share 127.0.0.1 and its cookie jar, so cookie names carry a prefix.
+//! Hosts that can't use their name share 127.0.0.1 and its cookie jar, so cookie names carry a prefix.
 
 use crate::error::AppError;
 use crate::known_hosts::KnownHostsStore;
@@ -18,7 +18,7 @@ use hyper_util::client::legacy::Client;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -35,6 +35,8 @@ const POOL_IDLE: Duration = Duration::from_secs(4);
 const REDIRECT_PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 const NAME_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
+
+const BIND_RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// One proxy per upstream `host:port`, shared by the panes and windows showing it.
 #[derive(Default)]
@@ -129,31 +131,22 @@ impl WebProxies {
             return Ok(Resolved::direct(url));
         }
 
-        // A stable port keeps the origin, and with it the page's local storage, across restarts.
-        let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, stable_port(&authority))).await
-        {
-            Ok(listener) => listener,
-            Err(_) => TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-                .await
-                .map_err(|e| AppError::from(format!("Could not start the local proxy: {e}")))?,
-        };
-        let local_port = listener
-            .local_addr()
-            .map_err(|e| AppError::from(format!("Could not start the local proxy: {e}")))?
-            .port();
-        // The name also stands for ::1, which a webview may try first.
-        let listener_v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, local_port)).await;
-        let local_host = local_host(&authority, local_port).await;
-        // Re-checked under the lock held until insert: a concurrent resolve may have started one.
+        let name = own_name(&authority).await;
+        // Held until insert, or two resolves of one host would race for its stable port.
         let mut running = self.running.lock().await;
         if let Some(existing) = running.get_mut(&authority) {
             existing.users.insert(key.to_string());
             return Ok(Resolved::proxied(existing, &rest));
         }
+        // A stable port keeps the origin, and with it the page's local storage, across restarts.
+        let listeners = Listeners::bind(stable_port(&authority))
+            .await
+            .map_err(|e| AppError::from(format!("Could not start the local proxy: {e}")))?;
+        let local_host = local_host(name, listeners.v6_taken);
         let upstream = Arc::new(Upstream::new(
             &shown_host,
             port,
-            &format!("{local_host}:{local_port}"),
+            &format!("{local_host}:{}", listeners.port),
             connector,
         ));
         let entry = Running {
@@ -162,7 +155,7 @@ impl WebProxies {
             stop: CancellationToken::new(),
             users: HashSet::from([key.to_string()]),
         };
-        for listener in std::iter::once(listener).chain(listener_v6) {
+        for listener in listeners.all {
             tokio::spawn(serve(listener, Arc::clone(&upstream), entry.stop.clone()));
         }
         let resolved = Resolved::proxied(&entry, &rest);
@@ -214,31 +207,112 @@ fn stable_port(authority: &str) -> u16 {
     49152 + (stable_hash(authority) % 16000) as u16
 }
 
-/// The host's own name on this machine, so the webview keeps its pages apart from other hosts'.
-async fn local_host(authority: &str, local_port: u16) -> String {
-    let name = format!("vt{:016x}.localhost", stable_hash(authority));
-    // WebView2 resolves these names itself; the system resolver on Windows does not.
-    let reachable = (cfg!(windows) || resolves_to_loopback(&name).await)
-        && !goes_through_a_proxy(&name, local_port).await;
-    if reachable {
-        name
-    } else {
-        Ipv4Addr::LOCALHOST.to_string()
+/// The proxy's sockets, all on one port of this machine.
+struct Listeners {
+    all: Vec<TcpListener>,
+    port: u16,
+    /// Another program answers on `::1`, where a webview looks first for a `.localhost` name.
+    v6_taken: bool,
+}
+
+impl Listeners {
+    /// On `preferred`, or on a free port if that one is taken on 127.0.0.1.
+    async fn bind(preferred: u16) -> std::io::Result<Self> {
+        let v4 = match bind_loopback(Ipv4Addr::LOCALHOST, preferred).await {
+            Ok(listener) => listener,
+            Err(_) => bind_loopback(Ipv4Addr::LOCALHOST, 0).await?,
+        };
+        let port = v4.local_addr()?.port();
+        let v6 = bind_loopback(Ipv6Addr::LOCALHOST, port).await;
+        // Without IPv6 on this machine nobody else can answer there either.
+        let v6_taken = v6.is_err() && bind_loopback(Ipv6Addr::LOCALHOST, 0).await.is_ok();
+        Ok(Self {
+            all: std::iter::once(v4).chain(v6).collect(),
+            port,
+            v6_taken,
+        })
     }
+}
+
+/// Tries a taken port twice: a proxy that was just closed holds its own a moment longer.
+async fn bind_loopback(ip: impl Into<IpAddr>, port: u16) -> std::io::Result<TcpListener> {
+    let address = (ip.into(), port);
+    match TcpListener::bind(address).await {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            tokio::time::sleep(BIND_RETRY_DELAY).await;
+            TcpListener::bind(address).await
+        }
+        bound => bound,
+    }
+}
+
+/// The host's own name, or 127.0.0.1 where a webview could take the name to another program or machine.
+fn local_host(name: Result<String, &'static str>, v6_taken: bool) -> String {
+    let name = match name {
+        Ok(_) if v6_taken => Err("another program uses its port on ::1"),
+        name => name,
+    };
+    name.unwrap_or_else(|reason| {
+        log::info!("web proxy: serving a host on 127.0.0.1, {reason}");
+        Ipv4Addr::LOCALHOST.to_string()
+    })
+}
+
+/// The host's own name on this machine, so the webview keeps its pages apart from other hosts'.
+/// `Err` says why the webview might not reach this machine through it.
+async fn own_name(authority: &str) -> Result<String, &'static str> {
+    let name = format!("vt{:016x}.localhost", stable_hash(authority));
+    if !stays_on_this_machine(&name).await {
+        return Err("its name may not lead to this machine");
+    }
+    if goes_through_a_proxy(&name, stable_port(authority)).await {
+        return Err("a system proxy may take its name");
+    }
+    Ok(name)
 }
 
 /// A system proxy spares 127.0.0.1 but not these names, and could not reach them.
 async fn goes_through_a_proxy(name: &str, port: u16) -> bool {
     let name = name.to_string();
-    let lookup =
-        tokio::task::spawn_blocking(move || crate::proxy::system::webview_may_proxy(&name, port));
-    !matches!(
-        tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await,
-        Ok(Ok(false))
-    )
+    ask_system(move || crate::proxy::system::webview_may_proxy(&name, port)).await != Some(false)
 }
 
-async fn resolves_to_loopback(name: &str) -> bool {
+/// Runs a blocking lookup off the async threads; `None` if it does not answer in time.
+async fn ask_system(lookup: impl FnOnce() -> bool + Send + 'static) -> Option<bool> {
+    let lookup = tokio::task::spawn_blocking(lookup);
+    tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup)
+        .await
+        .ok()?
+        .ok()
+}
+
+/// WebView2 resolves `.localhost` names itself; the system resolver on Windows does not.
+#[cfg(windows)]
+async fn stays_on_this_machine(_name: &str) -> bool {
+    true
+}
+
+/// Asks GLib, as WebKitGTK does: it answers `.localhost` names itself, while glibc may ask DNS.
+#[cfg(target_os = "linux")]
+async fn stays_on_this_machine(name: &str) -> bool {
+    use gio::prelude::{InetAddressExt, ResolverExt};
+    let name = name.to_string();
+    let answer = ask_system(move || {
+        gio::Resolver::default()
+            .lookup_by_name(&name, gio::Cancellable::NONE)
+            .is_ok_and(|found| !found.is_empty() && found.iter().all(|a| a.is_loopback()))
+    });
+    answer.await == Some(true)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+async fn stays_on_this_machine(name: &str) -> bool {
+    // Older macOS versions ask DNS for these names, and the network could change its answer after
+    // this check. An app built with an older SDK sees macOS 26 as 16; there is no 16 to 25.
+    #[cfg(target_os = "macos")]
+    if !objc2::available!(macos = 16.0) {
+        return false;
+    }
     let lookup = tokio::net::lookup_host((name, 0));
     let Ok(Ok(addresses)) = tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await else {
         return false;
@@ -642,12 +716,71 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn each_host_gets_its_own_name_or_the_plain_address() {
-        let a = local_host("192.168.1.3:8006", 1).await;
-        assert_eq!(a, local_host("192.168.1.3:8006", 1).await);
-        assert!(a == "127.0.0.1" || a != local_host("192.168.1.4:8006", 1).await);
-        assert!(!resolves_to_loopback("192.0.2.1").await);
-        assert!(resolves_to_loopback("127.0.0.1").await);
+    async fn each_host_gets_its_own_name() {
+        let name = |authority| async move { own_name(authority).await.unwrap_or_default() };
+        let a = name("192.168.1.3:8006").await;
+        assert_eq!(a, name("192.168.1.3:8006").await);
+        assert!(a.is_empty() || a != name("192.168.1.4:8006").await);
+        #[cfg(windows)]
+        assert!(a.starts_with("vt") && a.ends_with(".localhost"));
+    }
+
+    #[cfg(not(windows))]
+    #[tokio::test]
+    async fn a_name_that_leads_to_another_machine_is_refused() {
+        assert!(!stays_on_this_machine("192.0.2.1").await);
+        #[cfg(target_os = "linux")]
+        assert!(stays_on_this_machine("127.0.0.1").await);
+    }
+
+    #[test]
+    fn the_name_is_used_only_when_it_leads_to_the_proxy() {
+        let name = || Ok("vt1.localhost".to_string());
+        assert_eq!(local_host(name(), false), "vt1.localhost");
+        assert_eq!(local_host(name(), true), "127.0.0.1");
+        assert_eq!(local_host(Err("no"), false), "127.0.0.1");
+    }
+
+    #[tokio::test]
+    async fn the_proxy_listens_on_both_loopback_addresses() {
+        let listeners = Listeners::bind(0).await.unwrap();
+        let has_v6 = bind_loopback(Ipv6Addr::LOCALHOST, 0).await.is_ok();
+        assert_eq!(listeners.all.len(), if has_v6 { 2 } else { 1 });
+        assert!(!listeners.v6_taken);
+        for listener in &listeners.all {
+            let address = listener.local_addr().unwrap();
+            assert!(address.ip().is_loopback());
+            assert_eq!(address.port(), listeners.port);
+        }
+    }
+
+    #[tokio::test]
+    async fn another_program_on_the_ipv6_loopback_is_noticed() {
+        let Ok(other) = bind_loopback(Ipv6Addr::LOCALHOST, 0).await else {
+            return;
+        };
+        let port = other.local_addr().unwrap().port();
+        let listeners = Listeners::bind(port).await.unwrap();
+        assert_eq!(
+            listeners.port, port,
+            "the port stays, and the origin with it"
+        );
+        assert!(listeners.v6_taken);
+        assert_eq!(listeners.all.len(), 1);
+    }
+
+    // The paused clock runs the release before the retry, however slow the machine is.
+    #[tokio::test(start_paused = true)]
+    async fn a_port_that_is_just_being_released_is_used_again() {
+        let old = Listeners::bind(0).await.unwrap();
+        let port = old.port;
+        tokio::spawn(async move {
+            tokio::time::sleep(BIND_RETRY_DELAY / 4).await;
+            drop(old);
+        });
+        let listeners = Listeners::bind(port).await.unwrap();
+        assert_eq!(listeners.port, port);
+        assert!(!listeners.v6_taken);
     }
 
     /// A one-shot HTTP server on localhost that answers every request with `response`.
