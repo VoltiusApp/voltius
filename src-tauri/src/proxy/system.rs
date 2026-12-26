@@ -362,7 +362,8 @@ fn scutil_output(ttl: std::time::Duration) -> Option<String> {
         let out = std::process::Command::new("scutil")
             .arg("--proxy")
             .output()
-            .ok()?;
+            .ok()
+            .filter(|out| out.status.success())?;
         Some(String::from_utf8_lossy(&out.stdout).into_owned())
     })
 }
@@ -394,7 +395,7 @@ fn detect_os(_host: &str, _port: u16) -> Option<ProxySpec> {
 /// Whether a webview may send a request for `host:port` through a proxy. Blocks.
 #[cfg(target_os = "macos")]
 pub fn webview_may_proxy(host: &str, port: u16) -> bool {
-    scutil_output(std::time::Duration::ZERO).is_some_and(|out| scutil_may_proxy(&out, host, port))
+    scutil_output(std::time::Duration::ZERO).is_none_or(|out| scutil_may_proxy(&out, host, port))
 }
 
 #[cfg(target_os = "linux")]
