@@ -18,7 +18,7 @@ export default function MobileHostEditScreen({ hostId, placement }: { hostId?: s
   const pop = useMobileNavStore((s) => s.pop);
   const openSheet = useMobileNavStore((s) => s.openSheet);
   const { createVaultId } = useVaultScope();
-  const { editing, gone, onCreated } = useEditedItem(useAllConnections(), hostId, pop);
+  const { editing, save } = useEditedItem(useAllConnections(), hostId, pop);
   const formRef = useRef<ConnectionFormHandle>(null);
   const exit = useAutosaveExit();
 
@@ -39,7 +39,7 @@ export default function MobileHostEditScreen({ hostId, placement }: { hostId?: s
         {...exit.formProps}
         initial={editing ?? undefined}
         placement={placement}
-        onSubmit={(data, secrets) => (gone ? undefined : saveHostFromForm(editing, data, secrets, createVaultId, onCreated))}
+        onSubmit={(data, secrets) => save((target, onCreated) => saveHostFromForm(target, data, secrets, createVaultId, onCreated))}
         onClose={pop}
         vaults={[]}
       />

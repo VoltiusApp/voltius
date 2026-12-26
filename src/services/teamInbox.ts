@@ -535,7 +535,7 @@ export function notifyMembershipEnded(teamName: string): void {
     label: i18n.t("notifications.inbox.membershipEnded.review"),
     run: async () => {
       const { useUIStore } = await import("@/stores/uiStore");
-      useUIStore.getState().setActiveNav("keychain");
+      useUIStore.getState().openPage("keychain");
     },
   }]);
 }

@@ -29,6 +29,7 @@ import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useRuleTunnels } from "@/hooks/useRuleTunnels";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
@@ -94,6 +95,7 @@ export function PortForwardingPage() {
   const ruleDirtyRef = useRef(false);
   const ruleFormSessionKeyRef = useRef<string>("new-rule");
   const ruleFormVersion = useSyncedFormKey(editingRule?.updated_at, showForm, () => ruleDirtyRef.current);
+  const saveRuleOnce = useCreateOnce<PortForwardingRule>(showForm ? ruleFormSessionKeyRef.current : "", (created) => setEditingRuleId(created.id));
 
   const { pos: bgMenuPos, open: openBgMenu, close: closeBgMenu } = useContextMenu();
 
@@ -183,14 +185,8 @@ export function PortForwardingPage() {
     setEditingRuleId(null);
   }
 
-  async function handleSave(data: PortForwardingRuleFormData) {
-    if (editingRule) {
-      await updateRule(editingRule.id, data);
-    } else {
-      const rule = await createRule(data);
-      setEditingRuleId(rule.id);
-    }
-  }
+  const handleSave = (data: PortForwardingRuleFormData) =>
+    saveRuleOnce(editingRule, createOrUpdate(data, createRule, updateRule));
 
   async function confirmDelete() {
     if (confirmDeleteId) {

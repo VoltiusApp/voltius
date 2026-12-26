@@ -25,6 +25,7 @@ import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useFavoriteCommandStore } from "@/stores/favoriteCommandStore";
 import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSyncedPluginStore } from "@/stores/syncedPluginStore";
+import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
 import { entitiesDiffer, mergeEntities, mergeSecrets, secretsDiffer, type MergeOptions, type TimestampedEntity } from "@/services/crdt";
 import { filterRemoteExcluded, filterSecrets, collectExcludedIds, type SecretMaps } from "./syncExclusion";
 import { deviceScopedSecretIds } from "@/services/deviceScopedSecrets";
@@ -570,6 +571,7 @@ export async function reloadAllStores(): Promise<void> {
     useFavoriteCommandStore.getState().load(),
     useSyncedPluginStore.getState().load(),
   ]);
+  useSecretsRevisionStore.getState().bump();
   reconcilePluginsAfterMerge();
 }
 

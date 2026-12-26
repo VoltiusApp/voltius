@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getSecret } from "@/services/vault";
 import { usePermissions } from "@/hooks/usePermission";
+import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
 
 /**
  * `ok`          — the fields hold whatever was stored.
@@ -20,7 +21,8 @@ export type StoredSecretsState = "ok" | "unavailable" | "forbidden";
  * was never saved — and typing a guess into one replaces the real secret.
  *
  * `keys` maps a form field to its secret key; a null key means the field has no
- * secret to load. `apply` receives only the fields that came back with a value.
+ * secret to load. `apply` receives only the fields that came back with a value, and
+ * runs again when a sync changes them: "" then means another device removed the secret.
  */
 export function useStoredSecrets<K extends string>(
   id: string | undefined,
@@ -37,6 +39,8 @@ export function useStoredSecrets<K extends string>(
   applyRef.current = apply;
 
   const spec = JSON.stringify(keys);
+  const revision = useSecretsRevisionStore((s) => s.revision);
+  const loadedRef = useRef<{ spec: string; values: Record<string, string> } | null>(null);
 
   useEffect(() => {
     if (!id || !mayView) return;
@@ -47,25 +51,30 @@ export function useStoredSecrets<K extends string>(
         .filter((entry): entry is [string, string] => !!entry[1]);
 
       const values: Record<string, string> = {};
+      const loaded = loadedRef.current?.spec === spec ? loadedRef.current.values : null;
       let failed = false;
       for (const [field, key] of wanted) {
         try {
           const value = await getSecret(key);
           if (value) values[field] = value;
+          else if (loaded?.[field]) values[field] = "";
         } catch {
           failed = true;
+          if (loaded?.[field]) values[field] = loaded[field];
         }
       }
 
       if (cancelled) return;
       setUnavailable(failed);
+      loadedRef.current = { spec, values };
+      if (loaded && wanted.every(([field]) => (values[field] ?? "") === (loaded[field] ?? ""))) return;
       applyRef.current(values as Partial<Record<K, string>>);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [id, spec, mayView]);
+  }, [id, spec, mayView, revision]);
 
   if (!mayView) return createdHere ? "ok" : "forbidden";
   return unavailable ? "unavailable" : "ok";

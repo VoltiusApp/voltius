@@ -125,9 +125,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
       passphrase: initial ? `key:${initial.id}:passphrase` : null,
     },
     (v) => {
-      if (v.privateKey && !privateKeyDirty.current) setPrivateKey(v.privateKey);
-      if (v.publicKey && !publicKeyDirty.current) setPublicKey(v.publicKey);
-      if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.privateKey !== undefined && !privateKeyDirty.current) setPrivateKey(v.privateKey);
+      if (v.publicKey !== undefined && !publicKeyDirty.current) setPublicKey(v.publicKey);
+      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
     },
   );
 
