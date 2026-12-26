@@ -1,0 +1,11 @@
+name: build-crypto-wasm
+description: Builds the @voltius/crypto-wasm package into crates/voltius-crypto-wasm/pkg.
+
+runs:
+  using: composite
+  steps:
+    - uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+
+    - name: Build WASM package
+      shell: bash
+      run: wasm-pack build crates/voltius-crypto-wasm --target web --release --scope voltius
