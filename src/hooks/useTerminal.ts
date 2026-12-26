@@ -196,6 +196,7 @@ type CacheEntry = CachedTerminal & {
   /** The session's terminal encoding (undefined = UTF-8), for input and output alike. */
   encoding: string | undefined;
   outputDecoder: OutputDecoder;
+  tmuxControl: boolean;
   /** Mirror of the useTerminal `inputGate` so module-level senders (writeToSession)
    *  honor the same multiplayer control-holder gate as the onData handler. */
   inputGateRef: { current: (() => boolean) | undefined };
@@ -802,8 +803,11 @@ export function handleTerminalSearchNav(sessionId: string, e: KeyboardEvent): bo
 }
 
 // Never reset the scroll region or origin mode here: both home the cursor on the normal buffer.
-export const DISCONNECT_MODE_RESET =
-  "\x1b[m\x1b(B\x1b[?7h\x1b[4l\x1b[?1l\x1b>\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l\x1b[?2026l\x1b[?25h";
+export const TMUX_DISCONNECT_MODE_RESET =
+  "\x1b[m\x1b(B\x1b[?7h\x1b[4l\x1b[?1l\x1b>\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1005l\x1b[?1006l\x1b[?2026l\x1b[?25h";
+// tmux control mode can't always report these on reattach, so its sessions keep them.
+export const FOCUS_AND_PASTE_RESET = "\x1b[?1004l\x1b[?2004l";
+export const DISCONNECT_MODE_RESET = TMUX_DISCONNECT_MODE_RESET + FOCUS_AND_PASTE_RESET;
 export const EXIT_ALTERNATE_SCREEN = "\x1b[?1049l";
 
 useSessionStore.subscribe((state, prev) => {
@@ -820,7 +824,7 @@ useSessionStore.subscribe((state, prev) => {
     if (!nowConnected && prev.sessions.find((s) => s.id === id)?.status === "connected") {
       entry.outputDecoder.reset();
       const prefix = entry.terminal.buffer.active.type === "alternate" ? EXIT_ALTERNATE_SCREEN : "";
-      entry.terminal.write(prefix + DISCONNECT_MODE_RESET);
+      entry.terminal.write(prefix + (entry.tmuxControl ? TMUX_DISCONNECT_MODE_RESET : DISCONNECT_MODE_RESET));
     }
     if (entry.sessionType === "serial") continue;
     if (nowConnected && !entry.connectedRef.current) {
@@ -970,6 +974,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         connectedRef: { current: sessionType === "serial" },
         encoding,
         outputDecoder: createOutputDecoder(encoding),
+        tmuxControl: false,
         clip: null,
         inputGateRef: { current: inputGate?.current },
         onClosedRef: { current: onClosed },
@@ -1258,6 +1263,8 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         );
         unlistenPromises.push(
           onSshMuxMode(sessionId, (mode) => {
+            if (entry.tmuxControl && !mode.control) term.write(FOCUS_AND_PASTE_RESET);
+            entry.tmuxControl = mode.control;
             if (mode.control && !queryGuard) queryGuard = suppressTerminalQueries(term);
             const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
             if (isPlainSsh(session)) tmuxOnConnect(sessionId, session.connectionId, session.connectionName, mode);
