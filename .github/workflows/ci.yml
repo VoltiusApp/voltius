@@ -205,8 +205,7 @@ jobs:
         with:
           target: wasm32-unknown-unknown
 
-      - name: Cargo check
-        run: cargo check -p crypto-wasm --target wasm32-unknown-unknown
+      - uses: ./.github/actions/build-crypto-wasm
 
   frontend-tests:
     strategy:
