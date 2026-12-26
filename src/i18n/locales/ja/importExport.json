@@ -204,6 +204,11 @@
         "hint": "自動抽出は SecureCRT のローカル構成を読み取ります。Config/Sessions のセッション .ini や、File → Export Settings の XML ファイルをドロップすることもできます。SSH、シリアル、Telnet のセッションがインポートされ、SSH と Telnet のセッションは保存済みパスワードとともにインポートされます。RLogin、Raw などのプロトコルはスキップされます。",
         "placeholder": "SecureCRT のセッション .ini または Export Settings の .xml をここにドロップするか、内容を貼り付け…"
       },
+      "filezilla": {
+        "sub": "サイトマネージャー · .xml",
+        "hint": "FileZilla に保存されたサイトを読み取ります。「ファイル > エクスポート」で作成したファイルをドロップすることもできます。SFTP と FTP のサイトは保存済みパスワードとともにインポートされます。ただし、マスターパスワードで保護されたパスワードは除きます。他のプロトコルはスキップされます。",
+        "placeholder": "FileZilla の .xml エクスポートをここにドロップするか、内容を貼り付け…"
+      },
       "remmina": {
         "sub": "プロファイル · .remmina",
         "hint": "Remmina のプロファイルを ~/.local/share/remmina（Linux）から読み取ります。.remmina ファイルをドロップすることもできます。RDP、VNC、SSH のプロファイルは保存済みパスワードとともにインポートされます。ただし、システムのキーリングに保存されたパスワードは除きます。他のプロトコルはスキップされます。",

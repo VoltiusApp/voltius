@@ -299,11 +299,14 @@ function jsonType(text: string): unknown {
 
 export const isSecureCrtXml = (text: string) => /^(<\?xml[^>]*>\s*)?<VanDyke\b/.test(text);
 
-export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "rdpfile" | "remmina" | "voltius-encrypted" | null {
+export const isFileZillaXml = (text: string) => /^(<\?xml[^>]*>\s*)?<FileZilla3\b/.test(text);
+
+export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "rdpfile" | "remmina" | "filezilla" | "voltius-encrypted" | null {
   const t = text.trim();
   if (/^ZOC[\d.]+ \/\/ HOST DIRECTORY/.test(t)) return "zoc";
   if (isPuttyExport(t)) return "putty";
   if (isSecureCrtXml(t) || /^[SDZB]:"[^"]+"=/.test(t)) return "securecrt";
+  if (isFileZillaXml(t)) return "filezilla";
   if (isRemminaProfile(t)) return "remmina";
   if (isRdpFile(t)) return "rdpfile";
   if (t.startsWith("{")) {

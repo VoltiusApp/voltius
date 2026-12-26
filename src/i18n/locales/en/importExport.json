@@ -204,6 +204,11 @@
         "hint": "Auto-extract reads SecureCRT's local configuration. You can also drop a session .ini from Config/Sessions, or the XML file from File → Export Settings. SSH, serial and Telnet sessions are imported, SSH and Telnet ones with their saved passwords; RLogin, Raw and other protocols are skipped.",
         "placeholder": "Drop a SecureCRT session .ini or an Export Settings .xml here, or paste its contents…"
       },
+      "filezilla": {
+        "sub": "Site Manager · .xml",
+        "hint": "Reads the sites saved in FileZilla. You can also drop a file from File > Export. SFTP and FTP sites are imported with their saved passwords, except passwords protected by a master password; other protocols are skipped.",
+        "placeholder": "Drop a FileZilla .xml export here, or paste its contents…"
+      },
       "remmina": {
         "sub": "Profiles · .remmina",
         "hint": "Reads Remmina profiles from ~/.local/share/remmina (Linux). You can also drop a .remmina file. RDP, VNC and SSH profiles are imported with their saved passwords, except passwords kept in the system keyring; other protocols are skipped.",

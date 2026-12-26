@@ -225,6 +225,11 @@
         "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH, série et Telnet sont importées, les sessions SSH et Telnet avec leurs mots de passe enregistrés ; RLogin, Raw et les autres protocoles sont ignorés.",
         "placeholder": "Déposez ici le fichier .ini d'une session SecureCRT ou un export .xml, ou collez son contenu…"
       },
+      "filezilla": {
+        "sub": "Gestionnaire de sites · .xml",
+        "hint": "Lit les sites enregistrés dans FileZilla. Vous pouvez aussi déposer un fichier issu de Fichier > Exporter. Les sites SFTP et FTP sont importés avec leurs mots de passe enregistrés, sauf ceux protégés par un mot de passe principal ; les autres protocoles sont ignorés.",
+        "placeholder": "Déposez un export .xml de FileZilla ici, ou collez son contenu…"
+      },
       "remmina": {
         "sub": "Profils · .remmina",
         "hint": "Lit les profils Remmina dans ~/.local/share/remmina (Linux). Vous pouvez aussi déposer un fichier .remmina. Les profils RDP, VNC et SSH sont importés avec leurs mots de passe enregistrés, sauf ceux gardés dans le trousseau du système ; les autres protocoles sont ignorés.",

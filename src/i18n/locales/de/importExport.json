@@ -204,6 +204,11 @@
         "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH-, serielle und Telnet-Sitzungen werden importiert, SSH- und Telnet-Sitzungen mit ihren gespeicherten Passwörtern; RLogin, Raw und andere Protokolle werden übersprungen.",
         "placeholder": "Lege hier eine SecureCRT-Sitzungs-.ini oder eine Export-Settings-.xml ab oder füge ihren Inhalt ein…"
       },
+      "filezilla": {
+        "sub": "Servermanager · .xml",
+        "hint": "Liest die in FileZilla gespeicherten Server. Du kannst auch eine Datei aus Datei > Exportieren ablegen. SFTP- und FTP-Server werden mit ihren gespeicherten Passwörtern importiert, außer Passwörtern, die ein Master-Passwort schützt; andere Protokolle werden übersprungen.",
+        "placeholder": "Lege hier einen .xml-Export von FileZilla ab oder füge seinen Inhalt ein…"
+      },
       "remmina": {
         "sub": "Profile · .remmina",
         "hint": "Liest Remmina-Profile aus ~/.local/share/remmina (Linux). Du kannst auch eine .remmina-Datei ablegen. RDP-, VNC- und SSH-Profile werden mit ihren gespeicherten Passwörtern importiert, außer Passwörtern im Schlüsselbund des Systems; andere Protokolle werden übersprungen.",
