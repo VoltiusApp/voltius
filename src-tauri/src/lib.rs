@@ -209,7 +209,8 @@ pub fn run() {
                 terminal_windows::request_window(app);
                 return;
             }
-            if let Some(window) = app.get_webview_window("main") {
+            // get_webview_window() finds nothing while a web tab's webview shares the window.
+            if let Some(window) = app.get_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();

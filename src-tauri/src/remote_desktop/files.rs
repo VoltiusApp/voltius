@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use sysinfo::Disks;
 #[cfg(desktop)]
-use tauri::WebviewWindow;
+use tauri::Window;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -507,7 +507,7 @@ fn drag_paths(paths: Vec<String>, cache: &Path) -> Result<Vec<PathBuf>, AppError
 #[tauri::command]
 pub async fn desktop_drag_out(
     app: AppHandle,
-    window: WebviewWindow,
+    window: Window,
     paths: Vec<String>,
 ) -> Result<(), AppError> {
     let paths = drag_paths(paths, &Cache::of(&app)?.root)?;
