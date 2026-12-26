@@ -314,6 +314,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.host-tree",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.database-compact-rows",
     "type": "bool",
     "enforced": true,
@@ -719,6 +725,12 @@
   },
   {
     "id": "appSettings.toggles.side-tabs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.host-tree",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
