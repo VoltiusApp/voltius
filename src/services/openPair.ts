@@ -23,6 +23,8 @@ export function openPairOn(
       act.connect(side, path);
       continue;
     }
+    // No folder asked for: the pane keeps the one it shows.
+    if (!path) continue;
     void isDirOn(sftpId, path).then((found) => {
       if (found && jumps[side] === jump) act.jump(side, sftpId, path);
     });

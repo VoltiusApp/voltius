@@ -36,6 +36,8 @@
       "unpinForTeam": "チームのピン留めを解除",
       "pinForTeam": "チーム用にピン留め",
       "openInSftp": "SFTP で開く",
+      "openInSftpWith": "SFTP で一緒に開く…",
+      "sftpOtherHost": "別のホスト…",
       "copyHostnameIp": "ホスト名/IP をコピー",
       "copiedHost": "{{host}} をコピーしました",
       "executeSnippet": "スニペットを実行",

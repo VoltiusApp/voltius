@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reopen the last pairs of hosts used in SFTP, on the folders you left. Saved and recent pairs are on the SFTP page, in Omni Search, on Home, in the new session menu and under "Open in SFTP with…" on a host. Recent pairs stay on the device, and one with a team host is forgotten when Voltius closes.
+
 ## [0.99.0] - 2026-12-26
 
 ### Added

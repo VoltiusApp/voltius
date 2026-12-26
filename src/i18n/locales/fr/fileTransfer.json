@@ -148,6 +148,10 @@
       "moveSourceNotDeleted": "Copié, mais impossible de supprimer l’original de {{names}} : {{error}}"
     },
     "pairs": {
+      "title": "Paires SFTP",
+      "recentLabel": "Paires récentes",
+      "saveRecent": "Enregistrer cette paire",
+      "removeRecent": "Retirer des paires récentes",
       "label": "Paires enregistrées",
       "save": "Enregistrer les deux côtés comme paire",
       "needsBothSides": "Connectez d'abord les deux côtés",

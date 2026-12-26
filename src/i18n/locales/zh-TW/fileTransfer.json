@@ -129,6 +129,10 @@
       "moveSourceNotDeleted": "已複製，但無法移除 {{names}} 的原始項目：{{error}}"
     },
     "pairs": {
+      "title": "SFTP 配對",
+      "recentLabel": "最近的配對",
+      "saveRecent": "儲存此配對",
+      "removeRecent": "從最近的配對中移除",
       "label": "已儲存的配對",
       "save": "將兩側儲存為配對",
       "needsBothSides": "請先連線至兩側",

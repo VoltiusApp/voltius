@@ -25,7 +25,15 @@ import { useIsMobile } from "@/utils/platform";
 import { useAnchoredPopover } from "@/hooks/useAnchoredPopover";
 import { useShortcutHint } from "@/stores/shortcutStore";
 import { MenuShortcut } from "@/components/shared/ContextMenu";
+import { PairAvatars } from "@/components/shared/PairAvatars";
+import { reasonTitle } from "@/components/shared/greyed";
+import { shortPairList, usePairEntries, usePairSources } from "@/hooks/usePairEntries";
+import type { PairEntry } from "@/services/pairEntries";
+import { useUIStore } from "@/stores/uiStore";
+import { searchMatcher } from "@/utils/search";
 import type { Connection } from "@/types";
+
+const MAX_PAIRS = 3;
 
 interface NewSessionPopoverProps {
   open: boolean;
@@ -37,6 +45,7 @@ type Row =
   | { kind: "new-window" }
   | { kind: "quick-connect"; intent: QuickConnectRowIntent }
   | { kind: "host"; connection: Connection }
+  | { kind: "sftp-pair"; entry: PairEntry }
   | { kind: "local-shell"; shell: ShellOption | null };
 
 export function NewSessionPopover({ open, anchorRef, onClose }: NewSessionPopoverProps) {
@@ -82,6 +91,12 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
 
   const { recent, hosts } = useMemo(() => partitionRecentHosts(connections, query), [connections, query]);
 
+  const allPairs = usePairEntries(usePairSources());
+  const pairs = useMemo(() => {
+    const match = searchMatcher(query);
+    return shortPairList(allPairs.filter(({ pair }) => match(pair.name)), MAX_PAIRS);
+  }, [allPairs, query]);
+
   // Local shells live in the dedicated Local section, so drop the redundant
   // local Quick Connect row.
   const quickIntent = useMemo(() => {
@@ -94,11 +109,12 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
     const r: Row[] = [];
     if (quickIntent) r.push({ kind: "quick-connect", intent: quickIntent });
     for (const c of recent) r.push({ kind: "host", connection: c });
+    for (const entry of pairs) r.push({ kind: "sftp-pair", entry });
     for (const c of hosts) r.push({ kind: "host", connection: c });
     for (const shell of localShells) r.push({ kind: "local-shell", shell });
     if (!isMobile) r.push({ kind: "new-window" });
     return r;
-  }, [quickIntent, recent, hosts, localShells, isMobile]);
+  }, [quickIntent, recent, pairs, hosts, localShells, isMobile]);
 
   const activate = useCallback((row: Row) => {
     if (row.kind === "quick-connect") {
@@ -106,6 +122,11 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
       launchQuickConnect(row.intent);
     } else if (row.kind === "new-window") void openWorkspaceWindow();
     else if (row.kind === "host") launchHost(row.connection.id);
+    else if (row.kind === "sftp-pair") {
+      const { pair, hosts } = row.entry;
+      if (typeof hosts === "string") return;
+      useUIStore.getState().openSftpPair({ pair, hosts });
+    }
     else launchLocalShell(row.shell?.path);
     onClose();
   }, [onClose]);
@@ -125,6 +146,7 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
   let idx = 0;
   const quickIdx = quickIntent ? idx++ : -1;
   const recentStart = idx; idx += recent.length;
+  const pairsStart = idx; idx += pairs.length;
   const hostsStart = idx; idx += hosts.length;
   const localStart = idx; idx += localShells.length;
 
@@ -151,6 +173,30 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
         </span>
         <VaultBadge vaultId={c.vault_id} />
         <span className="text-xs shrink-0 text-(--t-text-muted)">{c.username}</span>
+      </button>
+    );
+  };
+
+  const pairRow = (entry: PairEntry, rowIdx: number) => {
+    const isSel = selected === rowIdx;
+    const { pair, hosts, saved } = entry;
+    const unavailable = typeof hosts === "string";
+    return (
+      <button
+        key={`p-${pair.id}`}
+        aria-disabled={unavailable}
+        {...reasonTitle(typeof hosts === "string" && t(`fileTransfer.pairs.${hosts}`))}
+        onClick={() => activate({ kind: "sftp-pair", entry })}
+        onMouseEnter={() => setSelected(rowIdx)}
+        className={`w-full flex items-center gap-3 px-3 py-2 text-left transition-colors ${unavailable ? "cursor-not-allowed opacity-50" : ""}`}
+        style={{ background: isSel ? "var(--t-border-hover)" : "transparent" }}
+      >
+        <PairAvatars hosts={hosts} size={26} />
+        <span className="flex-1 min-w-0 text-sm font-medium truncate"
+          style={{ color: isSel ? "var(--t-accent)" : "var(--t-text-primary)" }}>
+          {pair.name}
+        </span>
+        {saved && <Icon icon="lucide:bookmark" width={13} className="shrink-0 text-(--t-text-dim)" />}
       </button>
     );
   };
@@ -233,14 +279,21 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
           </>
         )}
 
+        {pairs.length > 0 && (
+          <>
+            {sectionHeader(t("fileTransfer.pairs.title"), !!quickIntent || recent.length > 0)}
+            {pairs.map((entry, i) => pairRow(entry, pairsStart + i))}
+          </>
+        )}
+
         {hosts.length > 0 && (
           <>
-            {sectionHeader(t("common.entity.hosts"), !!quickIntent || recent.length > 0)}
+            {sectionHeader(t("common.entity.hosts"), !!quickIntent || recent.length > 0 || pairs.length > 0)}
             {hosts.map((c, i) => hostRow(c, hostsStart + i))}
           </>
         )}
 
-        {recent.length === 0 && hosts.length === 0 && !quickIntent && (
+        {recent.length === 0 && pairs.length === 0 && hosts.length === 0 && !quickIntent && (
           <p className="px-3 py-5 text-sm text-center text-(--t-text-dim)">
             {query.trim() ? t("layout.newSession.noHostsMatch", { query: query.trim() }) : t("layout.newSession.noHostsYet")}
           </p>
@@ -248,7 +301,7 @@ function NewSessionPanel({ popover, anchorRef, onClose }: {
 
         {!isMobile && (
           <>
-            {sectionHeader(t("layout.newSession.sectionLocal"), !!quickIntent || recent.length > 0 || hosts.length > 0)}
+            {sectionHeader(t("layout.newSession.sectionLocal"), !!quickIntent || recent.length > 0 || pairs.length > 0 || hosts.length > 0)}
             {localShells.map((shell, i) => shellRow(shell, localStart + i))}
           </>
         )}

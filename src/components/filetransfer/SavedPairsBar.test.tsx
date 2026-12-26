@@ -18,6 +18,7 @@ vi.mock("@/utils/platform", async (importOriginal) => ({ ...(await importOrigina
 
 import { SavedPairsBar } from "./SavedPairsBar";
 import { savedPairs, type PairBody, type PairEnds } from "@/services/sftpPairs";
+import { useRecentPairsStore } from "@/stores/recentPairsStore";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 
 const dev: PairBody = {
@@ -43,6 +44,7 @@ beforeEach(() => {
   onOpen.mockClear();
   onRenaming.mockClear();
   useSftpPairsStore.setState({ rows: {} });
+  useRecentPairsStore.setState({ rows: [] });
 });
 afterEach(cleanup);
 
@@ -214,4 +216,47 @@ test("an emptied name keeps the one the pair had", () => {
 
   expect(pairs()[0].name).toBe("dev to deploy");
   expect(onRenaming).toHaveBeenLastCalledWith(null);
+});
+
+const RECENT = "dev ↔ deploy";
+const recent: PairEnds = { left: dev.left, right: dev.right };
+
+test("a recent pair is named after its hosts and opens on its last folders", () => {
+  useRecentPairsStore.getState().note(recent);
+  bar();
+
+  fireEvent.click(screen.getByRole("button", { name: RECENT }));
+
+  expect(screen.getByTitle("fileTransfer.pairs.recentLabel")).toBeTruthy();
+  expect(screen.queryByTitle("fileTransfer.pairs.label")).toBeNull();
+  expect(onOpen.mock.calls[0][0]).toMatchObject(recent);
+});
+
+test("saving a recent pair keeps it under its name, ready to be renamed, and drops the recent one", () => {
+  useRecentPairsStore.getState().note(recent);
+  bar();
+  menuOn(RECENT);
+  fireEvent.click(screen.getByText("fileTransfer.pairs.saveRecent"));
+
+  expect(pairs()).toEqual([{ id: expect.any(String), name: RECENT, ...recent }]);
+  expect(onRenaming).toHaveBeenCalledWith(pairs()[0].id);
+  expect(screen.queryByTitle("fileTransfer.pairs.recentLabel")).toBeNull();
+});
+
+test("a recent pair can be removed", () => {
+  useRecentPairsStore.getState().note(recent);
+  const { container } = bar();
+  menuOn(RECENT);
+  fireEvent.click(screen.getByText("fileTransfer.pairs.removeRecent"));
+
+  expect(container.firstChild).toBeNull();
+});
+
+test("a recent pair with a team host opens but cannot be saved, and says why", () => {
+  h.teamIds = new Set(["c-dev"]);
+  useRecentPairsStore.getState().note(recent);
+  bar();
+  menuOn(RECENT);
+
+  expect(screen.getByText("fileTransfer.pairs.saveRecent").closest("button")).toMatchObject({ disabled: true, title: "fileTransfer.pairs.noTeamHosts" });
 });

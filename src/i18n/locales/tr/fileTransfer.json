@@ -137,6 +137,10 @@
       "moveSourceNotDeleted": "Kopyalandı, ancak {{names}} için orijinal silinemedi: {{error}}"
     },
     "pairs": {
+      "title": "SFTP çiftleri",
+      "recentLabel": "Son çiftler",
+      "saveRecent": "Bu çifti kaydet",
+      "removeRecent": "Son çiftlerden kaldır",
       "label": "Kayıtlı çiftler",
       "save": "İki tarafı çift olarak kaydet",
       "needsBothSides": "Önce iki tarafı da bağlayın",

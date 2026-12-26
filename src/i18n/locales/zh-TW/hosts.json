@@ -36,6 +36,8 @@
       "unpinForTeam": "為團隊取消釘選",
       "pinForTeam": "為團隊釘選",
       "openInSftp": "在 SFTP 中開啟",
+      "openInSftpWith": "在 SFTP 中與其他主機一起開啟…",
+      "sftpOtherHost": "其他主機…",
       "copyHostnameIp": "複製主機名稱 / IP",
       "copiedHost": "已複製 {{host}}",
       "executeSnippet": "執行指令片段",

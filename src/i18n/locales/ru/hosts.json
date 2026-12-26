@@ -36,6 +36,8 @@
       "unpinForTeam": "Открепить для команды",
       "pinForTeam": "Закрепить для команды",
       "openInSftp": "Открыть в SFTP",
+      "openInSftpWith": "Открыть в SFTP вместе с…",
+      "sftpOtherHost": "Другой хост…",
       "copyHostnameIp": "Копировать имя хоста/IP",
       "copiedHost": "Скопировано: {{host}}",
       "executeSnippet": "Выполнить сниппет",

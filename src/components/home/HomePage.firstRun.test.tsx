@@ -20,6 +20,7 @@ vi.mock("./FirstRunPanel", () => ({
 }));
 vi.mock("./ConnectPrompt", () => ({ ConnectPrompt: () => <div>connect-prompt</div>, useNewHost: () => () => {} }));
 vi.mock("./RecentHostsSection", () => ({ RecentHostsSection: () => null }));
+vi.mock("./SftpPairsSection", () => ({ SftpPairsSection: () => null }));
 vi.mock("./VaultsOverview", () => ({ VaultsOverview: () => <div>vaults</div> }));
 vi.mock("./AllHostsView", () => ({ AllHostsView: () => null }));
 vi.mock("@/components/hosts/TeamSessions", () => ({ TeamSessions: () => <div>team-sessions</div> }));

@@ -25,18 +25,33 @@ import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, newerVersionReason as newerVersionReasonOf, openIcon, opensTerminal } from "@/utils/connectionType";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { SFTP_ICON } from "@/lib/conceptIcons";
+import { useSftpPartners } from "@/hooks/useSftpPartners";
+import { useUIStore } from "@/stores/uiStore";
+import type { Connection } from "@/types";
 import { connectionTarget } from "@/services/previewGuard";
 import { objectSyncItem } from "@/utils/objectSyncItem";
 import { previewGuarded } from "./previewGuardedActions";
 import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
 
-type Mode = "menu" | "confirm-delete" | "move" | "move-folder";
+type Mode = "menu" | "confirm-delete" | "move" | "move-folder" | "sftp-with";
 
 const Row = ({ it }: { it: SheetAction }) => <SheetActionRow attr="host-action" it={it} />;
 
 /** Rows left out when the sheet is the edit screen's ⋮: the screen is the editor, and the
  *  form holds its own folder / vault / ping state, which its next autosave would write back. */
 const EDITOR_HIDDEN = new Set(["edit", "move-to-folder", "move-to-vault", "enable-reachability-check", "disable-reachability-check"]);
+
+function SftpWithRows({ connection, onClose }: { connection: Connection; onClose: () => void }) {
+  const setTab = useMobileNavStore((s) => s.setTab);
+  return useSftpPartners(connection, false).map(({ id, open, ...row }) => (
+    <Row key={id} it={{ ...row, slug: `sftp-with-${id}`, onTap: () => {
+      if (!open) return;
+      onClose();
+      setTab("sftp");
+      useUIStore.getState().openSftpPair(open);
+    } }} />
+  ));
+}
 
 export default function HostActionsSheet({ hostId, fromEditor = false }: { hostId: string; fromEditor?: boolean }) {
   const { t } = useTranslation();
@@ -82,6 +97,14 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
     );
   }
 
+  if (mode === "sftp-with") {
+    return (
+      <BottomSheet title={t("hosts.card.openInSftpWith")} onClose={closeSheet}>
+        <SftpWithRows connection={conn} onClose={closeSheet} />
+      </BottomSheet>
+    );
+  }
+
   if (mode === "move") {
     return (
       <VaultTransferSheet tab="hosts" ids={[hostId]} mode="cut" targets={moveTargets} attr="host-action"
@@ -104,7 +127,8 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
     ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: openIcon(conn), label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn) && !isLocalProtocol(conn)) setTab("terminal"); } }] : []),
     ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
     ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", disabledReason: newerVersionReason, onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
-    ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } }] : []),
+    ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } },
+      { icon: "lucide:arrow-left-right", label: t("hosts.card.openInSftpWith"), slug: "sftp-with", onTap: () => setMode("sftp-with") }] : []),
     ...(!isSerial && !isRawTerminalProtocol(conn) && !isLocalProtocol(conn) && opensTerminal(conn) ? [{ icon: "lucide:database-search", label: t("database.discover.menu"), slug: "find-databases", disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed"), onTap: () => { closeSheet(); openDatabaseDiscovery(hostId); } }] : []),
     ...(conn.host ? [{ icon: "lucide:clipboard-copy", label: t("mobile.sheets.hostActions.copyAddress"), slug: "copy-address", reads: true, onTap: () => {
       void writeClipboard(conn.host);
