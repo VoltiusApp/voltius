@@ -9,8 +9,18 @@ import { focusSession } from "@/hooks/useTerminal";
 import { insertPassword } from "@/services/passwordPicker";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
-import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowDocument, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { isRunnableSession } from "@/utils/sessionType";
+
+/** Resolves once Enter is let go in `doc`. */
+const enterReleased = (doc: Document) => new Promise<void>((resolve) => {
+  const onKeyUp = (e: globalThis.KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    doc.removeEventListener("keyup", onKeyUp, true);
+    resolve();
+  };
+  doc.addEventListener("keyup", onKeyUp, true);
+});
 
 const rowId = (idx: number) => `password-row-${idx}`;
 
@@ -34,6 +44,7 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
   const active = useSessionStore((s) => s.activeSessionId);
   const [openedOn] = useState(active);
   const sessionStore = useSessionStore.forWindow(useWorkspaceWindow());
+  const doc = useWindowDocument();
   const running = useSessionStore((s) => s.sessions.some((x) => x.id === sessionId && isRunnableSession(x)));
   const inTerminal = useUIStore((s) => s.activeNav === "terminal");
   const outOfSight = active !== openedOn || !running || !inTerminal;
@@ -43,12 +54,13 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
     onClose();
     focusSession(sessionId);
   };
-  const pick = (row: PasswordRow | undefined, execute: boolean) => {
+  const pick = (row: PasswordRow | undefined, execute: boolean, released?: () => Promise<void>) => {
     if (!row || row.entry.denied) return;
     onClose();
     // Not before the password is typed: a held or second Enter would answer the prompt with an empty line.
-    void insertPassword(sessionId, row.entry.ref, execute).finally(() => {
-      if (sessionStore.getState().activeSessionId === openedOn) focusSession(sessionId);
+    void Promise.all([insertPassword(sessionId, row.entry.ref, execute), released?.()]).then(([asking]) => {
+      const untouched = sessionStore.getState().activeSessionId === openedOn && doc.activeElement === doc.body;
+      if (!asking && untouched) focusSession(sessionId);
     });
   };
   const move = (step: number) => {
@@ -58,7 +70,7 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    const act = { Escape: close, ArrowDown: () => move(1), ArrowUp: () => move(-1), Enter: () => pick(rows[selected], !e.shiftKey) }[e.key];
+    const act = { Escape: close, ArrowDown: () => move(1), ArrowUp: () => move(-1), Enter: () => pick(rows[selected], !e.shiftKey, () => enterReleased(doc)) }[e.key];
     if (!act) return;
     e.preventDefault();
     e.stopPropagation();

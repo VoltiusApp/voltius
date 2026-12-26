@@ -50,6 +50,9 @@ export function isTabShortcutId(id: string): boolean {
   return tabShortcutNumber(id) !== null;
 }
 
+/** Newer defaults that give way when the user already bound their chord to something else. */
+export const yieldsToUserChord = (id: string) => isTabShortcutId(id) || id === "insert-password";
+
 /** i18n interpolation parameters for a shortcut id; only tab positions carry one. */
 export function shortcutParams(id: string): { n: number } | undefined {
   const n = tabShortcutNumber(id);
@@ -327,7 +330,7 @@ export const useShortcutStore = create<ShortcutStore>()(
             const next = toShortcut(def);
             // A new default never takes a chord the user already gave to
             // another shortcut (including an explicit plugin binding).
-            if ((isTabShortcutId(def.id) || def.id === "insert-password") && def.defaultKey && chordHeld(state.shortcuts, state.pluginBindings, chordOfDefault(def), def.id)) {
+            if (yieldsToUserChord(def.id) && def.defaultKey && chordHeld(state.shortcuts, state.pluginBindings, chordOfDefault(def), def.id)) {
               next.key = "";
               next.ctrl = false;
               next.shift = false;

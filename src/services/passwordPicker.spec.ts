@@ -4,6 +4,9 @@ import type { Identity } from "@/types";
 const h = vi.hoisted(() => ({
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
   toast: vi.fn(),
+  focus: vi.fn(),
+  scope: undefined as { cleanup: Set<() => void> } | undefined,
+  duringRead: () => {},
   toasts: [] as { id: string }[],
   audit: vi.fn(),
   secrets: {} as Record<string, string>,
@@ -19,10 +22,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions, cursorAtPasswordPrompt: () => h.asked }));
+vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions, cursorAtPasswordPrompt: () => h.asked, focusSession: h.focus }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
-vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: { getState: () => ({ toasts: h.toasts, dismissToast: (id: string) => { h.toasts = h.toasts.filter((t) => t.id !== id); } }) } }));
-vi.mock("@/stores/terminalWindowStore", () => ({ sessionWindowScope: () => undefined }));
+vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: { getState: () => ({ dismissToast: (id: string) => { h.toasts = h.toasts.filter((t) => t.id !== id); } }) } }));
+vi.mock("@/stores/terminalWindowStore", () => ({ sessionWindowScope: () => h.scope }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: (id?: string) => ({ kind: "team", teamId: id ?? "personal" }) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: h.audit }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => h.login }));
@@ -32,6 +35,7 @@ vi.mock("@/services/permissionsFromStores", () => ({
 }));
 vi.mock("@/services/vault", () => ({
   getSecret: async (key: string) => {
+    h.duringRead();
     if (h.locked) throw new Error("locked");
     return h.secrets[key] ?? null;
   },
@@ -69,6 +73,8 @@ beforeEach(() => {
     "identity:i2:password": "company-pw",
   };
   h.toasts = [];
+  h.scope = undefined;
+  h.duringRead = () => {};
   h.toast.mockImplementation(() => {
     const id = crypto.randomUUID();
     h.toasts.push({ id });
@@ -185,14 +191,37 @@ describe("insertPassword", () => {
 
   it("withdraws the question once the terminal is left or drops its connection", async () => {
     h.asked = false;
-    for (const leave of [() => setSession({}, "s2"), () => setSession({ status: "disconnected" })]) {
+    h.scope = { cleanup: new Set() };
+    const closeWindow = () => h.scope!.cleanup.forEach((run) => run());
+    for (const leave of [() => setSession({}, "s2"), () => setSession({ status: "disconnected" }), closeWindow]) {
       setSession({ status: "connected" });
       await insertPassword("s1", { kind: "sudo" }, true);
       setSession({});
       expect(h.toasts).toHaveLength(1);
       leave();
       expect(h.toasts).toHaveLength(0);
+      expect(h.scope.cleanup.size).toBe(0);
     }
+  });
+
+  it("answers a question once, and a newer pick withdraws an older question", async () => {
+    h.asked = false;
+    await Promise.all([insertPassword("s1", { kind: "sudo" }, true), insertPassword("s1", { kind: "sudo" }, true)]);
+    expect(h.toasts).toHaveLength(1);
+    expect(await insertPassword("s1", { kind: "login" }, true)).toBe(true);
+    expect(h.toasts).toHaveLength(1);
+    const { action } = h.toast.mock.calls[2][2] as { action: { onClick: () => void } };
+    action.onClick();
+    expect(h.toasts).toHaveLength(0);
+    await vi.waitFor(() => expect(h.focus).toHaveBeenCalledWith("s1"));
+    expect(typed()).toEqual(["login-pw\r"]);
+  });
+
+  it("asks nothing about a terminal that was left while the password was read", async () => {
+    h.asked = false;
+    h.duringRead = () => setSession({}, "s2");
+    expect(await insertPassword("s1", { kind: "sudo" }, true)).toBe(false);
+    expect(toastKeys()).toEqual(["terminal.passwordPicker.notSent"]);
   });
 
   it("reports neither success nor an audit event when someone else controls the terminal", async () => {

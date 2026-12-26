@@ -24,7 +24,7 @@ test("a prompt wrapped onto the next row still counts", async () => {
 });
 
 test("git log's pager and a question for the username do not count", async () => {
-  for (const output of ["commit 1\r\n:", "Username for 'https://github.com': ", "web-01 login: "]) expect(await showing(output), output).toBe(false);
+  for (const output of ["commit 1\r\n:", "Username for 'https://github.com': ", "Username for 'https://passwords.example.com': ", "web-01 login: ", "parola login: ", "Save password? [y/N]: "]) expect(await showing(output), output).toBe(false);
 });
 
 test("a shell prompt, an empty line and a full-screen program do not count", async () => {

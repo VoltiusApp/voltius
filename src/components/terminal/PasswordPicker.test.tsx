@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { PasswordEntry } from "@/services/passwordPicker";
 
-const h = vi.hoisted(() => ({ list: vi.fn(), insert: vi.fn(async (..._args: unknown[]) => {}), focus: vi.fn(), identities: [] as never[] }));
+const h = vi.hoisted(() => ({ list: vi.fn(), insert: vi.fn(async (..._args: unknown[]) => false), focus: vi.fn(), identities: [] as never[] }));
 vi.mock("@/services/passwordPicker", () => ({ listPasswords: h.list, insertPassword: h.insert }));
 vi.mock("@/hooks/useTerminal", () => ({ focusSession: h.focus }));
 vi.mock("@/hooks/useAllIdentities", () => ({ useAllIdentities: () => h.identities }));
@@ -30,36 +30,51 @@ beforeEach(() => {
   useUIStore.setState({ activeNav: "terminal" });
   h.list.mockResolvedValue([entry({ kind: "sudo" }, "web-01"), entry({ kind: "identity", id: "i1" }, "Router"), entry({ kind: "identity", id: "i2" }, "Company", true)]);
 });
-afterEach(cleanup);
+afterEach(async () => {
+  await act(async () => { fireEvent.keyUp(document.body, { key: "Enter" }); });
+  cleanup();
+});
 
 async function open() {
   render(<PasswordPicker sessionId="s1" onClose={onClose} />);
   await screen.findByText("Router");
 }
 
-test("Enter inserts the first password with Enter and returns to the terminal", async () => {
+test("Enter inserts the first password with Enter", async () => {
   await open();
   expect(document.activeElement).toBe(input());
   fireEvent.keyDown(input(), { key: "Enter" });
   expect(h.insert).toHaveBeenCalledWith("s1", { kind: "sudo" }, true);
   expect(onClose).toHaveBeenCalled();
-  await vi.waitFor(() => expect(h.focus).toHaveBeenCalledWith("s1"));
+
 });
 
-test("the terminal gets the keyboard back only once the password was typed", async () => {
-  for (const [active, focused] of [["s1", 1], ["s2", 0]] as const) {
-    let typed!: () => void;
-    h.insert.mockReturnValueOnce(new Promise<void>((resolve) => { typed = resolve; }));
+test("the terminal gets the keyboard back only once the password was typed and Enter let go", async () => {
+  onClose.mockImplementation(cleanup);
+  const field = document.body.appendChild(document.createElement("input"));
+  const cases = [
+    { asking: false, meanwhile: () => {}, focused: 1 },
+    { asking: true, meanwhile: () => {}, focused: 0 },
+    { asking: false, meanwhile: () => useSessionStore.setState({ activeSessionId: "s2" }), focused: 0 },
+    { asking: false, meanwhile: () => field.focus(), focused: 0 },
+  ];
+  for (const { asking, meanwhile, focused } of cases) {
+    useSessionStore.setState({ activeSessionId: "s1" });
+    field.blur();
+    h.focus.mockClear();
+    let settle!: (asking: boolean) => void;
+    h.insert.mockReturnValueOnce(new Promise<boolean>((resolve) => { settle = resolve; }));
     await open();
     fireEvent.keyDown(input(), { key: "Enter" });
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.keyUp(document.body, { key: "Shift" });
+    meanwhile();
+    await act(async () => settle(asking));
     expect(h.focus).not.toHaveBeenCalled();
-    act(() => useSessionStore.setState({ activeSessionId: active }));
-    await act(async () => typed());
+    await act(async () => { fireEvent.keyUp(document.body, { key: "Enter" }); });
     expect(h.focus).toHaveBeenCalledTimes(focused);
-    h.focus.mockClear();
-    cleanup();
   }
+  field.remove();
+  onClose.mockReset();
 });
 
 test("a reload never moves the selection to another password", async () => {
