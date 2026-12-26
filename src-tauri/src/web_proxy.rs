@@ -143,7 +143,7 @@ impl WebProxies {
             .port();
         // The name also stands for ::1, which a webview may try first.
         let listener_v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, local_port)).await;
-        let local_host = local_host(&authority).await;
+        let local_host = local_host(&authority, local_port).await;
         // Re-checked under the lock held until insert: a concurrent resolve may have started one.
         let mut running = self.running.lock().await;
         if let Some(existing) = running.get_mut(&authority) {
@@ -215,14 +215,27 @@ fn stable_port(authority: &str) -> u16 {
 }
 
 /// The host's own name on this machine, so the webview keeps its pages apart from other hosts'.
-async fn local_host(authority: &str) -> String {
+async fn local_host(authority: &str, local_port: u16) -> String {
     let name = format!("vt{:016x}.localhost", stable_hash(authority));
     // WebView2 resolves these names itself; the system resolver on Windows does not.
-    if cfg!(windows) || resolves_to_loopback(&name).await {
+    let reachable = (cfg!(windows) || resolves_to_loopback(&name).await)
+        && !goes_through_a_proxy(&name, local_port).await;
+    if reachable {
         name
     } else {
         Ipv4Addr::LOCALHOST.to_string()
     }
+}
+
+/// A system proxy spares 127.0.0.1 but not these names, and could not reach them.
+async fn goes_through_a_proxy(name: &str, port: u16) -> bool {
+    let name = name.to_string();
+    let lookup =
+        tokio::task::spawn_blocking(move || crate::proxy::system::webview_may_proxy(&name, port));
+    !matches!(
+        tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await,
+        Ok(Ok(false))
+    )
 }
 
 async fn resolves_to_loopback(name: &str) -> bool {
@@ -630,9 +643,9 @@ mod tests {
 
     #[tokio::test]
     async fn each_host_gets_its_own_name_or_the_plain_address() {
-        let a = local_host("192.168.1.3:8006").await;
-        assert_eq!(a, local_host("192.168.1.3:8006").await);
-        assert!(a == "127.0.0.1" || a != local_host("192.168.1.4:8006").await);
+        let a = local_host("192.168.1.3:8006", 1).await;
+        assert_eq!(a, local_host("192.168.1.3:8006", 1).await);
+        assert!(a == "127.0.0.1" || a != local_host("192.168.1.4:8006", 1).await);
         assert!(!resolves_to_loopback("192.0.2.1").await);
         assert!(resolves_to_loopback("127.0.0.1").await);
     }

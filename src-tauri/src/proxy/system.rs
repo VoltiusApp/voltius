@@ -220,8 +220,9 @@ fn bypass_matches<'a>(
     })
 }
 
+/// The settings `scutil --proxy` prints, and the bypass list among them.
 #[cfg(any(target_os = "macos", test))]
-fn parse_scutil(output: &str) -> Option<(ProxySpec, Vec<String>)> {
+fn read_scutil(output: &str) -> (std::collections::HashMap<String, String>, Vec<String>) {
     let mut map = std::collections::HashMap::new();
     let mut exceptions = Vec::new();
     let mut in_exceptions = false;
@@ -243,6 +244,30 @@ fn parse_scutil(output: &str) -> Option<(ProxySpec, Vec<String>)> {
             map.insert(k.trim().to_string(), v.trim().to_string());
         }
     }
+    if map.get("ExcludeSimpleHostnames").map(String::as_str) == Some("1") {
+        exceptions.push("<local>".to_string());
+    }
+    (map, exceptions)
+}
+
+/// Whether macOS may hand a web request for `host:port` to a proxy, a configuration script included.
+#[cfg(any(target_os = "macos", test))]
+fn scutil_may_proxy(output: &str, host: &str, port: u16) -> bool {
+    let (map, exceptions) = read_scutil(output);
+    let enabled = [
+        "HTTPEnable",
+        "SOCKSEnable",
+        "ProxyAutoConfigEnable",
+        "ProxyAutoDiscoveryEnable",
+    ]
+    .iter()
+    .any(|key| map.get(*key).map(String::as_str) == Some("1"));
+    enabled && !bypass_matches(exceptions.iter().map(String::as_str), host, port, false)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn parse_scutil(output: &str) -> Option<(ProxySpec, Vec<String>)> {
+    let (map, exceptions) = read_scutil(output);
     let pick = |prefix: &str| -> Option<ProxyEndpoint> {
         if map.get(&format!("{prefix}Enable")).map(String::as_str) != Some("1") {
             return None;
@@ -260,9 +285,6 @@ fn parse_scutil(output: &str) -> Option<(ProxySpec, Vec<String>)> {
         .map(ProxySpec::Socks5)
         .or_else(|| pick("HTTPS").map(ProxySpec::Http))
         .or_else(|| pick("HTTP").map(ProxySpec::Http))?;
-    if map.get("ExcludeSimpleHostnames").map(String::as_str) == Some("1") {
-        exceptions.push("<local>".to_string());
-    }
     Some((spec, exceptions))
 }
 
@@ -332,17 +354,16 @@ fn cached<T: Clone>(
 }
 
 #[cfg(target_os = "macos")]
-fn scutil_proxy(ttl: std::time::Duration) -> Option<(ProxySpec, Vec<String>)> {
+fn scutil_output(ttl: std::time::Duration) -> Option<String> {
     use std::sync::Mutex;
     use std::time::Instant;
-    type Slot = Mutex<Option<(Instant, Option<(ProxySpec, Vec<String>)>)>>;
-    static CACHE: Slot = Mutex::new(None);
+    static CACHE: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
     cached(&CACHE, Instant::now(), ttl, || {
         let out = std::process::Command::new("scutil")
             .arg("--proxy")
             .output()
             .ok()?;
-        parse_scutil(&String::from_utf8_lossy(&out.stdout))
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
     })
 }
 
@@ -350,7 +371,7 @@ fn scutil_proxy(ttl: std::time::Duration) -> Option<(ProxySpec, Vec<String>)> {
 fn detect_os(host: &str, port: u16) -> Option<ProxySpec> {
     // No host means the settings screen asked: always show the live value.
     let ttl = std::time::Duration::from_secs(if host.is_empty() { 0 } else { 5 });
-    let (spec, exceptions) = scutil_proxy(ttl)?;
+    let (spec, exceptions) = parse_scutil(&scutil_output(ttl)?)?;
     let exceptions = exceptions.iter().map(String::as_str);
     (!bypass_matches(exceptions, host, port, false)).then_some(spec)
 }
@@ -368,6 +389,34 @@ fn detect_os(host: &str, port: u16) -> Option<ProxySpec> {
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn detect_os(_host: &str, _port: u16) -> Option<ProxySpec> {
     None
+}
+
+/// Whether a webview may send a request for `host:port` through a proxy. Blocks.
+#[cfg(target_os = "macos")]
+pub fn webview_may_proxy(host: &str, port: u16) -> bool {
+    scutil_output(std::time::Duration::ZERO).is_some_and(|out| scutil_may_proxy(&out, host, port))
+}
+
+#[cfg(target_os = "linux")]
+pub fn webview_may_proxy(host: &str, port: u16) -> bool {
+    use gio::prelude::ProxyResolverExt;
+    gio::ProxyResolver::default()
+        .lookup(&format!("http://{host}:{port}/"), gio::Cancellable::NONE)
+        .map_or(true, |proxies| {
+            proxies.iter().any(|p| p.as_str() != "direct://")
+        })
+}
+
+/// Chromium never proxies a `.localhost` name.
+#[cfg(any(target_os = "windows", target_os = "android"))]
+pub fn webview_may_proxy(_host: &str, _port: u16) -> bool {
+    false
+}
+
+/// iOS does not tell an app whether the network has a proxy.
+#[cfg(target_os = "ios")]
+pub fn webview_may_proxy(_host: &str, _port: u16) -> bool {
+    true
 }
 
 #[cfg(test)]
@@ -526,6 +575,23 @@ mod tests {
         assert!(!bypassed(&patterns, "github.com"));
         let (_, exceptions) = parse_scutil(SCUTIL).unwrap();
         assert!(!exceptions.iter().any(|e| e == "<local>"));
+    }
+
+    #[test]
+    fn scutil_tells_whether_a_webview_may_use_a_proxy() {
+        let name = "vt1.localhost";
+        assert!(scutil_may_proxy(SCUTIL, name, 80));
+        assert!(!scutil_may_proxy(SCUTIL, "printer.local", 80));
+        let listed = SCUTIL.replace("*.local\n", "*.localhost\n");
+        assert!(!scutil_may_proxy(&listed, name, 80));
+        let off = SCUTIL.replace("HTTPEnable : 1", "HTTPEnable : 0");
+        assert!(
+            !scutil_may_proxy(&off, name, 80),
+            "HTTPS alone does not carry http"
+        );
+        let script = "<dictionary> {\n  ProxyAutoConfigEnable : 1\n}\n";
+        assert!(scutil_may_proxy(script, name, 80));
+        assert!(!scutil_may_proxy("<dictionary> {\n}\n", name, 80));
     }
 
     #[test]
