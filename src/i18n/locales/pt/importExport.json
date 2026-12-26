@@ -225,6 +225,11 @@
         "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH, serial e Telnet são importadas, as SSH e Telnet com suas senhas salvas; RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um arquivo .ini de sessão do SecureCRT ou um arquivo .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
       },
+      "filezilla": {
+        "sub": "Gerenciador de sites · .xml",
+        "hint": "Lê os sites salvos no FileZilla. Você também pode soltar um arquivo criado em Arquivo > Exportar. Os sites SFTP e FTP são importados com as senhas salvas, exceto as protegidas por uma senha mestra; outros protocolos são ignorados.",
+        "placeholder": "Solte aqui uma exportação .xml do FileZilla, ou cole seu conteúdo…"
+      },
       "remmina": {
         "sub": "Perfis · .remmina",
         "hint": "Lê os perfis do Remmina em ~/.local/share/remmina (Linux). Você também pode soltar um arquivo .remmina. Perfis RDP, VNC e SSH são importados com as senhas salvas, exceto senhas guardadas no chaveiro do sistema; outros protocolos são ignorados.",

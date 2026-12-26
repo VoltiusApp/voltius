@@ -9,6 +9,7 @@ import { bundleFromPutty, extractPuttyBundle } from "./parsers/putty";
 import { bundleFromOpenssh, extractOpensshBundle } from "./parsers/openssh";
 import { bundleFromSecureCrt, extractSecureCrtBundle } from "./parsers/securecrt";
 import { bundleFromRdpFile } from "./parsers/rdpfile";
+import { bundleFromFileZilla, extractFileZillaBundle } from "./parsers/filezilla";
 import { bundleFromRemmina, extractRemminaBundle } from "./parsers/remmina";
 
 export interface Importer {
@@ -126,6 +127,17 @@ export const IMPORTERS: Importer[] = [
     parse: (text) => bundleFromRemmina([{ text }]),
     autoExtract: () => extractRemminaBundle(),
     extractFromFolder: extractRemminaBundle,
+  },
+  {
+    key: "filezilla",
+    label: "FileZilla",
+    icon: "simple-icons:filezilla",
+    subKey: "importExport.importers.filezilla.sub",
+    fileAccept: ".xml",
+    hintKey: "importExport.importers.filezilla.hint",
+    placeholderKey: "importExport.importers.filezilla.placeholder",
+    parse: (text) => bundleFromFileZilla(text),
+    autoExtract: extractFileZillaBundle,
   },
   {
     key: "rdpfile",

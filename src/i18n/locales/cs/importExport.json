@@ -260,6 +260,11 @@
         "hint": "Automatické načtení čte místní konfiguraci SecureCRT. Můžete také přetáhnout soubor relace .ini z Config/Sessions, nebo soubor XML z File → Export Settings. Importují se relace SSH, sériové a Telnet, relace SSH a Telnet i s uloženými hesly; RLogin, Raw a další protokoly se přeskočí.",
         "placeholder": "Sem přetáhněte soubor relace SecureCRT .ini nebo .xml z Export Settings, nebo vložte jeho obsah…"
       },
+      "filezilla": {
+        "sub": "Správce míst · .xml",
+        "hint": "Načte místa uložená ve FileZille. Můžete také přetáhnout soubor z nabídky Soubor > Exportovat. Místa SFTP a FTP se importují i s uloženými hesly, kromě hesel chráněných hlavním heslem; ostatní protokoly se přeskočí.",
+        "placeholder": "Sem přetáhněte export .xml z FileZilly, nebo vložte jeho obsah…"
+      },
       "remmina": {
         "sub": "Profily · .remmina",
         "hint": "Načte profily Remmina z ~/.local/share/remmina (Linux). Můžete také přetáhnout soubor .remmina. Profily RDP, VNC a SSH se importují i s uloženými hesly, kromě hesel uložených v systémové klíčence; ostatní protokoly se přeskočí.",
