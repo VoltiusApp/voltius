@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@/lib/invoke";
@@ -24,14 +24,31 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
   const { usedSeats, totalSeats } = useSubscriptionStore();
   const addMemberById = useTeamStore((s) => s.addMemberById);
   const [additionalSeats, setAdditionalSeats] = useState(1);
-  const [loading, setLoading] = useState(false);
+  // Kept while buying, because reloading the subscription clears the store first.
+  const [buyingFrom, setBuyingFrom] = useState<number | null>(null);
+  const [checking, setChecking] = useState(totalSeats == null);
   const [error, setError] = useState("");
 
-  const currentTotal = totalSeats ?? 3;
-  const { newTotal, monthlyCost } = seatCost(totalSeats, additionalSeats, SEAT_PRICE_MONTHLY);
+  const loading = buyingFrom != null;
+  const currentTotal = buyingFrom ?? totalSeats;
+  const cost = currentTotal == null ? null : seatCost(currentTotal, additionalSeats, SEAT_PRICE_MONTHLY);
+
+  const checkSeats = useCallback(async () => {
+    setChecking(true);
+    try {
+      await useSubscriptionStore.getState().load();
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (useSubscriptionStore.getState().totalSeats == null) void checkSeats();
+  }, [checkSeats]);
 
   const handleConfirm = async () => {
-    setLoading(true);
+    if (!cost) return;
+    setBuyingFrom(currentTotal);
     setError("");
     try {
       const serverUrl = await invoke<string | null>("keychain_get", { key: "server_url" });
@@ -41,7 +58,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
       const res = await appFetch(`${serverUrl}/v1/billing/seats`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify({ seats: newTotal, invoice_immediately: true }),
+        body: JSON.stringify({ seats: cost.newTotal, invoice_immediately: true }),
       });
       if (!res.ok) {
         if (res.status === 404) throw new Error(t("settings.account.buySeats.errorNoSubscription"));
@@ -60,7 +77,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      setBuyingFrom(null);
     }
   };
 
@@ -80,8 +97,8 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
               {t("settings.account.buySeats.title")}
             </h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.account.buySeats.seatsUsed", { used: usedSeats, total: totalSeats })}
-              {pendingUser && <> · {t("settings.account.buySeats.inviting")} <span className="font-medium">{pendingUser.handle}</span></>}
+              {cost && t("settings.account.buySeats.seatsUsed", { used: usedSeats, total: currentTotal })}
+              {pendingUser && <>{cost && " · "}{t("settings.account.buySeats.inviting")} <span className="font-medium">{pendingUser.handle}</span></>}
             </p>
           </div>
           <button onClick={onClose} className="shrink-0 mt-0.5" style={{ color: "var(--t-text-dim)" }}>
@@ -111,25 +128,42 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             >
               +
             </button>
-            <span className="text-xs ml-1" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.account.buySeats.seatsTotal", { from: currentTotal, to: newTotal })}
-            </span>
+            {cost && (
+              <span className="text-xs ml-1" style={{ color: "var(--t-text-dim)" }}>
+                {t("settings.account.buySeats.seatsTotal", { from: currentTotal, to: cost.newTotal })}
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="rounded-xl px-4 py-3 space-y-1" style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)" }}>
-          <div className="flex items-center justify-between text-xs">
-            <span style={{ color: "var(--t-text-secondary)" }}>
-              {t("settings.account.buySeats.priceRow", { count: newTotal, price: SEAT_PRICE_MONTHLY })}
-            </span>
-            <span className="font-semibold tabular-nums" style={{ color: "var(--t-text-primary)" }}>
-              {t("settings.account.buySeats.totalPerMonth", { amount: monthlyCost })}
-            </span>
+        {cost ? (
+          <div className="rounded-xl px-4 py-3 space-y-1" style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)" }}>
+            <div className="flex items-center justify-between text-xs">
+              <span style={{ color: "var(--t-text-secondary)" }}>
+                {t("settings.account.buySeats.priceRow", { count: cost.newTotal, price: SEAT_PRICE_MONTHLY })}
+              </span>
+              <span className="font-semibold tabular-nums" style={{ color: "var(--t-text-primary)" }}>
+                {t("settings.account.buySeats.totalPerMonth", { amount: cost.monthlyCost })}
+              </span>
+            </div>
+            <p className="text-2xs" style={{ color: "var(--t-text-dim)" }}>
+              {t("settings.account.buySeats.proratedNote")}
+            </p>
           </div>
-          <p className="text-2xs" style={{ color: "var(--t-text-dim)" }}>
-            {t("settings.account.buySeats.proratedNote")}
-          </p>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 min-h-14 rounded-xl px-4 py-3 text-xs" style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-secondary)" }}>
+            {checking ? (
+              <Icon icon="lucide:loader-circle" width={16} className="animate-spin mx-auto" />
+            ) : (
+              <>
+                <span>{t("members.invite.seatsUnknown")}</span>
+                <button onClick={() => void checkSeats()} className="btn btn-secondary shrink-0 px-2.5 py-1 rounded-lg text-xs">
+                  {t("settings.account.sessions.retry")}
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {error && (
           <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>
@@ -144,9 +178,9 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           </button>
           <button
             onClick={() => void handleConfirm()}
-            disabled={loading}
+            disabled={loading || !cost}
             className="btn btn-primary flex-1 px-3 py-2 rounded-lg text-sm font-medium"
-            style={{ opacity: loading ? 0.6 : 1 }}
+            style={{ opacity: loading || !cost ? 0.6 : 1 }}
           >
             {loading
               ? <span className="flex items-center justify-center gap-1.5">
