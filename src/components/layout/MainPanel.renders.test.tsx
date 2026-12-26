@@ -85,6 +85,19 @@ test("the selected tab is hidden while a vault page covers it, so it neither ref
   expect(visibleOf.get("a")).toBe(true);
 });
 
+test("the selected tab is hidden behind the SFTP view, so it does not refit when a side panel makes room", () => {
+  useVaultStore.setState({ selectedVaultIds: ["v"] });
+  useUIStore.setState({ activeNav: "terminal", homeView: false, sftpPanelOpen: false });
+  useSessionStore.setState({ sessions: ["a", "b"].map(session), activeSessionId: "a" });
+  render(<MainPanel />);
+
+  act(() => useUIStore.setState({ sftpPanelOpen: true }));
+  expect(visibleOf.get("a")).toBe(false);
+
+  act(() => useUIStore.setState({ sftpPanelOpen: false }));
+  expect(visibleOf.get("a")).toBe(true);
+});
+
 test("closing the SFTP view re-activates the selected terminal so it takes the keyboard (#940)", () => {
   useVaultStore.setState({ selectedVaultIds: ["v"] });
   useUIStore.setState({ activeNav: "terminal", homeView: false, sftpPanelOpen: false });

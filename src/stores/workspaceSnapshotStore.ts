@@ -126,7 +126,8 @@ export function startWorkspaceSnapshotSync(): void {
       || s.rightPanelOpen !== prev.rightPanelOpen || s.rightPanelSection !== prev.rightPanelSection
       || s.rightPanelWidth !== prev.rightPanelWidth
       || s.sideTabWidth !== prev.sideTabWidth || s.sideTabCollapsed !== prev.sideTabCollapsed
-      || s.hostPanelPinned !== prev.hostPanelPinned) schedule();
+      || s.hostPanelPinned !== prev.hostPanelPinned
+      || s.hostTreeOpen !== prev.hostTreeOpen || s.hostTreeWidth !== prev.hostTreeWidth) schedule();
   });
   useVaultStore.subscribe((s, prev) => { if (s.selectedVaultIds !== prev.selectedVaultIds) schedule(); });
   useTerminalCwdStore.subscribe(schedule);

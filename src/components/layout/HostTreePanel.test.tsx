@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import i18n from "@/i18n";
 import type { Connection, Folder } from "@/types";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useFolderStore } from "@/stores/folderStore";
-import { HOST_TREE_WIDTH, useHostTreeStore } from "@/stores/hostTreeStore";
+import { useHostTreeStore } from "@/stores/hostTreeStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { useUIStore } from "@/stores/uiStore";
+import { HOST_TREE_WIDTH, useUIStore } from "@/stores/uiStore";
 import { HostTreePanel } from "./HostTreePanel";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -25,8 +25,8 @@ beforeAll(async () => { await i18n.changeLanguage("en"); });
 beforeEach(() => {
   connect.mockClear();
   useToggleSettingsStore.setState({ values: { "host-tree": true } });
-  useHostTreeStore.setState({ open: true, width: HOST_TREE_WIDTH.default, collapsedFolderIds: [], scrollTop: 0 });
-  useUIStore.setState({ activeNav: "terminal", sftpPanelOpen: false, homeSortMode: "name-asc" });
+  useHostTreeStore.setState({ collapsedFolderIds: [], scrollTop: 0 });
+  useUIStore.setState({ activeNav: "terminal", sftpPanelOpen: false, homeSortMode: "name-asc", hostTreeOpen: true, hostTreeWidth: HOST_TREE_WIDTH.default });
   useConnectionStore.setState({ connections: [host("web"), host("db", { folder_id: "f1" })] });
   useFolderStore.setState({ folders: [folder] });
   useSessionStore.setState({
@@ -84,10 +84,84 @@ describe("HostTreePanel", () => {
     expect(row("web")).toBeNull();
   });
 
+  it("leaves the folders alone when one is clicked during a search", () => {
+    render(<HostTreePanel />);
+    const filter = screen.getByPlaceholderText("Filter hosts...");
+    fireEvent.change(filter, { target: { value: "db" } });
+    fireEvent.click(screen.getByText("Office"));
+    fireEvent.change(filter, { target: { value: "" } });
+    expect(row("db")).toBeTruthy();
+    expect(useHostTreeStore.getState().collapsedFolderIds).toEqual([]);
+  });
+
   it("puts the list back where it was", () => {
     useHostTreeStore.setState({ scrollTop: 120 });
     render(<HostTreePanel />);
     expect(screen.getByTestId("host-tree-list").scrollTop).toBe(120);
+  });
+
+  describe("in a list that is still too short for the saved position", () => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")!;
+    const list = () => screen.getByTestId("host-tree-list");
+    let max: number;
+
+    // jsdom has no layout: clamp like a browser, and report a changed position with an event afterwards.
+    beforeEach(() => {
+      vi.useFakeTimers();
+      max = 100;
+      const positions = new WeakMap<Element, number>();
+      Object.defineProperty(Element.prototype, "scrollTop", {
+        configurable: true,
+        get() { return positions.get(this) ?? 0; },
+        set(value: number) {
+          const next = Math.min(value, max);
+          if (next === (positions.get(this) ?? 0)) return;
+          positions.set(this, next);
+          setTimeout(() => fireEvent.scroll(this));
+        },
+      });
+      useHostTreeStore.setState({ scrollTop: 900 });
+      render(<HostTreePanel />);
+      act(() => vi.advanceTimersByTime(500));
+    });
+    afterEach(() => { Object.defineProperty(Element.prototype, "scrollTop", original); vi.useRealTimers(); });
+
+    const loadTeamHosts = () => {
+      max = 5000;
+      act(() => useConnectionStore.setState((s) => ({ connections: [...s.connections, host("team")] })));
+    };
+
+    it("goes there once the remaining hosts have loaded", () => {
+      expect(list().scrollTop).toBe(100);
+      expect(useHostTreeStore.getState().scrollTop).toBe(900);
+      loadTeamHosts();
+      expect(list().scrollTop).toBe(900);
+    });
+
+    it("holds the position when more hosts load above it", () => {
+      loadTeamHosts();
+      // Browsers keep the visible rows in place by moving the position.
+      list().scrollTop = 1400;
+      act(() => useConnectionStore.setState((s) => ({ connections: [...s.connections, host("another")] })));
+      act(() => vi.advanceTimersByTime(500));
+      expect(list().scrollTop).toBe(900);
+      expect(useHostTreeStore.getState().scrollTop).toBe(900);
+    });
+
+    it("stays where the user scrolled to meanwhile", () => {
+      list().scrollTop = 40;
+      act(() => vi.advanceTimersByTime(1));
+      loadTeamHosts();
+      act(() => vi.advanceTimersByTime(500));
+      expect(list().scrollTop).toBe(40);
+      expect(useHostTreeStore.getState().scrollTop).toBe(40);
+    });
+
+    it("does not jump when the user opens or closes a folder", () => {
+      max = 5000;
+      fireEvent.click(screen.getByText("Office"));
+      expect(list().scrollTop).toBe(100);
+    });
   });
 
   it("offers the host's menu, whose Edit opens the host on its page", () => {

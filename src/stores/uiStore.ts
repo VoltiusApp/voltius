@@ -53,7 +53,7 @@ export function clampTerminalFontSize(value: number): number {
 
 export const RIGHT_PANEL_WIDTH = { default: 300, min: 300, max: 560 } as const;
 
-function clampWidth(value: number, range: { default: number; min: number; max: number }): number {
+export function clampWidth(value: number, range: { default: number; min: number; max: number }): number {
   const width = Number.isFinite(value) ? Math.round(value) : range.default;
   return Math.min(range.max, Math.max(range.min, width));
 }
@@ -67,6 +67,8 @@ export const SIDE_TAB_RAIL_WIDTH = { default: 224, min: 150, max: 360 } as const
 export function clampSideTabWidth(value: number): number {
   return clampWidth(value, SIDE_TAB_RAIL_WIDTH);
 }
+
+export const HOST_TREE_WIDTH = { default: 264, min: 200, max: 480 } as const;
 
 export interface DatabaseLayout {
   explorerWidth: number;
@@ -165,6 +167,8 @@ interface UIStore {
   rightPanelWidth: number;
   sideTabWidth: number;
   sideTabCollapsed: boolean;
+  hostTreeOpen: boolean;
+  hostTreeWidth: number;
   databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
@@ -233,6 +237,8 @@ interface UIStore {
   setRightPanelWidth: (width: number) => void;
   setSideTabWidth: (width: number) => void;
   setSideTabCollapsed: (collapsed: boolean) => void;
+  toggleHostTree: () => void;
+  setHostTreeWidth: (width: number) => void;
   setDatabaseLayout: (patch: Partial<DatabaseLayout>) => void;
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
@@ -321,6 +327,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         rightPanelWidth: RIGHT_PANEL_WIDTH.default,
         sideTabWidth: SIDE_TAB_RAIL_WIDTH.default,
         sideTabCollapsed: false,
+        hostTreeOpen: true,
+        hostTreeWidth: HOST_TREE_WIDTH.default,
         databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
@@ -400,6 +408,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setRightPanelWidth: (width) => set({ rightPanelWidth: clampRightPanelWidth(width) }),
         setSideTabWidth: (width) => set({ sideTabWidth: clampSideTabWidth(width) }),
         setSideTabCollapsed: (collapsed) => set({ sideTabCollapsed: collapsed }),
+        toggleHostTree: () => set((s) => ({ hostTreeOpen: !s.hostTreeOpen })),
+        setHostTreeWidth: (width) => set({ hostTreeWidth: clampWidth(width, HOST_TREE_WIDTH) }),
         setDatabaseLayout: (patch) => set((s) => ({ databaseLayout: { ...s.databaseLayout, ...patch } })),
         toggleRightPanel: (section) =>
           set((s) => ({
@@ -498,6 +508,8 @@ export const mainUIStore = create<UIStore>()(
         rightPanelWidth: state.rightPanelWidth,
         sideTabWidth: state.sideTabWidth,
         sideTabCollapsed: state.sideTabCollapsed,
+        hostTreeOpen: state.hostTreeOpen,
+        hostTreeWidth: state.hostTreeWidth,
         hostPanelPinned: state.hostPanelPinned,
       }),
     },

@@ -4,7 +4,6 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { useHostTreeStore } from "@/stores/hostTreeStore";
 import TitleBar from "./TitleBar";
 
 vi.mock("@tauri-apps/api/window", () => ({
@@ -42,12 +41,12 @@ describe("TitleBar host tree button", () => {
 
   it("hides and shows the tree, in the terminal view only", () => {
     useToggleSettingsStore.setState({ values: { "host-tree": true } });
-    useHostTreeStore.setState({ open: true });
+    useUIStore.setState({ hostTreeOpen: true });
     render(<TitleBar />);
     fireEvent.click(screen.getByTitle("layout.hostTree.hide"));
-    expect(useHostTreeStore.getState().open).toBe(false);
+    expect(useUIStore.getState().hostTreeOpen).toBe(false);
     fireEvent.click(screen.getByTitle("layout.hostTree.show"));
-    expect(useHostTreeStore.getState().open).toBe(true);
+    expect(useUIStore.getState().hostTreeOpen).toBe(true);
     act(() => useUIStore.setState({ activeNav: "hosts" }));
     expect(screen.queryByTitle("layout.hostTree.hide")).toBeNull();
   });

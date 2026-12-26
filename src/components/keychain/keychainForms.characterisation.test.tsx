@@ -64,24 +64,21 @@ vi.mock("@/stores/uiStore", () => ({
     return sel ? sel(state) : state;
   },
 }));
-vi.mock("@/stores/teamStore", () => ({
+vi.mock("@/stores/teamStore", () => {
   // The forms resolve VIEW_SECRETS through `usePermissions`, which reads the
   // roster and loader actions as well as the team list.
-  useTeamStore: Object.assign(
-    (sel?: (s: unknown) => unknown) => {
-      const state = {
-        teams: h.teams,
-        membersByTeam: {},
-        rolesByTeam: {},
-        loadTeams: async () => {},
-        loadMembers: async () => {},
-        loadRoles: async () => {},
-      };
-      return sel ? sel(state) : state;
-    },
-    { getState: () => ({ teams: h.teams, membersByTeam: {}, rolesByTeam: {} }) },
-  ),
-}));
+  const state = () => ({
+    teams: h.teams,
+    membersByTeam: {},
+    rolesByTeam: {},
+    loadTeams: async () => {},
+    loadMembers: async () => {},
+    loadRoles: async () => {},
+  });
+  return {
+    useTeamStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state()) : state()), { getState: state }),
+  };
+});
 vi.mock("@/stores/syncPrefsStore", () => ({
   useSyncPrefsStore: () => ({ toggleExcluded: h.toggleExcluded, isObjectSynced: h.isObjectSynced }),
 }));

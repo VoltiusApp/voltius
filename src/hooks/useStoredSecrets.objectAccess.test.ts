@@ -8,8 +8,8 @@ vi.mock("@/services/teamService", () => ({ getMyUserId: vi.fn(async () => "u1") 
 vi.mock("@/stores/vaultStore", () => ({
   useVaultStore: { getState: () => ({ vaults: [{ id: "t1", name: "t1", teamId: "t1" }] }) },
 }));
-vi.mock("@/stores/teamStore", () => ({
-  useTeamStore: (sel: (s: unknown) => unknown) => sel({
+vi.mock("@/stores/teamStore", () => {
+  const state = {
     teams: [{ id: "t1", name: "t1", owner_id: "o", owner_tier: "team", created_at: "", role_ids: [] }],
     membersByTeam: {
       t1: [{
@@ -23,8 +23,9 @@ vi.mock("@/stores/teamStore", () => ({
     loadTeams: vi.fn(),
     loadMembers: vi.fn(),
     loadRoles: vi.fn(),
-  }),
-}));
+  };
+  return { useTeamStore: Object.assign((sel: (s: unknown) => unknown) => sel(state), { getState: () => state }) };
+});
 
 import { getSecret } from "@/services/vault";
 import { useStoredSecrets } from "./useStoredSecrets";

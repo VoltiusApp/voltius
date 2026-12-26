@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import { hostAddress, useConnectFromHome } from "@/components/home/hostDisplay";
@@ -17,10 +17,10 @@ import { usePermissions } from "@/hooks/usePermission";
 import { duplicateHost } from "@/services/duplicateHost";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
 import { useConnectionStore } from "@/stores/connectionStore";
-import { HOST_TREE_WIDTH, toggleHostTree, useHostTreeStore } from "@/stores/hostTreeStore";
+import { useHostTreeStore } from "@/stores/hostTreeStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
-import { editHostOnPage, useUIStore } from "@/stores/uiStore";
+import { editHostOnPage, HOST_TREE_WIDTH, useUIStore } from "@/stores/uiStore";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { newerVersionReason } from "@/utils/connectionType";
 import { vaultIdOf } from "@/utils/hostPickerTree";
@@ -41,8 +41,10 @@ export function HostTreePanel() {
 
 function HostTree() {
   const { t } = useTranslation();
-  const open = useHostTreeStore((s) => s.open);
-  const width = useHostTreeStore((s) => s.width);
+  const open = useUIStore((s) => s.hostTreeOpen);
+  const width = useUIStore((s) => s.hostTreeWidth);
+  const setWidth = useUIStore((s) => s.setHostTreeWidth);
+  const toggleOpen = useUIStore((s) => s.toggleHostTree);
   const collapsedFolderIds = useHostTreeStore((s) => s.collapsedFolderIds);
   const sortMode = useUIStore((s) => s.homeSortMode);
   const [query, setQuery] = useState("");
@@ -59,7 +61,7 @@ function HostTree() {
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const activeHostId = sessions.find((s) => s.id === activeSessionId)?.connectionId;
   const connect = useConnectFromHome();
-  const scroll = useSavedScroll(!searching && rows.length > 0);
+  const scroll = useSavedScroll(searching, rows.length, collapsedFolderIds);
 
   const menu = useContextMenu();
   const [menuHostId, setMenuHostId] = useState<string | null>(null);
@@ -75,7 +77,7 @@ function HostTree() {
         min: HOST_TREE_WIDTH.min,
         max: HOST_TREE_WIDTH.max,
         defaultWidth: HOST_TREE_WIDTH.default,
-        onChange: (next) => useHostTreeStore.setState({ width: next }),
+        onChange: setWidth,
         label: t("layout.hostTree.resize"),
       }}
     >
@@ -84,7 +86,7 @@ function HostTree() {
         <div className="flex items-center gap-0.5 shrink-0">
           <PanelIconButton title={t("layout.hostTree.expandAll")} icon="lucide:unfold-vertical" iconWidth={14} disabled={noFolders} onClick={() => setCollapsed([])} />
           <PanelIconButton title={t("layout.hostTree.collapseAll")} icon="lucide:fold-vertical" iconWidth={14} disabled={noFolders} onClick={() => setCollapsed(hostFolders.map((f) => f.id))} />
-          <PanelIconButton title={t("layout.hostTree.hide")} icon="lucide:panel-left-close" iconWidth={15} onClick={toggleHostTree} />
+          <PanelIconButton title={t("layout.hostTree.hide")} icon="lucide:panel-left-close" iconWidth={15} onClick={toggleOpen} />
         </div>
       </div>
       <div className="flex px-2 pb-2 shrink-0">
@@ -171,17 +173,30 @@ function HostTreeMenu({ connection, pos, onClose, onConnect }: {
   return <ContextMenu items={items} pos={pos} onClose={onClose} />;
 }
 
-/** Restores the saved position once the list has its rows, and again when a filter is cleared. */
-function useSavedScroll(ready: boolean) {
+/** Restores the saved position, and again when a filter is cleared. */
+function useSavedScroll(searching: boolean, rowCount: number, collapsedFolderIds: string[]) {
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    if (ready && ref.current) ref.current.scrollTop = useHostTreeStore.getState().scrollTop;
-  }, [ready]);
+  /** Set until the user moves the list: team hosts load late, below the saved position or above it. */
+  const restoring = useRef<{ target: number; reached: number; collapsedFolderIds: string[] } | null>(null);
+  useLayoutEffect(() => {
+    const saved = useHostTreeStore.getState();
+    restoring.current = searching ? null : { target: saved.scrollTop, reached: 0, collapsedFolderIds: saved.collapsedFolderIds };
+  }, [searching]);
+  useLayoutEffect(() => {
+    const restore = restoring.current;
+    if (!ref.current || !restore) return;
+    // The user is at work in the list; folders opening must not make it jump.
+    if (restore.collapsedFolderIds !== collapsedFolderIds) { restoring.current = null; return; }
+    ref.current.scrollTop = restore.target;
+    restore.reached = ref.current.scrollTop;
+  }, [searching, rowCount, collapsedFolderIds]);
   const onScroll = () => {
-    clearTimeout(timer.current);
     const scrollTop = ref.current?.scrollTop ?? 0;
-    if (ready) timer.current = setTimeout(() => useHostTreeStore.setState({ scrollTop }), SCROLL_SAVE_DELAY);
+    if (searching || scrollTop === restoring.current?.reached) return;
+    restoring.current = null;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => useHostTreeStore.setState({ scrollTop }), SCROLL_SAVE_DELAY);
   };
   return { ref, onScroll };
 }

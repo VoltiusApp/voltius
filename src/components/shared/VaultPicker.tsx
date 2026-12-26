@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useVaultStore } from "@/stores/vaultStore";
 import { useTeamStore } from "@/stores/teamStore";
+import { loadMissingTeamData } from "@/hooks/usePermission";
 import { getMyUserId } from "@/services/teamService";
 import { canEditConnectionsIn } from "@/services/permissions";
 import { PickerSurface } from "./PickerSurface";
@@ -19,7 +20,7 @@ export function VaultPicker({
 }) {
   const { t } = useTranslation();
   const { vaults, selectVaultOnly } = useVaultStore();
-  const { teams, membersByTeam, loadMembers, loadTeams, rolesByTeam, loadRoles } = useTeamStore();
+  const { teams, membersByTeam, loadTeams, rolesByTeam } = useTeamStore();
   const [myUserId, setMyUserId] = useState("");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -33,11 +34,8 @@ export function VaultPicker({
   }, [loadTeams]);
 
   useEffect(() => {
-    teams.forEach((team) => {
-      if (!membersByTeam[team.id]) loadMembers(team.id).catch(() => {});
-      if (!rolesByTeam[team.id]) loadRoles(team.id).catch(() => {});
-    });
-  }, [teams, membersByTeam, rolesByTeam, loadMembers, loadRoles]);
+    for (const team of teams) loadMissingTeamData(team.id);
+  }, [teams, membersByTeam, rolesByTeam]);
 
   const myPrimaryRoleIn = (teamId: string): string => {
     const member = membersByTeam[teamId]?.find((m) => m.user_id === myUserId);
