@@ -28,7 +28,6 @@ import { GREYED_CLASS } from "@/components/shared/greyed";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { useToggle } from "@/stores/toggleSettingsStore";
-import { toggleHostTree, useHostTreeStore } from "@/stores/hostTreeStore";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
 import { isTerminalSession } from "@/utils/sessionType";
 import { TabStrip } from "@/components/layout/TabStrip";
@@ -47,7 +46,8 @@ export default function TitleBar() {
   const setSftpPanelOpen = useUIStore((s) => s.setSftpPanelOpen);
   const [sideTabs] = useToggle("side-tabs");
   const [hostTree] = useToggle("host-tree");
-  const hostTreeOpen = useHostTreeStore((s) => s.open);
+  const hostTreeOpen = useUIStore((s) => s.hostTreeOpen);
+  const toggleHostTree = useUIStore((s) => s.toggleHostTree);
   const activeThemeName = useThemeStore((s) => s.getActiveTheme().name);
   const { sessions: allSessions, activeSessionId } = useSessionStore();
   const sessions = useWindowSessions(allSessions);

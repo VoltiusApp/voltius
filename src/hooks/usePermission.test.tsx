@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach, vi } from "vitest";
-import { renderHook, waitFor, cleanup } from "@testing-library/react";
+import { act, renderHook, waitFor, cleanup } from "@testing-library/react";
 
 afterEach(cleanup);
 
@@ -28,6 +28,7 @@ vi.mock("@/services/permissions", async (io) => ({
 }));
 
 import { usePermissions } from "./usePermission";
+import { clearTeamPolicy } from "@/services/policy/teamPolicy";
 import { useTeamStore } from "@/stores/teamStore";
 import { useVaultStore } from "@/stores/vaultStore";
 
@@ -47,6 +48,7 @@ beforeEach(() => {
   loadRoles = vi.fn(async () => undefined);
   useTeamStore.setState({
     teams: [],
+    teamsLoaded: false,
     membersByTeam: {},
     rolesByTeam: {},
     loadTeams,
@@ -57,6 +59,49 @@ beforeEach(() => {
 });
 
 // ─── lazy-load orchestration ─────────────────────────────────────────────────
+
+const renderMany = (count: number) => renderHook(() => { for (let i = 0; i < count; i++) usePermissions(); });
+
+test("hooks that mount together share one request for the teams", async () => {
+  let finish = () => {};
+  loadTeams.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+  renderMany(20);
+  expect(loadTeams).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  renderMany(1);
+  expect(loadTeams).toHaveBeenCalledTimes(2);
+  finish();
+});
+
+test("a failed request is tried again by the next hook", async () => {
+  loadTeams.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { renderMany(1); });
+  renderMany(1);
+  expect(loadTeams).toHaveBeenCalledTimes(2);
+});
+
+test("an account without teams is not asked about them again", () => {
+  useTeamStore.setState({ teamsLoaded: true });
+  renderMany(1);
+  expect(loadTeams).not.toHaveBeenCalled();
+});
+
+test("hooks that mount together share one request per team for members and roles", () => {
+  useTeamStore.setState({ teams: [team("t1"), team("t2")] } as never);
+  renderMany(20);
+  expect(loadMembers.mock.calls).toEqual([["t1"], ["t2"]]);
+  expect(loadRoles.mock.calls).toEqual([["t1"], ["t2"]]);
+});
+
+test("another account does not wait for the previous one's request", () => {
+  const finish: (() => void)[] = [];
+  loadTeams.mockImplementation(() => new Promise<void>((resolve) => { finish.push(resolve); }));
+  renderMany(1);
+  clearTeamPolicy();
+  renderMany(1);
+  expect(loadTeams).toHaveBeenCalledTimes(2);
+  finish.forEach((resolve) => resolve());
+});
 
 test("loads teams on mount when none are cached", () => {
   renderHook(() => usePermissions());

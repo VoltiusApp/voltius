@@ -10,6 +10,7 @@ import { RECENT_HOSTS_CAP, recentlyUsed } from "@/utils/recentHosts";
 import type { SortMode } from "@/components/shared/ToolbarViewControls";
 
 const NONE: ReadonlySet<string> = new Set();
+const ignore = () => {};
 
 /** `collapse` hands the folder state to the caller; without it, it lives as long as the picker. */
 export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId, collapse }: {
@@ -63,7 +64,8 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId, co
     vaults,
     vaultFilter: activeVault,
     setVaultFilter,
-    toggleFolder: collapse?.toggle ?? toggleOwn,
+    // A search shows every folder open; a click would only surface once it is cleared.
+    toggleFolder: searching ? ignore : (collapse?.toggle ?? toggleOwn),
     hasHosts: eligible.length > 0,
   };
 }

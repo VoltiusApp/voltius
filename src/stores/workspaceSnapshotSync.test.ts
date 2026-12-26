@@ -53,4 +53,13 @@ describe("workspace snapshot sync", () => {
     vi.advanceTimersByTime(500);
     expect(saved()?.mainView?.sideTabWidth).toBe(210);
   });
+
+  test("hiding and resizing the host tree is captured for the next launch", () => {
+    useUIStore.getState().toggleHostTree();
+    vi.advanceTimersByTime(500);
+    expect(saved()?.mainView?.hostTreeOpen).toBe(false);
+    useUIStore.getState().setHostTreeWidth(300);
+    vi.advanceTimersByTime(500);
+    expect(saved()?.mainView?.hostTreeWidth).toBe(300);
+  });
 });

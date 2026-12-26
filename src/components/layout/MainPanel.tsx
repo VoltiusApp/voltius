@@ -73,9 +73,9 @@ const SessionTab = memo(function SessionTab({
   covered: boolean;
   sftpPanelOpen: boolean;
 }) {
-  // Hidden under a vault page, or it refits to the vault layout and back.
-  const visible = !showSplitWorkspace && selected && !covered;
+  // Hidden under a vault page or SFTP, or it refits to their layout and back.
   const shown = selected && !covered && !sftpPanelOpen;
+  const visible = shown && !showSplitWorkspace;
   const statusBarVisible = isStatusBarVisible({
     sessionId: session.id,
     activeSessionId: selected ? session.id : null,
@@ -93,13 +93,13 @@ const SessionTab = memo(function SessionTab({
       {session.type === "multiplayer" ? (
         <MultiplayerSessionView localSessionId={session.id} active={shown} visible={visible} />
       ) : session.type === "web" ? (
-        <WebPane session={session} visible={visible && !covered && !sftpPanelOpen} />
+        <WebPane session={session} visible={visible} />
       ) : session.type === "database" ? (
         <DatabasePane sessionId={session.id} connectionId={session.connectionId} statusBarVisible={statusBarVisible} />
       ) : session.type === "editor" ? (
         <EditorPane sessionId={session.id} />
       ) : session.type === "desktop" ? (
-        <RemoteDesktopPane sessionId={session.id} visible={visible && !sftpPanelOpen} active={shown} />
+        <RemoteDesktopPane sessionId={session.id} visible={visible} active={shown} />
       ) : (
         <HostAwareTerminalView
           session={session}
