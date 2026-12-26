@@ -254,8 +254,8 @@
       "failed": "Não foi possível instalar estes snippets"
     },
     "variable": {
-      "unknown": "Não enviado para {{targets}}: {{variables}} não tem valor lá.",
-      "unknownHere": "{{variables}} não tem valor neste host, então nada foi executado.",
+      "unknown": "Não enviado para {{targets}}: {{variables}} não tem valor lá, ou tem um que um shell poderia executar.",
+      "unknownHere": "{{variables}} não tem valor neste host, ou tem um que um shell poderia executar, então nada foi executado.",
       "button": "Variável",
       "title": "Inserir variável",
       "search": "Pesquisar variáveis",

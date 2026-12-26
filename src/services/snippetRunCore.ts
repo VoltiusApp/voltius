@@ -6,6 +6,7 @@ import {
   unknownValues,
 } from "./snippetParser.ts";
 import { snippetScriptText } from "@/services/snippetSteps";
+import { isPlainPath, unsafeValues } from "@/services/snippetShellSafety";
 import { readClipboard } from "@/utils/clipboard";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 
@@ -52,18 +53,14 @@ export function snippetTextFor(
 ): (session: TargetSession) => string | { unknown: string[] } {
   return (session) => {
     const all = { ...values, ...targetValues(targetContext(session, connections)) };
-    const unknown = unknownValues(template, all);
+    const unknown = [...unknownValues(template, all), ...unsafeValues(template, all)];
     return unknown.length ? { unknown } : resolveTemplate(template, all);
   };
 }
 
-// Any program's output, or a directory's name, sets the reported directory, and a snippet puts it in a
-// command unquoted: one that a shell would act on counts as unknown.
-const SHELL_SYNTAX = /[\p{Cc}"'`$\\;&|<>(){}[\]*?!#^%]/u;
-
 function reportedCwd(sessionId: string | undefined): string | undefined {
   const cwd = sessionId ? useTerminalCwdStore.getState().cwds[sessionId] : undefined;
-  return cwd === undefined || SHELL_SYNTAX.test(cwd) ? undefined : cwd;
+  return cwd !== undefined && isPlainPath(cwd) ? cwd : undefined;
 }
 
 export function targetContext(session: TargetSession | undefined, connections: Connection[]): TargetContext {

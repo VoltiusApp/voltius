@@ -243,8 +243,8 @@
       "failed": "Bu kod parçacıkları yüklenemedi"
     },
     "variable": {
-      "unknown": "{{targets}} hedefine gönderilmedi: {{variables}} orada bir değere sahip değil.",
-      "unknownHere": "{{variables}} bu ana bilgisayarda bir değere sahip değil, bu yüzden hiçbir şey çalıştırılmadı.",
+      "unknown": "{{targets}} hedefine gönderilmedi: {{variables}} orada bir değere sahip değil ya da değeri kabuk tarafından çalıştırılabilir.",
+      "unknownHere": "{{variables}} bu ana bilgisayarda bir değere sahip değil ya da değeri kabuk tarafından çalıştırılabilir, bu yüzden hiçbir şey çalıştırılmadı.",
       "button": "Değişken",
       "title": "Değişken ekle",
       "search": "Değişken ara",

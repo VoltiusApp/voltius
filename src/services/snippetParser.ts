@@ -1,5 +1,5 @@
 import { isoDate, isoTime } from "@/utils/isoDate";
-import { builtInScope, isRequiredBuiltIn } from "@/services/snippetVariables";
+import { builtInScope, isRequiredBuiltIn, variableName } from "@/services/snippetVariables";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -108,7 +108,7 @@ export function formatVariable(v: VariableDraft): string {
 
 /** Rewrites every occurrence of the variable `name`, whatever type or default each one spelled out. */
 export function replaceVariable(template: string, name: string, token: string): string {
-  return template.replace(/\{\{([^}]+)\}\}/g, (m, inner: string) => (inner.split("|")[0].split(":")[0].trim() === name ? token : m));
+  return template.replace(/\{\{([^}]+)\}\}/g, (m, inner: string) => (variableName(inner) === name ? token : m));
 }
 
 /**
@@ -168,7 +168,7 @@ export function resolveTemplate(
   values: Record<string, string>,
 ): string {
   return template.replace(/\{\{([^}]+)\}\}/g, (match, raw) => {
-    const name = raw.split("|")[0].split(":")[0].trim();
+    const name = variableName(raw);
     return name in values ? values[name] : match;
   });
 }

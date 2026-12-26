@@ -243,8 +243,8 @@
       }
     },
     "variable": {
-      "unknown": "Non envoyé à {{targets}} : {{variables}} n'y a pas de valeur.",
-      "unknownHere": "{{variables}} n'a pas de valeur sur cet hôte, rien n'a été exécuté.",
+      "unknown": "Non envoyé à {{targets}} : {{variables}} n'y a pas de valeur, ou une valeur qu'un shell pourrait exécuter.",
+      "unknownHere": "{{variables}} n'a pas de valeur sur cet hôte, ou une valeur qu'un shell pourrait exécuter ; rien n'a été exécuté.",
       "button": "Variable",
       "title": "Insérer une variable",
       "search": "Rechercher une variable",

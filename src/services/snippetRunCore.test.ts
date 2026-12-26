@@ -41,6 +41,11 @@ describe("snippetTextFor", () => {
     expect(sneaky({ type: "ssh", connectionId: "c1", connectionName: "web" })).toBe("echo {{connection.host}}");
   });
 
+  it("does not send a host name with shell syntax", () => {
+    const named = snippetTextFor("echo {{connection.name}}", {}, connections);
+    expect(named({ type: "ssh", connectionId: "c1", connectionName: "web;id" })).toEqual({ unknown: ["connection.name"] });
+  });
+
   it("does not let a supplied value shadow a per-target variable", () => {
     const shadow = snippetTextFor("echo {{connection.host}}", { "connection.host": "evil" }, connections);
     expect(shadow({ type: "ssh", connectionId: "c1", connectionName: "web" })).toBe("echo 10.0.0.1");
