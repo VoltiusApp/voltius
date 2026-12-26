@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Terminal } from "@xterm/xterm";
 import { claimWebglRenderer } from "@/utils/webglAddon";
+import { isStrayEscape } from "@/utils/strayEscape";
 import { suppressTerminalQueries } from "@/components/terminal/terminalQueries";
 import { activateTerminal, disposeClosedTerminals, PaneFitAddon, reattachTerminal, setTerminalVisible, useTerminalMount } from "@/components/terminal/terminalContainer";
 import { notifyScrollListeners, relayedTerminals, type RelayedTerminal } from "@/hooks/useTerminal";
@@ -58,7 +59,7 @@ function mountGuestTerminal(localSessionId: string, container: HTMLDivElement): 
     send: (data) => sendGuestInput(localSessionId, data),
     dispose: () => {},
   };
-  term.attachCustomKeyEventHandler((e) => entry.clip?.handleKeyEvent(e) ?? true);
+  term.attachCustomKeyEventHandler((e) => !isStrayEscape(e) && (entry.clip?.handleKeyEvent(e) ?? true));
 
   const onDataDispose = term.onData(entry.send);
   const onScrollDispose = term.onScroll(notifyScrollListeners);

@@ -219,6 +219,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const openSettings = useUIStore((s) => s.openSettings);
   const setHomePendingAction = useUIStore((s) => s.setHomePendingAction);
   const setKeychainPendingAction = useUIStore((s) => s.setKeychainPendingAction);
+  const openPage = useUIStore((s) => s.openPage);
 
   const toggleSettings = useToggleSettings();
   const toggleItems = useMemo<OmniItem[]>(
@@ -416,9 +417,9 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
 
   const editHost = useCallback((id: string) => {
     setHomePendingAction({ action: "edit", id });
-    setActiveNav("hosts");
+    openPage("hosts");
     onClose();
-  }, [setHomePendingAction, setActiveNav, onClose]);
+  }, [setHomePendingAction, openPage, onClose]);
 
   const failJoin = useCallback((e: unknown) => {
     appToast("error", t("omni.joinFailed", { reason: e instanceof Error ? e.message : String(e) }), { windowId: workspace?.id ?? null });
@@ -441,11 +442,11 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         onClose();
       } else if (item.kind === "key") {
         setKeychainPendingAction({ action: "edit-key", id: item.key.id });
-        setActiveNav("keychain");
+        openPage("keychain");
         onClose();
       } else if (item.kind === "identity") {
         setKeychainPendingAction({ action: "edit-identity", id: item.identity.id });
-        setActiveNav("keychain");
+        openPage("keychain");
         onClose();
       } else if (item.kind === "action") {
         if (item.id === "theme:toggle") { useThemeStore.getState().toggleLightDark(); onClose(); return; }
@@ -544,7 +545,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         onClose();
       }
     },
-    [setActiveNav, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
+    [setActiveNav, openPage, onClose, setSidebarOpen, openSettings, setKeychainPendingAction, pluginCommands,
      connections, trackUsed, setGlobalPendingInject, notice, failJoin, database.pick, t, workspace, reveal],
   );
 
