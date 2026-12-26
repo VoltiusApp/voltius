@@ -21,20 +21,20 @@ codegen-units = 1
 lto = true
 strip = true
 
-# IronRDP master until the next release: connector 0.12.0 on crates.io pins picky rc.26, whose pkcs1/rsa conflict with russh.
+# IronRDP master until the next release: on crates.io, ironrdp-mstsgu 0.1.2 lacks the RD Gateway fixes (Devolutions/IronRDP#2888, #2889) and ironrdp-async 0.14.0 lacks #2900.
 [patch.crates-io]
-ironrdp-async = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-error = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
-ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "628c44b5f02a4c38eebf855a387b2b3aaab3d35d" }
+ironrdp-async = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-error = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
+ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "b6613f4912d33762bbe91609a23ff517a233740a" }
