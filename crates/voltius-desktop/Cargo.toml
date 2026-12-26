@@ -30,9 +30,9 @@ tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] 
 x509-cert = { version = "0.2", default-features = false, features = ["std"] }
 zune-jpeg = "0.5"
 
-# Windows and Apple look up KDC SRV records natively; elsewhere sspi needs hickory.
+# Windows and Apple look up KDC SRV records natively; elsewhere rdp/kdc_dns.rs does.
 [target.'cfg(not(any(windows, target_os = "macos", target_os = "ios")))'.dependencies]
-sspi = { version = "0.24", default-features = false, features = ["dns_resolver"] }
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
