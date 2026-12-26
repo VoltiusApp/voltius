@@ -59,6 +59,20 @@ describe("tab-position shortcuts", () => {
   });
 });
 
+test("a set stored by 0.99.0 gains the password shortcut, unless its chord is taken", async () => {
+  const chord = { ctrl: true, shift: true, alt: false };
+  const load = async (sidebarKey: string) => {
+    const shortcuts = useShortcutStore.getInitialState().shortcuts
+      .filter((sc) => sc.id !== "insert-password")
+      .map((sc) => (sc.id === "sidebar" ? { ...sc, ...chord, key: sidebarKey } : sc));
+    localStorage.setItem("voltius-shortcuts", JSON.stringify({ state: { shortcuts, pluginBindings: {} }, version: 14 }));
+    await useShortcutStore.persist.rehydrate();
+    return useShortcutStore.getState().shortcuts.find((sc) => sc.id === "insert-password");
+  };
+  expect(await load("b")).toMatchObject({ ...chord, key: "y" });
+  expect(await load("y")).toMatchObject({ key: "", ctrl: false, shift: false, alt: false });
+});
+
 test("migrated tab defaults yield to chords already bound by a shortcut or plugin binding", () => {
   const shortcuts = useShortcutStore.getInitialState().shortcuts
     .filter((sc) => !isTabShortcutId(sc.id))

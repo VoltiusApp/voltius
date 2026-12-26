@@ -663,12 +663,22 @@ export function clearTerminal(sessionId: string): void {
   anyTerminal(sessionId)?.terminal.clear();
 }
 
-/** Whether the cursor follows a colon, as password prompts do in every language. False in full-screen programs. */
-export function cursorAtColon(sessionId: string): boolean {
+/** "Password" as sudo, su, ssh and login ask for it in the languages they are translated to. */
+const PASSWORD_WORD = new RegExp(
+  "password|passphrase|passwort|passord|kennwort|mot de passe|contraseña|senha|palavra-passe|parola|şifre|парол|heslo|hasło"
+  + "|wachtwoord|lösenord|adgangskode|salasana|jelsz|密码|密碼|口令|パスワード|암호|비밀번호", "iu");
+/** Questions for something else, which may still contain the word: `Username for 'https://passwords.example.com': `. */
+const OTHER_QUESTION = /^\s*username\b|\blogin\s*:\s*$|\by\/n\b/i;
+
+/** Whether the cursor follows a question for a password. The colon alone proves nothing: git's pager shows one, and
+ *  so does a question for the username. False in full-screen programs. */
+export function cursorAtPasswordPrompt(sessionId: string): boolean {
   const buffer = terminalCache.get(sessionId)?.terminal.buffer.active;
   if (buffer?.type !== "normal") return false;
-  const line = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(false, 0, buffer.cursorX) ?? "";
-  return /[:：]\s*$/.test(line);
+  let row = buffer.baseY + buffer.cursorY;
+  let line = buffer.getLine(row)?.translateToString(false, 0, buffer.cursorX) ?? "";
+  while (buffer.getLine(row)?.isWrapped) line = (buffer.getLine(--row)?.translateToString() ?? "") + line;
+  return /[:：]\s*$/.test(line) && PASSWORD_WORD.test(line) && !OTHER_QUESTION.test(line);
 }
 
 export function selectAllTerminal(sessionId: string): void {

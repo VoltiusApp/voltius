@@ -4,11 +4,15 @@ import type { Identity } from "@/types";
 const h = vi.hoisted(() => ({
   send: vi.fn(async (_id: string, _type: string, _data: Uint8Array) => {}),
   toast: vi.fn(),
+  focus: vi.fn(),
+  scope: undefined as { cleanup: Set<() => void> } | undefined,
+  duringRead: () => {},
+  toasts: [] as { id: string }[],
   audit: vi.fn(),
   secrets: {} as Record<string, string>,
   locked: false,
   regions: [] as unknown[],
-  atColon: true,
+  asked: true,
   granted: new Set<string>(),
   controlled: true,
   connectionVault: undefined as string | undefined,
@@ -18,8 +22,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions, cursorAtColon: () => h.atColon }));
+vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions, cursorAtPasswordPrompt: () => h.asked, focusSession: h.focus }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
+vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: { getState: () => ({ dismissToast: (id: string) => { h.toasts = h.toasts.filter((t) => t.id !== id); } }) } }));
+vi.mock("@/stores/terminalWindowStore", () => ({ sessionWindowScope: () => h.scope }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: (id?: string) => ({ kind: "team", teamId: id ?? "personal" }) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: h.audit }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => h.login }));
@@ -29,6 +35,7 @@ vi.mock("@/services/permissionsFromStores", () => ({
 }));
 vi.mock("@/services/vault", () => ({
   getSecret: async (key: string) => {
+    h.duringRead();
     if (h.locked) throw new Error("locked");
     return h.secrets[key] ?? null;
   },
@@ -38,18 +45,24 @@ vi.mock("@/services/broadcast", () => ({ hasInputControl: () => h.controlled }))
 vi.mock("@/stores/connectionStore", () => ({
   findAnyConnection: (id: string) => (id === "c1" ? { id, name: "web-01", host: "10.0.0.1", username: "deploy", vault_id: h.connectionVault } : undefined),
 }));
-vi.mock("@/stores/sessionStore", () => ({
-  encodeSessionText: (_id: string, text: string) => new TextEncoder().encode(text),
-  useSessionStore: { getState: () => ({ sessions: [h.session] }) },
-}));
+vi.mock("@/stores/sessionStore", async () => {
+  const { create } = await import("zustand");
+  const store = create(() => ({ sessions: [h.session], activeSessionId: "s1" }));
+  return { encodeSessionText: (_id: string, text: string) => new TextEncoder().encode(text), useSessionStore: Object.assign(store, { forWindow: () => store }) };
+});
 
 import { insertPassword, listPasswords } from "./passwordPicker";
 import { encodeSudoPassword } from "./sudoPassword";
+import { useSessionStore } from "@/stores/sessionStore";
 
 const running = [{ promptLine: 0, input: null, outputLine: 1, endLine: null, exitCode: null, startedAt: 1, endedAt: null }];
 const mine = { id: "i1", name: "Router", username: "admin" } as Identity;
 const shared = { id: "i2", name: "Company", username: "ops", vault_id: "team-1" } as Identity;
 const typed = () => h.send.mock.calls.map(([, , data]) => new TextDecoder().decode(data));
+const setSession = (patch: Partial<typeof h.session>, activeSessionId = "s1") => {
+  h.session = { ...h.session, ...patch };
+  useSessionStore.setState({ sessions: [h.session] as never, activeSessionId });
+};
 const toastKeys = () => h.toast.mock.calls.map(([, message]) => message);
 
 beforeEach(() => {
@@ -59,15 +72,23 @@ beforeEach(() => {
     "identity:i1:password": "router-pw",
     "identity:i2:password": "company-pw",
   };
+  h.toasts = [];
+  h.scope = undefined;
+  h.duringRead = () => {};
+  h.toast.mockImplementation(() => {
+    const id = crypto.randomUUID();
+    h.toasts.push({ id });
+    return id;
+  });
   h.locked = false;
   h.regions = running;
-  h.atColon = true;
+  h.asked = true;
   h.granted = new Set(["VIEW_SECRETS", "COPY_SECRETS"]);
   h.controlled = true;
   h.connectionVault = undefined;
   h.identities = { i1: mine, i2: shared };
   h.login = { username: "deploy", password: "login-pw" };
-  h.session = { ...h.session, type: "ssh", status: "connected" };
+  setSession({ type: "ssh", status: "connected" });
 });
 
 describe("listPasswords", () => {
@@ -94,7 +115,7 @@ describe("listPasswords", () => {
   });
 
   it("offers no sudo password outside SSH", async () => {
-    h.session = { ...h.session, type: "telnet" };
+    setSession({ type: "telnet" });
     expect((await listPasswords("s1", [])).map((e) => e.ref.kind)).toEqual(["login"]);
   });
 
@@ -133,14 +154,14 @@ describe("insertPassword", () => {
   });
 
   it("asks first in a shell started inside this one, which shows its own prompt", async () => {
-    h.atColon = false;
+    h.asked = false;
     await insertPassword("s1", { kind: "sudo" }, true);
     expect(h.send).not.toHaveBeenCalled();
     expect(toastKeys()).toEqual(["terminal.passwordPicker.unknown"]);
   });
 
   it("says so when the terminal closed or disconnected meanwhile", async () => {
-    h.session = { ...h.session, status: "disconnected" };
+    setSession({ status: "disconnected" });
     await insertPassword("s1", { kind: "sudo" }, true);
     expect(h.send).not.toHaveBeenCalled();
     expect(toastKeys()).toEqual(["terminal.passwordPicker.notConnected"]);
@@ -166,6 +187,41 @@ describe("insertPassword", () => {
     h.regions = [{ ...running[0], endedAt: 2 }];
     await insertPassword("s1", { kind: "login" }, true, true);
     expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("withdraws the question once the terminal is left or drops its connection", async () => {
+    h.asked = false;
+    h.scope = { cleanup: new Set() };
+    const closeWindow = () => h.scope!.cleanup.forEach((run) => run());
+    for (const leave of [() => setSession({}, "s2"), () => setSession({ status: "disconnected" }), closeWindow]) {
+      setSession({ status: "connected" });
+      await insertPassword("s1", { kind: "sudo" }, true);
+      setSession({});
+      expect(h.toasts).toHaveLength(1);
+      leave();
+      expect(h.toasts).toHaveLength(0);
+      expect(h.scope.cleanup.size).toBe(0);
+    }
+  });
+
+  it("answers a question once, and a newer pick withdraws an older question", async () => {
+    h.asked = false;
+    await Promise.all([insertPassword("s1", { kind: "sudo" }, true), insertPassword("s1", { kind: "sudo" }, true)]);
+    expect(h.toasts).toHaveLength(1);
+    expect(await insertPassword("s1", { kind: "login" }, true)).toBe(true);
+    expect(h.toasts).toHaveLength(1);
+    const { action } = h.toast.mock.calls[2][2] as { action: { onClick: () => void } };
+    action.onClick();
+    expect(h.toasts).toHaveLength(0);
+    await vi.waitFor(() => expect(h.focus).toHaveBeenCalledWith("s1"));
+    expect(typed()).toEqual(["login-pw\r"]);
+  });
+
+  it("asks nothing about a terminal that was left while the password was read", async () => {
+    h.asked = false;
+    h.duringRead = () => setSession({}, "s2");
+    expect(await insertPassword("s1", { kind: "sudo" }, true)).toBe(false);
+    expect(toastKeys()).toEqual(["terminal.passwordPicker.notSent"]);
   });
 
   it("reports neither success nor an audit event when someone else controls the terminal", async () => {

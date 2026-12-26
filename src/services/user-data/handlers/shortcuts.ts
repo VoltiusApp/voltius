@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { chordHeld, chordOfDefault, getDefaultShortcut, isTabShortcutId, sameChord, UNBOUND_ALIAS, useShortcutStore, type ShortcutAlias } from "@/stores/shortcutStore";
+import { chordHeld, chordOfDefault, getDefaultShortcut, isTabShortcutId, sameChord, UNBOUND_ALIAS, useShortcutStore, yieldsToUserChord, type ShortcutAlias } from "@/stores/shortcutStore";
 import { pushSettingsChange, settingsStamp } from "@/stores/remoteApplyGuard";
 import { MAC_WEBVIEW } from "@/utils/macWebview";
 import { lastWriteWins, type UserDataHandler } from "../handler";
@@ -45,10 +45,10 @@ export const shortcutsHandler: UserDataHandler = {
   async import(data: unknown): Promise<void> {
     const overrides = data as ShortcutOverride[];
     const store = useShortcutStore.getState();
-    const clearTabConflicts = (id: string, aliases: ShortcutAlias[]) => {
+    const clearConflicts = (id: string, aliases: ShortcutAlias[]) => {
       if (isTabShortcutId(id)) return;
       for (const sc of useShortcutStore.getState().shortcuts) {
-        if (!isTabShortcutId(sc.id)) continue;
+        if (sc.id === id || !yieldsToUserChord(sc.id)) continue;
         if (aliases.some((alias) => alias.key && sameChord(sc, alias))) store.setKey(sc.id, "", false, false, false);
         if (aliases.some((alias) => alias.key && sameChord(sc.secondary, alias))) store.setKey(sc.id, "", false, false, false, 2);
       }
@@ -60,9 +60,9 @@ export const shortcutsHandler: UserDataHandler = {
       }
       let primary: ShortcutAlias = { key: o.key, ctrl: o.ctrl, shift: o.shift, alt: o.alt ?? false };
       const aliases = o.secondary ? [primary, o.secondary] : [primary];
-      // An older client does not know the tab defaults; its explicit binding
-      // must win over a tab chord instead of being shadowed by one.
-      clearTabConflicts(o.id, aliases);
+      // An older client does not know the newer defaults; its explicit binding
+      // must win over their chords instead of being shadowed by one.
+      clearConflicts(o.id, aliases);
       const local = store.shortcuts.find((sc) => sc.id === o.id);
       // Another platform's default means this one's, unless the user picked that same chord here.
       if (isTabShortcutId(o.id) && o.defaultOn && o.defaultOn !== TAB_DEFAULTS && !(local && sameChord(local, primary))) {

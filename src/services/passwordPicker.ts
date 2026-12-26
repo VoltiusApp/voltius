@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import type { Connection, Identity, TerminalSession } from "@/types";
-import { cursorAtColon, getCommandRegions } from "@/hooks/useTerminal";
+import { cursorAtPasswordPrompt, focusSession, getCommandRegions } from "@/hooks/useTerminal";
 import { appToast } from "@/services/appToast";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportAuditClientEvent } from "@/services/auditReporter";
@@ -14,7 +14,10 @@ import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
 import { typePassword } from "@/services/typePassword";
 import { getSecret } from "@/services/vault";
 import { findAnyConnection } from "@/stores/connectionStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { sessionWindowScope } from "@/stores/terminalWindowStore";
+import { isMobileShell } from "@/utils/platform";
 import { isRunnableSession } from "@/utils/sessionType";
 
 export type PasswordRef = { kind: "sudo" } | { kind: "login" } | { kind: "identity"; id: string };
@@ -88,7 +91,8 @@ async function findPassword(session: TerminalSession, ref: PasswordRef, can: Can
   return session.type === "ssh" ? findSudo(connection, can) : null;
 }
 
-const runnableSession = (id: string) => useSessionStore.getState().sessions.find((s) => s.id === id && isRunnableSession(s));
+const findRunnable = (sessions: TerminalSession[], id: string) => sessions.find((s) => s.id === id && isRunnableSession(s));
+const runnableSession = (id: string) => findRunnable(useSessionStore.getState().sessions, id);
 
 /** What the picker lists, without the passwords themselves: they are read again when one is picked.
  *  Rejects when the vault could not be read and nothing was found. */
@@ -113,33 +117,78 @@ export async function listPasswords(sessionId: string, identities: Identity[]): 
 
 const say = (key: string, options: Record<string, string> = {}) => i18n.t(`terminal.passwordPicker.${key}`, options);
 
+/** Tells whether the terminal is still connected and its tab the selected one, and when that ends: after a
+ *  reconnect the same tab may show a shell prompt. */
+function watchTerminal(sessionId: string) {
+  const scope = sessionWindowScope(sessionId);
+  const store = useSessionStore.forWindow(scope);
+  const front = store.getState().activeSessionId;
+  const stays = () => {
+    const { sessions, activeSessionId } = store.getState();
+    return activeSessionId === front && !!findRunnable(sessions, sessionId);
+  };
+  const onLeave = (run: () => void) => {
+    const unsubscribe = store.subscribe(() => { if (!stays()) run(); });
+    scope?.cleanup.add(run);
+    return () => {
+      unsubscribe();
+      scope?.cleanup.delete(run);
+    };
+  };
+  return { stays, onLeave };
+}
+
+/** Takes the open question back. One at a time: two would look the same and could stand for different passwords. */
+let withdrawQuestion = () => {};
+
+function askToSend(message: string, terminal: ReturnType<typeof watchTerminal>, send: () => void): void {
+  withdrawQuestion();
+  const toast = appToast("warning", message, { duration: 15000, action: { label: i18n.t("snippets.sudo.sendAnyway"), onClick: send } });
+  const stop = terminal.onLeave(() => withdrawQuestion());
+  withdrawQuestion = () => {
+    withdrawQuestion = () => {};
+    stop();
+    useNotificationStore.getState().dismissToast(toast);
+  };
+}
+
+/** Refuses with a toast; false, as nothing is being asked. */
+function refuse(...toast: Parameters<typeof appToast>): false {
+  appToast(...toast);
+  return false;
+}
+
 /** Types the picked password into the terminal: refused at a shell prompt, where it would land in the
- *  history, and asked about unless a running command shows what looks like a password prompt. */
-export async function insertPassword(sessionId: string, ref: PasswordRef, execute: boolean, confirmed = false): Promise<void> {
+ *  history, and asked about unless a running command shows what looks like a password prompt.
+ *  Resolves to true while that question is open, so nothing has been typed yet. */
+export async function insertPassword(sessionId: string, ref: PasswordRef, execute: boolean, confirmed = false): Promise<boolean> {
+  withdrawQuestion();
+  const terminal = watchTerminal(sessionId);
   const session = runnableSession(sessionId);
-  if (!session) return void appToast("error", i18n.t("terminal.passwordPicker.notConnected"));
+  if (!session) return refuse("error", i18n.t("terminal.passwordPicker.notConnected"));
   const found = await canFromStoresAsync().then((can) => findPassword(session, ref, can)).catch(() => null);
-  if (found?.denied) return void appToast("error", say("denied"));
-  if (!found?.password) return void appToast("error", say("missing"));
+  if (found?.denied) return refuse("error", say("denied"));
+  if (!found?.password) return refuse("error", say("missing"));
 
   const targets = session.connectionName;
   const state = shellState(getCommandRegions(sessionId));
-  if (state === "prompt") return void appToast("warning", i18n.t("snippets.sudo.skipped.atPrompt", { targets }), { duration: 8000 });
+  if (state === "prompt") return refuse("warning", i18n.t("snippets.sudo.skipped.atPrompt", { targets }), { duration: 8000 });
   // A shell started inside this one (sudo -i, ssh) also counts as a running command.
-  if (!confirmed && !(state === "running" && cursorAtColon(sessionId))) {
-    appToast("warning", say("unknown", { targets }), {
-      duration: 15000,
-      action: { label: i18n.t("snippets.sudo.sendAnyway"), onClick: () => void insertPassword(sessionId, ref, execute, true) },
-    });
-    return;
+  if (!confirmed && !(state === "running" && cursorAtPasswordPrompt(sessionId))) {
+    if (!terminal.stays()) return refuse("error", say("notSent", { targets }));
+    askToSend(say("unknown", { targets }), terminal, () => void insertPassword(sessionId, ref, execute, true).then(() => {
+      if (!isMobileShell()) focusSession(sessionId);
+    }));
+    return true;
   }
 
   const sent = await typePassword(session, found.password, execute).catch(() => false);
-  if (!sent) return void appToast("error", say("notSent", { targets }));
+  if (!sent) return refuse("error", say("notSent", { targets }));
   reportAuditClientEvent(auditContextForVaultId(found.vaultId), "secret.viewed", {
     target_type: found.owner.type,
     target_id: found.owner.id,
     target_name: found.owner.name,
     metadata: { kind: "password" },
   });
+  return false;
 }

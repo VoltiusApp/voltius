@@ -55,6 +55,14 @@ test("an old-client binding wins over a default tab chord it collides with", asy
   expect(state.shortcuts.find((sc) => sc.id === "tab-2")).toMatchObject({ key: "2", ctrl: true });
 });
 
+test("a binding from a device without the password shortcut wins over its default chord", async () => {
+  useShortcutStore.getState().resetAll();
+  await shortcutsHandler.import([{ id: "sidebar", key: "y", ctrl: true, shift: true, alt: false }]);
+  const { shortcuts } = useShortcutStore.getState();
+  expect(shortcuts.find((sc) => sc.id === "sidebar")).toMatchObject({ key: "y", ctrl: true, shift: true });
+  expect(shortcuts.find((sc) => sc.id === "insert-password")).toMatchObject({ key: "", ctrl: false, shift: false });
+});
+
 test("an export without plugin shortcuts leaves local bindings alone", async () => {
   const exported = await shortcutsHandler.export();
   bind();
