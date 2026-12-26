@@ -1964,6 +1964,10 @@
           "label": "Limpar terminal",
           "desc": "Limpar a saída e o histórico sem parar o programa em execução"
         },
+        "insertPassword": {
+          "label": "Inserir palavra-passe",
+          "desc": "Escolher uma palavra-passe guardada e escrevê-la no terminal"
+        },
         "terminalSelectAll": {
           "label": "Selecionar tudo no terminal",
           "desc": "Selecionar toda a saída do terminal, pronta a copiar"

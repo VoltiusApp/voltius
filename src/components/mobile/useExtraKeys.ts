@@ -5,6 +5,7 @@ import { DEFAULT_EXTRA_KEYS, PALETTE, sameExtraKeys, type KeyId } from "./extraK
 
 export function extraKeyName(id: KeyId, t: TFunction): string {
   const p = PALETTE[id];
+  if (p.kind === "passwords") return t("terminal.passwordPicker.title");
   if (p.kind === "chord") return `${p.label} ${t(`mobile.keysDrawer.captions.${p.caption}`)}`;
   return p.key === "ShiftTab" ? p.label : p.key;
 }

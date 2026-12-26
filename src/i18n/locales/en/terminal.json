@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Insert a password",
+      "search": "Search saved passwords…",
+      "thisHost": "This host",
+      "sudo": "Sudo password",
+      "login": "Login password",
+      "loginDetail": "{{user}} on {{host}}",
+      "insertEnter": "Insert and press Enter",
+      "insertOnly": "Insert only",
+      "empty": "No saved passwords. Save one on the host or in the Keychain.",
+      "unavailable": "The saved passwords could not be read.",
+      "denied": "Not allowed by your role",
+      "missing": "This password is no longer saved, or could not be read.",
+      "unknown": "{{targets}}: Voltius can't tell whether a password is being asked for. Send only if it is.",
+      "notSent": "{{targets}}: the password was not sent.",
+      "notConnected": "Passwords can only be inserted into your own connected terminals."
+    },
     "shared": {
       "copied": "Copied",
       "insert": "Insert",

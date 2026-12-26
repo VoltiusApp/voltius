@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useAccessibleVaultIds } from "@/hooks/useAccessibleVaultIds";
 import { usePermissions } from "@/hooks/usePermission";
+import { canCopySecrets } from "@/services/permissions";
 import { useVaultContents } from "@/hooks/useVaultContents";
 import { ContentCounts } from "@/components/shared/ContentCounts";
 import { encryptText, secretBearingTypes, toJSON } from "@/services/import-export/formats";
@@ -31,8 +32,7 @@ export function ExportTab({ selection, preselectedTypes }: {
   // Stable across renders so it can sit in the bundle effect's dep list without
   // rebuilding the preview on every keystroke.
   const mayExportSecrets = useCallback(
-    (o: { id: string; vault_id?: string }) =>
-      can("VIEW_SECRETS", o.vault_id ?? "personal", o.id) && can("COPY_SECRETS", o.vault_id ?? "personal", o.id),
+    (o: { id: string; vault_id?: string }) => canCopySecrets(can, o),
     [can],
   );
   const vaultContentCounts = useVaultContents();

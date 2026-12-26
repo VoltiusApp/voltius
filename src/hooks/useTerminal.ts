@@ -47,6 +47,7 @@ import { createOutputDecoder, encodeTerminalInput, type OutputDecoder } from "@/
 import i18n from "@/i18n";
 import { pasteClipboardImage } from "@/services/terminalImagePaste";
 import { appToast } from "@/services/appToast";
+import { openPasswordPicker } from "@/services/openPasswordPicker";
 import { isPlainSsh, tmuxOnConnect } from "@/services/tmuxOnConnect";
 import type { TerminalTransport } from "@/types";
 
@@ -662,6 +663,14 @@ export function clearTerminal(sessionId: string): void {
   anyTerminal(sessionId)?.terminal.clear();
 }
 
+/** Whether the cursor follows a colon, as password prompts do in every language. False in full-screen programs. */
+export function cursorAtColon(sessionId: string): boolean {
+  const buffer = terminalCache.get(sessionId)?.terminal.buffer.active;
+  if (buffer?.type !== "normal") return false;
+  const line = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(false, 0, buffer.cursorX) ?? "";
+  return /[:：]\s*$/.test(line);
+}
+
 export function selectAllTerminal(sessionId: string): void {
   anyTerminal(sessionId)?.terminal.selectAll();
 }
@@ -669,6 +678,7 @@ export function selectAllTerminal(sessionId: string): void {
 const TERMINAL_ACTION_SHORTCUTS: readonly SessionShortcut[] = [
   ["terminal-clear", clearTerminal],
   ["terminal-select-all", selectAllTerminal],
+  ["insert-password", openPasswordPicker],
 ];
 
 export function handleTerminalActionShortcut(e: KeyboardEvent, sessionId: string | null): boolean {

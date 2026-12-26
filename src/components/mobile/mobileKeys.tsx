@@ -13,8 +13,9 @@ import { guestTypingBlockedKey } from "@/utils/multiplayerControl";
 import i18n from "@/i18n";
 import type { SpecialKey } from "@/services/terminalKeyCore";
 import { haptic } from "@/lib/haptics";
+import { openPasswordPicker } from "@/services/openPasswordPicker";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
-import { DRAWER_TABS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, PALETTE, modTapAction, resolveExtraKeys, type DrawerKey, type ExtraKey, type KeyId } from "./extraKeysCore";
+import { DRAWER_TABS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, PALETTE, keyFace, modTapAction, resolveExtraKeys, type DrawerKey, type ExtraKey, type KeyId } from "./extraKeysCore";
 
 /** 38 dp keys that share the width like an IME row (Termux-sized): all eleven fit a 412 dp phone. */
 export const KEY_CLASS = "relative flex-[1_0_34px] h-[38px] px-1 rounded-[9px] text-sm flex items-center justify-center";
@@ -86,13 +87,14 @@ function useTerminalKeys(): KeysTarget {
     press: (key) => pressKey(sessionId, key),
     send: (k) => {
       if (k.kind === "chord") typeFromKeys(sessionId, k.bytes);
+      if (k.kind === "passwords") sendToSession(sessionId, openPasswordPicker);
     },
   };
 }
 
 export function PaletteKeyFace({ id }: { id: KeyId }) {
-  const p = PALETTE[id];
-  return p.kind === "key" && p.icon ? <Icon icon={p.icon} width={16} /> : <>{p.label}</>;
+  const { icon, label } = keyFace(id);
+  return icon ? <Icon icon={icon} width={16} /> : <>{label}</>;
 }
 
 export function pressDrawerKey(target: KeysTarget, k: DrawerKey) {
@@ -133,8 +135,8 @@ export function TapKey({ k, target, className, attr = "data-mobile-drawer-key" }
 }) {
   const { t } = useTranslation();
   const tapHandlers = useTapKey(() => pressDrawerKey(target, k));
-  if (k.kind === "key" || !k.caption) {
-    const icon = k.kind === "key" ? k.icon : undefined;
+  if (k.kind === "key" || k.kind === "passwords" || !k.caption) {
+    const icon = "icon" in k ? k.icon : undefined;
     return (
       <button {...{ [attr]: k.kind === "key" ? k.key : k.label }} aria-label={icon ? k.label : undefined} {...tapHandlers}
         className={`${className} font-medium`} style={KEY_STYLE}>

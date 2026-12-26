@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Passwort einfügen",
+      "search": "Gespeicherte Passwörter suchen…",
+      "thisHost": "Dieser Host",
+      "sudo": "Sudo-Passwort",
+      "login": "Anmeldepasswort",
+      "loginDetail": "{{user}} auf {{host}}",
+      "insertEnter": "Einfügen und Enter drücken",
+      "insertOnly": "Nur einfügen",
+      "empty": "Keine gespeicherten Passwörter. Speichere eines am Host oder im Schlüsselbund.",
+      "unavailable": "Die gespeicherten Passwörter konnten nicht gelesen werden.",
+      "denied": "Von deiner Rolle nicht erlaubt",
+      "missing": "Dieses Passwort ist nicht mehr gespeichert oder konnte nicht gelesen werden.",
+      "unknown": "{{targets}}: Voltius kann nicht erkennen, ob nach einem Passwort gefragt wird. Nur senden, wenn das so ist.",
+      "notSent": "{{targets}}: Das Passwort wurde nicht gesendet.",
+      "notConnected": "Passwörter können nur in eigene, verbundene Terminals eingefügt werden."
+    },
     "shared": {
       "copied": "Kopiert",
       "insert": "Einfügen",

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, test } from "vitest";
 import { cursorStyleSetting, keywordRulesSetting, migrateTerminalSettings, preferredShellSetting, useTerminalSettingsStore } from "./terminalSettingsStore";
+import { DEFAULT_EXTRA_KEYS } from "@/components/mobile/extraKeysCore";
 import { resetPolicy, withPolicy } from "@/test/policy";
 const CURSOR = "appSettings.terminal.cursorStyle";
 
@@ -48,6 +49,12 @@ describe("scrollback default migration", () => {
     for (const lines of [1_000, 100_000, 250_000]) {
       expect(migrateTerminalSettings({ scrollbackLines: lines }, 0)).toMatchObject({ scrollbackLines: lines });
     }
+  });
+
+  test("an untouched old key row gains the passwords key once", () => {
+    const extraKeys = DEFAULT_EXTRA_KEYS.filter((e) => e.key !== "Passwords");
+    expect(migrateTerminalSettings({ extraKeys }, 1)).toEqual({ extraKeys: DEFAULT_EXTRA_KEYS });
+    expect(migrateTerminalSettings({ extraKeys }, 2)).toEqual({ extraKeys });
   });
 
   test("runs once: a 50,000 saved after the migration is kept", () => {

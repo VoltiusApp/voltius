@@ -354,6 +354,15 @@ export interface PermissionSnapshot {
   teamBits?: Record<string, number>;
 }
 
+/** View and Copy Secrets together: what handing an object's secret out in the clear takes. */
+export function canCopySecrets(
+  can: (permission: Permission, vaultId: string, objectId?: string) => boolean,
+  object: { id: string; vault_id?: string },
+): boolean {
+  const vaultId = object.vault_id ?? "personal";
+  return can("VIEW_SECRETS", vaultId, object.id) && can("COPY_SECRETS", vaultId, object.id);
+}
+
 /**
  * Pure permission gate. Extracted from usePermissions() so it can be tested
  * without React/stores. Branch order is identical to the prior hook closure.

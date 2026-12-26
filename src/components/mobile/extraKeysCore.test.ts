@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   DEFAULT_EXTRA_KEYS, DRAWER_KEYS, EXTRA_KEYS, PALETTE, PALETTE_GROUPS, keyForGesture, keyGesture, modTapAction, MOD_DOUBLE_TAP_MS,
-  resolveExtraKeys, sameExtraKeys, sanitizeExtraKeys, type KeyId,
+  resolveExtraKeys, sameExtraKeys, sanitizeExtraKeys, upgradeExtraKeys, upgradeStoredExtraKeys, type ExtraKeyEntry, type KeyId,
 } from "./extraKeysCore";
 import { keyToBytes, type SpecialKey } from "@/services/terminalKeyCore";
 
@@ -11,19 +11,18 @@ describe("swipe-up alternates", () => {
   test("follow the documented Termux-style mapping", () => {
     const map = Object.fromEntries(EXTRA_KEYS.map((k) => [k.key, k.alt]));
     expect(map).toEqual({
-      Esc: "~", Tab: "ShiftTab", Up: "PgUp", Down: "PgDn", Left: "Home", Right: "End", "-": "|", "/": "\\",
+      Esc: "~", Tab: "ShiftTab", Up: "PgUp", Down: "PgDn", Left: "Home", Right: "End", Passwords: undefined, "/": "|",
     });
   });
 
-  test("every key shows its alternate and keys are unique", () => {
-    for (const k of EXTRA_KEYS) expect(k.altLabel).toBeTruthy();
+  test("every key but the passwords button shows its alternate, and keys are unique", () => {
+    for (const k of EXTRA_KEYS) expect(!!k.altLabel).toBe(k.key !== "Passwords");
     expect(new Set(EXTRA_KEYS.map((k) => k.key)).size).toBe(EXTRA_KEYS.length);
   });
 
   test("the alternates reach the PTY as the right bytes", () => {
     const m = { ctrl: false, alt: false, appCursor: false };
-    expect(keyToBytes(keyForGesture(byKey("/"), "alt") as SpecialKey, m)).toBe("\\");
-    expect(keyToBytes(keyForGesture(byKey("-"), "alt") as SpecialKey, m)).toBe("|");
+    expect(keyToBytes(keyForGesture(byKey("/"), "alt") as SpecialKey, m)).toBe("|");
     expect(keyToBytes(keyForGesture(byKey("Up"), "alt") as SpecialKey, m)).toBe("\x1b[5~");
     expect(keyToBytes(keyForGesture(byKey("Left"), "alt") as SpecialKey, m)).toBe("\x1b[H");
     expect(keyToBytes(keyForGesture(byKey("Tab"), "alt") as SpecialKey, m)).toBe("\x1b[Z");
@@ -89,7 +88,7 @@ describe("drawer keys", () => {
 
   test("Nav shows every swipe-up alternate of the row as a visible key", () => {
     const nav = new Set<KeyId>(DRAWER_KEYS.nav.flatMap((k) => (k.kind === "key" ? [k.key] : [])));
-    for (const k of EXTRA_KEYS) expect(nav.has(k.alt!)).toBe(true);
+    for (const k of EXTRA_KEYS) if (k.alt) expect(nav.has(k.alt)).toBe(true);
   });
 
   test("readline chords send their control or meta bytes", () => {
@@ -98,13 +97,34 @@ describe("drawer keys", () => {
   });
 });
 
+describe("the passwords key in rows from 0.99 and before", () => {
+  const old: ExtraKeyEntry[] = [
+    { key: "Esc", alt: "~" }, { key: "Tab", alt: "ShiftTab" }, { key: "-", alt: "|" }, { key: "/", alt: "\\" },
+    { key: "Up", alt: "PgUp" }, { key: "Down", alt: "PgDn" }, { key: "Left", alt: "Home" }, { key: "Right", alt: "End" },
+  ];
+  const stripped = DEFAULT_EXTRA_KEYS.filter((e) => e.key !== "Passwords");
+  const arranged: ExtraKeyEntry[] = [...old.slice(1), { key: "Esc" }];
+
+  test("the untouched old row becomes the new one, an arranged row stays", () => {
+    for (const upgrade of [upgradeExtraKeys, upgradeStoredExtraKeys]) {
+      expect(upgrade(old)).toEqual(DEFAULT_EXTRA_KEYS);
+      expect(upgrade(arranged)).toEqual(arranged);
+    }
+  });
+
+  test("a row without the passwords key is completed only when an old version saved it", () => {
+    expect(upgradeStoredExtraKeys(stripped)).toEqual(DEFAULT_EXTRA_KEYS);
+    expect(upgradeExtraKeys(stripped)).toEqual(stripped);
+  });
+});
+
 describe("palette and saved layout", () => {
-  test("the default layout renders exactly the pre-customization row", () => {
+  test("the default layout", () => {
     expect(resolveExtraKeys(DEFAULT_EXTRA_KEYS)).toEqual([
       { key: "Esc", label: "Esc", alt: "~", altLabel: "~" },
       { key: "Tab", label: "Tab", alt: "ShiftTab", altLabel: "⇧Tab" },
-      { key: "-", label: "-", alt: "|", altLabel: "|" },
-      { key: "/", label: "/", alt: "\\", altLabel: "\\" },
+      { key: "Passwords", icon: "lucide:key-round" },
+      { key: "/", label: "/", alt: "|", altLabel: "|" },
       { key: "Up", icon: "lucide:arrow-up", alt: "PgUp", altLabel: "PgUp" },
       { key: "Down", icon: "lucide:arrow-down", alt: "PgDn", altLabel: "PgDn" },
       { key: "Left", icon: "lucide:arrow-left", alt: "Home", altLabel: "Home" },

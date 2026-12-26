@@ -5,6 +5,7 @@ import type { Modifier } from "@/stores/modifierLatchCore";
 import { haptic } from "@/lib/haptics";
 import { KEY_HOLD_MS, keyForGesture, keyGesture, type ExtraKey } from "./extraKeysCore";
 import { DrawerToggle, KEY_CLASS, KEY_STYLE, LatchKey, TapKey, isTouch, keepKeyboardClosed, keyClass, noFocusSteal, pressKeyId, useKeysTarget, type KeysTarget } from "./mobileKeys";
+import { useExtraKeyName } from "./useExtraKeys";
 
 const MOD_LABELS: Record<Modifier, ReactNode> = {
   ctrl: "Ctrl",
@@ -15,6 +16,7 @@ const MOD_LABELS: Record<Modifier, ReactNode> = {
 export default function MobileExtraKeysRow({ keyboardOpen, target }: { keyboardOpen?: boolean; target?: KeysTarget }) {
   const keys = useKeysTarget(target);
   const cls = keyClass(keys.blocked);
+  const name = useExtraKeyName();
   // Tap / hold / swipe-up / scroll tracking for the keys: record the touch origin and only decide
   // on touchend (extraKeysCore.keyGesture), so dragging the row sideways never fires a key.
   const keyTouch = useRef<{ x: number; y: number; dx: number; dy: number; held: boolean; armed: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -42,7 +44,7 @@ export default function MobileExtraKeysRow({ keyboardOpen, target }: { keyboardO
   };
 
   const renderKey = (k: ExtraKey) => (
-    <button key={k.key} data-mobile-key={k.key} data-mobile-key-alt={k.alt}
+    <button key={k.key} data-mobile-key={k.key} data-mobile-key-alt={k.alt} aria-label={k.icon && name(k.key)}
       data-alt-armed={altArmed?.key === k ? "" : undefined}
       onMouseDown={noFocusSteal}
       onTouchStart={(e) => {

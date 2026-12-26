@@ -1952,6 +1952,10 @@
           "label": "清除終端機",
           "desc": "清除輸出與捲動緩衝區，但不停止執行中的程式"
         },
+        "insertPassword": {
+          "label": "插入密碼",
+          "desc": "選擇已儲存的密碼並輸入到終端機"
+        },
         "terminalSelectAll": {
           "label": "全選終端機內容",
           "desc": "選取所有終端機輸出以便複製"

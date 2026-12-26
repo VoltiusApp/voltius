@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "@iconify/react";
+import { OmniRow, OmniTile } from "@/components/omni/OmniRow";
+import { KeyHint, OmniSection, OmniShell } from "@/components/omni/OmniShell";
+import { VaultBadge } from "@/components/shared/VaultBadge";
+import { usePasswordEntries, type PasswordRow } from "@/hooks/usePasswordEntries";
+import { focusSession } from "@/hooks/useTerminal";
+import { insertPassword } from "@/services/passwordPicker";
+import { useSessionStore } from "@/stores/sessionStore";
+import { useUIStore } from "@/stores/uiStore";
+import { isRunnableSession } from "@/utils/sessionType";
+
+const rowId = (idx: number) => `password-row-${idx}`;
+
+export default function PasswordPicker({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const { groups, rows, emptyText, showVault } = usePasswordEntries(sessionId, query);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const selected = Math.min(cursor, Math.max(rows.length - 1, 0));
+  const title = t("terminal.passwordPicker.title");
+
+  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-idx="${selected}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
+  const active = useSessionStore((s) => s.activeSessionId);
+  const [openedOn] = useState(active);
+  const running = useSessionStore((s) => s.sessions.some((x) => x.id === sessionId && isRunnableSession(x)));
+  const inTerminal = useUIStore((s) => s.activeNav === "terminal");
+  const outOfSight = active !== openedOn || !running || !inTerminal;
+  useEffect(() => { if (outOfSight) onClose(); }, [outOfSight, onClose]);
+
+  const close = () => {
+    onClose();
+    focusSession(sessionId);
+  };
+  const pick = (row: PasswordRow | undefined, execute: boolean) => {
+    if (!row || row.entry.denied) return;
+    close();
+    void insertPassword(sessionId, row.entry.ref, execute);
+  };
+  const move = (step: number) => { if (rows.length) setCursor((selected + step + rows.length) % rows.length); };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    const act = { Escape: close, ArrowDown: () => move(1), ArrowUp: () => move(-1), Enter: () => pick(rows[selected], !e.shiftKey) }[e.key];
+    if (!act) return;
+    e.preventDefault();
+    e.stopPropagation();
+    act();
+  };
+
+  return (
+    <OmniShell label={title} onClose={close} seeThrough>
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-b-(--t-border)">
+        <Icon icon="lucide:search" width={16} className="text-(--t-accent) shrink-0" />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
+          onKeyDown={onKeyDown}
+          role="combobox"
+          aria-label={title}
+          aria-expanded
+          aria-controls="password-listbox"
+          aria-autocomplete="list"
+          aria-activedescendant={rows.length ? rowId(selected) : undefined}
+          placeholder={t("terminal.passwordPicker.search")}
+          className="flex-1 bg-transparent text-sm outline-hidden text-(--t-text-primary)"
+        />
+      </div>
+      <div ref={listRef} id="password-listbox" role="listbox" aria-label={title} className="overflow-y-auto py-1.5" style={{ maxHeight: "420px" }}
+        onMouseDown={(e) => e.preventDefault()}>
+        {groups.map((g, gi) => (
+          <OmniSection key={g.title} title={g.title} first={gi === 0}>
+            {g.rows.map((row) => {
+              const idx = rows.indexOf(row);
+              return (
+                <OmniRow
+                  key={row.key}
+                  id={rowId(idx)}
+                  idx={idx}
+                  selected={idx === selected}
+                  disabled={row.entry.denied}
+                  leading={<OmniTile icon={row.icon} />}
+                  label={row.title}
+                  detail={row.entry.denied ? t("terminal.passwordPicker.denied") : row.detail}
+                  trailing={showVault && <VaultBadge vaultId={row.entry.vaultId} />}
+                  onPick={() => pick(row, true)}
+                  onHover={setCursor}
+                />
+              );
+            })}
+          </OmniSection>
+        ))}
+        {rows.length === 0 && <p className="px-4 py-6 text-sm text-center text-(--t-text-dim)">{emptyText}</p>}
+      </div>
+      <div className="border-t border-t-(--t-border) px-4 py-2 flex items-center gap-4 text-xs text-(--t-text-dim)">
+        <KeyHint keys="↑↓" label={t("omni.hints.move")} />
+        <KeyHint keys="↵" label={t("terminal.passwordPicker.insertEnter")} />
+        <KeyHint keys="⇧↵" label={t("terminal.passwordPicker.insertOnly")} />
+        <span className="ml-auto"><KeyHint keys="Esc" label={t("omni.hints.close")} /></span>
+      </div>
+    </OmniShell>
+  );
+}

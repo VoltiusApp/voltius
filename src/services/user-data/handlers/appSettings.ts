@@ -22,7 +22,7 @@ import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type Time
 import { AUTO_FORWARD_TOGGLE, isDetectedPortsMode, modeFromAutoForward, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { joinKeywordRules, splitKeywordRules, type KeywordRule, type SyncedPatternRule } from "@/utils/keywordMatcher";
-import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
+import { sanitizeExtraKeys, upgradeExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 import { keysForDomain, relPaths } from "../settingKeys";
 
@@ -39,6 +39,8 @@ interface AppSettingsData {
   locale?: Locale;
   timeFormat?: TimeFormat;
   proxy?: GlobalProxy;
+  /** Set by versions whose key row can hold the passwords key. */
+  passwordsKey?: true;
   // Absent from peers that predate per-leaf clocks: every leaf then carries the section's clock.
   clocks?: Record<string, string>;
 }
@@ -63,10 +65,19 @@ function withDetectedPorts(data: AppSettingsData): AppSettingsData {
   };
 }
 
+/** Older versions send their untouched default key row, which lacks the passwords key. */
+function withPasswordsKey(data: AppSettingsData): AppSettingsData {
+  const keys = data.terminal?.extraKeys;
+  if (data.passwordsKey || !Array.isArray(keys)) return data;
+  return { ...data, terminal: { ...data.terminal, extraKeys: upgradeExtraKeys(sanitizeExtraKeys(keys)) } };
+}
+
+const readPeer = (data: unknown) => withPasswordsKey(withDetectedPorts(data as AppSettingsData));
+
 const mergeAppSettings: UserDataHandler["merge"] = (local, remote, localTs, remoteTs) => {
   if (!local || !remote) return lastWriteWins(local, remote, localTs, remoteTs);
   const l = local as AppSettingsData;
-  const r = withDetectedPorts(remote as AppSettingsData);
+  const r = readPeer(remote);
   const value = JSON.parse(JSON.stringify(l)) as AppSettingsData;
   const clocks: Record<string, string> = {};
   const { isSettingSynced } = useSyncPrefsStore.getState();
@@ -128,6 +139,7 @@ export const appSettingsHandler: UserDataHandler = {
       locale: useLocaleStore.getState().locale,
       timeFormat: useLocaleStore.getState().timeFormat,
       proxy: useConnectivitySettingsStore.getState().proxy,
+      passwordsKey: true,
       clocks: { ...useAppSettingsTimestampStore.getState().clocks },
     };
   },
@@ -139,7 +151,7 @@ export const appSettingsHandler: UserDataHandler = {
   },
 
   async import(data: unknown): Promise<void> {
-    const d = withDetectedPorts(data as AppSettingsData);
+    const d = readPeer(data);
     if (d.sftp) {
       const s = useSftpSettingsStore.getState();
       if (d.sftp.autoRefreshIntervalMs != null) s.setAutoRefreshIntervalMs(d.sftp.autoRefreshIntervalMs);

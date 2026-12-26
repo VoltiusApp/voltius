@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Inserir uma palavra-passe",
+      "search": "Procurar palavras-passe guardadas…",
+      "thisHost": "Este host",
+      "sudo": "Palavra-passe do sudo",
+      "login": "Palavra-passe de início de sessão",
+      "loginDetail": "{{user}} em {{host}}",
+      "insertEnter": "Inserir e premir Enter",
+      "insertOnly": "Só inserir",
+      "empty": "Nenhuma palavra-passe guardada. Guarde uma no host ou no Keychain.",
+      "unavailable": "Não foi possível ler as palavras-passe guardadas.",
+      "denied": "Não permitido pela sua função",
+      "missing": "Esta palavra-passe já não está guardada ou não pôde ser lida.",
+      "unknown": "{{targets}}: o Voltius não sabe se está a ser pedida uma palavra-passe. Envie só se estiver.",
+      "notSent": "{{targets}}: a palavra-passe não foi enviada.",
+      "notConnected": "As palavras-passe só podem ser inseridas nos seus próprios terminais ligados."
+    },
     "shared": {
       "copied": "Copiado",
       "insert": "Inserir",

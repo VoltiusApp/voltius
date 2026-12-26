@@ -1,4 +1,5 @@
 import { HANDLERS, buildBundle, reloadAll } from "@/services/import-export/registry";
+import { canCopySecrets } from "@/services/permissions";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { toJSON, encryptText, isLocked, madeByNewerVoltius, secretBearingTypes } from "@/services/import-export/formats";
 import { clientVersion } from "@/services/clientHeaders";
@@ -54,7 +55,7 @@ function bundleCounts(bundle: ExportBundle): Record<string, number> {
 
 async function mayExportSecretsGate(): Promise<SecretGate> {
   const can = await canFromStoresAsync();
-  return (o) => can("VIEW_SECRETS", o.vault_id ?? "personal", o.id) && can("COPY_SECRETS", o.vault_id ?? "personal", o.id);
+  return (o) => canCopySecrets(can, o);
 }
 
 export async function exportObjects(opts: {

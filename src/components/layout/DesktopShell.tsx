@@ -11,6 +11,7 @@ import MainPanel from "@/components/layout/MainPanel";
 import { HostSessionsPanel } from "@/components/layout/HostSessionsPanel";
 import { HostTreePanel } from "@/components/layout/HostTreePanel";
 import OmniSearch from "@/components/omni/OmniSearch";
+import PasswordPicker from "@/components/terminal/PasswordPicker";
 import GlobalPanelHost from "@/components/layout/GlobalPanelHost";
 import RightPanel from "@/components/terminal/RightPanel";
 import { EmailVerificationBanner } from "@/components/notifications/EmailVerificationBanner";
@@ -38,6 +39,8 @@ export function DesktopWindow() {
   const omniOpen = useUIStore((s) => s.omniOpen);
   const omniSeed = useUIStore((s) => s.omniSeed);
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);
+  const passwordPickerFor = useUIStore((s) => s.passwordPickerFor);
+  const setPasswordPickerFor = useUIStore((s) => s.setPasswordPickerFor);
   const homeView = useUIStore((s) => s.homeView);
   const activeNav = useUIStore((s) => s.activeNav);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
@@ -80,6 +83,7 @@ export function DesktopWindow() {
       </div>
       {previewing && <ViewAsPill />}
       {omniOpen && <OmniSearch key={omniSeed} onClose={() => setOmniOpen(false)} />}
+      {passwordPickerFor && <PasswordPicker sessionId={passwordPickerFor} onClose={() => setPasswordPickerFor(null)} />}
       <GlobalPanelHost />
     </>
   );

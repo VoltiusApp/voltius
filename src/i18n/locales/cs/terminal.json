@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Vložit heslo",
+      "search": "Hledat uložená hesla…",
+      "thisHost": "Tento hostitel",
+      "sudo": "Heslo pro sudo",
+      "login": "Přihlašovací heslo",
+      "loginDetail": "{{user}} na {{host}}",
+      "insertEnter": "Vložit a stisknout Enter",
+      "insertOnly": "Pouze vložit",
+      "empty": "Žádná uložená hesla. Uložte heslo u hostitele nebo v klíčence.",
+      "unavailable": "Uložená hesla se nepodařilo načíst.",
+      "denied": "Vaše role to nepovoluje",
+      "missing": "Toto heslo už není uložené nebo je nelze načíst.",
+      "unknown": "{{targets}}: Voltius nepozná, jestli se něco ptá na heslo. Odešlete jen tehdy, když ano.",
+      "notSent": "{{targets}}: heslo nebylo odesláno.",
+      "notConnected": "Hesla lze vložit jen do vlastních připojených terminálů."
+    },
     "shared": {
       "copied": "Zkopírováno",
       "insert": "Vložit",

@@ -111,6 +111,7 @@ const DEFAULTS: ShortcutDefault[] = [
   { id: "terminal-search", labelKey: "settings.shortcuts.items.terminalSearch.label",  descriptionKey: "settings.shortcuts.items.terminalSearch.desc",  defaultKey: "f",      ctrl: true,  shift: false, alt: false },
   { id: "terminal-clear",      labelKey: "settings.shortcuts.items.terminalClear.label",     descriptionKey: "settings.shortcuts.items.terminalClear.desc",     defaultKey: "k", ctrl: true, shift: true, alt: false },
   { id: "terminal-select-all", labelKey: "settings.shortcuts.items.terminalSelectAll.label", descriptionKey: "settings.shortcuts.items.terminalSelectAll.desc", defaultKey: "a", ctrl: true, shift: true, alt: false },
+  { id: "insert-password", labelKey: "settings.shortcuts.items.insertPassword.label",  descriptionKey: "settings.shortcuts.items.insertPassword.desc",  defaultKey: "y",      ctrl: true,  shift: true,  alt: false },
   { id: "history",         labelKey: "settings.shortcuts.items.history.label",         descriptionKey: "settings.shortcuts.items.history.desc",         defaultKey: "h",      ctrl: true,  shift: true,  alt: false },
   { id: "snippets",        labelKey: "settings.shortcuts.items.snippets.label",        descriptionKey: "settings.shortcuts.items.snippets.desc",        defaultKey: "s",      ctrl: true,  shift: true,  alt: false },
   { id: "panel-themes",    labelKey: "settings.shortcuts.items.panelThemes.label",     descriptionKey: "settings.shortcuts.items.panelThemes.desc",     defaultKey: "t",      ctrl: true,  shift: true,  alt: false },

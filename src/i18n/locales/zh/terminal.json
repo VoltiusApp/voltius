@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "插入密码",
+      "search": "搜索已保存的密码…",
+      "thisHost": "此主机",
+      "sudo": "Sudo 密码",
+      "login": "登录密码",
+      "loginDetail": "{{host}} 上的 {{user}}",
+      "insertEnter": "插入并按 Enter",
+      "insertOnly": "仅插入",
+      "empty": "没有已保存的密码。请在主机或密钥链中保存一个。",
+      "unavailable": "无法读取已保存的密码。",
+      "denied": "您的角色无权使用",
+      "missing": "此密码已不再保存，或无法读取。",
+      "unknown": "{{targets}}：Voltius 无法判断是否正在询问密码。仅在询问时发送。",
+      "notSent": "{{targets}}：密码未发送。",
+      "notConnected": "只能将密码插入到您自己的已连接终端中。"
+    },
     "shared": {
       "copied": "已复制",
       "insert": "插入",

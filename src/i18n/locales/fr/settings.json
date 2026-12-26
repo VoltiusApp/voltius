@@ -1724,6 +1724,10 @@
           "label": "Effacer le terminal",
           "desc": "Effacer la sortie et l'historique sans arrêter le programme en cours"
         },
+        "insertPassword": {
+          "label": "Insérer un mot de passe",
+          "desc": "Choisir un mot de passe enregistré et le saisir dans le terminal"
+        },
         "terminalSelectAll": {
           "label": "Tout sélectionner dans le terminal",
           "desc": "Sélectionner toute la sortie du terminal, prête à copier"

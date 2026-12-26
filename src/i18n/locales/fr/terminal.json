@@ -1,5 +1,22 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Insérer un mot de passe",
+      "search": "Rechercher un mot de passe enregistré…",
+      "thisHost": "Cet hôte",
+      "sudo": "Mot de passe sudo",
+      "login": "Mot de passe de connexion",
+      "loginDetail": "{{user}} sur {{host}}",
+      "insertEnter": "Insérer et valider",
+      "insertOnly": "Insérer seulement",
+      "empty": "Aucun mot de passe enregistré. Ajoutez-en un sur l'hôte ou dans le trousseau.",
+      "unavailable": "Impossible de lire les mots de passe enregistrés.",
+      "denied": "Non autorisé par votre rôle",
+      "missing": "Ce mot de passe n'est plus enregistré ou n'a pas pu être lu.",
+      "unknown": "{{targets}} : Voltius ne peut pas savoir si un mot de passe est demandé. N'envoyez que si c'est le cas.",
+      "notSent": "{{targets}} : le mot de passe n'a pas été envoyé.",
+      "notConnected": "Un mot de passe ne peut être inséré que dans vos propres terminaux connectés."
+    },
     "shared": {
       "copied": "Copié",
       "insert": "Insérer",
