@@ -2,12 +2,10 @@ use tokio::time::{Duration, Instant};
 
 use super::{DiskInfo, MetricsSnapshot};
 use crate::clock::now_ms;
+use crate::ssh::exec::sh_c;
 use crate::ssh::session::Machine;
 
-const METRICS_CMD: &str = "cat /proc/stat | head -1; \
-     awk '/MemTotal|MemAvailable/{print}' /proc/meminfo; \
-     awk 'NR>2{rx+=$2;tx+=$10}END{printf \"NET %d %d\\n\",rx,tx}' /proc/net/dev; \
-     df -P / 2>/dev/null | awk 'NR==2{printf \"DISK %d %d %s\\n\",$2,$3,$6}'";
+const SAMPLE_SCRIPT: &str = include_str!("sample.sh");
 
 pub struct RemoteMetricsState {
     prev_cpu_idle: u64,
@@ -29,7 +27,9 @@ impl RemoteMetricsState {
     }
 
     pub async fn snapshot(&mut self, machine: &Machine) -> Result<MetricsSnapshot, String> {
-        let text = machine.stdout(METRICS_CMD, Duration::from_secs(3)).await?;
+        let text = machine
+            .stdout(&sh_c(SAMPLE_SCRIPT, &[]), Duration::from_secs(3))
+            .await?;
         let now = Instant::now();
         let elapsed = self
             .prev_at
@@ -99,15 +99,11 @@ impl RemoteMetricsState {
         let disks: Vec<DiskInfo> = text
             .lines()
             .filter_map(|line| {
-                let parts: Vec<&str> = line
-                    .trim()
-                    .strip_prefix("DISK ")?
-                    .split_whitespace()
-                    .collect();
-                (parts.len() >= 3).then(|| DiskInfo {
-                    mount: parts[2].to_string(),
-                    used_kb: parts[1].parse().unwrap_or(0),
-                    total_kb: parts[0].parse().unwrap_or(0),
+                let mut parts = line.trim().strip_prefix("DISK ")?.splitn(3, ' ');
+                Some(DiskInfo {
+                    total_kb: parts.next()?.parse().ok()?,
+                    used_kb: parts.next()?.parse().ok()?,
+                    mount: parts.next()?.to_string(),
                 })
             })
             .collect();
@@ -144,6 +140,27 @@ mod tests {
                 ("/", 250, 1000)
             );
         }
+    }
+
+    #[test]
+    fn a_large_pool_and_a_mount_with_spaces_are_kept_whole() {
+        let text = "DISK 1000 250 /\nDISK 31138512896 21474836480 /tank\nDISK 500 5 /mnt/my disk\n";
+        let disks: Vec<_> = RemoteMetricsState::new()
+            .parse(text, Duration::from_secs(1))
+            .unwrap()
+            .disks
+            .unwrap()
+            .into_iter()
+            .map(|d| (d.mount, d.used_kb, d.total_kb))
+            .collect();
+        assert_eq!(
+            disks,
+            [
+                ("/".to_string(), 250, 1000),
+                ("/tank".to_string(), 21474836480, 31138512896),
+                ("/mnt/my disk".to_string(), 5, 500),
+            ]
+        );
     }
 
     #[test]
