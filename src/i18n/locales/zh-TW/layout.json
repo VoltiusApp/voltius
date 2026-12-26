@@ -5,6 +5,13 @@
       "expand": "展開分頁列",
       "resize": "調整分頁列寬度"
     },
+    "hostTree": {
+      "show": "顯示主機",
+      "hide": "隱藏主機",
+      "expandAll": "展開所有資料夾",
+      "collapseAll": "收合所有資料夾",
+      "resize": "調整主機樹寬度"
+    },
     "terminalWindows": {
       "move": "將分頁移至視窗",
       "newWindow": "新視窗",

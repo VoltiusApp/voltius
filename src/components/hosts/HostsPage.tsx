@@ -37,8 +37,7 @@ import { usePermissions } from "@/hooks/usePermission";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { useAccessibleVaultIds, useScopedVaultId } from "@/hooks/useAccessibleVaultIds";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
-import { storeObjectPorts } from "@/services/vaultObjectStores";
-import { duplicateInPlace } from "@/services/vaultObjectWrites";
+import { duplicateHost } from "@/services/duplicateHost";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
 import { ClipboardPill } from "@/components/shared/ClipboardPill";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
@@ -372,9 +371,8 @@ export default function HostsPage() {
   });
 
   const handleDuplicate = async (conn: Connection) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     try {
-      await duplicateInPlace(storeObjectPorts, "connection", conn);
+      await duplicateHost(conn);
     } catch (err) {
       setError(describeError(err, t));
     }

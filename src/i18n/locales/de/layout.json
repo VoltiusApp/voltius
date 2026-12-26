@@ -5,6 +5,13 @@
       "expand": "Tableiste ausklappen",
       "resize": "Breite der Tableiste ändern"
     },
+    "hostTree": {
+      "show": "Hosts anzeigen",
+      "hide": "Hosts ausblenden",
+      "expandAll": "Alle Ordner ausklappen",
+      "collapseAll": "Alle Ordner einklappen",
+      "resize": "Breite des Host-Baums ändern"
+    },
     "terminalWindows": {
       "move": "Tab in anderes Fenster verschieben",
       "newWindow": "Neues Fenster",

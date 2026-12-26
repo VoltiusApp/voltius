@@ -115,6 +115,10 @@
         "title": "Yan sekme çubuğu",
         "desc": "Sekmeleri terminal, kasa ve SFTP görünümlerinde soldaki dikey çubukta göster."
       },
+      "hostTree": {
+        "title": "Host ağacı",
+        "desc": "Host'larınızı ve klasörlerinizi terminalin solundaki bir panelde gösterir."
+      },
       "databaseCompactRows": {
         "title": "Kompakt tablo satırları",
         "desc": "Veritabanı sonuç tablolarında aynı anda daha fazla satır görünür, her satırın çevresinde daha az boşluk kalır."
@@ -1357,6 +1361,9 @@
       },
       "sideTabs": {
         "label": "Yan sekme çubuğu"
+      },
+      "hostTree": {
+        "label": "Host ağacı"
       },
       "databaseCompactRows": {
         "label": "Kompakt tablo satırları"

@@ -5,6 +5,13 @@
       "expand": "Rozbalit lištu karet",
       "resize": "Změnit šířku lišty karet"
     },
+    "hostTree": {
+      "show": "Zobrazit hostitele",
+      "hide": "Skrýt hostitele",
+      "expandAll": "Rozbalit všechny složky",
+      "collapseAll": "Sbalit všechny složky",
+      "resize": "Změnit šířku stromu hostitelů"
+    },
     "terminalWindows": {
       "move": "Přesunout kartu do okna",
       "newWindow": "Nové okno",

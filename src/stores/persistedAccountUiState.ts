@@ -53,6 +53,8 @@ export const ACCOUNT_SCOPED_STORAGE_KEYS = [
   "voltius-audit-outbox",
   // Saved SFTP pairs, which name this account's hosts and its folders on them.
   "voltius-sftp-pairs",
+  // The host tree panel, which names this account's collapsed folders.
+  "voltius-host-tree",
 ];
 
 /**

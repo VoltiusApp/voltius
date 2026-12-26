@@ -5,6 +5,13 @@
       "expand": "Expand tab bar",
       "resize": "Resize tab bar"
     },
+    "hostTree": {
+      "show": "Show hosts",
+      "hide": "Hide hosts",
+      "expandAll": "Expand all folders",
+      "collapseAll": "Collapse all folders",
+      "resize": "Resize host tree"
+    },
     "terminalWindows": {
       "move": "Move tab to window",
       "newWindow": "New window",

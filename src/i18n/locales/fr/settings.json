@@ -116,6 +116,10 @@
         "title": "Barre d'onglets latérale",
         "desc": "Afficher les onglets dans une barre verticale à gauche, dans les vues terminal, coffre et SFTP."
       },
+      "hostTree": {
+        "title": "Arborescence des hôtes",
+        "desc": "Afficher vos hôtes et dossiers dans un panneau à gauche du terminal."
+      },
       "databaseCompactRows": {
         "title": "Lignes de tableau compactes",
         "desc": "Les grilles de résultats des bases de données affichent plus de lignes à la fois, avec moins d'espace autour de chacune."
@@ -1537,6 +1541,9 @@
       },
       "sideTabs": {
         "label": "Barre d'onglets latérale"
+      },
+      "hostTree": {
+        "label": "Arborescence des hôtes"
       },
       "databaseCompactRows": {
         "label": "Lignes de tableau compactes"

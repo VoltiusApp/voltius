@@ -5,6 +5,13 @@
       "expand": "Sekme çubuğunu genişlet",
       "resize": "Sekme çubuğu genişliğini değiştir"
     },
+    "hostTree": {
+      "show": "Host'ları göster",
+      "hide": "Host'ları gizle",
+      "expandAll": "Tüm klasörleri genişlet",
+      "collapseAll": "Tüm klasörleri daralt",
+      "resize": "Host ağacının genişliğini değiştir"
+    },
     "terminalWindows": {
       "move": "Sekmeyi başka pencereye taşı",
       "newWindow": "Yeni pencere",

@@ -9,6 +9,7 @@ import VaultHeader from "@/components/layout/VaultHeader";
 import NavBar from "@/components/layout/NavBar";
 import MainPanel from "@/components/layout/MainPanel";
 import { HostSessionsPanel } from "@/components/layout/HostSessionsPanel";
+import { HostTreePanel } from "@/components/layout/HostTreePanel";
 import OmniSearch from "@/components/omni/OmniSearch";
 import GlobalPanelHost from "@/components/layout/GlobalPanelHost";
 import RightPanel from "@/components/terminal/RightPanel";
@@ -67,6 +68,7 @@ export function DesktopWindow() {
             </div>
           )}
           <div className="flex flex-1 overflow-hidden" data-shell-content style={{ paddingRight: dockedPanelWidth || undefined }}>
+            <HostTreePanel />
             <HostSessionsPanel />
             <PreviewContentScope>
               <MainPanel />

@@ -9,7 +9,7 @@ import { focusSession } from "@/hooks/useTerminal";
 import { useSessionStore } from "@/stores/sessionStore";
 import { englishLabel, resolveLabel } from "@/plugins/resolveLabel";
 import { VaultBadge } from "@/components/shared/VaultBadge";
-import { useUIStore } from "@/stores/uiStore";
+import { editHostOnPage, useUIStore } from "@/stores/uiStore";
 import type { SettingsSection } from "@/stores/uiStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
@@ -217,7 +217,6 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen);
   const openSettings = useUIStore((s) => s.openSettings);
-  const setHomePendingAction = useUIStore((s) => s.setHomePendingAction);
   const setKeychainPendingAction = useUIStore((s) => s.setKeychainPendingAction);
   const openPage = useUIStore((s) => s.openPage);
 
@@ -416,10 +415,9 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   useEffect(() => { setNotice(null); }, [query, scope, selectedKey]);
 
   const editHost = useCallback((id: string) => {
-    setHomePendingAction({ action: "edit", id });
-    openPage("hosts");
+    editHostOnPage(id);
     onClose();
-  }, [setHomePendingAction, openPage, onClose]);
+  }, [onClose]);
 
   const failJoin = useCallback((e: unknown) => {
     appToast("error", t("omni.joinFailed", { reason: e instanceof Error ? e.message : String(e) }), { windowId: workspace?.id ?? null });

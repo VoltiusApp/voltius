@@ -71,6 +71,13 @@ export const TOGGLE_DEFS = {
     keywords: ["tabs", "side", "vertical", "left", "sidebar", "titlebar", "layout"],
     default: false,
   },
+  "host-tree": {
+    labelKey: "settings.toggleDefs.hostTree.label",
+    icon: "lucide:folder-tree",
+    section: "appearance",
+    keywords: ["hosts", "tree", "folders", "panel", "left", "sidebar", "sessions", "layout"],
+    default: false,
+  },
   "database-compact-rows": {
     labelKey: "settings.toggleDefs.databaseCompactRows.label",
     icon: "lucide:rows-4",

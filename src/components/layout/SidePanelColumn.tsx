@@ -1,4 +1,6 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Icon } from "@iconify/react";
+import { GREYED_CLASS } from "@/components/shared/greyed";
 import { useStatusBarMounted } from "@/stores/statusBarStore";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { panelTransition } from "@/components/shared/panelMotion";
@@ -91,6 +93,15 @@ export function SidePanelColumn({ open, side, columnWidth, cardWidth, resize, te
         />
       )}
     </div>
+  );
+}
+
+export function PanelIconButton({ title, icon, iconWidth, disabled, onClick }: { title: string; icon: string; iconWidth: number; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" title={title} disabled={disabled} onClick={onClick}
+      className={`size-8 flex items-center justify-center rounded-lg text-(--t-text-muted) enabled:hover:bg-(--t-bg-elevated) enabled:hover:text-(--t-text-primary) ${GREYED_CLASS}`}>
+      <Icon icon={icon} width={iconWidth} />
+    </button>
   );
 }
 

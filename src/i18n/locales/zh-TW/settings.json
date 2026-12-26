@@ -114,6 +114,10 @@
         "title": "側邊分頁列",
         "desc": "在終端機、保險庫與 SFTP 畫面的左側以直向列顯示分頁。"
       },
+      "hostTree": {
+        "title": "主機樹",
+        "desc": "在終端機左側的面板中顯示主機與資料夾。"
+      },
       "databaseCompactRows": {
         "title": "精簡資料表列高",
         "desc": "在資料庫結果格線中一次顯示更多資料列，並縮小列間距。"
@@ -1758,6 +1762,9 @@
       },
       "sideTabs": {
         "label": "側邊分頁列"
+      },
+      "hostTree": {
+        "label": "主機樹"
       },
       "databaseCompactRows": {
         "label": "精簡資料表列高"

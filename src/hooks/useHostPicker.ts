@@ -11,18 +11,21 @@ import type { SortMode } from "@/components/shared/ToolbarViewControls";
 
 const NONE: ReadonlySet<string> = new Set();
 
-export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: {
+/** `collapse` hands the folder state to the caller; without it, it lives as long as the picker. */
+export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId, collapse }: {
   query: string;
   sortMode?: SortMode;
   sshOnly?: boolean;
   vaultId?: string;
   excludeId?: string;
+  collapse?: { folderIds: ReadonlySet<string>; toggle: (id: string) => void };
 }) {
   const connections = useAllConnections();
   const folders = useAllFolders();
   const vaultOptions = useVaultOptions();
   const [vaultFilter, setVaultFilter] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(NONE);
+  const [ownCollapsed, setOwnCollapsed] = useState<ReadonlySet<string>>(NONE);
+  const collapsed = collapse?.folderIds ?? ownCollapsed;
 
   const eligible = useMemo(
     () => connections.filter((c) =>
@@ -52,7 +55,7 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: 
 
   const recent = useMemo(() => (searching ? [] : recentlyUsed(inVault, RECENT_HOSTS_CAP)), [inVault, searching]);
 
-  const toggleFolder = useCallback((id: string) => setCollapsed((prev) => toggled(prev, id)), []);
+  const toggleOwn = useCallback((id: string) => setOwnCollapsed((prev) => toggled(prev, id)), []);
 
   return {
     rows,
@@ -60,7 +63,7 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId }: 
     vaults,
     vaultFilter: activeVault,
     setVaultFilter,
-    toggleFolder,
+    toggleFolder: collapse?.toggle ?? toggleOwn,
     hasHosts: eligible.length > 0,
   };
 }

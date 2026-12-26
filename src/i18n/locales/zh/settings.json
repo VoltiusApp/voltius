@@ -112,6 +112,10 @@
         "title": "侧边标签栏",
         "desc": "在终端、保险库和 SFTP 页面的左侧以纵向栏显示标签页。"
       },
+      "hostTree": {
+        "title": "主机树",
+        "desc": "在终端左侧的面板中显示主机和文件夹。"
+      },
       "databaseCompactRows": {
         "title": "紧凑表格行",
         "desc": "数据库结果表格一次显示更多行，每行周围留白更少。"
@@ -1549,6 +1553,9 @@
       "dragSelectsText": { "label": "拖动即选择文本" },
       "groupTabsByHost": { "label": "按主机分组标签页" },
       "sideTabs": { "label": "侧边标签栏" },
+      "hostTree": {
+        "label": "主机树"
+      },
       "ignoreBracketedPaste": { "label": "纯文本粘贴（无括号粘贴）" },
       "pasteImageAsPath": { "label": "以文件路径粘贴图片" },
       "ctrlCopyPasteToTerminal": {

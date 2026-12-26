@@ -5,6 +5,13 @@
       "expand": "展开标签栏",
       "resize": "调整标签栏宽度"
     },
+    "hostTree": {
+      "show": "显示主机",
+      "hide": "隐藏主机",
+      "expandAll": "展开所有文件夹",
+      "collapseAll": "折叠所有文件夹",
+      "resize": "调整主机树宽度"
+    },
     "terminalWindows": {
       "move": "将标签页移到窗口",
       "newWindow": "新建窗口",

@@ -519,6 +519,11 @@ export const useUIStore = scopedStore<UIStore, typeof mainUIStore>(mainUIStore, 
   return local;
 });
 
+export function editHostOnPage(id: string, ui = useUIStore.getState()): void {
+  ui.setHomePendingAction({ action: "edit", id });
+  ui.openPage("hosts");
+}
+
 /** Bring the terminal view forward in the window where a launch was requested. */
 export function goToTerminal(ui = useUIStore.getState()): void {
   ui.setSidebarOpen(false);

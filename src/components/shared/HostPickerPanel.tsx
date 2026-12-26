@@ -15,7 +15,8 @@ import { useIsMobile } from "@/utils/platform";
 import type { Connection } from "@/types";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { searchMatcher } from "@/utils/search";
-import { HostPickerTree } from "./HostPickerTree";
+import { HostFilterInput } from "./HostFilterInput";
+import { HostPickerEmpty, HostPickerTree } from "./HostPickerTree";
 import { HostRow } from "./HostRow";
 import { MyDevicesGroup } from "./MyDevicesGroup";
 import type { MyDevice } from "@/services/myDevices";
@@ -78,16 +79,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
       <div
         className="flex items-center gap-2 px-3 py-2 shrink-0 bg-(--t-bg-toolbar) border-b border-b-(--t-bg-terminal)"
       >
-        <div className="flex-1 relative">
-          <Icon icon="lucide:filter" width={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-(--t-text-dim)" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("shared.hostPicker.filterPlaceholder")}
-            className="form-input w-full pl-8 pr-2 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
-          />
-        </div>
+        <HostFilterInput value={search} onChange={setSearch} inputRef={searchRef} />
 
         {vaults.length > 1 && (
           <ToolbarDropdown
@@ -155,12 +147,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
 
         {devices && <MyDevicesGroup density="compact" query={search} onPick={(device) => onPick({ kind: "device", device })} />}
 
-        {!hasHosts && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsConfigured")}</p>
-        )}
-        {hasHosts && rows.length === 0 && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsMatch")}</p>
-        )}
+        <HostPickerEmpty hasHosts={hasHosts} hasMatches={rows.length > 0} />
 
         <HostPickerTree
           rows={rows}
