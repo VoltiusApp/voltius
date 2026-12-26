@@ -53,7 +53,7 @@ fn request(hwnd: isize, reason: &str) -> windows::core::Result<UserConsentVerifi
 
 pub async fn verify(app: &tauri::AppHandle, reason: &str) -> VerifyOutcome {
     let Some(hwnd) = app
-        .get_webview_window("main")
+        .get_window("main")
         .and_then(|w| w.hwnd().ok())
         .map(|h| h.0 as isize)
     else {

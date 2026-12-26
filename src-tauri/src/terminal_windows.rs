@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
 use tauri::{
     Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    WebviewWindowBuilder, Window,
 };
 use url::Url;
 use uuid::Uuid;
@@ -126,7 +126,7 @@ pub fn title_bar_double_click_action() -> Option<String> {
 }
 
 #[tauri::command]
-pub fn take_window_requests(window: WebviewWindow) -> usize {
+pub fn take_window_requests(window: Window) -> usize {
     if window.label() != "main" {
         return 0;
     }
@@ -153,7 +153,7 @@ fn window_label(id: Uuid) -> String {
 
 // A reloaded opener cannot drive its old React portals or reclaim their webviews.
 pub fn close_for_reload(app: &tauri::AppHandle) {
-    for (label, window) in app.webview_windows() {
+    for (label, window) in app.windows() {
         if !label.starts_with("terminal-") {
             continue;
         }
@@ -247,7 +247,7 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     main.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed)
             && handle
-                .webview_windows()
+                .windows()
                 .keys()
                 .any(|label| label.starts_with("terminal-"))
         {
@@ -349,7 +349,7 @@ struct GeometryEvent {
 
 #[tauri::command]
 pub async fn terminal_window_ready(
-    window: WebviewWindow,
+    window: Window,
     id: Uuid,
     placement: Option<WindowPlacement>,
 ) -> Result<Option<WindowPlacement>, String> {
