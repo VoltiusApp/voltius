@@ -25,6 +25,7 @@ import { useVaultAdminActions } from "@/components/vault-admin/useVaultAdminActi
 import { VaultAdminDialogs, type VaultDialog } from "@/components/vault-admin/VaultAdminDialogs";
 import { VAULT_ACTION_ICONS, isVaultNavigation, vaultMenuActions } from "@/components/vault-admin/vaultMenuItems";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
+import { loadMissingTeamData } from "@/hooks/usePermission";
 import { usePreviewReadOnly } from "@/hooks/useGreyedUnless";
 import { VaultShareSheet } from "@/components/vault-share/VaultShareSheet";
 import { TeamRolesPanel } from "@/components/members/panels/RolesPanel";
@@ -140,11 +141,8 @@ function VaultSettingsList({ vaultId, target, titleRef }: {
   const teamId = target.teamId;
   const members = useTeamStore((s) => (teamId ? s.membersByTeam[teamId] : undefined));
   useEffect(() => {
-    if (!teamId) return;
     // Members feed the avatars and the count, roles the capabilities (managers vs members).
-    const { membersByTeam, rolesByTeam, loadMembers, loadRoles } = useTeamStore.getState();
-    if (!membersByTeam[teamId]) loadMembers(teamId).catch(() => {});
-    if (!rolesByTeam[teamId]) loadRoles(teamId).catch(() => {});
+    if (teamId) loadMissingTeamData(teamId);
   }, [teamId]);
 
   const summary = (row: ActionRow): string | null => {

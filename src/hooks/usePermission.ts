@@ -15,6 +15,7 @@ import {
 import { previewSnapshot, previewSubjectUserId } from "@/services/previewSnapshot";
 import { usePreviewStore } from "@/stores/previewStore";
 import { useInPreviewContent, usePreviewActive } from "@/hooks/previewScope";
+import { accountEpoch } from "@/services/policy/teamPolicy";
 import type { TeamObjectType } from "@/services/teamObjects";
 
 export { PERM_BITS, effectivePermissions, hasBuiltinRole };
@@ -24,23 +25,35 @@ type Can = (permission: Permission, vaultId: string, objectId?: string) => boole
 type PermissionInputs = Omit<PermissionSnapshot, "vaults">;
 const denyAll: Can = () => false;
 
+const loading = new Set<string>();
+
+/** Every row of a host list asks for the same team data when it mounts; they share one request. */
+function loadOnce(what: string, load: () => Promise<void>): void {
+  // The answer to a request from before an account switch may be thrown away.
+  const key = `${accountEpoch()}:${what}`;
+  if (loading.has(key)) return;
+  loading.add(key);
+  load().catch(() => {}).finally(() => loading.delete(key));
+}
+
+export function loadMissingTeamData(teamId: string): void {
+  const { membersByTeam, rolesByTeam, loadMembers, loadRoles } = useTeamStore.getState();
+  if (!membersByTeam[teamId]) loadOnce(`members:${teamId}`, () => loadMembers(teamId));
+  if (!rolesByTeam[teamId]) loadOnce(`roles:${teamId}`, () => loadRoles(teamId));
+}
+
 function usePermissionInputs(): PermissionInputs {
   const teams = useTeamStore((s) => s.teams);
   const membersByTeam = useTeamStore((s) => s.membersByTeam);
   const rolesByTeam = useTeamStore((s) => s.rolesByTeam);
-  const loadTeams = useTeamStore((s) => s.loadTeams);
-  const loadMembers = useTeamStore((s) => s.loadMembers);
-  const loadRoles = useTeamStore((s) => s.loadRoles);
+  const teamsLoaded = useTeamStore((s) => s.teamsLoaded);
   const objectAccess = useTeamObjectAccessStore((s) => s.byTeam);
   const myUserId = useMyUserId();
 
   useEffect(() => {
-    if (teams.length === 0) { loadTeams().catch(() => {}); return; }
-    for (const team of teams) {
-      if (!membersByTeam[team.id]) loadMembers(team.id).catch(() => {});
-      if (!rolesByTeam[team.id]) loadRoles(team.id).catch(() => {});
-    }
-  }, [teams, membersByTeam, rolesByTeam, loadTeams, loadMembers, loadRoles]);
+    if (teams.length === 0 && !teamsLoaded) loadOnce("teams", useTeamStore.getState().loadTeams);
+    for (const team of teams) loadMissingTeamData(team.id);
+  }, [teams, teamsLoaded, membersByTeam, rolesByTeam]);
 
   return useMemo(
     () => ({ myUserId, teams, membersByTeam, rolesByTeam, objectAccess }),

@@ -26,6 +26,8 @@ export interface WindowView {
   sideTabWidth?: number;
   sideTabCollapsed?: boolean;
   hostPanelPinned?: boolean;
+  hostTreeOpen?: boolean;
+  hostTreeWidth?: number;
 }
 
 export function readWindowView(raw: unknown): WindowView | undefined {
@@ -40,7 +42,9 @@ export function readWindowView(raw: unknown): WindowView | undefined {
     ...(Number.isFinite(v.rightPanelWidth) && { rightPanelWidth: v.rightPanelWidth }),
     ...(Number.isFinite(v.sideTabWidth) && { sideTabWidth: v.sideTabWidth }),
     ...(typeof v.sideTabCollapsed === "boolean" && { sideTabCollapsed: v.sideTabCollapsed }),
-    ...(typeof v.hostPanelPinned === "boolean" && { hostPanelPinned: v.hostPanelPinned }) };
+    ...(typeof v.hostPanelPinned === "boolean" && { hostPanelPinned: v.hostPanelPinned }),
+    ...(typeof v.hostTreeOpen === "boolean" && { hostTreeOpen: v.hostTreeOpen }),
+    ...(Number.isFinite(v.hostTreeWidth) && { hostTreeWidth: v.hostTreeWidth }) };
 }
 
 export interface SavedTerminalWindow {
