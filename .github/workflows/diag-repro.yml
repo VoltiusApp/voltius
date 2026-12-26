@@ -1,0 +1,19 @@
+name: diag-repro
+
+on:
+  push:
+    branches: ['diag/repro-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-desktop.yml
+    with:
+      ref: ${{ github.sha }}
+      targets: '["aarch64-unknown-linux-gnu"]'
+      upload-artifacts: true
+      signed: false
