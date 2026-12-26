@@ -1,5 +1,5 @@
-//! Serves a self-signed HTTPS host on `http://127.0.0.1:<port>` using WebDAV's pinned-certificate TLS.
-//! Every proxied host shares the 127.0.0.1 cookie jar, so each one's cookie names carry its own prefix.
+//! Serves a self-signed HTTPS host on `http://vt<hash>.localhost:<port>` using WebDAV's pinned-certificate TLS.
+//! Where that name does not resolve they share 127.0.0.1 and its cookie jar, so cookie names carry a prefix.
 
 use crate::error::AppError;
 use crate::known_hosts::KnownHostsStore;
@@ -18,7 +18,7 @@ use hyper_util::client::legacy::Client;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -33,6 +33,8 @@ type ProxyBody = BoxBody<Bytes, hyper::Error>;
 const POOL_IDLE: Duration = Duration::from_secs(4);
 
 const REDIRECT_PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+
+const NAME_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// One proxy per upstream `host:port`, shared by the panes and windows showing it.
 #[derive(Default)]
@@ -70,7 +72,7 @@ impl Resolved {
     }
 }
 
-/// Undoes in the page what `http://127.0.0.1` breaks: `Secure` script cookies, shared cookie names,
+/// Undoes in the page what plain HTTP and a shared address break: `Secure` script cookies, shared cookie names,
 /// and `wss://` to itself. Wraps WebSocket without subclassing: noVNC checks the direct prototype.
 const PAGE_SCRIPT: &str = include_str!("web_proxy_page.js");
 
@@ -139,20 +141,30 @@ impl WebProxies {
             .local_addr()
             .map_err(|e| AppError::from(format!("Could not start the local proxy: {e}")))?
             .port();
+        // The name also stands for ::1, which a webview may try first.
+        let listener_v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, local_port)).await;
+        let local_host = local_host(&authority, local_port).await;
         // Re-checked under the lock held until insert: a concurrent resolve may have started one.
         let mut running = self.running.lock().await;
         if let Some(existing) = running.get_mut(&authority) {
             existing.users.insert(key.to_string());
             return Ok(Resolved::proxied(existing, &rest));
         }
-        let upstream = Arc::new(Upstream::new(&shown_host, port, local_port, connector));
+        let upstream = Arc::new(Upstream::new(
+            &shown_host,
+            port,
+            &format!("{local_host}:{local_port}"),
+            connector,
+        ));
         let entry = Running {
             origin: upstream.local_origin.clone(),
             cookie_prefix: upstream.cookie_prefix.clone(),
             stop: CancellationToken::new(),
             users: HashSet::from([key.to_string()]),
         };
-        tokio::spawn(serve(listener, upstream, entry.stop.clone()));
+        for listener in std::iter::once(listener).chain(listener_v6) {
+            tokio::spawn(serve(listener, Arc::clone(&upstream), entry.stop.clone()));
+        }
         let resolved = Resolved::proxied(&entry, &rest);
         running.insert(authority, entry);
         Ok(resolved)
@@ -202,6 +214,39 @@ fn stable_port(authority: &str) -> u16 {
     49152 + (stable_hash(authority) % 16000) as u16
 }
 
+/// The host's own name on this machine, so the webview keeps its pages apart from other hosts'.
+async fn local_host(authority: &str, local_port: u16) -> String {
+    let name = format!("vt{:016x}.localhost", stable_hash(authority));
+    // WebView2 resolves these names itself; the system resolver on Windows does not.
+    let reachable = (cfg!(windows) || resolves_to_loopback(&name).await)
+        && !goes_through_a_proxy(&name, local_port).await;
+    if reachable {
+        name
+    } else {
+        Ipv4Addr::LOCALHOST.to_string()
+    }
+}
+
+/// A system proxy spares 127.0.0.1 but not these names, and could not reach them.
+async fn goes_through_a_proxy(name: &str, port: u16) -> bool {
+    let name = name.to_string();
+    let lookup =
+        tokio::task::spawn_blocking(move || crate::proxy::system::webview_may_proxy(&name, port));
+    !matches!(
+        tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await,
+        Ok(Ok(false))
+    )
+}
+
+async fn resolves_to_loopback(name: &str) -> bool {
+    let lookup = tokio::net::lookup_host((name, 0));
+    let Ok(Ok(addresses)) = tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await else {
+        return false;
+    };
+    let addresses: Vec<_> = addresses.collect();
+    !addresses.is_empty() && addresses.iter().all(|a| a.ip().is_loopback())
+}
+
 struct Upstream {
     /// `host:port` as in a URI, an IPv6 host bracketed.
     authority: String,
@@ -215,7 +260,7 @@ struct Upstream {
 }
 
 impl Upstream {
-    fn new(shown_host: &str, port: u16, local_port: u16, connector: DavConnector) -> Self {
+    fn new(shown_host: &str, port: u16, local_authority: &str, connector: DavConnector) -> Self {
         let mut upstream_prefixes = vec![format!("https://{shown_host}:{port}")];
         if port == 443 {
             upstream_prefixes.push(format!("https://{shown_host}"));
@@ -225,8 +270,8 @@ impl Upstream {
             cookie_prefix: format!("vt{:08x}_", stable_hash(&authority) as u32),
             authority,
             upstream_prefixes,
-            local_origin: format!("http://127.0.0.1:{local_port}"),
-            local_authority: format!("127.0.0.1:{local_port}"),
+            local_origin: format!("http://{local_authority}"),
+            local_authority: local_authority.to_string(),
             client: Client::builder(TokioExecutor::new())
                 .pool_idle_timeout(POOL_IDLE)
                 .build(connector.clone()),
@@ -466,7 +511,7 @@ fn rewrite_response(upstream: &Upstream, resp: Response<Incoming>) -> Response<P
     Response::from_parts(parts, body.boxed())
 }
 
-/// Over `http://127.0.0.1` the webview drops `Secure` cookies and never matches `Domain`;
+/// Over plain HTTP the webview drops `Secure` cookies and never matches `Domain`;
 /// `SameSite=None` needs `Secure`. The name gets the host's prefix.
 fn rewrite_set_cookie(prefix: &str, value: &HeaderValue) -> HeaderValue {
     let Ok(text) = value.to_str() else {
@@ -534,7 +579,7 @@ mod tests {
         Upstream::new(
             "192.168.1.3",
             port,
-            40123,
+            "vt1.localhost:40123",
             DavConnector::new(None, KnownHostsStore::new().into(), None),
         )
     }
@@ -589,11 +634,20 @@ mod tests {
 
     #[test]
     fn each_upstream_gets_its_own_cookie_prefix() {
-        let a = Upstream::new("192.168.1.3", 8006, 1, upstream(8006).connector);
-        let b = Upstream::new("192.168.1.4", 8006, 1, upstream(8006).connector);
+        let a = Upstream::new("192.168.1.3", 8006, "h:1", upstream(8006).connector);
+        let b = Upstream::new("192.168.1.4", 8006, "h:1", upstream(8006).connector);
         assert_ne!(a.cookie_prefix, b.cookie_prefix);
         assert_eq!(a.cookie_prefix, upstream(8006).cookie_prefix);
         assert!(page_script(&a.cookie_prefix).ends_with(&format!("(\"{}\");", a.cookie_prefix)));
+    }
+
+    #[tokio::test]
+    async fn each_host_gets_its_own_name_or_the_plain_address() {
+        let a = local_host("192.168.1.3:8006", 1).await;
+        assert_eq!(a, local_host("192.168.1.3:8006", 1).await);
+        assert!(a == "127.0.0.1" || a != local_host("192.168.1.4:8006", 1).await);
+        assert!(!resolves_to_loopback("192.0.2.1").await);
+        assert!(resolves_to_loopback("127.0.0.1").await);
     }
 
     /// A one-shot HTTP server on localhost that answers every request with `response`.
@@ -642,9 +696,12 @@ mod tests {
         };
         assert_eq!(
             loc("https://192.168.1.3:8006/login?x=1"),
-            "http://127.0.0.1:40123/login?x=1"
+            "http://vt1.localhost:40123/login?x=1"
         );
-        assert_eq!(loc("https://192.168.1.3:8006"), "http://127.0.0.1:40123");
+        assert_eq!(
+            loc("https://192.168.1.3:8006"),
+            "http://vt1.localhost:40123"
+        );
         assert_eq!(loc("/relative"), "/relative");
         assert_eq!(loc("https://other.example/"), "https://other.example/");
         assert_eq!(
@@ -657,7 +714,7 @@ mod tests {
     async fn the_default_port_may_be_left_out_of_a_redirect() {
         let up = upstream(443);
         let out = rewrite_location(&up, &HeaderValue::from_static("https://192.168.1.3/a"));
-        assert_eq!(out.to_str().unwrap(), "http://127.0.0.1:40123/a");
+        assert_eq!(out.to_str().unwrap(), "http://vt1.localhost:40123/a");
     }
 
     #[tokio::test]
@@ -666,13 +723,13 @@ mod tests {
         let o = rewrite_request_value(
             &up,
             &header::ORIGIN,
-            &HeaderValue::from_static("http://127.0.0.1:40123"),
+            &HeaderValue::from_static("http://vt1.localhost:40123"),
         );
         assert_eq!(o.to_str().unwrap(), "https://192.168.1.3:8006");
         let r = rewrite_request_value(
             &up,
             &header::REFERER,
-            &HeaderValue::from_static("http://127.0.0.1:40123/a?b"),
+            &HeaderValue::from_static("http://vt1.localhost:40123/a?b"),
         );
         assert_eq!(r.to_str().unwrap(), "https://192.168.1.3:8006/a?b");
         let other = rewrite_request_value(
