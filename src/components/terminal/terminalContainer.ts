@@ -10,6 +10,7 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
 import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
+import { stripQuotes } from "@/utils/fontStack";
 import { hasMissedFontRefresh, loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
@@ -85,7 +86,7 @@ export function activateTerminal(entry: CachedTerminal): void {
   entry.terminal.focus();
 }
 
-const normalizeFamily = (name: string) => name.trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+const normalizeFamily = (name: string) => stripQuotes(name.trim()).toLowerCase();
 
 function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () => void {
   const { terminal } = entry;

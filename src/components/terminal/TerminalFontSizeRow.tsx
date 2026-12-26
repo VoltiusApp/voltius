@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useThemeStore } from "@/stores/themeStore";
 import { useTerminalFontSize } from "@/components/settings/sections/TerminalFontSizeSection";
 import { useEditableNumber } from "@/components/settings/sections/StepperCard";
+import { primaryFamily } from "@/utils/systemFonts";
 
 const ICON_BUTTON = "rounded-md flex items-center justify-center transition-colors hover:text-(--t-text-primary) hover:bg-(--t-bg-card-hover) disabled:opacity-40 disabled:pointer-events-none";
 const STEP_BUTTON = `${ICON_BUTTON} size-7 text-(--t-text-muted)`;
@@ -10,7 +11,7 @@ const STEP_BUTTON = `${ICON_BUTTON} size-7 text-(--t-text-muted)`;
 export function TerminalFontSizeRow() {
   const { t } = useTranslation();
   const size = useTerminalFontSize();
-  const family = useThemeStore((s) => s.getActiveTheme().terminalFontFamily.split(",")[0].replace(/['"]/g, "").trim());
+  const family = useThemeStore((s) => primaryFamily(s.getActiveTheme().terminalFontFamily));
   const edit = useEditableNumber(size.value, size.min, size.max, size.set);
   const label = (key: string) => t(`settings.appearance.terminalFontSize.${key}`);
   const step = (by: number) => size.set(edit.clamp(size.value + by));
