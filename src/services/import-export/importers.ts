@@ -131,7 +131,7 @@ export const IMPORTERS: Importer[] = [
   {
     key: "filezilla",
     label: "FileZilla",
-    icon: "simple-icons:filezilla",
+    icon: "custom:filezilla",
     subKey: "importExport.importers.filezilla.sub",
     fileAccept: ".xml",
     hintKey: "importExport.importers.filezilla.hint",
