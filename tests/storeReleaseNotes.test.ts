@@ -29,7 +29,7 @@ function awkSection(changelog: string, version: string): string {
   const hdr = `## [${version}]`;
   let flag = false;
   const out: string[] = [];
-  for (const line of changelog.split("\n")) {
+  for (const line of changelog.split(/\r?\n/)) {
     if (line.startsWith(hdr)) { flag = true; continue; }
     if (flag && line.startsWith("## ")) flag = false;
     if (flag) out.push(line);
@@ -50,6 +50,10 @@ describe("changelogSection", () => {
   it("returns null for a missing or empty version", () => {
     expect(changelogSection(CHANGELOG, "9.9.9")).toBeNull();
     expect(changelogSection(CHANGELOG, "Unreleased")).toBeNull();
+  });
+
+  it("reads a changelog checked out with CRLF line endings like the LF one", () => {
+    expect(changelogSection(CHANGELOG.replace(/\n/g, "\r\n"), "1.2.0")).toBe(changelogSection(CHANGELOG, "1.2.0"));
   });
 
   it("matches the awk extraction release.yml used, on the real changelog", () => {

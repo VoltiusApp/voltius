@@ -11,6 +11,7 @@ import { GREYED_CLASS } from "@/hooks/useGreyedUnless";
 import { inviteLabel, inviterLabel } from "@/services/memberLabel";
 import { formatDate, MONTH_DAY } from "@/utils/localeFormat";
 import { usePendingInviteActions } from "./usePendingInviteActions";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const DAY_MS = 86_400_000;
 
@@ -39,7 +40,7 @@ function InviteActionButton({ title, icon, hoverColor, busy, disabledReason, onC
   const disabled = busy || !!disabledReason;
   return (
     <button
-      title={disabledReason ?? title}
+      {...reasonTitle(disabledReason, title)}
       disabled={disabled}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className={`p-1.5 flex rounded-lg transition-colors ${GREYED_CLASS}`}
@@ -84,7 +85,7 @@ export function PendingInviteCard({
       </p>
 
       <span
-        className="text-[10px] px-2 py-0.5 rounded-full shrink-0"
+        className="text-3xs px-2 py-0.5 rounded-full shrink-0"
         style={{
           color: isExpired ? "var(--t-status-error)" : "var(--t-text-dim)",
           background: isExpired ? "rgba(239,68,68,0.1)" : "var(--t-bg-elevated)",
@@ -95,7 +96,7 @@ export function PendingInviteCard({
       {invitedRoles.length > 0
         ? <div className="flex flex-wrap justify-end gap-1">{invitedRoles.map((r) => <RoleChip key={r.id} role={r} />)}</div>
         : (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0" style={{ color: chipColor, background: chipBg }}>
+          <span className="text-3xs font-medium px-2 py-0.5 rounded-full shrink-0" style={{ color: chipColor, background: chipBg }}>
             {roleLabel(t, inv.role)}
           </span>
         )}

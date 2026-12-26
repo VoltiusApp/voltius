@@ -48,6 +48,7 @@ import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileSessionCount } from "./useMobileSessions";
 import { DatabasePane } from "@/components/panes/DatabasePane";
+import { MobileDesktopScreen } from "@/components/mobile/screens/MobileDesktopScreen";
 import { useUIStore } from "@/stores/uiStore";
 import { usePreviewStore } from "@/stores/previewStore";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -58,11 +59,13 @@ import { pickLayers, stackLayers, stackRootVisible, useFadeThrough, useLayerTran
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { usePfToastBridge } from "@/hooks/usePfToastBridge";
+import { useLiveDetectPolicy } from "@/hooks/useLiveDetectPolicy";
 import { openPortForwardingPage } from "@/services/portForwardingNav";
 import { useBlockedTeamVault } from "@/hooks/useBlockedTeamVault";
 import { refitSession } from "@/hooks/useTerminal";
 import { installRipples } from "@/lib/ripple";
 import { useLauncherShortcuts } from "./useLauncherShortcuts";
+import { useSingleVaultSelection } from "./useSingleVaultSelection";
 import { useHardwareKeyboard, useIsAndroid } from "@/utils/platform";
 
 export default function MobileShell() {
@@ -74,7 +77,9 @@ export default function MobileShell() {
   // Touch feedback on every row / button / key, delegated from the document (Android only).
   useEffect(() => (document.documentElement.hasAttribute("data-android") ? installRipples() : undefined), []);
   usePfToastBridge(openPortForwardingPage);
+  useLiveDetectPolicy();
   useLauncherShortcuts();
+  useSingleVaultSelection();
   const navTab = useMobileNavStore((s) => s.tab);
   const stack = useMobileNavStore((s) => s.stack);
   const sheet = useMobileNavStore((s) => s.sheet);
@@ -170,6 +175,7 @@ export default function MobileShell() {
         {panel && renderMobileScreen(panel.screenKind, panel.props)}
         {screen.kind === "panel-sftp" && <MobileSftpScreen presetConnectionId={screen.connectionId} />}
         {screen.kind === "database" && <DatabasePane mobile sessionId={screen.sessionId} connectionId={screen.connectionId} />}
+        {screen.kind === "desktop" && <MobileDesktopScreen sessionId={screen.sessionId} connectionId={screen.connectionId} active={screen === top} />}
         {screen.kind === "panel" && <MobileTerminalPanelScreen section={screen.section} sessionId={screen.sessionId} />}
         {screen.kind === "account" && <MobileAccountPage />}
         {screen.kind === "vault-settings" && <MobileVaultSettingsScreen vaultId={screen.vaultId} page={screen.page} />}

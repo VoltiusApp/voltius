@@ -45,7 +45,7 @@ export function KeychainToolbar({
 
   return (
     <>
-      <div ref={rowRef} className="flex items-center gap-2 px-5 py-2.5 shrink-0 chrome-toolbar">
+      <div ref={rowRef} className="flex items-center gap-2 px-(--bar-gutter) py-2.5 shrink-0 chrome-toolbar">
         <div ref={leftRef} className="flex items-center">
           <ToolbarViewControls
             search={search}
@@ -57,6 +57,7 @@ export function KeychainToolbar({
             onLayoutModeChange={onLayoutModeChange}
             sortMode={sortMode}
             onSortModeChange={onSortModeChange}
+            customOrder
             availableTags={availableTags}
             tagFilter={tagFilter}
             onTagFilterChange={onTagFilterChange}
@@ -83,7 +84,7 @@ export function KeychainToolbar({
               <>
                 {onGenerateKey && <DropdownMenuItem icon="lucide:key-round" label={t("keychain.toolbar.generateKeyPair")} onClick={() => { close(); onGenerateKey(); }} />}
                 {onNewIdentity && <DropdownMenuItem icon="lucide:user-plus" label={t("keychain.toolbar.newIdentity")} onClick={() => { close(); onNewIdentity(); }} />}
-                <DropdownMenuItem icon="lucide:folder-plus" label={t("keychain.toolbar.newFolder")} disabled={!!newFolderBlocked} title={newFolderBlocked} onClick={() => { close(); onNewFolder(); }} />
+                <DropdownMenuItem icon="lucide:folder-plus" label={t("keychain.toolbar.newFolder")} reason={newFolderBlocked} onClick={() => { close(); onNewFolder(); }} />
               </>
             )}
           </SplitMenuChevron>

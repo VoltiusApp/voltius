@@ -1,15 +1,18 @@
 import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createHostShortcut } from "@/services/hostLinks";
 import { keyCertificate } from "@/services/keyCertificate";
-import { keyMaterial } from "@/services/credentialLogic";
+import { agentKeyMaterial, keyMaterial } from "@/services/credentialLogic";
 import { Icon } from "@iconify/react";
+import EncodingSelector from "./EncodingSelector";
+import LocalEchoSelector from "./LocalEchoSelector";
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData, AuthType, JumpHost, EnvVar, ProxyOverride, PortKnockSettings, NetbirdSettings, WakeOnLanSettings, DatabaseEngine, DatabaseSettings } from "@/types";
 import { normalizeWakeOnLan } from "@/services/wakeOnLan";
 import WakeOnLanPanel from "./WakeOnLanPanel";
-import { parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
+import { desktopProtocol, desktopSettings, openIcon, parseWebdavUrl, webDefaultPort } from "@/utils/connectionType";
 import type { KeepalivePreset } from "@/utils/keepalive";
-import { useKeepaliveSelect } from "@/hooks/useKeepaliveSelect";
+import type { DetectedPortsMode } from "@/utils/detectedPorts";
+import { useDetectedPortsSelect, useKeepaliveSelect } from "@/hooks/useHostOverrideSelect";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import JumpHostsPanel from "./JumpHostsPanel";
@@ -37,6 +40,7 @@ import { useUIContributions } from "@/hooks/useUIContributions";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import IdentitySelector from "./IdentitySelector";
+import { AgentKeyField } from "./AgentKeyField";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
@@ -52,21 +56,39 @@ import { VaultPicker } from "@/components/shared/VaultPicker";
 import { Toggle } from "@/components/shared/Toggle";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { toggleKey, useToggle } from "@/stores/toggleSettingsStore";
-import { usePolicyLock } from "@/stores/policyStore";
-import { HOST_PROXY_MODES, useGlobalKeepalivePreset, useGlobalProxy } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { clampToRange, usePolicyLock, usePolicyRange } from "@/stores/policyStore";
+import { RangeNote } from "@/components/shared/ManagedNote";
+import {
+  AUTH_TIMEOUT_POLICY_KEY,
+  FORWARD_PORTS_POLICY_KEY,
+  HOST_PROXY_MODES,
+  MAX_AUTH_TIMEOUT_SECS,
+  MIN_AUTH_TIMEOUT_SECS,
+  resolveHostAuthTimeout,
+  useGlobalAuthTimeoutSecs,
+  useGlobalDetectedPorts,
+  useGlobalForwardPorts,
+  useGlobalKeepalivePreset,
+  useGlobalProxy,
+} from "@/stores/connectivitySettingsStore";
+import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
+import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
 import { TotpFields } from "./TotpFields";
+import { SudoPasswordFields } from "./SudoPasswordFields";
 import ProxyFields from "./ProxyFields";
 import { useIsMobile } from "@/utils/platform";
+import { useLocalShellsState } from "@/hooks/useLocalShells";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { getConnectionIcon, getConnectionIconColor, getConnectionIconLabel, normalizeDistro } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
 import { useDatabaseTest } from "@/hooks/useDatabaseTest";
 import { type Protocol, DEFAULT_PORT, NEW_DATABASE, databaseSettingsForSave, defaultPortOf, followDefaultPort, initialProtocol } from "./hostFormDefaults";
-import { ConnectionUrlError, DatabaseCaPanel, DatabaseClientCertPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseSafetySection, DatabaseShownField, DatabaseTlsSection, SqlitePathField, useConnectionUrlPaste } from "./DatabaseFields";
+import { ConnectionUrlError, DatabaseCaPanel, DatabaseClientCertPanel, DatabaseContainerField, DatabaseEngineField, DatabaseNameField, DatabaseRouteField, DatabaseSafetySection, DatabaseShownField, DatabaseSocketField, DatabaseTlsSection, nextSocketHost, SOCKET_DEFAULT_PATH, socketCapable, socketPathValid, SqlitePathField, useConnectionUrlPaste } from "./DatabaseFields";
 import { PgpassPanel } from "./PgpassPanel";
 import { databasePatchOf, type ParsedConnection } from "@/lib/database/connectionUrl";
+import { isUnixSocketPath } from "@/utils/tunnelFormat";
 import { DistroIconPicker } from "./DistroIconPicker";
 import { IconTileButton } from "@/components/shared/IconTileButton";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
@@ -83,15 +105,22 @@ import {
   formLabelClass,
   formLabelStyle,
   formIdentifierProps,
+  OptionalLabel,
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
+import LoginScriptsPanel from "./LoginScriptsPanel";
+import { isValidLoginScriptExpect } from "@/services/loginScripts";
+import { isSecurityKeyFile } from "@/components/keychain/keyDetection";
+import { SecurityKeyError } from "@/components/keychain/SecurityKeyError";
 import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { SecretInput, TagsAndFolderFields, vaultPickHandler } from "@/components/shared/vaultObjectForm";
 import { normalizeNotes } from "@/components/notes/notesText";
+import { reasonTitle } from "@/components/shared/greyed";
 import {
   AdvancedDisclosure,
   DrillInRow,
+  GreyedGroup,
   OverrideRow,
   SettingRow,
   HostCommandFields,
@@ -110,9 +139,14 @@ type Props = ConnectionFormProps & MobileEditFormProps & {
   hideChrome?: boolean;
 };
 
-const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "" };
+const DEFAULT_USERNAME: Record<Protocol, string> = { ssh: "root", ftp: "", webdav: "", web: "", database: "", vnc: "", rdp: "", telnet: "", local: "" };
 
 const keyFamily = (p: Protocol) => (p === "database" ? "database" : "ssh");
+
+const parseAuthTimeout = (draft: string): number | undefined => {
+  const n = Math.round(Number(draft));
+  return draft.trim() && Number.isFinite(n) ? clampToRange({ min: MIN_AUTH_TIMEOUT_SECS, max: MAX_AUTH_TIMEOUT_SECS }, n) : undefined;
+};
 
 const USER_HOST_RE = /^([^\s@]+)@([^\s@:]+)(?::(\d{1,5}))?$/;
 const FOOTER_BUTTON = "h-9 rounded-lg text-sm font-medium flex items-center justify-center gap-2";
@@ -136,6 +170,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [ftpSecure, setFtpSecure] = useState(initial?.ftp_secure ?? false);
   const [webdavUrl, setWebdavUrl] = useState(initial?.webdav_url ?? "");
   const [webSecure, setWebSecure] = useState(initial?.web_secure ?? true);
+  const [viewOnly, setViewOnly] = useState(!!(initial && desktopSettings(initial)?.view_only));
+  const [domain, setDomain] = useState(initial?.rdp?.domain ?? "");
+  const [kdc, setKdc] = useState(initial?.rdp?.kdc ?? "");
+  const [gateway, setGateway] = useState(initial?.rdp_gateway?.host ?? "");
+  const [gatewayIdentityId, setGatewayIdentityId] = useState<string | null>(initial?.rdp_gateway?.identity_id ?? null);
   const [db, setDb] = useState<DatabaseSettings>(initial?.database ?? NEW_DATABASE);
   const [showCa, setShowCa] = useState(false);
   const [showClientCert, setShowClientCert] = useState(false);
@@ -144,9 +183,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const isWebdav = protocol === "webdav";
   const isWeb = protocol === "web";
   const isDb = protocol === "database";
+  const isVnc = protocol === "vnc";
+  const isTelnet = protocol === "telnet";
+  const isLocal = protocol === "local";
+  const desktop = desktopProtocol({ connection_type: protocol });
+  const viaGateway = desktop === "rdp" && !!gateway.trim();
   const isSqlite = isDb && db.engine === "sqlite";
+  // A database on a Unix socket keeps the socket path as its host, as port forwards do. The route is
+  // its own state, so editing the path never flips the form to TCP.
+  const [socketRoute, setSocketRoute] = useState(() => isUnixSocketPath(initial?.host ?? ""));
+  const [socketTyped, setSocketTyped] = useState(false);
+  const canSocket = isDb && socketCapable(db.engine) && !db.container;
+  const dbSocket = canSocket && socketRoute;
+  const routeTo = (socket: boolean, nextHost: string) => {
+    setSocketRoute(socket);
+    setHost(nextHost);
+  };
   const fileOnly = protocol !== "ssh";
-  const usesIdentity = !fileOnly || isDb;
+  const usesIdentity = !fileOnly || isDb || !!desktop || isTelnet;
+  const dialsRoute = !fileOnly || !!desktop || isTelnet;
   const webdavTarget = isWebdav ? parseWebdavUrl(webdavUrl) : null;
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [password, setPassword] = useState("");
@@ -156,6 +211,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [identityId, setIdentityId] = useState<string | null>(initial?.identity_id ?? null);
   const [keyId, setKeyId] = useState<string | null>(initial?.key_id ?? null);
+  const [agentLogin, setAgentLogin] = useState(initial?.key_id ? undefined : initial?.ssh_agent);
   const [jumpHosts, setJumpHosts] = useState<JumpHost[]>(initial?.jump_hosts ?? []);
   const [showChaining, setShowChaining] = useState(false);
   const [showImportHost, setShowImportHost] = useState(false);
@@ -178,7 +234,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [globalShellIntegration] = useToggle("shell-integration");
   const [globalKeepalive] = useGlobalKeepalivePreset();
   const keepalive = useKeepaliveSelect();
+  const [globalDetectedPorts] = useGlobalDetectedPorts();
+  const detectedPortsSelect = useDetectedPortsSelect();
+  const [globalForwardPorts] = useGlobalForwardPorts();
+  const forwardPortsLock = usePolicyLock(FORWARD_PORTS_POLICY_KEY);
+  const [globalAuthTimeout] = useGlobalAuthTimeoutSecs();
+  const authTimeoutLock = usePolicyLock(AUTH_TIMEOUT_POLICY_KEY);
+  const authTimeoutRange = usePolicyRange(AUTH_TIMEOUT_POLICY_KEY);
   const [globalPersist] = useToggle("persistent-sessions");
+  const [telnetOn] = useToggle("telnet");
+  const [localEcho, setLocalEcho] = useState(initial?.telnet_local_echo);
   const shellLock = usePolicyLock(toggleKey("shell-integration"));
   const persistLock = usePolicyLock(toggleKey("persistent-sessions"));
   const [globalProxy] = useGlobalProxy();
@@ -187,25 +252,37 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [proxyPassword, setProxyPassword] = useState("");
   const [proxyPasswordSaved, setProxyPasswordSaved] = useState(false);
   const [keepalivePreset, setKeepalivePreset] = useState<KeepalivePreset | "">(initial?.keepalive_preset ?? "");
+  const [detectedPorts, setDetectedPorts] = useState<DetectedPortsMode | "">(initial?.detected_ports ?? "");
+  const [forwardPorts, setForwardPorts] = useState(initial?.forward_ports ?? "");
+  const [authTimeoutSecs, setAuthTimeoutSecs] = useState(initial?.auth_timeout_secs?.toString() ?? "");
   const [persistSession, setPersistSession] = useState<"" | "on" | "off">(
     initial?.persist_session === undefined ? "" : initial.persist_session ? "on" : "off",
   );
   const [distro, setDistro] = useState(initial?.distro ?? "");
   const [icon, setIcon] = useState(initial?.icon ?? "");
+  const [localShell, setLocalShell] = useState(initial?.local?.shell ?? "");
+  const [localCwd, setLocalCwd] = useState(initial?.local?.cwd ?? "");
+  const [localStartupCommand, setLocalStartupCommand] = useState(initial?.local?.startup_command ?? "");
+  const { shells: localShells } = useLocalShellsState();
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [showDistroPicker, setShowDistroPicker] = useState(false);
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.login_scripts?.length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
+  const [loginScripts, setLoginScripts] = useState(initial?.login_scripts ?? []);
+  const [showLoginScripts, setShowLoginScripts] = useState(false);
+  const loginScriptsValid = loginScripts.every((s) => isValidLoginScriptExpect(s.expect));
+  const filledLoginScripts = loginScripts.filter((s) => s.expect !== "" || s.send !== "");
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
   const totp = useTotpField(vaultId);
+  const sudo = useSudoPasswordField(vaultId);
   const privateKeyDirty = useRef(false);
   const passphraseDirty = useRef(false);
   const proxyPasswordDirty = useRef(false);
@@ -250,20 +327,22 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       password: initial ? `password:${initial.id}` : null,
       privateKey: initial && !initial.key_id ? `key:${initial.id}` : null,
       passphrase: initial && !initial.key_id ? `passphrase:${initial.id}` : null,
-      knockSequence: initial && !fileOnly ? knockSequenceKey(initial.id) : null,
+      knockSequence: initial && dialsRoute ? knockSequenceKey(initial.id) : null,
       totp: initial && !fileOnly ? totpKey(initial.id) : null,
+      sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
     },
     (v) => {
-      if (v.password && !passwordDirty.current) setPassword(v.password);
-      if (v.privateKey && !privateKeyDirty.current) {
+      if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
+      if (v.privateKey !== undefined && !privateKeyDirty.current) {
         if (storedKeyFits) setPrivateKey(v.privateKey);
         else privateKeyDirty.current = true;
       }
-      if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
       totp.load(v.totp);
-      if (v.knockSequence && !knockDirty.current) {
+      sudo.load(v.sudo);
+      if (v.knockSequence !== undefined && !knockDirty.current) {
         try {
-          setKnockSteps(parseKnockSequence(v.knockSequence).map((step) => ({ ...step, id: crypto.randomUUID() })));
+          setKnockSteps((v.knockSequence ? parseKnockSequence(v.knockSequence) : []).map((step) => ({ ...step, id: crypto.randomUUID() })));
         } catch { /* an unparseable stored sequence loads as empty */ }
       }
     },
@@ -289,7 +368,19 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     return formatKnockSequence(knockSteps);
   };
 
+  /** The host signs in with the key pasted into this form, if any. */
+  const typedKey = !identityId && !keyId && !agentLogin;
+
   const buildSubmit = () => {
+    const local = {
+      shell: localShell.trim() || undefined,
+      cwd: localCwd.trim() || undefined,
+      startup_command: localStartupCommand.trim() || undefined,
+    };
+    const localSettings = local.shell || local.cwd || local.startup_command ? local : undefined;
+    const cleanEnvVars = envVars
+      .map((e) => ({ ...e, key: e.key.trim() }))
+      .filter((e) => e.key !== "");
     const common = {
       name: name.trim() || undefined,
       tags,
@@ -297,19 +388,37 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       vault_id: resolveVaultIdForSave(vaultId),
       icon,
       notes: normalizeNotes(notes),
+      // Preserve local terminal settings across protocol switches in either direction.
+      local: localSettings,
     };
     const identityUsername = identityId && selectedIdentity ? selectedIdentity.username : username;
+    const passwordSignIn = {
+      username: identityUsername,
+      auth_type: "password",
+      identity_id: identityId ?? undefined,
+      connection_type: protocol,
+    } as const;
+    const route = {
+      jump_hosts: jumpHosts.length > 0 ? jumpHosts : undefined,
+      proxy: proxyOverride ?? undefined,
+      port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
+      wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
+    };
+    const routeSecrets = {
+      proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
+      knock_sequence: editedKnockSequence(),
+    };
+    const submitAuthType: AuthType = identityId && selectedIdentity
+      ? (selectedIdentity.key_id ? "key" : "password")
+      : (keyId || agentLogin || privateKey.trim()) ? "key" : "password";
     if (isDb) {
       return {
         data: {
           ...common,
+          ...passwordSignIn,
           host: isSqlite ? "" : host,
           port: isSqlite ? 0 : (port || defaultPortOf("database", db.engine) || 0),
-          username: identityUsername,
-          auth_type: "password",
-          identity_id: identityId ?? undefined,
-          jump_hosts: !isSqlite && jumpHosts.length > 0 ? jumpHosts : undefined,
-          connection_type: protocol,
+          jump_hosts: isSqlite ? undefined : route.jump_hosts,
           database: databaseSettingsForSave(db),
         } as ConnectionFormData,
         secrets: {
@@ -317,6 +426,63 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           password: passwordDirty.current ? password : null,
           private_key: privateKeyDirty.current ? privateKey : null,
         },
+      };
+    }
+    if (desktop || isTelnet) {
+      const rdpGateway = viaGateway ? { host: gateway.trim(), identity_id: gatewayIdentityId ?? undefined } : undefined;
+      const settings = desktop === "rdp"
+        ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
+        : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
+        // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho };
+      return {
+        data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
+        secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
+      };
+    }
+    const sshData: ConnectionFormData = {
+      ...common,
+      host,
+      port: port || 22,
+      username: identityUsername,
+      auth_type: submitAuthType,
+      identity_id: identityId ?? undefined,
+      key_id: !identityId ? (keyId ?? undefined) : undefined,
+      ssh_agent: !identityId ? agentLogin : undefined,
+      ...route,
+      env_vars: cleanEnvVars.length > 0 ? cleanEnvVars : undefined,
+      agent_forwarding: agentForwarding,
+      legacy_algorithms: legacyAlgorithms,
+      pre_command: hostCommands.preCommand.trim() || undefined,
+      post_command: hostCommands.postCommand.trim() || undefined,
+      pre_snippet_id: hostCommands.preSnippetId,
+      post_snippet_id: hostCommands.postSnippetId,
+      ask_vars_each_time: hostCommands.askVarsEachTime,
+      login_scripts: filledLoginScripts.length > 0 ? filledLoginScripts : undefined,
+      terminal_encoding: hostCommands.terminalEncoding || undefined,
+      distro: distro || undefined,
+      ping_disabled: pingDisabled || undefined,
+      share_connection: shareConnection || undefined,
+      shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
+      keepalive_preset: keepalivePreset || undefined,
+      auth_timeout_secs: parseAuthTimeout(authTimeoutSecs),
+      detected_ports: detectedPorts || undefined,
+      forward_ports: forwardPorts || undefined,
+      persist_session: persistSession === "" ? undefined : persistSession === "on",
+      netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
+    };
+    if (isLocal) {
+      return {
+        data: {
+          // Hidden SSH fields stay intact across a switch to Local, so switching
+          // back does not lose the address, username, identity or login scripts.
+          ...sshData,
+          port: port === "" ? (initial?.port ?? 0) : port,
+          connection_type: "local",
+          shell_integration: shellIntegration === "" ? initial?.shell_integration : shellIntegration === "on",
+          local: localSettings,
+        } as ConnectionFormData,
+        secrets: { ...emptyHostSecrets() },
       };
     }
     if (fileOnly) {
@@ -341,70 +507,46 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         },
       };
     }
-    const submitAuthType: AuthType = identityId && selectedIdentity
-      ? (selectedIdentity.key_id ? "key" : "password")
-      : (keyId || privateKey.trim()) ? "key" : "password";
     return {
-      data: {
-        ...common,
-        host,
-        port: port || 22,
-        username: identityUsername,
-        auth_type: submitAuthType,
-        identity_id: identityId ?? undefined,
-        key_id: !identityId ? (keyId ?? undefined) : undefined,
-        jump_hosts: jumpHosts.length > 0 ? jumpHosts : undefined,
-        env_vars: envVars.length > 0 ? envVars : undefined,
-        agent_forwarding: agentForwarding,
-        legacy_algorithms: legacyAlgorithms,
-        pre_command: hostCommands.preCommand.trim() || undefined,
-        post_command: hostCommands.postCommand.trim() || undefined,
-        pre_snippet_id: hostCommands.preSnippetId,
-        post_snippet_id: hostCommands.postSnippetId,
-        ask_vars_each_time: hostCommands.askVarsEachTime,
-        terminal_encoding: hostCommands.terminalEncoding || undefined,
-        distro: distro || undefined,
-        ping_disabled: pingDisabled || undefined,
-        share_connection: shareConnection || undefined,
-        shell_integration: shellIntegration === "" ? undefined : shellIntegration === "on",
-        keepalive_preset: keepalivePreset || undefined,
-        persist_session: persistSession === "" ? undefined : persistSession === "on",
-        proxy: proxyOverride ?? undefined,
-        port_knock: initial?.port_knock || portKnock.enabled || knockSteps.length ? portKnock : undefined,
-        netbird: submittedSetting(netbird, initial?.netbird, completeNetbird),
-        wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
-      } as ConnectionFormData,
+      data: sshData,
       secrets: {
         ...emptyHostSecrets(),
         password: passwordDirty.current ? password : null,
-        private_key: (!identityId && !keyId && privateKeyDirty.current) ? privateKey : null,
-        passphrase: (!identityId && !keyId && passphraseDirty.current) ? passphrase : null,
-        proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
-        knock_sequence: editedKnockSequence(),
+        private_key: (typedKey && privateKeyDirty.current) ? privateKey : null,
+        passphrase: (typedKey && passphraseDirty.current) ? passphrase : null,
+        ...routeSecrets,
         totp: totp.edited(),
+        sudo_password: sudo.edited(),
       },
     };
   };
 
-  const readyToSave = isWebdav ? !!webdavTarget
+  const readyToSave = (isLocal
+    ? !!(initial || name.trim() || localShell.trim() || localCwd.trim() || localStartupCommand.trim())
+    : isWebdav ? !!webdavTarget
     : isSqlite ? !!db.sqlite_path?.trim()
-    : !!host.trim() && (port === "" || (port >= 1 && port <= 65535));
+    : dbSocket ? socketPathValid(host)
+    : !!host.trim() && (port === "" || (port >= 1 && port <= 65535)))
+    && (protocol !== "ssh" || loginScriptsValid);
+
+  const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
-    canSave: () => readyToSave,
+    // A host saved with a security key before the check can still be edited.
+    canSave: () => readyToSave && !(usesSecurityKey && privateKeyDirty.current),
     readOnly,
     flushOnUnmount: hideChrome,
   });
   const markDirty = useCallback(() => { userEditedRef.current = true; _markDirty(); }, [_markDirty]);
   useReportBlocked(blocked, onBlockedChange);
-  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav && !isSqlite, reveal: revealErrors });
+  const hostField = useRequiredField(host, { enabled: !!hideChrome && !isWebdav && !isSqlite && !isLocal, reveal: revealErrors });
   const sqliteField = useRequiredField(db.sqlite_path ?? "", { enabled: !!hideChrome && isSqlite, reveal: revealErrors });
   const webdavField = useRequiredField(webdavUrl, { enabled: !!hideChrome && isWebdav, reveal: revealErrors });
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, distro, icon, pingDisabled, shareConnection, shellIntegration, keepalivePreset, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -423,6 +565,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   };
 
   const changeEngine = (engine: DatabaseEngine) => {
+    if (dbSocket) routeTo(socketCapable(engine), nextSocketHost(host, db.engine, engine));
     patchDb({ engine });
     setPort((p) => followDefaultPort(p, defaultPortOf("database", engine)));
   };
@@ -437,7 +580,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const applyConnection = (c: ParsedConnection) => {
     patchDb(databasePatchOf(c));
     if (c.engine === "sqlite") return;
-    setHost(c.host);
+    routeTo(socketCapable(c.engine) && isUnixSocketPath(c.host), c.host);
     setPort(c.port ?? defaultPortOf("database", c.engine));
     if (c.user || c.password) setIdentityId(null);
     if (c.user) setUsername(c.user);
@@ -447,6 +590,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const urlPaste = useConnectionUrlPaste(applyConnection);
 
   const applyHostInput = (value: string) => {
+    if (canSocket && isUnixSocketPath(value)) {
+      setSocketTyped(true);
+      routeTo(true, value);
+      return;
+    }
     const target = protocol === "ssh" ? splitUserHost(value) : null;
     if (!target) { setHost(value); return; }
     setHost(target.host);
@@ -479,11 +627,6 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
   const visibleIcon = connectionIconKey({ icon, distro, connection_type: protocol, database: db });
   useReportValue(visibleIcon, onIconChange);
-
-  const keepaliveOptions = [
-    { value: "", label: t("connections.form.inheritKeepalive", { label: keepalive.label(globalKeepalive) }) },
-    ...keepalive.options,
-  ];
 
   const shellIntegrationOptions = useMemo(() => [
     { value: "", label: t("connections.form.inheritShellIntegration", { state: globalShellIntegration ? t("connections.common.on") : t("connections.common.off") }) },
@@ -565,6 +708,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         detectPrivateKey = privateKeyDirty.current ? (privateKey || undefined) : ((await getSecret(`key:${initial.id}`).catch(() => null)) ?? undefined);
         detectPassphrase = passphraseDirty.current ? (passphrase || undefined) : ((await getSecret(`passphrase:${initial.id}`).catch(() => null)) ?? undefined);
       }
+      if (!identityId && agentLogin) {
+        detectPrivateKey = agentKeyMaterial(agentLogin);
+        detectPassphrase = undefined;
+      }
 
       const detected = await sshDetectDistroDirect({
         host: host.trim(),
@@ -574,6 +721,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         privateKey: detectPrivateKey,
         passphrase: detectPassphrase,
         legacyAlgorithms,
+        authTimeoutSecs: resolveHostAuthTimeout(parseAuthTimeout(authTimeoutSecs)),
         ...(await resolveDirectHop(
           { id: initial?.id ?? "", proxy: initial?.proxy, port_knock: initial?.port_knock },
           { proxy: proxyOverride, password: proxyPasswordDirty.current ? proxyPassword || undefined : undefined, knock: knockOverride() },
@@ -586,7 +734,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     } finally {
       setDetectingDistro(false);
     }
-  }, [applyDetectedDistro, host, identityId, keyId, initial, legacyAlgorithms, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
+  }, [applyDetectedDistro, host, identityId, keyId, agentLogin, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
 
   const canConnect = useCanConnect({ id: initial?.id ?? "", vault_id: initial?.vault_id ?? "" });
   const credential = useCredentialPlan(initial ?? NO_CONNECTION);
@@ -615,11 +763,24 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       icon="lucide:waypoints"
       label={t("connections.common.hostsChaining")}
       count={jumpHosts.length}
-      value={isDb ? (bastionName ?? undefined) : undefined}
+      value={isDb || desktop || isTelnet ? (bastionName ?? undefined) : undefined}
       onClick={() => setShowChaining(true)}
       locked={locks("jump_hosts")}
       disabledReason={hasProxyCommand && jumpHosts.length === 0 ? t("connections.form.proxy.jumpHostsNotWithCommand") : undefined}
     />
+  );
+
+  const knockRow = (
+    <DrillInRow
+      icon="lucide:door-closed-locked"
+      label={t("connections.knock.title")}
+      count={portKnock.enabled ? knockSteps.length : 0}
+      onClick={() => setShowKnock(true)}
+    />
+  );
+
+  const wakeOnLanRow = (
+    <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
   );
 
   const proxyFields = (
@@ -673,10 +834,25 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 title={t("connections.form.protocol")}
                 options={[
                   { value: "ssh", label: t("connections.form.protocolSsh") },
+                  {
+                    value: "local",
+                    label: t("connections.form.protocolLocal"),
+                    ...(isMobile && initial?.connection_type !== "local"
+                      ? { disabled: true, disabledTitle: t("common.toast.localHostDesktopOnly") }
+                      : {}),
+                  },
                   { value: "ftp", label: t("connections.form.protocolFtp") },
                   { value: "webdav", label: t("connections.form.protocolWebdav") },
                   { value: "web", label: t("connections.form.protocolWeb") },
                   { value: "database", label: t("database.form.protocol") },
+                  { value: "vnc", label: t("connections.form.protocolVnc") },
+                  { value: "rdp", label: t("connections.form.protocolRdp") },
+                  // Opt-in: greyed out until Telnet hosts are turned on, but a host that already is one keeps it.
+                  {
+                    value: "telnet",
+                    label: t("connections.form.protocolTelnet"),
+                    ...(telnetOn || initial?.connection_type === "telnet" ? {} : { disabled: true, disabledTitle: t("common.error.telnetDisabled") }),
+                  },
                 ]}
                 onChange={(v) => {
                   markDirty();
@@ -686,8 +862,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     privateKeyDirty.current = true;
                     setPrivateKey("");
                   }
+                  if (next !== "database" && isUnixSocketPath(host)) routeTo(false, "");
                   setUsername((u) => (u === DEFAULT_USERNAME[protocol] ? DEFAULT_USERNAME[next] : u));
-                  if (next !== "webdav") {
+                  if (next === "local") {
+                    // Keep an existing host's port while Local uses nothing; new hosts start at 0.
+                    if (!initial) setPort(0);
+                  } else if (next !== "webdav") {
                     const nextPort = defaultPortOf(next, db.engine);
                     setPort((p) => (isWebdav ? nextPort : followDefaultPort(p, nextPort)));
                   }
@@ -695,6 +875,17 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               />
             </LockedField>
             {isDb && <DatabaseEngineField engine={db.engine} onChange={changeEngine} />}
+            {canSocket && (
+              <DatabaseRouteField
+                socket={dbSocket}
+                onChange={(socket) => {
+                  if (socket === dbSocket) return;
+                  markDirty();
+                  routeTo(socket, socket ? (SOCKET_DEFAULT_PATH[db.engine] ?? "") : "");
+                  if (socket) setPort(defaultPortOf("database", db.engine));
+                }}
+              />
+            )}
             {isDb && !isSqlite && !initial && (
               <DrillInRow icon="lucide:database-search" label={t("database.discover.importFromHost")} count={0} onClick={() => setShowImportHost(true)} />
             )}
@@ -732,6 +923,41 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </div>
             ) : isDb && db.container ? (
               <DatabaseContainerField container={db.container} />
+            ) : dbSocket ? (
+              <DatabaseSocketField engine={db.engine} path={host} onChange={(path) => { markDirty(); setHost(path); }} hasJumpHost={jumpHosts.length > 0} autoFocus={socketTyped} />
+            ) : isLocal ? (
+              <div className="space-y-3">
+                <div>
+                  <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.localShell")}</label>
+                  <FormSelect
+                    value={localShell}
+                    title={t("connections.form.localShell")}
+                    options={[
+                      { value: "", label: t("connections.form.localDefaultShell") },
+                      ...localShells.map((s) => ({ value: s.path, label: s.name })),
+                      ...(localShell && !localShells.some((s) => s.path === localShell)
+                        ? [{ value: localShell, label: localShell }]
+                        : []),
+                    ]}
+                    onChange={(v) => { markDirty(); setLocalShell(v); }}
+                  />
+                </div>
+                <OptionalField
+                  label={t("connections.form.localCwd")}
+                  hint={t("connections.form.localCwdHint")}
+                  value={localCwd}
+                  placeholder="~"
+                  onChange={(v) => { markDirty(); setLocalCwd(v); }}
+                />
+                <OptionalField
+                  label={t("connections.form.localStartupCommand")}
+                  hint={t("connections.form.localStartupCommandHint")}
+                  value={localStartupCommand}
+                  placeholder="tmux attach -t first || tmux new -s first"
+                  onChange={(v) => { markDirty(); setLocalStartupCommand(v); }}
+                />
+                <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
+              </div>
             ) : (
               <div className="flex gap-2.5">
                 <LockedField className="flex-1" label={<>{t("connections.form.hostIp")} <span className="text-(--t-accent)">*</span></>} locked={locks("host")}>
@@ -759,7 +985,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     className={formInputClass}
                     style={{ ...formInputStyle, MozAppearance: "textfield" }}
                     value={port}
-                    placeholder={String(defaultPortOf(isDb ? "database" : "ssh", db.engine))}
+                    placeholder={String(defaultPortOf(protocol, db.engine))}
                     inputMode="numeric"
                     autoComplete="off"
                     onChange={(e) => {
@@ -784,6 +1010,57 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </SettingRow>
             )}
             {isWebdav && proxyFields}
+            {desktop && (
+              <>
+                <SettingRow icon="lucide:eye" label={t("connections.form.desktopViewOnly")} hint={t("connections.form.desktopViewOnlyHint")}>
+                  <Toggle checked={viewOnly} onChange={(v) => { markDirty(); setViewOnly(v); }} />
+                </SettingRow>
+                {desktop === "rdp" && (
+                  <>
+                    <OptionalField
+                      label={t("connections.form.rdpGateway")}
+                      hint={t("connections.form.rdpGatewayHint")}
+                      value={gateway}
+                      placeholder="gateway.corp.example.com"
+                      onChange={(v) => { markDirty(); setGateway(v); }}
+                    />
+                    {viaGateway && (
+                      <div>
+                        <label className={formLabelClass} style={formLabelStyle}>{t("connections.form.rdpGatewaySignIn")}</label>
+                        <IdentitySelector
+                          value={gatewayIdentityId}
+                          identities={relevantIdentities}
+                          none={{ label: t("connections.form.rdpGatewaySameAsHost"), icon: "lucide:monitor" }}
+                          onChange={(id) => { markDirty(); setGatewayIdentityId(id); }}
+                          onGoToKeychain={() => setActiveNav("keychain")}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+                <GreyedGroup reason={viaGateway ? t("connections.form.rdpGatewayRouteOff") : undefined}>
+                  {chainingRow}
+                  {knockRow}
+                  {proxyFields}
+                </GreyedGroup>
+                {wakeOnLanRow}
+              </>
+            )}
+            {isTelnet && (
+              <>
+                <p className="text-xs text-(--t-status-warning)" data-telnet-plaintext>{t("connections.form.telnetPlaintextWarning")}</p>
+                {!telnetOn && <p className="text-xs text-(--t-status-error)" data-telnet-off>{t("common.error.telnetDisabled")}</p>}
+                {chainingRow}
+                {knockRow}
+                {proxyFields}
+                {wakeOnLanRow}
+                <EncodingSelector
+                  value={hostCommands.terminalEncoding}
+                  onChange={(v) => { markDirty(); hostCommands.setTerminalEncoding(v); }}
+                />
+                <LocalEchoSelector value={localEcho} onChange={(v) => { markDirty(); setLocalEcho(v); }} />
+              </>
+            )}
             {isDb && !isSqlite && (
               <>
                 <DatabaseNameField value={db.database ?? ""} onChange={(v) => patchDb({ database: v })} />
@@ -795,19 +1072,23 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.length > 0 || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || detectedPorts || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
-                <DrillInRow
-                  icon="lucide:door-closed-locked"
-                  label={t("connections.knock.title")}
-                  count={portKnock.enabled ? knockSteps.length : 0}
-                  onClick={() => setShowKnock(true)}
-                />
+                {knockRow}
                 <DrillInRow icon="lucide:bird" label={t("connections.netbird.title")} count={netbird ? 1 : 0} onClick={() => setShowNetbird(true)} />
-                <DrillInRow icon="lucide:sunrise" label={t("connections.wakeOnLan.title")} count={wakeOnLan && normalizeWakeOnLan(wakeOnLan) ? 1 : 0} onClick={() => setShowWakeOnLan(true)} />
+                {wakeOnLanRow}
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
+                {protocol === "ssh" && (
+                  <DrillInRow
+                    icon="lucide:scroll-text"
+                    label={t("connections.loginScripts.title")}
+                    count={loginScripts.length}
+                    value={loginScriptsValid ? undefined : t("connections.loginScripts.invalidRegex")}
+                    onClick={() => setShowLoginScripts(true)}
+                  />
+                )}
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
                   <Toggle checked={agentForwarding} onChange={(v) => { markDirty(); setAgentForwarding(v); }} />
                 </SettingRow>
@@ -839,9 +1120,53 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   locked={keepalive.locked}
                   note={keepalive.note}
                   value={keepalive.hostValue(keepalivePreset)}
-                  options={keepaliveOptions}
+                  options={keepalive.withInherit(globalKeepalive)}
                   onChange={(v) => { markDirty(); setKeepalivePreset(v as KeepalivePreset | ""); }}
                 />
+                <OverrideRow
+                  icon="lucide:arrow-left-right"
+                  label={t("settings.portForwarding.detectedPorts.title")}
+                  locked={detectedPortsSelect.locked}
+                  note={detectedPortsSelect.note}
+                  value={detectedPortsSelect.hostValue(detectedPorts)}
+                  options={detectedPortsSelect.withInherit(globalDetectedPorts)}
+                  onChange={(v) => { markDirty(); setDetectedPorts(v as DetectedPortsMode | ""); }}
+                />
+                {detectedPortsSelect.hostValue(detectedPorts) === "selected" && (
+                  <SettingRow
+                    icon="lucide:list-checks"
+                    label={t("settings.portForwarding.forwardPorts.title")}
+                    hint={t("settings.portForwarding.forwardPorts.hint")}
+                    locked={forwardPortsLock.locked}
+                  >
+                    <PortListInput
+                      label={t("settings.portForwarding.forwardPorts.title")}
+                      className="w-44"
+                      value={forwardPortsLock.locked ? "" : forwardPorts}
+                      placeholder={globalForwardPorts}
+                      onChange={(v) => { markDirty(); setForwardPorts(v); }}
+                    />
+                  </SettingRow>
+                )}
+                <SettingRow
+                  icon="lucide:timer"
+                  label={t("connections.form.authTimeout")}
+                  hint={t("connections.form.authTimeoutHint")}
+                  locked={authTimeoutLock.locked}
+                  note={authTimeoutRange && <RangeNote range={authTimeoutRange} unit=" s" />}
+                >
+                  <input
+                    type="number"
+                    aria-label={t("connections.form.authTimeout")}
+                    min={authTimeoutRange?.min ?? MIN_AUTH_TIMEOUT_SECS}
+                    max={authTimeoutRange?.max ?? MAX_AUTH_TIMEOUT_SECS}
+                    step={1}
+                    value={authTimeoutLock.locked ? "" : authTimeoutSecs}
+                    placeholder={t("connections.form.authTimeoutInherit", { seconds: globalAuthTimeout })}
+                    onChange={(e) => { markDirty(); setAuthTimeoutSecs(e.target.value); }}
+                    className="form-input w-32 px-2 py-1 rounded-lg text-sm text-right outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
+                  />
+                </SettingRow>
                 {proxyFields}
                 <div>
                   <OverrideRow
@@ -859,7 +1184,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             </>)}
           </FormSection>
 
-          {isDb && !isSqlite && (
+          {isDb && !isSqlite && !dbSocket && (
             <DatabaseTlsSection
               settings={db}
               onChange={patchDb}
@@ -868,7 +1193,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             />
           )}
 
-          {!isWeb && !isSqlite && (
+          {!isWeb && !isSqlite && !isLocal && (
           <FormSection label={usesIdentity ? t("connections.form.sectionIdentity") : t("connections.form.sectionCredentials")}>
             {usesIdentity && (
             <LockedField
@@ -881,12 +1206,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 onChange={(id) => { markDirty(); setIdentityId(id); }}
                 onGoToKeychain={() => setActiveNav("keychain")}
               />
+              {identityId && protocol === "ssh" && !isMobile && !locks("identity_id") && (
+                <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.sshAgent.identityHint")}</p>
+              )}
             </LockedField>
             )}
 
             {(!usesIdentity || !identityId) && (
               <>
-                <LockedField label={t("connections.common.username")} locked={locks("username")}>
+                <LockedField
+                  label={isVnc || isTelnet ? <OptionalLabel label={t("connections.common.username")} optional={t("connections.form.optional")} /> : t("connections.common.username")}
+                  locked={locks("username")}
+                >
                   <input
                     className={formInputClass}
                     style={formInputStyle}
@@ -895,6 +1226,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     placeholder={DEFAULT_USERNAME[protocol]}
                     {...formIdentifierProps}
                   />
+                  {isVnc && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.vncUsernameHint")}</p>}
+                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.telnetLoginHint")}</p>}
                 </LockedField>
 
                 {!secretsHidden && (
@@ -931,11 +1264,18 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   <KeySelector
                     value={keyId}
                     keys={relevantKeys}
-                    onChange={(id) => { markDirty(); setKeyId(id); if (id) { privateKeyDirty.current = false; setPrivateKey(""); } }}
+                    onChange={(id) => { markDirty(); setAgentLogin(undefined); setKeyId(id); if (id) { privateKeyDirty.current = false; setPrivateKey(""); } }}
                     onGoToKeychain={() => setActiveNav("keychain")}
+                    agent={protocol === "ssh" && (!isMobile || agentLogin) ? {
+                      chosen: !!agentLogin,
+                      onChoose: () => { markDirty(); setKeyId(null); setAgentLogin((current) => current ?? {}); },
+                    } : undefined}
                   />
+                  {agentLogin && protocol === "ssh" && (
+                    <AgentKeyField value={agentLogin} onChange={(v) => { markDirty(); setAgentLogin(v); }} />
+                  )}
                   </LockedField>
-                  {!keyId && !secretsHidden && !locks("key_id") && (
+                  {typedKey && !secretsHidden && !locks("key_id") && (
                     <>
                       <textarea
                         className={`${formInputClass} font-mono text-xs h-28 resize-none mt-2`}
@@ -945,9 +1285,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                         placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
                         {...formIdentifierProps}
                       />
+                      <SecurityKeyError privateKey={privateKey} />
                       <div className="mt-2">
                         <label className={formLabelClass} style={formLabelStyle}>
-                          {t("connections.form.passphrase")} <span className="text-(--t-text-dim) font-normal">{t("connections.form.optional")}</span>
+                          <OptionalLabel label={t("connections.form.passphrase")} optional={t("connections.form.optional")} />
                         </label>
                         <SecretInput
                           value={passphrase}
@@ -981,7 +1322,27 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               </div>
             )}
 
+            {desktop === "rdp" && (
+              <>
+                <OptionalField
+                  label={t("connections.form.rdpDomain")}
+                  hint={t("connections.form.rdpDomainHint")}
+                  value={domain}
+                  onChange={(v) => { markDirty(); setDomain(v); }}
+                />
+                <OptionalField
+                  label={t("connections.form.rdpKdc")}
+                  hint={t("connections.form.rdpKdcHint")}
+                  value={kdc}
+                  placeholder="dc1.corp.example.com"
+                  onChange={(v) => { markDirty(); setKdc(v); }}
+                />
+              </>
+            )}
+
             {initial && usesIdentity && <YouConnectAsRow connection={initial} credential={credential} />}
+
+            {!secretsHidden && !fileOnly && <SudoPasswordFields {...sudo.fieldProps(markDirty)} />}
           </FormSection>
           )}
 
@@ -1015,7 +1376,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   distroError={distroError}
                   distroRefusedCommand={distroRefusedCommand}
                   onDetectDistro={() => void detectDistroFromForm()}
-                  canDetect={!isDb && !!(host.trim() && username.trim())}
+                  canDetect={!fileOnly && !!(host.trim() && username.trim())}
                 />
               </div>
             </div>
@@ -1051,11 +1412,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           <button
             type="button"
             disabled={!initial || !canConnect || !onConnect}
-            title={initial ? undefined : t("connections.form.connectNeedsHost")}
+            {...reasonTitle(!initial && t("connections.form.connectNeedsHost"))}
             onClick={connectNow}
             className={`btn btn-primary flex-1 ${FOOTER_BUTTON}`}
           >
-            <Icon icon={isDb ? "lucide:database" : "lucide:terminal"} width={14} />
+            <Icon icon={openIcon({ connection_type: protocol })} width={14} />
             {t("common.action.connect")}
           </button>
         </div>
@@ -1107,6 +1468,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       <SlideOver open={showPgpass}>
         {showPgpass && (
           <PgpassPanel
+            socketPath={dbSocket ? host : undefined}
             onBack={() => setShowPgpass(false)}
             onPick={(c) => { setShowPgpass(false); applyConnection(c); }}
           />
@@ -1144,6 +1506,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         />
       </SlideOver>
 
+      <SlideOver open={showLoginScripts}>
+        <LoginScriptsPanel
+          scripts={loginScripts}
+          onChange={(updated) => { markDirty(); setLoginScripts(updated); }}
+          onBack={() => setShowLoginScripts(false)}
+        />
+      </SlideOver>
+
       <SlideOver open={showEnvVars}>
         <EnvVarsPanel
           envVars={envVars}
@@ -1159,3 +1529,23 @@ const ConnectionForm = withEditAccess("connection", (p: Props & RefAttributes<Co
 
 export default ConnectionForm;
 export type { ConnectionFormHandle };
+
+function OptionalField({ label, hint, value, placeholder, onChange }: { label: string; hint: string; value: string; placeholder?: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <label className={formLabelClass} style={formLabelStyle}>
+        <OptionalLabel label={label} optional={t("connections.form.optional")} />
+      </label>
+      <input
+        className={formInputClass}
+        style={formInputStyle}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        {...formIdentifierProps}
+      />
+      <p className="mt-1 text-xs text-(--t-text-dim)">{hint}</p>
+    </div>
+  );
+}

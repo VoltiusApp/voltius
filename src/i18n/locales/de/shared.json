@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Wird bearbeitet...",
         "saving": "Speichert...",
-        "saved": "Gespeichert"
+        "saved": "Gespeichert",
+        "error": "Nicht gespeichert"
       }
     },
     "vaultPicker": {
@@ -203,7 +204,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Neueste zuerst",
-      "oldest": "Älteste zuerst"
+      "oldest": "Älteste zuerst",
+      "custom": "Benutzerdefiniert"
     },
     "tagFilter": {
       "filterByTag": "Nach Tag filtern",
@@ -285,6 +287,120 @@
       "objectLine": "Berechtigungen pro Objekt erfordern Business.",
       "removeOverrides": "Überschreibungen entfernen"
     },
-    "availableWith": "Verfügbar mit {{plan}}"
+    "availableWith": "Verfügbar mit {{plan}}",
+    "reorder": {
+      "clearSearch": "Suche leeren, um die Reihenfolge zu ändern",
+      "readOnly": "Nur Mitglieder, die diese Einträge bearbeiten dürfen, können ihre Reihenfolge ändern",
+      "unpin": "Anheften aufheben, um die Reihenfolge zu ändern"
+    },
+    "vaultHistory": {
+      "title": "Tresorverlauf",
+      "subtitle": "Verschlüsselte Versionen in Voltius Cloud · letzte 30 Tage",
+      "settingsSub": "Gelöschte oder geänderte Hosts, Schlüssel und Snippets der letzten 30 Tage wiederherstellen",
+      "close": "Schließen",
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "older": "Älter",
+      "mobileSubtitle": "Voltius Cloud · 30 Tage",
+      "whenTitle": "{{day}}, {{time}}",
+      "spanToToday": "{{day}} um {{time}} → heute",
+      "spanToNow": "{{day}} um {{time}} → jetzt",
+      "valueYesterday": "gestern",
+      "valueToday": "heute",
+      "valueNow": "jetzt",
+      "beforeRestore": "Vor Wiederherstellung",
+      "compareThen": "Am {{day}} um {{time}}",
+      "compare": "Vergleichen",
+      "hide": "Ausblenden",
+      "recover": "Wiederherstellen",
+      "revert": "Auf diese Version zurücksetzen",
+      "createdSince": "Seitdem erstellt",
+      "showSecrets": "Geheimnisse anzeigen",
+      "hideSecrets": "Geheimnisse verbergen",
+      "footer": "Dein aktueller Tresor bleibt als Version erhalten: Eine Wiederherstellung lässt sich rückgängig machen.",
+      "restoreAll": "Ganzen Tresor auf dieses Datum zurücksetzen",
+      "confirmTitle": "Tresor auf den {{day}} um {{time}} zurücksetzen?",
+      "confirmBody": "Alle deine Geräte werden aktualisiert. Du kannst es im Verlauf rückgängig machen.",
+      "cancel": "Abbrechen",
+      "restore": "Wiederherstellen",
+      "empty": "Noch keine Versionen. Voltius Cloud speichert bei jeder Synchronisierung des Tresors eine.",
+      "unreadable": "Diese Version wurde mit einem Schlüssel verschlüsselt, den dieses Gerät nicht mehr hat, und kann daher nicht angezeigt werden.",
+      "noChanges": "Seit dieser Version hat sich nichts geändert.",
+      "loadFailed": "Tresorverlauf konnte nicht geladen werden: {{error}}",
+      "undoLabel": "{{name}} wiederherstellen",
+      "recovered": "{{name}} wiederhergestellt",
+      "recoverFailed": "{{name}} konnte nicht wiederhergestellt werden: {{error}}",
+      "restored": "Tresor auf den {{day}} um {{time}} zurückgesetzt",
+      "openHistory": "Verlauf öffnen",
+      "restoredNotPushed": "Auf diesem Gerät wiederhergestellt. Deine anderen Geräte erhalten es bei der nächsten erfolgreichen Synchronisierung.",
+      "restoreFailed": "Tresor konnte nicht wiederhergestellt werden, nichts wurde geändert: {{error}}",
+      "kind": {
+        "removed": "Gelöscht",
+        "modified": "Geändert",
+        "added": "Hinzugefügt"
+      },
+      "fieldCommand": "Befehl",
+      "fieldUser": "Benutzer",
+      "keyWithType": "SSH-Schlüssel {{type}}",
+      "types": {
+        "connection": "Host",
+        "identity": "Identität",
+        "key": "SSH-Schlüssel",
+        "folder": "Ordner",
+        "snippet": "Snippet",
+        "snippetFolder": "Snippet-Ordner",
+        "portForward": "Portweiterleitungsregel",
+        "favoriteCommand": "Favorisierter Befehl",
+        "plugin": "Plugin"
+      },
+      "versions_one": "{{count}} Version",
+      "versions_other": "{{count}} Versionen",
+      "changesSince_one": "{{count}} Änderung seit dem {{day}} um {{time}}",
+      "changesSince_other": "{{count}} Änderungen seit dem {{day}} um {{time}}",
+      "changesSinceShort_one": "{{count}} Änderung seitdem",
+      "changesSinceShort_other": "{{count}} Änderungen seitdem",
+      "confirmRemoved_one": "{{count}} gelöschtes Element kommt zurück",
+      "confirmRemoved_other": "{{count}} gelöschte Elemente kommen zurück",
+      "confirmModified_one": "{{count}} Element kehrt zu seiner früheren Version zurück",
+      "confirmModified_other": "{{count}} Elemente kehren zu ihrer früheren Version zurück",
+      "confirmAdded_one": "{{count}} seitdem erstelltes Element wird entfernt",
+      "confirmAdded_other": "{{count}} seitdem erstellte Elemente werden entfernt",
+      "syncPaused": "Die Synchronisierung ist pausiert. Setze sie fort, um den ganzen Tresor wiederherzustellen.",
+      "expired": "Diese Version ist abgelaufen.",
+      "undo": "Rückgängig"
+    },
+    "recentlyDeleted": {
+      "title": "Zuletzt gelöscht",
+      "subtitle": "Auf diesem Gerät · letzte 30 Tage",
+      "count_one": "{{count}} Eintrag",
+      "count_other": "{{count}} Einträge",
+      "filter": "Filtern…",
+      "filterLabel": "Gelöschte Einträge filtern",
+      "empty": "In den letzten 30 Tagen wurde nichts gelöscht",
+      "emptySub": "Hosts, Schlüssel, Identitäten, Snippets und Tunnel, die du löschst, erscheinen hier.",
+      "noMatch": "Keine Treffer für „{{query}}“",
+      "footer": "Auf einem anderen Gerät gelöscht oder eine Änderung zurückholen? Der Tresorverlauf bewahrt Versionen 30 Tage lang auf.",
+      "openHistory": "Tresorverlauf öffnen",
+      "recoverWith": "Mit {{what}} wiederherstellen",
+      "recoverWithCount_one": "Mit {{count}} Eintrag wiederherstellen",
+      "recoverWithCount_other": "Mit {{count}} Einträgen wiederherstellen",
+      "what": {
+        "connection": "Jump-Host",
+        "identity": "Identität",
+        "key": "Schlüssel",
+        "folder": "Ordner",
+        "snippetFolder": "Ordner"
+      },
+      "alsoBringsBack": "Stellt auch {{items}} wieder her",
+      "missingSecret": "Der private Schlüssel ist auf diesem Gerät nicht mehr vorhanden",
+      "erase": "Endgültig löschen",
+      "eraseTitle": "„{{name}}“ endgültig löschen?",
+      "eraseBody": "Gespeicherte Passwörter und Schlüssel werden auf diesem Gerät gelöscht und bei der nächsten Synchronisierung auch auf deinen anderen Geräten. Das lässt sich nicht rückgängig machen.",
+      "erased": "{{name}} endgültig gelöscht",
+      "eraseFailed": "{{name}} konnte nicht gelöscht werden: {{error}}",
+      "loadFailed": "Gelöschte Einträge konnten nicht gelesen werden: {{error}}",
+      "settingsSub": "In den letzten 30 Tagen gelöschte Hosts, Schlüssel und Snippets zurückholen",
+      "restoreHeading": "Wiederherstellen"
+    }
   }
 }

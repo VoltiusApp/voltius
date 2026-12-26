@@ -4,6 +4,7 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { Toggle } from "@/components/shared/Toggle";
 import { BusinessLapseNotice, BusinessLockCard } from "@/components/shared/BusinessLockBanner";
 import { DevicePolicyCard } from "@/components/members/panels/DevicePolicyCard";
+import { TpmPolicyToggle } from "@/components/members/panels/TpmPolicyToggle";
 import { VaultKeyHealthCard } from "@/components/members/panels/VaultKeyHealthCard";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { runTeamAction } from "@/services/teamActionFeedback";
@@ -37,7 +38,7 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
     }
   });
 
-  const health = <VaultKeyHealthCard key={teamId} teamId={teamId} />;
+  const health = <VaultKeyHealthCard key={`health-${teamId}`} teamId={teamId} />;
   if (locked && !policy && !team?.policy) {
     return (
       <div className="space-y-4">
@@ -100,8 +101,9 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
           )}
         </>
       )}
+      <TpmPolicyToggle key={`tpm-${teamId}`} teamId={teamId} />
       <p className="text-xs text-(--t-text-muted)">{t("members.security.appliesToAll")}</p>
-      <DevicePolicyCard key={teamId} teamId={teamId} />
+      <DevicePolicyCard key={`device-${teamId}`} teamId={teamId} />
     </div>
   );
 }

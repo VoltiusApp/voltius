@@ -1,5 +1,5 @@
 import type { EditorTab } from "@/stores/editorStore";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
 
 const CODE = new Set([
   "ts","tsx","js","jsx","mjs","cjs","go","rs","py","c","h","cpp","cc","cxx",

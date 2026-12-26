@@ -15,6 +15,7 @@ import { useBackPeekStore } from "@/hooks/predictiveBack";
 import { useCollapsingHeader } from "@/components/mobile/useCollapsingHeader";
 import { APPBAR_TONAL } from "@/components/mobile/appBar";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
+import { SAFE_AREA_PADDING } from "@/components/mobile/safeArea";
 import { SettingsSearchField } from "@/components/settings/SettingsSearchField";
 import { ResetAllButton, SettingsList } from "@/components/settings/SettingsList";
 import { ChangedSettingsProvider, useChangedSettings } from "@/components/settings/useChangedSettings";
@@ -205,12 +206,7 @@ export default function MobileSettings({ open = true }: { open?: boolean }) {
       ref={ref}
       className="fixed inset-0 z-50 flex flex-col surface-modal-solid"
       data-mobile-settings
-      style={{
-        paddingTop: "var(--vt-safe-top)",
-        paddingBottom: "var(--vt-safe-bottom)",
-        paddingLeft: "var(--vt-safe-left)",
-        paddingRight: "var(--vt-safe-right)",
-      }}
+      style={SAFE_AREA_PADDING}
     >
       <div ref={appbarRef} className="group/appbar flex-1 min-h-0 flex flex-col">
         {/* M3 small top app bar: navigation icon + title. */}

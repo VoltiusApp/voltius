@@ -44,6 +44,7 @@
       "connectTitle": "Připojit (také dvojklikem)",
       "openFilesTitle": "Otevřít soubory (také dvojklikem)",
       "openWebTitle": "Otevřít web (také dvojklikem)",
+      "openDesktopTitle": "Otevřít vzdálenou plochu (také dvojklikem)",
       "openWebWindow": "Otevřít v samostatném okně",
       "inUseBy": "Používá {{name}}",
       "inUseByOverflow_one": "Používá {{name}} a {{count}} další",

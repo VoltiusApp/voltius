@@ -67,8 +67,8 @@ export function ProxmoxPanel() {
 
   const onShell = async (vmid: number, vmName: string) => {
     try {
-      await px.openShell(vmid, vmName);
-      api?.ui.setActiveNav("terminal");
+      const sessionId = await px.openShell(vmid, vmName);
+      api?.ui.setActiveNav("terminal", sessionId);
     } catch (e) {
       console.error("[proxmox] open shell failed:", e);
       api?.notifications.toast(t("shellFailed", { error: String(e) }), { severity: "error" });
@@ -84,7 +84,7 @@ export function ProxmoxPanel() {
             onClick={() => px.fetchContainers()}
             disabled={state.loading}
             title={t("refresh")}
-            className="p-1 text-(--t-text-muted) hover:text-(--t-text) disabled:opacity-40"
+            className="p-1 text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
           >
             <Icon icon="lucide:refresh-cw" width={11} className={state.loading ? "animate-spin" : ""} />
           </button>
@@ -93,7 +93,7 @@ export function ProxmoxPanel() {
 
       {/* Error state */}
       {state.error && state.view === "containers" && (
-        <div className="px-3 py-2 text-[10px] text-(--t-text-muted)">
+        <div className="px-3 py-2 text-3xs text-(--t-text-muted)">
           <p className="break-all">{state.error}</p>
         </div>
       )}

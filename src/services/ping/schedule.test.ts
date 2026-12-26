@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DOWN_CONFIRM_MS, DOWN_RETRY_MS, STARTUP_SPREAD_MS, confirmDown, intervalFor, jitterFor, selectDue } from "./schedule";
+import { DOWN_CONFIRM_MS, DOWN_RETRY_MS, STARTUP_SPREAD_MS, confirmDown, intervalFor, jitterFor, selectDue, targetChanges } from "./schedule";
 import type { PingTarget } from "./pingTargets";
 
 const SESSION_MS = 5_000;
@@ -113,5 +113,36 @@ describe("confirmDown", () => {
 
   test("retries well inside the confirm window", () => {
     expect(DOWN_RETRY_MS * 2).toBeLessThanOrEqual(DOWN_CONFIRM_MS);
+  });
+});
+
+describe("targetChanges", () => {
+  const first = [target({ key: "db:5432|via:j1", connectionIds: ["a", "b"] })];
+
+  test("reports nothing on the first tick or while the route stays", () => {
+    const start = targetChanges(first, new Map());
+    expect(start.moved).toEqual([]);
+    expect(start.reprobe).toEqual([]);
+    expect(targetChanges(first, start.keyOf)).toMatchObject({ moved: [], reprobe: [] });
+  });
+
+  test("a connection whose jump route changed moves to the new target and asks for a probe", () => {
+    const { keyOf } = targetChanges(first, new Map());
+    const next = [
+      target({ key: "db:5432|via:j1", connectionIds: ["b"] }),
+      target({ key: "db:5432|via:j2", connectionIds: ["a", "c"] }),
+    ];
+    const changes = targetChanges(next, keyOf);
+    expect(changes.moved).toEqual(["a"]);
+    expect(changes.reprobe).toEqual(["db:5432|via:j2"]);
+    expect(changes.keyOf.get("a")).toBe("db:5432|via:j2");
+    expect(changes.keyOf.get("c")).toBe("db:5432|via:j2");
+  });
+
+  test("a connection that left the list is forgotten", () => {
+    const { keyOf } = targetChanges(first, new Map());
+    const changes = targetChanges([target({ key: "db:5432|via:j1", connectionIds: ["b"] })], keyOf);
+    expect(changes.moved).toEqual([]);
+    expect(changes.keyOf.has("a")).toBe(false);
   });
 });

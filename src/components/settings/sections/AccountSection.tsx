@@ -30,6 +30,8 @@ import { DeleteAccountModal } from "@/components/shared/DeleteAccountModal";
 import { usePlatform } from "@/utils/platform";
 import { adjacentPlan, planFeatureLabel, planFeaturesFor, type PlanFeature } from "@/services/planFeatures";
 import { FreeFeaturesLine } from "@/components/shared/FreeFeaturesLine";
+import { VaultHistorySettingsRow } from "@/components/vaultHistory/VaultHistorySettingsRow";
+import { RecentlyDeletedSettingsRow } from "@/components/recentlyDeleted/RecentlyDeletedSettingsRow";
 
 type AccountStep = "idle" | "set-password" | "loading" | "confirm-wipe";
 
@@ -136,7 +138,7 @@ export default function AccountSection() {
   return (
     <div className="p-6 space-y-4">
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.account.modeTitle")}
         </h3>
         <div
@@ -153,7 +155,7 @@ export default function AccountSection() {
 
       {mode === "server" && (
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
             {t("settings.account.handle.title")}
           </h3>
           <HandleCard me={me} />
@@ -177,7 +179,7 @@ export default function AccountSection() {
       {mode === "server" && <PlansSection />}
 
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("settings.account.sessionSecurity.title")}
         </h3>
         <SessionSecuritySettings mode={mode} />
@@ -268,6 +270,14 @@ export default function AccountSection() {
 
       {step === "idle" && (
         <div className="space-y-2">
+          <p className="text-xs font-medium text-(--t-text-secondary)">{t("shared.recentlyDeleted.restoreHeading")}</p>
+          <RecentlyDeletedSettingsRow />
+          {mode === "server" && <VaultHistorySettingsRow />}
+        </div>
+      )}
+
+      {step === "idle" && (
+        <div className="space-y-2">
           <p className="text-xs font-medium text-(--t-text-secondary)">
             {t("shared.vaultBackups.title")}
           </p>
@@ -302,7 +312,7 @@ export default function AccountSection() {
           </p>
           <div className="flex gap-2">
             <button
-              className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-base) transition-colors"
+              className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-primary) transition-colors"
               onClick={reset}
             >
               {t("settings.shared.cancel")}
@@ -383,7 +393,7 @@ export function PlansSection() {
 
   return (
     <div>
-      <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+      <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
         {t("settings.account.plan.title")}
       </h3>
 

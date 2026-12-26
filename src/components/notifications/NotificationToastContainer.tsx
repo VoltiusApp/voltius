@@ -1,15 +1,18 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
+import { useTerminalWindows } from "@/stores/terminalWindowStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { ProgressToast } from "./ProgressToast";
 import { NotificationBadge, NotificationSourceLabel } from "./NotificationBadge";
-import { STRIP_SURFACE, StripDismissButton, StripTextButton, ToastStrip } from "./ToastStrip";
+import { STRIP_SURFACE, StripDismissButton, ToastStrip } from "./ToastStrip";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 import type { ToastEntry } from "@/stores/notificationStore";
 import { useIsMobile } from "@/utils/platform";
 import MobileSnackbarHost from "@/components/mobile/MobileSnackbar";
 
-type TimerInfo = { id: ReturnType<typeof setTimeout>; remaining: number; startedAt: number; original: number };
+type TimerInfo = { id: ReturnType<typeof setTimeout>; remaining: number; startedAt: number; original: number; renewedAt?: number };
 
 function RegularToast({
   toast,
@@ -35,7 +38,8 @@ function RegularToast({
           {toast.message}
         </span>
         <NotificationSourceLabel source={toast.source} host={toast.host} className="shrink-0 max-w-[9rem]" />
-        {toast.action && <StripTextButton label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.action && <TextActionButton size="strip" label={toast.action.label} onClick={toast.action.onClick} disabled={pluginUnloaded} />}
+        {toast.secondaryAction && <TextActionButton size="strip" tone="muted" label={toast.secondaryAction.label} onClick={toast.secondaryAction.onClick} disabled={pluginUnloaded} />}
         <StripDismissButton onClick={onDismiss} />
       </div>
     </ToastStrip>
@@ -52,6 +56,7 @@ export function NotificationToastContainer() {
 
 function ToastStack({ only }: { only?: ToastEntry["type"] }) {
   const { t } = useTranslation();
+  const windows = useTerminalWindows((s) => s.windows);
   const all = useNotificationStore((s) => s.toasts);
   const toasts = useMemo(() => (only ? all.filter((x) => x.type === only) : all), [all, only]);
   const dismissToast = useNotificationStore((s) => s.dismissToast);
@@ -73,20 +78,21 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
     }, LEAVE_MS);
   };
 
-  const scheduleTimer = (id: string, remaining: number, original?: number) => {
+  const scheduleTimer = (id: string, remaining: number, renewedAt?: number) => {
     const timer = setTimeout(() => {
       dismissWithFade(id);
       timers.current.delete(id);
     }, remaining);
-    timers.current.set(id, { id: timer, remaining, startedAt: Date.now(), original: original ?? remaining });
+    timers.current.set(id, { id: timer, remaining, startedAt: Date.now(), original: remaining, renewedAt });
   };
 
   // Sync timers with toast list
   useEffect(() => {
-    const activeIds = new Set(toasts.map((t) => t.id));
+    const renewals = new Map(toasts.map((t) => [t.id, t.renewedAt]));
 
     for (const [id, info] of timers.current.entries()) {
-      if (!activeIds.has(id)) {
+      const renewed = !hovered && renewals.get(id) !== info.renewedAt;
+      if (!renewals.has(id) || renewed) {
         clearTimeout(info.id);
         timers.current.delete(id);
       }
@@ -94,7 +100,7 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
 
     for (const toast of toasts) {
       if (!timers.current.has(toast.id) && toast.duration > 0 && !hovered) {
-        scheduleTimer(toast.id, toast.duration);
+        scheduleTimer(toast.id, toast.duration, toast.renewedAt);
       }
     }
   }, [toasts]);
@@ -110,7 +116,7 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
       // Reset all timers to their original full duration
       for (const [id, info] of timers.current.entries()) {
         clearTimeout(info.id);
-        scheduleTimer(id, info.original, info.original);
+        scheduleTimer(id, info.original, info.renewedAt);
       }
     }
   }, [hovered]);
@@ -147,39 +153,48 @@ function ToastStack({ only }: { only?: ToastEntry["type"] }) {
 
   if (toasts.length === 0) return null;
 
-  return (
-    <div
-      className="fixed bottom-8 right-3 flex flex-col items-end gap-1 z-50 pointer-events-none"
-      aria-live="polite"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {toasts.map((toast) => {
-        const fading = fadingIds.has(toast.id);
-        if (toast.type === "progress") {
+  const groups = new Map<string | null, ToastEntry[]>();
+  for (const toast of toasts) {
+    const owner = windows.some((w) => w.id === toast.windowId) ? toast.windowId! : null;
+    const group = groups.get(owner);
+    if (group) group.push(toast);
+    else groups.set(owner, [toast]);
+  }
+  return Array.from(groups, ([windowId, group]) => (
+    <WorkspaceOverlay key={windowId ?? "main"} windowId={windowId}>
+      <div
+        className="fixed bottom-8 right-3 flex flex-col items-end gap-1 z-50 pointer-events-none"
+        aria-live="polite"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {group.map((toast) => {
+          const fading = fadingIds.has(toast.id);
+          if (toast.type === "progress") {
+            return (
+              <ProgressToast
+                key={toast.id}
+                toast={toast}
+                onDismiss={() => {
+                  toast.onCancel?.();
+                  dismissWithFade(toast.id);
+                }}
+                pluginUnloaded={false}
+                leaving={fading}
+              />
+            );
+          }
           return (
-            <ProgressToast
+            <RegularToast
               key={toast.id}
               toast={toast}
-              onDismiss={() => {
-                toast.onCancel?.();
-                dismissWithFade(toast.id);
-              }}
+              onDismiss={() => dismissWithFade(toast.id)}
               pluginUnloaded={false}
               leaving={fading}
             />
           );
-        }
-        return (
-          <RegularToast
-            key={toast.id}
-            toast={toast}
-            onDismiss={() => dismissWithFade(toast.id)}
-            pluginUnloaded={false}
-            leaving={fading}
-          />
-        );
-      })}
-    </div>
-  );
+        })}
+      </div>
+    </WorkspaceOverlay>
+  ));
 }

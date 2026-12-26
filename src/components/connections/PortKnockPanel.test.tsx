@@ -61,9 +61,9 @@ test("dragging reorders the sequence", () => {
   const steps = [s(10001), s(20002, "udp")];
   const { onStepsChange } = renderPanel({ steps });
   const handles = screen.getAllByLabelText("connections.knock.dragToReorder");
-  fireEvent.mouseDown(handles[0]);
-  fireEvent.mouseMove(screen.getByDisplayValue("20002").closest("[class*='rounded-lg']")!, { clientY: 10 });
-  fireEvent.mouseUp(handles[0]);
+  fireEvent.pointerDown(handles[0], { pointerId: 1 });
+  fireEvent.pointerMove(screen.getByDisplayValue("20002").closest("[class*='rounded-lg']")!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerUp(handles[0], { pointerId: 1 });
   expect(onStepsChange).toHaveBeenCalledWith([steps[1], steps[0]]);
 });
 

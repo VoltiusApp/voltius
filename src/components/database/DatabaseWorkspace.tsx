@@ -48,6 +48,7 @@ import { FilterBar, SearchAllOffer } from "./shared/FilterBar";
 import { useTabDatabase } from "./shared/useTabDatabase";
 import { TabDatabaseError } from "./shared/SchemaLoadState";
 import { ToolTabView } from "./tools/ToolTabView";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const EXPLORER_WIDTH = { min: 220, max: 520, step: 16 };
 const LIBRARY_WIDTH = 320;
@@ -102,8 +103,8 @@ export function DatabaseWorkspace({ sessionId, connection, statusBarVisible }: {
 
   const explorerDrag = usePointerDrag({
     cursor: "col-resize",
-    begin: (e) => ({ x: e.clientX, width: layout.explorerWidth }),
-    move: (e, start) => setLayout({ explorerWidth: clamp(start.width + e.clientX - start.x, EXPLORER_WIDTH) }),
+    begin: () => layout.explorerWidth,
+    move: (_e, startWidth, dx) => setLayout({ explorerWidth: clamp(startWidth + dx, EXPLORER_WIDTH) }),
   });
   const editorDrag = usePointerDrag({
     cursor: "row-resize",
@@ -238,7 +239,7 @@ function LibraryPanel({ library, onLibrary, form, onForm, sessionId, session, co
         />
       </div>
       {library === "history" ? <QueryHistoryList {...list} /> : <SavedQueryList {...list} onForm={onForm} />}
-      <SlideOver open={!!form} className="z-20 flex flex-col bg-(--t-bg-card)">
+      <SlideOver open={!!form} className="flex flex-col bg-(--t-bg-card)">
         {form && (
           <>
             <SlideOverHeader icon="lucide:bookmark-plus" title={savedQueryFormTitle(t, form)} onBack={closeForm} />
@@ -310,7 +311,7 @@ function QueryToolbar({ sessionId, session, connection, connected, viewRef, pick
           icon="lucide:bookmark-plus"
           iconSize={18}
           label={save.label}
-          title={save.title}
+          {...reasonTitle(save.title)}
           disabled={save.disabled}
           onClick={save.run}
         />
@@ -400,7 +401,7 @@ function TableToolbar({ sessionId, session, connected }: { sessionId: string; se
           icon="lucide:file-code"
           iconSize={18}
           label={t("database.table.openAsQuery")}
-          title={t(connected ? "database.table.openAsQueryTip" : "database.table.needsConnection")}
+          {...reasonTitle(!connected && t("database.table.needsConnection"), t("database.table.openAsQueryTip"))}
           disabled={!connected}
           onClick={() => void openTableAsQuery(sessionId)}
         />
@@ -413,7 +414,7 @@ function RunHint() {
   const { t } = useTranslation();
   const mod = primaryModifierLabel("Enter");
   const key = (label: string) => (
-    <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-(--t-bg-input) text-(--t-text-primary)" style={{ boxShadow: "var(--t-ring)" }}>{label}</kbd>
+    <kbd className="font-mono text-2xs px-1.5 py-0.5 rounded-md bg-(--t-bg-input) text-(--t-text-primary)" style={{ boxShadow: "var(--t-ring)" }}>{label}</kbd>
   );
   return (
     <div className="absolute right-3 bottom-2 z-10 flex items-center gap-3 text-xs pointer-events-none text-(--t-text-dim)" aria-hidden>
@@ -673,7 +674,7 @@ function ResultsPane({ sessionId, session, connection }: { sessionId: string; se
           </div>
         )}
       />
-      <SlideOver open={!!review} className="z-20 flex flex-col bg-(--t-bg-card)">
+      <SlideOver open={!!review} className="flex flex-col bg-(--t-bg-card)">
         {review && (
           <>
             <SlideOverHeader

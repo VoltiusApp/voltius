@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Editing...",
         "saving": "Saving...",
-        "saved": "Saved"
+        "saved": "Saved",
+        "error": "Not saved"
       }
     },
     "vaultPicker": {
@@ -203,7 +204,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Newest first",
-      "oldest": "Oldest first"
+      "oldest": "Oldest first",
+      "custom": "Custom"
     },
     "tagFilter": {
       "filterByTag": "Filter by tag",
@@ -285,6 +287,120 @@
       "objectLine": "Per-object permissions need Business.",
       "removeOverrides": "Remove overrides"
     },
-    "availableWith": "Available with {{plan}}"
+    "availableWith": "Available with {{plan}}",
+    "reorder": {
+      "clearSearch": "Clear the search to reorder",
+      "readOnly": "Only members who can edit these items can change their order",
+      "unpin": "Unpin to change the order"
+    },
+    "vaultHistory": {
+      "title": "Vault history",
+      "subtitle": "Encrypted versions on Voltius Cloud · last 30 days",
+      "settingsSub": "Recover deleted or changed hosts, keys and snippets from the last 30 days",
+      "close": "Close",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "older": "Older",
+      "mobileSubtitle": "Voltius Cloud · 30 days",
+      "whenTitle": "{{day}}, {{time}}",
+      "spanToToday": "{{day}} at {{time}} → today",
+      "spanToNow": "{{day}} at {{time}} → now",
+      "valueYesterday": "yesterday",
+      "valueToday": "today",
+      "valueNow": "now",
+      "beforeRestore": "Before restore",
+      "compareThen": "On {{day}} at {{time}}",
+      "compare": "Compare",
+      "hide": "Hide",
+      "recover": "Recover",
+      "revert": "Revert to this version",
+      "createdSince": "Created since",
+      "showSecrets": "Show secrets",
+      "hideSecrets": "Hide secrets",
+      "footer": "Your current vault is kept as a version: a restore can be undone.",
+      "restoreAll": "Restore the whole vault to this date",
+      "confirmTitle": "Restore the vault to {{day}} at {{time}}?",
+      "confirmBody": "All your devices will update. You can undo from the history.",
+      "cancel": "Cancel",
+      "restore": "Restore",
+      "empty": "No versions yet. Voltius Cloud keeps one each time this vault syncs.",
+      "unreadable": "This version was encrypted with a key this device no longer has, so it can't be shown.",
+      "noChanges": "Nothing has changed since this version.",
+      "loadFailed": "Couldn't load the vault history: {{error}}",
+      "undoLabel": "Restore {{name}}",
+      "recovered": "{{name}} restored",
+      "recoverFailed": "Couldn't restore {{name}}: {{error}}",
+      "restored": "Vault restored to {{day}} at {{time}}",
+      "openHistory": "Open history",
+      "restoredNotPushed": "Restored on this device. It will reach your other devices at the next successful sync.",
+      "restoreFailed": "Couldn't restore the vault, nothing was changed: {{error}}",
+      "kind": {
+        "removed": "Removed",
+        "modified": "Modified",
+        "added": "Added"
+      },
+      "fieldCommand": "Command",
+      "fieldUser": "User",
+      "keyWithType": "SSH key {{type}}",
+      "types": {
+        "connection": "Host",
+        "identity": "Identity",
+        "key": "SSH key",
+        "folder": "Folder",
+        "snippet": "Snippet",
+        "snippetFolder": "Snippet folder",
+        "portForward": "Port forwarding rule",
+        "favoriteCommand": "Favorite command",
+        "plugin": "Plugin"
+      },
+      "versions_one": "{{count}} version",
+      "versions_other": "{{count}} versions",
+      "changesSince_one": "{{count}} change since {{day}} at {{time}}",
+      "changesSince_other": "{{count}} changes since {{day}} at {{time}}",
+      "changesSinceShort_one": "{{count}} change since",
+      "changesSinceShort_other": "{{count}} changes since",
+      "confirmRemoved_one": "{{count}} deleted item comes back",
+      "confirmRemoved_other": "{{count}} deleted items come back",
+      "confirmModified_one": "{{count}} item returns to its earlier version",
+      "confirmModified_other": "{{count}} items return to their earlier version",
+      "confirmAdded_one": "{{count}} item created since is removed",
+      "confirmAdded_other": "{{count}} items created since are removed",
+      "syncPaused": "Sync is paused. Resume sync to restore the whole vault.",
+      "expired": "This version has expired.",
+      "undo": "Undo"
+    },
+    "recentlyDeleted": {
+      "title": "Recently deleted",
+      "subtitle": "Kept on this device · last 30 days",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items",
+      "filter": "Filter…",
+      "filterLabel": "Filter deleted items",
+      "empty": "Nothing deleted in the last 30 days",
+      "emptySub": "Hosts, keys, identities, snippets and tunnels you delete show up here.",
+      "noMatch": "Nothing matches “{{query}}”",
+      "footer": "Deleted on another device, or need an edit back? Vault history keeps 30 days of versions.",
+      "openHistory": "Open vault history",
+      "recoverWith": "Recover with {{what}}",
+      "recoverWithCount_one": "Recover with {{count}} item",
+      "recoverWithCount_other": "Recover with {{count}} items",
+      "what": {
+        "connection": "jump host",
+        "identity": "identity",
+        "key": "key",
+        "folder": "folder",
+        "snippetFolder": "folder"
+      },
+      "alsoBringsBack": "Also brings back {{items}}",
+      "missingSecret": "The private key is no longer on this device",
+      "erase": "Delete permanently",
+      "eraseTitle": "Delete “{{name}}” permanently?",
+      "eraseBody": "Its saved passwords and keys are erased on this device and, at the next sync, on your other devices. This can't be undone.",
+      "erased": "{{name}} deleted permanently",
+      "eraseFailed": "Couldn't delete {{name}}: {{error}}",
+      "loadFailed": "Couldn't read deleted items: {{error}}",
+      "settingsSub": "Bring back hosts, keys and snippets deleted in the last 30 days",
+      "restoreHeading": "Restore"
+    }
   }
 }

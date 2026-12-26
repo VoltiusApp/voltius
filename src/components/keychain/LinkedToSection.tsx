@@ -11,15 +11,18 @@ import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { Connection, Identity } from "@/types";
+import { reasonTitle } from "@/components/shared/greyed";
+import { hostAndPort } from "@/utils/connectionType";
 
 export interface HostUnlink {
   allowed: (conn: Connection) => boolean;
   run: (conn: Connection) => void;
 }
 
-function RowButton({ icon, title, hoverColor, disabled, onClick }: {
+function RowButton({ icon, title, reason, hoverColor, disabled = !!reason, onClick }: {
   icon: string;
   title: string;
+  reason?: string | null;
   hoverColor: string;
   disabled?: boolean;
   onClick: () => void;
@@ -28,7 +31,7 @@ function RowButton({ icon, title, hoverColor, disabled, onClick }: {
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="p-1.5 rounded-lg transition-colors shrink-0 text-(--t-text-dim) disabled:opacity-40 disabled:cursor-not-allowed"
       onMouseEnter={(e) => { if (disabled) return; e.currentTarget.style.color = hoverColor; e.currentTarget.style.background = "var(--t-bg-elevated)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.color = "var(--t-text-dim)"; e.currentTarget.style.background = "transparent"; }}
@@ -103,7 +106,7 @@ export function LinkedToSection({ hosts, identities = [], unlink, onLeave }: {
                 />
               )}
               title={connectionDisplayName(c)}
-              subtitle={`${c.username}@${c.host}:${c.port}`}
+              subtitle={`${c.username}@${hostAndPort(c)}`}
             >
               <RowButton
                 icon="lucide:pencil"
@@ -114,9 +117,9 @@ export function LinkedToSection({ hosts, identities = [], unlink, onLeave }: {
               {unlink && (
                 <RowButton
                   icon="lucide:unlink"
-                  title={allowed ? t("keychain.identityForm.unlinkTitle") : t("keychain.identityForm.unlinkNoPermission")}
+                  title={t("keychain.identityForm.unlinkTitle")}
+                  reason={allowed ? null : t("keychain.identityForm.unlinkNoPermission")}
                   hoverColor="var(--t-status-error, #ef4444)"
-                  disabled={!allowed}
                   onClick={() => unlink.run(c)}
                 />
               )}

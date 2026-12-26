@@ -18,6 +18,7 @@ import {
 } from "@/services/vaultKeyHealth";
 import { formatRelative } from "@/utils/localeFormat";
 import type { StatusTone } from "@/utils/statusTone";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const BTN = "btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium";
 const P = "members.keyHealth";
@@ -178,7 +179,7 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
                     <p className={reason === "undecryptable" || reason === "uploadFailed" ? "text-(--t-status-warning)" : "text-(--t-text-dim)"}>
                       {t(`${P}.reason.${reason}`)}
                       {item.object_id && !item.orphan && !labels.get(item.object_id)?.name && (
-                        <span className="ml-1.5 font-mono text-[11px] text-(--t-text-dim)">{item.object_id.slice(0, 8)}</span>
+                        <span className="ml-1.5 font-mono text-2xs text-(--t-text-dim)">{item.object_id.slice(0, 8)}</span>
                       )}
                     </p>
                   </div>
@@ -206,7 +207,7 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
           type="button"
           className={BTN}
           disabled={busy || !status || state === "upToDate" || retryDenied}
-          title={retryDenied ? t(`${P}.retryDenied`) : undefined}
+          {...reasonTitle(retryDenied && t(`${P}.retryDenied`))}
           onClick={() => void retry()}
         >
           <Icon icon={busy ? "lucide:loader-circle" : "lucide:rotate-cw"} width={13} className={busy ? "animate-spin" : ""} />

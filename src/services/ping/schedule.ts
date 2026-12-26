@@ -64,3 +64,23 @@ export function confirmDown(failingSince: Map<string, number>, key: string, star
   failingSince.set(key, since);
   return startedAt - since >= DOWN_CONFIRM_MS;
 }
+
+/// Connections whose target changed since `previous` (jump route, host, port): their old status no longer applies.
+export function targetChanges(
+  targets: PingTarget[],
+  previous: ReadonlyMap<string, string>,
+): { keyOf: Map<string, string>; moved: string[]; reprobe: string[] } {
+  const keyOf = new Map<string, string>();
+  const moved: string[] = [];
+  const reprobe = new Set<string>();
+  for (const target of targets) {
+    for (const id of target.connectionIds) {
+      keyOf.set(id, target.key);
+      const before = previous.get(id);
+      if (before === undefined || before === target.key) continue;
+      moved.push(id);
+      reprobe.add(target.key);
+    }
+  }
+  return { keyOf, moved, reprobe: [...reprobe] };
+}

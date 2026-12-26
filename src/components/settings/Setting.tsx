@@ -40,10 +40,14 @@ function rangeFormat(def: SettingDef, t: Translate): { format: (v: unknown) => s
 
 const MARKUP = /<\/?\w+>/;
 
-function Description({ descKey, query }: { descKey: string; query?: string }) {
+function Description({ descKey, params, query }: { descKey: string; params?: Record<string, string | number>; query?: string }) {
   const { t } = useTranslation();
-  const text = t(descKey);
-  if (MARKUP.test(text)) return <Trans i18nKey={descKey} components={{ code: <code className="font-mono" /> }} />;
+  const text = params ? t(descKey, params) : t(descKey);
+  if (MARKUP.test(text)) {
+    return params
+      ? <Trans i18nKey={descKey} values={params} components={{ code: <code className="font-mono" /> }} />
+      : <Trans i18nKey={descKey} components={{ code: <code className="font-mono" /> }} />;
+  }
   return <Highlight text={text} query={query} />;
 }
 
@@ -77,8 +81,9 @@ export function Setting({ id, variant, className, note, desc, highlight, resetAl
   const isAndroid = useIsAndroid();
   const range = usePolicyRange(def.policyKey ?? "");
   if (!availableOn(def, { isMobile, isAndroid })) return null;
-  const title = t(standalone ? def.labelKey : def.titleKey ?? def.labelKey);
-  const description = desc === null ? undefined : desc ?? (def.descKey ? <Description descKey={def.descKey} query={highlight} /> : undefined);
+  const labelKey = standalone ? def.labelKey : def.titleKey ?? def.labelKey;
+  const title = def.params ? t(labelKey, def.params) : t(labelKey);
+  const description = desc === null ? undefined : desc ?? (def.descKey ? <Description descKey={def.descKey} params={def.params} query={highlight} /> : undefined);
   return (
     <SettingRow
       variant={variant}

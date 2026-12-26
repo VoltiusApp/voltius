@@ -1,18 +1,16 @@
 pub mod pgpass;
 
 use crate::connect_cancel::ConnectCancels;
-use crate::docker::discover::{container_address, ContainerRef};
+use crate::docker::discover::ContainerRef;
 use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::KnownHostsStore;
-use crate::proxy::{self, ProxySpec};
+use crate::port_forward::tunnel::is_unix_socket;
+use crate::proxy::ProxySpec;
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts};
-use crate::ssh::client::{
-    client_config, connect_jumps, emit_step, hop_detail, knock_and_dial, HopRoute, JumpHostConnect,
-    Progress, SshClient, SshStep,
-};
+use crate::ssh::client::{emit_step, HopRoute, JumpHostConnect, Progress, SshStep};
+use crate::ssh::target::{self, BoxedStream, Hops, Redial, Target, TargetAt};
 use futures_util::future::BoxFuture;
-use russh::client::Handle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
@@ -42,11 +40,8 @@ use voltius_db::{
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const BATCH_ROWS: usize = 500;
-const TUNNEL_KEEPALIVE_SECS: u64 = 15;
-const TUNNEL_KEEPALIVE_MAX: usize = 3;
 const MAX_DATABASE_CONNS: usize = 8;
 
-type Tunnel = Vec<Arc<Handle<SshClient>>>;
 type Opener = Arc<
     dyn Fn(ConnectOptions, Transport) -> BoxFuture<'static, Result<Box<dyn Session>, DbError>>
         + Send
@@ -89,7 +84,17 @@ pub struct DbOpenOptions {
 }
 
 impl DbOpenOptions {
+    fn socket(&self) -> bool {
+        self.container.is_none() && is_unix_socket(&self.host)
+    }
+
     fn into_connect(self) -> ConnectOptions {
+        // A Unix socket carries no TLS; PostgreSQL refuses the request there.
+        let tls_mode = if self.socket() {
+            TlsMode::Disable
+        } else {
+            self.tls_mode
+        };
         ConnectOptions {
             engine: self.engine,
             host: self.host,
@@ -98,7 +103,7 @@ impl DbOpenOptions {
             username: self.username,
             password: self.password,
             tls: TlsOptions {
-                mode: self.tls_mode,
+                mode: tls_mode,
                 ca_pem: self.ca_pem,
                 client_cert_pem: self.client_cert_pem,
                 client_key_pem: self.client_key_pem,
@@ -214,47 +219,20 @@ fn live(slot: &mut Option<Box<dyn Session>>) -> Result<&mut Box<dyn Session>, Ap
     slot.as_mut().ok_or_else(session_closed)
 }
 
-enum Redial {
-    Direct,
-    Route(HopRoute),
-    Tunnel {
-        last: Arc<Handle<SshClient>>,
-        host: String,
-        port: u16,
-    },
+const LABEL: &str = "database";
+
+fn into_transport(stream: Option<BoxedStream>) -> Transport {
+    stream.map_or(Transport::Tcp, |stream| Transport::Stream(Box::new(stream)))
 }
 
-impl Redial {
-    /// `host` is the configured database host; a tunnel dials its resolved target instead.
-    async fn dial(
-        &self,
-        host: &str,
-        port: u16,
-        user: &str,
-    ) -> Result<(Transport, Option<String>), AppError> {
-        match self {
-            Self::Direct => Ok((Transport::Tcp, None)),
-            Self::Route(route) => {
-                let dialed = knock_and_dial(route, host, port, user)
-                    .await
-                    .map_err(|e| e.describe("Database connection failed"))?;
-                Ok((Transport::Stream(Box::new(dialed.stream)), dialed.via))
-            }
-            Self::Tunnel {
-                last,
-                host: target,
-                port: target_port,
-            } => {
-                let channel = last
-                    .channel_open_direct_tcpip(target.as_str(), *target_port as u32, "127.0.0.1", 0)
-                    .await
-                    .map_err(|e| {
-                        AppError::caused(format!("Failed to open tunnel to database {host}"), &e)
-                    })?;
-                Ok((Transport::Stream(Box::new(channel.into_stream())), None))
-            }
-        }
-    }
+async fn redial_transport(
+    redial: &Redial,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<Transport, AppError> {
+    let dialed = redial.dial(LABEL, host, port, user).await?;
+    Ok(into_transport(dialed.map(|(stream, _)| stream)))
 }
 
 #[derive(Serialize)]
@@ -310,7 +288,7 @@ struct DbHost {
     uses: AtomicU64,
     open: Opener,
     // The direct-tcpip channels live only as long as the SSH connections under them.
-    _tunnel: Tunnel,
+    _tunnel: Hops,
 }
 
 impl DbHost {
@@ -318,7 +296,7 @@ impl DbHost {
         mut options: DbOpenOptions,
         transport: Transport,
         redial: Redial,
-        tunnel: Tunnel,
+        tunnel: Hops,
         open: Opener,
     ) -> Result<Self, AppError> {
         let allowed = options.databases.take();
@@ -384,7 +362,7 @@ impl DbHost {
             }
         }
         let t = &self.template;
-        let (transport, _) = self.redial.dial(&t.host, t.port, &t.username).await?;
+        let transport = redial_transport(&self.redial, &t.host, t.port, &t.username).await?;
         let mut options = t.clone();
         if database.is_some() {
             options.database = database;
@@ -837,82 +815,61 @@ fn refuse_write(read_only: bool, writes: impl FnOnce() -> bool) -> Result<(), Ap
     Ok(())
 }
 
+pub(crate) fn target_at<'a>(
+    container: Option<&'a ContainerRef>,
+    engine: Option<Engine>,
+    host: &str,
+    port: u16,
+) -> TargetAt<'a> {
+    match (container, engine) {
+        (Some(container), _) => TargetAt::Container(container),
+        (None, Some(engine)) if is_unix_socket(host) => {
+            TargetAt::Socket(socket_file(engine, host, port))
+        }
+        _ => TargetAt::Address,
+    }
+}
+
+/// libpq names the socket's directory; the server listens on `.s.PGSQL.<port>` inside it.
+fn socket_file(engine: Engine, path: &str, port: u16) -> String {
+    let file = path.rsplit('/').next().unwrap_or_default();
+    if matches!(engine, Engine::Postgres) && !file.starts_with(".s.PGSQL.") {
+        format!("{}/.s.PGSQL.{port}", path.trim_end_matches('/'))
+    } else {
+        path.to_string()
+    }
+}
+
 async fn dial(
     options: &DbOpenOptions,
     jumps: &[JumpHostConnect],
     route: HopRoute,
     known_hosts: &Arc<KnownHostsStore>,
     progress: &Progress<'_>,
-) -> Result<(Transport, Redial, Tunnel), AppError> {
+) -> Result<(Transport, Redial, Hops), AppError> {
     if matches!(options.engine, Engine::Sqlite) {
         return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
     }
-    let step = progress.step;
-    progress.knocking(&route);
-    if jumps.is_empty() {
-        if options.container.is_some() {
-            return Err("A container target needs the host it runs on as jump host".into());
-        }
-        let route = HopRoute {
-            proxy: proxy::resolve_spec(route.proxy.as_ref(), &options.host, options.port).await,
-            ..route
-        };
-        // The engines cancel a query over a second socket only on a plain TCP transport.
-        if route.knock.is_none() && matches!(route.proxy, None | Some(ProxySpec::Direct)) {
-            return Ok((Transport::Tcp, Redial::Direct, Vec::new()));
-        }
-        let redial = Redial::Route(route);
-        let (transport, via) = redial
-            .dial(&options.host, options.port, &options.username)
-            .await?;
-        let detail = hop_detail(&options.host, options.port, "", via.as_deref());
-        step(SshStep::TcpConnected, detail);
-        return Ok((transport, redial, Vec::new()));
+    if options.socket() && matches!(options.engine, Engine::Mssql) {
+        return Err("SQL Server does not listen on a Unix socket".into());
     }
-    let config = Arc::new(client_config(
-        TUNNEL_KEEPALIVE_SECS,
-        TUNNEL_KEEPALIVE_MAX,
-        false,
-    ));
-    let (last, mut tunnel) = connect_jumps(
-        jumps,
-        &config,
-        &route,
-        known_hosts,
-        1,
-        None,
-        progress.ask,
-        |detail| step(SshStep::TcpConnected, detail),
-    )
-    .await?;
-    let last = Arc::new(last);
-    let (host, port, (kind, detail)) = match &options.container {
-        Some(container) => {
-            step(SshStep::ResolvingContainer, container.name.clone());
-            let ip = container_address(Arc::clone(&last), container).await?;
-            let detail = format!("{} → {ip}:{}", container.name, container.port);
-            (ip, container.port, (SshStep::ResolvingContainer, detail))
-        }
-        None => (
-            options.host.clone(),
-            options.port,
-            (
-                SshStep::TcpConnected,
-                format!("{}:{}", options.host, options.port),
-            ),
-        ),
+    let at = target_at(
+        options.container.as_ref(),
+        Some(options.engine),
+        &options.host,
+        options.port,
+    );
+    let to = Target {
+        label: LABEL,
+        host: &options.host,
+        port: options.port,
+        user: &options.username,
+        at,
     };
-    let redial = Redial::Tunnel {
-        last: Arc::clone(&last),
-        host,
-        port,
-    };
-    let (transport, _) = redial
-        .dial(&options.host, options.port, &options.username)
-        .await?;
-    step(kind, detail);
-    tunnel.push(last);
-    Ok((transport, redial, tunnel))
+    // The engines cancel a query over a second socket only on a plain TCP transport.
+    let (stream, redial, hops) =
+        target::open(jumps, route, known_hosts, progress, to, true).await?;
+    Ok((into_transport(stream), redial, hops))
 }
 
 async fn open_host(
@@ -1956,8 +1913,9 @@ pub async fn db_close(
     sessions: State<'_, DbSessions>,
     cancels: State<'_, ConnectCancels>,
     session_id: String,
+    reconnecting: Option<bool>,
 ) -> Result<(), AppError> {
-    cancels.cancel(&session_id);
+    cancels.close(&session_id, reconnecting.unwrap_or(false));
     let removed = sessions.entries().remove(&session_id);
     if let Some(host) = removed {
         host.close().await;
@@ -2046,6 +2004,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         }
     }
 
@@ -2086,7 +2045,7 @@ mod tests {
     struct Dialed {
         transport: Transport,
         redial: Redial,
-        tunnel: Tunnel,
+        tunnel: Hops,
         asked: Arc<std::sync::Mutex<Vec<AuthPromptEvent>>>,
         _ask: AuthAsk,
         steps: Vec<String>,
@@ -2171,6 +2130,37 @@ mod tests {
         assert_eq!(
             *opened.lock().unwrap(),
             [Some("shop".to_owned()), Some("other".to_owned())]
+        );
+    }
+
+    fn socket_options(host: &str) -> DbOpenOptions {
+        serde_json::from_value(serde_json::json!({
+            "engine": "mariadb",
+            "host": host,
+            "port": 3306,
+            "username": "root",
+            "tlsMode": "verify",
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_socket_without_a_jump_host_is_refused() {
+        let known_hosts = Arc::new(KnownHostsStore::pinned(&[]));
+        let step = |_: SshStep, _: String| {};
+        let progress = Progress {
+            ask: None,
+            step: &step,
+        };
+        let options = socket_options("/run/mysqld/mysqld.sock");
+        let Err(err) = dial(&options, &[], HopRoute::default(), &known_hosts, &progress).await
+        else {
+            panic!("a socket needs a jump host");
+        };
+        assert!(
+            err.to_string()
+                .contains("needs the host it runs on as jump host"),
+            "{err}"
         );
     }
 
@@ -2352,6 +2342,124 @@ mod tests {
             visible_databases(listed, Some("zz"), None),
             ["a", "b", "shop", "zz"]
         );
+    }
+
+    #[tokio::test]
+    async fn a_socket_target_opens_streamlocal_on_the_last_hop() {
+        use crate::port_forward::test_ssh::{serve_one, Recorder};
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let jump_port = serve_one(Default::default(), Recorder(Arc::clone(&seen))).await;
+        let jump = JumpHostConnect {
+            host: "127.0.0.1".into(),
+            port: jump_port,
+            username: "u".into(),
+            password: Some("p".into()),
+            private_key: None,
+            passphrase: None,
+            auth_timeout_secs: None,
+        };
+        let known_hosts = Arc::new(KnownHostsStore::pinned(&[(
+            "127.0.0.1",
+            jump_port,
+            &served_key(),
+        )]));
+        let steps = std::sync::Mutex::new(Vec::new());
+        let step = |kind: SshStep, detail: String| {
+            steps.lock().unwrap().push(format!("{kind:?} {detail}"))
+        };
+        let progress = Progress {
+            ask: None,
+            step: &step,
+        };
+        let options = socket_options("/run/mysqld/mysqld.sock");
+
+        let (transport, redial, tunnel) = dial(
+            &options,
+            &[jump],
+            HopRoute::default(),
+            &known_hosts,
+            &progress,
+        )
+        .await
+        .unwrap();
+        let Transport::Stream(mut stream) = transport else {
+            panic!("a socket target must be tunnelled");
+        };
+        let mut answer = [0; 2];
+        stream.read_exact(&mut answer).await.unwrap();
+
+        assert_eq!(&answer, b"OK");
+        assert_eq!(tunnel.len(), 1);
+
+        // Every further database on the host goes through the same socket.
+        let again = redial_transport(&redial, &options.host, options.port, &options.username)
+            .await
+            .unwrap();
+        assert!(matches!(again, Transport::Stream(_)));
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "streamlocal /run/mysqld/mysqld.sock",
+                "streamlocal /run/mysqld/mysqld.sock"
+            ]
+        );
+        assert!(steps
+            .into_inner()
+            .unwrap()
+            .iter()
+            .any(|s| s == "OpeningSocket /run/mysqld/mysqld.sock"));
+    }
+
+    #[test]
+    fn a_socket_target_never_asks_for_tls() {
+        let options = socket_options("/var/run/postgresql/.s.PGSQL.5432");
+        assert_eq!(options.into_connect().tls.mode, TlsMode::Disable);
+    }
+
+    #[test]
+    fn a_container_target_keeps_its_tls_mode() {
+        let mut options = socket_options("/run/mysqld/mysqld.sock");
+        options.container = Some(
+            serde_json::from_value(serde_json::json!({
+                "name": "db", "runtime": "docker", "port": 3306
+            }))
+            .unwrap(),
+        );
+        assert_eq!(options.into_connect().tls.mode, TlsMode::Verify);
+    }
+
+    #[tokio::test]
+    async fn sql_server_does_not_use_a_socket() {
+        let known_hosts = Arc::new(KnownHostsStore::pinned(&[]));
+        let step = |_: SshStep, _: String| {};
+        let progress = Progress {
+            ask: None,
+            step: &step,
+        };
+        let mut options = socket_options("/var/opt/mssql/sock");
+        options.engine = Engine::Mssql;
+        let Err(err) = dial(&options, &[], HopRoute::default(), &known_hosts, &progress).await
+        else {
+            panic!("SQL Server has no Unix socket");
+        };
+        assert!(err.to_string().contains("SQL Server"), "{err}");
+    }
+
+    #[test]
+    fn a_postgres_socket_directory_opens_its_port_file() {
+        let pg = |path| socket_file(Engine::Postgres, path, 5433);
+        let file = "/var/run/postgresql/.s.PGSQL.5433";
+        assert_eq!(pg("/var/run/postgresql"), file);
+        assert_eq!(pg("/var/run/postgresql/"), file);
+        assert_eq!(pg("/tmp/.s.PGSQL.5432"), "/tmp/.s.PGSQL.5432");
+        let mariadb = socket_file(Engine::Mariadb, "/run/mysqld/mysqld.sock", 3306);
+        assert_eq!(mariadb, "/run/mysqld/mysqld.sock");
+    }
+
+    #[test]
+    fn tcp_keeps_its_tls_mode() {
+        let options = socket_options("127.0.0.1");
+        assert_eq!(options.into_connect().tls.mode, TlsMode::Verify);
     }
 
     #[test]

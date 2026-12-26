@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 
 export const STRIP_SURFACE = "var(--t-bg-status-bar)";
-// Plain accent drops to 3.4:1 on Voltius Light's status bar; this mix clears 4.5:1 in every built-in theme.
-const ACTION_TEXT = "color-mix(in srgb, var(--t-accent) 70%, var(--t-text-bright))";
 
 /** A desktop toast: a slim band in the status bar's material, one width for the whole stack. */
 export function ToastStrip({ leaving, progress, children }: { leaving: boolean; progress?: number; children: ReactNode }) {
@@ -29,24 +27,6 @@ export function ToastStrip({ leaving, progress, children }: { leaving: boolean; 
         />
       )}
     </div>
-  );
-}
-
-export function StripTextButton({ label, onClick, disabled = false, tone = "accent" }: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  tone?: "accent" | "muted";
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="shrink-0 px-2 h-6 rounded-[6px] text-[12.5px] font-medium transition-colors hover:bg-(--t-bg-elevated) disabled:opacity-50 disabled:pointer-events-none"
-      style={{ color: tone === "accent" ? ACTION_TEXT : "var(--t-text-muted)" }}
-    >
-      {label}
-    </button>
   );
 }
 

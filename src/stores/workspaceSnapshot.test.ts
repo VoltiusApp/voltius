@@ -152,4 +152,17 @@ const web = buildSnapshot({
 assertEqual(web.sessions.map((x) => x.id), ["w1"], "a web tab is kept only with its page");
 assertEqual(web.sessions[0].webUrl, "https://192.168.1.3:8006/", "web tab keeps its page");
 assertEqual(parseSnapshot(web)?.sessions[0].webUrl, "https://192.168.1.3:8006/", "web tab survives a round trip");
+
+// --- remote desktop and database tabs ---
+const panes = buildSnapshot({
+  sessions: [
+    { id: "d1", type: "desktop", connectionId: "c11", connectionName: "lab" },
+    { id: "db1", type: "database", connectionId: "c12", connectionName: "orders" },
+  ],
+  cwds: {},
+  layout,
+  activeSessionId: "d1",
+});
+assertEqual(panes.sessions.map((x) => x.id), ["d1"], "a remote desktop tab is kept, a database tab is not");
+assertEqual(parseSnapshot(panes)?.sessions.map((x) => x.type), ["desktop"], "remote desktop tab survives a round trip");
 });

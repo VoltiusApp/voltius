@@ -75,13 +75,6 @@ export function resolveConnectionKeyEid(
   return keyId ? keyEidMap.get(keyId) : undefined;
 }
 
-export function resolveConnectionKeyId(
-  keyEid: string | undefined,
-  keyEidMap: ReadonlyMap<string, string>,
-): string | undefined {
-  return keyEid ? keyEidMap.get(keyEid) : undefined;
-}
-
 // ─── SSH Key ──────────────────────────────────────────────────────────────────
 
 export interface KeySecrets {

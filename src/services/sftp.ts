@@ -1,8 +1,10 @@
 import { invoke } from "@/lib/invoke";
+import { backendErrorCode } from "@/services/backendErrors";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { openSystemDialog as dialogOpen } from "@/services/systemDialog";
 import type { ProxySpec } from "@/services/proxy";
 import type { KnockSpec } from "@/services/portKnock";
+import type { JumpHostConnect } from "@/services/ssh";
 
 export interface RemoteFile {
   name: string;
@@ -30,10 +32,11 @@ export async function sftpConnect(params: {
   password?: string;
   privateKey?: string;
   passphrase?: string;
-  jumpHosts?: Array<{ host: string; port: number; username: string; password?: string; privateKey?: string; passphrase?: string }>;
+  jumpHosts?: JumpHostConnect[];
   keepaliveIntervalSecs: number;
   keepaliveMax: number;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
   /** A lost session's id to reconnect into, so its transfers resume. */
@@ -53,6 +56,7 @@ export async function sftpConnect(params: {
     keepaliveIntervalSecs: params.keepaliveIntervalSecs,
     keepaliveMax: params.keepaliveMax,
     legacyAlgorithms: params.legacyAlgorithms ?? false,
+    authTimeoutSecs: params.authTimeoutSecs ?? null,
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     relink: params.relink ?? null,
@@ -367,10 +371,15 @@ export async function sftpIsDir(sftpId: string, path: string): Promise<boolean> 
   return (await sftpStat(sftpId, path)) === true;
 }
 
+const fsStat = (path: string) => invoke<boolean | null>("fs_stat", { path });
+
 /** Returns true if path exists on the local filesystem. */
 export async function fsExists(path: string): Promise<boolean> {
-  const result: boolean | null = await invoke("fs_stat", { path });
-  return result !== null;
+  return (await fsStat(path)) !== null;
+}
+
+export async function fsIsDir(path: string): Promise<boolean> {
+  return (await fsStat(path)) === true;
 }
 
 // ── Tar-based directory transfer ──────────────────────────────────────────────
@@ -487,9 +496,16 @@ export async function fsExtract(archivePath: string, destDir: string): Promise<v
 
 // ── Editor ────────────────────────────────────────────────────────────────────────
 
+/** A file's size and modification time when the editor last read or wrote it. */
+export interface FileStamp {
+  size: number;
+  mtime: number | null;
+}
+
 export interface EditorFile {
   content: string;
   size: number;
+  stamp: FileStamp | null;
 }
 
 export type EditorReadError =
@@ -512,16 +528,22 @@ export async function sftpWriteFile(
   sftpId: string,
   path: string,
   content: string,
-): Promise<void> {
-  return invoke("sftp_write_file", { sftpId, path, content });
+  expected: FileStamp | null = null,
+): Promise<FileStamp | null> {
+  return invoke("sftp_write_file", { sftpId, path, content, expected });
+}
+
+export async function fsReadBytes(path: string, maxBytes: number): Promise<Uint8Array> {
+  const buf = await invoke<ArrayBuffer | Uint8Array>("fs_read_bytes", { path, maxBytes });
+  return buf instanceof Uint8Array ? buf : new Uint8Array(buf);
 }
 
 export async function fsReadFile(path: string, maxBytes: number): Promise<EditorFile> {
   return invoke("fs_read_file", { path, maxBytes });
 }
 
-export async function fsWriteFile(path: string, content: string): Promise<void> {
-  return invoke("fs_write_file", { path, content });
+export async function fsWriteFile(path: string, content: string, expected: FileStamp | null = null): Promise<FileStamp | null> {
+  return invoke("fs_write_file", { path, content, expected });
 }
 
 /** Read a file for the editor through the backend matching the connection kind. */
@@ -548,11 +570,15 @@ export async function readEditorImage(sftpId: string | null, path: string, maxBy
   return { mime: new TextDecoder().decode(body.subarray(0, split)), bytes: body.subarray(split + 1) };
 }
 
-/** Write a file for the editor through the backend matching the connection kind. */
+/** Write a file for the editor through the backend matching the connection kind. Refuses with
+ *  `file-changed-since-read` when the file no longer matches `expected`; null overwrites. */
 export function writeEditorFile(
   sftpId: string | null,
   path: string,
   content: string,
-): Promise<void> {
-  return sftpId === null ? fsWriteFile(path, content) : sftpWriteFile(sftpId, path, content);
+  expected: FileStamp | null,
+): Promise<FileStamp | null> {
+  return sftpId === null ? fsWriteFile(path, content, expected) : sftpWriteFile(sftpId, path, content, expected);
 }
+
+export const changedSinceRead = (e: unknown) => backendErrorCode(e) === "file-changed-since-read";

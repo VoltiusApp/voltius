@@ -24,7 +24,16 @@ import {
   useConnectivitySettingsStore,
   getGlobalKeepalivePreset,
   getGlobalDetachedTtlHours,
+  getGlobalAuthTimeoutSecs,
+  getGlobalDetectedPorts,
+  getGlobalForwardPorts,
+  useGlobalDetectedPorts,
+  useGlobalForwardPorts,
   useGlobalKeepalivePreset,
+  useGlobalAuthTimeoutSecs,
+  DEFAULT_AUTH_TIMEOUT_SECS,
+  MIN_AUTH_TIMEOUT_SECS,
+  MAX_AUTH_TIMEOUT_SECS,
   useDetachedTtlHours,
   DETACHED_TTL_HOURS,
   DEFAULT_DETACHED_TTL_HOURS,
@@ -33,7 +42,9 @@ import {
   useGlobalProxy,
   type DetachedTtlHours,
 } from "@/stores/connectivitySettingsStore";
+import { DEFAULT_DETECTED_PORTS, DETECTED_PORTS_LABEL_KEYS, DETECTED_PORTS_MODES, isAutomaticMode, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, DEFAULT_KEEPALIVE_PRESET, type KeepalivePreset } from "@/utils/keepalive";
+import { usePlatform } from "@/utils/platform";
 import { useThemeStore } from "@/stores/themeStore";
 import { effectiveShell } from "@/services/local";
 import { BUILT_IN_THEMES, DEFAULT_THEME_ID, DEFAULT_LIGHT_THEME_ID } from "@/themes/presets";
@@ -41,12 +52,13 @@ import { DYNAMIC_THEME_ID, DYNAMIC_THEME_NAME } from "@/themes/dynamic";
 import { localeSetting, timeFormatSetting, useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS } from "@/stores/localeStore";
 import { lockActionSetting, sessionTimeoutSetting, useSecurityStore, type LockAction } from "@/stores/securityStore";
 import { useUpdaterPrefStore } from "@/stores/updaterPrefStore";
+import { UPDATES_AUTO_DOWNLOAD_KEY } from "@/services/updatePolicy";
 import { MAX_TERMINAL_FONT_SIZE, MAX_UI_SCALE, MIN_TERMINAL_FONT_SIZE, MIN_UI_SCALE, useUIStore } from "@/stores/uiStore";
 import { locationSetting } from "@/stores/themeStore";
 import { DEFAULT_ACTIVE_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS, MIN_ACTIVE_POLL_INTERVAL_MS, MIN_POLL_INTERVAL_MS, useHostPingStore } from "@/stores/hostPingStore";
 import { SYNC_SETTING_DOMAINS } from "@/stores/syncDomains";
 import { setDomainSync } from "@/services/user-data/syncChoice";
-import { formatShortcut, getDefaultShortcut, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
+import { formatShortcutBindings, getDefaultShortcut, shortcutParams, useShortcutStore, type Shortcut } from "@/stores/shortcutStore";
 import { sessionTimeoutOptions, sessionTimeoutValue } from "@/utils/sessionTimeout";
 import type { SettingConsequence, SettingControl, SettingDef, SettingOption, Translate } from "./types";
 
@@ -99,11 +111,14 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "select-to-copy": { titleKey: "settings.terminal.selectToCopy.title", descKey: "settings.terminal.selectToCopy.desc" },
   "drag-selects-text": { titleKey: "settings.terminal.dragSelectsText.title", descKey: "settings.terminal.dragSelectsText.desc", mobileHidden: true },
   "group-tabs-by-host": { titleKey: "settings.appearance.groupTabsByHost.title", descKey: "settings.appearance.groupTabsByHost.desc", mobileHidden: true },
+  "side-tabs": { titleKey: "settings.appearance.sideTabs.title", descKey: "settings.appearance.sideTabs.desc", mobileHidden: true },
+  "host-tree": { titleKey: "settings.appearance.hostTree.title", descKey: "settings.appearance.hostTree.desc", mobileHidden: true },
   "database-compact-rows": { titleKey: "settings.appearance.databaseCompactRows.title", descKey: "settings.appearance.databaseCompactRows.desc" },
   "database-alternate-rows": { titleKey: "settings.appearance.databaseAlternateRows.title", descKey: "settings.appearance.databaseAlternateRows.desc" },
   "ignore-bracketed-paste": { titleKey: "settings.terminal.ignoreBracketedPaste.title", descKey: "settings.terminal.ignoreBracketedPaste.desc" },
   "command-history": { titleKey: "settings.terminal.commandHistory.title", descKey: "settings.terminal.commandHistory.desc" },
   "paste-image-as-path": { titleKey: "settings.terminal.pasteImageAsPath.title", descKey: "settings.terminal.pasteImageAsPath.desc" },
+  "ctrl-copy-paste-to-terminal": { titleKey: "settings.terminal.ctrlCopyPasteToTerminal.title", descKey: "settings.terminal.ctrlCopyPasteToTerminal.desc", useActive: () => usePlatform() !== "macos" },
   "volume-down-ctrl": { titleKey: "settings.terminal.volumeDownCtrl.title", descKey: "settings.terminal.volumeDownCtrl.desc", platform: "android" },
   "keyword-highlight": {
     titleKey: "settings.terminal.keywordHighlight.title",
@@ -118,11 +133,11 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
       useTerminalSettingsStore.getState().setKeywordRules(defaultKeywordRules());
     },
   },
-  "auto-forward": { titleKey: "settings.portForwarding.autoForward.title", descKey: "settings.portForwarding.autoForward.desc" },
-  "forwarding-notifications": { titleKey: "settings.portForwarding.notifications.title", descKey: "settings.portForwarding.notifications.desc", useActive: whenToggle("auto-forward") },
+  "forwarding-notifications": { titleKey: "settings.portForwarding.notifications.title", descKey: "settings.portForwarding.notifications.desc", useActive: () => isAutomaticMode(useGlobalDetectedPorts()[0]) },
   "sftp-tar": { titleKey: "settings.sftp.transfers.tarAcceleration.title", descKey: "settings.sftp.transfers.tarAcceleration.desc" },
   "sftp-autorefresh": { titleKey: "settings.sftp.filePanel.autoRefresh.title", descKey: "settings.sftp.filePanel.autoRefresh.desc" },
   "reachability": { titleKey: "settings.hosts.reachability.title", descKey: "settings.hosts.reachability.desc" },
+  "telnet": { titleKey: "settings.hosts.telnet.title", descKey: "settings.hosts.telnet.desc" },
   "team-presence": { titleKey: "settings.hosts.teamPresence.title", descKey: "settings.hosts.teamPresence.desc" },
   "shell-integration": { titleKey: "settings.hosts.shellIntegration.title", descKey: "settings.hosts.shellIntegration.desc" },
   "persistent-sessions": { titleKey: "settings.hosts.persistentSessions.title", descKey: "settings.hosts.persistentSessions.desc" },
@@ -188,6 +203,8 @@ function syncDefs(): SettingDef[] {
 
 const findShortcut = (shortcuts: Shortcut[], id: string) => shortcuts.find((sc) => sc.id === id);
 
+const formatCurrent = (sc: Shortcut) => formatShortcutBindings(sc, sc.secondary);
+
 function shortcutDefs(): SettingDef[] {
   return useShortcutStore.getInitialState().shortcuts.map((initial) => {
     const id = initial.id;
@@ -197,16 +214,17 @@ function shortcutDefs(): SettingDef[] {
       type: "structured" as const,
       get default() {
         const d = getDefaultShortcut(id);
-        return d ? formatShortcut({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }) : "";
+        return d ? formatShortcutBindings({ key: d.defaultKey, ctrl: d.ctrl, shift: d.shift, alt: d.alt }) : "";
       },
       section: "shortcuts" as const,
       labelKey: initial.labelKey,
       descKey: initial.descriptionKey,
+      params: shortcutParams(id),
       platform: "desktop" as const,
       writable: false,
       control: { kind: "open" } as const,
-      get: () => formatShortcut(current()),
-      use: () => useShortcutStore((st) => formatShortcut(findShortcut(st.shortcuts, id) ?? initial)),
+      get: () => formatCurrent(current()),
+      use: () => useShortcutStore((st) => formatCurrent(findShortcut(st.shortcuts, id) ?? initial)),
       reset: () => useShortcutStore.getState().reset(id),
     };
   });
@@ -360,6 +378,49 @@ function explicitDefs(): SettingDef[] {
       set: (v) => useConnectivitySettingsStore.getState().setKeepalivePreset(v as never),
     },
     {
+      key: "connectivity.authTimeoutSecs",
+      type: "number", min: MIN_AUTH_TIMEOUT_SECS, max: MAX_AUTH_TIMEOUT_SECS,
+      default: DEFAULT_AUTH_TIMEOUT_SECS,
+      section: "hosts", labelKey: "settings.hosts.authTimeout.title", descKey: "settings.hosts.authTimeout.desc",
+      keywords: ["ssh", "authentication", "timeout", "tacacs", "radius", "login"], writable: true,
+      policyKey: "appSettings.authTimeoutSecs",
+      syncKey: "appSettings.authTimeoutSecs",
+      control: { kind: "number", min: MIN_AUTH_TIMEOUT_SECS, max: MAX_AUTH_TIMEOUT_SECS, step: 1, unit: (t) => t("settings.sftp.filePanel.refreshInterval.unit"), fromDisplay: Math.round },
+      get: () => getGlobalAuthTimeoutSecs(),
+      use: () => useGlobalAuthTimeoutSecs()[0],
+      set: (v) => useConnectivitySettingsStore.getState().setAuthTimeoutSecs(v as number),
+    },
+    {
+      key: "connectivity.detectedPorts",
+      type: "enum", values: [...DETECTED_PORTS_MODES],
+      default: DEFAULT_DETECTED_PORTS,
+      section: "portForwarding", labelKey: "settings.portForwarding.detectedPorts.title", descKey: "settings.portForwarding.detectedPorts.desc",
+      keywords: ["forward", "port", "tunnel", "auto", "automatic", "detect", "ssh"], writable: true,
+      policyKey: "appSettings.detectedPorts",
+      syncKey: "appSettings.detectedPorts",
+      control: { kind: "select", width: "w-44", options: options(DETECTED_PORTS_MODES, (v, t) => t(DETECTED_PORTS_LABEL_KEYS[v as DetectedPortsMode])) },
+      get: () => getGlobalDetectedPorts(),
+      use: () => useGlobalDetectedPorts()[0],
+      set: (v) => useConnectivitySettingsStore.getState().setDetectedPorts(v as DetectedPortsMode),
+    },
+    {
+      key: "connectivity.forwardPorts",
+      type: "string", default: "",
+      section: "portForwarding", labelKey: "settings.portForwarding.forwardPorts.title", descKey: "settings.portForwarding.forwardPorts.desc",
+      keywords: ["forward", "port", "range", "list", "allow", "tunnel", "ssh"], writable: true,
+      policyKey: "appSettings.forwardPorts",
+      syncKey: "appSettings.forwardPorts",
+      control: { kind: "portList" },
+      get: () => getGlobalForwardPorts(),
+      use: () => useGlobalForwardPorts()[0],
+      useActive: () => useGlobalDetectedPorts()[0] === "selected",
+      set: (v) => {
+        const ports = normalizePortList(v);
+        if (ports === null) throw new Error("Expected ports or ranges, such as 3000, 8000-8999");
+        useConnectivitySettingsStore.getState().setForwardPorts(ports);
+      },
+    },
+    {
       key: "connectivity.detachedTtlHours",
       type: "enum", values: DETACHED_TTL_HOURS.map(String),
       default: String(DEFAULT_DETACHED_TTL_HOURS),
@@ -488,6 +549,7 @@ function explicitDefs(): SettingDef[] {
       keywords: ["update", "auto", "automatic", "background", "download", "version", "upgrade"], writable: true,
       platform: "desktop",
       consequence: GUARDED["updater.autoUpdate"],
+      policyKey: UPDATES_AUTO_DOWNLOAD_KEY,
       control: toggleControl,
       get: () => useUpdaterPrefStore.getState().autoUpdate,
       use: () => useUpdaterPrefStore((st) => st.autoUpdate),

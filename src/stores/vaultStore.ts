@@ -1,13 +1,10 @@
-import { create } from "zustand";
+import { create, createStore } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import { persist } from "zustand/middleware";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { assertNotPreviewing } from "@/services/previewGuard";
-import {
-  isAliveVaultRow,
-  pruneVaultTombstones,
-  vaultRowToVault,
-  type VaultsSection,
-} from "@/services/vaultSection";
+import { vaultRowToVault, type VaultsSection } from "@/services/vaultSection";
+import { isAliveRow, pruneTombstones } from "@/services/syncedRows";
 import { PERSONAL_VAULT, withPersonalFirst } from "@/services/vaultLookup";
 
 export interface Vault {
@@ -40,7 +37,7 @@ interface VaultStore {
 const withTeamNames = (vaults: Vault[], names: Record<string, string>): Vault[] =>
   vaults.map((v) => (v.teamId && names[v.teamId] !== undefined ? { ...v, name: names[v.teamId] } : v));
 
-export const useVaultStore = create<VaultStore>()(
+const mainVaultStore = create<VaultStore>()(
   persist(
     (set, get) => ({
       vaults: [PERSONAL_VAULT],
@@ -101,9 +98,9 @@ export const useVaultStore = create<VaultStore>()(
       // it unselected would leave its hosts just as invisible.
       applySyncedVaults: (section) => {
         set((s) => {
-          const rows = Object.entries(pruneVaultTombstones(section));
-          const alive = rows.filter(([id, row]) => isAliveVaultRow(row) || id === PERSONAL_VAULT.id);
-          const dead = rows.filter(([id, row]) => !isAliveVaultRow(row) && id !== PERSONAL_VAULT.id);
+          const rows = Object.entries(pruneTombstones(section));
+          const alive = rows.filter(([id, row]) => isAliveRow(row) || id === PERSONAL_VAULT.id);
+          const dead = rows.filter(([id, row]) => !isAliveRow(row) && id !== PERSONAL_VAULT.id);
           const deadIds = new Set(dead.map(([id]) => id));
           const known = new Set(s.vaults.map((v) => v.id));
 
@@ -141,3 +138,19 @@ export const useVaultStore = create<VaultStore>()(
     }
   )
 );
+
+export const useVaultStore = scopedStore<VaultStore, typeof mainVaultStore>(mainVaultStore, (scope) => {
+  const local = createStore<VaultStore>((set, get) => ({
+    ...mainVaultStore.getState(),
+    selectVaultOnly: (id) => set({ selectedVaultIds: [id] }),
+    toggleVault: (id) => set(({ selectedVaultIds: ids }) => ({ selectedVaultIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })),
+    isSelected: (id) => get().selectedVaultIds.includes(id),
+  }));
+  scope.cleanup.add(mainVaultStore.subscribe(({ vaults, deletedVaults, teamNames }, prev) => {
+    if (vaults === prev.vaults && deletedVaults === prev.deletedVaults && teamNames === prev.teamNames) return;
+    // Invited teams can be selected without a local vault row.
+    const ids = local.getState().selectedVaultIds.filter((id) => !deletedVaults[id]);
+    local.setState({ vaults, deletedVaults, teamNames, selectedVaultIds: ids });
+  }));
+  return local;
+});

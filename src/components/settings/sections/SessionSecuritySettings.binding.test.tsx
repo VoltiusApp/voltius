@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 const h = vi.hoisted(() => ({
   status: "unbound" as string,
+  protection: null as string | null,
   enable: vi.fn(async (_pw: string, _r: string) => "ok" as string),
   disable: vi.fn(async (_r: string) => "ok" as string),
   disableWithPassword: vi.fn(async (_pw: string) => true),
@@ -16,7 +17,7 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/appLock", () => ({ systemAuthAvailable: async () => true }));
-vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => true }));
+vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => true, keyProtection: async () => h.protection }));
 vi.mock("@/services/vaultBinding", () => ({
   bindingStatus: vi.fn(async () => h.status),
   enableBinding: h.enable,
@@ -43,6 +44,7 @@ const confirm = () => fireEvent.click(screen.getByText("settings.account.session
 beforeEach(() => {
   vi.clearAllMocks();
   h.status = "unbound";
+  h.protection = null;
   useSecurityStore.setState({ sessionTimeoutMinutes: null, lockAction: "vault", systemAuthUnlock: false });
   resetPolicy();
 });
@@ -91,6 +93,16 @@ test("turning it off unbinds with the prompt", async () => {
   await flush();
   expect(h.disable).toHaveBeenCalled();
   expect(useSecurityStore.getState().systemAuthUnlock).toBe(false);
+});
+
+test.each(["hardware", "software", "unknown"])("a bound Windows key says whether it is %s", async (protection) => {
+  h.status = "bound";
+  h.protection = protection;
+  useSecurityStore.setState({ systemAuthUnlock: true });
+  render(<SessionSecuritySettings mode="local" />);
+  await flush();
+  expect(screen.getByText(`settings.account.sessionSecurity.systemAuth.keyProtection.${protection}`)).toBeTruthy();
+  expect(screen.queryByText("settings.account.sessionSecurity.systemAuth.status.bound")).toBeNull();
 });
 
 test("a cancelled unbind falls back to the password", async () => {

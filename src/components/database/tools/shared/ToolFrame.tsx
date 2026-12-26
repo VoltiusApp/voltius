@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { ToolbarButton, type ToolbarVariant } from "@/components/shared/ToolbarButton";
 import { CARD_PANE } from "@/components/shared/paneFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const SMALL_BUTTON = "h-7! px-2.5! text-xs!";
 
@@ -82,7 +83,7 @@ export function ToolOption({ checked, label, hint, reason, danger, className = "
       role="checkbox"
       aria-checked={checked}
       aria-disabled={!!reason || undefined}
-      title={reason}
+      {...reasonTitle(reason)}
       onClick={() => { if (!reason) onChange(!checked); }}
       className={`flex items-start gap-2.5 shrink-0 px-3 py-2.5 text-left aria-disabled:opacity-50 ${className}`}
     >
@@ -106,7 +107,7 @@ export function ToolCheckRow({ label, icon, checked, group, nested, busy, onTogg
       role="checkbox"
       aria-checked={checked}
       aria-disabled={!!busy || undefined}
-      title={busy}
+      {...reasonTitle(busy)}
       onClick={() => { if (!busy) onToggle(); }}
       className={`flex items-center gap-2 w-full min-w-0 py-1.5 pr-3 text-left text-sm hover:bg-(--t-bg-hover) aria-disabled:opacity-50 ${nested ? "pl-9" : "pl-3"}`}
     >
@@ -127,7 +128,7 @@ export function ToolChoice({ checked, label, detail, blocked, danger, onPick, ..
       role="radio"
       aria-checked={checked}
       aria-disabled={!!blocked || undefined}
-      title={blocked}
+      {...reasonTitle(blocked)}
       onClick={() => { if (!blocked) onPick(); }}
       className="flex items-start gap-2.5 w-full min-w-0 px-3 py-1.5 text-left hover:bg-(--t-bg-hover) aria-disabled:opacity-50"
     >
@@ -172,9 +173,9 @@ export function ToolNote({ children, warn, ...rest }: { children: ReactNode; war
 }
 
 /** `compact` shows only the icon, the label then naming it. */
-export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, className, ...data }: {
+export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "accent", iconSize = 16, compact, pressed, className, ...data }: {
   label: string; icon: string; blocked: string | null; mobile: boolean; onRun: () => void; variant?: ToolbarVariant; iconSize?: number;
-  compact?: boolean; className?: string;
+  compact?: boolean; pressed?: boolean; className?: string;
 } & DataAttributes) {
   return (
     <ToolbarButton
@@ -184,16 +185,17 @@ export function ToolRunButton({ label, icon, blocked, mobile, onRun, variant = "
       iconSize={iconSize}
       label={label}
       compact={compact}
+      pressed={pressed}
       className={[mobile && "w-full justify-center", className].filter(Boolean).join(" ")}
       aria-label={compact ? label : undefined}
       aria-disabled={!!blocked || undefined}
-      title={blocked ?? undefined}
+      {...reasonTitle(blocked)}
       onClick={() => { if (!blocked) onRun(); }}
     />
   );
 }
 
-export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean } & DataAttributes) {
+export function ToolSmallButton(props: { label: string; icon: string; blocked: string | null; onRun: () => void; compact?: boolean; pressed?: boolean } & DataAttributes) {
   return <ToolRunButton {...props} variant="neutral" iconSize={14} className={SMALL_BUTTON} mobile={false} />;
 }
 

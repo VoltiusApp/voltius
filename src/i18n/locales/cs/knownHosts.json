@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "Hledanému výrazu neodpovídá žádný známý host",
-      "emptyState": "Zatím žádné známé hosty — objeví se, jakmile se připojíte k serveru",
+      "emptyTitle": "Zatím žádní známí hostitelé",
+      "emptyBody": "Zobrazí se, jakmile se připojíte k serveru.",
       "confirmDelete": {
         "title_one": "Smazat záznam známého hostu?",
         "title_few": "Smazat {{count}} záznamy známých hostů?",

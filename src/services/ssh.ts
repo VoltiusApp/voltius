@@ -1,3 +1,4 @@
+import { DEFAULT_DETECTED_PORTS, type DetectedPortsMode, type PortRange } from "@/utils/detectedPorts";
 import type { ContainerTarget, NetbirdChallenge, NetbirdSettings, TailscaleAuth } from "@/types";
 import { Channel, invoke } from "@/lib/invoke";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
@@ -14,6 +15,7 @@ export interface JumpHostConnect {
   password?: string;
   privateKey?: string;
   passphrase?: string;
+  authTimeoutSecs?: number;
 }
 
 export async function sshConnect(params: {
@@ -29,8 +31,12 @@ export async function sshConnect(params: {
   envVars?: [string, string][];
   agentForwarding?: boolean;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   preCommand?: string;
-  autoForward?: boolean;
+  /** The backend probes whether a persistent session already exists only when login scripts need it. */
+  needFreshShell?: boolean;
+  detectedPorts?: DetectedPortsMode;
+  forwardPorts?: PortRange[];
   shellIntegration?: boolean;
   keepaliveIntervalSecs: number;
   keepaliveMax: number;
@@ -45,6 +51,8 @@ export async function sshConnect(params: {
   /** Directory the shell starts in. First connect only — a reconnect must not
    * move a session the user has since navigated elsewhere. */
   initialCwd?: string;
+  /** Line a new shell prints before its first prompt. */
+  startNotice?: string;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
   onVerification?: (state?: TailscaleAuth) => void;
@@ -56,7 +64,7 @@ export async function sshConnect(params: {
   shareConnection?: boolean;
   /** False dials a new connection even when another tab's connection could be shared. */
   joinShared?: boolean;
-}): Promise<void> {
+}): Promise<boolean> {
   const { onVerification, netbird, onNetbirdChallenge } = params;
   const channel = onVerification ? new Channel<TailscaleAuth | { state: "idle" }>((msg) => onVerification(msg.state === "idle" ? undefined : msg)) : null;
   const challenges = netbird && onNetbirdChallenge
@@ -67,7 +75,7 @@ export async function sshConnect(params: {
     const { useConnectionStore } = await import("@/stores/connectionStore");
     return useConnectionStore.getState().connections.find((c) => c.id === params.connectionId);
   };
-  return withAuthPrompts("ssh-auth-prompt", params.sessionId, connection, () => invoke<void>("ssh_connect", {
+  return withAuthPrompts("ssh-auth-prompt", params.sessionId, connection, () => invoke<boolean>("ssh_connect", {
     onVerification: channel,
     netbird: challenges ? netbird : null,
     onNetbirdChallenge: challenges,
@@ -83,8 +91,11 @@ export async function sshConnect(params: {
     envVars: params.envVars && params.envVars.length > 0 ? params.envVars : null,
     agentForwarding: params.agentForwarding ?? false,
     legacyAlgorithms: params.legacyAlgorithms ?? false,
+    authTimeoutSecs: params.authTimeoutSecs ?? null,
     preCommand: params.preCommand ?? null,
-    autoForward: params.autoForward ?? true,
+    needFreshShell: params.needFreshShell ?? false,
+    detectedPorts: params.detectedPorts ?? DEFAULT_DETECTED_PORTS,
+    forwardPorts: params.forwardPorts ?? [],
     shellIntegration: params.shellIntegration ?? null,
     keepaliveIntervalSecs: params.keepaliveIntervalSecs,
     keepaliveMax: params.keepaliveMax,
@@ -95,6 +106,7 @@ export async function sshConnect(params: {
     cols: params.cols ?? null,
     rows: params.rows ?? null,
     initialCwd: params.initialCwd ?? null,
+    startNotice: params.startNotice ?? null,
     proxy: params.proxy ?? null,
     knock: params.knock ?? null,
     terminalColors: currentTerminalColors(),
@@ -173,6 +185,7 @@ export interface OneShotTarget {
   privateKey?: string;
   passphrase?: string;
   legacyAlgorithms?: boolean;
+  authTimeoutSecs?: number;
   proxy?: ProxySpec | null;
   knock?: KnockSpec | null;
 }
@@ -186,6 +199,7 @@ function oneShotTarget(t: OneShotTarget) {
     privateKey: t.privateKey ?? null,
     passphrase: t.passphrase ?? null,
     legacyAlgorithms: t.legacyAlgorithms ?? false,
+    authTimeoutSecs: t.authTimeoutSecs ?? null,
     proxy: t.proxy ?? null,
     knock: t.knock ?? null,
   };

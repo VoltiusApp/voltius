@@ -105,6 +105,27 @@ describe("the window close listener", () => {
     expect(w.invoke).toHaveBeenCalledWith("force_quit");
   });
 
+  test("a reloaded page answers the close the previous page listened for", async () => {
+    sessionStorage.clear();
+    vi.resetModules();
+    const fresh = await import("./appQuit");
+    fresh.answerCloseAfterReload();
+    await flush();
+    expect(w.handlers).toHaveLength(0);
+
+    track(addQuitHook(() => {}));
+    await flush();
+    w.handlers = [];
+
+    vi.resetModules();
+    const reloaded = await import("./appQuit");
+    reloaded.answerCloseAfterReload();
+    await vi.waitFor(() => expect(w.handlers).toHaveLength(1));
+    await fireClose();
+    expect(w.invoke).toHaveBeenCalledWith("force_quit");
+    w.handlers = [];
+  });
+
   test("a failed registration is retried on the next registration", async () => {
     w.failNext = true;
     const off = addQuitHold(() => false);

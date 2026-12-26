@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, type DependencyList } from "react";
 import type { Terminal } from "@xterm/xterm";
-import type { FitAddon } from "@xterm/addon-fit";
+import { FitAddon } from "@xterm/addon-fit";
 import {
   attachTerminalClipboard,
   type TerminalClipboardHandle,
   type TerminalClipboardOptions,
 } from "@/components/terminal/terminalClipboard";
 import { claimWebglRenderer } from "@/utils/webglAddon";
+import { windowOf } from "@/stores/workspaceWindowScope";
 import { installTerminalMouseScale } from "@/components/terminal/terminalMouseScale";
+import { attachTerminalImeGuard } from "@/components/terminal/terminalImeGuard";
+import { hasMissedFontRefresh, loadTerminalFont, scheduleTerminalFontRefresh, setTerminalRefit } from "@/utils/terminalTheme";
 
 /** A terminal that outlives the views it is mounted in. */
 export interface CachedTerminal {
@@ -18,6 +21,15 @@ export interface CachedTerminal {
   hidden?: boolean;
   fitHeld?: boolean;
   fitPending?: boolean;
+}
+
+/** Leaves the grid alone while its pane is collapsed, as panes are in a minimized window. */
+export class PaneFitAddon extends FitAddon {
+  // The addon floors a collapsed box at 2x1; resizing the PTY there rewraps the shell's scrollback for good.
+  override proposeDimensions() {
+    const dims = super.proposeDimensions();
+    return dims && dims.cols > 2 && dims.rows > 1 ? dims : undefined;
+  }
 }
 
 /** Dispose and drop every cached terminal whose session tab is gone. */
@@ -32,7 +44,12 @@ export function disposeClosedTerminals(cache: Map<string, { dispose(): void }>, 
 
 /** Move a cached terminal's element into a new view's container. */
 export function reattachTerminal(entry: CachedTerminal, container: HTMLDivElement): void {
-  if (entry.terminal.element) container.appendChild(entry.terminal.element);
+  const element = entry.terminal.element;
+  if (element) {
+    const changedDocument = element.ownerDocument !== container.ownerDocument;
+    container.appendChild(element);
+    if (changedDocument) entry.terminal.open(container);
+  }
   claimWebglRenderer(entry.terminal);
   entry.fitAddon.fit();
 }
@@ -68,14 +85,42 @@ export function activateTerminal(entry: CachedTerminal): void {
   entry.terminal.focus();
 }
 
+const normalizeFamily = (name: string) => name.trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+
+function watchTerminalFonts(entry: CachedTerminal, container: HTMLElement): () => void {
+  const { terminal } = entry;
+  const doc = container.ownerDocument;
+  const fonts = doc.fonts;
+  const refit = () => fitOrDefer(entry);
+  let alive = true;
+  const schedule = () => scheduleTerminalFontRefresh(terminal, refit, () => alive);
+  const onLoadingDone = (e: Event) => {
+    const names = new Set((terminal.options?.fontFamily ?? "").split(",").map(normalizeFamily).filter(Boolean));
+    const faces = (e as FontFaceSetLoadEvent).fontfaces;
+    if (faces?.some((f) => names.has(normalizeFamily(f.family)))) schedule();
+  };
+  const disposeRefit = setTerminalRefit(terminal, refit);
+  fonts?.addEventListener("loadingdone", onLoadingDone);
+  loadTerminalFont(doc, terminal.options?.fontFamily, terminal.options?.fontSize, schedule);
+  if (hasMissedFontRefresh(terminal)) schedule();
+  return () => {
+    alive = false;
+    disposeRefit();
+    fonts?.removeEventListener("loadingdone", onLoadingDone);
+  };
+}
+
 function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement, clipOptions?: TerminalClipboardOptions): () => void {
   const { terminal } = entry;
   installTerminalMouseScale(terminal);
+  const disposeFonts = watchTerminalFonts(entry, container);
+  const disposeImeGuard = attachTerminalImeGuard(terminal, container);
   const clip = attachTerminalClipboard(terminal, container, clipOptions);
   entry.clip = clip;
 
   const handleWindowResize = () => fitOrDefer(entry);
-  window.addEventListener("resize", handleWindowResize);
+  const view = windowOf(container);
+  view.addEventListener("resize", handleWindowResize);
 
   let fitTimer: ReturnType<typeof setTimeout> | null = null;
   const resizeObserver = new ResizeObserver(() => {
@@ -85,13 +130,15 @@ function bindTerminalContainer(entry: CachedTerminal, container: HTMLDivElement,
   resizeObserver.observe(container);
 
   return () => {
+    disposeFonts();
+    disposeImeGuard();
     clip.dispose();
     if (entry.clip === clip) entry.clip = null;
-    window.removeEventListener("resize", handleWindowResize);
+    view.removeEventListener("resize", handleWindowResize);
     resizeObserver.disconnect();
     if (fitTimer !== null) clearTimeout(fitTimer);
     // A pane that switches session keeps its container, which must not keep showing this buffer.
-    terminal.element?.remove();
+    if (terminal.element?.parentElement === container) terminal.element.remove();
   };
 }
 

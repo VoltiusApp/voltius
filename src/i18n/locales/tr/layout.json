@@ -1,5 +1,25 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Sekme çubuğunu daralt",
+      "expand": "Sekme çubuğunu genişlet",
+      "resize": "Sekme çubuğu genişliğini değiştir"
+    },
+    "hostTree": {
+      "show": "Host'ları göster",
+      "hide": "Host'ları gizle",
+      "expandAll": "Tüm klasörleri genişlet",
+      "collapseAll": "Tüm klasörleri daralt",
+      "resize": "Host ağacının genişliğini değiştir"
+    },
+    "terminalWindows": {
+      "move": "Sekmeyi başka pencereye taşı",
+      "newWindow": "Yeni pencere",
+      "mainWindow": "Ana pencere",
+      "windowName": "Pencere {{number}} · {{title}}",
+      "openFailed": "Pencere açılamadı.",
+      "unlockMain": "Ana pencerede kilidi aç"
+    },
     "nav": {
       "hosts": "Sunucular",
       "keychain": "Anahtar zinciri",
@@ -21,6 +41,7 @@
       "vaultSetAsideToast": "Kasa kenara ayrıldı: {{file}}",
       "vaultUnreadableRetry": "Başka bir parola deneyin",
       "chooseHowToUse": "Voltius'u nasıl kullanmak istediğinizi seçin",
+      "savedAccounts": "Kayıtlı hesaplar",
       "getStarted": "Başlayın",
       "getStartedSub": "Hesap gerekmez — ağınızdaki cihazları eşleyin",
       "getStartedSub_ios": "İşletim sistemi anahtar zinciriyle korunur — parola gerekmez",
@@ -172,7 +193,8 @@
       "steps": {
         "init": "Uygulama başlatılıyor",
         "vault": "Kasa denetleniyor",
-        "connections": "Bağlantılar yükleniyor"
+        "connections": "Bağlantılar yükleniyor",
+        "restore": "Verileriniz geri yükleniyor"
       },
       "vaultLocked": "Kasa kilitli",
       "firstLaunch": "İlk başlatma",
@@ -426,7 +448,8 @@
       "keychainEmpty": "Kasa anahtarınız artık sistem anahtarlığında değil. Ana parolanızı girin.",
       "promptReason": "Voltius'un kilidini aç",
       "sealReason": "Kasa anahtarını bu cihazda tutmak için onaylayın",
-      "bindingLost": "Cihaz girişiniz değişti. Ana parolanızı girin."
+      "bindingLost": "Cihaz girişiniz değişti. Ana parolanızı girin.",
+      "tpmRequired": "Ekibiniz TPM destekli bir Windows Hello anahtarı gerektiriyor. Ana parolanızla kilidi açın."
     },
     "deviceFiles": {
       "title": "{{name}} dosyalarınızı açmak istiyor",

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { usePaneDragController } from "./usePaneDragController";
 import { useDragStore } from "@/stores/dragStore";
 import { findLeafBySession, useLayoutStore } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
+import * as terminalWindows from "@/services/terminalWindows";
 
 const s = (id: string, connectionId: string) => ({ id, connectionId, connectionName: connectionId, status: "connected", type: "ssh" }) as never;
 
@@ -21,6 +22,36 @@ beforeEach(() => {
   useSessionStore.setState({ sessions: [s("w1", "web"), s("w2", "web"), s("d1", "db"), s("x1", "x")], activeSessionId: "w1" });
   useLayoutStore.setState({ titlebarOrder: ["session:w1", "session:w2", "session:d1", "session:x1"], splitTabs: [], root: null });
   renderHook(() => usePaneDragController());
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("tears off a captured tab drag once when the pointer leaves the native viewport", () => {
+  const move = vi.spyOn(terminalWindows, "moveTerminalTab").mockImplementation(() => undefined);
+  act(() => useDragStore.getState().beginTabDrag("d1", 100, 20));
+  act(() => {
+    const clientX = window.innerWidth + 40;
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX, clientY: 20 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { clientX, clientY: 20 }));
+  });
+  expect(move).toHaveBeenCalledExactlyOnceWith("session:d1", "new");
+});
+
+it("keeps a one-pixel overshoot reversible and tears off a deliberate group drag once", () => {
+  const move = vi.spyOn(terminalWindows, "moveTerminalTab").mockImplementation(() => undefined);
+  const groupSessionIds = ["w1", "w2"];
+  act(() => useDragStore.getState().beginTabDrag("w2", 100, 15, "stack:web", { groupSessionIds }));
+  act(() => {
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: -1 }));
+    document.dispatchEvent(new MouseEvent("mouseleave", { buttons: 1, clientX: 120, clientY: -1 }));
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: 10 }));
+  });
+  expect(move).not.toHaveBeenCalled();
+  expect(useDragStore.getState().isDragging).toBe(true);
+  act(() => {
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 120, clientY: -40 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { clientX: 120, clientY: -40 }));
+  });
+  expect(move).toHaveBeenCalledExactlyOnceWith("session:w2", "new", groupSessionIds);
 });
 
 describe("stack drags", () => {

@@ -18,6 +18,57 @@ describe("parseSshConfig", () => {
     expect(hostsOf("Host a b c\n  HostName 1.2.3.4\n")).toEqual([{ alias: "a", otherAliases: ["b", "c"], hostname: "1.2.3.4", port: 22 }]);
   });
 
+  it("ignores inline comments after host aliases and wildcard defaults", () => {
+    const parsed = parseSshConfig("Host web web.example.com # production server\n  HostName 10.0.0.5\nHost * # defaults\n  Port 2222\n");
+    expect(parsed.hosts).toEqual([{ alias: "web", otherAliases: ["web.example.com"], hostname: "10.0.0.5", port: 2222 }]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("does not treat a word in a wildcard block's comment as a host", () => {
+    const parsed = parseSshConfig("Host db.corp\nHost *.corp # internal\n  User admin\n");
+    expect(parsed.hosts).toEqual([{ alias: "db.corp", hostname: "db.corp", port: 22, user: "admin" }]);
+    expect(parsed.skipped).toEqual([{ kind: "pattern", text: "Host *.corp" }]);
+  });
+
+  it("ignores comment-only option values so later defaults can apply", () => {
+    const [host] = hostsOf(
+      "Host web\n  HostName # todo\n  Port # todo\n  User # todo\n  IdentityFile # todo\n"
+      + "Host *\n  HostName %h.example.com\n  Port 2222\n  User deploy\n  IdentityFile id_work\n",
+    );
+    expect(host).toEqual({
+      alias: "web", hostname: "web.example.com", port: 2222, user: "deploy", identityFile: "~/.ssh/id_work",
+    });
+    expect(hostsOf("Host web\n  HostName # todo\n")[0].hostname).toBe("web");
+  });
+
+  it("does not declare hosts or leak options from a comment-only Host block", () => {
+    const parsed = parseSshConfig("Host web\nHost # only a comment\n  User ignored\nHost *\n  User deploy\n");
+    expect(parsed.hosts).toEqual([{ alias: "web", hostname: "web", port: 22, user: "deploy" }]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("ignores comments after equals-form Host and Include directives", () => {
+    const requested: string[] = [];
+    const parsed = parseSshConfig("Host=web # x\nInclude=conf.d/* # x\n", (p) => {
+      requested.push(p);
+      return [];
+    });
+    expect(parsed.hosts).toEqual([{ alias: "web", hostname: "web", port: 22 }]);
+    expect(requested).toEqual(["conf.d/*"]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("preserves a ProxyCommand including its shell comment", () => {
+    expect(hostsOf("Host web\n  ProxyCommand nc %h %p # shell comment\n")[0].proxyCommand)
+      .toBe("nc %h %p # shell comment");
+  });
+
+  it("preserves literal hashes in quoted and unquoted arguments", () => {
+    expect(hostsOf('Host web#work "#backup" # comment\n  IdentityFile "~/.ssh/key#work" # key\n')).toEqual([
+      { alias: "web#work", otherAliases: ["#backup"], hostname: "web#work", port: 22, identityFile: "~/.ssh/key#work" },
+    ]);
+  });
+
   it("skips aliases a previous Host line already declared", () => {
     expect(hostsOf("Host a b\nHost b c\nHost a\n").map((h) => [h.alias, h.otherAliases])).toEqual([["a", ["b"]], ["c", undefined]]);
   });
@@ -93,6 +144,20 @@ describe("parseSshConfig", () => {
       { kind: "include", text: "Include /h/.ssh/conf.d/a" },
       { kind: "include", text: "Include /h/.ssh/conf.d/b" },
     ]);
+  });
+
+  it("only resolves actual Include arguments, including literal hashes", () => {
+    const requested: string[] = [];
+    const parsed = parseSshConfig('Include conf.d/* "#local config" conf#work # ignore this\nHost web\n', (p) => {
+      requested.push(p);
+      return [];
+    });
+    expect(requested).toEqual(["conf.d/*", "#local config", "conf#work"]);
+    expect(parsed.skipped).toEqual([]);
+  });
+
+  it("reports only actual Include patterns when pasted", () => {
+    expect(parseSshConfig("Include conf.d/* # extra hosts\n").skipped).toEqual([{ kind: "include", text: "Include conf.d/*" }]);
   });
 
   it("tells an Include refused outside ~/.ssh from an unreadable one", () => {

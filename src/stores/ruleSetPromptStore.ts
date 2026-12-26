@@ -5,18 +5,19 @@ export type RuleSetPrompt = { kind: "move"; teamId: string; changes: RuleSetChan
 
 interface Pending {
   prompt: RuleSetPrompt;
+  windowId?: string | null;
   resolve: (ok: boolean) => void;
 }
 
 interface RuleSetPromptState {
   queue: Pending[];
-  ask: (prompt: RuleSetPrompt) => Promise<boolean>;
+  ask: (prompt: RuleSetPrompt, windowId?: string | null) => Promise<boolean>;
   answer: (ok: boolean) => void;
 }
 
 export const useRuleSetPromptStore = create<RuleSetPromptState>((set, get) => ({
   queue: [],
-  ask: (prompt) => new Promise<boolean>((resolve) => set((s) => ({ queue: [...s.queue, { prompt, resolve }] }))),
+  ask: (prompt, windowId) => new Promise<boolean>((resolve) => set((s) => ({ queue: [...s.queue, { prompt, resolve, windowId }] }))),
   answer: (ok) => {
     const [head, ...rest] = get().queue;
     if (!head) return;

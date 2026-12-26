@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 // `pnpm build` ships a release with no seeded plugins and no failure anywhere.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RESOURCES_DIR = path.join(ROOT, "src-tauri/resources/plugins");
+const VITE_CLI = path.join(ROOT, "node_modules/vite/bin/vite.js");
 
 // These are on-disk FOLDER names (src/plugins/<folder>/), not manifest ids. The
 // manifest id (e.g. "plugin-docker") is what the catalogue, tombstones,
@@ -21,6 +22,7 @@ export const FIRST_PARTY_PLUGIN_IDS = [
   "kubernetes",
   "process-manager",
   "proxmox",
+  "flat-ui",
 ];
 
 // owner/repo hosting the per-plugin release tags computed by releaseRepoFor. Falls
@@ -35,9 +37,10 @@ const PLUGIN_TAGS = {
   kubernetes: ["kubernetes", "containers"],
   "process-manager": ["system", "processes"],
   proxmox: ["proxmox", "virtualization"],
+  "flat-ui": ["appearance", "style"],
 };
 
-function readManifest(dir) {
+export function readManifest(dir) {
   return JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"));
 }
 
@@ -50,16 +53,34 @@ function sha256(text) {
  *
  * A FULL build prunes the whole resources dir: nothing else prunes it (it's
  * gitignored), so a folder from a stale branch survives across checkouts and trips
- * build.rs's "exactly six ids" assertion.
+ * build.rs's "exactly seven ids" assertion.
  *
  * A PARTIAL build must prune only its own targets. Wiping the parent would delete the
- * plugins it isn't rebuilding, leaving fewer than six on disk — which breaks
- * `cargo test --lib` (its embedding tests assert the six unconditionally) and, in a
+ * plugins it isn't rebuilding, leaving fewer than seven on disk — which breaks
+ * `cargo test --lib` (its embedding tests assert the seven unconditionally) and, in a
  * release build, fails build.rs outright.
  */
 export function pruneTargets(ids, resourcesDir = RESOURCES_DIR) {
   const full = FIRST_PARTY_PLUGIN_IDS.every((id) => ids.includes(id));
   return full ? [resourcesDir] : ids.map((id) => path.join(resourcesDir, id));
+}
+
+/**
+ * Runs one plugin's vite build. `outDir` defaults to the shipped resources folder. A build
+ * with its own outDir skips vite's one-build-per-project lock, so two test files can build
+ * at the same time; builds into the shipped folder keep it.
+ *
+ * Runs vite's CLI through node instead of `pnpm vite`: on Windows `pnpm` is a .cmd shim,
+ * which execFileSync cannot start without a shell ("spawnSync pnpm ENOENT", which left
+ * v0.14.0 without Windows installers), and a shell would split an outDir with a space.
+ */
+export function buildPluginBundle(id, { outDir, stdio = "inherit" } = {}) {
+  const outDirArgs = outDir ? ["--outDir", outDir, "--emptyOutDir", "--bypass-lock"] : [];
+  execFileSync(process.execPath, [VITE_CLI, "build", "--config", "vite.plugins.config.ts", ...outDirArgs], {
+    cwd: ROOT,
+    stdio,
+    env: { ...process.env, VOLTIUS_PLUGIN_ID: id },
+  });
 }
 
 /** Builds each folder id in `ids` via vite, into src-tauri/resources/plugins/<id>. */
@@ -73,19 +94,7 @@ export function buildPlugins(ids) {
     if (!existsSync(manifestPath)) {
       throw new Error(`[build-plugins] "${id}" has no manifest.json at ${manifestPath}`);
     }
-    // shell:true on Windows ONLY. There `pnpm` is `pnpm.cmd`, and execFileSync
-    // resolves a literal executable — it cannot run a .cmd shim, so this threw
-    // "spawnSync pnpm ENOENT", failed `pnpm build` (which runs this script), and
-    // took the whole `tauri build` down with it. v0.14.0 shipped with NO Windows
-    // installers because of it: nothing else in CI runs `pnpm build` on Windows,
-    // so only the release job ever executed this line on that platform.
-    // POSIX keeps the shell-free path exactly as it was.
-    execFileSync("pnpm", ["vite", "build", "--config", "vite.plugins.config.ts"], {
-      cwd: ROOT,
-      stdio: "inherit",
-      env: { ...process.env, VOLTIUS_PLUGIN_ID: id },
-      shell: process.platform === "win32",
-    });
+    buildPluginBundle(id);
     const dir = path.join(ROOT, "src-tauri/resources/plugins", id);
     mkdirSync(dir, { recursive: true });
     copyFileSync(manifestPath, path.join(dir, "manifest.json"));
@@ -183,7 +192,7 @@ export function stageReleaseAssets(ids, resourcesDir, stageDir) {
   return tags;
 }
 
-function readAppVersion() {
+export function readAppVersion() {
   return JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 }
 

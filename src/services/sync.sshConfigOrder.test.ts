@@ -40,6 +40,8 @@ function serve(): string[] {
         return { files: remoteFiles(), secrets: {}, secret_clocks: {} };
       case "backup_export":
         return [];
+      case "state_import":
+        return true;
       default:
         return cmd.endsWith("_list") ? [] : null;
     }

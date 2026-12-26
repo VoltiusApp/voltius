@@ -93,7 +93,7 @@ export function VaultsOverview() {
   return (
     <div className="mb-8">
       <h2
-        className="text-xs font-bold uppercase tracking-widest mb-4"
+        className="text-xs font-bold uppercase section-label tracking-widest mb-4"
         style={{ color: "var(--t-text-dim)" }}
       >
         {t("common.entity.vaults")}

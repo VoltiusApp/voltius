@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { SaveState } from "@/hooks/useAutosave";
@@ -18,6 +18,10 @@ export const formInputStyle: React.CSSProperties = {
 export const formLabelClass = "block text-xs font-medium mb-1.5";
 
 export const formLabelStyle: React.CSSProperties = { color: "var(--t-text-dim)" };
+
+export function OptionalLabel({ label, optional }: { label: ReactNode; optional: string }) {
+  return <>{label} <span className="text-(--t-text-dim) font-normal">{optional}</span></>;
+}
 
 /*
   Spread onto any field holding a machine identifier the remote end compares
@@ -101,6 +105,7 @@ function getSaveStateConfig(t: (key: string) => string) {
     dirty:  { icon: "lucide:pencil",           label: t("shared.panel.saveState.dirty"),  color: "var(--t-text-dim)", spin: false },
     saving: { icon: "lucide:loader-circle",    label: t("shared.panel.saveState.saving"), color: "var(--t-text-dim)", spin: true  },
     saved:  { icon: "lucide:circle-check-big", label: t("shared.panel.saveState.saved"),  color: "var(--t-accent)",   spin: false },
+    error:  { icon: "lucide:circle-alert",     label: t("shared.panel.saveState.error"),  color: "var(--t-status-error)", spin: false },
   } as const;
 }
 
@@ -167,7 +172,7 @@ export function FormSection({ label, children, className }: { label: string; chi
       className={`rounded-[var(--r-md)] overflow-hidden bg-(--t-bg-card) ${className ?? ""}`}
       style={{ boxShadow: "var(--t-ring)" }}
     >
-      <div data-form-section-title className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-(--t-text-dim) border-b border-b-(--t-bg-card-hover)">
+      <div data-form-section-title className="px-4 py-2 text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) border-b border-b-(--t-bg-card-hover)">
         {label}
       </div>
       <div data-form-section-body className="px-4 py-3 space-y-3">{children}</div>

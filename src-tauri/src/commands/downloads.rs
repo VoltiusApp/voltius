@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::AppHandle;
 
+pub const AREA: &str = "voltius-downloads";
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadDirInfo {
@@ -172,7 +174,7 @@ pub fn download_temp_path(
     transfer_id: String,
     name: String,
 ) -> Result<String, String> {
-    let path = crate::scratch::transfer_file(&app, "voltius-downloads", &transfer_id, &name)?;
+    let path = crate::scratch::transfer_file(&app, AREA, &transfer_id, &name)?;
     Ok(path.to_string_lossy().into_owned())
 }
 

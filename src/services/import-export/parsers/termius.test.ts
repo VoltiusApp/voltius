@@ -338,6 +338,25 @@ run("emits jump_hosts from actual Termius host_chains numeric fields", () => {
   assertEqual(target?.jump_hosts?.[0]._connection_eid, jump?._eid);
 });
 
+run("keeps a jump host Termius never synced in the chain", () => {
+  const bundle = bundleFromTermius(snapshot([
+    sshConfig(-3),
+    sshConfig(45672876),
+    host(-4, -3, "New bastion", "10.0.0.4", { local_id: 4 }),
+    host(45716684, 45672876, "Behind it", "192.168.1.20"),
+    {
+      db_name: "host_chains",
+      termius_id: -5,
+      local_id: 5,
+      foreign_key_arrays: { hosts_chain: [0, -4] },
+      decrypted: { ssh_config: 45672876 },
+    },
+  ]));
+
+  const target = bundle.connections.find(c => c.name === "Behind it");
+  assertEqual(target?.jump_hosts?.[0]?.host, "10.0.0.4");
+});
+
 // ─── Port forwarding ──────────────────────────────────────────────────────────
 
 run("links port forwarding rules to their host's connection", () => {
@@ -381,6 +400,100 @@ run("imports snippets with name and content", () => {
 
   assertDeepEqual(bundle.snippets.map(s => s.name), ["uptime", "logs"]);
   assertEqual(bundle.snippets[0]?.content, "uptime");
+});
+
+run("puts snippets into one snippet folder per snippet package", () => {
+  const bundle = bundleFromTermius(snapshot([
+    { db_name: "snippets_packages", termius_id: 5, decrypted: { label: "Deploy" } },
+    { ...snippet(1, "ship", "make ship"), foreign_keys: { package: 5 } },
+    snippet(2, "uptime", "uptime"),
+  ]));
+
+  const deploy = bundle.folders.find(f => f.name === "Deploy");
+  assertEqual(deploy?.object_type, "snippet");
+  assertEqual(bundle.snippets.find(s => s.name === "ship")?._folder_eid, deploy?._eid);
+  assertEqual(bundle.snippets.find(s => s.name === "uptime")?._folder_eid, undefined);
+});
+
+run("imports snippets and packages Termius never synced, keyed by their local id", () => {
+  // The extractor keys a record without a cloud id by its negated local_id.
+  const bundle = bundleFromTermius(snapshot([
+    { db_name: "snippets_packages", termius_id: -2, local_id: 2, decrypted: { label: "Local only" } },
+    { ...snippet(-9, "fresh", "echo fresh"), local_id: 9, foreign_keys: { package: -2 } },
+  ]));
+
+  const folder = bundle.folders.find(f => f.name === "Local only");
+  assertEqual(bundle.snippets[0]?.name, "fresh");
+  assertEqual(bundle.snippets[0]?._folder_eid, folder?._eid);
+});
+
+run("lists what the extractor could not read as not imported", () => {
+  const bundle = bundleFromTermius(JSON.stringify({
+    version: 2,
+    records: [snippet(1, "uptime", "uptime")],
+    unreadable: { snippets: 3, hosts: 1, settings: 2, snippets_packages: 1 },
+  }));
+
+  assertDeepEqual(bundle.notices, [
+    { kind: "unreadable", text: "Snippets (3)" },
+    { kind: "unreadable", text: "Connections (3)" },
+    { kind: "unreadable", text: "Folders (1)" },
+  ]);
+  const others = bundleFromTermius(JSON.stringify({
+    version: 2,
+    records: [snippet(1, "uptime", "uptime")],
+    unreadable: { known_hosts: 12, tags: 4, host_snippets: 1, ssh_identities: 2 },
+  }));
+  // Stores the import never reads stay quiet.
+  assertDeepEqual(others.notices, [{ kind: "unreadable", text: "Identities (2)" }]);
+  assertEqual(bundleFromTermius(snapshot([snippet(1, "a", "a")])).notices, undefined);
+});
+
+run("keeps a never-synced key and identity that share a local id apart", () => {
+  // Each store counts local ids on its own, so both become -5.
+  const bundle = bundleFromTermius(snapshot([
+    passwordCredential(-5, "router login", "admin", "s3cret"),
+    identity(-5, "ops", { visible: true, password: "pw" }),
+  ]));
+
+  assertDeepEqual(bundle.identities.map(i => i.username).sort(), ["admin", "ops"]);
+});
+
+run("joins a never-synced host's settings only by reference, never by a matching local id", () => {
+  const bundle = bundleFromTermius(snapshot([
+    sshConfig(-3),
+    host(-4, -3, "linked", "10.0.0.4"),
+    { db_name: "settings", termius_id: -8, foreign_keys: { ssh_config: -3 }, decrypted: { port: 2201 } },
+    sshConfig(-6),
+    host(-7, -6, "unrelated", "10.0.0.7"),
+    // Another store's counter: -6 here says nothing about ssh_config -6.
+    settings(-6, { port: 2202, startup_command: "reboot" }),
+  ]));
+
+  const linked = bundle.connections.find(c => c.name === "linked");
+  const unrelated = bundle.connections.find(c => c.name === "unrelated");
+  assertEqual(linked?.port, 2201);
+  assertEqual(unrelated?.port, 22);
+  assertEqual(unrelated?.pre_command, undefined);
+});
+
+run("resolves a reference by local id to a target that was synced since", () => {
+  const bundle = bundleFromTermius(snapshot([
+    { ...group(77, "Office"), local_id: 4 },
+    sshConfig(-3),
+    host(-9, -3, "new switch", "10.0.0.9", { local_id: 9, foreign_keys: { ssh_config: -3, group: -4 } }),
+  ]));
+
+  const office = bundle.folders.find(f => f.name === "Office");
+  assertEqual(bundle.connections[0]?._folder_eid, office?._eid);
+});
+
+run("names a label-less never-synced record by its local id", () => {
+  const bundle = bundleFromTermius(snapshot([
+    { db_name: "snippets", termius_id: -9, local_id: 9, decrypted: { script: "uptime" } },
+  ]));
+
+  assertEqual(bundle.snippets[0]?.name, "Snippet 9");
 });
 
 // ─── Keys ─────────────────────────────────────────────────────────────────────

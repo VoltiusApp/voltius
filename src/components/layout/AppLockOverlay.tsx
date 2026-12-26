@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ErrorMsg, Input, Layout, SubmitBtn, SystemAuthButton } from "./authParts";
@@ -95,7 +95,8 @@ function LockedScreen() {
       aria-modal="true"
       aria-label={t("layout.appLock.title")}
       className="fixed inset-0"
-      style={{ zIndex: ABOVE_EVERYTHING }}
+      // Outside the scaled #root, so sizes that undo the UI scale must not here.
+      style={{ zIndex: ABOVE_EVERYTHING, "--t-ui-scale": 1 } as CSSProperties}
     >
       <Layout>
         <p className="text-sm mb-1 text-center text-(--t-text-bright)">{t("layout.appLock.title")}</p>

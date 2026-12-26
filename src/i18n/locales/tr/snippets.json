@@ -25,10 +25,6 @@
       "filterPlaceholder": "Kod parçacıklarını filtrele...",
       "gridLabel": "Izgara",
       "listLabel": "Liste",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Önce en yeni",
-      "sortOldest": "Önce en eski",
       "newSnippet": "Yeni kod parçacığı",
       "newSnippetOptions": "Yeni kod parçacığı seçenekleri",
       "newFolder": "Yeni klasör"
@@ -75,9 +71,17 @@
         "date": "Bugün — YYYY-MM-DD",
         "datetime": "Tarih + saat — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix zaman damgası",
-        "clipboard": "Geçerli pano içeriği"
+        "clipboard": "Geçerli pano içeriği",
+        "connectionSudoPassword": "Ana bilgisayarın kayıtlı sudo parolası (yalnızca snippet'in tamamı olarak)",
+        "connectionPort": "Etkin SSH portu",
+        "connectionOs": "Ana bilgisayarın algılanan işletim sistemi",
+        "terminalCwd": "Her terminalin geçerli dizini",
+        "terminalSelection": "Terminalde seçili metin",
+        "time": "Saat — HH:MM:SS",
+        "uuid": "Rastgele UUID, bir çalıştırmadaki tüm ana bilgisayarlar için aynı"
       },
-      "syntaxHint": "Otomatik tamamlama için <code>{{open}}</code> yazın. Özel istemler: <code>{{prompt}}</code> — türler: text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Otomatik tamamlama için <code>{{open}}</code> yazın. Özel istemler: <code>{{prompt}}</code> — türler: text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} yalnızca snippet'in tamamı olarak çalışır. Yalnızca bu değişkeni içeren bir snippet oluşturun ve sudo parola istediğinde çalıştırın."
     },
     "step": {
       "kind": {
@@ -237,6 +241,57 @@
       "destination": "{{vault}} kasasına eklenecekler.",
       "action": "Yükle",
       "failed": "Bu kod parçacıkları yüklenemedi"
+    },
+    "variable": {
+      "unknown": "{{targets}} hedefine gönderilmedi: {{variables}} orada bir değere sahip değil ya da değeri kabuk tarafından çalıştırılabilir.",
+      "unknownHere": "{{variables}} bu ana bilgisayarda bir değere sahip değil ya da değeri kabuk tarafından çalıştırılabilir, bu yüzden hiçbir şey çalıştırılmadı.",
+      "button": "Değişken",
+      "title": "Değişken ekle",
+      "search": "Değişken ara",
+      "noMatch": "Eşleşen değişken yok.",
+      "sudoWholeOnly": "Yalnızca snippet'in tamamı olarak çalışır. Kullanmak için düzenleyiciyi boşaltın.",
+      "ask": "Çalıştırırken sor…",
+      "askHint": "Snippet her çalıştığında bir değer iste",
+      "name": "Ad",
+      "namePlaceholder": "ortam",
+      "nameReserved": "Bu ad yerleşik bir değişken.",
+      "nameInvalid": "Harf, rakam, _ ve -; harfle başlamalı.",
+      "type": "Tür",
+      "choices": "Seçenekler, virgülle ayrılmış",
+      "default": "Varsayılan",
+      "optional": "İsteğe bağlı",
+      "label": "Sorulurken gösterilen etiket",
+      "insert": "Ekle",
+      "update": "Her yerde güncelle",
+      "edit": "Değişkeni düzenle",
+      "groups": {
+        "host": "Ana bilgisayar",
+        "terminal": "Terminal",
+        "time": "Zaman",
+        "clipboard": "Pano",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Metin",
+        "number": "Sayı",
+        "password": "Parola",
+        "boolean": "Evet/Hayır",
+        "choice": "Seçim"
+      }
+    },
+    "local": {
+      "startupNotRun": "Başlatma komutu çalıştırılmadığı için gönderilmedi."
+    },
+    "sudo": {
+      "sent": "Sudo parolası gönderildi: {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: Sudo parolasını yalnızca SSH terminalleri alır.",
+        "noPassword": "{{targets}}: Kayıtlı sudo parolası yok.",
+        "atPrompt": "{{targets}}: Çalışan bir komut yok, yani parola isteyen bir şey yok."
+      },
+      "unknown": "{{targets}}: Kabuk entegrasyonu kapalı, Voltius sudo'nun parola isteyip istemediğini anlayamıyor. Yalnızca istiyorsa gönderin.",
+      "sendAnyway": "Yine de gönder",
+      "mixed": "\"{{name}}\" çalıştırılmadı: {{variable}} yalnızca snippet'in tamamı olarak, bir terminalden çalıştırıldığında işe yarar."
     }
   }
 }

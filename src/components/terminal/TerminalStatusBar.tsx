@@ -14,10 +14,13 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useConnectedSince } from "@/services/sessionUptime";
 import { serialAutoReconnectEnabled } from "@/stores/serialAutoReconnect";
 import { useConnection } from "@/hooks/useAllConnections";
-import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { sessionAddress, sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { HostPortLabel } from "./HostPortLabel";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
+import { useHoverPopover } from "@/hooks/useHoverPopover";
 import { usePfState } from "@/hooks/usePfStates";
+import { forwardingPause } from "@/services/detectedPorts";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { metricsStart, metricsStop, onMetricsSnapshot, type MetricsSnapshot } from "@/services/metrics";
 import { getDistroIcon, getDistroColor, getDistroLabel } from "@/utils/icons";
@@ -25,16 +28,17 @@ import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/
 import { StatusDot } from "@/components/shared/StatusDot";
 import { STATUS_STRIP_ITEM, StatusStrip, StatusStripBadge, StatusStripButton } from "@/components/shared/StatusStrip";
 import { latencyColor, latencyTone, pingStatusTone } from "@/utils/statusTone";
-import type { SerialConnectParams, SerialLine, SerialLines } from "@/types";
+import type { SerialConnectParams, SerialLine, SerialLines, TerminalTransport } from "@/types";
 import { serialSendBreak } from "@/services/serial";
 import type { TerminalStatusBarContributionContext } from "@/plugins/api";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 import { pluginPanelId } from "./terminalPanels";
+import { hostAndPort } from "@/utils/connectionType";
 
 
 interface Props {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   connectionId: string;
   connectionName?: string;
   serialConfig?: SerialConnectParams;
@@ -54,6 +58,7 @@ interface ConnectedSystemInfo {
 function sessionBadge(sessionType: Props["sessionType"], t: TFunction): string {
   if (sessionType === "ssh") return t("terminal.statusBar.badge.ssh");
   if (sessionType === "serial") return t("terminal.statusBar.badge.serial");
+  if (sessionType === "telnet") return t("terminal.statusBar.badge.telnet");
   return t("terminal.statusBar.badge.local");
 }
 
@@ -156,11 +161,8 @@ function SerialLineControls({
             key={line}
             label={label}
             mono
-            title={
-              flowControlled
-                ? t("terminal.statusBar.serialRtsFlowControlled")
-                : t(on ? "terminal.statusBar.serialLineOn" : "terminal.statusBar.serialLineOff", { line: label })
-            }
+            title={t(on ? "terminal.statusBar.serialLineOn" : "terminal.statusBar.serialLineOff", { line: label })}
+            reason={flowControlled ? t("terminal.statusBar.serialRtsFlowControlled") : null}
             color={on ? "var(--t-accent)" : "var(--t-text-dim)"}
             disabled={disabled || flowControlled}
             onClick={() => void setSerialLine(sessionId, line, !on).catch(() => {})}
@@ -201,8 +203,14 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
   const session = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
   const serialAutoReconnect = session ? serialAutoReconnectEnabled(session, connection) : true;
   const userAtHost = connection ? sessionUserAtHost(session, connection) : "";
+  const address = connection ? sessionAddress(session, connection) : "";
 
-  const tunnels = usePfState(sessionType === "ssh" ? sessionId : null)?.tunnels ?? [];
+  const pfState = usePfState(sessionType === "ssh" ? sessionId : null);
+  const tunnels = pfState?.tunnels ?? [];
+  const detectedCount = pfState?.detected_ports?.length ?? 0;
+  const detectionLabel = pfState?.detect_mode === "off"
+    ? t("terminal.statusBar.detectionOff")
+    : detectedCount > 0 && t("terminal.statusBar.detectedPorts", { count: detectedCount });
   const [pulse, setPulse] = useState(false);
   const prevCountRef = useRef(0);
 
@@ -218,7 +226,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
   const dimensionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // System info popover
-  const [showDistroInfo, setShowDistroInfo] = useState(false);
+  const distroPopover = useHoverPopover<HTMLDivElement>();
   const { copied: copiedDistro, flash: flashCopiedDistro } = useCopiedFlash(1200);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [localSystemInfo, setLocalSystemInfo] = useState<ConnectedSystemInfo | null>(null);
@@ -226,13 +234,13 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // SSH details are fetched lazily because they require a remote command.
   const handleDistroMouseEnter = useCallback(() => {
-    setShowDistroInfo(true);
+    distroPopover.show();
     if (systemInfoFetchedRef.current || sessionStatus !== "connected") return;
     systemInfoFetchedRef.current = true;
     if (sessionType === "ssh") {
       sshGetSystemInfo(sessionId).then(setSystemInfo).catch(() => {});
     }
-  }, [sessionId, sessionType, sessionStatus]);
+  }, [distroPopover.show, sessionId, sessionType, sessionStatus]);
 
   useStatusBarPresence(visible);
 
@@ -257,7 +265,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // Latency sparkline
   const latencyHistoryRef = useRef<number[]>([]);
-  const [showSparkline, setShowSparkline] = useState(false);
+  const latencyPopover = useHoverPopover<HTMLDivElement>();
   const [sparklineSnapshot, setSparklineSnapshot] = useState<number[]>([]);
 
   // CPU alert
@@ -278,8 +286,8 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   // Snapshot the buffer when the popover opens so it stays stable during hover
   useEffect(() => {
-    if (showSparkline) setSparklineSnapshot([...latencyHistoryRef.current]);
-  }, [showSparkline]);
+    if (latencyPopover.open) setSparklineSnapshot([...latencyHistoryRef.current]);
+  }, [latencyPopover.open]);
 
   // ── CPU alert hysteresis ──────────────────────────────────────────────────
 
@@ -369,7 +377,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
 
   const copyHostText = sessionType === "ssh" && connection
     ? userAtHost
-    : (serialConfig?.port ?? "");
+    : sessionType === "telnet" ? (connection ? hostAndPort(connection) : "") : (serialConfig?.port ?? "");
 
   const serialLabel = serialConfig
     ? t("panes.terminal.serialSubtitle", { port: serialConfig.port, baud: serialConfig.baud })
@@ -385,6 +393,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       onClick: () => closeSessionTabs([sessionId]),
     };
     if (sessionType === "ssh" && connection) {
+      const autoForward = forwardingPause(t, sessionId, pfState);
       return [
         {
           label: t("terminal.statusBar.copyLabel", { text: userAtHost }),
@@ -401,15 +410,22 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
           icon: PORT_FORWARDING_ICON,
           onClick: () => toggleRightPanel("ports"),
         },
+        {
+          label: autoForward.label,
+          icon: autoForward.icon,
+          disabledReason: autoForward.disabledReason,
+          onClick: () => void autoForward.toggle(),
+        },
         disconnectItem,
       ];
     }
-    if (sessionType === "serial" && serialConfig) {
+    // Serial copies its port, Telnet its address.
+    if ((sessionType === "serial" || sessionType === "telnet") && copyHostText) {
       return [
         {
-          label: t("terminal.statusBar.copyLabel", { text: serialConfig.port }),
+          label: t("terminal.statusBar.copyLabel", { text: copyHostText }),
           icon: "lucide:copy",
-          onClick: () => writeClipboard(serialConfig.port).catch(() => {}),
+          onClick: () => writeClipboard(copyHostText).catch(() => {}),
         },
         disconnectItem,
       ];
@@ -420,7 +436,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
       ];
     }
     return [];
-  }, [sessionType, connection, userAtHost, serialConfig, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, t]);
+  }, [sessionType, connection, userAtHost, copyHostText, connectionName, sessionId, toggleRightPanel, disconnectBlockedReason, pfState, t]);
 
   const statusBarContributionContext = useMemo<TerminalStatusBarContributionContext>(() => ({
     sessionId,
@@ -508,8 +524,8 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
               {/* Dot + latency: hover area for sparkline */}
               <div
                 style={{ position: "relative", display: "flex", alignItems: "center", gap: 4 }}
-                onMouseEnter={() => setShowSparkline(true)}
-                onMouseLeave={() => setShowSparkline(false)}
+                ref={latencyPopover.triggerRef}
+                {...latencyPopover.bind}
               >
                 <StatusDot tone={dotTone} size="sm" label={dotTitle} />
                 {pingStatus === "up" && latencyMs !== undefined && (
@@ -518,7 +534,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   </span>
                 )}
                 {/* Sparkline popover */}
-                {showSparkline && sparklineSnapshot.length >= 2 && (
+                {latencyPopover.open && sparklineSnapshot.length >= 2 && (
                   <div
                     style={{
                       position: "absolute",
@@ -584,8 +600,9 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   <div
                     className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
                     style={{ position: "relative", display: "flex", alignItems: "center" }}
-                    onMouseEnter={showDistroPopover ? handleDistroMouseEnter : undefined}
-                    onMouseLeave={showDistroPopover ? () => setShowDistroInfo(false) : undefined}
+                    ref={distroPopover.triggerRef}
+                    onMouseEnter={handleDistroMouseEnter}
+                    onMouseLeave={distroPopover.close}
                   >
                     <Icon
                       icon={systemIcon}
@@ -593,7 +610,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                       style={{ flexShrink: 0, color: "var(--t-text-dim)", cursor: "pointer" }}
                       onClick={showDistroPopover ? handleCopySystemInfo : undefined}
                     />
-                    {showDistroInfo && showDistroPopover && (
+                    {distroPopover.open && (
                       <div
                         style={{
                           position: "absolute",
@@ -641,18 +658,18 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                   </div>
                 )}
                 <span
-                  title={userAtHost}
+                  title={address}
                   onClick={handleCopyHost}
                   className={`flex items-center px-1 text-(--t-text-dim) ${STATUS_STRIP_ITEM}`}
                   style={{
-                    maxWidth: 160,
+                    maxWidth: 200,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                     cursor: "pointer",
                   }}
                 >
-                  {copied ? t("terminal.statusBar.copiedBang") : userAtHost}
+                  {copied ? t("terminal.statusBar.copiedBang") : <HostPortLabel address={address} />}
                 </span>
               </div>
               {isDisconnectedOrError && (
@@ -669,8 +686,9 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
             <div
               className={`flex items-center px-1 ${STATUS_STRIP_ITEM}`}
               style={{ position: "relative", display: "flex", alignItems: "center" }}
+              ref={distroPopover.triggerRef}
               onMouseEnter={handleDistroMouseEnter}
-              onMouseLeave={() => setShowDistroInfo(false)}
+              onMouseLeave={distroPopover.close}
             >
               <Icon
                 icon={systemIcon}
@@ -678,7 +696,7 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 style={{ flexShrink: 0, color: localSystemColor(localOsName), cursor: "pointer" }}
                 onClick={handleCopySystemInfo}
               />
-              {showDistroInfo && (
+              {distroPopover.open && (
                 <div
                   style={{
                     position: "absolute",
@@ -722,6 +740,16 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
                 </div>
               )}
             </div>
+          )}
+          {sessionType === "telnet" && (
+            <span
+              title={t("terminal.statusBar.telnetPlaintext")}
+              className={`flex items-center gap-1 px-1 text-(--t-status-warning) ${STATUS_STRIP_ITEM}`}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              <Icon icon="lucide:shield-off" width={11} />
+              {t("terminal.statusBar.telnetUnencrypted")}
+            </span>
           )}
           {sessionType === "serial" && (
             <>
@@ -834,6 +862,13 @@ export function TerminalStatusBar({ sessionId, sessionType, connectionId, connec
             >
               <Icon icon={PORT_FORWARDING_ICON} width={11} />
               {activeTunnelCount > 0 && <span>{activeTunnelCount}</span>}
+              {pfState?.paused ? (
+                <span className="flex items-center gap-1 text-(--t-status-warning)">
+                  {activeTunnelCount > 0 && <span className="text-(--t-text-dim)">·</span>}
+                  <Icon icon="lucide:pause" width={10} />
+                  {t("terminal.ports.paused")}
+                </span>
+              ) : detectionLabel && <span>{activeTunnelCount > 0 && "· "}{detectionLabel}</span>}
             </button>
           )}
         </div>

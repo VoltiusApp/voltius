@@ -5,12 +5,15 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useSessionsLocked } from "@/hooks/useSessionLocked";
 import { useLockNudge } from "@/hooks/useLockNudge";
 
-export type TabCloseVariant = "tab" | "pane" | "row" | "chip" | "badge";
+export type TabCloseVariant = "tab" | "strip" | "pane" | "row" | "chip" | "badge";
 
 export const UNLOCK_ARM_MS = 450;
 
+const NO_SESSIONS: string[] = [];
+
 const SIZES: Record<TabCloseVariant, { x: number; lock: number }> = {
   tab: { x: 20, lock: 16 },
+  strip: { x: 13, lock: 13 },
   pane: { x: 14, lock: 13 },
   row: { x: 14, lock: 14 },
   chip: { x: 12, lock: 12 },
@@ -19,6 +22,7 @@ const SIZES: Record<TabCloseVariant, { x: number; lock: number }> = {
 
 const X_CLASS: Record<TabCloseVariant, string> = {
   tab: "ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity rounded-sm p-0.5 [&_path]:stroke-[2.1] hover:text-(--t-status-error)!",
+  strip: "shrink-0 ml-0.5 p-0.5 rounded-sm transition-[opacity,color,background-color] text-(--t-text-dim) hover:text-(--t-status-error) hover:bg-(--t-bg-card-hover) focus-visible:opacity-100",
   pane: "h-full px-1.5 flex items-center justify-center hover:bg-(--t-bg-card-hover) transition-colors text-(--t-text-dim) hover:text-(--t-status-error)",
   row: "p-1 rounded-sm text-(--t-text-muted) hover:text-(--t-status-error)",
   chip: "vt-hit opacity-70 h-8 w-8 rounded-full flex items-center justify-center",
@@ -27,6 +31,7 @@ const X_CLASS: Record<TabCloseVariant, string> = {
 
 const LOCK_CLASS: Record<TabCloseVariant, string> = {
   tab: "ml-0.5 inline-flex items-center justify-center size-6 rounded-sm transition-colors hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary)!",
+  strip: "shrink-0 ml-0.5 p-0.5 rounded-sm transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary)",
   pane: "h-full px-1.5 flex items-center justify-center hover:bg-(--t-bg-card-hover) transition-colors text-(--t-text-dim) hover:text-(--t-text-primary)",
   row: "p-1 rounded-sm text-(--t-text-muted) hover:text-(--t-text-primary)",
   chip: "vt-hit h-8 w-8 rounded-full flex items-center justify-center opacity-85",
@@ -35,13 +40,13 @@ const LOCK_CLASS: Record<TabCloseVariant, string> = {
 
 export function TabCloseControl({
   variant,
-  sessionIds,
+  sessionIds = NO_SESSIONS,
   active = false,
   closeTitle,
   onClose,
 }: {
   variant: TabCloseVariant;
-  sessionIds: string[];
+  sessionIds?: string[];
   active?: boolean;
   closeTitle: string;
   onClose: (e: React.MouseEvent) => void;
@@ -53,6 +58,7 @@ export function TabCloseControl({
   const wiggle = useLockNudge(sessionIds, locked);
   const size = SIZES[variant];
   const Tag = variant === "tab" || variant === "badge" ? "span" : "button";
+  const revealOnHover = variant === "strip" && !active ? "opacity-0 group-hover:opacity-100" : "";
   const tint = variant === "tab" || variant === "badge"
     ? { color: active ? "var(--t-tab-active-text)" : "var(--t-text-muted)" }
     : undefined;
@@ -96,8 +102,9 @@ export function TabCloseControl({
       role="button"
       title={closeTitle}
       aria-label={closeTitle}
-      className={`${X_CLASS[variant]} ${disarmed ? "opacity-35! cursor-default" : ""}`}
+      className={`${X_CLASS[variant]} ${revealOnHover} ${disarmed ? "opacity-35! cursor-default" : ""}`}
       style={tint}
+      onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
       onDoubleClick={(e: React.MouseEvent) => e.stopPropagation()}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();

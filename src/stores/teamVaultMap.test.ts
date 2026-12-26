@@ -123,14 +123,15 @@ describe("applyVaultTransition", () => {
 });
 
 describe("saveStampedTeamObject", () => {
-  const prev = { id: "a", name: "Key", pinned: false, updated_at: "t0", clocks: { updated_at: "t0", name: "t0" } };
+  const prev = { id: "a", name: "Key", pinned: false, updated_at: "t0", clocks: { updated_at: "t0", name: "t0" } as Record<string, string> };
 
-  test("applies the patch, bumps updated_at and its clock, and persists", async () => {
+  test("applies the patch, stamps the patched fields' clocks and updated_at, and persists", async () => {
     const updated = await saveStampedTeamObject("team-a", "key", prev, { pinned: true });
     expect(updated.pinned).toBe(true);
     expect(updated.name).toBe("Key");
     expect(updated.updated_at).not.toBe("t0");
     expect(updated.clocks.updated_at).toBe(updated.updated_at);
+    expect(updated.clocks.pinned).toBe(updated.updated_at);
     expect(updated.clocks.name).toBe("t0");
     expect(h.saveTeamVaultObject).toHaveBeenCalledWith("team-a", "key", updated);
   });

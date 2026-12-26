@@ -22,6 +22,7 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -32,15 +33,18 @@ import { useAllFolders } from "@/hooks/useAllFolders";
 import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
+import { EmptyState, type EmptyStateAction } from "@/components/shared/EmptyState";
 import { KeychainToolbar } from "./KeychainToolbar";
 import { KeySection, IdentitySection } from "./KeyCards";
 import { KeyForm } from "./KeyForm";
 import { IdentityForm } from "./IdentityForm";
-import { KeyExportPanel, sortByMode } from "./KeyExportPanel";
+import { KeyExportPanel } from "./KeyExportPanel";
+import { sortByMode } from "@/utils/sortMode";
 import { saveIdentityFromForm, saveKeyFromForm } from "@/services/keychainForm";
 import type { Folder, Identity, IdentityFormData, SshKey, SshKeyFormData } from "@/types";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { useCreateOnce } from "@/hooks/useCreateOnce";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
@@ -56,7 +60,7 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
 import { useSearchMatcher } from "@/utils/search";
-import { passMoveCancelled } from "@/services/teamObjectPersistence";
+import { reportSaveFailure } from "@/services/teamObjectPersistence";
 import { describeError } from "@/services/backendErrors";
 import { folderTarget, identityTarget, keyTarget, refuseWhilePreviewing, whenWritable } from "@/services/previewGuard";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
@@ -77,7 +81,9 @@ export default function KeychainPage() {
   const editingKey = editingKeyId ? (keys.find((k) => k.id === editingKeyId) ?? null) : null;
   const [editingIdentityId, setEditingIdentityId] = useState<string | null>(null);
   const editingIdentity = editingIdentityId ? (identities.find((i) => i.id === editingIdentityId) ?? null) : null;
-  const inlineKeyIdRef = useRef<string | null>(null);
+  // One holder per open form: a save still waiting after a close keeps its own.
+  const inlineKeyIdRef = useRef<{ current: string | null }>({ current: null });
+  const inlineKeyId = inlineKeyIdRef.current;
   const keyFormFlushRef = useRef<(() => void) | null>(null);
   const identityFormFlushRef = useRef<(() => void) | null>(null);
   const keyFormIsDirtyRef = useRef(false);
@@ -89,9 +95,11 @@ export default function KeychainPage() {
   const [showIdentityForm, setShowIdentityForm] = useState(false);
   const keyFormVersion = useSyncedFormKey(editingKey?.updated_at, showKeyForm, () => keyFormIsDirtyRef.current);
   const identityFormVersion = useSyncedFormKey(editingIdentity?.updated_at, showIdentityForm, () => identityFormIsDirtyRef.current);
+  const saveKeyOnce = useCreateOnce<SshKey>(showKeyForm ? keyFormSessionKeyRef.current : "", (created) => setEditingKeyId(created.id));
+  const saveIdentityOnce = useCreateOnce<Identity>(showIdentityForm ? identityFormSessionKeyRef.current : "", (created) => setEditingIdentityId(created.id));
   const [exportingKey, setExportingKey] = useState<SshKey | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const reportSaveError = passMoveCancelled(setError);
+  const reportSaveError = reportSaveFailure(setError);
   const layoutMode = useUIStore((s) => s.keychainLayoutMode);
   const setLayoutMode = useUIStore((s) => s.setKeychainLayoutMode);
   const sortMode = useUIStore((s) => s.keychainSortMode);
@@ -132,7 +140,7 @@ export default function KeychainPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "keychain");
+  } = useFolderNavigation(scopedFolders, "keychain", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("keychain", folderPath, saveFolder);
 
   const availableTags = useMemo(
@@ -238,9 +246,21 @@ export default function KeychainPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!q || tagFilter.length > 0,
+      layout: layoutMode,
+      lists: {
+        folders: { type: "folder", items: visibleFolders },
+        keys: { type: "key", items: filteredKeys },
+        identities: { type: "identity", items: filteredIdentities },
+      },
+      onError: setError,
+    }),
     ...folderDragHandlers({
       moveItems: dropHandler,
       moveFolders: async (folderDragIds, targetParentId) => {
@@ -409,9 +429,8 @@ export default function KeychainPage() {
 
   const handleKeySubmit = async (data: SshKeyFormData, privateKey: string | null, publicKey: string | null, passphrase: string | null) => {
     try {
-      await saveKeyFromForm(
-        editingKey, data, privateKey, publicKey, passphrase, selectedVaultIds[0] ?? "personal", (created) => setEditingKeyId(created.id),
-      );
+      await saveKeyOnce(editingKey, (target, onCreated) =>
+        saveKeyFromForm(target, data, privateKey, publicKey, passphrase, selectedVaultIds[0] ?? "personal", onCreated));
     } catch (err) {
       reportSaveError(err);
     }
@@ -424,11 +443,8 @@ export default function KeychainPage() {
     totp?: string | null,
   ) => {
     try {
-      await saveIdentityFromForm(
-        editingIdentity, data, password, inlineKeyMaterial, inlineKeyIdRef, selectedVaultIds[0] ?? "personal",
-        (created) => setEditingIdentityId(created.id),
-        totp ?? null,
-      );
+      await saveIdentityOnce(editingIdentity, (target, onCreated) =>
+        saveIdentityFromForm(target, data, password, inlineKeyMaterial, inlineKeyId, selectedVaultIds[0] ?? "personal", onCreated, totp ?? null));
     } catch (err) {
       reportSaveError(err);
     }
@@ -495,7 +511,7 @@ export default function KeychainPage() {
     setShowIdentityForm(false);
     setExportingKey(null);
     setEditingKeyId(null);
-    inlineKeyIdRef.current = null;
+    inlineKeyIdRef.current = { current: null };
     setEditingIdentityId(null);
   };
 
@@ -558,6 +574,12 @@ export default function KeychainPage() {
   const inFolderView = !!activeFolderId && !q;
   const showKeys = !inFolderView || filteredKeys.length > 0 || (showKeyForm && !editingKey);
   const showIdentities = !inFolderView || filteredIdentities.length > 0 || (showIdentityForm && !editingIdentity);
+  const vaultIsEmpty = !q && tagFilter.length === 0 && !activeFolderId && filteredKeys.length === 0 && filteredIdentities.length === 0
+    && visibleFolders.length === 0 && !showKeyForm && !showIdentityForm;
+  const addActions: EmptyStateAction[] = [
+    ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), icon: "lucide:key-round", onClick: () => openKeyForm(null) }] : []),
+    ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), icon: "lucide:user-round", onClick: () => openIdentityForm(null) }] : []),
+  ];
 
   return (
     <>
@@ -639,13 +661,13 @@ export default function KeychainPage() {
 
         {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
-        <TeamVaultNotes className="mx-5 mt-3" />
+        <TeamVaultNotes className="mx-(--bar-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
           onClick={() => {
             if (!showPanel && !editingFolder) return;
             keyFormFlushRef.current?.();
@@ -659,7 +681,7 @@ export default function KeychainPage() {
             openBgMenu(e);
           }}
         >
-          <div ref={itemAreaRef} data-drag-surface="true" className="space-y-6">
+          <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col space-y-6">
 
             {/* ── Folder breadcrumb ── */}
             <FolderBreadcrumb
@@ -679,6 +701,7 @@ export default function KeychainPage() {
                 />
                 <div
                   {...cardGridProps(layoutMode, "card")}
+                  {...reorderListProps("folders")}
                 >
                   {visibleFolders.map((folder) => (
                     <FolderCard
@@ -722,8 +745,8 @@ export default function KeychainPage() {
             )}
 
             {(pinnedKeys.length > 0 || pinnedIdentities.length > 0) && (
-              <div className="mb-4">
-                <p className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t("keychain.page.pinned")}</p>
+              <div className="mb-4" {...reorderListProps("pinned", t("shared.reorder.unpin"))}>
+                <p className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{t("keychain.page.pinned")}</p>
                 {pinnedKeys.length > 0 && (
                   <KeySection
                     keys={pinnedKeys}
@@ -770,13 +793,19 @@ export default function KeychainPage() {
             )}
 
             {!showKeys && !showIdentities && (
-              <FolderEmptyState actions={[
-                ...(canEditKeys ? [{ label: t("keychain.cards.keySection.addButton"), onClick: () => openKeyForm(null) }] : []),
-                ...(canEditIdentities ? [{ label: t("keychain.cards.identitySection.addButton"), onClick: () => openIdentityForm(null) }] : []),
-              ]} />
+              <FolderEmptyState actions={addActions} />
             )}
 
-            {showKeys && <KeySection
+            {vaultIsEmpty && (
+              <EmptyState
+                icon="lucide:key-round"
+                title={t("keychain.page.emptyState.title")}
+                body={t("keychain.page.emptyState.body")}
+                action={addActions}
+              />
+            )}
+
+            {!vaultIsEmpty && showKeys && <div {...reorderListProps("keys")}><KeySection
               keys={filteredKeys}
               showDraft={showKeyForm && !editingKey}
               editingId={editingKey?.id ?? null}
@@ -794,9 +823,9 @@ export default function KeychainPage() {
               vaultOptions={vaultOptions}
               onMoveToVault={handleMoveToVault}
               onCopyToVault={handleCopyToVault}
-            />}
+            /></div>}
 
-            {showIdentities && <IdentitySection
+            {!vaultIsEmpty && showIdentities && <div {...reorderListProps("identities")}><IdentitySection
               identities={filteredIdentities}
               keys={keys}
               layoutMode={layoutMode}
@@ -814,7 +843,7 @@ export default function KeychainPage() {
               vaultOptions={vaultOptions}
               onMoveToVault={handleMoveToVault}
               onCopyToVault={handleCopyToVault}
-            />}
+            /></div>}
           </div>
         </DragSelectSurface>
 

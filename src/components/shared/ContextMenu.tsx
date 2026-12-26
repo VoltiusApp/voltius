@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
+import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useMountFade } from "@/hooks/useDelayedUnmount";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const isInMenuPortal = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("[data-menu-portal]") !== null;
+  !!(target as Element | null)?.closest?.("[data-menu-portal]");
 
 export interface ContextMenuItem {
   label: string;
@@ -32,12 +34,16 @@ export function MenuItemList({
   onClose,
   onMouseEnter,
   onMouseLeave,
+  ownerDocument: requestedDocument,
 }: {
   items: ContextMenuItem[];
   onClose: () => void;
+  ownerDocument?: Document;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
+  const windowDocument = useWindowDocument();
+  const ownerDocument = requestedDocument ?? windowDocument;
   const [activeSub, setActiveSub] = useState<{ idx: number; row: SubmenuRow } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -67,7 +73,7 @@ export function MenuItemList({
             )}
             <button
               disabled={!!item.disabledReason}
-              title={item.disabledReason}
+              {...reasonTitle(item.disabledReason)}
               onClick={(e) => {
                 if (item.children) return openSub(i, e.currentTarget);
                 item.onClick?.();
@@ -96,11 +102,7 @@ export function MenuItemList({
                 {item.label}
               </span>
               {item.hint && <span className="text-xs shrink-0 whitespace-nowrap text-(--t-text-dim)">{item.hint}</span>}
-              {item.shortcut && !item.children && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">
-                  {item.shortcut}
-                </span>
-              )}
+              {item.shortcut && !item.children && <MenuShortcut>{item.shortcut}</MenuShortcut>}
               {item.children && (
                 <Icon icon="lucide:chevron-right" width={14} className="shrink-0 text-(--t-text-dim)" />
               )}
@@ -115,9 +117,10 @@ export function MenuItemList({
             <MenuItemList
               items={items[activeSub.idx].children!}
               onClose={onClose}
+              ownerDocument={ownerDocument}
             />
           </SubmenuPanel>,
-          document.body,
+          ownerDocument.body,
         )
       }
     </div>
@@ -152,8 +155,8 @@ function useMeasuredSize(
   return size;
 }
 
-function viewportMaxHeight(scale = 1): number {
-  return (window.innerHeight - 2 * VIEWPORT_MARGIN) / scale;
+function viewportMaxHeight(view: Window, scale = 1): number {
+  return (view.innerHeight - 2 * VIEWPORT_MARGIN) / scale;
 }
 
 function useFittedStart(
@@ -166,7 +169,8 @@ function useFittedStart(
   const size = useMeasuredSize(ref, axis, deps);
   if (size === null) return anchor;
   const start = endsAtAnchor ? Math.max(VIEWPORT_MARGIN, anchor - size) : anchor;
-  return fitWithin(start, size, axis === "width" ? window.innerWidth : window.innerHeight);
+  const view = windowOf(ref.current);
+  return fitWithin(start, size, axis === "width" ? view.innerWidth : view.innerHeight);
 }
 
 type SubmenuRow = { left: number; right: number; top: number };
@@ -188,7 +192,8 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
   const ref = useRef<HTMLDivElement>(null);
   const top = useFittedStart(ref, row.top, "height", []);
   const width = useMeasuredSize(ref, "width", []);
-  const left = width === null ? row.right + SUBMENU_GAP : submenuLeft(row, width, window.innerWidth);
+  const view = windowOf(ref.current);
+  const left = width === null ? row.right + SUBMENU_GAP : submenuLeft(row, width, view.innerWidth);
   const fade = useMountFade(ref);
   return (
     <div
@@ -196,7 +201,7 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
       // PickerSurface treats this marker as inside-click; z-index keeps a flipped submenu above its parent.
       data-menu-portal=""
       className={`surface-float fixed z-10000 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
-      style={{ ...fade.style, left, top, maxHeight: viewportMaxHeight() }}
+      style={{ ...fade.style, left, top, maxHeight: viewportMaxHeight(view) }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
@@ -205,17 +210,27 @@ function SubmenuPanel({ row, onMouseEnter, onMouseLeave, children }: {
   );
 }
 
+/** `fromKeyboard`: the menu takes focus, arrows move through it and Escape hands focus back. */
+export interface MenuPos { x: number; y: number; fromKeyboard?: boolean }
+
+const enabledItems = (menu: HTMLElement | null): HTMLButtonElement[] =>
+  [...(menu?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+
 interface ContextMenuProps {
+  ownerDocument?: Document;
   items: ContextMenuItem[];
-  pos: { x: number; y: number };
+  pos: MenuPos;
   onClose: () => void;
   direction?: "up" | "down";
   /** Names what the menu acts on when the trigger alone doesn't, e.g. a small avatar. */
   header?: { title: string; subtitle?: string; note?: string };
 }
 
-export function ContextMenu({ items, pos, onClose, direction = "down", header }: ContextMenuProps) {
+export function ContextMenu({ items, pos, onClose, direction = "down", header, ownerDocument: requestedDocument }: ContextMenuProps) {
+  const windowDocument = useWindowDocument();
+  const ownerDocument = requestedDocument ?? windowDocument;
   const uiScale = useUIStore((s) => s.uiScale);
+  const view = windowOf(ownerDocument);
   const menuRef = useRef<HTMLDivElement>(null);
   const left = useFittedStart(menuRef, pos.x, "width", [uiScale, items]);
   const top = useFittedStart(menuRef, pos.y, "height", [uiScale, items], direction === "up");
@@ -231,24 +246,48 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
       if (isInMenuPortal(e.target)) return;
       onClose();
     };
-    window.addEventListener("mousedown", onOutside, true);
-    window.addEventListener("contextmenu", onOutside, true);
+    view.addEventListener("mousedown", onOutside, true);
+    view.addEventListener("contextmenu", onOutside, true);
     return () => {
-      window.removeEventListener("mousedown", onOutside, true);
-      window.removeEventListener("contextmenu", onOutside, true);
+      view.removeEventListener("mousedown", onOutside, true);
+      view.removeEventListener("contextmenu", onOutside, true);
     };
-  }, [onClose]);
+  }, [onClose, view]);
+
+  useEffect(() => {
+    if (!pos.fromKeyboard) return;
+    const trigger = ownerDocument.activeElement as HTMLElement | null;
+    enabledItems(menuRef.current)[0]?.focus({ preventScroll: true });
+    return () => { if (ownerDocument.activeElement === ownerDocument.body) trigger?.focus({ preventScroll: true }); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const buttons = enabledItems(menuRef.current);
+    const at = buttons.indexOf(ownerDocument.activeElement as HTMLButtonElement);
+    const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  };
 
   return createPortal(
     <div
       ref={menuRef}
       data-menu-portal=""
-      className={`surface-float fixed z-100 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
+      onKeyDown={onKeyDown}
+      className={`surface-float focus-ring-scope fixed z-100 p-1.5 flex flex-col min-w-[12.667rem] overflow-y-auto ${fade.className}`}
       style={{
         ...fade.style,
         left,
         top,
-        maxHeight: viewportMaxHeight(uiScale),
+        maxHeight: viewportMaxHeight(view, uiScale),
         // The measured size is the scaled one, so the fitted top only holds from this origin.
         transform: `scale(${uiScale})`,
         transformOrigin: "top left",
@@ -261,23 +300,49 @@ export function ContextMenu({ items, pos, onClose, direction = "down", header }:
           {header.note && <span className="mt-1 max-w-64 text-xs text-(--t-text-secondary)">{header.note}</span>}
         </div>
       )}
-      <MenuItemList items={items} onClose={onClose} />
+      <MenuItemList items={items} onClose={onClose} ownerDocument={ownerDocument} />
     </div>,
-    document.body,
+    ownerDocument.body,
   );
 }
 
 const ANCHOR_GAP = 4;
 
+const below = (rect: { left: number; bottom: number }): MenuPos => ({ x: rect.left, y: rect.bottom + ANCHOR_GAP });
+
+const isMenuKey = (e: React.KeyboardEvent) => e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
+
+// A contextmenu event raised from the keyboard has no pointer, so its coordinates mean nothing.
+const raisedByKeyboard = (e: React.MouseEvent) => (e.nativeEvent as Partial<PointerEvent>).pointerType === "";
+
+/** Right-click opens the menu at the pointer; the ContextMenu key and Shift+F10 open it under the focused element. */
+export function menuTriggers(open: (pos: MenuPos) => void) {
+  const underFocus = (el: Element): MenuPos => ({ ...below(el.getBoundingClientRect()), fromKeyboard: true });
+  return {
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+      e.preventDefault();
+      open(raisedByKeyboard(e) ? underFocus(e.currentTarget) : { x: e.clientX, y: e.clientY });
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (!isMenuKey(e)) return;
+      e.preventDefault();
+      open(underFocus(e.currentTarget));
+    },
+  };
+}
+
 export function useContextMenu() {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<MenuPos | null>(null);
   const open = (e: React.MouseEvent) => { e.preventDefault(); setPos({ x: e.clientX, y: e.clientY }); };
   /**
    * Anchor under an element instead of under the pointer. A left-click trigger is
    * usually wide (a vault name), so pointer coordinates place the menu arbitrarily.
    */
-  const openAt = (rect: { left: number; bottom: number }) =>
-    setPos({ x: rect.left, y: rect.bottom + ANCHOR_GAP });
+  const openAt = (rect: { left: number; bottom: number }) => setPos(below(rect));
   const close = () => setPos(null);
   return { pos, open, openAt, close };
+}
+
+export function MenuShortcut({ children }: { children: React.ReactNode }) {
+  return <span className="text-3xs px-1.5 py-0.5 rounded-sm font-mono shrink-0 bg-(--t-bg-elevated) text-(--t-text-dim) border border-(--t-border)">{children}</span>;
 }

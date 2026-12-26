@@ -1,3 +1,4 @@
+pub mod agent;
 pub mod auth_prompt;
 pub mod channel_io;
 pub mod client;
@@ -11,6 +12,7 @@ mod interop;
 pub mod live_cells;
 pub(crate) mod netbird;
 pub mod session;
+pub(crate) mod target;
 #[cfg(test)]
 pub mod test_docker;
 #[cfg(test)]

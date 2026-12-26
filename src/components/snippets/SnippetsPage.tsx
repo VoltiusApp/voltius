@@ -8,9 +8,10 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { surfaceSessions } from "@/services/tabActivation";
+import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { useUIStore } from "@/stores/uiStore";
 import { useVaultStore } from "@/stores/vaultStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { usePermissions } from "@/hooks/usePermission";
 import { useAccessibleVaultIds, useScopedVaultId } from "@/hooks/useAccessibleVaultIds";
@@ -18,6 +19,8 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
+import { notifyError } from "@/utils/notifyError";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -46,6 +49,7 @@ import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useEditPanel } from "@/hooks/useEditPanel";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { SnippetsToolbar } from "./SnippetsToolbar";
 import { CommunityBrowser } from "./community/CommunityBrowser";
@@ -57,9 +61,9 @@ import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import type { Snippet, Folder, SnippetFormData, Connection } from "@/types";
-import type { SortMode } from "@/components/shared/ToolbarViewControls";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useSnippetRecentStore, type RecentSnippetExecution, type RecentTarget } from "@/stores/snippetRecentStore";
+import { recordableRecentTargets } from "@/services/snippetRecentTargets";
 import { selectRecentSnippetEntries } from "@/utils/snippetRecent";
 import { foldersOutsideSubtree, itemsInFolderSubtree, folderItemCounter } from "@/utils/folderTree";
 import { exceptItems, folderAwareKeys, selectFollowing } from "@/utils/cardInteraction";
@@ -69,7 +73,8 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
-import { compareStrings, formatRelative } from "@/utils/localeFormat";
+import { formatRelative } from "@/utils/localeFormat";
+import { sortByMode } from "@/utils/sortMode";
 import { acceptsTerminalInput } from "@/utils/sessionType";
 import { refuseWhilePreviewing, snippetTarget, whenWritable } from "@/services/previewGuard";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
@@ -84,16 +89,6 @@ function isContextuallyRelevant(snippet: Snippet, conn: Connection | undefined):
     if (!snippet.only_for_distros.includes(conn.distro ?? "")) return false;
   }
   return true;
-}
-
-function sortSnippets(list: Snippet[], mode: SortMode): Snippet[] {
-  return [...list].sort((a, b) => {
-    if (mode === "name-asc")  return compareStrings(a.name, b.name);
-    if (mode === "name-desc") return compareStrings(b.name, a.name);
-    if (mode === "newest")    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    if (mode === "oldest")    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-    return 0;
-  });
 }
 
 // ─── Recent section ────────────────────────────────────────────────────────────
@@ -123,7 +118,7 @@ function RecentCard({ entry, snippet, layout, onReplay, onRemove }: RecentCardPr
 
   const modeBadge = (
     <span
-      className="text-[10px] px-1.5 py-0.5 rounded-md font-medium shrink-0"
+      className="text-3xs px-1.5 py-0.5 rounded-md font-medium shrink-0"
       style={{
         background: entry.execute
           ? "color-mix(in srgb, var(--t-accent) 12%, transparent)"
@@ -248,7 +243,7 @@ function SkeletonList() {
 
 export function SnippetsPage() {
   const { t } = useTranslation();
-  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet } = useSnippetStore();
+  const { loading, loadSnippets, createSnippet, updateSnippet, deleteSnippet, pinSnippet, moveSnippetsToFolder } = useSnippetStore();
   const recentEntries = useSnippetRecentStore((s) => s.entries);
   const addRecentEntry = useSnippetRecentStore((s) => s.add);
   const removeRecentEntry = useSnippetRecentStore((s) => s.remove);
@@ -284,7 +279,8 @@ export function SnippetsPage() {
   const [search, setSearch] = useState("");
   const [communitySearch, setCommunitySearch] = useState("");
   const [sharing, setSharing] = useState<{ snippets: Snippet[]; packName?: string } | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("name-asc");
+  const sortMode = useUIStore((s) => s.snippetsSortMode);
+  const setSortMode = useUIStore((s) => s.setSnippetsSortMode);
   const [showAllRecent, setShowAllRecent] = useState(false);
 
   // Editing state
@@ -317,6 +313,7 @@ export function SnippetsPage() {
     ep.panelOpen && ep.editing !== "new",
     () => snippetIsDirtyRef.current,
   );
+  const saveSnippetOnce = useCreateOnce<Snippet>(ep.editing === null ? "" : formSessionKeyRef.current, ep.transitionToExisting);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(null);
 
@@ -336,7 +333,7 @@ export function SnippetsPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "snippet");
+  } = useFolderNavigation(scopedFolders, "snippet", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("snippet", folderPath, saveFolder);
 
   useEffect(() => {
@@ -352,7 +349,7 @@ export function SnippetsPage() {
   // Base filter: search + vault access
   const filtered = useMemo(() => {
     const matches = snippetMatcher(search);
-    return sortSnippets(
+    return sortByMode(
       snippets.filter((s) => {
         const svid = s.vault_id ?? "personal";
         if (accessibleVaultIds.length > 0 && !accessibleVaultIds.includes(svid)) return false;
@@ -480,16 +477,23 @@ export function SnippetsPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
-    ...folderDragHandlers({
-      moveItems: async (ids, folderId) => {
-        for (const id of ids) {
-          const s = snippets.find((x) => x.id === id);
-          if (s) await updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
-        }
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: hasSearch,
+      layout: layoutMode,
+      lists: {
+        folders: { type: "snippet_folder", items: visibleFolders },
+        favorites: { type: "snippet", items: favorites },
+        snippets: { type: "snippet", items: mainSnippets },
       },
+      onError: notifyError,
+    }),
+    ...folderDragHandlers({
+      moveItems: (ids, folderId) => moveSnippetsToFolder(ids, folderId),
       moveFolders: async (folderDragIds, targetParentId) => {
         for (const id of folderDragIds) await moveFolder(id, targetParentId);
       },
@@ -598,26 +602,15 @@ export function SnippetsPage() {
       .filter((v) => !v.dynamic)
       .every((v) => !needsUserInput(v));
     if (ran && noUserInputNeeded) {
-      const targets: RecentTarget[] = targetSessions.map((s) => ({
-        connectionId: s.connectionId,
-        connectionName: s.connectionName,
-        sessionType: s.type as "ssh" | "local" | "serial",
-        localShell: s.localShell,
-      }));
+      const targets: RecentTarget[] = recordableRecentTargets(targetSessions);
       recordExecution(snippet, execute, targets);
     }
   }
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
 
-  async function handleSaveSnippet(data: SnippetFormData) {
-    if (ep.editing === "new") {
-      const created = await createSnippet(data);
-      ep.transitionToExisting(created);
-    } else if (ep.editing) {
-      await updateSnippet(ep.editing.id, data);
-    }
-  }
+  const handleSaveSnippet = (data: SnippetFormData) =>
+    saveSnippetOnce(ep.editing === "new" ? null : ep.editing, createOrUpdate(data, createSnippet, updateSnippet));
 
   async function handleDuplicate(snippet: Snippet) {
     await createSnippet(copyingRulesOf({ ...snippetToForm(snippet), name: `${snippet.name} (copy)`, favorite: false }, snippet.id));
@@ -633,6 +626,7 @@ export function SnippetsPage() {
     const snippet = snippets.find((s) => s.id === entry.snippetId);
     if (!snippet) return;
 
+    const scope = interactionWindow();
     const { sessions } = useSessionStore.getState();
     const resolvedSessionIds: string[] = [];
     const connectionIdsToOpen: string[] = [];
@@ -640,7 +634,7 @@ export function SnippetsPage() {
 
     for (const target of entry.targets) {
       if (target.sessionType === "local") {
-        const match = sessions.find((s) => s.type === "local" && s.status === "connected");
+        const match = sessions.find((s) => s.type === "local" && !s.localCommand && s.status === "connected");
         if (match) resolvedSessionIds.push(match.id);
         else localShellPath = target.localShell ?? "";
       } else if (target.connectionId) {
@@ -656,20 +650,11 @@ export function SnippetsPage() {
       ? await useSessionStore.getState().connectMany(connectionIdsToOpen).catch(() => [] as string[])
       : [];
     const localSessionId = localShellPath !== null
-      ? useSessionStore.getState().beginLocalSession(localShellPath || undefined)
+      ? runInWindow(scope, () => useSessionStore.getState().beginLocalSession(localShellPath || undefined))
       : null;
     const newSessionIds = localSessionId ? [...connectionSessionIds, localSessionId] : connectionSessionIds;
 
-    const allSessionIds = [...resolvedSessionIds, ...newSessionIds];
-    if (allSessionIds.length === 0) return;
-
-    useUIStore.getState().setActiveNav("terminal");
-    if (allSessionIds.length === 1) {
-      useSessionStore.getState().setActive(allSessionIds[0]);
-    } else {
-      useLayoutStore.getState().openSessions(allSessionIds);
-      useSessionStore.getState().setActive(allSessionIds[0]);
-    }
+    surfaceSessions([...resolvedSessionIds, ...newSessionIds], scope);
 
     if (newSessionIds.length > 0) {
       void waitForConnectedSessionIds(
@@ -678,7 +663,7 @@ export function SnippetsPage() {
         (listener) => useSessionStore.subscribe(listener),
       ).then((connectedIds) => {
         const validIds = connectedIds.filter(Boolean) as string[];
-        if (validIds.length > 0) void handleTrigger(snippet, entry.execute, validIds);
+        if (validIds.length > 0) void runInWindow(scope, () => handleTrigger(snippet, entry.execute, validIds));
       });
     }
   }
@@ -797,20 +782,20 @@ export function SnippetsPage() {
       />
 
       {tab === "community" ? (
-        <div className="flex-1 min-h-0 px-9 pt-5 pb-9 flex flex-col">
+        <div className="flex-1 min-h-0 px-(--page-gutter) pt-5 pb-9 flex flex-col">
           <CommunityBrowser search={communitySearch} layout={layoutMode} onInstalled={() => setTab("mine")} />
         </div>
       ) : (
       <>
 
-      <TeamVaultNotes secrets={false} className="mx-5 mt-3" />
+      <TeamVaultNotes secrets={false} className="mx-(--bar-gutter) mt-3" />
 
       {/* ── Main content ── */}
       <DragSelectSurface
         selectionAreaRef={selectionAreaRef}
         onMouseDown={handleSelectionAreaMouseDown}
         dragBox={dragBox}
-        className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+        className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
         onClick={() => {
           if (folderEp.panelOpen) { folderEp.closeEdit(); return; }
           if (!ep.panelOpen) return;
@@ -822,7 +807,7 @@ export function SnippetsPage() {
           openBgMenu(e);
         }}
       >
-        <div ref={itemAreaRef} data-drag-surface="true">
+        <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col">
           {loading ? (
             <SkeletonList />
           ) : !hasSearch && filtered.length === 0 && scopedFolders.length === 0 ? (
@@ -852,7 +837,7 @@ export function SnippetsPage() {
                   <div className="flex items-center justify-between mb-2.5 px-1">
                     <div className="flex items-center gap-1.5">
                       <Icon icon="lucide:history" width={12} className="text-(--t-text-dim)" />
-                      <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+                      <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
                         {t("snippets.page.recent.title")}
                       </p>
                     </div>
@@ -894,7 +879,7 @@ export function SnippetsPage() {
               {favorites.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.pinned")} count={favorites.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>{favorites.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("favorites")}>{favorites.map(renderCard)}</div>
                 </div>
               )}
 
@@ -902,7 +887,7 @@ export function SnippetsPage() {
               {visibleFolders.length > 0 && (
                 <div>
                   <SectionHeader label={t("snippets.page.folders")} count={visibleFolders.length} />
-                  <div {...cardGridProps(layoutMode, "card")}>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("folders")}>
                     {visibleFolders.map((folder) => (
                       <FolderCard
                         key={folder.id}
@@ -954,7 +939,7 @@ export function SnippetsPage() {
                       count={mainSnippets.length}
                     />
                   )}
-                  <div {...cardGridProps(layoutMode, "card")}>{mainSnippets.map(renderCard)}</div>
+                  <div {...cardGridProps(layoutMode, "card")} {...reorderListProps("snippets")}>{mainSnippets.map(renderCard)}</div>
                 </div>
               ) : !hasSearch && activeFolderId ? (
                 <FolderEmptyState actions={canCreate ? [{ label: t("snippets.page.addSnippet"), onClick: () => openSnippet("new") }] : []} />

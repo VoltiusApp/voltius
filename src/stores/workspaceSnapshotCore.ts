@@ -1,3 +1,5 @@
+import { readWindowView, readTerminalWindows, type WindowView, type SavedTerminalWindow } from "./terminalWindowState.ts";
+
 // Pure logic for the workspace snapshot: building it from store state and
 // validating it back at launch. No zustand/tauri/"@/" imports so it runs
 // under plain node (`node --experimental-strip-types`), matching the
@@ -18,10 +20,13 @@ export interface SnapshotSerialConfig {
   flowControl?: string;
 }
 
+const SNAPSHOT_TYPES = ["ssh", "local", "serial", "telnet", "web", "desktop"] as const;
+const isSnapshotType = (type: unknown): type is SnapshotSession["type"] => (SNAPSHOT_TYPES as readonly unknown[]).includes(type);
+
 export interface SnapshotSession {
   /** ORIGINAL session UUID — the tmux key voltius_<id> derives from it. */
   id: string;
-  type: "ssh" | "local" | "serial" | "web";
+  type: (typeof SNAPSHOT_TYPES)[number];
   connectionId: string;
   connectionName: string;
   /** User-given tab name, so a rename survives a restart. */
@@ -57,6 +62,8 @@ export interface WorkspaceSnapshot {
   activeSessionId: string | null;
   layout: SnapshotLayout;
   sessions: SnapshotSession[];
+  windows?: SavedTerminalWindow[];
+  mainView?: WindowView;
 }
 
 /** Structural superset of TerminalSession accepted as build input. */
@@ -69,18 +76,22 @@ export interface SessionInput {
   persist?: boolean;
   encoding?: string;
   localShell?: string;
+  localCommand?: unknown;
   serialConfig?: SnapshotSerialConfig;
   webUrl?: string;
   containerExec?: unknown;
   locked?: boolean;
 }
 
-/** A session can be restored when it's a plain ssh/local/serial/web tab.
+/** A session can be restored when it's a plain ssh/local/serial/telnet/web/desktop tab.
  * Multiplayer views, docker/lxc exec tabs (their parent session id would be
  * stale), and ephemeral serial tabs that never got a config are skipped. */
 export function isSnapshotable(s: SessionInput): boolean {
-  if (s.type !== "ssh" && s.type !== "local" && s.type !== "serial" && s.type !== "web") return false;
+  if (!isSnapshotType(s.type)) return false;
   if (s.containerExec) return false;
+  // A local command tab (local sftp) has no args to restore into; reopening it
+  // as a plain shell would be wrong.
+  if (s.localCommand) return false;
   if (s.type === "web" && !s.webUrl) return false;
   if (s.type === "serial" && !s.serialConfig) return false;
   return true;
@@ -92,6 +103,8 @@ export function buildSnapshot(input: {
   scrollOffsets?: Record<string, number>;
   layout: SnapshotLayout;
   activeSessionId: string | null;
+  windows?: SavedTerminalWindow[];
+  mainView?: WindowView;
   now?: Date;
   isTeamConnection?: (connectionId: string) => boolean;
 }): WorkspaceSnapshot {
@@ -114,7 +127,10 @@ export function buildSnapshot(input: {
     };
   });
   const ids = new Set(sessions.map((s) => s.id));
+  const windows = readTerminalWindows(input.windows, ids);
   return {
+    ...(windows.length > 0 && { windows }),
+    ...(input.mainView && { mainView: input.mainView }),
     version: SNAPSHOT_VERSION,
     savedAt: (input.now ?? new Date()).toISOString(),
     activeSessionId:
@@ -136,7 +152,7 @@ function isValidSession(x: unknown): x is SnapshotSession {
     typeof s.id === "string" &&
     typeof s.connectionId === "string" &&
     typeof s.connectionName === "string" &&
-    (s.type === "ssh" || s.type === "local" || s.type === "serial" || s.type === "web")
+    isSnapshotType(s.type)
   );
 }
 
@@ -162,7 +178,11 @@ export function parseSnapshot(raw: unknown): WorkspaceSnapshot | null {
     ...sessions.map((x) => `session:${x.id}`),
     ...layout.splitTabs.flatMap((tab) => (tab && typeof (tab as { id?: unknown }).id === "string" ? [`split:${(tab as { id: string }).id}`] : [])),
   ]);
+  const windows = readTerminalWindows(s.windows, new Set(sessions.map((x) => x.id)));
+  const mainView = readWindowView(s.mainView);
   return {
+    ...(windows.length > 0 && { windows }),
+    ...(mainView && { mainView }),
     version: SNAPSHOT_VERSION,
     savedAt: typeof s.savedAt === "string" ? s.savedAt : "",
     activeSessionId: typeof s.activeSessionId === "string" ? s.activeSessionId : null,

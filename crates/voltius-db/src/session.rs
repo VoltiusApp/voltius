@@ -1126,6 +1126,11 @@ impl<'a> Out<'a> {
 pub(crate) trait Driver: Send + 'static {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError>;
 
+    /// `run` for text the read-only check passed; a driver that can have the server confirm it does.
+    async fn run_read_only(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+        self.run(sql, out).await
+    }
+
     /// One statement whose `?`/`$n`/`@Pn` slots take these text values, NULL for `None`.
     async fn bound(
         &mut self,
@@ -1273,7 +1278,14 @@ impl<D: Driver> Conn<D> {
         let started = Instant::now();
         let mut out = Out::new(sink, opts);
         let sent = &mut out;
-        driving!(self, guard, |driver, _engine| driver.run(sql, sent))?;
+        let read_only = self.read_only || opts.read_only;
+        driving!(self, guard, |driver, _engine| async {
+            if read_only {
+                driver.run_read_only(sql, sent).await
+            } else {
+                driver.run(sql, sent).await
+            }
+        })?;
         Ok(out.finish(started))
     }
 

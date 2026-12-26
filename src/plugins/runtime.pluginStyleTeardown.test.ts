@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, afterEach } from "vitest";
 import { loadPlugin, unloadPlugin, setPluginActive } from "./runtime";
-import { injectPluginStyle } from "./importPluginModule";
 import type { PluginManifest, PluginRegisterFn } from "./api";
 
 function manifest(id: string): PluginManifest {
@@ -13,7 +12,7 @@ function styleTextFor(id: string): string | null {
 }
 
 afterEach(() => {
-  for (const id of ["throwing", "toggled", "gone"]) {
+  for (const id of ["throwing", "toggled", "gone", "fresh", "off"]) {
     try {
       unloadPlugin(id);
     } catch {
@@ -23,8 +22,23 @@ afterEach(() => {
 });
 
 describe("plugin stylesheet teardown", () => {
+  test("loadPlugin injects the stylesheet itself, before register() runs, while the plugin is active", () => {
+    let seenByRegister: string | null = null;
+    loadPlugin(manifest("fresh"), () => { seenByRegister = styleTextFor("fresh"); return undefined; }, true, false, ".t{color:red}");
+    expect(seenByRegister).toBe(".t{color:red}");
+    expect(styleTextFor("fresh")).toBe(".t{color:red}");
+  });
+
+  test("a disabled plugin never gets its stylesheet, but it is injected when the plugin is switched on", () => {
+    let seenByRegister: string | null = "unset";
+    loadPlugin(manifest("off"), () => { seenByRegister = styleTextFor("off"); return undefined; }, false, false, ".t{color:red}");
+    expect(seenByRegister).toBeNull();
+    expect(styleTextFor("off")).toBeNull();
+    setPluginActive("off", true);
+    expect(styleTextFor("off")).toBe(".t{color:red}");
+  });
+
   test("a stylesheet injected before register() throws is removed by the rollback", () => {
-    injectPluginStyle("throwing", ".t{color:red}");
     const register: PluginRegisterFn = () => {
       throw new Error("boom");
     };
@@ -35,7 +49,6 @@ describe("plugin stylesheet teardown", () => {
   });
 
   test("setPluginActive(false) removes the stylesheet and (true) re-injects it", () => {
-    injectPluginStyle("toggled", ".t{color:red}");
     loadPlugin(manifest("toggled"), () => undefined, true, false, ".t{color:red}");
     expect(styleTextFor("toggled")).toBe(".t{color:red}");
 
@@ -47,7 +60,6 @@ describe("plugin stylesheet teardown", () => {
   });
 
   test("unloadPlugin removes the stylesheet", () => {
-    injectPluginStyle("gone", ".t{color:red}");
     loadPlugin(manifest("gone"), () => undefined, true, false, ".t{color:red}");
     expect(styleTextFor("gone")).toBe(".t{color:red}");
 

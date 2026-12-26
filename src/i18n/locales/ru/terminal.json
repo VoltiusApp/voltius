@@ -61,6 +61,7 @@
       "stop": "Остановить",
       "leave": "Покинуть",
       "waitingForKey": "Ожидание хоста…",
+      "reconnecting": "Переподключение…",
       "keyFailed": "Хост не передал ключ",
       "typingNeedsControl": "Вы наблюдаете. Запросите управление, чтобы печатать.",
       "typingEnded": "Этот общий сеанс завершён."
@@ -102,6 +103,15 @@
       "sectionSaved": "СОХРАНЁННЫЕ",
       "sectionActive": "АКТИВНЫЕ",
       "sectionSuppressed": "СКРЫТЫЕ",
+      "sectionDetected": "ОБНАРУЖЕННЫЕ",
+      "notForwarded": "не проброшен",
+      "forward": "Пробросить",
+      "alwaysForward": "Всегда пробрасывать на этом хосте",
+      "alwaysForwardUnavailable": "Настройки этого хоста здесь изменить нельзя",
+      "pauseAuto": "Приостановить автопроброс",
+      "resumeAuto": "Возобновить автопроброс",
+      "pauseUnavailable": "Этот хост не пробрасывает порты автоматически",
+      "paused": "приостановлено",
       "header": {
         "title": "Порты",
         "activeCount": "{{count}} активно",
@@ -116,6 +126,17 @@
       },
       "toast": {
         "viewPorts": "Показать порты →",
+        "always": "Всегда",
+        "detectedOne": "Обнаружен порт {{port}}",
+        "detectedOneOn": "Обнаружен порт {{port}} на {{host}}",
+        "detectedMany_one": "Обнаружен {{count}} порт",
+        "detectedMany_few": "Обнаружено {{count}} порта",
+        "detectedMany_many": "Обнаружено {{count}} портов",
+        "detectedMany_other": "Обнаружено {{count}} порта",
+        "detectedManyOn_one": "Обнаружен {{count}} порт на {{host}}",
+        "detectedManyOn_few": "Обнаружено {{count}} порта на {{host}}",
+        "detectedManyOn_many": "Обнаружено {{count}} портов на {{host}}",
+        "detectedManyOn_other": "Обнаружено {{count}} порта на {{host}}",
         "forwardedOne": "Порт {{port}} → localhost:{{localPort}} проброшен",
         "forwardedMany_one": "{{count}} порт проброшен",
         "forwardedMany_few": "{{count}} порта проброшено",
@@ -327,7 +348,13 @@
         "allowProxyCommandAndRetry": "Разрешить эту команду на этом устройстве и подключиться",
         "proxyCommandNotAllowed": "Этот хост подключается через команду на этом устройстве, которая здесь ещё не разрешена:",
         "allowProxyCommandFailed": "Не удалось сохранить разрешение: {{error}}",
-        "dismiss": "Закрыть"
+        "dismiss": "Закрыть",
+        "allowLocalHostAndRetry": "Разрешить эти параметры на этом устройстве и подключиться",
+        "localHostTitle": "Разрешить этот локальный терминал?",
+        "localHostHomeDirectory": "домашний каталог",
+        "localHostNone": "нет",
+        "localHostNotAllowed": "Этот локальный хост запускает на этом устройстве команды, которые здесь ещё не разрешены:",
+        "allowLocalHostFailed": "Не удалось сохранить разрешение: {{error}}"
       },
       "hostKeyConflict": {
         "title": "КЛЮЧ ХОСТА ИЗМЕНЁН",
@@ -340,7 +367,14 @@
         "unknownTitle": "НЕПРОВЕРЕННЫЙ КЛЮЧ ХОСТА",
         "unknownDescription": "<host>{{address}}</host> предъявил ключ, неизвестный этому устройству.",
         "certificateExpected": "Этот хост входит в список доверенного центра сертификации, но не предъявил от него действительного сертификата. Доверяйте ключу, только если проверили его отпечаток другим способом.",
-        "trust": "Доверять этому ключу"
+        "trust": "Доверять этому ключу",
+        "certificate": {
+          "title": "СЕРТИФИКАТ ИЗМЕНЁН",
+          "description": "Сертификат <host>{{address}}</host> изменился.",
+          "unknownTitle": "НЕПРОВЕРЕННЫЙ СЕРТИФИКАТ",
+          "unknownDescription": "<host>{{address}}</host> предъявил сертификат, неизвестный этому устройству.",
+          "trust": "Доверять этому сертификату"
+        }
       },
       "passphrasePrompt": {
         "title": "ТРЕБУЕТСЯ КОДОВАЯ ФРАЗА КЛЮЧА",
@@ -388,6 +422,10 @@
         "ownNote": "Только для вас. У коллег остаются настройки хоста.",
         "teamNote": "«Всех» меняет {{host}} для всей команды. «Только меня» оставляет хост без изменений."
       },
+      "agentWait": {
+        "title": "Ожидание SSH-агента",
+        "description": "Введите PIN-код ключа безопасности, если он потребуется, затем коснитесь ключа, когда он замигает. Или подтвердите запрос в своём агенте."
+      },
       "authQuestion": {
         "title": "Сервер спрашивает",
         "host": "Вход на {{host}}",
@@ -400,10 +438,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIAL",
+        "telnet": "TELNET",
         "local": "LOCAL"
       },
       "localSystemFallback": "Локальная система",
       "serialFallback": "последовательный",
+      "telnetUnencrypted": "Без шифрования",
+      "telnetPlaintext": "Telnet передаёт всё открытым текстом, включая пароли. Подключайтесь через промежуточный хост, чтобы этот трафик не шёл через остальную сеть.",
       "pingUp": "Работает · {{ms}}мс",
       "pingDown": "Недоступно",
       "pingUnknown": "Неизвестно",
@@ -419,6 +460,11 @@
       "serialRtsFlowControlled": "RTS управляется аппаратным контролем потока RTS/CTS",
       "serialBreak": "Отправить сигнал break",
       "systemMetricsTitle": "Системные метрики",
+      "detectedPorts_one": "{{count}} обнаружен",
+      "detectedPorts_few": "{{count}} обнаружено",
+      "detectedPorts_many": "{{count}} обнаружено",
+      "detectedPorts_other": "{{count}} обнаружено",
+      "detectionOff": "выключено",
       "activeTunnels_one": "{{count}} активный туннель",
       "activeTunnels_few": "{{count}} активных туннеля",
       "activeTunnels_many": "{{count}} активных туннелей",
@@ -433,7 +479,8 @@
     "xterm": {
       "linkTooltip": "Alt+щелчок, чтобы открыть",
       "sessionClosed": "Сессия закрыта",
-      "serialClosed": "Последовательное подключение закрыто"
+      "serialClosed": "Последовательное подключение закрыто",
+      "restoredNewShell": "Предыдущая сессия на сервере завершилась. Запущена новая оболочка."
     },
     "pasteImage": {
       "uploading": "Загрузка снимка",

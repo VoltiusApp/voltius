@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useMoveDragState, useSemanticDragState } from "./internalDrag";
@@ -21,7 +21,7 @@ export function InternalDragGhost() {
     : (hasDir ? "lucide:folder" : "lucide:file");
   const iconColor = (single?.isDir ?? hasDir) ? FOLDER_ICON_COLOR : "var(--t-text-dim)";
 
-  return createPortal(
+  return createWindowPortal(
     <div
       style={{
         position: "fixed",

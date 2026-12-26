@@ -45,7 +45,9 @@
       "portSsh": "Port {{port}} (SSH)",
       "openWeb": "{{host}}:{{port}} öffnen",
       "portWeb": "{{protocol}} (Webseite)",
+      "remoteDesktop": "{{protocol}} (Remote-Desktop)",
       "serialConnection": "Serielle Verbindung",
+      "telnetConnection": "Telnet, unverschlüsselt",
       "configurePortAndBaud": "Port und Baudrate einstellen",
       "localShellNamed": "Lokale Shell ({{shell}})",
       "localShell": "Lokale Shell",
@@ -141,7 +143,10 @@
       "copyTerminalOutput": "Terminalausgabe kopieren",
       "saveTerminalOutput": "Terminalausgabe speichern…",
       "terminalOutputCopied": "Terminalausgabe kopiert",
-      "databaseTool": "Datenbank: {{tool}}"
+      "databaseTool": "Datenbank: {{tool}}",
+      "vaultHistory": "Tresorverlauf",
+      "vaultHistoryNeedsCloud": "Der Tresorverlauf erfordert ein Voltius-Cloud-Konto",
+      "recentlyDeleted": "Zuletzt gelöscht"
     },
     "dialogLabel": "Befehlspalette",
     "resultCount_one": "{{count}} Ergebnis",

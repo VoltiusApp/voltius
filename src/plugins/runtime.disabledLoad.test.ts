@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, afterEach, beforeEach } from "vitest";
 import { loadPlugin, unloadPlugin, setPluginActive, getExposedApi } from "./runtime";
-import { injectPluginStyle } from "./importPluginModule";
 import { usePluginStore } from "@/stores/pluginStore";
 import { usePluginStateStore } from "@/stores/pluginStateStore";
 import type { PluginManifest, PluginRegisterFn } from "./api";
@@ -60,7 +59,6 @@ describe("loading a plugin while user-disabled", () => {
   });
 
   test("does not leave its stylesheet injected", () => {
-    injectPluginStyle("d", ".d{color:red}");
     loadPlugin(manifest("d"), register, false, false, ".d{color:red}");
     expect(styleTextFor("d")).toBeNull();
   });
@@ -87,7 +85,6 @@ describe("loading a plugin while user-disabled", () => {
   });
 
   test("enabling afterwards restores everything", () => {
-    injectPluginStyle("d", ".d{color:red}");
     loadPlugin(manifest("d"), register, false, false, ".d{color:red}");
 
     setPluginActive("d", true);
@@ -101,7 +98,6 @@ describe("loading a plugin while user-disabled", () => {
   });
 
   test("an active load is unaffected", () => {
-    injectPluginStyle("d", ".d{color:red}");
     loadPlugin(manifest("d"), register, true, false, ".d{color:red}");
     expect(getExposedApi("d")).not.toBeNull();
     expect(styleTextFor("d")).toBe(".d{color:red}");

@@ -7,6 +7,7 @@ use crate::commands::sftp::editor::read_capped;
 use crate::commands::sftp::resume::endpoint::Endpoint;
 use crate::commands::sftp::{sort_listing, RemoteFile};
 use crate::error::{AppError, ErrorCode};
+use crate::proxy::authority;
 use crate::sftp::link::LINK_PROBE;
 use crate::sftp::FileBackend;
 use async_trait::async_trait;
@@ -91,16 +92,24 @@ pub struct FtpBackend {
 /// passive mode.
 async fn open(login: &Login) -> Result<Stream, String> {
     let (host, port) = (login.host.as_str(), login.port);
-    timeout(LOGIN_TIMEOUT, log_in(login))
-        .await
-        .map_err(|_| format!("FTP login timed out: {host}:{port} stopped answering"))?
+    timeout(LOGIN_TIMEOUT, log_in(login)).await.map_err(|_| {
+        format!(
+            "FTP login timed out: {} stopped answering",
+            authority(host, port)
+        )
+    })?
 }
 
 async fn log_in(login: &Login) -> Result<Stream, String> {
     let (host, port) = (login.host.as_str(), login.port);
     let mut ftp = timeout(CONNECT_TIMEOUT, AsyncRustlsFtpStream::connect((host, port)))
         .await
-        .map_err(|_| format!("FTP connection timed out: {host}:{port} did not respond"))?
+        .map_err(|_| {
+            format!(
+                "FTP connection timed out: {} did not respond",
+                authority(host, port)
+            )
+        })?
         .map_err(|e| format!("FTP connection failed: {e}"))?;
 
     if login.secure {

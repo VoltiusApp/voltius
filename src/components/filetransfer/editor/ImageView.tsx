@@ -10,7 +10,8 @@ import { downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline
 import { notify } from "@/services/saveFile";
 import { writeClipboardImage } from "@/utils/clipboard";
 import { anchoredScroll, effectiveScale, stepZoom, type Size, type Zoom } from "./imageZoom";
-import { baseName } from "@/components/filetransfer/moveTargetCore";
+import { baseName } from "@/lib/paths";
+import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
 
 const LABELS: Record<string, string> = {
   "image/png": "PNG",
@@ -38,6 +39,7 @@ type Load =
 
 /** `onNotImage` hands the tab back to the text editor when the bytes turn out not to be an image. */
 export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () => void }) {
+  const markImage = useEditorStore((s) => s.markDocImage);
   const { t } = useTranslation();
   const [limit, setLimit] = useState(IMAGE_PREVIEW_MAX_BYTES);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -57,13 +59,13 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
         if (cancelled) return;
         url = URL.createObjectURL(new Blob([bytes], { type: mime }));
         setLoad({ kind: "ready", url, mime, size: bytes.length });
-        useEditorStore.getState().markDocImage(doc.id);
+        markImage(doc.id);
       })
       .catch((error: EditorReadError | string) => {
         if (cancelled) return;
         if (typeof error !== "string" && error.kind === "binary") return onNotImage();
         // The backend only reports an image as too large after sniffing it as one.
-        if (typeof error !== "string" && error.kind === "too_large") useEditorStore.getState().markDocImage(doc.id);
+        if (typeof error !== "string" && error.kind === "too_large") markImage(doc.id);
         setLoad({ kind: "error", error });
       });
     return () => {
@@ -115,8 +117,7 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const r = el.getBoundingClientRect();
-      zoomTo(stepZoom(scaleRef.current, e.deltaY < 0 ? 1 : -1), { x: e.clientX - r.left, y: e.clientY - r.top });
+      zoomTo(stepZoom(scaleRef.current, e.deltaY < 0 ? 1 : -1), toLayoutPoint(el, e));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -134,8 +135,8 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    e.currentTarget.scrollLeft -= e.clientX - d.x;
-    e.currentTarget.scrollTop -= e.clientY - d.y;
+    e.currentTarget.scrollLeft -= toLayoutPx(e.clientX - d.x);
+    e.currentTarget.scrollTop -= toLayoutPx(e.clientY - d.y);
     drag.current = { x: e.clientX, y: e.clientY };
   };
   const endDrag = () => {

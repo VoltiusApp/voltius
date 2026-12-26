@@ -13,6 +13,7 @@ import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 import { compareStrings, formatRelative } from "@/utils/localeFormat";
 import { STATUS_TONE_COLOR, type StatusTone } from "@/utils/statusTone";
 import { SETTINGS_ROW_BUTTON, SettingsGroup } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const P = "settings.sync.devices";
 
@@ -71,14 +72,14 @@ function DeviceSyncRow({ row, busy, onRetry, onRemove }: { row: DeviceRow; busy:
           {stateLine(t, row)}
         </p>
         {failing && <p className="text-xs mt-0.5 text-(--t-text-dim)">{t(`${P}.hint.${row.state}`)}</p>}
-        <p className="text-[11px] mt-0.5 text-(--t-text-muted)">{timesLine(t, row)}</p>
+        <p className="text-2xs mt-0.5 text-(--t-text-muted)">{timesLine(t, row)}</p>
       </div>
       <div className="flex gap-2 ml-auto">
         <button
           data-device-retry
           className={SETTINGS_ROW_BUTTON}
           disabled={busy || !failing}
-          title={failing ? undefined : t(`${P}.retryNone`)}
+          {...reasonTitle(!failing && t(`${P}.retryNone`))}
           onClick={onRetry}
         >
           {t(`${P}.retry`)}

@@ -5,8 +5,9 @@ import { describeError } from "@/services/backendErrors";
 import {
   sftpCancelTransfer, sftpMarkResume,
   onTransferProgress, onTransferSkipped, onTransferResumed, onTransferWaiting, onTransferAccel,
+  type TransferProgress,
 } from "@/services/sftp";
-import { type Transfer, type FileEntry, type ConflictResolution, genId } from "@/components/filetransfer/SFTPTypes";
+import { type Transfer, type TransferFn, type FileEntry, type ConflictResolution, genId } from "@/components/filetransfer/SFTPTypes";
 import type { Accel } from "@/components/filetransfer/tarSupport";
 import type { McpOwner } from "@/stores/mcpOwnershipStore";
 
@@ -14,7 +15,7 @@ import type { McpOwner } from "@/stores/mcpOwnershipStore";
  *  its descriptor. Exported so the queue UI can gate the retry button on the
  *  same rule the store enforces, rather than a looser copy of it. */
 export function canRetryTransfer(tr: Pick<Transfer, "rerun" | "settled" | "status"> | undefined): boolean {
-  return !!tr?.rerun && !!tr.settled && (tr.status === "error" || tr.status === "cancelled");
+  return !!tr?.rerun && !tr.rerun.once && !!tr.settled && (tr.status === "error" || tr.status === "cancelled");
 }
 
 // A pending transfer is queued whenever the destination already contains files
@@ -36,11 +37,13 @@ interface TransferQueueStore {
   runTransfer: (
     label: string,
     direction: "→" | "←",
-    fn: (transferId: string) => Promise<void>,
+    fn: TransferFn,
     onDone?: () => void,
     accel?: Accel,
     owner?: McpOwner,
-    opts?: { resume?: boolean },
+    /** `detached` skips the slot limit and the label lock, for rows that wait on a remote peer.
+     *  `once` rows offer no retry: what they ran on is gone after the first run. */
+    opts?: { resume?: boolean; detached?: boolean; once?: boolean },
   ) => Promise<void>;
   /** False when the id is unknown or the row is not currently running. */
   cancelTransfer: (id: string) => boolean;
@@ -115,30 +118,36 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
     const tid = genId();
     const entry: Transfer = {
       id: tid, label, direction, transferred: 0, total: 0, status: "running",
-      queued: true, accel, owner, rerun: { fn, onDone },
+      queued: !opts?.detached, accel, owner, rerun: { fn, onDone, detached: opts?.detached, once: opts?.once },
     };
     const update = (f: (t: Transfer) => Transfer) =>
       set((s) => ({ transfers: s.transfers.map((t) => (t.id === tid ? f(t) : t)) }));
     const name = label.normalize().toLowerCase();
-    const admitted = await new Promise<boolean>((admit) => {
-      queued.set(tid, { name, admit });
-      set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) }));
-      startQueued();
-    });
+    const admitted = opts?.detached
+      ? (set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) })), true)
+      : await new Promise<boolean>((admit) => {
+        queued.set(tid, { name, admit });
+        set((s) => ({ transfers: trimHistory([entry, ...s.transfers]) }));
+        startQueued();
+      });
     if (!admitted) return;
     update((t) => ({ ...t, queued: false }));
     // Speed counts from the first progress after the start, a resume, or a wait.
     let base: { at: number; bytes: number } | null = null;
+    let latest = 0;
+    const progress = (p: TransferProgress) => {
+      // A step that counts from zero again (staging, then sending) restarts the speed.
+      if (!base || p.transferred < latest) base = { at: Date.now(), bytes: p.transferred };
+      latest = p.transferred;
+      const elapsed = (Date.now() - base.at) / 1000;
+      const speed = elapsed > 0.5 ? (p.transferred - base.bytes) / elapsed : undefined;
+      const eta = speed && p.total > p.transferred ? Math.round((p.total - p.transferred) / speed) : undefined;
+      update((t) => ({ ...t, transferred: p.transferred, total: p.total, speed, eta }));
+    };
     const unlisten: (() => void)[] = [];
     try {
       const subscriptions = await Promise.allSettled([
-        onTransferProgress(tid, (p) => {
-          base ??= { at: Date.now(), bytes: p.transferred };
-          const elapsed = (Date.now() - base.at) / 1000;
-          const speed = elapsed > 0.5 ? (p.transferred - base.bytes) / elapsed : undefined;
-          const eta = speed && p.total > p.transferred ? Math.round((p.total - p.transferred) / speed) : undefined;
-          update((t) => ({ ...t, transferred: p.transferred, total: p.total, speed, eta }));
-        }),
+        onTransferProgress(tid, progress),
         onTransferSkipped(tid, (path) => update((t) => ({ ...t, skipped: [...(t.skipped ?? []), path] }))),
         onTransferResumed(tid, (offset) => {
           base = null;
@@ -154,7 +163,7 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
       const failure = subscriptions.find((sub) => sub.status === "rejected");
       if (failure) throw failure.reason;
       if (opts?.resume) await sftpMarkResume(tid).catch(() => {});
-      await fn(tid);
+      await fn(tid, progress);
       if (get().transfers.find((t) => t.id === tid)?.status === "running") {
         update((t) => ({ ...t, status: "done" }));
         onDone?.();
@@ -169,7 +178,7 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
           : { ...t, status: "error", waiting: false, error: describeError(e, i18n.t) };
       });
     } finally {
-      activeNames.delete(name);
+      if (!opts?.detached) activeNames.delete(name);
       set((s) => ({ transfers: trimHistory(s.transfers.map((t) => t.id === tid ? { ...t, settled: true } : t)) }));
       startQueued();
       for (const off of unlisten) off();
@@ -212,6 +221,6 @@ export const useTransferQueueStore = create<TransferQueueStore>((set, get) => ({
       const rest = s.transfers.filter((t) => t.id !== id);
       return { transfers: [rest[0], tr, ...rest.slice(1)] };
     });
-    void get().runTransfer(tr.label, tr.direction, tr.rerun!.fn, tr.rerun!.onDone, tr.accel, tr.owner, { resume: true });
+    void get().runTransfer(tr.label, tr.direction, tr.rerun!.fn, tr.rerun!.onDone, tr.accel, tr.owner, { resume: true, detached: tr.rerun!.detached });
   },
 }));

@@ -223,9 +223,9 @@ test("a failed upload of a key queued for retry refreshes the local copy the ret
 
 const refused400 = () => Object.assign(new Error("Failed to save team secret: 400"), { status: 400 });
 
-test("a TOTP secret never reaches a team vault, even where the server would take it", async () => {
-  h.fetchServerMeta.mockResolvedValue({ team_secret_types: ["connection_totp", "identity_totp", "connection_password"] });
-  for (const key of ["totp:c1", "identity:i1:totp"]) {
+test("a TOTP or sudo secret never reaches a team vault, even where the server would take it", async () => {
+  h.fetchServerMeta.mockResolvedValue({ team_secret_types: ["connection_totp", "identity_totp", "connection_sudo_password", "connection_password"] });
+  for (const key of ["totp:c1", "identity:i1:totp", "sudo_password:c1"]) {
     const err = await writeSecretAt("t1", key, "secret").catch((e) => e);
     expect(err, key).toBeInstanceOf(TeamSecretUnsupportedError);
     expect(err.message).toBe("common.error.personalOnlyTeamSecret");

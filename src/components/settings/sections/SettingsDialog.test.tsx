@@ -16,18 +16,18 @@ afterEach(cleanup);
 describe("SettingsDialog", () => {
   test("closes on the scrim and on the header button, not on the card itself", () => {
     const onClose = vi.fn();
-    const { container } = render(
+    render(
       <SettingsDialog title="Change password" onClose={onClose}>
         <p>body</p>
       </SettingsDialog>,
     );
-    const scrim = container.firstElementChild as HTMLElement;
-    const card = scrim.firstElementChild as HTMLElement;
+    const card = screen.getByRole("dialog");
+    const scrim = card.parentElement!;
 
     fireEvent.click(card);
     expect(onClose).not.toHaveBeenCalled();
 
-    fireEvent.click(container.querySelector("[data-icon='lucide:x']")!.parentElement!);
+    fireEvent.click(card.querySelector("[data-icon='lucide:x']")!.parentElement!);
     expect(onClose).toHaveBeenCalledTimes(1);
 
     fireEvent.click(scrim);

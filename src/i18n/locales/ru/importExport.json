@@ -119,16 +119,26 @@
       "resultImportedWithErrors_few": "Импортировано элементов: {{count}}{{vaultNote}}, ошибок: {{errors}}.",
       "resultImportedWithErrors_many": "Импортировано элементов: {{count}}{{vaultNote}}, ошибок: {{errors}}.",
       "resultImportedWithErrors_other": "Импортировано элементов: {{count}}{{vaultNote}}, ошибок: {{errors}}.",
+      "resultUnresolvedLinks_one": "Не удалось восстановить {{count}} связь: {{items}}.",
+      "resultUnresolvedLinks_few": "Не удалось восстановить {{count}} связи: {{items}}.",
+      "resultUnresolvedLinks_many": "Не удалось восстановить {{count}} связей: {{items}}.",
+      "resultUnresolvedLinks_other": "Не удалось восстановить {{count}} связи: {{items}}.",
+      "resultOriginalsKept_one": "{{count}} оригинал сохранён, потому что его копия неполная.",
+      "resultOriginalsKept_few": "{{count}} оригинала сохранены, потому что их копии неполные.",
+      "resultOriginalsKept_many": "{{count}} оригиналов сохранено, потому что их копии неполные.",
+      "resultOriginalsKept_other": "{{count}} оригинала сохранены, потому что их копии неполные.",
       "groupNotImported": "Не импортировано",
       "viaJump": "через {{hosts}}",
       "teamKeysWarning": "Эти закрытые ключи станут доступны всем участникам команды {{team}}.",
+      "newerBackup": "Эта резервная копия создана более новой версией Voltius. То, что неизвестно этой версии, будет пропущено. Обновите Voltius, чтобы импортировать всё.",
       "notice": {
         "pattern": "Шаблон: применяется к подходящим хостам, отдельно не импортируется",
         "match": "Блок Match: не поддерживается, пропущен",
         "include": "Не удалось прочитать Include",
         "includeOutside": "Include вне ~/.ssh: не читается",
         "key": "Путь IdentityFile содержит нераспознаваемые подстановки",
-        "proxyCommand": "ProxyCommand пока не поддерживается"
+        "proxyCommand": "ProxyCommand пока не поддерживается",
+        "unreadable": "Не удалось прочитать: Termius не сохранил для этих записей идентификатор"
       }
     },
     "fileInput": {
@@ -164,6 +174,7 @@
         "shortcuts": { "label": "Сочетания клавиш" },
         "appSettings": { "label": "Настройки приложения" },
         "recentPeople": { "label": "Недавние контакты" },
+        "sftpPairs": { "label": "Пары SFTP" },
         "vaults": { "label": "Хранилища" }
       },
       "describe": {
@@ -183,6 +194,10 @@
         "recentPeople_few": "{{count}} недавних контакта",
         "recentPeople_many": "{{count}} недавних контактов",
         "recentPeople_other": "{{count}} недавних контактов",
+        "sftpPairs_one": "{{count}} сохранённая пара",
+        "sftpPairs_few": "{{count}} сохранённые пары",
+        "sftpPairs_many": "{{count}} сохранённых пар",
+        "sftpPairs_other": "{{count}} сохранённых пар",
         "vaults_one": "{{count}} хранилище",
         "vaults_few": "{{count}} хранилища",
         "vaults_many": "{{count}} хранилищ",
@@ -223,13 +238,23 @@
       },
       "putty": {
         "sub": ".reg или сеанса",
-        "hint": "Считывает сохранённые сеансы из реестра в Windows или из ~/.putty/sessions в Linux и macOS. Можно также перетащить экспорт .reg или вставить файлы сеансов. Импортируются сеансы SSH и последовательного порта, прокси и туннели; файлы ключей не переносятся.",
+        "hint": "Считывает сохранённые сеансы из реестра в Windows или из ~/.putty/sessions в Linux и macOS. Можно также перетащить экспорт .reg или вставить файлы сеансов. Импортируются сеансы SSH, последовательного порта и Telnet, прокси и туннели; файлы ключей не переносятся.",
         "placeholder": "Перетащите сюда экспорт PuTTY .reg или вставьте файлы сеансов…"
       },
       "securecrt": {
         "sub": ".ini сеанса · экспорт XML",
-        "hint": "Автоизвлечение читает локальную конфигурацию SecureCRT. Можно также перетащить .ini-файл сеанса (Config/Sessions) или XML-файл, созданный через File → Export Settings. Сеансы SSH и последовательного порта импортируются вместе с сохранёнными паролями; Telnet, RLogin, Raw и другие протоколы пропускаются.",
+        "hint": "Автоизвлечение читает локальную конфигурацию SecureCRT. Можно также перетащить .ini-файл сеанса (Config/Sessions) или XML-файл, созданный через File → Export Settings. Импортируются сеансы SSH, последовательного порта и Telnet, сеансы SSH и Telnet вместе с сохранёнными паролями; RLogin, Raw и другие протоколы пропускаются.",
         "placeholder": "Перетащите сюда .ini-файл сеанса SecureCRT или экспорт .xml либо вставьте его содержимое…"
+      },
+      "remmina": {
+        "sub": "Профили · .remmina",
+        "hint": "Читает профили Remmina из ~/.local/share/remmina (Linux). Можно также перетащить файл .remmina. Профили RDP, VNC и SSH импортируются с сохранёнными паролями, кроме паролей из системной связки ключей; другие протоколы пропускаются.",
+        "placeholder": "Перетащите сюда профиль .remmina или вставьте его содержимое…"
+      },
+      "rdpfile": {
+        "sub": "Удалённый рабочий стол .rdp",
+        "hint": "Откройте файл .rdp, сохранённый «Подключением к удалённому рабочему столу». Сохранённый пароль привязан к учётной записи Windows, которая его записала, и не импортируется.",
+        "placeholder": "Перетащите сюда файл .rdp или вставьте его содержимое…"
       }
     },
     "menu": {

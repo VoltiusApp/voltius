@@ -5,10 +5,12 @@ import type { NavItem } from "@/stores/uiStore";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { FloatingPill, escapeIsFree } from "@/components/shared/FloatingPill";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 const EXIT_MS = 140;
 
 export function ClipboardPill({ navItem }: { navItem: NavItem }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const clipboard = useVaultClipboardStore((s) => s.clipboard);
   const mine = clipboard && clipboard.tab === navItem ? clipboard : null;
@@ -31,9 +33,9 @@ export function ClipboardPill({ navItem }: { navItem: NavItem }) {
       if (e.key !== "Escape" || !escapeIsFree(e)) return;
       if (useVaultClipboardStore.getState().clipboard) useVaultClipboardStore.getState().clear();
     };
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, []);
+    view.addEventListener("keydown", onEscape);
+    return () => view.removeEventListener("keydown", onEscape);
+  }, [view]);
 
   if (!visible) return null;
 
@@ -49,9 +51,7 @@ export function ClipboardPill({ navItem }: { navItem: NavItem }) {
         {isCut ? t("common.clipboard.cut", { count }) : t("common.clipboard.copied", { count })}
       </span>
       <span style={{ color: "var(--t-text-dim)" }}>
-        {isCut
-          ? t("common.clipboard.toMove", { shortcut: getShortcutHint("paste") ?? "Ctrl+V" })
-          : t("common.clipboard.toPaste", { shortcut: getShortcutHint("paste") ?? "Ctrl+V" })}
+        {t(isCut ? "common.clipboard.toMove" : "common.clipboard.toPaste", { shortcut: getShortcutHint("paste") || "Ctrl+V" })}
       </span>
       <button
         data-testid="clipboard-pill-clear"

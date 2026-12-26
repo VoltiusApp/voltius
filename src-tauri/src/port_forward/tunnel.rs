@@ -1,4 +1,5 @@
 use crate::port_forward::ForwardError;
+use crate::ssh::client::SshClient;
 use crate::ssh::live_cells::read_cell;
 use crate::ssh::session::SessionHandle;
 use std::sync::atomic::AtomicU64;
@@ -29,6 +30,28 @@ pub fn check_unix_socket(path: &str) -> Result<(), ForwardError> {
             std::io::ErrorKind::InvalidInput,
             format!("{path:?} is not a Unix socket path"),
         )))
+    }
+}
+
+/// Opens a channel to `remote_host` on the server: `direct-streamlocal` for a socket path
+/// (OpenSSH's `ssh -L 8080:/var/run/docker.sock`), `direct-tcpip` otherwise.
+pub async fn open_target(
+    handle: &russh::client::Handle<SshClient>,
+    remote_host: &str,
+    remote_port: u16,
+    originator_port: u16,
+) -> Result<russh::Channel<russh::client::Msg>, russh::Error> {
+    if is_unix_socket(remote_host) {
+        handle.channel_open_direct_streamlocal(remote_host).await
+    } else {
+        handle
+            .channel_open_direct_tcpip(
+                remote_host,
+                remote_port as u32,
+                "127.0.0.1",
+                originator_port as u32,
+            )
+            .await
     }
 }
 
@@ -85,22 +108,7 @@ async fn bridge(
     // Read the handle per connection, not once at tunnel creation: the session
     // may have reconnected since, and the old handle is dead.
     let handle = read_cell(&handle);
-    let opened = if is_unix_socket(&remote_host) {
-        // OpenSSH's direct-streamlocal: `ssh -L 8080:/var/run/docker.sock`.
-        handle
-            .channel_open_direct_streamlocal(remote_host.as_str())
-            .await
-    } else {
-        handle
-            .channel_open_direct_tcpip(
-                &remote_host,
-                remote_port as u32,
-                "127.0.0.1",
-                local_port as u32,
-            )
-            .await
-    };
-    let ch = match opened {
+    let ch = match open_target(&handle, &remote_host, remote_port, local_port).await {
         Ok(c) => c,
         Err(e) => {
             // The usual reason for a socket: the server forbids it
@@ -133,58 +141,6 @@ b"
         assert!(check_unix_socket("/tmp/a\u{85}b").is_err());
         assert_eq!(target_port("/var/run/docker.sock", 8080), 0);
         assert_eq!(target_port("db", 5432), 5432);
-    }
-
-    /// Answers every channel with `OK` after noting what it was asked for.
-    struct Recorder(Arc<std::sync::Mutex<Vec<String>>>);
-
-    async fn answer(channel: russh::Channel<russh::server::Msg>) {
-        use tokio::io::AsyncWriteExt;
-        let (_read, write) = channel.split();
-        let mut writer = write.make_writer();
-        let _ = writer.write_all(b"OK").await;
-        let _ = write.eof().await;
-        let _ = write.close().await;
-    }
-
-    impl russh::server::Handler for Recorder {
-        type Error = russh::Error;
-
-        async fn auth_none(&mut self, _user: &str) -> Result<russh::server::Auth, Self::Error> {
-            Ok(russh::server::Auth::Accept)
-        }
-
-        async fn channel_open_direct_streamlocal(
-            &mut self,
-            channel: russh::Channel<russh::server::Msg>,
-            socket_path: &str,
-            reply: russh::server::ChannelOpenHandle,
-            _session: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            self.0
-                .lock()
-                .unwrap()
-                .push(format!("streamlocal {socket_path}"));
-            reply.accept().await;
-            tokio::spawn(answer(channel));
-            Ok(())
-        }
-
-        async fn channel_open_direct_tcpip(
-            &mut self,
-            channel: russh::Channel<russh::server::Msg>,
-            host: &str,
-            port: u32,
-            _originator_address: &str,
-            _originator_port: u32,
-            reply: russh::server::ChannelOpenHandle,
-            _session: &mut russh::server::Session,
-        ) -> Result<(), Self::Error> {
-            self.0.lock().unwrap().push(format!("tcpip {host}:{port}"));
-            reply.accept().await;
-            tokio::spawn(answer(channel));
-            Ok(())
-        }
     }
 
     async fn through(cell: &SessionHandle, remote_host: &str, remote_port: u16) -> Vec<u8> {
@@ -220,8 +176,7 @@ b"
     #[tokio::test]
     async fn a_path_opens_a_streamlocal_channel_and_a_host_a_tcpip_one() {
         use crate::known_hosts::KnownHostsStore;
-        use crate::port_forward::test_ssh::{host_key, serve_one};
-        use crate::ssh::client::SshClient;
+        use crate::port_forward::test_ssh::{host_key, serve_one, Recorder};
         use russh::keys::ssh_key::HashAlg;
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let port = serve_one(Default::default(), Recorder(Arc::clone(&seen))).await;

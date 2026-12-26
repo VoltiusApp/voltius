@@ -57,6 +57,7 @@
       "stop": "Stop",
       "leave": "Leave",
       "waitingForKey": "Waiting for the host…",
+      "reconnecting": "Reconnecting…",
       "keyFailed": "Host didn't share the key",
       "typingNeedsControl": "You're watching. Request control to type.",
       "typingEnded": "This shared session has ended."
@@ -96,6 +97,15 @@
       "sectionSaved": "SAVED",
       "sectionActive": "ACTIVE",
       "sectionSuppressed": "SUPPRESSED",
+      "sectionDetected": "DETECTED",
+      "notForwarded": "not forwarded",
+      "forward": "Forward",
+      "alwaysForward": "Always forward on this host",
+      "alwaysForwardUnavailable": "This host's settings can't be changed here",
+      "pauseAuto": "Pause automatic forwarding",
+      "resumeAuto": "Resume automatic forwarding",
+      "pauseUnavailable": "This host doesn't forward ports automatically",
+      "paused": "paused",
       "header": {
         "title": "Ports",
         "activeCount": "{{count}} active",
@@ -110,6 +120,13 @@
       },
       "toast": {
         "viewPorts": "View Ports →",
+        "always": "Always",
+        "detectedOne": "Port {{port}} detected",
+        "detectedOneOn": "Port {{port}} detected on {{host}}",
+        "detectedMany_one": "{{count}} port detected",
+        "detectedMany_other": "{{count}} ports detected",
+        "detectedManyOn_one": "{{count}} port detected on {{host}}",
+        "detectedManyOn_other": "{{count}} ports detected on {{host}}",
         "forwardedOne": "Port {{port}} → localhost:{{localPort}} forwarded",
         "forwardedMany_one": "{{count}} port forwarded",
         "forwardedMany_other": "{{count}} ports forwarded",
@@ -309,7 +326,13 @@
         "allowProxyCommandAndRetry": "Allow this command on this device and connect",
         "proxyCommandNotAllowed": "This host connects through a command on this device that hasn't been allowed here yet:",
         "allowProxyCommandFailed": "Couldn't save the approval: {{error}}",
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "allowLocalHostAndRetry": "Allow these settings on this device and connect",
+        "localHostTitle": "Allow this local terminal?",
+        "localHostHomeDirectory": "home directory",
+        "localHostNone": "none",
+        "localHostNotAllowed": "This local host runs commands on this device that haven't been allowed here yet:",
+        "allowLocalHostFailed": "Couldn't save the approval: {{error}}"
       },
       "hostKeyConflict": {
         "title": "HOST KEY CHANGED",
@@ -322,7 +345,14 @@
         "unknownTitle": "UNVERIFIED HOST KEY",
         "unknownDescription": "<host>{{address}}</host> presented a key this device hasn't seen.",
         "certificateExpected": "A trusted certificate authority covers this host, but it presented no valid certificate from that authority. Trust this key only if you checked its fingerprint another way.",
-        "trust": "Trust this key"
+        "trust": "Trust this key",
+        "certificate": {
+          "title": "CERTIFICATE CHANGED",
+          "description": "The certificate for <host>{{address}}</host> has changed.",
+          "unknownTitle": "UNVERIFIED CERTIFICATE",
+          "unknownDescription": "<host>{{address}}</host> presented a certificate this device hasn't seen.",
+          "trust": "Trust this certificate"
+        }
       },
       "passphrasePrompt": {
         "title": "KEY PASSPHRASE REQUIRED",
@@ -370,6 +400,10 @@
         "ownNote": "Only you. Teammates keep the host's own settings.",
         "teamNote": "Everyone updates {{host}} for the whole team. Only me leaves the host as it is."
       },
+      "agentWait": {
+        "title": "Waiting for the SSH agent",
+        "description": "Enter your security key's PIN if asked, then touch the key when it blinks. Or approve the request in your agent."
+      },
       "authQuestion": {
         "title": "The server asks",
         "host": "Sign-in to {{host}}",
@@ -382,10 +416,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIAL",
+        "telnet": "TELNET",
         "local": "LOCAL"
       },
       "localSystemFallback": "Local system",
       "serialFallback": "serial",
+      "telnetUnencrypted": "Not encrypted",
+      "telnetPlaintext": "Telnet sends everything in plain text, passwords included. Reach the host through a jump host to keep that traffic off the wider network.",
       "pingUp": "Up · {{ms}}ms",
       "pingDown": "Down",
       "pingUnknown": "Unknown",
@@ -401,6 +438,9 @@
       "serialRtsFlowControlled": "RTS is driven by RTS/CTS flow control",
       "serialBreak": "Send a break signal",
       "systemMetricsTitle": "System metrics",
+      "detectedPorts_one": "{{count}} detected",
+      "detectedPorts_other": "{{count}} detected",
+      "detectionOff": "off",
       "activeTunnels_one": "{{count}} active tunnel",
       "activeTunnels_other": "{{count}} active tunnels",
       "cpu": "CPU {{pct}}%",
@@ -413,7 +453,8 @@
     "xterm": {
       "linkTooltip": "Alt+click to open",
       "sessionClosed": "Session closed",
-      "serialClosed": "Serial connection closed"
+      "serialClosed": "Serial connection closed",
+      "restoredNewShell": "Previous session ended on the server. New shell started."
     },
     "pasteImage": {
       "uploading": "Uploading screenshot",

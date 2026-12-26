@@ -46,13 +46,17 @@ const held = (): boolean => [...holds].map((hold) => {
   }
 }).includes(true);
 
+const LISTENED_KEY = "voltius.close-listened";
+
 async function listen(): Promise<() => void> {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  return getCurrentWindow().onCloseRequested(async (event) => {
+  const unlisten = await getCurrentWindow().onCloseRequested(async (event) => {
     event.preventDefault();
     if (held()) return;
     await quitApp().catch(forceQuit);
   });
+  sessionStorage.setItem(LISTENED_KEY, "1");
+  return unlisten;
 }
 
 // Listening makes Rust leave every close to the webview, so only while a hook or a hold needs it.
@@ -86,3 +90,8 @@ const register = <T>(set: Set<T>, entry: T): (() => void) => {
 export const addQuitHook = (hook: QuitHook): (() => void) => register(hooks, hook);
 
 export const addQuitHold = (hold: QuitHold): (() => void) => register(holds, hold);
+
+/** Tauri keeps a reloaded page's close listener and goes on blocking the close for it, so the new page must answer. */
+export function answerCloseAfterReload(): void {
+  if (sessionStorage.getItem(LISTENED_KEY)) addQuitHold(() => false);
+}

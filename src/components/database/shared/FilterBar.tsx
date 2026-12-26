@@ -8,7 +8,7 @@ import { tableColumnsOf } from "@/lib/database/editing";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import { GREYED_CLASS } from "@/components/shared/greyed";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedProps } from "@/components/mobile/tapOrExplain";
 import { Kbd } from "@/components/shared/Kbd";
 import { FilterSteps, type FilterStepsLayout } from "./FilterSteps";
 import { rowsTotal } from "./tableScroll";
@@ -45,10 +45,10 @@ export function useFilterActions(sessionId: string, tab: DbQueryTab) {
 }
 
 const greyed = (layout: FilterStepsLayout, blocked: string | null, run: (e: MouseEvent<HTMLButtonElement>) => void, tip?: string) =>
-  layout === "sheet" ? greyedTapProps(blocked, run) : { disabled: !!blocked, title: blocked ?? tip, onClick: run };
+  greyedProps(layout === "sheet", blocked, run, tip);
 
 const CHIP: Record<FilterStepsLayout, { chip: string; label: string; remove: string; icon: number }> = {
-  popover: { chip: "rounded-lg text-[11px]", label: "max-w-80 pl-2 pr-1 py-1", remove: "pr-1.5 py-1", icon: 12 },
+  popover: { chip: "rounded-lg text-2xs", label: "max-w-80 pl-2 pr-1 py-1", remove: "pr-1.5 py-1", icon: 12 },
   sheet: { chip: "shrink-0 rounded-full text-sm", label: "max-w-64 h-11 pl-4", remove: "justify-center w-11 h-11", icon: 16 },
 };
 
@@ -182,7 +182,7 @@ function WhereField({ whereText, blocked, onApply }: { whereText: string; blocke
       className={`flex flex-1 items-center gap-2 h-7 min-w-48 px-2.5 rounded-lg bg-(--t-bg-input) border border-(--t-border-hover) ${blocked ? "opacity-50" : ""}`}
       title={blocked ?? t("database.filter.whereTip")}
     >
-      <span className="shrink-0 font-mono text-[10px] font-bold tracking-wider text-(--t-text-dim)">WHERE</span>
+      <span className="shrink-0 font-mono text-3xs font-bold tracking-wider text-(--t-text-dim)">WHERE</span>
       <input
         ref={inputRef}
         value={draft}

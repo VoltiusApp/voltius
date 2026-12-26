@@ -19,6 +19,22 @@ let teamsEpoch = -1;
 
 const refreshPolicy = (teams: Team[]) => void refreshTeamPolicy(teams).catch(logFailure("refreshTeamPolicy"));
 
+/** `online(userId)` is the member's new presence, or undefined to leave the row as it is. */
+function withPresence(
+  membersByTeam: Record<string, TeamMember[]>,
+  online: (userId: string) => boolean | undefined,
+): Record<string, TeamMember[]> {
+  return Object.fromEntries(
+    Object.entries(membersByTeam).map(([teamId, members]) => [
+      teamId,
+      members.map((m) => {
+        const isOnline = online(m.user_id);
+        return isOnline === undefined ? m : { ...m, is_online: isOnline };
+      }),
+    ]),
+  );
+}
+
 interface TeamStore {
   teams: Team[];
   membersByTeam: Record<string, TeamMember[]>;
@@ -44,6 +60,8 @@ interface TeamStore {
   setActiveTeam: (teamId: string | null) => void;
   getActiveMembers: () => TeamMember[];
   setMemberOnline: (userId: string, online: boolean) => void;
+  /** Every loaded member row takes its presence from `onlineIds`, except mine, which `setSelfOnline` owns. */
+  setTeammatesOnline: (onlineIds: Set<string>, myUserId: string) => void;
   setSelfOnline: (userId: string, online: boolean) => void;
   loadPendingInvitations: (teamId: string) => Promise<void>;
   loadJoinRequests: (teamId: string) => Promise<void>;
@@ -257,13 +275,11 @@ export const useTeamStore = create<TeamStore>()(
   },
 
   setMemberOnline: (userId, online) =>
+    set((state) => ({ membersByTeam: withPresence(state.membersByTeam, (id) => (id === userId ? online : undefined)) })),
+
+  setTeammatesOnline: (onlineIds, myUserId) =>
     set((state) => ({
-      membersByTeam: Object.fromEntries(
-        Object.entries(state.membersByTeam).map(([teamId, members]) => [
-          teamId,
-          members.map((m) => m.user_id === userId ? { ...m, is_online: online } : m),
-        ])
-      ),
+      membersByTeam: withPresence(state.membersByTeam, (id) => (id === myUserId ? undefined : onlineIds.has(id))),
     })),
 
   loadRoles: async (teamId) => {

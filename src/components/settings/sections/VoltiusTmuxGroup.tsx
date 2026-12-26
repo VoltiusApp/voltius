@@ -4,6 +4,7 @@ import { useTmuxPinVersion } from "@/services/tmuxInstall";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
 import { SETTINGS_ROW_BUTTON, SettingRow, SettingsGroup } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function VoltiusTmuxRow({ connectionId }: { connectionId: string }) {
   const { t } = useTranslation();
@@ -20,7 +21,7 @@ function VoltiusTmuxRow({ connectionId }: { connectionId: string }) {
   }
 
   const button = (label: string, onClick: () => void) => (
-    <button type="button" className={SETTINGS_ROW_BUTTON} disabled={!live || !!installing} title={installing ? undefined : gate} onClick={onClick}>
+    <button type="button" className={SETTINGS_ROW_BUTTON} disabled={!live || !!installing} {...reasonTitle(installing ? undefined : gate)} onClick={onClick}>
       {label}
     </button>
   );

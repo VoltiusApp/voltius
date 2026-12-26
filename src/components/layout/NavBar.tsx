@@ -49,7 +49,7 @@ export default function NavBar() {
 
   return (
     <div
-      className="flex items-center shrink-0 px-2.5 border-b gap-0.5"
+      className="flex items-center shrink-0 px-[calc(var(--bar-gutter)-var(--spacing)*2.5)] border-b gap-0.5"
       style={{
         height: "2.75rem",
         background: "transparent",
@@ -83,8 +83,10 @@ function NavTabButton({
   const { createRipple, rippleEls } = useRipple();
   return (
     <button
+      type="button"
       onClick={onClick}
       title={item.lockedReason}
+      aria-current={isActive ? "page" : undefined}
       onPointerDown={createRipple}
       className="relative flex items-center gap-2 px-3.5 h-full text-sm font-medium shrink-0 transition-colors overflow-hidden"
       style={{

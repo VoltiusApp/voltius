@@ -42,10 +42,14 @@ concurrency:
   group: publish-installers
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   # One place resolves the tag for every channel below. It used to be repeated
   # per job, which meant each new channel copied the same three lines.
   tag:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -60,9 +64,10 @@ jobs:
   homebrew:
     needs: tag
     runs-on: macos-latest
+    environment: release
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate and audit the cask
         uses: ./.github/actions/cask-audit
@@ -92,6 +97,7 @@ jobs:
   winget:
     needs: tag
     runs-on: ubuntu-latest
+    environment: release
     steps:
       # komac branches the fork from upstream, and once kipavy/winget-pkgs falls
       # behind microsoft/winget-pkgs it fails with "kipavy does not have the
@@ -125,7 +131,7 @@ jobs:
             echo "::warning::Could not fast-forward the fork; continuing."
 
       - name: Submit/update winget manifest
-        uses: vedantmgoyal9/winget-releaser@v2
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: Voltius.Voltius
           release-tag: ${{ needs.tag.outputs.tag }}
@@ -147,9 +153,10 @@ jobs:
   aur:
     needs: tag
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Skip when the AUR key is not configured
         id: guard

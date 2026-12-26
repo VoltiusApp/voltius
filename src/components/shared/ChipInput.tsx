@@ -13,6 +13,8 @@ interface ChipInputProps {
   itemLabel?: (item: string) => ReactNode;
   removeOnBackspace?: boolean;
   addOnBlur?: boolean;
+  /** Off where an item may hold a comma. */
+  addOnComma?: boolean;
   keepPlaceholder?: boolean;
   placeholder?: string;
   emptyIcon?: string;
@@ -22,7 +24,7 @@ interface ChipInputProps {
 }
 
 export function ChipInput({
-  value, input, onInputChange, onAdd, onRemove, renderChip, removeLabel, itemLabel, removeOnBackspace = true, addOnBlur = false, keepPlaceholder = false, placeholder, emptyIcon, ariaLabel, onFocus, onEscape,
+  value, input, onInputChange, onAdd, onRemove, renderChip, removeLabel, itemLabel, removeOnBackspace = true, addOnBlur = false, addOnComma = true, keepPlaceholder = false, placeholder, emptyIcon, ariaLabel, onFocus, onEscape,
 }: ChipInputProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -30,7 +32,7 @@ export function ChipInput({
   // Android keyboards send no usable keydown for a comma, so it is read from the text.
   const handleChange = (text: string) => {
     const word = text.slice(0, -1).trim();
-    if (text.endsWith(",") && word) onAdd(word);
+    if (addOnComma && text.endsWith(",") && word) onAdd(word);
     else onInputChange(text);
   };
 

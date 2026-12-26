@@ -1,9 +1,11 @@
 import type { Connection } from "@/types";
-import { webDefaultPort } from "@/utils/connectionType";
+import { DESKTOP_DEFAULT_PORT, desktopProtocol, type DesktopProtocol, TELNET_DEFAULT_PORT, webDefaultPort, hostAndPort } from "@/utils/connectionType";
 
 export type QuickConnectTarget =
   | { kind: "ssh"; user: string; host: string; port: number }
   | { kind: "web"; host: string; port: number; secure: boolean }
+  | { kind: "desktop"; protocol: DesktopProtocol; host: string; port: number }
+  | { kind: "telnet"; host: string; port: number; user?: string }
   | { kind: "serial"; port?: string }
   | { kind: "local"; shell?: string };
 
@@ -14,7 +16,9 @@ export type QuickConnectIntent = QuickConnectTarget | QuickConnectInvalidPort | 
 const DEVICE_PATH_RE = /^(\/dev\/tty\S+|\/dev\/cu\.\S+|COM\d+)$/i;
 const BARE_WORD_RE = /^[\w.-]+$/;
 
-const WEB_RE = /^(https?)(?:\s*:\/\/|\s+)(\S+)$/i;
+const ADDRESS_RE = /^(https?|vnc|rdp)(?:\s*:\/\/|\s+)(\S+)$/i;
+// "telnet [user@]host[:port]", a telnet:// URL, or the telnet command's own "telnet host port".
+const TELNET_RE = /^telnet(?:\s*:\/\/|\s+)(?:([^\s@/]+)@)?([^\s/?#]+)[^\s]*(?:\s+(\S+))?$/i;
 
 export function parseQuickConnect(raw: string): QuickConnectIntent {
   const trimmed = raw.trim();
@@ -34,14 +38,25 @@ export function parseQuickConnect(raw: string): QuickConnectIntent {
   if (DEVICE_PATH_RE.test(trimmed)) return { kind: "serial", port: trimmed };
 
   // Before ssh, which takes any ":port".
-  const webMatch = WEB_RE.exec(trimmed);
-  const webAddress = webMatch && splitHostPort(webMatch[2].split(/[/?#]/, 1)[0]);
-  if (webMatch && webAddress) {
-    const secure = webMatch[1].toLowerCase() === "https";
-    if (webAddress.port === undefined) return { kind: "web", host: webAddress.host, port: webDefaultPort(secure), secure };
-    const port = parsePort(webAddress.port);
-    if (port === null) return { kind: "invalid-port", port: webAddress.port };
-    return { kind: "web", host: webAddress.host, port, secure };
+  const telnet = TELNET_RE.exec(trimmed);
+  const telnetAddress = telnet && splitHostPort(telnet[2]);
+  if (telnet && telnetAddress) {
+    const [, user, , portArg] = telnet;
+    const portText = portArg ?? telnetAddress.port;
+    const port = portText === undefined ? TELNET_DEFAULT_PORT : parsePort(portText);
+    if (port === null) return { kind: "invalid-port", port: portText! };
+    return { kind: "telnet", host: telnetAddress.host, port, ...(user && { user }) };
+  }
+
+  const addressMatch = ADDRESS_RE.exec(trimmed);
+  const schemed = addressMatch && splitHostPort(addressMatch[2].split(/[/?#]/, 1)[0]);
+  if (addressMatch && schemed) {
+    const scheme = addressMatch[1].toLowerCase();
+    const secure = scheme === "https";
+    const desktop = desktopProtocol({ connection_type: scheme });
+    const port = schemed.port === undefined ? (desktop ? DESKTOP_DEFAULT_PORT[desktop] : webDefaultPort(secure)) : parsePort(schemed.port);
+    if (port === null) return { kind: "invalid-port", port: schemed.port! };
+    return desktop ? { kind: "desktop", protocol: desktop, host: schemed.host, port } : { kind: "web", host: schemed.host, port, secure };
   }
 
   // ssh
@@ -125,10 +140,16 @@ export function buildQuickConnectConnection(
   return ephemeralConnection({ name: `${intent.user}@${intent.host}`, host: intent.host, port: intent.port, username: intent.user });
 }
 
-/** Ephemeral, unsaved Connection for a web quick-connect target. */
-export function buildWebQuickConnectConnection(
-  intent: Extract<QuickConnectTarget, { kind: "web" }>,
+/** Ephemeral, unsaved Connection for a web, remote desktop or Telnet quick-connect target, named after its address. */
+export function buildAddressQuickConnectConnection(
+  intent: Extract<QuickConnectTarget, { kind: "web" | "desktop" | "telnet" }>,
 ): Connection {
-  const name = intent.port === webDefaultPort(intent.secure) ? intent.host : `${intent.host}:${intent.port}`;
-  return ephemeralConnection({ name, host: intent.host, port: intent.port, username: "", connection_type: "web", web_secure: intent.secure });
+  const [type, defaultPort] = intent.kind === "web"
+    ? [{ connection_type: "web", web_secure: intent.secure } as const, webDefaultPort(intent.secure)]
+    : intent.kind === "telnet"
+      ? [{ connection_type: "telnet" } as const, TELNET_DEFAULT_PORT]
+      : [{ connection_type: intent.protocol }, DESKTOP_DEFAULT_PORT[intent.protocol]];
+  const name = intent.port === defaultPort ? intent.host : hostAndPort(intent);
+  const username = intent.kind === "telnet" ? (intent.user ?? "") : "";
+  return ephemeralConnection({ name, host: intent.host, port: intent.port, username, ...type });
 }

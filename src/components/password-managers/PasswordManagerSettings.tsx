@@ -69,7 +69,7 @@ export function PasswordManagerSettings() {
 
   return (
     <div data-pm-settings>
-      <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{t(k("title"))}</h3>
+      <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{t(k("title"))}</h3>
       {!desktop && <p className="mb-2 text-xs text-(--t-text-dim)">{t(k("desktopOnly"))}</p>}
       <div className="rounded-xl border border-(--t-border) divide-y divide-(--t-border)">
         <div className="flex items-start justify-between gap-4 px-4 py-3">

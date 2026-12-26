@@ -7,9 +7,9 @@ import { USER_DATA_HANDLERS } from "@/services/user-data/registry";
 describe("settings domain toggles", () => {
   beforeEach(() => useSyncPrefsStore.setState({ syncSettingDomains: {} }));
 
-  test("lists the five toggleable domains and not vaults", () => {
+  test("lists the six toggleable domains and not vaults", () => {
     expect(SYNC_SETTING_DOMAINS.map((d) => d.id)).toEqual([
-      "themes", "uiPreferences", "shortcuts", "appSettings", "recentPeople",
+      "themes", "uiPreferences", "shortcuts", "appSettings", "recentPeople", "sftpPairs",
     ]);
   });
 

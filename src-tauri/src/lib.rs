@@ -16,6 +16,7 @@ mod connect_cancel;
 mod crypto;
 mod database;
 mod device_files;
+mod device_trust;
 mod docker;
 mod error;
 mod ftp;
@@ -47,6 +48,7 @@ mod processes;
 mod proxmox;
 mod proxy;
 mod recent_ids;
+mod remote_desktop;
 mod scratch;
 mod serial;
 mod sftp;
@@ -56,17 +58,28 @@ mod storage;
 mod sysinfo_support;
 mod system_auth;
 mod system_bars;
+mod telnet;
 mod terminal_kbd;
 mod terminal_output;
+#[cfg(desktop)]
+mod terminal_windows;
 mod tls;
 mod tmux_pin;
+#[cfg(target_os = "macos")]
+mod traffic_lights;
+#[cfg(target_os = "linux")]
+mod undecorated_resize;
 mod updater;
 mod vault_auth;
 mod wake;
 mod web_proxy;
 mod webdav;
 #[cfg(windows)]
+mod webview2_recovery;
+#[cfg(windows)]
 mod win_security;
+#[cfg(windows)]
+mod windows_jump_list;
 
 use commands::http::HttpSseStreamManager;
 use docker::stream::DockerLogStreamManager;
@@ -151,6 +164,12 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     linux_gfx::apply_startup_workarounds();
 
+    // The RD Gateway's TLS reads OpenSSL-style roots, which Android keeps here.
+    #[cfg(target_os = "android")]
+    if std::env::var_os("SSL_CERT_DIR").is_none() {
+        std::env::set_var("SSL_CERT_DIR", "/system/etc/security/cacerts");
+    }
+
     // Tauri's default async runtime uses tokio's default worker-thread stack,
     // which on Windows is too small for process_kill's call chain (sysinfo
     // refresh / russh channel I/O) and overflows the stack
@@ -186,6 +205,10 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             use tauri::Manager;
+            if argv.iter().skip(1).any(|arg| arg == "--new-window") {
+                terminal_windows::request_window(app);
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -242,11 +265,12 @@ pub fn run() {
             .plugin(main_window::state_plugin());
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        builder = terminal_windows::with_new_window_menu(builder);
+    }
+
     builder
-        // `WebviewWindow::on_page_load` doesn't exist in this Tauri version (it's
-        // builder-only, and our windows come from tauri.conf.json, not code); the
-        // app-level hook below is the only way to observe reloads.
-        //
         // A reload destroys the listener that would answer bridge requests.
         // Without this every in-flight request hangs until its timeout.
         .on_page_load(|webview, payload| {
@@ -255,10 +279,14 @@ pub fn run() {
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 let app = webview.app_handle().clone();
+                #[cfg(desktop)]
+                terminal_windows::close_for_reload(&app);
                 let devices = app.clone();
                 // Drain before returning: a connect from the new page must see the new reload count.
                 let drained = app.state::<device_files::link::DeviceLinks>().drain();
                 tauri::async_runtime::spawn(app.state::<database::DbSessions>().close_all());
+                app.state::<remote_desktop::DesktopSessions>().close_all();
+                app.state::<telnet::TelnetSessions>().close_all();
                 tauri::async_runtime::spawn(async move {
                     commands::device_files::close_sessions(
                         &devices.state::<SftpManager>(),
@@ -284,7 +312,14 @@ pub fn run() {
             log::set_max_level(log::LevelFilter::Info);
 
             #[cfg(desktop)]
-            main_window::restore_and_show(app.handle());
+            {
+                #[cfg(windows)]
+                windows_jump_list::install(&app.config().identifier);
+                terminal_windows::create_main(app)?;
+                main_window::restore_and_show(app.handle());
+                #[cfg(target_os = "macos")]
+                main_window::watch_fullscreen(app.handle());
+            }
 
             #[cfg(target_os = "ios")]
             {
@@ -318,6 +353,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_ctx::set_app(app.handle());
             commands::uploads::sweep_stale_copies(app.handle());
+            crate::local::session::sweep_stale_key_files(app.handle());
             app.manage(KnownHostsStore::load());
             app.manage(std::sync::Arc::new(
                 crate::ssh::auth_prompt::PendingPrompts::new(),
@@ -349,11 +385,19 @@ pub fn run() {
         .manage(SecretsStore::new())
         .manage(SftpManager::new())
         .manage(SerialSessionManager::new())
+        .manage(telnet::TelnetSessions::default())
         .manage(commands::lan_sync::LanSyncState::default())
         .manage(device_files::link::DeviceLinks::default())
         .manage(database::DbSessions::default())
         .manage(database::pgpass::PgpassListing::default())
+        .manage(remote_desktop::DesktopSessions::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            terminal_windows::terminal_window_ready,
+            #[cfg(desktop)]
+            terminal_windows::take_window_requests,
+            #[cfg(desktop)]
+            terminal_windows::title_bar_double_click_action,
             auth::auth_challenge,
             auth::auth_device,
             auth::auth_login,
@@ -402,6 +446,7 @@ pub fn run() {
             commands::folders::folder_adopt,
             commands::folders::folder_delete,
             commands::folders::folder_move_objects,
+            commands::sort_keys::vault_set_sort_keys,
             commands::identities::identity_list,
             commands::identities::identity_save,
             commands::identities::identity_update,
@@ -438,6 +483,7 @@ pub fn run() {
             commands::keychain::keychain_delete,
             commands::vault_secret::vault_secret_state,
             commands::vault_secret::vault_secret_seal_available,
+            commands::vault_secret::vault_secret_key_protection,
             commands::vault_secret::vault_secret_get,
             commands::vault_secret::vault_secret_set,
             commands::vault_secret::vault_secret_bind,
@@ -548,11 +594,16 @@ pub fn run() {
             commands::password_managers::pm_links_load,
             commands::password_managers::pm_links_save,
             commands::local::local_list_shells,
+            commands::local::local_program_exists,
             commands::local::local_connect,
             commands::local::local_ready,
+            local::trust::local_host_trust,
+            local::trust::local_host_trusted,
+            local::trust::local_host_revoke,
             terminal_output::terminal_output_attach,
             terminal_output::terminal_output_detach,
             commands::local::local_disconnect,
+            commands::local::local_startup_settled,
             commands::local::local_send_input,
             commands::local::local_resize,
             commands::http::http_request,
@@ -566,6 +617,7 @@ pub fn run() {
             commands::openssh::openssh_config_read,
             commands::securecrt::securecrt_read_config,
             commands::securecrt::securecrt_decrypt,
+            commands::remmina::remmina_read_profiles,
             commands::zoc::zoc_host_directory,
             commands::fs::fs_home_dir,
             commands::fs::fs_list_dir,
@@ -575,6 +627,7 @@ pub fn run() {
             commands::fs::fs_write_text_home,
             commands::fs::fs_exists_home,
             commands::fs::fs_stat,
+            commands::fs::fs_read_bytes,
             commands::fs::fs_read_file,
             commands::fs::fs_read_image,
             commands::clipboard::clipboard_write_rgba,
@@ -597,6 +650,18 @@ pub fn run() {
             commands::sftp::sftp_mark_resume,
             commands::sftp::sftp_stat,
             commands::sftp::sftp_connect,
+            remote_desktop::desktop_open,
+            remote_desktop::desktop_input,
+            remote_desktop::desktop_clipboard,
+            remote_desktop::desktop_visible,
+            remote_desktop::desktop_frame_done,
+            remote_desktop::desktop_resize,
+            remote_desktop::desktop_close,
+            remote_desktop::desktop_files_fetch,
+            remote_desktop::desktop_files_offer,
+            remote_desktop::desktop_files_zip,
+            #[cfg(desktop)]
+            remote_desktop::desktop_drag_out,
             database::db_open,
             database::db_databases,
             database::db_execute,
@@ -697,6 +762,7 @@ pub fn run() {
             commands::plugins::plugin_write_file,
             commands::plugins::plugin_delete,
             commands::plugins::plugin_resolve_path,
+            commands::plugins::plugin_read_bundle,
             commands::plugins::plugins_list_seeded,
             commands::plugins::plugin_seeded_read,
             commands::plugins::plugin_fetch_url,
@@ -720,12 +786,13 @@ pub fn run() {
             commands::port_forwarding_rules::pf_rule_duplicate,
             commands::port_forwarding_rules::pf_rule_move_folder,
             commands::port_forwarding_tunnels::pf_get_state,
-            commands::port_forwarding_tunnels::pf_tunnel_resume_auto,
+            commands::port_forwarding_tunnels::pf_forward_detected,
             commands::port_forwarding_tunnels::pf_tunnel_list,
             commands::port_forwarding_tunnels::pf_tunnel_open,
             commands::port_forwarding_tunnels::pf_tunnel_close,
-            commands::port_forwarding_tunnels::pf_tunnel_get_auto,
-            commands::port_forwarding_tunnels::pf_tunnel_set_auto,
+            commands::port_forwarding_tunnels::pf_forward_all,
+            commands::port_forwarding_tunnels::pf_set_detect_policy,
+            commands::port_forwarding_tunnels::pf_set_paused,
             commands::metrics::metrics_start,
             commands::metrics::metrics_stop,
             commands::processes::processes_start,
@@ -783,6 +850,10 @@ pub fn run() {
             serial::connect::serial_set_line,
             serial::connect::serial_send_break,
             serial::connect::serial_disconnect,
+            telnet::telnet_connect,
+            telnet::telnet_write,
+            telnet::telnet_resize,
+            telnet::telnet_disconnect,
             commands::mcp::mcp_bridge_reply,
             commands::mcp::mcp_consumer_ready,
             commands::mcp::mcp_set_enabled,
@@ -795,17 +866,38 @@ pub fn run() {
             host_links::host_shortcut_create,
             host_links::host_link_verify,
             wake::wake_on_lan,
+            ssh::agent::ssh_agent_keys,
+            ssh::agent::ssh_agent_path,
+            ssh::agent::ssh_agent_set_path,
             proxy::command::proxy_command_trust,
             proxy::command::proxy_command_trusted,
             proxy::command::proxy_command_revoke,
         ])
-        .build(tauri::generate_context!())
+        .build({
+            let context = tauri::generate_context!();
+            #[cfg(desktop)]
+            let context = {
+                let mut context = context;
+                // Install the window.open handler on the configured main webview.
+                for window in &mut context.config_mut().app.windows {
+                    if window.label == "main" {
+                        window.create = false;
+                    }
+                }
+                context
+            };
+            context
+        })
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<SerialSessionManager>().release_all();
                 proxy::command::kill_all();
+                voltius_desktop::rdp::remove_unfinished();
+                crate::local::session::sweep_stale_key_files(app);
+                #[cfg(target_os = "macos")]
+                main_window::drop_fullscreen_bounds(app);
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }

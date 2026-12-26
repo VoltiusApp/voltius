@@ -26,7 +26,9 @@
       "moreOptions": "更多选项",
       "closePanel": "关闭面板",
       "showPassword": "显示密码",
-      "hidePassword": "隐藏密码"
+      "hidePassword": "隐藏密码",
+      "undo": "撤销",
+      "redo": "重做"
     },
     "entity": {
       "host": "主机",
@@ -75,7 +77,11 @@
       "fileSaved": "已保存到 {{path}}",
       "fileSaveFailed": "无法保存文件：{{error}}",
       "sessionRevoked": "此设备已退出您的 Voltius 账户。请重新登录以继续同步。",
-      "signInAgain": "登录"
+      "signInAgain": "登录",
+      "undone": "已撤销：{{action}}",
+      "redone": "已重做：{{action}}",
+      "localHostDesktopOnly": "本地终端请在桌面应用中打开。",
+      "localStartupSkipped": "shell 始终未显示提示符，启动命令未执行。"
     },
     "objectSync": {
       "notSynced": "未同步 · 仅保留在本设备",
@@ -89,11 +95,13 @@
       "identityPickUnavailable": "你在 {{host}} 的身份不可用",
       "failedToListIdentityPicks": "无法加载你的身份选择（{{status}}）",
       "failedToSaveIdentityPick": "无法保存你的身份选择（{{status}}）",
+      "localDataKeptChanging": "本地数据不断变化，无法完成合并。请重试。",
       "notConnectedToServer": "未连接到服务器",
       "notAuthenticated": "未认证",
       "invalidSessionKey": "会话密钥必须为 32 字节",
       "sessionExpired": "会话已过期——请重新登录",
       "connectNotAllowed": "你没有连接到此主机的权限",
+      "hostNeedsNewerVersion": "此主机需要更新版本的 Voltius",
       "vaultLocked": "保险库已锁定",
       "vaultUnreadable": "无法用您的密钥打开本设备的保险库",
       "identityUnproven": "本设备无法验证您的账户密钥。请退出登录后使用主密码重新登录。",
@@ -102,6 +110,7 @@
       "connectionNotFound": "未找到连接",
       "noConnectionsSelected": "未选择连接",
       "serialPortConfigNotFound": "未找到串口配置",
+      "telnetDisabled": "Telnet 主机已关闭。可在设置的“主机”中开启。",
       "connectionConfigNotFound": "未找到连接配置",
       "failedToFetchAuditLogs": "获取审计日志失败：{{status}}",
       "failedToExportAuditLogs": "导出审计日志失败：{{status}}",
@@ -210,6 +219,9 @@
       "hostDidNotShareKey": "主持人未共享会话密钥。请让对方重新共享。",
       "invalidJson": "JSON 无效",
       "notVoltiusExportBundle": "不是 Voltius 导出包（需要 { version: 1, ... }）",
+      "exportBundleTooNew": "此备份需要较新版本的 Voltius。请更新 Voltius 后再导入。",
+      "malformedExportBundle": "文件已损坏：\"{{collection}}\" 不是记录列表。",
+      "exportSecretsUnreadable": "导出已停止：无法读取 {{names}} 的机密信息。请重试，或将这些项目排除在导出之外。",
       "invalidEncryptedFile": "加密文件无效",
       "notEncryptedVoltiusBackup": "不是加密的 Voltius 备份",
       "unsupportedEncryptedBackup": "不支持的加密 Voltius 备份",
@@ -321,7 +333,24 @@
     "history": {
       "movedItems_other": "已移动 {{count}} 个项目",
       "pastedItems_other": "已粘贴 {{count}} 个项目",
-      "movedToFolder_other": "已将 {{count}} 个项目移至文件夹"
+      "movedToFolder_other": "已将 {{count}} 个项目移至文件夹",
+      "connectionCreated": "已添加主机“{{name}}”",
+      "connectionUpdated": "已编辑主机“{{name}}”",
+      "connectionDeleted": "已删除主机“{{name}}”",
+      "identityCreated": "已添加身份“{{name}}”",
+      "identityUpdated": "已编辑身份“{{name}}”",
+      "identityDeleted": "已删除身份“{{name}}”",
+      "keyCreated": "已添加密钥“{{name}}”",
+      "keyUpdated": "已编辑密钥“{{name}}”",
+      "keyDeleted": "已删除密钥“{{name}}”",
+      "snippetCreated": "已添加代码片段“{{name}}”",
+      "snippetUpdated": "已编辑代码片段“{{name}}”",
+      "snippetDeleted": "已删除代码片段“{{name}}”",
+      "folderCreated": "已添加文件夹“{{name}}”",
+      "folderUpdated": "已编辑文件夹“{{name}}”",
+      "tagDeleted": "已删除标签“{{name}}”",
+      "tagRenamed": "已将标签“{{from}}”重命名为“{{to}}”",
+      "distroChanged": "已更改“{{name}}”的发行版"
     }
   }
 }

@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ fetchAuth: vi.fn() }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/authFetch", () => ({ fetchAuthJson: h.fetchAuth }));
-vi.mock("@/services/authTokens", () => ({ getServerUrl: async () => "https://srv", getJwt: async () => "jwt" }));
+vi.mock("@/services/authTokens", () => ({ getServerUrl: async () => "https://srv", getJwt: async () => "jwt", currentJwt: async () => "jwt" }));
 vi.mock("@/services/featureDisabled", () => ({ featureDisabledError: async () => null }));
 vi.mock("@/services/planRequired", () => ({ refuseIfPlanRequired: () => {} }));
 

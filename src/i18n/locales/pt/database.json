@@ -57,7 +57,16 @@
       "test": "Testar",
       "testTitle": "Abrir uma ligação com estas definições e depois fechá-la",
       "testSucceeded": "Ligado a {{name}}.",
-      "testFailed": "A ligação falhou: {{error}}"
+      "testFailed": "A ligação falhou: {{error}}",
+      "route": "Ligar através de",
+      "routeTcp": "TCP",
+      "routeSocket": "Socket Unix",
+      "socketPath": "Caminho do socket",
+      "socketHint": "Aberto no último anfitrião de salto. As contas MariaDB e MySQL que usam unix_socket entram sem palavra-passe quando o utilizador da base de dados tem o mesmo nome que o utilizador SSH nesse anfitrião.",
+      "socketHintPostgres": "Aberto no último anfitrião de salto. Com autenticação peer, o PostgreSQL entra sem palavra-passe quando a função da base de dados tem o mesmo nome que o utilizador SSH nesse anfitrião. A pasta do socket, como /var/run/postgresql, também funciona.",
+      "socketNeedsJumpHost": "Adicione o anfitrião onde a base de dados corre como anfitrião de salto, o socket é aberto lá.",
+      "socketPathInvalid": "Introduza um caminho absoluto, por exemplo {{example}}.",
+      "socketStep": "A abrir o socket"
     },
     "card": {
       "openTitle": "Abrir base de dados"
@@ -365,16 +374,20 @@
       "menu": "Encontrar bases de dados…",
       "importFromHost": "Importar de um anfitrião…",
       "title": "Bases de dados em {{host}}",
-      "searching": "A procurar contentores de bases de dados em {{host}}…",
-      "emptyTitle": "Nenhum contentor de base de dados em execução",
-      "emptyBody": "Procura contentores PostgreSQL, MySQL, MariaDB e SQL Server com Docker ou Podman.",
+      "searching": "A procurar bases de dados em {{host}}…",
+      "emptyTitle": "Nenhuma base de dados encontrada",
+      "emptyBody": "Procura PostgreSQL, MySQL, MariaDB e SQL Server, em contentores Docker ou Podman e instalados no anfitrião.",
       "retry": "Tentar novamente",
       "via": {
         "published": "porta publicada, através de {{host}}",
         "container": "endereço do contentor em {{network}}, obtido em {{host}} a cada ligação",
-        "hostNetwork": "rede do anfitrião, através de {{host}}"
+        "hostNetwork": "rede do anfitrião, através de {{host}}",
+        "native": "através de {{host}}"
       },
       "noAddress": "Nenhum endereço alcançável a partir do anfitrião",
+      "native": "Instalada no anfitrião",
+      "nativeUncertain": "Instalada no anfitrião, ou porta publicada de um contentor",
+      "containersSkipped": "Os contentores não foram procurados: {{reason}}",
       "rootless": "Podman sem root: o anfitrião não alcança os endereços dos contentores. Publique a porta para a importar, por exemplo:",
       "duplicate": "Já importada",
       "saved": "Importada",
@@ -841,7 +854,7 @@
         "reading": "A ler as tabelas…",
         "progress": "A ler as tabelas: {{done}} de {{total}}",
         "find": "Procurar uma tabela",
-        "notFound": "Nenhuma tabela mostrada corresponde",
+        "notFound": "Nenhuma tabela corresponde",
         "keysOnly": "Só chaves",
         "tables": "Tabelas",
         "all": "Todas",
@@ -863,7 +876,10 @@
         "desktopOnly": "O diagrama ER está disponível no computador.",
         "show": "Mostrar no diagrama ER",
         "layoutFailed": "Não foi possível carregar a disposição do diagrama.",
-        "addHidden": "Prima Enter para adicionar {{name}}"
+        "onlyMatches": "Só resultados",
+        "showMore_one": "Mostrar mais {{n}}",
+        "showMore_many": "Mostrar mais {{n}}",
+        "showMore_other": "Mostrar mais {{n}}"
       },
       "copyTable": {
         "title": "Copiar tabela",

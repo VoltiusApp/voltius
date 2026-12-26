@@ -34,8 +34,7 @@ pub enum AuthType {
     Key,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ConnectionType {
     #[default]
     Ssh,
@@ -45,6 +44,104 @@ pub enum ConnectionType {
     /// A web UI (HTTP/HTTPS) opened in a webview instead of a terminal.
     Web,
     Database,
+    Vnc,
+    Rdp,
+    /// A plaintext Telnet terminal (RFC 854), for equipment without SSH.
+    Telnet,
+    /// A terminal on this computer, running a local shell.
+    Local,
+    /// A type from a newer version, written back unchanged so a save never turns it into SSH.
+    Other(String),
+}
+
+impl ConnectionType {
+    const KNOWN: [Self; 10] = [
+        Self::Ssh,
+        Self::Serial,
+        Self::Ftp,
+        Self::Webdav,
+        Self::Web,
+        Self::Database,
+        Self::Vnc,
+        Self::Rdp,
+        Self::Telnet,
+        Self::Local,
+    ];
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Ssh => "ssh",
+            Self::Serial => "serial",
+            Self::Ftp => "ftp",
+            Self::Webdav => "webdav",
+            Self::Web => "web",
+            Self::Database => "database",
+            Self::Vnc => "vnc",
+            Self::Rdp => "rdp",
+            Self::Telnet => "telnet",
+            Self::Local => "local",
+            Self::Other(s) => s,
+        }
+    }
+}
+
+impl Serialize for ConnectionType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ConnectionType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        if s.is_empty() {
+            return Err(serde::de::Error::custom("empty connection_type"));
+        }
+        Ok(Self::KNOWN
+            .into_iter()
+            .find(|known| known.as_str() == s)
+            .unwrap_or(Self::Other(s)))
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VncSettings {
+    #[serde(default)]
+    pub view_only: bool,
+}
+
+/// A local terminal: the shell to start, where to start it, and an optional
+/// command typed into the shell once its first prompt appears.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalSettings {
+    /// Shell path; unset uses the app's preferred shell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<String>,
+    /// Working directory; unset starts in the user's home directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    /// Typed into the interactive shell after it starts (a tmux attach, for example).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_command: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RdpSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kdc: Option<String>,
+    #[serde(default)]
+    pub view_only: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RdpGateway {
+    /// host[:port], 443 when no port is given.
+    pub host: String,
+    /// Signs in to the gateway instead of the host's own credentials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -96,6 +193,14 @@ pub struct ProxyOverride {
     /// without proxy commands fall back to (always `direct` beside a command).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+}
+
+/// Signs in with the SSH agent of the device that connects, not with a stored key.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SshAgentLogin {
+    /// `algorithm base64` of the key to use; unset offers what the agent holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// Wake-on-LAN for a host that sleeps: the magic packet goes out from the
@@ -193,6 +298,8 @@ pub struct Folder {
     /// Per-field LWW clocks: field_name → RFC3339 timestamp of last write.
     /// "__deleted__" key tracks when the entity was soft-deleted.
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -210,6 +317,18 @@ pub struct FolderFormData {
     pub color: Option<String>,
     #[serde(default)]
     pub icon: Option<String>,
+}
+
+/// One Tabby-style SSH login script: wait for output matching `expect`, then send `send`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LoginScript {
+    #[serde(default)]
+    pub id: String,
+    /// Case-sensitive regular expression; empty sends right after the connection opens.
+    #[serde(default)]
+    pub expect: String,
+    #[serde(default)]
+    pub send: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -259,6 +378,8 @@ pub struct Connection {
     pub post_snippet_id: Option<String>,
     #[serde(default)]
     pub ask_vars_each_time: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_scripts: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -276,6 +397,15 @@ pub struct Connection {
     /// Per-host keepalive preset; None inherits the global setting.
     #[serde(default)]
     pub keepalive_preset: Option<String>,
+    /// Per-host authentication timeout in seconds; None inherits the global setting.
+    #[serde(default)]
+    pub auth_timeout_secs: Option<u32>,
+    /// Per-host detected-ports mode; None inherits the global setting.
+    #[serde(default)]
+    pub detected_ports: Option<String>,
+    /// Ports and ranges the `selected` mode forwards; None uses the global list.
+    #[serde(default)]
+    pub forward_ports: Option<String>,
     /// Per-host session persistence override. None inherits the global setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub persist_session: Option<bool>,
@@ -288,6 +418,8 @@ pub struct Connection {
     pub netbird: Option<NetbirdSsh>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_on_lan: Option<WakeOnLan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_agent: Option<SshAgentLogin>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -303,6 +435,9 @@ pub struct Connection {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     /// FTP only: use explicit FTPS (AUTH TLS) instead of plain FTP.
     #[serde(default)]
     pub ftp_secure: bool,
@@ -313,12 +448,26 @@ pub struct Connection {
     pub web_secure: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<DatabaseSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vnc: Option<VncSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp: Option<RdpSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp_gateway: Option<RdpGateway>,
+    /// Local terminal settings (shell, working directory, startup command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<LocalSettings>,
     /// Free-form user notes for this host (reminders, maintenance windows, …).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
+    /// Fields from a newer version, written back unchanged.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -363,6 +512,8 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub ask_vars_each_time: bool,
     #[serde(default)]
+    pub login_scripts: Option<Vec<LoginScript>>,
+    #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
     pub distro: Option<String>,
@@ -381,6 +532,12 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub keepalive_preset: Option<String>,
     #[serde(default)]
+    pub auth_timeout_secs: Option<u32>,
+    #[serde(default)]
+    pub detected_ports: Option<String>,
+    #[serde(default)]
+    pub forward_ports: Option<String>,
+    #[serde(default)]
     pub persist_session: Option<bool>,
     #[serde(default)]
     pub proxy: Option<ProxyOverride>,
@@ -390,6 +547,8 @@ pub struct ConnectionFormData {
     pub netbird: Option<NetbirdSsh>,
     #[serde(default)]
     pub wake_on_lan: Option<WakeOnLan>,
+    #[serde(default)]
+    pub ssh_agent: Option<SshAgentLogin>,
     #[serde(default)]
     pub connection_type: ConnectionType,
     #[serde(default)]
@@ -405,6 +564,9 @@ pub struct ConnectionFormData {
     #[serde(default)]
     pub serial_flow_control: Option<String>,
     pub serial_auto_reconnect: Option<bool>,
+    /// Telnet only: "on" or "off" overrides the negotiated local echo; unset follows the server.
+    #[serde(default)]
+    pub telnet_local_echo: Option<String>,
     #[serde(default)]
     pub ftp_secure: bool,
     #[serde(default)]
@@ -413,6 +575,14 @@ pub struct ConnectionFormData {
     pub web_secure: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<DatabaseSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vnc: Option<VncSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp: Option<RdpSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdp_gateway: Option<RdpGateway>,
+    #[serde(default)]
+    pub local: Option<LocalSettings>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -437,6 +607,8 @@ pub struct Identity {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -478,6 +650,8 @@ pub struct SshKey {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -546,6 +720,21 @@ fn migrate_enum_fields(obj: &mut serde_json::Map<String, serde_json::Value>) {
     drop_unless_valid::<ConnectionType>(obj, "connection_type");
 }
 
+/// A build without `ConnectionType::Database` loads a database connection as `ssh` and
+/// syncs that back under the original clock (#1080). Saving keeps `database` settings only
+/// for database connections, so settings under `ssh` come from that, or from a switch to
+/// SSH merged with a later edit of the settings on another device. Both read as a database.
+fn migrate_lost_database_type(obj: &mut serde_json::Map<String, serde_json::Value>) {
+    let is_ssh = obj.get("connection_type").and_then(|v| v.as_str()) == Some("ssh");
+    if is_ssh
+        && obj
+            .get("database")
+            .is_some_and(|db| db.get("engine").is_some())
+    {
+        obj.insert("connection_type".into(), "database".into());
+    }
+}
+
 fn drop_unless_valid<T: serde::de::DeserializeOwned>(
     obj: &mut serde_json::Map<String, serde_json::Value>,
     key: &str,
@@ -567,6 +756,7 @@ fn parse_with_migration<T: serde::de::DeserializeOwned>(data: &str) -> Result<Ve
                 migrate_vault_id(map);
                 migrate_shell_integration(map);
                 migrate_enum_fields(map);
+                migrate_lost_database_type(map);
             }
             serde_json::from_value(v).ok()
         })
@@ -905,6 +1095,8 @@ pub struct Snippet {
     #[serde(default = "default_personal")]
     pub vault_id: String,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -974,6 +1166,8 @@ pub struct PortForwardingRule {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1107,6 +1301,8 @@ pub struct SnippetFolder {
     #[serde(default = "default_personal")]
     pub vault_id: String,
     pub clocks: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1317,17 +1513,22 @@ mod tests {
             pre_snippet_id: None,
             post_snippet_id: None,
             ask_vars_each_time: false,
+            login_scripts: None,
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,
             share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
+            auth_timeout_secs: None,
+            detected_ports: None,
+            forward_ports: None,
             persist_session: None,
             proxy: None,
             port_knock: None,
             netbird: None,
             wake_on_lan: None,
+            ssh_agent: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),
@@ -1336,14 +1537,21 @@ mod tests {
             serial_stop_bits: Some(1),
             serial_flow_control: Some("none".into()),
             serial_auto_reconnect: Some(true),
+            telnet_local_echo: None,
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,
             database: None,
+            vnc: None,
+            rdp: None,
+            rdp_gateway: None,
+            local: None,
             notes: Some("maintenance window: Sat".into()),
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
+            extra: Default::default(),
         }
     }
 
@@ -1411,6 +1619,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
         }
     }
 
@@ -1428,6 +1637,7 @@ mod tests {
             updated_at: "2026-01-02T00:00:00Z".into(),
             deleted_at: None,
             clocks: clocks(),
+            sort_key: None,
         }
     }
 
@@ -1523,26 +1733,163 @@ mod tests {
         assert_eq!(webdav.get("connection_type").unwrap(), "webdav");
     }
 
+    fn load_one(json: serde_json::Value) -> Connection {
+        let data = serde_json::to_string(&vec![json]).unwrap();
+        let mut loaded = parse_with_migration::<Connection>(&data).unwrap();
+        assert_eq!(loaded.len(), 1);
+        loaded.remove(0)
+    }
+
     #[test]
     fn saved_webdav_connection_survives_load() {
         let mut json = serde_json::to_value(sample_connection()).unwrap();
         json["connection_type"] = "webdav".into();
         json["webdav_url"] = "https://h/dav/".into();
-        let data = serde_json::to_string(&vec![json]).unwrap();
-        let loaded = parse_with_migration::<Connection>(&data).unwrap();
-        assert_eq!(loaded.len(), 1);
-        assert_eq!(loaded[0].connection_type, ConnectionType::Webdav);
-        assert_eq!(loaded[0].webdav_url.as_deref(), Some("https://h/dav/"));
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Webdav);
+        assert_eq!(loaded.webdav_url.as_deref(), Some("https://h/dav/"));
+    }
+
+    #[test]
+    fn database_settings_under_ssh_load_as_a_database_connection() {
+        // A pre-0.90 build wrote "ssh" over the type it could not read (#1080).
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "ssh".into();
+        json["database"] = serde_json::json!({ "engine": "postgres", "database": "shop" });
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Database);
+        assert_eq!(loaded.database.unwrap().database.as_deref(), Some("shop"));
+
+        let plain = load_one(serde_json::to_value(sample_connection()).unwrap());
+        assert_eq!(plain.connection_type, ConnectionType::Ssh);
     }
 
     #[test]
     fn migrate_enum_drops_invalid_values_so_defaults_apply() {
         // Legacy empty/unknown strings must be removed, not deserialized — else the
         // whole connection record would be silently dropped on load.
-        let out =
-            migrate_enums(serde_json::json!({ "auth_type": "", "connection_type": "telnet" }));
+        let out = migrate_enums(serde_json::json!({ "auth_type": "", "connection_type": "" }));
         assert!(!out.contains_key("auth_type"));
         assert!(!out.contains_key("connection_type"));
+
+        let number = migrate_enums(serde_json::json!({ "connection_type": 3 }));
+        assert!(!number.contains_key("connection_type"));
+    }
+
+    #[test]
+    fn migrate_enum_keeps_a_connection_type_from_a_newer_version() {
+        let out = migrate_enums(serde_json::json!({ "connection_type": "spice" }));
+        assert_eq!(out.get("connection_type").unwrap(), "spice");
+    }
+
+    #[test]
+    fn newer_connection_type_and_fields_survive_a_load_and_save() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "spice".into();
+        json["spice"] = serde_json::json!({ "ticket": "x", "width": 1920 });
+        json["clocks"]["spice"] = "2026-01-03T00:00:00Z".into();
+
+        let loaded = load_one(json.clone());
+        assert_eq!(
+            loaded.connection_type,
+            ConnectionType::Other("spice".into())
+        );
+        assert_eq!(loaded.extra.get("spice"), json.get("spice"));
+
+        let saved = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(saved["connection_type"], "spice");
+        assert_eq!(saved["spice"], json["spice"]);
+        assert_eq!(saved["clocks"]["spice"], "2026-01-03T00:00:00Z");
+    }
+
+    #[test]
+    fn every_known_connection_type_round_trips_by_name() {
+        for known in ConnectionType::KNOWN {
+            let name = serde_json::to_value(&known).unwrap();
+            assert_eq!(name, known.as_str());
+            let back: ConnectionType = serde_json::from_value(name).unwrap();
+            assert_eq!(back, known);
+        }
+        for (name, known) in [
+            ("vnc", ConnectionType::Vnc),
+            ("rdp", ConnectionType::Rdp),
+            ("local", ConnectionType::Local),
+        ] {
+            let parsed: ConnectionType = serde_json::from_value(name.into()).unwrap();
+            assert_eq!(parsed, known);
+        }
+    }
+
+    #[test]
+    fn saved_desktop_connections_keep_their_type_and_settings() {
+        let cases = [
+            ("vnc", serde_json::json!({ "view_only": true })),
+            (
+                "rdp",
+                serde_json::json!({ "domain": "CORP", "kdc": "dc1.corp.example.com", "view_only": true }),
+            ),
+            ("rdp", serde_json::json!({ "view_only": false })),
+        ];
+        for (kind, settings) in cases {
+            let mut json = serde_json::to_value(sample_connection()).unwrap();
+            json["connection_type"] = kind.into();
+            json[kind] = settings.clone();
+            let loaded = load_one(json);
+            assert_eq!(loaded.connection_type.as_str(), kind);
+            assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
+            let saved = serde_json::to_value(&loaded).unwrap();
+            assert_eq!(saved["connection_type"], kind);
+            assert_eq!(saved[kind], settings);
+        }
+    }
+
+    #[test]
+    fn local_terminal_settings_load_and_save() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "local".into();
+        json["local"] = serde_json::json!({
+            "shell": "/bin/zsh",
+            "cwd": "~/work",
+            "startup_command": "tmux attach -t first || tmux new -s first",
+        });
+        let loaded = load_one(json.clone());
+        assert_eq!(loaded.connection_type, ConnectionType::Local);
+        assert_eq!(
+            loaded.local,
+            Some(LocalSettings {
+                shell: Some("/bin/zsh".into()),
+                cwd: Some("~/work".into()),
+                startup_command: Some("tmux attach -t first || tmux new -s first".into()),
+            })
+        );
+        assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
+        let saved = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(saved["connection_type"], "local");
+        assert_eq!(saved["local"], json["local"]);
+    }
+
+    #[test]
+    fn rdp_settings_load_into_their_typed_field() {
+        let mut json = serde_json::to_value(sample_connection()).unwrap();
+        json["connection_type"] = "rdp".into();
+        json["rdp"] = serde_json::json!({ "domain": "CORP" });
+        let loaded = load_one(json);
+        assert_eq!(loaded.connection_type, ConnectionType::Rdp);
+        assert_eq!(
+            loaded.rdp,
+            Some(RdpSettings {
+                domain: Some("CORP".into()),
+                kdc: None,
+                view_only: false
+            })
+        );
+        assert_eq!(loaded.vnc, None);
+    }
+
+    #[test]
+    fn known_fields_never_land_in_extra() {
+        let loaded = load_one(serde_json::to_value(sample_connection()).unwrap());
+        assert!(loaded.extra.is_empty(), "{:?}", loaded.extra);
     }
 
     // ── parse_with_migration ────────────────────────────────────────────────

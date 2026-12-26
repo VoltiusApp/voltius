@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import {
-  formInputClass, formInputStyle, formLabelClass, formLabelStyle,
+  formInputClass, formInputStyle, formLabelClass, formLabelStyle, OptionalLabel,
 } from "@/components/shared/Panel";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
 
@@ -34,8 +34,7 @@ export function PublicKeyField({
   return (
     <div>
       <label className={formLabelClass} style={formLabelStyle}>
-        {t("keychain.common.publicKey")}{" "}
-        <span className="text-(--t-text-dim) font-normal">{t("keychain.common.optional")}</span>
+        <OptionalLabel label={t("keychain.common.publicKey")} optional={t("keychain.common.optional")} />
       </label>
       <textarea
         className={`${formInputClass} font-mono text-xs ${heightClass} resize-none`}

@@ -4,6 +4,7 @@
 
 use crate::commands::openssh::wildcard;
 use crate::error::{AppError, ErrorCode};
+use crate::proxy;
 use crate::ssh::client::verifiable_key_type;
 use chrono::Utc;
 use russh::keys::ssh_key::certificate::CertType;
@@ -172,12 +173,13 @@ impl CertProblem {
         AppError::coded(
             code,
             format!(
-                "The host certificate of {host}:{port} {}. It was signed by the trusted \
+                "The host certificate of {} {}. It was signed by the trusted \
                  authority {authority}, so the connection was refused.",
+                proxy::authority(host, port),
                 self.reason(host)
             ),
         )
-        .with_param("host", host)
+        .with_param("host", proxy::bracketed(host))
         .with_param("port", port)
         .with_param("authority", authority)
     }
@@ -189,11 +191,12 @@ pub fn certificate_required(host: &str, port: u16) -> AppError {
     AppError::coded(
         ErrorCode::SshHostCertificateRequired,
         format!(
-            "A trusted certificate authority vouches for {host}:{port}, but the server did not \
-             present a host certificate it signed, so the connection was refused."
+            "A trusted certificate authority vouches for {}, but the server did not \
+             present a host certificate it signed, so the connection was refused.",
+            proxy::authority(host, port)
         ),
     )
-    .with_param("host", host)
+    .with_param("host", proxy::bracketed(host))
     .with_param("port", port)
 }
 
@@ -639,6 +642,18 @@ pub(crate) mod handshake_tests {
             pinned_keys(&store).await.is_empty(),
             "nothing is learned by TOFU"
         );
+    }
+
+    #[test]
+    fn a_refusal_keeps_an_ipv6_address_and_its_port_apart() {
+        let AppError::Coded {
+            message, params, ..
+        } = certificate_required("2001:db8::1", 22)
+        else {
+            panic!("a refusal carries its code");
+        };
+        assert!(message.contains("[2001:db8::1]:22"));
+        assert_eq!(params["host"], "[2001:db8::1]");
     }
 
     #[tokio::test]

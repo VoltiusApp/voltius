@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "Keine bekannten Hosts passen zu deiner Suche",
-      "emptyState": "Noch keine bekannten Hosts. Sie erscheinen, sobald du dich mit einem Server verbindest",
+      "emptyTitle": "Noch keine bekannten Hosts",
+      "emptyBody": "Sie erscheinen, sobald du dich mit einem Server verbindest.",
       "confirmDelete": {
         "title_one": "Bekannten Host löschen?",
         "title_other": "{{count}} bekannte Hosts löschen?",

@@ -69,7 +69,7 @@ function SnippetList({
   const folderCount = useMemo(() => folderItemCounter(inVault, snFolders), [inVault, snFolders]);
 
   const subFolders = useMemo(
-    () => (foldersEnabled ? [...nav.visibleFolders].sort((a, b) => compareStrings(a.name, b.name)) : []),
+    () => (foldersEnabled ? nav.visibleFolders : []),
     [foldersEnabled, nav.visibleFolders],
   );
 

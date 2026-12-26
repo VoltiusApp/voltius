@@ -1,10 +1,10 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
-import { reportWakeStep, wakeBeforeConnect, type WakeDeps } from "@/services/wakeOnLan";
+import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import { withConnectPrompts } from "@/services/authPrompt";
 import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
-import { resolveHostKeepalive } from "@/stores/connectivitySettingsStore";
+import { resolveHostAuthTimeout, resolveHostKeepalive } from "@/stores/connectivitySettingsStore";
 import { genId } from "@/components/filetransfer/SFTPTypes";
 import type { Connection, TerminalSession } from "@/types";
 import type { DynamicContext } from "@/services/snippetParser";
@@ -50,8 +50,9 @@ export async function connectFileBackend(
   return sftpConnectToConnection(conn, connectId, relink, interactive && !background);
 }
 
-export async function prepareSshDial(conn: Connection, onWaiting?: WakeDeps["onWaiting"]) {
-  await wakeBeforeConnect(conn, { onWaiting });
+/** `stepEvent`: where the wake-on-LAN wait is reported (the connection overlay's step event). */
+export async function prepareSshDial(conn: Connection, stepEvent: string) {
+  await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(stepEvent, conn.host) });
   return Promise.all([resolveConnectionCredentials(conn), resolveJumpHosts(conn), resolveFirstHop(conn)]);
 }
 
@@ -62,7 +63,7 @@ export async function sftpConnectToConnection(
   relink?: string,
   interactive = false,
 ): Promise<string> {
-  const [creds, jumpHosts, route] = await prepareSshDial(conn, reportWakeStep(`sftp-step-${connectId}`, conn.host));
+  const [creds, jumpHosts, route] = await prepareSshDial(conn, `sftp-step-${connectId}`);
   const ka = resolveKeepalive(resolveHostKeepalive(conn.keepalive_preset));
   const connect = () => sftpConnect({
     connectId,
@@ -77,6 +78,7 @@ export async function sftpConnectToConnection(
     keepaliveMax: ka.max,
     relink,
     legacyAlgorithms: conn.legacy_algorithms,
+    authTimeoutSecs: resolveHostAuthTimeout(conn.auth_timeout_secs),
     // The backend always passes questions on; only a connect the user started may show them.
     interactive: true,
     ...route,

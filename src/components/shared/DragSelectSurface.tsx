@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import type { RefObject } from "react";
 import type { DragBox } from "@/hooks/useDragSelection";
 
@@ -23,7 +23,7 @@ export function DragSelectSurface({ selectionAreaRef, onMouseDown, dragBox, chil
       className={`relative select-none ${className}`}
     >
       {children}
-      {dragBox && dragBox.width > 0 && dragBox.height > 0 && createPortal(
+      {dragBox && dragBox.width > 0 && dragBox.height > 0 && createWindowPortal(
         <div
           className="pointer-events-none fixed z-20 border border-(--t-accent)"
           style={{

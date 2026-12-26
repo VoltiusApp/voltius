@@ -3,13 +3,11 @@ import { Icon } from "@iconify/react";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
-
-export const explainOr = (reason: string | null | undefined, onLocked: (reason: string) => void, run: () => void) => () =>
-  (reason ? onLocked(reason) : run());
+import { reasonTitle } from "@/components/shared/greyed";
 
 /** `shrinks` lets the chip give way to its neighbours; `narrowLabel` replaces `label` on phones under 400px wide. */
-export function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, title, className, shrinks, disabled, onClick }: {
-  icon?: string; iconClassName?: string; label?: string; narrowLabel?: string; ariaLabel: string; title?: string; className: string; shrinks?: boolean;
+export function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel, title, reason, className, shrinks, disabled = !!reason, onClick }: {
+  icon?: string; iconClassName?: string; label?: string; narrowLabel?: string; ariaLabel: string; title?: string; reason?: string | null; className: string; shrinks?: boolean;
   disabled?: boolean; onClick: () => void;
 }) {
   return (
@@ -17,7 +15,7 @@ export function ChipButton({ icon, iconClassName, label, narrowLabel, ariaLabel,
       type="button"
       aria-haspopup="listbox"
       aria-label={ariaLabel}
-      title={title}
+      {...reasonTitle(reason, title)}
       aria-disabled={disabled || undefined}
       className={`${shrinks ? "min-w-0" : "shrink-0"} flex items-center gap-1.5 text-sm aria-disabled:opacity-50 ${className}`}
       style={selectableChipStyle(false)}

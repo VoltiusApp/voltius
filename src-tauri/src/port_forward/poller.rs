@@ -1,7 +1,7 @@
 use crate::port_forward::tunnel::create_tunnel;
 use crate::port_forward::{
-    cancel_entry, emit_state_for, event_targets_for_key, ActiveTunnel, SessionPfState, TunnelEntry,
-    TunnelOrigin, TunnelState,
+    cancel_entry, emit_state_for, event_targets_for_key, ActiveTunnel, DetectedPortsMode,
+    SessionPfState, TunnelEntry, TunnelOrigin, TunnelState,
 };
 use crate::ssh::live_cells::read_cell;
 use crate::ssh::session::SessionHandle;
@@ -34,6 +34,13 @@ pub struct PfPortDetectedPayload {
     pub session_id: String,
     pub port: u16,
     pub tunnel_local_port: u16,
+}
+
+/// Ports a host asks about, sent once per burst and once per host.
+#[derive(Clone, Serialize)]
+pub struct PfPortsAskPayload {
+    pub session_id: String,
+    pub ports: Vec<u16>,
 }
 
 #[derive(Clone, Serialize)]
@@ -85,18 +92,27 @@ pub async fn start_poller(
                 };
                 let detected_set: HashSet<u16> = detected.into_iter().collect();
                 let liveness_changed = detected_set != last_ports;
-                {
+                let (asked, owner, new_ports) = {
                     let mut s = sessions.lock().await;
-                    let state = s.entry(pf_key.clone()).or_insert_with(|| SessionPfState::new(None, true));
-                    state.detected_ports = Some(detected_set.clone());
+                    // A mode switch that ran during the probe has replaced this poller.
+                    if cancel.is_cancelled() { break; }
+                    let Some(state) = s.get_mut(&pf_key) else { break };
+                    let asked = record_detected(state, &detected_set);
+                    let new_ports: Vec<u16> = detected_set
+                        .difference(&last_ports)
+                        .copied()
+                        .filter(|p| opens_itself(state, *p))
+                        .collect();
+                    (asked, state.owner_session.clone(), new_ports)
+                };
+                if !asked.is_empty() {
+                    let _ = app.emit("pf-ports-ask", PfPortsAskPayload {
+                        session_id: owner.unwrap_or_else(|| pf_key.clone()),
+                        ports: asked,
+                    });
                 }
 
                 let mut opened = 0usize;
-                let new_ports: Vec<u16> = detected_set
-                    .difference(&last_ports)
-                    .copied()
-                    .filter(|p| is_forwardable(*p))
-                    .collect();
                 let closed_ports: Vec<u16> = last_ports.difference(&detected_set).copied().collect();
 
                 let auto_count = {
@@ -122,11 +138,7 @@ pub async fn start_poller(
                     }
                     let skip = {
                         let s = sessions.lock().await;
-                        s.get(&pf_key).map(|st| {
-                            // Skip if already tunneled OR user suppressed this port
-                            st.tunnels.iter().any(|e| e.tunnel.remote_port == port)
-                                || st.suppressed_ports.contains(&port)
-                        }).unwrap_or(false)
+                        s.get(&pf_key).is_some_and(|st| is_decided(st, port))
                     };
                     if skip { continue; }
 
@@ -153,16 +165,17 @@ pub async fn start_poller(
                                 bytes,
                                 remote_cleanup: None,
                             };
-                            // Re-check under the lock: the skip test above ran before
-                            // the await, so a rebind's poller can have tunneled it since.
+                            // Re-check under the lock: a rebind's poller can have tunneled
+                            // the port during the await, or the user paused.
                             let added = {
                                 let mut s = sessions.lock().await;
-                                let state = s.entry(pf_key.clone()).or_insert_with(|| SessionPfState::new(None, true));
-                                let dup = state.tunnels.iter().any(|e| e.tunnel.remote_port == port);
-                                if !dup {
-                                    state.tunnels.push(entry);
+                                match s.get_mut(&pf_key) {
+                                    Some(state) if !is_tunneled(state, port) && opens_itself(state, port) => {
+                                        state.tunnels.push(entry);
+                                        true
+                                    }
+                                    _ => false,
                                 }
-                                !dup
                             };
                             if !added {
                                 cancel_t.cancel();
@@ -186,7 +199,7 @@ pub async fn start_poller(
                     let reaped = {
                         let mut s = sessions.lock().await;
                         match s.get_mut(&pf_key) {
-                            Some(st) => take_auto_tunnels(st, port),
+                            Some(st) => take_followers(st, port),
                             None => Vec::new(),
                         }
                     };
@@ -260,7 +273,39 @@ async fn poll_ports(handle: SessionHandle) -> Result<Vec<u16>, PollMiss> {
     Err(refused.map_or(PollMiss::NoOutput, PollMiss::NoChannel))
 }
 
-fn is_forwardable(port: u16) -> bool {
+/// The poller forwards `port` as soon as it is detected.
+fn opens_itself(state: &SessionPfState, port: u16) -> bool {
+    !state.paused && state.detect.forwards(port)
+}
+
+/// A port the user forwards by hand survives a pause; one they un-suppress is automatic again.
+pub(crate) fn forward_origin(state: &SessionPfState, port: u16) -> TunnelOrigin {
+    if state.detect.mode == DetectedPortsMode::Off || opens_itself(state, port) {
+        TunnelOrigin::Auto
+    } else {
+        TunnelOrigin::Detected
+    }
+}
+
+/// Closing `tunnel` leaves a port the poller forwards again unless it is suppressed.
+pub(crate) fn would_reopen(state: &SessionPfState, tunnel: &ActiveTunnel) -> bool {
+    match tunnel.origin {
+        TunnelOrigin::Auto => true,
+        TunnelOrigin::Detected => opens_itself(state, tunnel.remote_port),
+        TunnelOrigin::AdHoc | TunnelOrigin::Rule { .. } => false,
+    }
+}
+
+/// The open tunnel a detected port already has.
+pub(crate) fn detected_tunnel(state: &SessionPfState, port: u16) -> Option<&ActiveTunnel> {
+    state
+        .tunnels
+        .iter()
+        .map(|e| &e.tunnel)
+        .find(|t| t.remote_port == port && t.origin.follows_listener())
+}
+
+pub(crate) fn is_forwardable(port: u16) -> bool {
     !IGNORED_PORTS.contains(&port)
 }
 
@@ -272,14 +317,57 @@ fn auto_tunnel_count(state: &SessionPfState) -> usize {
         .count()
 }
 
-/// Remove a host's auto-detected tunnels for `port`, returning them for cancelling.
-fn take_auto_tunnels(state: &mut SessionPfState, port: u16) -> Vec<TunnelEntry> {
-    let (gone, kept): (Vec<_>, Vec<_>) =
-        std::mem::take(&mut state.tunnels)
-            .into_iter()
-            .partition(|e| {
-                e.tunnel.remote_port == port && matches!(e.tunnel.origin, TunnelOrigin::Auto)
-            });
+/// Store a poll's listeners; where the host asks, returns the undecided ones opened since the previous poll.
+fn record_detected(state: &mut SessionPfState, detected: &HashSet<u16>) -> Vec<u16> {
+    let Some(before) = state.detected_ports.replace(detected.clone()) else {
+        return Vec::new();
+    };
+    if state.detect.mode != DetectedPortsMode::Ask {
+        return Vec::new();
+    }
+    let mut fresh = undecided_ports(state);
+    fresh.retain(|p| !before.contains(p));
+    fresh
+}
+
+/// Detected ports only the user can open, lowest first.
+pub(crate) fn undecided_ports(state: &SessionPfState) -> Vec<u16> {
+    let mut ports: Vec<u16> = state
+        .detected_ports
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|p| is_forwardable(*p) || state.detect.forwards(*p))
+        .filter(|p| !opens_itself(state, *p) && !is_decided(state, *p))
+        .collect();
+    ports.sort_unstable();
+    ports
+}
+
+/// Already tunneled, or stopped by the user.
+fn is_decided(state: &SessionPfState, port: u16) -> bool {
+    is_tunneled(state, port) || state.suppressed_ports.contains(&port)
+}
+
+fn is_tunneled(state: &SessionPfState, port: u16) -> bool {
+    state.tunnels.iter().any(|e| e.tunnel.remote_port == port)
+}
+
+/// Remove a host's tunnels that end with the listener on `port`, returning them for cancelling.
+fn take_followers(state: &mut SessionPfState, port: u16) -> Vec<TunnelEntry> {
+    take_tunnels(state, |t| {
+        t.remote_port == port && t.origin.follows_listener()
+    })
+}
+
+/// Remove the tunnels `which` picks, returning them for cancelling.
+pub(crate) fn take_tunnels(
+    state: &mut SessionPfState,
+    which: impl Fn(&ActiveTunnel) -> bool,
+) -> Vec<TunnelEntry> {
+    let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut state.tunnels)
+        .into_iter()
+        .partition(|e| which(&e.tunnel));
     state.tunnels = kept;
     gone
 }
@@ -378,6 +466,7 @@ fn parse_proc_net_tcp(output: &str) -> Vec<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::port_forward::DetectPolicy;
     use std::sync::atomic::AtomicU64;
 
     fn entry(port: u16, origin: TunnelOrigin) -> TunnelEntry {
@@ -405,13 +494,13 @@ mod tests {
     /// every port the host ever opened left a tunnel behind for good.
     #[test]
     fn a_closed_port_drops_its_auto_tunnel() {
-        let mut state = SessionPfState::new(None, true);
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Auto);
         state.tunnels = vec![
             entry(3000, TunnelOrigin::Auto),
             entry(8080, TunnelOrigin::Auto),
         ];
 
-        let reaped = take_auto_tunnels(&mut state, 3000);
+        let reaped = take_followers(&mut state, 3000);
 
         assert_eq!(reaped.len(), 1);
         assert_eq!(state.tunnels.len(), 1);
@@ -422,7 +511,7 @@ mod tests {
     /// is the user's, and stays up even while nothing answers on the far end.
     #[test]
     fn a_closed_port_keeps_user_owned_tunnels() {
-        let mut state = SessionPfState::new(None, true);
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Auto);
         state.tunnels = vec![
             entry(3000, TunnelOrigin::AdHoc),
             entry(
@@ -434,8 +523,170 @@ mod tests {
             ),
         ];
 
-        assert!(take_auto_tunnels(&mut state, 3000).is_empty());
+        assert!(take_followers(&mut state, 3000).is_empty());
         assert_eq!(state.tunnels.len(), 2);
+    }
+
+    fn asking(tunnels: Vec<TunnelEntry>) -> SessionPfState {
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Ask);
+        state.tunnels = tunnels;
+        state
+    }
+
+    #[test]
+    fn a_closed_port_drops_the_tunnel_the_user_accepted() {
+        let mut state = asking(vec![entry(3000, TunnelOrigin::Detected)]);
+        assert_eq!(take_followers(&mut state, 3000).len(), 1);
+    }
+
+    #[test]
+    fn asking_lists_only_undecided_forwardable_ports() {
+        let mut state = asking(vec![entry(3000, TunnelOrigin::Detected)]);
+        state.suppressed_ports.insert(4000);
+        let detected = HashSet::from([22, 3000, 4000, 9000, 8080]);
+        record_detected(&mut state, &detected);
+        assert_eq!(undecided_ports(&state), vec![8080, 9000]);
+    }
+
+    /// A poller restarted by a rebind sees every port again; only new ones may ask.
+    #[test]
+    fn a_port_is_asked_about_once() {
+        let mut state = asking(vec![]);
+        record_detected(&mut state, &HashSet::new());
+        assert_eq!(
+            record_detected(&mut state, &HashSet::from([8080])),
+            vec![8080]
+        );
+        assert!(record_detected(&mut state, &HashSet::from([8080])).is_empty());
+        assert_eq!(
+            record_detected(&mut state, &HashSet::from([8080, 9000])),
+            vec![9000]
+        );
+        assert_eq!(undecided_ports(&state), vec![8080, 9000]);
+    }
+
+    #[test]
+    fn ports_already_open_at_connect_are_listed_without_asking() {
+        let mut state = asking(vec![]);
+        assert!(record_detected(&mut state, &HashSet::from([3000, 8080])).is_empty());
+        assert_eq!(undecided_ports(&state), vec![3000, 8080]);
+    }
+
+    #[test]
+    fn a_host_that_does_not_ask_reports_no_undecided_ports() {
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Auto);
+        record_detected(&mut state, &HashSet::new());
+        assert!(record_detected(&mut state, &HashSet::from([8080])).is_empty());
+        assert!(undecided_ports(&state).is_empty());
+    }
+
+    fn selecting(ports: &[(u16, u16)]) -> SessionPfState {
+        let policy = DetectPolicy::new(DetectedPortsMode::Selected, ports.to_vec());
+        SessionPfState::new(None, policy)
+    }
+
+    #[test]
+    fn selected_ports_open_and_the_others_are_listed_silently() {
+        let mut state = selecting(&[(3000, 3000), (8000, 8999)]);
+        record_detected(&mut state, &HashSet::new());
+        let asked = record_detected(&mut state, &HashSet::from([22, 3000, 6379, 8080]));
+        assert!(asked.is_empty());
+        assert!(opens_itself(&state, 3000));
+        assert!(opens_itself(&state, 8000));
+        assert!(opens_itself(&state, 8999));
+        assert!(!opens_itself(&state, 9000));
+        assert_eq!(undecided_ports(&state), vec![6379]);
+    }
+
+    #[test]
+    fn a_listed_port_is_forwarded_even_when_auto_would_skip_it() {
+        let state = selecting(&[(5432, 5432)]);
+        assert!(opens_itself(&state, 5432));
+        assert!(!opens_itself(
+            &SessionPfState::new(None, DetectedPortsMode::Auto),
+            5432
+        ));
+    }
+
+    #[test]
+    fn a_paused_host_lists_every_port_and_opens_none() {
+        let mut state = selecting(&[(5432, 5432)]);
+        state.paused = true;
+        record_detected(&mut state, &HashSet::from([22, 5432, 8080]));
+        assert!(!opens_itself(&state, 5432));
+        assert_eq!(undecided_ports(&state), vec![5432, 8080]);
+    }
+
+    #[test]
+    fn leaving_automatic_forwarding_closes_only_its_own_tunnels() {
+        for mode in [DetectedPortsMode::Ask, DetectedPortsMode::Off] {
+            let mut state = selecting(&[(3000, 3000)]);
+            state.paused = true;
+            state.tunnels = vec![
+                entry(3000, TunnelOrigin::Auto),
+                entry(8080, TunnelOrigin::Detected),
+                entry(9000, TunnelOrigin::AdHoc),
+            ];
+
+            let closed = state.switch_policy(mode.into());
+
+            assert_eq!(closed.len(), 1);
+            assert_eq!(closed[0].tunnel.remote_port, 3000);
+            assert_eq!(state.tunnels.len(), 2);
+            assert!(!state.paused);
+        }
+    }
+
+    #[test]
+    fn switching_between_automatic_modes_keeps_tunnels() {
+        let mut state = selecting(&[(3000, 3000)]);
+        state.tunnels = vec![entry(3000, TunnelOrigin::Auto)];
+        let closed = state.switch_policy(DetectedPortsMode::Auto.into());
+        assert!(closed.is_empty());
+        assert_eq!(state.tunnels.len(), 1);
+    }
+
+    #[test]
+    fn a_port_taken_off_the_list_closes() {
+        let mut state = selecting(&[(3000, 3000), (8000, 8999)]);
+        state.tunnels = vec![
+            entry(3000, TunnelOrigin::Auto),
+            entry(8080, TunnelOrigin::Auto),
+        ];
+        let closed = state.switch_policy(selecting(&[(3000, 3000)]).detect);
+        assert_eq!(closed.len(), 1);
+        assert_eq!(closed[0].tunnel.remote_port, 8080);
+    }
+
+    #[test]
+    fn a_stopped_port_stays_stopped_where_it_would_open_itself() {
+        let detected = entry(3000, TunnelOrigin::Detected).tunnel;
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Ask);
+        assert!(!would_reopen(&state, &detected));
+        state.switch_policy(DetectedPortsMode::Auto.into());
+        assert!(would_reopen(&state, &detected));
+        let ad_hoc = entry(3000, TunnelOrigin::AdHoc).tunnel;
+        assert!(!would_reopen(&state, &ad_hoc));
+    }
+
+    #[test]
+    fn a_detected_port_has_one_tunnel() {
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Ask);
+        state.tunnels = vec![
+            entry(3000, TunnelOrigin::Detected),
+            entry(9000, TunnelOrigin::AdHoc),
+        ];
+        assert!(detected_tunnel(&state, 3000).is_some());
+        assert!(detected_tunnel(&state, 9000).is_none());
+    }
+
+    #[test]
+    fn a_port_forwarded_by_hand_is_not_automatic() {
+        let mut state = selecting(&[(3000, 3000)]);
+        assert_eq!(forward_origin(&state, 3000), TunnelOrigin::Auto);
+        assert_eq!(forward_origin(&state, 8080), TunnelOrigin::Detected);
+        state.paused = true;
+        assert_eq!(forward_origin(&state, 3000), TunnelOrigin::Detected);
     }
 
     #[test]
@@ -449,7 +700,7 @@ mod tests {
     /// user's own and must not push detection into backing off.
     #[test]
     fn the_cap_counts_only_auto_tunnels() {
-        let mut state = SessionPfState::new(None, true);
+        let mut state = SessionPfState::new(None, DetectedPortsMode::Auto);
         state.tunnels = vec![
             entry(3000, TunnelOrigin::Auto),
             entry(8080, TunnelOrigin::AdHoc),

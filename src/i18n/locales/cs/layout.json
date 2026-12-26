@@ -1,5 +1,25 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Sbalit lištu karet",
+      "expand": "Rozbalit lištu karet",
+      "resize": "Změnit šířku lišty karet"
+    },
+    "hostTree": {
+      "show": "Zobrazit hostitele",
+      "hide": "Skrýt hostitele",
+      "expandAll": "Rozbalit všechny složky",
+      "collapseAll": "Sbalit všechny složky",
+      "resize": "Změnit šířku stromu hostitelů"
+    },
+    "terminalWindows": {
+      "move": "Přesunout kartu do okna",
+      "newWindow": "Nové okno",
+      "mainWindow": "Hlavní okno",
+      "windowName": "Okno {{number}} · {{title}}",
+      "openFailed": "Okno se nepodařilo otevřít.",
+      "unlockMain": "Odemknout v hlavním okně"
+    },
     "nav": {
       "hosts": "Hosty",
       "keychain": "Klíčenka",
@@ -21,6 +41,7 @@
       "vaultSetAsideToast": "Trezor odložen jako {{file}}",
       "vaultUnreadableRetry": "Zkusit jiné heslo",
       "chooseHowToUse": "Vyberte, jak chcete Voltius používat",
+      "savedAccounts": "Uložené účty",
       "getStarted": "Začít",
       "getStartedSub": "Bez účtu — spárujte zařízení ve vaší síti",
       "getStartedSub_ios": "Zabezpečeno systémovou klíčenkou — bez hesla",
@@ -172,7 +193,8 @@
       "steps": {
         "init": "Inicializace aplikace",
         "vault": "Kontrola trezoru",
-        "connections": "Načítání připojení"
+        "connections": "Načítání připojení",
+        "restore": "Obnovování vašich dat"
       },
       "vaultLocked": "Trezor zamčen",
       "firstLaunch": "První spuštění",
@@ -448,7 +470,8 @@
       "keychainEmpty": "Klíč trezoru už není uložený v systémové klíčence. Zadejte hlavní heslo.",
       "promptReason": "Odemknout Voltius",
       "sealReason": "Potvrďte uložení klíče trezoru v tomto zařízení",
-      "bindingLost": "Přihlášení k zařízení se změnilo. Zadejte hlavní heslo."
+      "bindingLost": "Přihlášení k zařízení se změnilo. Zadejte hlavní heslo.",
+      "tpmRequired": "Váš tým vyžaduje klíč Windows Hello uložený v TPM. Odemkněte pomocí hlavního hesla."
     },
     "deviceFiles": {
       "title": "{{name}} chce otevřít vaše soubory",

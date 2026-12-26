@@ -165,7 +165,8 @@
       "saveState": {
         "dirty": "Düzenleniyor...",
         "saving": "Kaydediliyor...",
-        "saved": "Kaydedildi"
+        "saved": "Kaydedildi",
+        "error": "Kaydedilemedi"
       }
     },
     "vaultPicker": {
@@ -203,7 +204,8 @@
       "nameAsc": "A → Z",
       "nameDesc": "Z → A",
       "newest": "Önce en yeni",
-      "oldest": "Önce en eski"
+      "oldest": "Önce en eski",
+      "custom": "Özel"
     },
     "tagFilter": {
       "filterByTag": "Etikete göre filtrele",
@@ -285,6 +287,120 @@
       "objectLine": "Nesne bazlı izinler Business planını gerektirir.",
       "removeOverrides": "Geçersiz kılmaları kaldır"
     },
-    "availableWith": "{{plan}} ile kullanılabilir"
+    "availableWith": "{{plan}} ile kullanılabilir",
+    "reorder": {
+      "clearSearch": "Sıralamak için aramayı temizleyin",
+      "readOnly": "Bu öğelerin sırasını yalnızca onları düzenleyebilen üyeler değiştirebilir",
+      "unpin": "Sırayı değiştirmek için sabitlemeyi kaldırın"
+    },
+    "vaultHistory": {
+      "title": "Kasa geçmişi",
+      "subtitle": "Voltius Cloud'daki şifreli sürümler · son 30 gün",
+      "settingsSub": "Son 30 günde silinen veya değiştirilen sunucuları, anahtarları ve snippet'leri geri getirin",
+      "close": "Kapat",
+      "today": "Bugün",
+      "yesterday": "Dün",
+      "older": "Daha eski",
+      "mobileSubtitle": "Voltius Cloud · 30 gün",
+      "whenTitle": "{{day}}, {{time}}",
+      "spanToToday": "{{day}} {{time}} → bugün",
+      "spanToNow": "{{day}} {{time}} → şimdi",
+      "valueYesterday": "dün",
+      "valueToday": "bugün",
+      "valueNow": "şimdi",
+      "beforeRestore": "Geri yüklemeden önce",
+      "compareThen": "{{day}} {{time}}",
+      "compare": "Karşılaştır",
+      "hide": "Gizle",
+      "recover": "Geri getir",
+      "revert": "Bu sürüme dön",
+      "createdSince": "Sonradan oluşturuldu",
+      "showSecrets": "Gizli bilgileri göster",
+      "hideSecrets": "Gizli bilgileri gizle",
+      "footer": "Mevcut kasanız bir sürüm olarak saklanır: geri yükleme geri alınabilir.",
+      "restoreAll": "Tüm kasayı bu tarihe geri yükle",
+      "confirmTitle": "Kasa {{day}} {{time}} tarihine geri yüklensin mi?",
+      "confirmBody": "Tüm cihazlarınız güncellenir. Geçmişten geri alabilirsiniz.",
+      "cancel": "İptal",
+      "restore": "Geri yükle",
+      "empty": "Henüz sürüm yok. Voltius Cloud, kasa her eşitlendiğinde bir sürüm saklar.",
+      "unreadable": "Bu sürüm, bu cihazda artık bulunmayan bir anahtarla şifrelendiği için gösterilemiyor.",
+      "noChanges": "Bu sürümden bu yana hiçbir şey değişmedi.",
+      "loadFailed": "Kasa geçmişi yüklenemedi: {{error}}",
+      "undoLabel": "{{name}} geri yükle",
+      "recovered": "{{name}} geri yüklendi",
+      "recoverFailed": "{{name}} geri yüklenemedi: {{error}}",
+      "restored": "Kasa {{day}} {{time}} tarihine geri yüklendi",
+      "openHistory": "Geçmişi aç",
+      "restoredNotPushed": "Bu cihazda geri yüklendi. Diğer cihazlarınıza bir sonraki başarılı eşitlemede ulaşacak.",
+      "restoreFailed": "Kasa geri yüklenemedi, hiçbir şey değişmedi: {{error}}",
+      "kind": {
+        "removed": "Silindi",
+        "modified": "Değiştirildi",
+        "added": "Eklendi"
+      },
+      "fieldCommand": "Komut",
+      "fieldUser": "Kullanıcı",
+      "keyWithType": "SSH anahtarı {{type}}",
+      "types": {
+        "connection": "Sunucu",
+        "identity": "Kimlik",
+        "key": "SSH anahtarı",
+        "folder": "Klasör",
+        "snippet": "Snippet",
+        "snippetFolder": "Snippet klasörü",
+        "portForward": "Port yönlendirme kuralı",
+        "favoriteCommand": "Favori komut",
+        "plugin": "Eklenti"
+      },
+      "versions_one": "{{count}} sürüm",
+      "versions_other": "{{count}} sürüm",
+      "changesSince_one": "{{day}} {{time}} tarihinden bu yana {{count}} değişiklik",
+      "changesSince_other": "{{day}} {{time}} tarihinden bu yana {{count}} değişiklik",
+      "changesSinceShort_one": "O zamandan beri {{count}} değişiklik",
+      "changesSinceShort_other": "O zamandan beri {{count}} değişiklik",
+      "confirmRemoved_one": "Silinen {{count}} öğe geri gelir",
+      "confirmRemoved_other": "Silinen {{count}} öğe geri gelir",
+      "confirmModified_one": "{{count}} öğe önceki sürümüne döner",
+      "confirmModified_other": "{{count}} öğe önceki sürümüne döner",
+      "confirmAdded_one": "Sonradan oluşturulan {{count}} öğe kaldırılır",
+      "confirmAdded_other": "Sonradan oluşturulan {{count}} öğe kaldırılır",
+      "syncPaused": "Eşitleme duraklatıldı. Tüm kasayı geri yüklemek için eşitlemeyi sürdürün.",
+      "expired": "Bu sürümün süresi doldu.",
+      "undo": "Geri al"
+    },
+    "recentlyDeleted": {
+      "title": "Son silinenler",
+      "subtitle": "Bu cihazda saklanır · son 30 gün",
+      "count_one": "{{count}} öğe",
+      "count_other": "{{count}} öğe",
+      "filter": "Filtrele…",
+      "filterLabel": "Silinen öğeleri filtrele",
+      "empty": "Son 30 günde hiçbir şey silinmedi",
+      "emptySub": "Sildiğiniz sunucular, anahtarlar, kimlikler, snippet'ler ve tüneller burada görünür.",
+      "noMatch": "“{{query}}” ile eşleşen yok",
+      "footer": "Başka bir cihazda mı silindi, yoksa bir düzenlemeyi mi geri almak istiyorsunuz? Kasa geçmişi 30 günlük sürüm tutar.",
+      "openHistory": "Kasa geçmişini aç",
+      "recoverWith": "{{what}} ile geri getir",
+      "recoverWithCount_one": "{{count}} öğeyle geri getir",
+      "recoverWithCount_other": "{{count}} öğeyle geri getir",
+      "what": {
+        "connection": "Atlama sunucusu",
+        "identity": "Kimlik",
+        "key": "Anahtar",
+        "folder": "Klasör",
+        "snippetFolder": "Klasör"
+      },
+      "alsoBringsBack": "Şunları da geri getirir: {{items}}",
+      "missingSecret": "Özel anahtar artık bu cihazda değil",
+      "erase": "Kalıcı olarak sil",
+      "eraseTitle": "“{{name}}” kalıcı olarak silinsin mi?",
+      "eraseBody": "Kayıtlı parolaları ve anahtarları bu cihazdan, bir sonraki eşitlemede de diğer cihazlarınızdan silinir. Bu işlem geri alınamaz.",
+      "erased": "{{name}} kalıcı olarak silindi",
+      "eraseFailed": "{{name}} silinemedi: {{error}}",
+      "loadFailed": "Silinen öğeler okunamadı: {{error}}",
+      "settingsSub": "Son 30 günde silinen sunucuları, anahtarları ve snippet'leri geri getirin",
+      "restoreHeading": "Geri yükleme"
+    }
   }
 }

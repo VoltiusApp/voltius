@@ -4,15 +4,18 @@ import {
   startWorkspaceSnapshotSync,
 } from "./workspaceSnapshotStore";
 import { getToggle } from "./toggleSettingsStore";
-import { resolveRemoteSessions } from "./liveSessionManifestCore";
+import { resolveRemoteSessions, tombstoneReason } from "./liveSessionManifestCore";
 import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
-import { useSessionStore, settleLocalSpawn, spawnLocalSession } from "./sessionStore";
+import { useSessionStore, settleLocalSpawn, spawnLocalConnection, spawnLocalSession } from "./sessionStore";
+import { findAnyConnection } from "./connectionStore";
 import { resumeIfStranded } from "./reconnectBackoff";
 import { useLayoutStore, getPaneSessionIds, type SplitTab } from "./layoutStore";
 import { useUIStore } from "./uiStore";
+import { applyWindowView } from "./workspaceWindowView";
 import { inBackground } from "@/services/authPrompt";
 import { isReplaceSyncPending, whenLoginSyncSettled } from "@/services/loginSyncGate";
 import { setRestoreScrollOffset } from "@/hooks/useTerminal";
+import i18n from "@/i18n";
 import type { SerialConnectParams, TerminalSession } from "@/types";
 import type { SnapshotSession } from "./workspaceSnapshotCore";
 
@@ -30,6 +33,7 @@ function toTerminalSession(s: SnapshotSession): TerminalSession {
     type: s.type,
     encoding: s.encoding,
     localShell: s.localShell,
+    localFallbackCwd: s.type === "local" ? s.cwd : undefined,
     serialConfig: s.serialConfig as SerialConnectParams | undefined,
     webUrl: s.webUrl,
     locked: s.locked,
@@ -63,7 +67,7 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
   }
 
   const snapshot = readWorkspaceSnapshot();
-  if (!snapshot || snapshot.sessions.length === 0 || useSessionStore.getState().sessions.length > 0) {
+  if (!snapshot || (!snapshot.sessions.length && !snapshot.windows?.length && !snapshot.mainView) || useSessionStore.getState().sessions.length > 0) {
     startWorkspaceSnapshotSync();
     return;
   }
@@ -93,6 +97,13 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
   useUIStore.getState().setActiveNav("terminal");
   useUIStore.getState().setSidebarOpen(false);
 
+  if (snapshot.windows?.length) {
+    const { restoreTerminalWindows } = await import("@/services/terminalWindows");
+    await restoreTerminalWindows(snapshot.windows);
+  }
+
+  if (snapshot.mainView) applyWindowView(snapshot.mainView);
+
   // 2. Wait for terminals to mount, then track state changes from here on.
   await waitForTerminalMount();
   startWorkspaceSnapshotSync();
@@ -117,25 +128,44 @@ export async function restoreWorkspaceOnLaunch(): Promise<void> {
   // was killed — drop it instead of restoring a dead tab. (Attach-only
   // reconnects also catch this server-side; the tombstone just saves a probe.)
   const cds = useCrossDeviceSessionsStore.getState();
+  const manifests = Object.values(cds.manifests);
+  const myDeviceId = localStorage.getItem("voltius.device_id") ?? "";
   const { closedIds } = resolveRemoteSessions({
-    manifests: Object.values(cds.manifests),
-    myDeviceId: localStorage.getItem("voltius.device_id") ?? "",
+    manifests,
+    myDeviceId,
     myTombstones: cds.tombstones,
     myOpenSessionIds: snapshot.sessions.map((s) => s.id),
   });
-  const closed = new Set(closedIds);
-  for (const id of closedIds) useSessionStore.getState().removeSession(id);
+  // A "gone" tombstone still lets restore recreate the shell under a fresh id.
+  const closed = new Set(
+    closedIds.filter((id) => tombstoneReason(id, cds.tombstones, manifests, myDeviceId) === "closed"),
+  );
+  for (const id of closed) useSessionStore.getState().removeSession(id);
 
   await Promise.allSettled(
     snapshot.sessions.map(async (s) => {
       if (closed.has(s.id)) return; // killed on another device
       if (s.type === "web") return;
-      if (s.type === "ssh" || s.type === "serial") {
-        await inBackground(s.id, () => reconnect(s.id, { restore: s.persist, joinShared: true }));
+      if (s.type === "desktop" || s.type === "telnet") {
+        await inBackground(s.id, () => reconnect(s.id));
+      } else if (s.type === "ssh" || s.type === "serial") {
+        const cwd = s.cwd ? { initialCwd: s.cwd } : {};
+        await inBackground(s.id, () =>
+          reconnect(s.id, { restore: s.persist, joinShared: true, createIfGone: true, ...cwd }),
+        );
         // Launched offline, the `online` event may never come: the loop must own the retry.
-        resumeIfStranded(s.id, { restore: s.persist });
+        resumeIfStranded(s.id, { restore: s.persist, ...cwd });
       } else {
-        await settleLocalSpawn(s.id, spawnLocalSession(s.id, s.localShell, s.cwd, getToggle("shell-integration")));
+        const savedHost = !!s.connectionId && s.connectionId !== "local";
+        const connection = savedHost ? findAnyConnection(s.connectionId) : undefined;
+        await settleLocalSpawn(
+          s.id,
+          savedHost
+            ? connection?.connection_type === "local"
+              ? spawnLocalConnection(s.id, connection, s.cwd)
+              : Promise.reject(new Error(i18n.t("common.error.connectionConfigNotFound")))
+            : spawnLocalSession(s.id, { shell: s.localShell, cwd: s.cwd, shellIntegration: getToggle("shell-integration") }),
+        );
       }
     }),
   );

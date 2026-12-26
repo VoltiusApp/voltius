@@ -19,9 +19,12 @@ export interface ManifestSession {
   openedAt: string;
 }
 
+export type TombstoneReason = "closed" | "gone";
+
 export interface ClosedSession {
   id: string;
   closedAt: string;
+  reason?: TombstoneReason;
 }
 
 export interface LiveSessionManifest {
@@ -39,6 +42,7 @@ export interface SessionOpen {
 
 export interface SessionTombstone {
   closedAt: string;
+  reason?: TombstoneReason;
 }
 
 /** Structural mirror of SnapshotSession (workspaceSnapshotCore). */
@@ -74,7 +78,7 @@ export function buildManifest(input: {
         : now,
     }));
   const closedSessions = Object.entries(input.tombstones).map(
-    ([id, t]): ClosedSession => ({ id, closedAt: t.closedAt }),
+    ([id, t]): ClosedSession => ({ id, closedAt: t.closedAt, ...(t.reason ? { reason: t.reason } : {}) }),
   );
   return {
     version: MANIFEST_VERSION,
@@ -92,7 +96,7 @@ export function buildManifest(input: {
 export function manifestSignature(m: LiveSessionManifest): string {
   return JSON.stringify({
     s: m.sessions.map((x): [string, string, string] => [x.id, x.openedAt, x.title ?? ""]).sort(),
-    c: m.closedSessions.map((x): [string, string] => [x.id, x.closedAt]).sort(),
+    c: m.closedSessions.map((x): [string, string, string] => [x.id, x.closedAt, x.reason ?? ""]).sort(),
   });
 }
 
@@ -110,7 +114,33 @@ function isValidSession(x: unknown): x is ManifestSession {
 function isValidClosed(x: unknown): x is ClosedSession {
   if (!x || typeof x !== "object") return false;
   const s = x as ClosedSession;
-  return typeof s.id === "string" && typeof s.closedAt === "string";
+  if (typeof s.id !== "string" || typeof s.closedAt !== "string") return false;
+  return s.reason === undefined || s.reason === "closed" || s.reason === "gone";
+}
+
+/** "closed": a user ended it. "gone": the host no longer has its multiplexer.
+ *  A tombstone without a reason comes from an older version and counts as "closed". */
+export function tombstoneReason(
+  sessionId: string,
+  myTombstones: Record<string, SessionTombstone>,
+  manifests: LiveSessionManifest[],
+  myDeviceId: string,
+): TombstoneReason | undefined {
+  let foundGone = false;
+  const own = myTombstones[sessionId];
+  if (own) {
+    if (own.reason !== "gone") return "closed";
+    foundGone = true;
+  }
+  for (const manifest of manifests) {
+    if (manifest.deviceId === myDeviceId) continue;
+    for (const closed of manifest.closedSessions) {
+      if (closed.id !== sessionId) continue;
+      if (closed.reason !== "gone") return "closed";
+      foundGone = true;
+    }
+  }
+  return foundGone ? "gone" : undefined;
 }
 
 export interface RemoteSession {
@@ -206,6 +236,10 @@ export function parseManifest(raw: unknown): LiveSessionManifest | null {
     deviceName: typeof m.deviceName === "string" ? m.deviceName : "",
     updatedAt: typeof m.updatedAt === "string" ? m.updatedAt : "",
     sessions: m.sessions.filter(isValidSession),
-    closedSessions: m.closedSessions.filter(isValidClosed),
+    closedSessions: m.closedSessions.filter(isValidClosed).map((c): ClosedSession => ({
+      id: c.id,
+      closedAt: c.closedAt,
+      ...(c.reason ? { reason: c.reason } : {}),
+    })),
   };
 }

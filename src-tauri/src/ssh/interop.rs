@@ -1,5 +1,5 @@
 use crate::known_hosts::KnownHostsStore;
-use crate::ssh::client::{connect_authenticated, HopRoute};
+use crate::ssh::client::{connect_authenticated, HopRoute, DEFAULT_AUTH_TIMEOUT};
 use crate::ssh::exec::run_captured;
 use crate::ssh::test_docker::{container_name, docker, ensure_built, Container};
 use std::io::Read;
@@ -168,6 +168,7 @@ async fn login(
         None,
         legacy,
         &HopRoute::default(),
+        DEFAULT_AUTH_TIMEOUT,
     )
     .await?;
     let ran = run_captured(&handle, "echo voltius-ok").await?;

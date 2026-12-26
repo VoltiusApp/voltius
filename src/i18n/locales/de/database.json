@@ -57,7 +57,16 @@
       "test": "Testen",
       "testTitle": "Mit diesen Einstellungen verbinden und die Verbindung wieder schließen",
       "testSucceeded": "Mit {{name}} verbunden.",
-      "testFailed": "Verbindung fehlgeschlagen: {{error}}"
+      "testFailed": "Verbindung fehlgeschlagen: {{error}}",
+      "route": "Verbinden über",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix-Socket",
+      "socketPath": "Socket-Pfad",
+      "socketHint": "Wird auf dem letzten Sprunghost geöffnet. MariaDB- und MySQL-Konten mit unix_socket melden sich ohne Passwort an, wenn der Datenbankbenutzer so heißt wie der SSH-Benutzer dort.",
+      "socketHintPostgres": "Wird auf dem letzten Sprunghost geöffnet. Mit Peer-Authentifizierung meldet PostgreSQL dich ohne Passwort an, wenn die Datenbankrolle so heißt wie der SSH-Benutzer dort. Das Verzeichnis des Sockets, etwa /var/run/postgresql, geht auch.",
+      "socketNeedsJumpHost": "Trag den Host, auf dem die Datenbank läuft, als Sprunghost ein, dort wird der Socket geöffnet.",
+      "socketPathInvalid": "Gib einen absoluten Pfad ein, etwa {{example}}.",
+      "socketStep": "Socket öffnen"
     },
     "card": {
       "openTitle": "Datenbank öffnen"
@@ -346,16 +355,20 @@
       "menu": "Datenbanken finden…",
       "importFromHost": "Von einem Host importieren…",
       "title": "Datenbanken auf {{host}}",
-      "searching": "Suche Datenbank-Container auf {{host}}…",
-      "emptyTitle": "Keine Datenbank-Container aktiv",
-      "emptyBody": "Sucht PostgreSQL-, MySQL-, MariaDB- und SQL-Server-Container mit Docker oder Podman.",
+      "searching": "Suche Datenbanken auf {{host}}…",
+      "emptyTitle": "Keine Datenbanken gefunden",
+      "emptyBody": "Sucht PostgreSQL, MySQL, MariaDB und SQL Server in Docker- oder Podman-Containern und direkt auf dem Host installiert.",
       "retry": "Erneut versuchen",
       "via": {
         "published": "veröffentlichter Port, über {{host}}",
         "container": "Container-Adresse in {{network}}, bei jeder Verbindung auf {{host}} ermittelt",
-        "hostNetwork": "Host-Netzwerk, über {{host}}"
+        "hostNetwork": "Host-Netzwerk, über {{host}}",
+        "native": "über {{host}}"
       },
       "noAddress": "Keine vom Host erreichbare Adresse",
+      "native": "Direkt auf dem Host installiert",
+      "nativeUncertain": "Direkt auf dem Host installiert oder veröffentlichter Port eines Containers",
+      "containersSkipped": "Container wurden nicht durchsucht: {{reason}}",
       "rootless": "Rootless Podman: Der Host erreicht keine Container-Adressen. Veröffentliche den Port, um sie zu importieren, zum Beispiel:",
       "duplicate": "Bereits importiert",
       "saved": "Importiert",
@@ -789,7 +802,7 @@
         "reading": "Tabellen werden gelesen…",
         "progress": "Tabellen werden gelesen: {{done}} von {{total}}",
         "find": "Tabelle suchen",
-        "notFound": "Keine angezeigte Tabelle passt",
+        "notFound": "Keine Tabelle passt",
         "keysOnly": "Nur Schlüssel",
         "tables": "Tabellen",
         "all": "Alle",
@@ -810,7 +823,9 @@
         "desktopOnly": "Das ER-Diagramm ist auf dem Desktop verfügbar.",
         "show": "Im ER-Diagramm zeigen",
         "layoutFailed": "Das Diagramm-Layout konnte nicht geladen werden.",
-        "addHidden": "Eingabetaste fügt {{name}} hinzu"
+        "onlyMatches": "Nur Treffer",
+        "showMore_one": "{{n}} weitere zeigen",
+        "showMore_other": "{{n}} weitere zeigen"
       },
       "copyTable": {
         "title": "Tabelle kopieren",

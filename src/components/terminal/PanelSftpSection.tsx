@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import { Icon } from "@iconify/react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { invoke } from "@/lib/invoke";
 import { useSessionStore } from "@/stores/sessionStore";
 import { usePanelSftpStore } from "@/stores/panelSftpStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
+import { openInEditorPane, usePanelSessionId } from "@/services/editorPane";
+import { isMobileShell } from "@/utils/platform";
+import { tauriDropPoint } from "@/utils/tauriDropPoint";
 import { useUIStore } from "@/stores/uiStore";
+import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import {
   pickLocalPaths,
   sftpRename, sftpDelete, sftpExists, fsRename, fsDelete, fsExists,
@@ -16,19 +20,21 @@ import {
 import { FilePane } from "@/components/filetransfer/FilePane";
 import { TransferQueue } from "@/components/filetransfer/TransferQueue";
 import { runIntraPaneMove } from "@/components/filetransfer/moveService";
-import { triggerOsDrop, triggerUpload, downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline";
+import { triggerOsDrop, triggerUpload, downloadToPickedFolder, statOsPaths } from "@/components/filetransfer/osDropPipeline";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "@/components/filetransfer/internalDrag";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "@/components/filetransfer/pasteService";
 import type { FileEntry, VisibleCols } from "@/components/filetransfer/SFTPTypes";
 import { SFTP_ICON } from "@/lib/conceptIcons";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const PANEL_VISIBLE_COLS: VisibleCols = { size: false, modified: false, permissions: false };
+const NO_FOLDERS: string[] = [];
 
 export default function PanelSftpSection() {
   const { t } = useTranslation();
-  const activeSessionId = useSessionStore((s) => s.activeSessionId);
-  const session = useSessionStore((s) => s.sessions.find((sess) => sess.id === s.activeSessionId));
+  const activeSessionId = usePanelSessionId();
+  const session = useSessionStore((s) => s.sessions.find((sess) => sess.id === activeSessionId));
   const panelState = usePanelSftpStore((s) => (activeSessionId ? s.sessions[activeSessionId] : undefined));
   const ensureConnected = usePanelSftpStore((s) => s.ensureConnected);
   const setPanelCwd = usePanelSftpStore((s) => s.setCwd);
@@ -111,17 +117,18 @@ export default function PanelSftpSection() {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
+      const hitAt = (pos: { x: number; y: number }) => {
+        const { x, y } = tauriDropPoint(pos);
+        return hitTestDropTarget(x, y, null);
+      };
       const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
         const p = event.payload;
-        const dpr = window.devicePixelRatio || 1;
         if (p.type === "enter" || p.type === "over") {
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if (hit.side === "panel") setExternalDragHover("panel", hit.folder);
         } else if (p.type === "drop") {
           clearExternalDragHover();
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if (hit.side === "panel" && p.paths.length > 0 && panelState.tag === "connected") {
             void triggerOsDrop(p.paths, {
               isLocal: panelState.isLocal,
@@ -145,17 +152,7 @@ export default function PanelSftpSection() {
     if (panelState?.tag !== "connected") return;
     const paths = await pickLocalPaths({ title: t("terminal.sftp.uploadDialogTitle") });
     if (paths.length === 0) return;
-    // Use osDropPipeline so directory uploads + conflict resolution work the
-    // same way as drag-drop. Stat each path for is_dir before piping.
-    const items: FileEntry[] = [];
-    for (const path of paths) {
-      try {
-        const isDir = await invoke<boolean | null>("fs_stat", { path });
-        if (isDir === null) continue;
-        const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-        items.push({ name, path, size: 0, isDir });
-      } catch { /* skip */ }
-    }
+    const items = await statOsPaths(paths);
     await triggerUpload(items, {
       isLocal: panelState.isLocal,
       sftpId: panelState.sftpId,
@@ -203,10 +200,12 @@ export default function PanelSftpSection() {
     : session.connectionName || t("terminal.sftp.hostLabel.remote");
 
   const handleEdit = useCallback((path: string) => {
-    if (panelState?.tag !== "connected") return;
-    openEditorFile({ sftpId: panelState.isLocal ? null : panelState.sftpId, path, hostLabel: panelHostLabel });
+    if (panelState?.tag !== "connected" || !activeSessionId) return;
+    const file = { sftpId: panelState.isLocal ? null : panelState.sftpId, path, hostLabel: panelHostLabel };
+    if (!isMobileShell()) return openInEditorPane(activeSessionId, file);
+    openEditorFile(file);
     useUIStore.getState().setSftpPanelOpen(true);
-  }, [panelState, panelHostLabel]);
+  }, [panelState, panelHostLabel, activeSessionId]);
 
   // ── Layout ──────────────────────────────────────────────────────────────────
 
@@ -219,6 +218,13 @@ export default function PanelSftpSection() {
   }, [session, panelState, t]);
 
   const isReady = panelState?.tag === "connected";
+  const panelTree = useSftpSettingsStore((s) => s.panelTree);
+  const setPanelTree = useSftpSettingsStore((s) => s.setPanelTree);
+  const toggleExpanded = usePanelSftpStore((s) => s.toggleExpanded);
+  const expanded = panelState?.tag === "connected" ? panelState.expanded ?? NO_FOLDERS : NO_FOLDERS;
+  const tree = useMemo(() => (panelTree && activeSessionId
+    ? { expanded, onToggle: (path: string) => toggleExpanded(activeSessionId, path) }
+    : undefined), [panelTree, activeSessionId, expanded, toggleExpanded]);
 
   return (
     <div className="flex flex-col h-full">
@@ -246,10 +252,8 @@ export default function PanelSftpSection() {
         />
         <HeaderBtn
           icon="lucide:download"
-          title={canDownload
-            ? t("terminal.sftp.downloadTitle", { count: selected.length, name: selected[0]?.name })
-            : t("terminal.sftp.selectFilesToDownload")}
-          disabled={!canDownload}
+          title={translateSingleOrCount(t, "terminal.sftp.downloadTitle", selected.length, selected[0]?.name)}
+          reason={canDownload ? null : t("terminal.sftp.selectFilesToDownload")}
           onClick={handleDownload}
         />
         <button
@@ -310,6 +314,8 @@ export default function PanelSftpSection() {
             onRegisterMenuOpener={(opener) => setMenuOpener(() => opener)}
             onRegisterViewMenuOpener={(opener) => setViewMenuOpener(() => opener)}
             onEdit={handleEdit}
+            tree={tree}
+            onTreeView={() => setPanelTree(!panelTree)}
             onMoveWithin={(files, targetFolder) => void moveWithin(files, targetFolder)}
             onPaste={onPaste}
           />
@@ -328,14 +334,14 @@ export default function PanelSftpSection() {
   );
 }
 
-function HeaderBtn({ icon, title, disabled, active, onClick }: {
-  icon: string; title: string; disabled?: boolean; active?: boolean; onClick: () => void;
+function HeaderBtn({ icon, title, reason, disabled = !!reason, active, onClick }: {
+  icon: string; title: string; reason?: string | null; disabled?: boolean; active?: boolean; onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-7 h-7 rounded-md shrink-0 transition-colors"
       style={{
         color: disabled ? "var(--t-text-dim)" : active ? "var(--t-accent)" : "var(--t-text-dim)",

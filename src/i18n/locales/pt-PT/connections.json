@@ -38,6 +38,20 @@
         "searchPlaceholder": "Pesquisar snippets…"
       }
     },
+    "loginScripts": {
+      "title": "Respostas automáticas",
+      "purpose": "Para servidores que fazem uma pergunta após o início de sessão, como um menu. Para apenas executar um comando, utilize \"Comando pré-sessão\".",
+      "hint": "O Voltius aguarda o texto, escreve a sua resposta e prime Enter. Só é executado numa nova shell. \"Aguardar\" é uma expressão regular que diferencia maiúsculas: escreva `\\$` para `$`. As respostas são guardadas e sincronizadas como texto simples, por isso não coloque palavras-passe nelas.",
+      "expectPlaceholder": "Vazio: escrever de imediato",
+      "sendPlaceholder": "Comando ou resposta",
+      "expectLabel": "Aguardar",
+      "sendLabel": "Depois escrever",
+      "add": "Adicionar resposta",
+      "remove": "Remover resposta",
+      "invalidRegex": "Expressão regular inválida",
+      "notifyTimeout": "Respostas automáticas de {{host}} interrompidas: o texto esperado não apareceu",
+      "notifyInvalid": "Respostas automáticas de {{host}} interrompidas: um padrão em \"Aguardar\" é inválido"
+    },
     "form": {
       "titleEdit": "Editar Host",
       "titleNew": "Novo Host",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (ambiente de trabalho remoto)",
+      "protocolRdp": "RDP (ambiente de trabalho remoto)",
+      "protocolTelnet": "Telnet (não encriptado)",
+      "protocolLocal": "Terminal local",
+      "localShell": "Shell",
+      "localDefaultShell": "Shell predefinido",
+      "localCwd": "Diretório de trabalho",
+      "localCwdHint": "Deixe vazio para iniciar na sua pasta pessoal. Suporta ~ e $HOME.",
+      "localStartupCommand": "Comando de arranque",
+      "localStartupCommandHint": "Introduzido na shell depois de iniciar. Ao terminar (por exemplo, ao separar o tmux), volta ao prompt da shell.",
       "webdavUrl": "URL do Servidor",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Insira um endereço http:// ou https://, sem utilizador, palavra-passe, ? ou #",
       "webdavPlaintextWarning": "Não encriptado — sua palavra-passe é enviada em texto claro. Use https:// se o servidor suportar.",
+      "telnetPlaintextWarning": "Não encriptado: o nome de utilizador, a palavra-passe e tudo o que escreve são enviados em texto claro. Use o Telnet apenas numa rede de gestão de confiança, ou ligue através de um jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Algoritmos Legados",
@@ -70,6 +95,9 @@
       "shellIntegration": "Integração de Shell",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Herdar ({{label}})",
+      "authTimeout": "Tempo limite de autenticação",
+      "authTimeoutHint": "Quanto tempo esperar até o servidor aceitar o início de sessão. Vazio usa a definição global.",
+      "authTimeoutInherit": "Predefinição ({{seconds}} s)",
       "persistentSession": "Sessão persistente",
       "mux": {
         "unknown": "Ainda não verificado. Ligue-se primeiro a este anfitrião para ver o que tem.",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "Herdar ({{state}})",
       "ftpsToggle": "FTPS explícito (AUTH TLS)",
       "httpsToggle": "Usar HTTPS",
+      "desktopViewOnly": "Apenas visualização",
+      "desktopViewOnlyHint": "Abre o ambiente de trabalho sem enviar teclado, rato ou área de transferência; a barra de ferramentas do separador permite desligá-lo.",
+      "vncUsernameHint": "Num Mac, use o nome da conta com que inicia sessão.",
+      "telnetLoginHint": "Enviado quando o servidor pede o login, e a palavra-passe quando a pede. Deixe ambos vazios para os escrever você mesmo.",
+      "rdpDomain": "Domínio",
+      "rdpDomainHint": "Para uma conta de domínio, como CORP ou corp.example.com. Deixe vazio para uma conta local.",
+      "rdpKdc": "Controlador de domínio (KDC)",
+      "rdpKdcHint": "Para o início de sessão Kerberos, como dc1.corp.example.com. Deixe vazio para o procurar a partir do domínio; se nenhum responder, é usado NTLM.",
+      "rdpGateway": "Gateway RD",
+      "rdpGatewayHint": "Para um computador acessível apenas através de um Gateway de Ambiente de Trabalho Remoto, por exemplo gateway.corp.example.com (porta 443, salvo se acrescentar :porta). Deixe vazio para ligar diretamente.",
+      "rdpGatewaySignIn": "Início de sessão no gateway",
+      "rdpGatewaySameAsHost": "Igual a este anfitrião",
+      "rdpGatewayRouteOff": "Os anfitriões de salto, o proxy e o port knocking não se aplicam: o Voltius liga-se diretamente ao Gateway RD.",
       "anonymousLogin": "Login anônimo",
       "keychainIdentity": "Identidade do Keychain",
       "passphrase": "Frase de acesso",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Eco local",
+      "options": {
+        "auto": "Eco local: automático",
+        "on": "Eco local: sempre ativo",
+        "off": "Eco local: sempre desativado"
+      },
+      "hints": {
+        "auto": "Faz eco até o servidor assumir o eco",
+        "on": "Para um equipamento que anuncia eco mas não o faz. As palavras-passe escritas também aparecem",
+        "off": "Para uma porta de consola que já faz eco sozinha"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Nenhuma variável de ambiente",
       "emptySubtitle": "As variáveis serão definidas ao conectar a este host",
@@ -225,6 +279,15 @@
       "hint": "Segure e arraste para reordenar · Conectado em ordem antes de alcançar o host final",
       "removeAriaLabel": "Remover host de salto",
       "addButton": "Adicionar Host de Salto"
+    },
+    "sshAgent": {
+      "option": "Agente SSH",
+      "identityHint": "Para usar um agente SSH, escolha “Sem identidade”.",
+      "anyKey": "Qualquer chave oferecida pelo agente",
+      "notHeld": "Não está no agente de momento",
+      "hint": "A chave fica no agente do dispositivo que se liga, e é ele que assina. Funciona com chaves físicas.",
+      "reload": "Recarregar chaves",
+      "desktopOnly": "Iniciar sessão através de um agente SSH só funciona na aplicação de computador."
     },
     "keySelector": {
       "inlinePrivateKey": "Chave privada em linha",
@@ -314,6 +377,14 @@
       "autofillHint": "O Voltius responde sozinho ao código de verificação do servidor. O seu cofre passa a guardar os dois fatores.",
       "autofillNeedsSecret": "Introduza um segredo TOTP válido acima para ativar.",
       "teamDisabled": "Os segredos TOTP ficam em cofres pessoais. Quando o servidor pedir, o Voltius pede-lhe o código."
+    },
+    "sudo": {
+      "password": "Palavra-passe do sudo",
+      "usesLogin": "Utiliza a palavra-passe de início de sessão",
+      "hint": "Escrita num terminal apenas quando executa um snippet que contém só <code>{{variable}}</code>.",
+      "teamDisabled": "As palavras-passe do sudo ficam em cofres pessoais. Num anfitrião de equipa, escreva-a você mesmo.",
+      "useLogin": "Utilizar a palavra-passe de início de sessão para o sudo",
+      "useLoginHint": "Envia a palavra-passe com que o Voltius inicia sessão."
     }
   }
 }

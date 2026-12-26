@@ -6,6 +6,7 @@ use crate::commands::vault_object::{
 use crate::error::AppError;
 use crate::storage::config::{
     load_connections, save_connections, Connection, ConnectionFormData, ConnectionType,
+    DatabaseSettings,
 };
 use crate::vault_auth::check_vault_write;
 use chrono::Utc;
@@ -18,6 +19,15 @@ fn non_empty(s: String) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+/// Database settings are kept for database connections only; loading relies on that to
+/// repair the connections an older build turned into SSH (`migrate_lost_database_type`).
+fn database_settings(
+    kind: &ConnectionType,
+    settings: Option<DatabaseSettings>,
+) -> Option<DatabaseSettings> {
+    settings.filter(|_| *kind == ConnectionType::Database)
+}
+
 /// Builds an updated `Connection` by applying `data` on top of `existing`.
 ///
 /// Using a struct literal here is intentional: the compiler will flag any newly
@@ -28,6 +38,7 @@ fn non_empty(s: String) -> Option<String> {
 /// `vault_id` falls back to the existing vault when absent from the form.
 fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -> Connection {
     let vault_id = data.vault_id.unwrap_or_else(|| existing.vault_id.clone());
+    let database = database_settings(&data.connection_type, data.database);
     Connection {
         id: existing.id.clone(),
         name: data.name,
@@ -49,6 +60,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         pre_snippet_id: data.pre_snippet_id,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
+        login_scripts: data.login_scripts,
         terminal_encoding: data.terminal_encoding,
         distro: data.distro.or_else(|| existing.distro.clone()),
         icon: data.icon.map_or_else(|| existing.icon.clone(), non_empty),
@@ -57,11 +69,15 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         share_connection: data.share_connection,
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
+        auth_timeout_secs: data.auth_timeout_secs,
+        detected_ports: data.detected_ports,
+        forward_ports: data.forward_ports,
         persist_session: data.persist_session,
         proxy: data.proxy,
         port_knock: data.port_knock,
         netbird: data.netbird,
         wake_on_lan: data.wake_on_lan,
+        ssh_agent: data.ssh_agent,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -70,16 +86,23 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         serial_stop_bits: data.serial_stop_bits,
         serial_flow_control: data.serial_flow_control,
         serial_auto_reconnect: data.serial_auto_reconnect,
+        telnet_local_echo: data.telnet_local_echo,
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: data.database,
+        database,
+        vnc: data.vnc,
+        rdp: data.rdp,
+        rdp_gateway: data.rdp_gateway,
+        local: data.local,
         notes: data.notes,
         created_at: existing.created_at.clone(),
         last_used_at: existing.last_used_at.clone(),
         updated_at: existing.updated_at.clone(), // caller sets this after clock bumps
         deleted_at: None,
         clocks: existing.clocks.clone(),
+        sort_key: existing.sort_key.clone(),
+        extra: existing.extra.clone(),
     }
 }
 
@@ -130,12 +153,12 @@ connection_clocks! {
     simple: [
         name, host, port, username, auth_type, tags, identity_id, key_id,
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
-        pre_snippet_id, post_snippet_id, ask_vars_each_time,
+        pre_snippet_id, post_snippet_id, ask_vars_each_time, login_scripts,
         terminal_encoding, distro, icon, ping_disabled, share_connection,
-        shell_integration, keepalive_preset, persist_session, proxy, port_knock, netbird, wake_on_lan, connection_type, serial_port, serial_baud,
+        shell_integration, keepalive_preset, auth_timeout_secs, detected_ports, forward_ports, persist_session, proxy, port_knock, netbird, wake_on_lan, ssh_agent, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
-        serial_auto_reconnect, ftp_secure, webdav_url, web_secure, database,
-        notes,
+        serial_auto_reconnect, telnet_local_echo, ftp_secure, webdav_url, web_secure, database, vnc, rdp, rdp_gateway,
+        local, notes, sort_key,
     ],
     by_id: [jump_hosts, env_vars],
 }
@@ -168,6 +191,7 @@ fn build_connection(
     let now = now.to_string();
     let clocks = initial_clocks(&now);
     let vault_id = requested_vault(&data.vault_id)[0].clone();
+    let database = database_settings(&data.connection_type, data.database);
     Connection {
         id,
         name: data.name,
@@ -193,6 +217,7 @@ fn build_connection(
         pre_snippet_id: data.pre_snippet_id,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
+        login_scripts: data.login_scripts,
         terminal_encoding: data.terminal_encoding,
         updated_at: now,
         deleted_at: None,
@@ -201,11 +226,15 @@ fn build_connection(
         share_connection: data.share_connection,
         shell_integration: data.shell_integration,
         keepalive_preset: data.keepalive_preset,
+        auth_timeout_secs: data.auth_timeout_secs,
+        detected_ports: data.detected_ports,
+        forward_ports: data.forward_ports,
         persist_session: data.persist_session,
         proxy: data.proxy,
         port_knock: data.port_knock,
         netbird: data.netbird,
         wake_on_lan: data.wake_on_lan,
+        ssh_agent: data.ssh_agent,
         connection_type: data.connection_type,
         serial_port: data.serial_port,
         serial_baud: data.serial_baud,
@@ -214,12 +243,19 @@ fn build_connection(
         serial_stop_bits: data.serial_stop_bits,
         serial_flow_control: data.serial_flow_control,
         serial_auto_reconnect: data.serial_auto_reconnect,
+        telnet_local_echo: data.telnet_local_echo,
         ftp_secure: data.ftp_secure,
         webdav_url: data.webdav_url,
         web_secure: data.web_secure,
-        database: data.database,
+        database,
+        vnc: data.vnc,
+        rdp: data.rdp,
+        rdp_gateway: data.rdp_gateway,
+        local: data.local,
         notes: data.notes,
         clocks,
+        sort_key: None,
+        extra: Default::default(),
     }
 }
 
@@ -320,7 +356,8 @@ mod tests {
     use super::*;
     use crate::storage::config::{
         AuthType, Connection, ConnectionFormData, ConnectionType, DatabaseSettings, EnvVar,
-        JumpHost, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode, ProxyOverride, WakeOnLan,
+        JumpHost, LocalSettings, LoginScript, NetbirdSsh, NetbirdTokenType, PortKnock, ProxyMode,
+        ProxyOverride, RdpGateway, RdpSettings, SshAgentLogin, VncSettings, WakeOnLan,
     };
     use std::collections::HashMap;
 
@@ -363,17 +400,26 @@ mod tests {
             pre_snippet_id: None,
             post_snippet_id: None,
             ask_vars_each_time: false,
+            login_scripts: Some(vec![LoginScript {
+                id: "ls-1".into(),
+                expect: "\\$ ".into(),
+                send: "orig".into(),
+            }]),
             terminal_encoding: Some("utf-8".into()),
             pinned: false,
             ping_disabled: false,
             share_connection: false,
             shell_integration: None,
             keepalive_preset: None,
+            auth_timeout_secs: None,
+            detected_ports: None,
+            forward_ports: None,
             persist_session: None,
             proxy: None,
             port_knock: None,
             netbird: None,
             wake_on_lan: None,
+            ssh_agent: None,
             connection_type: ConnectionType::Ssh,
             serial_port: Some("/dev/ttyU0".into()),
             serial_baud: Some(9600),
@@ -382,14 +428,21 @@ mod tests {
             serial_stop_bits: Some(1),
             serial_flow_control: Some("none".into()),
             serial_auto_reconnect: Some(true),
+            telnet_local_echo: None,
             ftp_secure: false,
             webdav_url: None,
             web_secure: false,
             database: None,
+            vnc: None,
+            rdp: None,
+            rdp_gateway: None,
+            local: None,
             notes: Some("orig note".into()),
             updated_at: "2026-01-01T00:00:00Z".into(),
             deleted_at: None,
             clocks: HashMap::new(),
+            sort_key: None,
+            extra: Default::default(),
         }
     }
 
@@ -426,6 +479,11 @@ mod tests {
             pre_snippet_id: Some("snip-pre".into()),
             post_snippet_id: Some("snip-post".into()),
             ask_vars_each_time: true,
+            login_scripts: Some(vec![LoginScript {
+                id: "ls-2".into(),
+                expect: "\\$ ".into(),
+                send: "new".into(),
+            }]),
             terminal_encoding: Some("latin-1".into()),
             distro: Some("debian".into()),
             icon: Some("laptop".into()),
@@ -434,6 +492,9 @@ mod tests {
             share_connection: true,
             shell_integration: Some(false),
             keepalive_preset: Some("balanced".into()),
+            auth_timeout_secs: Some(90),
+            detected_ports: Some("selected".into()),
+            forward_ports: Some("3000, 8000-8999".into()),
             persist_session: Some(true),
             proxy: Some(ProxyOverride {
                 mode: ProxyMode::Socks5,
@@ -463,6 +524,9 @@ mod tests {
                 on_connect: true,
                 wait_secs: Some(20),
             }),
+            ssh_agent: Some(SshAgentLogin {
+                key: Some("ssh-ed25519 AAAA".into()),
+            }),
             connection_type: ConnectionType::Serial,
             serial_port: Some("/dev/ttyU1".into()),
             serial_baud: Some(115200),
@@ -471,6 +535,7 @@ mod tests {
             serial_stop_bits: Some(2),
             serial_flow_control: Some("rtscts".into()),
             serial_auto_reconnect: Some(false),
+            telnet_local_echo: Some("off".into()),
             ftp_secure: true,
             webdav_url: Some("https://dav.example.com/".into()),
             web_secure: true,
@@ -487,8 +552,55 @@ mod tests {
                 show_all_databases: true,
                 shown_databases: vec!["billing".into()],
             }),
+            vnc: Some(VncSettings { view_only: true }),
+            rdp: Some(RdpSettings {
+                domain: Some("CORP".into()),
+                kdc: Some("dc1.corp.example.com".into()),
+                view_only: true,
+            }),
+            rdp_gateway: Some(RdpGateway {
+                host: "gw.corp.example.com".into(),
+                identity_id: Some("i-gw".into()),
+            }),
+            local: Some(LocalSettings {
+                shell: Some("/bin/zsh".into()),
+                cwd: Some("/tmp".into()),
+                startup_command: Some("tmux attach -t first".into()),
+            }),
             notes: Some("new note".into()),
         }
+    }
+
+    /// `sample_form` as a database connection, the only kind that keeps `database`,
+    /// so every clock-tracked field changes against `sample_connection`.
+    fn every_field_form() -> ConnectionFormData {
+        ConnectionFormData {
+            connection_type: ConnectionType::Database,
+            ..sample_form()
+        }
+    }
+
+    #[test]
+    fn database_settings_are_kept_only_for_a_database_connection() {
+        let existing = sample_connection();
+        let now = "2026-02-02T00:00:00Z";
+        let serial = sample_form();
+        assert!(serial.database.is_some());
+        assert_eq!(merge_form_into_connection(&existing, serial).database, None);
+        assert_eq!(
+            build_connection("c".into(), sample_form(), now, None, None).database,
+            None
+        );
+
+        let kept = every_field_form().database;
+        assert_eq!(
+            merge_form_into_connection(&existing, every_field_form()).database,
+            kept
+        );
+        assert_eq!(
+            build_connection("c".into(), every_field_form(), now, None, None).database,
+            kept
+        );
     }
 
     #[test]
@@ -520,6 +632,27 @@ mod tests {
         assert!(merged.agent_forwarding);
         assert!(merged.pinned);
         assert_eq!(merged.notes, Some("new note".to_string()));
+    }
+
+    #[test]
+    fn merge_keeps_a_newer_type_and_its_fields() {
+        let mut existing = sample_connection();
+        existing.connection_type = ConnectionType::Other("spice".into());
+        existing
+            .extra
+            .insert("spice".into(), serde_json::json!({ "ticket": "x" }));
+        let mut form = sample_form();
+        form.connection_type = existing.connection_type.clone();
+
+        let mut merged = merge_form_into_connection(&existing, form);
+        bump_changed_clocks(&existing, &mut merged, "2026-02-02T00:00:00Z");
+
+        assert_eq!(
+            merged.connection_type,
+            ConnectionType::Other("spice".into())
+        );
+        assert_eq!(merged.extra, existing.extra);
+        assert!(!merged.clocks.contains_key("connection_type"));
     }
 
     #[test]
@@ -693,8 +826,8 @@ mod tests {
     }
 
     /// Pins the exact set of fields `bump_changed_clocks` tracks when everything
-    /// changes (44 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
-    /// `shell_integration`, `keepalive_preset`, `persist_session`, `proxy`, `port_knock`;
+    /// changes (52 fields, incl. `agent_forwarding`, `legacy_algorithms`, `ping_disabled`,
+    /// `shell_integration`, `keepalive_preset`, `auth_timeout_secs`, `detected_ports`, `forward_ports`, `persist_session`, `proxy`, `port_knock`;
     /// `pinned` is excluded as device-local).
     /// Since Phase 1, create-time init and update-time bump both derive from the
     /// single `connection_clocks!` list, so this set equals the one seeded by
@@ -702,8 +835,9 @@ mod tests {
     #[test]
     fn bump_covers_the_expected_field_set() {
         let old = sample_connection();
-        let merged = merge_form_into_connection(&old, sample_form());
+        let merged = merge_form_into_connection(&old, every_field_form());
         let mut new = merged;
+        new.sort_key = Some("m".into());
         bump_changed_clocks(&old, &mut new, "2026-02-02T00:00:00Z");
 
         let mut keys: Vec<String> = new.clocks.keys().cloned().collect();
@@ -711,12 +845,15 @@ mod tests {
         let mut expected = vec![
             "agent_forwarding",
             "ask_vars_each_time",
+            "auth_timeout_secs",
             "auth_type",
             "connection_type",
             "database",
+            "detected_ports",
             "distro",
             "env_vars",
             "folder_id",
+            "forward_ports",
             "ftp_secure",
             "host",
             "icon",
@@ -725,6 +862,8 @@ mod tests {
             "keepalive_preset",
             "key_id",
             "legacy_algorithms",
+            "local",
+            "login_scripts",
             "name",
             "netbird",
             "notes",
@@ -737,6 +876,8 @@ mod tests {
             "pre_snippet_id",
             "port_knock",
             "proxy",
+            "rdp",
+            "rdp_gateway",
             "serial_auto_reconnect",
             "serial_baud",
             "serial_data_bits",
@@ -746,17 +887,21 @@ mod tests {
             "serial_stop_bits",
             "share_connection",
             "shell_integration",
+            "sort_key",
+            "ssh_agent",
             "tags",
+            "telnet_local_echo",
             "terminal_encoding",
             "username",
             "vault_id",
+            "vnc",
             "wake_on_lan",
             "web_secure",
             "webdav_url",
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 44);
+        assert_eq!(keys.len(), 55);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -771,11 +916,12 @@ mod tests {
         let seeded: HashSet<String> = initial_clocks(now).into_keys().collect();
 
         let old = sample_connection();
-        let mut new = merge_form_into_connection(&old, sample_form());
+        let mut new = merge_form_into_connection(&old, every_field_form());
+        new.sort_key = Some("m".into());
         bump_changed_clocks(&old, &mut new, now);
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 44);
+        assert_eq!(seeded.len(), 55);
     }
 }

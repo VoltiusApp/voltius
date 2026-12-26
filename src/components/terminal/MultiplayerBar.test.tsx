@@ -200,7 +200,7 @@ test("on touch a locked guest's Leave stays tappable and explains instead of lea
   expect(leave.disabled).toBe(false);
   expect(leave.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(leave);
-  expect(h.toast).toHaveBeenCalledWith("info", "Unlock the tab to close it");
+  expect(h.toast).toHaveBeenCalledWith("info", "Unlock the tab to close it", { archive: false });
   expect(h.closeTabs).not.toHaveBeenCalled();
   h.blocked = undefined;
 });

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -339,46 +340,101 @@ pub fn backup_decrypt(enc_key: Vec<u8>, blob: Vec<u8>) -> Result<BlobPayload, St
     decrypt_blob(&enc_key, &blob)
 }
 
-/// Export the current local entity state as a raw (unencrypted) payload.
-/// Returns the same structure as backup_decrypt so TypeScript can merge both sides uniformly.
-#[tauri::command]
-pub fn state_export_raw(state: tauri::State<SecretsStore>) -> Result<BlobPayload, String> {
-    let dir = config_dir();
-    let mut files = HashMap::new();
+fn read_entity_files(dir: &Path) -> HashMap<String, String> {
+    ENTITY_FILES
+        .iter()
+        .map(|name| {
+            let content = fs::read_to_string(dir.join(name)).unwrap_or_else(|_| "[]".to_string());
+            (name.to_string(), content)
+        })
+        .collect()
+}
+
+/// Changes whenever any entity file does.
+fn revision_of(files: &HashMap<String, String>) -> String {
+    let mut hash = Sha256::new();
     for name in ENTITY_FILES {
-        let content = fs::read_to_string(dir.join(name)).unwrap_or_else(|_| "[]".to_string());
-        files.insert(name.to_string(), content);
+        hash.update(Sha256::digest(files.get(*name).map_or("", String::as_str)));
     }
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Returns false, with nothing written, when the files no longer are what
+/// `expected_revision` was taken from.
+fn write_entity_files(
+    dir: &Path,
+    files: &HashMap<String, String>,
+    expected_revision: Option<&str>,
+) -> Result<bool, String> {
+    if expected_revision.is_some_and(|expected| revision_of(&read_entity_files(dir)) != expected) {
+        return Ok(false);
+    }
+    for (filename, content) in files {
+        if ENTITY_FILES.contains(&filename.as_str()) {
+            write_atomic(&dir.join(filename), content.as_bytes())
+                .map_err(|e| format!("Failed to write {filename}: {}", String::from(e)))?;
+        }
+    }
+    Ok(true)
+}
+
+#[derive(Serialize)]
+pub struct LocalState {
+    #[serde(flatten)]
+    payload: BlobPayload,
+    /// For `state_import`, to tell whether an edit landed since this read.
+    revision: String,
+}
+
+/// Export the current local entity state as a raw (unencrypted) payload.
+/// Returns the structure of backup_decrypt, so TypeScript can merge both sides uniformly,
+/// plus the revision a write based on it has to name.
+#[tauri::command]
+pub fn state_export_raw(state: tauri::State<SecretsStore>) -> Result<LocalState, String> {
+    let files = read_entity_files(&config_dir());
+    let revision = revision_of(&files);
     let data = state.export_all()?;
-    Ok(BlobPayload {
-        files,
-        secrets: data.secrets,
-        secret_clocks: data.clocks,
+    Ok(LocalState {
+        payload: BlobPayload {
+            files,
+            secrets: data.secrets,
+            secret_clocks: data.clocks,
+        },
+        revision,
     })
 }
 
 /// Write CRDT-merged entity arrays to disk.
 /// `files` maps filename → merged JSON array string (including tombstones).
 /// Only filenames listed in ENTITY_FILES are written; others are ignored.
-/// `secrets`/`secret_clocks` are the fully-merged authoritative secret set and
-/// their per-secret clocks; the store is replaced with them so deletions
-/// (tombstones present in `secret_clocks` but absent from `secrets`) take effect.
+/// `secrets`/`secret_clocks` are the fully-merged secret set and its per-secret clocks,
+/// so deletions (tombstones present in `secret_clocks` but absent from `secrets`) take
+/// effect. Secrets changed since the merge read them are kept unless `replace_secrets`.
+///
+/// Every save of an entity rewrites its whole file, and so does this: with
+/// `expected_revision` it writes nothing and returns false if an edit landed since
+/// `state_export_raw` returned that revision, and the caller merges again. The check holds
+/// up to the write only because Tauri runs commands that aren't async one at a time: this
+/// one and every command that saves an entity file have to stay that way.
 #[tauri::command]
 pub fn state_import(
     state: tauri::State<SecretsStore>,
     files: HashMap<String, String>,
     secrets: HashMap<String, String>,
     secret_clocks: Option<HashMap<String, String>>,
-) -> Result<(), String> {
-    let dir = config_dir();
-    for (filename, content) in &files {
-        if ENTITY_FILES.contains(&filename.as_str()) {
-            write_atomic(&dir.join(filename), content.as_bytes())
-                .map_err(|e| format!("Failed to write {filename}: {}", String::from(e)))?;
-        }
+    replace_secrets: Option<bool>,
+    expected_revision: Option<String>,
+) -> Result<bool, String> {
+    if !write_entity_files(&config_dir(), &files, expected_revision.as_deref())? {
+        return Ok(false);
     }
-    state.replace_all(secrets, secret_clocks.unwrap_or_default())?;
-    Ok(())
+    let clocks = secret_clocks.unwrap_or_default();
+    if replace_secrets.unwrap_or(false) {
+        state.replace_all(secrets, clocks)?;
+    } else {
+        state.apply_merge(secrets, clocks)?;
+    }
+    Ok(true)
 }
 
 fn load_root(name: &str) -> Option<String> {
@@ -493,14 +549,32 @@ struct UpdaterPrefs {
     auto: bool,
 }
 
-/// Whether updates download without asking. Missing/unreadable file ⇒ enabled.
-pub fn updater_auto_enabled() -> bool {
+const AUTO_DOWNLOAD_KEY: &str = "updates.autoDownload";
+
+/// Missing/unreadable file ⇒ enabled.
+fn stored_auto() -> bool {
     match fs::read_to_string(config_dir().join("updater.json")) {
         Ok(s) => serde_json::from_str::<UpdaterPrefs>(&s)
             .map(|p| p.auto)
             .unwrap_or(true),
         Err(_) => true,
     }
+}
+
+fn auto_download(doc: &crate::policy::PolicyDoc, stored: impl FnOnce() -> bool) -> bool {
+    doc.locked_bool(AUTO_DOWNLOAD_KEY).unwrap_or_else(stored)
+}
+
+fn refuse_locked_auto(doc: &crate::policy::PolicyDoc) -> Result<(), String> {
+    if crate::policy::blocks_user_write(doc, AUTO_DOWNLOAD_KEY) {
+        return Err(crate::policy::locked_message(AUTO_DOWNLOAD_KEY));
+    }
+    Ok(())
+}
+
+/// Whether updates download without asking.
+pub fn updater_auto_enabled() -> bool {
+    auto_download(&crate::policy::load_machine().doc, stored_auto)
 }
 
 #[tauri::command]
@@ -510,6 +584,7 @@ pub fn updater_get_auto() -> bool {
 
 #[tauri::command]
 pub fn updater_set_auto(enabled: bool) -> Result<(), String> {
+    refuse_locked_auto(&crate::policy::load_machine().doc)?;
     let body = serde_json::to_string(&UpdaterPrefs { auto: enabled }).map_err(|e| e.to_string())?;
     fs::write(config_dir().join("updater.json"), body)
         .map_err(|e| format!("updater_set_auto failed: {e}"))
@@ -519,6 +594,96 @@ pub fn updater_set_auto(enabled: bool) -> Result<(), String> {
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
+
+    fn policy_doc(policy: serde_json::Value) -> crate::policy::PolicyDoc {
+        let text = serde_json::json!({"version": 1, "policy": policy}).to_string();
+        let (doc, issues) = crate::policy::parse(&text);
+        assert!(issues.is_empty(), "{issues:?}");
+        doc
+    }
+
+    #[test]
+    fn auto_download_follows_the_stored_choice_without_a_lock() {
+        let doc = policy_doc(serde_json::json!({}));
+        assert!(!auto_download(&doc, || false));
+        assert!(auto_download(&doc, || true));
+        assert!(refuse_locked_auto(&doc).is_ok());
+    }
+
+    #[test]
+    fn auto_download_lock_overrides_and_refuses_the_toggle() {
+        for locked in [true, false] {
+            let doc = policy_doc(serde_json::json!({"updates.autoDownload": locked}));
+            assert_eq!(auto_download(&doc, || !locked), locked);
+            assert_eq!(
+                refuse_locked_auto(&doc).unwrap_err(),
+                "updates.autoDownload is locked by your organization's policy"
+            );
+        }
+    }
+
+    #[test]
+    fn a_merge_is_not_written_over_an_edit_it_has_not_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let merged = HashMap::from([("connections.json".to_string(), "[1]".to_string())]);
+        let edits: [(&str, &str); 3] = [
+            ("connections.json", "[2]"),
+            // A file that did not exist yet, and one the merge does not carry.
+            ("ssh_keys.json", "[3]"),
+            ("folders.json", "[4]"),
+        ];
+        for (name, content) in edits {
+            let revision = revision_of(&read_entity_files(dir));
+            fs::write(dir.join(name), content).unwrap();
+            assert!(!write_entity_files(dir, &merged, Some(&revision)).unwrap());
+            assert_eq!(read_entity_files(dir)[name], content);
+            assert_eq!(read_entity_files(dir)["connections.json"], "[2]");
+        }
+
+        let revision = revision_of(&read_entity_files(dir));
+        assert!(write_entity_files(dir, &merged, Some(&revision)).unwrap());
+        assert_eq!(read_entity_files(dir)["connections.json"], "[1]");
+        assert_eq!(read_entity_files(dir)["ssh_keys.json"], "[3]");
+    }
+
+    #[test]
+    fn a_write_without_a_revision_replaces_whatever_is_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("connections.json"), "[1]").unwrap();
+        let files = HashMap::from([
+            ("connections.json".to_string(), "[]".to_string()),
+            ("other.json".to_string(), "[]".to_string()),
+        ]);
+        assert!(write_entity_files(tmp.path(), &files, None).unwrap());
+        assert_eq!(read_entity_files(tmp.path())["connections.json"], "[]");
+        assert!(!tmp.path().join("other.json").exists());
+    }
+
+    #[test]
+    fn the_revision_tells_apart_content_that_moved_between_files() {
+        let moved = |name: &str| HashMap::from([(name.to_string(), "[1]".to_string())]);
+        assert_ne!(
+            revision_of(&moved("connections.json")),
+            revision_of(&moved("ssh_keys.json"))
+        );
+    }
+
+    #[test]
+    fn the_exported_state_keeps_the_payload_at_the_top_level() {
+        let state = LocalState {
+            payload: BlobPayload {
+                files: HashMap::new(),
+                secrets: HashMap::new(),
+                secret_clocks: HashMap::new(),
+            },
+            revision: "r".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(state).unwrap(),
+            serde_json::json!({"files": {}, "secrets": {}, "secret_clocks": {}, "revision": "r"})
+        );
+    }
 
     #[test]
     fn lan_group_is_an_entity_file() {

@@ -27,12 +27,14 @@
       "panelsAriaLabel": "面板"
     },
     "keysDrawer": {
+      "editKeys": "编辑按键",
       "toggleAriaLabel": "更多按键",
       "tabs": {
         "nav": "导航",
         "edit": "编辑",
         "fn": "Fn",
-        "panels": "面板"
+        "panels": "面板",
+        "system": "系统"
       },
       "captions": {
         "lineStart": "行首",
@@ -46,7 +48,25 @@
         "deleteToStart": "删至行首",
         "deleteToEnd": "删至行尾",
         "interrupt": "中断",
-        "endInput": "结束输入"
+        "endInput": "结束输入",
+        "startMenu": "开始菜单",
+        "security": "安全选项",
+        "taskManager": "任务管理器",
+        "switchWindow": "切换窗口",
+        "closeWindow": "关闭窗口",
+        "screenshot": "截屏"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "添加按键",
+      "altTitle": "{{key}} 的上滑按键",
+      "noAlt": "无上滑按键",
+      "taken": "灰色按键已在按键行中。",
+      "groups": {
+        "keys": "按键",
+        "symbols": "符号",
+        "fn": "Fn",
+        "chords": "快捷键"
       }
     },
     "panelItems": {

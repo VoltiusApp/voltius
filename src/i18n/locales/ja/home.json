@@ -1,0 +1,61 @@
+{
+  "home": {
+    "greeting": {
+      "morning": "おはようございます",
+      "afternoon": "こんにちは",
+      "evening": "こんばんは"
+    },
+    "quickActions": {
+      "export": "エクスポート",
+      "import": "インポート"
+    },
+    "recentHosts": {
+      "title": "最近のホスト",
+      "seeAll": "すべて表示"
+    },
+    "allHosts": {
+      "back": "戻る",
+      "title": "すべてのホスト",
+      "empty": "ホストはまだありません。"
+    },
+    "hostCard": {
+      "pin": "ピン留め",
+      "unpin": "ピン留めを解除",
+      "serial": "シリアル",
+      "baud": "{{rate}} ボー",
+      "pinHost": "{{name}} をピン留め",
+      "unpinHost": "{{name}} のピン留めを解除",
+      "status": {
+        "up": "到達可能",
+        "down": "到達不可",
+        "unknown": "ステータス不明",
+        "knock": "ポートノッキングまで閉じています"
+      }
+    },
+    "serialFallback": "シリアル",
+    "vaultCard": {
+      "hostCount_one": "{{count}} 件のホスト",
+      "hostCount_other": "{{count}} 件のホスト",
+      "empty": "ホストはまだありません",
+      "more": "他 {{count}} 件"
+    },
+    "firstRun": {
+      "title": "最初のサーバーに接続",
+      "body": "アドレスを入力するとすぐにターミナルを開けます。ホストとして追加して保存することもできます。",
+      "addressPlaceholder": "user@host または user@host:2222",
+      "addressLabel": "サーバーアドレス",
+      "addressHint": "user@host の形式で入力し、22 以外のポートは :port を付けます。セッションの招待コードもここで使えます。",
+      "join": "参加",
+      "importOther": "ほかのアプリからインポート",
+      "localTerminal": "ローカルターミナルを開く",
+      "importSshConfig_one": "~/.ssh/config から {{count}} 件のホストをインポート",
+      "importSshConfig_other": "~/.ssh/config から {{count}} 件のホストをインポート"
+    },
+    "connect": {
+      "label": "サーバーに接続",
+      "placeholder": "user@host、ホスト名、または招待コード",
+      "search": "検索",
+      "searchEverything": "すべてを検索"
+    }
+  }
+}

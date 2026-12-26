@@ -6,19 +6,22 @@ import { useFolderStore } from "@/stores/folderStore";
 import { useHostPicker } from "@/hooks/useHostPicker";
 import { ConnectionAvatar } from "./ConnectionAvatar";
 import { ToolbarDropdown } from "./ToolbarDropdown";
-import { wslListDistros } from "@/services/sftp";
+import { useWslDistros } from "@/hooks/useWslDistros";
 import { getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { AvatarTile } from "@/components/shared/AvatarTile";
-import { SORT_MODE_ICONS, useFilterShortcut } from "./ToolbarViewControls";
+import { SORT_MODE_ICONS, sortOptions, useFilterShortcut } from "./ToolbarViewControls";
 import type { SortMode } from "./ToolbarViewControls";
 import { useIsMobile } from "@/utils/platform";
 import type { Connection } from "@/types";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { searchMatcher } from "@/utils/search";
-import { HostPickerTree } from "./HostPickerTree";
+import { HostFilterInput } from "./HostFilterInput";
+import { HostPickerEmpty, HostPickerTree } from "./HostPickerTree";
 import { HostRow } from "./HostRow";
 import { MyDevicesGroup } from "./MyDevicesGroup";
 import type { MyDevice } from "@/services/myDevices";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
+import { hostAndPort } from "@/utils/connectionType";
 
 export type HostChoice =
   | { kind: "local"; wslDistro?: string }
@@ -44,8 +47,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
 
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
-  const [wslDistros, setWslDistros] = useState<string[]>([]);
-  useEffect(() => { wslListDistros().then(setWslDistros).catch(() => {}); }, []);
+  const wslDistros = useWslDistros();
   // Android sandbox can't spawn a local shell — hide local/WSL host targets.
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -63,9 +65,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
         >
           <button
             onClick={onBack}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim) ${ICON_HOVER}`}
           >
             <span className="[&_path]:stroke-3">
               <Icon icon="lucide:arrow-left" width={16} />
@@ -79,16 +79,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
       <div
         className="flex items-center gap-2 px-3 py-2 shrink-0 bg-(--t-bg-toolbar) border-b border-b-(--t-bg-terminal)"
       >
-        <div className="flex-1 relative">
-          <Icon icon="lucide:filter" width={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-(--t-text-dim)" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("shared.hostPicker.filterPlaceholder")}
-            className="form-input w-full pl-8 pr-2 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
-          />
-        </div>
+        <HostFilterInput value={search} onChange={setSearch} inputRef={searchRef} />
 
         {vaults.length > 1 && (
           <ToolbarDropdown
@@ -108,12 +99,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
           icon={SORT_MODE_ICONS[sortMode]}
           value={sortMode}
           menuWidth={200}
-          options={[
-            { value: "name-asc",  label: t("shared.sort.nameAsc"), icon: "lucide:arrow-up-a-z" },
-            { value: "name-desc", label: t("shared.sort.nameDesc"), icon: "lucide:arrow-down-a-z" },
-            { value: "newest",    label: t("shared.sort.newest"), icon: "lucide:arrow-down-0-1" },
-            { value: "oldest",    label: t("shared.sort.oldest"), icon: "lucide:arrow-up-0-1" },
-          ]}
+          options={sortOptions(t)}
           onChange={setSortMode}
         />
       </div>
@@ -161,12 +147,7 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
 
         {devices && <MyDevicesGroup density="compact" query={search} onPick={(device) => onPick({ kind: "device", device })} />}
 
-        {!hasHosts && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsConfigured")}</p>
-        )}
-        {hasHosts && rows.length === 0 && (
-          <p className="px-3 py-4 text-xs text-center text-(--t-text-muted)">{t("shared.hostPicker.noHostsMatch")}</p>
-        )}
+        <HostPickerEmpty hasHosts={hasHosts} hasMatches={rows.length > 0} />
 
         <HostPickerTree
           rows={rows}
@@ -200,7 +181,7 @@ export function ConnectionHostRow({ connection: c, isSelected, onClick, multiSel
         )
         : <ConnectionAvatar connection={c} size={28} />}
       name={connectionDisplayName(c)}
-      sub={`${c.username}@${c.host}:${c.port}`}
+      sub={`${c.username}@${hostAndPort(c)}`}
       isSelected={isSelected}
       onClick={onClick}
     />

@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { ownerOfSession } from "@/stores/terminalWindowStore";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { revealSession } from "@/services/tabActivation";
 import { useTeamSessionStore as useMpStore } from "@/stores/teamSessionStore";
 import { getMyUserId } from "@/services/teamService";
 import { useUIStore } from "@/stores/uiStore";
@@ -21,13 +24,14 @@ import { usePreviewActive } from "@/hooks/previewScope";
 import { useGreyedUnless } from "@/hooks/useGreyedUnless";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
 import { previewAreaLock } from "@/components/preview/previewAreaLocks";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function JoinByCodeButton({ onClick, disabledReason }: { onClick: () => void; disabledReason?: string }) {
   const { t } = useTranslation();
   return (
     <button
       disabled={!!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
       className="disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium transition-colors border border-(--t-border) text-(--t-text-dim) hover:text-(--t-text-primary)"
       onClick={onClick}
     >
@@ -38,6 +42,7 @@ function JoinByCodeButton({ onClick, disabledReason }: { onClick: () => void; di
 }
 
 export function TeamSessions() {
+  const scope = useWorkspaceWindow();
   const { t } = useTranslation();
   const peer = usePeerResolver();
   const { activeSessions: rawSessions, fetchActiveSessions } = useTeamSessionStore();
@@ -101,7 +106,7 @@ export function TeamSessions() {
         connection_name: activeSessions.find((a) => a.id === sessionId)?.connection_name ?? null,
       }),
       inviteToken,
-    });
+    }, scope ?? undefined);
   };
 
   const handleJoinCard = async (session: (typeof activeSessions)[0]) => {
@@ -111,8 +116,11 @@ export function TeamSessions() {
         ([, v]) => v.multiplayerSessionId === session.id,
       )?.[0];
       if (localId) {
-        setActive(localId);
-        showTerminalNav();
+        if (ownerOfSession(localId)?.id !== scope?.id) revealSession(localId);
+        else {
+          setActive(localId);
+          showTerminalNav();
+        }
       }
       return;
     }
@@ -150,7 +158,7 @@ export function TeamSessions() {
   if (sessionsLock) {
     return (
       <div className="mb-6">
-        <h2 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+        <h2 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
           {t("hosts.teamSessions.title")}
         </h2>
         <p className="flex items-center gap-1.5 text-xs opacity-60 text-(--t-text-dim)">
@@ -166,7 +174,7 @@ export function TeamSessions() {
     return (
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-3">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h2 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             {t("hosts.teamSessions.title")}
           </h2>
           <JoinByCodeButton onClick={() => setShowJoinModal(true)} disabledReason={joinGrey.title} />
@@ -234,7 +242,7 @@ export function TeamSessions() {
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+        <h2 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
           {t("hosts.teamSessions.title")}
         </h2>
         <span

@@ -19,8 +19,8 @@ const ER_UNSUPPORTED_PS: u16 = 1295;
 
 pub(crate) struct Mysql {
     conn: Conn,
-    // Read-only runs one server-verified statement per round trip.
-    single: Option<Engine>,
+    engine: Engine,
+    read_only: bool,
 }
 
 fn identity_from((cert, key): (&str, &str)) -> ClientIdentity {
@@ -51,7 +51,7 @@ pub(crate) async fn connect(
     transport: Transport,
     gate: Gate,
 ) -> Result<(Mysql, Canceller), DbError> {
-    tls::install_ring_provider();
+    tls::install_default_provider();
     let direct = matches!(transport, Transport::Tcp);
     let (host, port) = match transport {
         Transport::Tcp => (opts.host.clone(), opts.port),
@@ -81,8 +81,12 @@ pub(crate) async fn connect(
     let canceller = Canceller::out_of_band(gate, direct, opts.connect_timeout, move || {
         kill_query(my_opts.clone(), id)
     });
-    let single = opts.read_only.then_some(opts.engine);
-    Ok((Mysql { conn, single }, canceller))
+    let mysql = Mysql {
+        conn,
+        engine: opts.engine,
+        read_only: opts.read_only,
+    };
+    Ok((mysql, canceller))
 }
 
 async fn kill_query(opts: Opts, id: u32) -> Result<(), mysql_async::Error> {
@@ -128,10 +132,15 @@ async fn drain<P: Protocol>(
 #[async_trait::async_trait]
 impl Driver for Mysql {
     async fn run(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
-        let Some(engine) = self.single else {
-            return self.query(sql, out).await;
-        };
-        for range in split_statements(engine, sql) {
+        if self.read_only {
+            return self.run_read_only(sql, out).await;
+        }
+        self.query(sql, out).await
+    }
+
+    // One server-verified statement per round trip.
+    async fn run_read_only(&mut self, sql: &str, out: &mut Out<'_>) -> Result<(), DbError> {
+        for range in split_statements(self.engine, sql) {
             self.prove_single(&sql[range.clone()]).await?;
             self.query(&sql[range], out).await?;
         }
@@ -170,11 +179,27 @@ impl Driver for Mysql {
 }
 
 fn column(c: &mysql_async::Column) -> Column {
-    let debug = format!("{:?}", c.column_type());
-    let type_name = debug.trim_start_matches("MYSQL_TYPE_");
     Column {
         name: c.name_str().into_owned(),
-        type_name: type_name.to_ascii_lowercase(),
+        type_name: type_name(c),
+    }
+}
+
+// The wire type is the same for TEXT and BLOB, CHAR and BINARY: only the charset tells them apart.
+fn type_name(c: &mysql_async::Column) -> String {
+    use ColumnType::*;
+    let binary = c.character_set() == BINARY_CHARSET;
+    match c.column_type() {
+        MYSQL_TYPE_TINY_BLOB | MYSQL_TYPE_BLOB | MYSQL_TYPE_MEDIUM_BLOB | MYSQL_TYPE_LONG_BLOB
+            if !binary =>
+        {
+            "text".into()
+        }
+        MYSQL_TYPE_STRING if binary => "binary".into(),
+        MYSQL_TYPE_VAR_STRING | MYSQL_TYPE_VARCHAR if binary => "varbinary".into(),
+        other => format!("{other:?}")
+            .trim_start_matches("MYSQL_TYPE_")
+            .to_ascii_lowercase(),
     }
 }
 
@@ -258,5 +283,27 @@ impl From<mysql_async::Error> for DbError {
             _ => DbErrorKind::Other,
         };
         DbError::from_chain(kind, &e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(column_type: ColumnType, charset: u16) -> String {
+        type_name(&mysql_async::Column::new(column_type).with_character_set(charset))
+    }
+
+    #[test]
+    fn charset_splits_text_from_binary() {
+        use ColumnType::*;
+        const UTF8MB4: u16 = 45;
+        assert_eq!(named(MYSQL_TYPE_BLOB, UTF8MB4), "text");
+        assert_eq!(named(MYSQL_TYPE_LONG_BLOB, UTF8MB4), "text");
+        assert_eq!(named(MYSQL_TYPE_BLOB, BINARY_CHARSET), "blob");
+        assert_eq!(named(MYSQL_TYPE_VAR_STRING, UTF8MB4), "var_string");
+        assert_eq!(named(MYSQL_TYPE_VAR_STRING, BINARY_CHARSET), "varbinary");
+        assert_eq!(named(MYSQL_TYPE_STRING, BINARY_CHARSET), "binary");
+        assert_eq!(named(MYSQL_TYPE_LONG, BINARY_CHARSET), "long");
     }
 }

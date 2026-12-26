@@ -57,7 +57,16 @@
       "test": "Otestovat",
       "testTitle": "Otevřít spojení s tímto nastavením a pak ho zavřít",
       "testSucceeded": "Připojeno k {{name}}.",
-      "testFailed": "Připojení selhalo: {{error}}"
+      "testFailed": "Připojení selhalo: {{error}}",
+      "route": "Připojit přes",
+      "routeTcp": "TCP",
+      "routeSocket": "Unixový socket",
+      "socketPath": "Cesta k socketu",
+      "socketHint": "Otevírá se na posledním skokovém hostiteli. Účty MariaDB a MySQL s unix_socket se přihlásí bez hesla, pokud se databázový uživatel jmenuje stejně jako tamní uživatel SSH.",
+      "socketHintPostgres": "Otevírá se na posledním skokovém hostiteli. S ověřením peer se PostgreSQL přihlásí bez hesla, pokud se databázová role jmenuje stejně jako tamní uživatel SSH. Funguje i adresář soketu, například /var/run/postgresql.",
+      "socketNeedsJumpHost": "Přidejte hostitele, na kterém databáze běží, jako skokového hostitele, socket se otevře tam.",
+      "socketPathInvalid": "Zadejte absolutní cestu, například {{example}}.",
+      "socketStep": "Otevírání socketu"
     },
     "card": {
       "openTitle": "Otevřít databázi"
@@ -384,16 +393,20 @@
       "menu": "Najít databáze…",
       "importFromHost": "Importovat z hostitele…",
       "title": "Databáze na {{host}}",
-      "searching": "Hledám databázové kontejnery na {{host}}…",
-      "emptyTitle": "Neběží žádné databázové kontejnery",
-      "emptyBody": "Hledá kontejnery PostgreSQL, MySQL, MariaDB a SQL Server v Dockeru nebo Podmanu.",
+      "searching": "Hledám databáze na {{host}}…",
+      "emptyTitle": "Nenalezeny žádné databáze",
+      "emptyBody": "Hledá PostgreSQL, MySQL, MariaDB a SQL Server v kontejnerech Dockeru nebo Podmanu i nainstalované přímo na hostiteli.",
       "retry": "Zkusit znovu",
       "via": {
         "published": "publikovaný port, přes {{host}}",
         "container": "adresa kontejneru v síti {{network}}, zjišťovaná na {{host}} při každém připojení",
-        "hostNetwork": "síť hostitele, přes {{host}}"
+        "hostNetwork": "síť hostitele, přes {{host}}",
+        "native": "přes {{host}}"
       },
       "noAddress": "Žádná adresa dostupná z hostitele",
+      "native": "Nainstalováno na hostiteli",
+      "nativeUncertain": "Nainstalováno na hostiteli, nebo publikovaný port kontejneru",
+      "containersSkipped": "Kontejnery nebyly prohledány: {{reason}}",
       "rootless": "Podman bez roota: hostitel nedosáhne na adresy kontejnerů. Pro import publikujte port, například:",
       "duplicate": "Již importováno",
       "saved": "Importováno",
@@ -893,7 +906,7 @@
         "reading": "Načítání tabulek…",
         "progress": "Načítání tabulek: {{done}} z {{total}}",
         "find": "Najít tabulku",
-        "notFound": "Žádná zobrazená tabulka neodpovídá",
+        "notFound": "Žádná tabulka neodpovídá",
         "keysOnly": "Jen klíče",
         "tables": "Tabulky",
         "all": "Vše",
@@ -916,7 +929,11 @@
         "desktopOnly": "ER diagram je dostupný na počítači.",
         "show": "Zobrazit v ER diagramu",
         "layoutFailed": "Rozvržení diagramu se nepodařilo načíst.",
-        "addHidden": "Stiskněte Enter pro přidání {{name}}"
+        "onlyMatches": "Jen shody",
+        "showMore_one": "Zobrazit {{n}} další",
+        "showMore_few": "Zobrazit {{n}} další",
+        "showMore_many": "Zobrazit {{n}} dalších",
+        "showMore_other": "Zobrazit {{n}} dalších"
       },
       "copyTable": {
         "title": "Kopírovat tabulku",

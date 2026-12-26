@@ -17,12 +17,15 @@ import type { VaultClipboardKind } from "@/stores/vaultClipboardStore";
 import { connectionToFormData } from "@/stores/connectionStore";
 import { getSecret, storeSecret } from "@/services/vault";
 import { reportUploadFailure } from "@/services/secretRouting";
+import { assertSupportedHost } from "@/services/unsupportedHost";
 import { moveWithSecrets } from "@/services/vaultObjectSecrets";
 import { secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { snippetToForm } from "@/utils/snippetForm";
 import { ruleToForm } from "@/utils/portForwardingForm";
 import type { VaultObject, VaultObjectCatalogue } from "@/services/vaultObjectRefs";
+import type { TeamObjectType } from "@/services/teamObjects";
+import type { SortKeyEntry } from "@/utils/orderKeys";
 
 /** The stores behind the four vault-object tabs. Reads span team vaults. */
 export interface VaultObjectPorts {
@@ -58,6 +61,7 @@ export interface VaultObjectPorts {
   updateRule(id: string, form: PortForwardingRuleFormData): Promise<unknown>;
   deleteRule(id: string): Promise<unknown>;
   moveRuleFolder(id: string, folderId: string | null): Promise<unknown>;
+  moveSnippetsToFolder(ids: string[], folderId: string | null): Promise<unknown>;
 
   moveObjectsToFolder(
     ids: string[],
@@ -72,6 +76,7 @@ export interface VaultObjectPorts {
   updateSnippetFolder(id: string, data: FolderFormData): Promise<unknown>;
   deleteSnippetFolder(id: string): Promise<unknown>;
   moveSnippetFolder(id: string, parentFolderId: string | null): Promise<unknown>;
+  setSortKeys(objectType: TeamObjectType, entries: SortKeyEntry[]): Promise<unknown>;
 }
 
 export const catalogueOf = (ports: VaultObjectPorts): VaultObjectCatalogue => ({
@@ -183,6 +188,7 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
 
   return {
     duplicate: async (kind, o, at) => {
+      if (kind === "connection") assertSupportedHost(o as Connection);
       const name = cloneName((o as { name?: string }).name, at.keepName);
       const form = copyingRulesOf(formOf(kind, o, at, name), o.id);
       const created = await create(kind, kind === "snippet" ? { ...form, favorite: false } : form);
@@ -193,6 +199,7 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
       return created.id;
     },
     moveToVault: async (kind, o, at) => {
+      if (kind === "connection") assertSupportedHost(o as Connection);
       const form = formOf(kind, o, at);
       const secretKind = SECRET_KIND[kind];
       if (secretKind) await moveWithSecrets(secretKind, o, at.vaultId, () => update(kind, o.id, form));
@@ -200,15 +207,15 @@ export function vaultObjectWrites(ports: VaultObjectPorts): VaultObjectWrites {
     },
     moveWithinVault: async (kind, objects, folderId) => {
       if (objects.length === 0) return;
+      const ids = objects.map((o) => o.id);
       const objectType = FOLDER_OBJECT_TYPE[kind];
       if (objectType) {
-        await ports.moveObjectsToFolder(objects.map((o) => o.id), objectType, folderId);
+        await ports.moveObjectsToFolder(ids, objectType, folderId);
         await reload[kind]?.();
-        return;
-      }
-      for (const o of objects) {
-        if (kind === "port_forward") await ports.moveRuleFolder(o.id, folderId);
-        else await update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", folderId, links: {} }));
+      } else if (kind === "snippet") {
+        await ports.moveSnippetsToFolder(ids, folderId);
+      } else {
+        for (const id of ids) await ports.moveRuleFolder(id, folderId);
       }
     },
     relink: (kind, o, links) => update(kind, o.id, formOf(kind, o, { vaultId: o.vault_id ?? "personal", links })).then(() => {}),

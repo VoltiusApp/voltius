@@ -25,6 +25,15 @@ export class PluginInstallManagedError extends Error {
   }
 }
 
+export type PluginBundleProblem = "unreadable" | "badManifest" | "badId";
+
+export class PluginBundleError extends Error {
+  constructor(public readonly problem: PluginBundleProblem, public readonly params: Record<string, string>) {
+    super(`Plugin bundle rejected (${problem}): ${Object.values(params).join(" ")}`);
+    this.name = "PluginBundleError";
+  }
+}
+
 /**
  * The user-facing message for a failed plugin install, matched on the error's
  * type rather than its text. A hash mismatch is the user's only tamper signal,
@@ -35,6 +44,7 @@ export function pluginInstallErrorMessage(e: unknown, fallbackKey: string): Tran
   if (e instanceof PluginHashMismatchError) return { key: "settings.plugins.install.integrityFailed" };
   if (e instanceof PluginInstallInProgressError) return { key: "settings.plugins.install.alreadyInstalling" };
   if (e instanceof PluginInstallManagedError) return { key: "common.policy.managed" };
+  if (e instanceof PluginBundleError) return { key: `settings.plugins.install.bundle.${e.problem}`, params: e.params };
   if (e instanceof MinAppVersionError)
     return { key: "settings.plugins.install.versionUnsupported", params: { version: e.required } };
   return { key: fallbackKey };

@@ -51,6 +51,10 @@
         "message_other": "{{count}} öğeyi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
         "folderCascade_one": "Seçili klasörlerdeki {{count}} öğe de silinecek.",
         "folderCascade_other": "Seçili klasörlerdeki {{count}} öğe de silinecek."
+      },
+      "emptyState": {
+        "title": "Anahtar zinciriniz boş",
+        "body": "SSH anahtarlarını ve kimlikleri bir kez kaydedin, sonra birden çok ana bilgisayarda yeniden kullanın."
       }
     },
     "cards": {
@@ -153,6 +157,9 @@
     "dropZone": {
       "loaded": "Anahtar dosyası yüklendi",
       "error": "Dosya okunamadı",
+      "errorNamed": "{{name}} okunamadı",
+      "tooLarge": "{{name}} çok büyük (en fazla {{limit}})",
+      "multiplePerField": "En fazla bir özel anahtar, açık anahtar ve sertifika bırakın",
       "dropToLoad": "Anahtar dosyasını yüklemek için bırakın",
       "dropHere": "Anahtar dosyasını buraya bırakın",
       "hint": ".pem, .key, .pub veya herhangi bir SSH anahtar dosyası"

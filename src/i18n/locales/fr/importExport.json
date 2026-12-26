@@ -108,16 +108,24 @@
       "resultImportedWithErrors_one": "{{count}} élément importé{{vaultNote}}, échecs : {{errors}}.",
       "resultImportedWithErrors_many": "{{count}} éléments importés{{vaultNote}}, échecs : {{errors}}.",
       "resultImportedWithErrors_other": "{{count}} éléments importés{{vaultNote}}, échecs : {{errors}}.",
+      "resultUnresolvedLinks_one": "{{count}} lien n'a pas pu être restauré : {{items}}.",
+      "resultUnresolvedLinks_many": "{{count}} liens n'ont pas pu être restaurés : {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} liens n'ont pas pu être restaurés : {{items}}.",
+      "resultOriginalsKept_one": "{{count}} original a été conservé, car sa copie est incomplète.",
+      "resultOriginalsKept_many": "{{count}} originaux ont été conservés, car leurs copies sont incomplètes.",
+      "resultOriginalsKept_other": "{{count}} originaux ont été conservés, car leurs copies sont incomplètes.",
       "groupNotImported": "Non importé",
       "viaJump": "via {{hosts}}",
       "teamKeysWarning": "Ces clés privées seront partagées avec tous les membres de {{team}}.",
+      "newerBackup": "Cette sauvegarde vient d'une version plus récente de Voltius. Ce que cette version ne connaît pas est ignoré. Mettez Voltius à jour pour tout importer.",
       "notice": {
         "pattern": "Motif : appliqué aux hôtes correspondants, pas importé seul",
         "match": "Bloc Match : non pris en charge, ignoré",
         "include": "Include illisible",
         "includeOutside": "Include hors de ~/.ssh : non lu",
         "key": "Le chemin IdentityFile contient des jetons impossibles à résoudre",
-        "proxyCommand": "ProxyCommand n'est pas encore pris en charge"
+        "proxyCommand": "ProxyCommand n'est pas encore pris en charge",
+        "unreadable": "Illisibles : Termius n'a enregistré aucun identifiant pour ces éléments"
       }
     },
     "fileInput": {
@@ -150,6 +158,7 @@
         "shortcuts": { "label": "Raccourcis" },
         "appSettings": { "label": "Paramètres de l'application" },
         "recentPeople": { "label": "Personnes récentes" },
+        "sftpPairs": { "label": "Paires SFTP" },
         "vaults": { "label": "Coffres" }
       },
       "describe": {
@@ -166,6 +175,9 @@
         "recentPeople_one": "{{count}} personne récente",
         "recentPeople_many": "{{count}} personnes récentes",
         "recentPeople_other": "{{count}} personnes récentes",
+        "sftpPairs_one": "{{count}} paire enregistrée",
+        "sftpPairs_many": "{{count}} paires enregistrées",
+        "sftpPairs_other": "{{count}} paires enregistrées",
         "vaults_one": "{{count}} coffre",
         "vaults_many": "{{count}} coffres",
         "vaults_other": "{{count}} coffres"
@@ -205,13 +217,23 @@
       },
       "putty": {
         "sub": ".reg ou de session",
-        "hint": "Lit les sessions enregistrées dans le registre sous Windows, ou dans ~/.putty/sessions sous Linux et macOS. Vous pouvez aussi déposer un export .reg ou coller des fichiers de session. Les sessions SSH et série, les proxys et les tunnels sont importés ; les fichiers de clé ne le sont pas.",
+        "hint": "Lit les sessions enregistrées dans le registre sous Windows, ou dans ~/.putty/sessions sous Linux et macOS. Vous pouvez aussi déposer un export .reg ou coller des fichiers de session. Les sessions SSH, série et Telnet, les proxys et les tunnels sont importés ; les fichiers de clé ne le sont pas.",
         "placeholder": "Déposez un export .reg de PuTTY ici, ou collez des fichiers de session…"
       },
       "securecrt": {
         "sub": ".ini de session · export XML",
-        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH et série sont importées avec leurs mots de passe enregistrés ; Telnet, RLogin, Raw et les autres protocoles sont ignorés.",
+        "hint": "L'extraction automatique lit la configuration locale de SecureCRT. Vous pouvez aussi déposer le fichier .ini d'une session (Config/Sessions) ou le fichier XML créé par File → Export Settings. Les sessions SSH, série et Telnet sont importées, les sessions SSH et Telnet avec leurs mots de passe enregistrés ; RLogin, Raw et les autres protocoles sont ignorés.",
         "placeholder": "Déposez ici le fichier .ini d'une session SecureCRT ou un export .xml, ou collez son contenu…"
+      },
+      "remmina": {
+        "sub": "Profils · .remmina",
+        "hint": "Lit les profils Remmina dans ~/.local/share/remmina (Linux). Vous pouvez aussi déposer un fichier .remmina. Les profils RDP, VNC et SSH sont importés avec leurs mots de passe enregistrés, sauf ceux gardés dans le trousseau du système ; les autres protocoles sont ignorés.",
+        "placeholder": "Déposez un profil .remmina ici, ou collez son contenu…"
+      },
+      "rdpfile": {
+        "sub": "Bureau à distance .rdp",
+        "hint": "Ouvrez un fichier .rdp enregistré par Connexion Bureau à distance. Le mot de passe enregistré est lié au compte Windows qui l'a écrit et n'est pas importé.",
+        "placeholder": "Déposez un fichier .rdp ici, ou collez son contenu…"
       }
     },
     "menu": {

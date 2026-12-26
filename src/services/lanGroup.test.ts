@@ -121,14 +121,16 @@ function backend(cmd: string, args: Record<string, unknown> = {}): unknown {
         files: Object.fromEntries(ENTITY_FILES.map((f) => [f, disk.files[f] ?? "[]"])),
         secrets: { ...disk.secrets },
         secret_clocks: { ...disk.clocks },
+        revision: JSON.stringify(disk.files),
       };
     case "state_import": {
       needOpen();
+      if (args.expectedRevision !== null && args.expectedRevision !== JSON.stringify(disk.files)) return false;
       const { files, secrets, secretClocks } = args as { files: Record<string, string>; secrets: Record<string, string>; secretClocks: Record<string, string> };
       for (const [name, content] of Object.entries(files)) if ((ENTITY_FILES as readonly string[]).includes(name)) disk.files[name] = content;
       disk.secrets = { ...secrets };
       disk.clocks = { ...secretClocks };
-      return undefined;
+      return true;
     }
     case "derive_keys":
       return { auth_key: "AUTH", enc_key: kekFor(args.password as string) };
@@ -275,6 +277,23 @@ test("create_group_keeps_nopassword_key", async () => {
   });
   expect(issued.secrets[0].secret).toMatch(/^[0-9a-f]{64}$/);
   expect(await createGroupIfNeeded()).toEqual(group);
+});
+
+test("a host saved while the group is written survives", async () => {
+  noPasswordDevice();
+  const saved = [{ id: "h1", updated_at: "1", clocks: {} }];
+  let edited = false;
+  failing = (cmd) => {
+    if (cmd === "state_import" && !edited) {
+      edited = true;
+      disk.files["connections.json"] = JSON.stringify(saved);
+    }
+    return false;
+  };
+  expect(await createGroupIfNeeded()).toBeTruthy();
+  expect(edited).toBe(true);
+  expect(JSON.parse(disk.files["connections.json"])).toEqual(saved);
+  expect(parseEntities(disk.files[LAN_GROUP_FILE])).not.toEqual([]);
 });
 
 test("create_group_refuses_a_signed_in_device", async () => {

@@ -215,12 +215,20 @@ pub(crate) mod build {
         out.push(b'0');
     }
 
-    pub fn push_key_obj_id(key: &str, id: i64, out: &mut Vec<u8>) {
+    /// A reference object: `{ id }` once the target is synced, `{ id: null, local_id }`
+    /// before, and both when Termius carries the two.
+    pub fn push_key_ref(key: &str, id: Option<i64>, local_id: Option<i64>, out: &mut Vec<u8>) {
         push_str(key, out);
         out.push(b'o');
-        push_key_int("id", id, out);
+        match id {
+            Some(id) => push_key_int("id", id, out),
+            None => push_key_null("id", out),
+        }
+        if let Some(local_id) = local_id {
+            push_key_int("local_id", local_id, out);
+        }
         out.push(b'{');
-        push_varint(1, out);
+        push_varint(1 + u64::from(local_id.is_some()), out);
     }
 
     pub fn close_obj(props: u64, out: &mut Vec<u8>) {
@@ -258,7 +266,7 @@ mod tests {
     fn v8_decodes_nested_object_for_foreign_keys() {
         let mut bytes = envelope();
         push_key_int("id", 45716684, &mut bytes);
-        push_key_obj_id("ssh_config", 45672876, &mut bytes);
+        push_key_ref("ssh_config", Some(45672876), None, &mut bytes);
         push_key_null("group", &mut bytes);
         close_obj(3, &mut bytes);
         let v = decode_envelope(&bytes).unwrap();

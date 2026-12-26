@@ -12,6 +12,8 @@ import { useUIStore } from "@/stores/uiStore";
 import { fetchTeamData } from "@/services/teamVaultSync";
 import { ownerLabel } from "@/services/teamVaultFirstAccess";
 import { checkForUpdate } from "@/services/updater";
+import { useUpdateChecksOff } from "@/services/updatePolicy";
+import { ManagedWhen } from "@/components/shared/ManagedNote";
 import { isPrimaryOwner } from "@/services/permissions";
 import { useMyUserId } from "@/hooks/useMyUserId";
 
@@ -28,6 +30,7 @@ export default function TeamVaultStatePanel({
   const loadMembers = useTeamStore((s) => s.loadMembers);
   const myUserId = useMyUserId();
   const isOwner = isPrimaryOwner(team, myUserId);
+  const checksOff = useUpdateChecksOff();
 
   // The waiting copy names the owner the user is waiting on, so the roster has
   // to be there — this panel replaces the pages that would otherwise load it.
@@ -126,13 +129,15 @@ export default function TeamVaultStatePanel({
           </button>
         )}
         {status === "update_required" && (
-          <button
-            onClick={() => void checkForUpdate()}
-            className="mt-2 text-sm px-3 py-1.5 rounded-lg"
-            style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
-          >
-            {t("layout.mainPanel.checkForUpdates")}
-          </button>
+          <ManagedWhen locked={checksOff}>
+            <button
+              onClick={() => void checkForUpdate()}
+              className="mt-2 text-sm px-3 py-1.5 rounded-lg"
+              style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
+            >
+              {t("layout.mainPanel.checkForUpdates")}
+            </button>
+          </ManagedWhen>
         )}
         {(!status || status === "error" || status === "awaiting_key" || status === "undecryptable") && (
           <button

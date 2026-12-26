@@ -1,3 +1,4 @@
+import { interactionWindow, useWorkspaceWindow, type WindowScope } from "@/stores/workspaceWindowScope";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import i18n from "@/i18n";
@@ -14,7 +15,7 @@ import { useConnectionStore } from "@/stores/connectionStore";
 import { useEditorStore } from "@/stores/editorStore";
 import { type FileEntry, genId } from "@/components/filetransfer/SFTPTypes";
 import { useDirListing } from "@/components/filetransfer/useDirListing";
-import { joinPath } from "@/components/filetransfer/moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { closedPhase, connectErrorPhase, useConnectRetry } from "@/hooks/useConnectRetry";
 import { revokedPhase, useConnectionRevoked } from "@/hooks/useConnectionRevoked";
 import type { Connection } from "@/types";
@@ -46,11 +47,12 @@ export type SftpDirTarget = Connection | { device: MyDevice };
 const targetKey = (t: SftpDirTarget | undefined) => (t ? sftpDirKey(t) : undefined);
 
 export async function connectTarget(
-  target: SftpDirTarget, connectId: string, opts: { interactive?: boolean; background?: boolean; relink?: string } = {},
+  target: SftpDirTarget, connectId: string, opts: { interactive?: boolean; background?: boolean; relink?: string; scope?: WindowScope | null } = {},
 ): Promise<{ sftpId: string; readOnly?: boolean; rttMs?: number }> {
   if ("device" in target) {
+    const editor = useEditorStore.forWindow(opts.scope === undefined ? interactionWindow() : opts.scope);
     const opened = await connectDevice(target.device.deviceId, connectId, opts.relink);
-    useEditorStore.getState().setSftpReadOnly(opened.sftpId, !!opened.readOnly);
+    editor.getState().setSftpReadOnly(opened.sftpId, !!opened.readOnly);
     return opened;
   }
   const sftpId = await connectFileBackend(target, connectId, opts.interactive, opts.relink, opts.background);
@@ -60,8 +62,12 @@ export async function connectTarget(
 
 /** Standalone remote SFTP browser for one Connection: own SSH/SFTP connection, cwd nav,
  *  dir listing, file ops. Remote-only (no local FS). Transfers NOT handled here. */
-export function useSftpDir(target: SftpDirTarget | undefined) {
+export function useSftpDir(target: SftpDirTarget | undefined, startDir?: { key: string; path: string }) {
+  const scope = useWorkspaceWindow();
   const key = targetKey(target);
+  const startRef = useRef(startDir);
+  startRef.current = startDir;
+  const usedStart = useRef<typeof startDir>(undefined);
   const [phase, setPhase] = useState<SftpPhase>({ tag: "connecting" });
   const [cwd, setCwd] = useState<string>("/");
   const [refreshTick, setRefreshTick] = useState(0);
@@ -91,12 +97,16 @@ export function useSftpDir(target: SftpDirTarget | undefined) {
     setPhase({ tag: "connecting" });
     (async () => {
       try {
-        const { sftpId, readOnly } = await connectTarget(target, genId(), { relink });
+        const { sftpId, readOnly } = await connectTarget(target, genId(), { relink, scope });
         if (cancelled) { if (sftpId !== relink) sftpClose(sftpId).catch(() => {}); return; }
         if (relink && sftpId !== relink) sftpClose(relink).catch(() => {});
         lostRef.current = null;
         sftpIdRef.current = sftpId;
-        const { cwd: opening } = await openingSftpDir(sftpId, sftpDirKey(target));
+        // Each `startDir` is used once, so a later reconnect goes back to the last folder listed.
+        const start = startRef.current;
+        const wanted = start && start !== usedStart.current && start.key === key ? start.path : undefined;
+        usedStart.current = start;
+        const { cwd: opening } = await openingSftpDir(sftpId, sftpDirKey(target), wanted);
         if (cancelled) { sftpClose(sftpId).catch(() => {}); return; }
         setCwd(opening);
         setPhase({ tag: "connected", sftpId, readOnly });
@@ -108,7 +118,7 @@ export function useSftpDir(target: SftpDirTarget | undefined) {
       cancelled = true;
       releaseSftp(lostRef.current?.sftpId);
     };
-  }, [key, retryTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, retryTick, scope]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-reconnect on error. Mobile backgrounding (e.g. SAF picker) freezes the
   // process and trips keepalive; retry so the drop self-heals instead of dead-ending.

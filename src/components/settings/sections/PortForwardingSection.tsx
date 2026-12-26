@@ -8,7 +8,8 @@ export default function PortForwardingSection() {
   return (
     <div className="p-6 space-y-6">
       <SettingsGroup title={t("settings.portForwarding.automationTitle")} divided>
-        <Setting id="toggles.auto-forward" />
+        <Setting id="connectivity.detectedPorts" />
+        <Setting id="connectivity.forwardPorts" />
         <Setting id="toggles.forwarding-notifications" />
       </SettingsGroup>
     </div>

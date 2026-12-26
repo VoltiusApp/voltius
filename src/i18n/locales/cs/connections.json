@@ -38,6 +38,20 @@
         "searchPlaceholder": "Hledat úryvky…"
       }
     },
+    "loginScripts": {
+      "title": "Automatické odpovědi",
+      "purpose": "Pro servery, které se po přihlášení na něco ptají, například nabídkou. Pokud chcete jen spustit příkaz, použijte „Příkaz při otevření relace“.",
+      "hint": "Voltius počká na text, napíše vaši odpověď a stiskne Enter. Spouští se jen v novém shellu. „Čekat na“ je regulární výraz rozlišující velikost písmen: pro `$` pište `\\$`. Odpovědi se ukládají a synchronizují jako prostý text, nedávejte do nich hesla.",
+      "expectPlaceholder": "Prázdné: napsat hned",
+      "sendPlaceholder": "Příkaz nebo odpověď",
+      "expectLabel": "Čekat na",
+      "sendLabel": "Pak napsat",
+      "add": "Přidat odpověď",
+      "remove": "Odebrat odpověď",
+      "invalidRegex": "Neplatný regulární výraz",
+      "notifyTimeout": "Automatické odpovědi pro {{host}} zastaveny: očekávaný text se neobjevil",
+      "notifyInvalid": "Automatické odpovědi pro {{host}} zastaveny: výraz „Čekat na“ je neplatný"
+    },
     "form": {
       "titleEdit": "Upravit host",
       "titleNew": "Nový host",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (vzdálená plocha)",
+      "protocolRdp": "RDP (vzdálená plocha)",
+      "protocolTelnet": "Telnet (nešifrovaný)",
+      "protocolLocal": "Místní terminál",
+      "localShell": "Shell",
+      "localDefaultShell": "Výchozí shell",
+      "localCwd": "Pracovní adresář",
+      "localCwdHint": "Ponechte prázdné pro spuštění v domovském adresáři. Podporuje ~ a $HOME.",
+      "localStartupCommand": "Spouštěcí příkaz",
+      "localStartupCommandHint": "Zadá se do shellu po jeho spuštění. Po skončení (například po odpojení tmux) se vrátíte na příkazový řádek shellu.",
       "webdavUrl": "URL serveru",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Zadejte adresu http:// nebo https:// bez uživatelského jména, hesla, ? a #",
       "webdavPlaintextWarning": "Nešifrováno — heslo se odesílá jako prostý text. Pokud to server podporuje, použijte https://.",
+      "telnetPlaintextWarning": "Nešifrováno: uživatelské jméno, heslo i vše, co napíšete, se odesílá jako prostý text. Telnet používejte jen v důvěryhodné správcovské síti, nebo se k hostu připojte přes jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Zastaralé algoritmy",
@@ -70,6 +95,9 @@
       "shellIntegration": "Integrace shellu",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Zdědit ({{label}})",
+      "authTimeout": "Časový limit ověření",
+      "authTimeoutHint": "Jak dlouho čekat, než server přijme přihlášení. Prázdné pole použije globální nastavení.",
+      "authTimeoutInherit": "Výchozí ({{seconds}} s)",
       "persistentSession": "Trvalá relace",
       "mux": {
         "unknown": "Zatím nezkontrolováno. Nejdřív se k tomuto hostiteli připojte, abyste zjistili, co má.",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "Zdědit ({{state}})",
       "ftpsToggle": "Explicitní FTPS (AUTH TLS)",
       "httpsToggle": "Použít HTTPS",
+      "desktopViewOnly": "Pouze zobrazení",
+      "desktopViewOnlyHint": "Otevře plochu bez odesílání klávesnice, myši a schránky; vypnout to lze na panelu nástrojů karty.",
+      "vncUsernameHint": "Na Macu použijte název účtu, kterým se přihlašujete.",
+      "telnetLoginHint": "Odešle se, když server požádá o přihlašovací jméno, heslo pak, když o něj požádá. Ponechte obojí prázdné, chcete-li je zadat sami.",
+      "rdpDomain": "Doména",
+      "rdpDomainHint": "Pro doménový účet, například CORP nebo corp.example.com. Pro místní účet nechte prázdné.",
+      "rdpKdc": "Řadič domény (KDC)",
+      "rdpKdcHint": "Pro přihlášení přes Kerberos, například dc1.corp.example.com. Ponechte prázdné a vyhledá se podle domény; když žádný neodpoví, použije se NTLM.",
+      "rdpGateway": "Brána RD",
+      "rdpGatewayHint": "Pro počítač dostupný jen přes bránu vzdálené plochy, například gateway.corp.example.com (port 443, pokud nepřidáte :port). Nechte prázdné pro přímé připojení.",
+      "rdpGatewaySignIn": "Přihlášení k bráně",
+      "rdpGatewaySameAsHost": "Stejné jako tento hostitel",
+      "rdpGatewayRouteOff": "Skokové hostitele, proxy a port knocking se nepoužijí: Voltius se připojuje přímo k bráně RD.",
       "anonymousLogin": "Anonymní přihlášení",
       "keychainIdentity": "Identita z Klíčenky",
       "passphrase": "Heslo ke klíči",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Místní echo",
+      "options": {
+        "auto": "Místní echo: automaticky",
+        "on": "Místní echo: vždy zapnuto",
+        "off": "Místní echo: vždy vypnuto"
+      },
+      "hints": {
+        "auto": "Echo, dokud ho nepřevezme server",
+        "on": "Pro zařízení, které echo ohlásí, ale neposílá. Zadaná hesla budou také vidět",
+        "off": "Pro konzolový port, který echo dělá sám"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Žádné proměnné prostředí",
       "emptySubtitle": "Proměnné se nastaví při připojení k tomuto hostu",
@@ -225,6 +279,15 @@
       "hint": "Podržením a přetažením změníte pořadí. Připojení postupuje přes uvedené hosty až k cílovému hostu.",
       "removeAriaLabel": "Odebrat jump host",
       "addButton": "Přidat jump host"
+    },
+    "sshAgent": {
+      "option": "SSH agent",
+      "identityHint": "Chcete-li použít SSH agenta, zvolte „Bez identity“.",
+      "anyKey": "Jakýkoli klíč, který agent nabídne",
+      "notHeld": "Momentálně není v agentovi",
+      "hint": "Klíč zůstává v agentovi zařízení, které se připojuje, a agent jím podepisuje. Funguje i s hardwarovými klíči.",
+      "reload": "Znovu načíst klíče",
+      "desktopOnly": "Přihlášení přes SSH agenta funguje jen v desktopové aplikaci."
     },
     "keySelector": {
       "inlinePrivateKey": "Přímo vložený soukromý klíč",
@@ -314,6 +377,14 @@
       "autofillHint": "Voltius odpoví na dotaz serveru na ověřovací kód sám. Váš trezor pak obsahuje oba faktory.",
       "autofillNeedsSecret": "Pro zapnutí zadejte výše platný tajný klíč TOTP.",
       "teamDisabled": "Tajné klíče TOTP zůstávají v osobních trezorech. Když se server zeptá, Voltius se zeptá vás."
+    },
+    "sudo": {
+      "password": "Heslo pro sudo",
+      "usesLogin": "Používá přihlašovací heslo",
+      "hint": "Do terminálu se napíše jen tehdy, když spustíte snippet, který obsahuje pouze <code>{{variable}}</code>.",
+      "teamDisabled": "Hesla pro sudo zůstávají v osobních trezorech. Na týmovém hostiteli ho napište sami.",
+      "useLogin": "Pro sudo použít přihlašovací heslo",
+      "useLoginHint": "Odešle heslo, kterým se Voltius přihlašuje."
     }
   }
 }

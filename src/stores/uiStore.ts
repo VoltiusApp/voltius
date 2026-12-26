@@ -1,14 +1,18 @@
-import { create } from "zustand";
+import { create, createStore, type StateCreator } from "zustand";
+import { scopedStore } from "./workspaceWindowScope";
 import { persist } from "zustand/middleware";
 import type { EnrollmentTokenParts } from "@/services/enrollment/enrollmentToken";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { connectionTarget, refuseWhilePreviewing, targetOf } from "@/services/previewGuard";
 import type { TeamObjectType } from "@/services/teamObjects";
+import type { NavItem, PageNavItem } from "./navItems";
 
-export type NavItem = "hosts" | "keychain" | "port-forwarding" | "snippets" | "known-hosts" | "members" | "logs" | "terminal";
-export type PageNavItem = Exclude<NavItem, "terminal">;
+import type { SortMode } from "@/utils/sortMode";
+
+export type { NavItem, PageNavItem };
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
+const pageTo = (nav: PageNavItem) => ({ ...navTo(nav), homeView: false });
 
 export interface PluginBrowseRequest { query?: string; tag?: string }
 
@@ -30,8 +34,8 @@ export function isSettingsSection(value: string): value is SettingsSection {
 }
 
 export type LayoutMode = "grid" | "list";
-export type SortMode   = "name-asc" | "name-desc" | "newest" | "oldest" | "role-asc";
-export type KeysDrawerTab = "nav" | "edit" | "fn" | "panels";
+export type { SortMode };
+export type KeysDrawerTab = "nav" | "edit" | "fn" | "panels" | "system";
 
 export const MIN_UI_SCALE = 0.75;
 export const MAX_UI_SCALE = 1.5;
@@ -49,9 +53,19 @@ export function clampTerminalFontSize(value: number): number {
 
 export const RIGHT_PANEL_WIDTH = { default: 300, min: 300, max: 560 } as const;
 
+function clampWidth(value: number, range: { default: number; min: number; max: number }): number {
+  const width = Number.isFinite(value) ? Math.round(value) : range.default;
+  return Math.min(range.max, Math.max(range.min, width));
+}
+
 export function clampRightPanelWidth(value: number): number {
-  const width = Number.isFinite(value) ? Math.round(value) : RIGHT_PANEL_WIDTH.default;
-  return Math.min(RIGHT_PANEL_WIDTH.max, Math.max(RIGHT_PANEL_WIDTH.min, width));
+  return clampWidth(value, RIGHT_PANEL_WIDTH);
+}
+
+export const SIDE_TAB_RAIL_WIDTH = { default: 224, min: 150, max: 360 } as const;
+
+export function clampSideTabWidth(value: number): number {
+  return clampWidth(value, SIDE_TAB_RAIL_WIDTH);
 }
 
 export interface DatabaseLayout {
@@ -149,6 +163,8 @@ interface UIStore {
   rightPanelOpen: boolean;
   rightPanelSection: RightPanelSection;
   rightPanelWidth: number;
+  sideTabWidth: number;
+  sideTabCollapsed: boolean;
   databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
@@ -170,6 +186,7 @@ interface UIStore {
   membersLayoutMode: LayoutMode;
   membersSortMode: SortMode;
   snippetsLayoutMode: LayoutMode;
+  snippetsSortMode: SortMode;
   knownHostsLayoutMode: LayoutMode;
   prefsUpdatedAt: string;
   portForwardingPendingAction: PortForwardingPendingAction;
@@ -185,7 +202,9 @@ interface UIStore {
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
   setHomeView: (v: boolean) => void;
+  /** Leaves Home open if it is showing; `openPage` goes to the page itself. */
   setActiveNav: (nav: NavItem) => void;
+  openPage: (nav: PageNavItem) => void;
   /** From the terminal view, go back to the page shown before it. */
   leaveTerminal: () => void;
   setOmniOpen: (open: boolean) => void;
@@ -212,6 +231,8 @@ interface UIStore {
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelSection: (section: RightPanelSection) => void;
   setRightPanelWidth: (width: number) => void;
+  setSideTabWidth: (width: number) => void;
+  setSideTabCollapsed: (collapsed: boolean) => void;
   setDatabaseLayout: (patch: Partial<DatabaseLayout>) => void;
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
@@ -232,6 +253,7 @@ interface UIStore {
   setMembersLayoutMode: (v: LayoutMode) => void;
   setMembersSortMode: (v: SortMode) => void;
   setSnippetsLayoutMode: (v: LayoutMode) => void;
+  setSnippetsSortMode: (v: SortMode) => void;
   setKnownHostsLayoutMode: (v: LayoutMode) => void;
   snippetsPendingAction: SnippetsPendingAction;
   setSnippetsPendingAction: (action: SnippetsPendingAction) => void;
@@ -250,6 +272,8 @@ interface UIStore {
   imagePasteNoticeSeen: boolean;
   markImagePasteNoticeSeen: () => void;
   terminalKeysDrawerOpen: boolean;
+  extraKeysEditorOpen: boolean;
+  setExtraKeysEditorOpen: (open: boolean) => void;
   toggleTerminalKeysDrawer: () => void;
   terminalKeysDrawerTab: KeysDrawerTab;
   setTerminalKeysDrawerTab: (tab: KeysDrawerTab) => void;
@@ -263,9 +287,7 @@ interface UIStore {
   setMobileDbResultsLayout: (layout: DbResultsLayout) => void;
 }
 
-export const useUIStore = create<UIStore>()(
-  persist(
-    (set) => {
+const createUiState: StateCreator<UIStore> = (set) => {
       /** A synced preference edit: stamp the section clock and push it. */
       const setPref = (patch: Partial<UIStore>) => {
         set({ ...patch, prefsUpdatedAt: settingsStamp() });
@@ -297,6 +319,8 @@ export const useUIStore = create<UIStore>()(
         rightPanelOpen: false,
         rightPanelSection: "themes" as RightPanelSection,
         rightPanelWidth: RIGHT_PANEL_WIDTH.default,
+        sideTabWidth: SIDE_TAB_RAIL_WIDTH.default,
+        sideTabCollapsed: false,
         databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
@@ -314,6 +338,7 @@ export const useUIStore = create<UIStore>()(
         membersLayoutMode: "list" as LayoutMode,
         membersSortMode: "role-asc" as SortMode,
         snippetsLayoutMode: "list" as LayoutMode,
+        snippetsSortMode: "name-asc" as SortMode,
         knownHostsLayoutMode: "grid" as LayoutMode,
         snippetsPendingAction: null as SnippetsPendingAction,
         membersPanelPending: null,
@@ -322,6 +347,7 @@ export const useUIStore = create<UIStore>()(
         lastSeenChangelogVersion: null as string | null,
         imagePasteNoticeSeen: false,
         terminalKeysDrawerOpen: false,
+        extraKeysEditorOpen: false,
         terminalKeysDrawerTab: "nav" as KeysDrawerTab,
         hostPanelPinned: false,
         mobileSftpTwoPanes: false,
@@ -340,6 +366,7 @@ export const useUIStore = create<UIStore>()(
         setSidebarOpen: (open) => set({ sidebarOpen: open }),
         setHomeView: (v) => set({ homeView: v }),
         setActiveNav: (nav) => set(navTo(nav)),
+        openPage: (nav) => set(pageTo(nav)),
         leaveTerminal: () => set((s) => (s.activeNav === "terminal" ? { activeNav: s.lastPageNav } : {})),
         setOmniOpen: (open) => set({ omniOpen: open, ...(open ? {} : { omniSeed: "" }) }),
         openOmniWith: (query) => set({ omniOpen: true, omniSeed: query }),
@@ -371,6 +398,8 @@ export const useUIStore = create<UIStore>()(
         setRightPanelOpen: (open) => set({ rightPanelOpen: open }),
         setRightPanelSection: (section) => set({ rightPanelSection: section }),
         setRightPanelWidth: (width) => set({ rightPanelWidth: clampRightPanelWidth(width) }),
+        setSideTabWidth: (width) => set({ sideTabWidth: clampSideTabWidth(width) }),
+        setSideTabCollapsed: (collapsed) => set({ sideTabCollapsed: collapsed }),
         setDatabaseLayout: (patch) => set((s) => ({ databaseLayout: { ...s.databaseLayout, ...patch } })),
         toggleRightPanel: (section) =>
           set((s) => ({
@@ -396,11 +425,12 @@ export const useUIStore = create<UIStore>()(
         setMembersLayoutMode: (v) => setPref({ membersLayoutMode: v }),
         setMembersSortMode: (v) => setPref({ membersSortMode: v }),
         setSnippetsLayoutMode: (v) => setPref({ snippetsLayoutMode: v }),
+        setSnippetsSortMode: (v) => setPref({ snippetsSortMode: v }),
         setKnownHostsLayoutMode: (v) => setPref({ knownHostsLayoutMode: v }),
         setSnippetsPendingAction: (action) => refusePending(action, "snippet") || set({ snippetsPendingAction: action }),
-        openMembersPanel: (panel) => set({ ...navTo("members"), homeView: false, membersPanelPending: panel }),
+        openMembersPanel: (panel) => set({ ...pageTo("members"), membersPanelPending: panel }),
         clearMembersPanelPending: () => set({ membersPanelPending: null }),
-        openMembersNav: () => set({ ...navTo("members"), homeView: false }),
+        openMembersNav: () => set(pageTo("members")),
         openVaultSharePending: () => set({ vaultSharePending: true }),
         clearVaultSharePending: () => set({ vaultSharePending: false }),
         openWhatsNew: () => set({ whatsNewOpen: true }),
@@ -408,13 +438,46 @@ export const useUIStore = create<UIStore>()(
         markChangelogSeen: (version) => set({ lastSeenChangelogVersion: version }),
         markImagePasteNoticeSeen: () => set({ imagePasteNoticeSeen: true }),
         toggleTerminalKeysDrawer: () => set((s) => ({ terminalKeysDrawerOpen: !s.terminalKeysDrawerOpen })),
+        setExtraKeysEditorOpen: (open) => set({ extraKeysEditorOpen: open }),
         setTerminalKeysDrawerTab: (tab) => set({ terminalKeysDrawerTab: tab }),
         setHostPanelPinned: (pinned) => set({ hostPanelPinned: pinned }),
         toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),
         setMobileDbResultsLayout: (layout) => set({ mobileDbResultsLayout: layout }),
       };
-    },
-    {
+};
+
+// Panel geometry and navigation belong to each workspace. These preferences belong to the user.
+function sharedPreferences(state: UIStore) {
+  return {
+    uiScale: state.uiScale,
+    terminalFontSize: state.terminalFontSize,
+    settingsSection: state.settingsSection,
+    pluginsNavExpanded: state.pluginsNavExpanded,
+    homeLayoutMode: state.homeLayoutMode,
+    homeSortMode: state.homeSortMode,
+    keychainLayoutMode: state.keychainLayoutMode,
+    keychainSortMode: state.keychainSortMode,
+    portForwardingLayoutMode: state.portForwardingLayoutMode,
+    activeTunnelsCollapsed: state.activeTunnelsCollapsed,
+    portForwardingSortMode: state.portForwardingSortMode,
+    membersLayoutMode: state.membersLayoutMode,
+    membersSortMode: state.membersSortMode,
+    snippetsLayoutMode: state.snippetsLayoutMode,
+    snippetsSortMode: state.snippetsSortMode,
+    knownHostsLayoutMode: state.knownHostsLayoutMode,
+    databaseLayout: state.databaseLayout,
+    prefsUpdatedAt: state.prefsUpdatedAt,
+    lastSeenChangelogVersion: state.lastSeenChangelogVersion,
+    imagePasteNoticeSeen: state.imagePasteNoticeSeen,
+    terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
+    terminalKeysDrawerTab: state.terminalKeysDrawerTab,
+    mobileSftpTwoPanes: state.mobileSftpTwoPanes,
+    mobileDbResultsLayout: state.mobileDbResultsLayout,
+  };
+}
+
+export const mainUIStore = create<UIStore>()(
+  persist(createUiState, {
       name: "voltius-ui",
       version: 1,
       // v0 → v1: plugin right-panel section ids became "${pluginId}:${sectionId}"
@@ -429,34 +492,41 @@ export const useUIStore = create<UIStore>()(
         return state as unknown as UIStore;
       },
       partialize: (state) => ({
-        uiScale: state.uiScale,
-        terminalFontSize: state.terminalFontSize,
-        settingsSection: state.settingsSection,
-        pluginsNavExpanded: state.pluginsNavExpanded,
-        homeLayoutMode: state.homeLayoutMode,
-        homeSortMode: state.homeSortMode,
-        keychainLayoutMode: state.keychainLayoutMode,
-        keychainSortMode: state.keychainSortMode,
-        portForwardingLayoutMode: state.portForwardingLayoutMode,
-        activeTunnelsCollapsed: state.activeTunnelsCollapsed,
-        portForwardingSortMode: state.portForwardingSortMode,
-        membersLayoutMode: state.membersLayoutMode,
-        membersSortMode: state.membersSortMode,
-        snippetsLayoutMode: state.snippetsLayoutMode,
-        knownHostsLayoutMode: state.knownHostsLayoutMode,
+        ...sharedPreferences(state),
         rightPanelOpen: state.rightPanelOpen,
         rightPanelSection: state.rightPanelSection,
         rightPanelWidth: state.rightPanelWidth,
-        databaseLayout: state.databaseLayout,
-        prefsUpdatedAt: state.prefsUpdatedAt,
-        lastSeenChangelogVersion: state.lastSeenChangelogVersion,
-        imagePasteNoticeSeen: state.imagePasteNoticeSeen,
-        terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
-        terminalKeysDrawerTab: state.terminalKeysDrawerTab,
+        sideTabWidth: state.sideTabWidth,
+        sideTabCollapsed: state.sideTabCollapsed,
         hostPanelPinned: state.hostPanelPinned,
-        mobileSftpTwoPanes: state.mobileSftpTwoPanes,
-        mobileDbResultsLayout: state.mobileDbResultsLayout,
       }),
     },
   ),
 );
+
+export const useUIStore = scopedStore<UIStore, typeof mainUIStore>(mainUIStore, (scope) => {
+  const local = createStore(createUiState);
+  const sync = (target: typeof local, source: UIStore) => {
+    const prefs = sharedPreferences(source);
+    const current = target.getState();
+    if ((Object.keys(prefs) as (keyof typeof prefs)[]).some((key) => prefs[key] !== current[key])) {
+      target.setState(prefs);
+    }
+  };
+  sync(local, mainUIStore.getState());
+  scope.cleanup.add(mainUIStore.subscribe((s) => sync(local, s)));
+  scope.cleanup.add(local.subscribe((s) => sync(mainUIStore, s)));
+  return local;
+});
+
+export function editHostOnPage(id: string, ui = useUIStore.getState()): void {
+  ui.setHomePendingAction({ action: "edit", id });
+  ui.openPage("hosts");
+}
+
+/** Bring the terminal view forward in the window where a launch was requested. */
+export function goToTerminal(ui = useUIStore.getState()): void {
+  ui.setSidebarOpen(false);
+  ui.setSftpPanelOpen(false);
+  ui.setActiveNav("terminal");
+}

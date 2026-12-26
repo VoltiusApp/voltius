@@ -1,19 +1,19 @@
 import { test, expect, vi, beforeEach } from "vitest";
 
-const h = vi.hoisted(() => ({ setActiveNav: vi.fn() }));
+const h = vi.hoisted(() => ({ openPage: vi.fn() }));
 
 vi.mock("@/i18n", () => ({
   default: { t: (k: string, o?: Record<string, unknown>) => (o?.team ? `${k}:${o.team}` : k) },
 }));
 vi.mock("@/stores/uiStore", () => ({
-  useUIStore: { getState: () => ({ setActiveNav: h.setActiveNav }) },
+  useUIStore: { getState: () => ({ openPage: h.openPage }) },
 }));
 
 import { notifyMembershipEnded } from "./teamInbox";
 import { useNotificationStore } from "@/stores/notificationStore";
 
 beforeEach(() => {
-  h.setActiveNav.mockReset();
+  h.openPage.mockReset();
   useNotificationStore.setState({ inbox: [], toasts: [] });
 });
 
@@ -34,7 +34,7 @@ test("its action opens the keychain page", async () => {
 
   await useNotificationStore.getState().runInboxAction(entry()!.id, 0);
 
-  expect(h.setActiveNav).toHaveBeenCalledWith("keychain");
+  expect(h.openPage).toHaveBeenCalledWith("keychain");
 });
 
 test("the toast is marked as an echo so it is not archived beside the entry", () => {

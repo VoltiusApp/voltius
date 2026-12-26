@@ -232,7 +232,7 @@ test("cancelling the removal dialog removes nobody", async () => {
   render(<MemberDetailPanel {...baseProps} />);
   fireEvent.click(screen.getByRole("button", { name: "members.removeFromTeam" }));
 
-  fireEvent.click(await screen.findByRole("button", { name: "settings.shared.cancel" }));
+  fireEvent.click(await screen.findByRole("button", { name: "common.action.cancel" }));
 
   expect(h.removeMember).not.toHaveBeenCalled();
   expect(h.push).not.toHaveBeenCalled();

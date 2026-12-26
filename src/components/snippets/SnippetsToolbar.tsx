@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { FilterInput, SORT_MODE_ICONS, type SortMode, type LayoutMode } from "@/components/shared/ToolbarViewControls";
+import { FilterInput, SORT_MODE_ICONS, sortOptions, type SortMode, type LayoutMode } from "@/components/shared/ToolbarViewControls";
 import { ToolbarDropdown } from "@/components/shared/ToolbarDropdown";
 import { Pills } from "@/components/shared/Pills";
 import { DropdownMenuItem } from "@/components/shared/DropdownMenuItem";
@@ -43,7 +43,7 @@ export function SnippetsToolbar({
     <>
       <div
         ref={rowRef}
-        className="flex items-center gap-2 px-5 py-2.5 chrome-toolbar"
+        className="flex items-center gap-2 px-(--bar-gutter) py-2.5 chrome-toolbar"
       >
         <div ref={leftRef} className="flex items-center gap-1.5">
           <Pills
@@ -74,12 +74,7 @@ export function SnippetsToolbar({
             icon={SORT_MODE_ICONS[sortMode]}
             value={sortMode}
             menuWidth={200}
-            options={[
-              { value: "name-asc",  label: t("snippets.toolbar.sortNameAsc"),  icon: "lucide:arrow-up-a-z" },
-              { value: "name-desc", label: t("snippets.toolbar.sortNameDesc"), icon: "lucide:arrow-down-a-z" },
-              { value: "newest",    label: t("snippets.toolbar.sortNewest"),   icon: "lucide:arrow-down-0-1" },
-              { value: "oldest",    label: t("snippets.toolbar.sortOldest"),   icon: "lucide:arrow-up-0-1" },
-            ]}
+            options={sortOptions(t, { custom: true })}
             onChange={onSortModeChange}
           />
           )}
@@ -107,8 +102,7 @@ export function SnippetsToolbar({
               <DropdownMenuItem
                 icon="lucide:folder-plus"
                 label={t("snippets.toolbar.newFolder")}
-                disabled={!!newFolderBlocked}
-                title={newFolderBlocked}
+                reason={newFolderBlocked}
                 onClick={() => { close(); onNewFolder(); }}
               />
             )}

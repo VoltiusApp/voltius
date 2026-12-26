@@ -87,6 +87,8 @@ export interface MultiplayerSessionState {
   vaultOwnerTier?: string;
   /** Guest only: set while the host has not wrapped the key for me, or after that wait failed. */
   keyWait?: "waiting" | "failed";
+  /** Set while the server, or for a guest the host, has been unreachable for a few seconds. */
+  reconnecting?: boolean;
   // Raw session key bytes, retained so a live E2EE session can invite more members later (#66).
   sessionKeyBytes?: Uint8Array;
   // Invite-link sessions only. Retained because the server returns it once, at
@@ -153,6 +155,9 @@ function makeCallbacks(localSessionId: string, set: any, get: any) {
     onKeyRequest: (userId: string) => {
       wrapKeyForUser(get, localSessionId, userId).catch(console.error);
     },
+    onReconnecting: (reconnecting: boolean) => {
+      patchConnection(set, localSessionId, { reconnecting });
+    },
     onSessionEnded: (reason?: string) => {
       set((s: TeamSessionStore) => {
         const existing = s.connections[localSessionId];
@@ -161,7 +166,7 @@ function makeCallbacks(localSessionId: string, set: any, get: any) {
           delete next[localSessionId];
           return { connections: next };
         }
-        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true, removedByHost: reason === "removed" } } };
+        return { connections: { ...s.connections, [localSessionId]: { ...existing, ended: true, removedByHost: existing.removedByHost || reason === "removed" } } };
       });
     },
   };
@@ -216,6 +221,7 @@ async function attachAsHost(
   const conn = mp.openWebSocket(serverUrl, sessionId, jwt, sessionKey, {
     ...makeCallbacks(localSessionId, set, get),
     onOutput: () => {},
+    onSnapshotRequest: async () => (await import("@/hooks/useTerminal")).serializeTerminal(localSessionId),
   }, extra.inviteToken, initialSnapshot);
 
   set((s) => ({

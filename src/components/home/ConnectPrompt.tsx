@@ -84,7 +84,7 @@ export function ConnectPrompt({ placeholder, autoFocus, searchFallback }: Props)
             onChange={(e) => { setAddress(e.target.value); setJoinError(""); }}
             placeholder={placeholder}
             aria-label={t("home.firstRun.addressLabel")}
-            aria-invalid={showHint || !!error || undefined}
+            aria-invalid={!!error || undefined}
             aria-describedby={message ? "connect-prompt-message" : undefined}
             autoFocus={autoFocus}
             spellCheck={false}

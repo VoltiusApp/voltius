@@ -281,6 +281,20 @@ describe("cliBridge", () => {
     expect(readSetting("appSettings.detachedTtlHours")).toBe(72);
   });
 
+  it("cli bridge writes a replaced key as the setting that replaced it", async () => {
+    useConnectivitySettingsStore.setState({ detectedPorts: "ask" });
+    expect(await applySetting("appSettings.toggles.auto-forward", true)).toBeNull();
+    expect(readSetting("appSettings.detectedPorts")).toBe("auto");
+    expect(useAppSettingsTimestampStore.getState().clocks.detectedPorts).toBeTruthy();
+  });
+
+  it("cli bridge refuses a replaced key whose replacement is locked", async () => {
+    useConnectivitySettingsStore.setState({ detectedPorts: "ask" });
+    usePolicyStore.setState({ machine: { policy: { "appSettings.detectedPorts": "off" }, defaults: {} }, server: NONE });
+    expect(await applySetting("appSettings.toggles.auto-forward", true)).toBe(LOCKED);
+    expect(useConnectivitySettingsStore.getState().detectedPorts).toBe("ask");
+  });
+
   it("cli bridge refuses an implied toggle", async () => {
     usePolicyStore.setState({ machine: { policy: { "appSettings.detachedTtlHours": { $range: { max: 24 } } }, defaults: {} }, server: NONE });
     expect(await applySetting("appSettings.toggles.detached-session-ttl", false)).toBe(LOCKED);

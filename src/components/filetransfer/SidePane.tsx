@@ -1,11 +1,12 @@
 import { useState, useRef, useCallback, useEffect, useMemo, type ComponentProps } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { type HostChoice, type SidePhase, type FileEntry } from "./SFTPTypes";
 import { HostPickerPanel } from "@/components/shared/HostPickerPanel";
-import { FilePane } from "./FilePane";
+import { FilePane, IconBtn } from "./FilePane";
 import ConnectionOverlay, { getDeviceSteps, getSftpSteps } from "@/components/terminal/connection-overlay";
 import { FilterInput } from "@/components/shared/ToolbarViewControls";
 import { StatusDot } from "@/components/shared/StatusDot";
@@ -19,6 +20,8 @@ import { hostPresentation } from "./hostPresentation";
 import { hostDirTarget, sftpDirKey } from "@/services/sftpLastDir";
 import { useReadOnlyTip } from "@/services/deviceReadOnly";
 import { ReadOnlyBadge } from "@/components/shared/ReadOnlyBadge";
+import { useHoverPopover } from "@/hooks/useHoverPopover";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const SPARKLINE_MAX = 20;
 
@@ -91,10 +94,9 @@ export function SidePane({
   const latencyMs = useHostPingStore((s) => connectionId ? s.latencies[connectionId] : undefined);
 
   const latencyHistoryRef = useRef<number[]>([]);
-  const [showSparkline, setShowSparkline] = useState(false);
+  const latencyPopover = useHoverPopover<HTMLDivElement>();
+  const latencyRect = latencyPopover.rect;
   const [sparklineSnapshot, setSparklineSnapshot] = useState<number[]>([]);
-  const latencyTriggerRef = useRef<HTMLDivElement>(null);
-  const [latencyRect, setLatencyRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
     if (pingStatus === "up" && latencyMs !== undefined) {
@@ -105,8 +107,8 @@ export function SidePane({
   }, [latencyMs, pingStatus]);
 
   useEffect(() => {
-    if (showSparkline) setSparklineSnapshot([...latencyHistoryRef.current]);
-  }, [showSparkline]);
+    if (latencyPopover.open) setSparklineSnapshot([...latencyHistoryRef.current]);
+  }, [latencyPopover.open]);
 
   // ── Navigation history ──────────────────────────────────────────────────────
   const historyRef = useRef<string[]>([]);
@@ -124,15 +126,26 @@ export function SidePane({
   }
   prevPhaseTagRef.current = phase.tag;
 
-  const navigate = useCallback((p: string) => {
+  const pushHistory = useCallback((p: string) => {
     const hist = historyRef.current;
     const idx = histIdxRef.current;
     // Truncate forward history, push new entry
     historyRef.current = [...hist.slice(0, idx + 1), p];
     histIdxRef.current = historyRef.current.length - 1;
     setHistState({ canBack: histIdxRef.current > 0, canForward: false });
+  }, []);
+
+  const navigate = useCallback((p: string) => {
+    pushHistory(p);
     onNavigate(p);
-  }, [onNavigate]);
+  }, [pushHistory, onNavigate]);
+
+  // A folder this pane did not navigate to itself (a saved pair opened on a
+  // connected side) joins the history like any other step.
+  const shownCwd = phase.tag === "connected" ? phase.cwd : null;
+  useEffect(() => {
+    if (shownCwd !== null && historyRef.current[histIdxRef.current] !== shownCwd) pushHistory(shownCwd);
+  }, [shownCwd, pushHistory]);
 
   const goBack = useCallback(() => {
     const idx = histIdxRef.current;
@@ -185,11 +198,10 @@ export function SidePane({
 
         {pingEnabled && phase.tag === "connected" && pingStatus === "up" && latencyMs !== undefined && (
           <LatencyReadout
-            ref={latencyTriggerRef}
+            ref={latencyPopover.triggerRef}
             ms={latencyMs}
             label={`${latencyMs}ms`}
-            onMouseEnter={() => { if (latencyTriggerRef.current) setLatencyRect(latencyTriggerRef.current.getBoundingClientRect()); setShowSparkline(true); }}
-            onMouseLeave={() => setShowSparkline(false)}
+            {...latencyPopover.bind}
             title={`${latencyMs}ms`}
           />
         )}
@@ -212,7 +224,8 @@ export function SidePane({
             {onUpload && (
               <NavBtn
                 icon="lucide:upload"
-                title={readOnlyTip ?? t("fileTransfer.side.uploadHere")}
+                title={t("fileTransfer.side.uploadHere")}
+                reason={readOnlyTip}
                 disabled={!!phase.readOnly}
                 onClick={onUpload}
               />
@@ -221,32 +234,26 @@ export function SidePane({
               <NavBtn
                 icon="lucide:download"
                 title={selected.length > 0
-                  ? t("fileTransfer.side.download", { count: selected.length, name: selected[0]?.name })
+                  ? translateSingleOrCount(t, "fileTransfer.side.download", selected.length, selected[0]?.name)
                   : t("fileTransfer.side.selectFilesToDownload")}
                 disabled={selected.length === 0}
                 onClick={() => onDownloadFiles(selected)}
               />
             )}
-            <button
+            <IconBtn
               ref={viewBtnRef}
+              icon="lucide:layout-list"
+              width={14}
               title={t("fileTransfer.side.viewOptions")}
               onClick={() => viewBtnRef.current && viewMenuOpener?.(viewBtnRef.current)}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
-            >
-              <Icon icon="lucide:layout-list" width={14} />
-            </button>
-            <button
+            />
+            <IconBtn
               ref={menuBtnRef}
+              icon="lucide:ellipsis-vertical"
+              width={14}
               title={t("fileTransfer.side.moreOptions")}
               onClick={() => menuBtnRef.current && menuOpener?.(menuBtnRef.current)}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
-            >
-              <Icon icon="lucide:ellipsis-vertical" width={14} />
-            </button>
+            />
           </div>
         )}
       </div>
@@ -334,7 +341,7 @@ export function SidePane({
         )}
       </div>
 
-      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createPortal(
+      {latencyRect && sparklineSnapshot.length >= 2 && createWindowPortal(
         (() => {
           const spMin = Math.min(...sparklineSnapshot);
           const spMax = Math.max(...sparklineSnapshot);
@@ -379,12 +386,12 @@ function LatencyReadout({ ms, label, ...rest }: { ms: number; label: string } & 
   );
 }
 
-function NavBtn({ icon, title, disabled, onClick }: { icon: string; title: string; disabled: boolean; onClick: () => void }) {
+function NavBtn({ icon, title, reason, disabled = !!reason, onClick }: { icon: string; title: string; reason?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors"
       style={{ color: disabled ? "var(--t-text-dim)" : "var(--t-text-secondary)", opacity: disabled ? 0.35 : 1, cursor: disabled ? "default" : "pointer" }}
       onMouseEnter={(e) => { if (!disabled) { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; } }}

@@ -45,19 +45,40 @@
         "title": "Colar imagens como caminho de arquivo",
         "desc": "Quando a área de transferência contém uma imagem, enviá-la ao host SSH (~/.cache/voltius/pastes, somente para o proprietário, removida após 7 dias) e colar o caminho dela. Permite que ferramentas no host, como o Claude Code, anexem uma captura de tela. Se você fizer SSH a partir dali, o caminho aponta para este primeiro host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Enviar Ctrl+C e Ctrl+V para o terminal",
+        "desc": "Ctrl+C sempre interrompe e Ctrl+V chega a programas como o vim. Copie e cole com Ctrl+Shift+C e Ctrl+Shift+V. No macOS, Ctrl já vai para o terminal."
+      },
       "volumeDownCtrl": {
         "title": "Usar Volume Down como Ctrl",
         "desc": "Ao digitar em um terminal, segure o botão Volume Down para adicionar Ctrl às teclas que pressiona: Volume Down + C envia Ctrl+C. Fora de um terminal, o botão altera o volume normalmente."
       },
       "keywordHighlight": {
         "title": "Destaque de palavras-chave",
-        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos. Funciona em sessões com integração de shell.",
+        "desc": "Colorir palavras como “error” ou “warning” na saída de comandos.",
         "addRule": "Adicionar regra",
         "deleteRule": "Excluir regra",
         "ruleEnabled": "Ativar regra",
         "color": "Cor",
         "wordsPlaceholder": "Adicionar uma palavra…",
-        "removeWord": "Remover {{word}}"
+        "removeWord": "Remover {{word}}",
+        "regex": "Usar expressões regulares",
+        "patternsPlaceholder": "Adicionar uma expressão regular, ex.: \\d+",
+        "invalidPattern": "Expressão regular inválida, não é usada",
+        "slowPattern": "A busca demorou demais, não é usada até o Voltius ser reiniciado"
+      },
+      "extraKeys": {
+        "title": "Teclas extra",
+        "edit": "Editar teclas extra",
+        "reset": "Repor",
+        "preview": "Pré-visualização",
+        "alwaysFirst": "Sempre primeiro",
+        "swipeUp": "Deslizar para cima: {{key}}",
+        "swipeUpNone": "nenhuma",
+        "remove": "Remover {{key}}",
+        "addKey": "Adicionar tecla",
+        "hint": "Com mais de cerca de 8 teclas, a linha desliza para o lado.",
+        "dragToReorder": "Arraste para reordenar"
       }
     },
     "appearance": {
@@ -90,6 +111,14 @@
       "groupTabsByHost": {
         "title": "Agrupar abas por host",
         "desc": "Sessões no mesmo host compartilham uma aba. Passe o mouse para alternar entre elas."
+      },
+      "sideTabs": {
+        "title": "Barra lateral de abas",
+        "desc": "Mostra as abas numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
+      },
+      "hostTree": {
+        "title": "Árvore de hosts",
+        "desc": "Mostra os seus hosts e pastas num painel à esquerda do terminal."
       },
       "databaseCompactRows": {
         "title": "Linhas de tabela compactas",
@@ -364,7 +393,14 @@
             "os-login": "Protegida pelo login do seu dispositivo.",
             "no-password": "Protegida pelo login do seu dispositivo. Defina uma senha mestra para vincular a chave ao hardware deste dispositivo."
           },
+          "keyProtection": {
+            "hardware": "Vinculada ao TPM deste dispositivo.",
+            "software": "Vinculada ao Windows Hello. Este dispositivo não tem um TPM utilizável, por isso o Windows guarda a chave em software.",
+            "unknown": "Vinculada ao Windows Hello. O Voltius não conseguiu verificar se o TPM guarda a chave."
+          },
           "bindNow": "Vincular agora",
+          "tpmRequired": "Sua equipe exige uma chave do Windows Hello protegida pelo TPM; a chave deste dispositivo é mantida em software.",
+          "tpmUnchecked": "Sua equipe exige uma chave do Windows Hello protegida pelo TPM; não foi possível verificar a chave deste dispositivo.",
           "confirm": "Confirmar",
           "enableTitle": "Vincular a chave do cofre a este dispositivo",
           "enableBody": "Digite sua senha mestra. Você precisará dela se o login deste dispositivo mudar.",
@@ -442,6 +478,7 @@
         "errorSamePassword": "A nova senha deve ser diferente da atual",
         "successMsg": "Senha alterada com sucesso.",
         "successNote": "Você continua conectado. Os itens do seu cofre não foram alterados.",
+        "deviceUnlockDropped": "O {{method}} não pode mais desbloquear o Voltius neste dispositivo: não foi possível salvar a nova senha. Desbloqueie uma vez com sua senha mestra para reativá-lo.",
         "done": "Concluído",
         "changing": "Alterando…",
         "changeBtn": "Alterar senha"
@@ -862,7 +899,8 @@
         "uiPreferences": { "label": "Interface", "sub": "Escala, layouts e ordem de classificação" },
         "shortcuts": { "label": "Atalhos", "sub": "Substituições de teclado" },
         "appSettings": { "label": "Configurações do aplicativo", "sub": "Terminal, SFTP, plugins, idioma" },
-        "recentPeople": { "label": "Pessoas recentes", "sub": "Quem você convidou ultimamente" }
+        "recentPeople": { "label": "Pessoas recentes", "sub": "Quem você convidou ultimamente" },
+        "sftpPairs": { "label": "Pares SFTP", "sub": "Pares salvos de hosts e pastas" }
       },
       "settingKey": {
         "preferredShell": "Shell padrão",
@@ -1065,11 +1103,22 @@
         "updateBadge": "atualização disponível",
         "requiresVersion": "Requer v{{version}} ou superior"
       },
+      "installFromFile": {
+        "button": "Instalar a partir de ficheiro",
+        "title": "Instalar um plugin a partir de um .zip com manifest.json e index.js",
+        "localNote": "Este plugin vem de um ficheiro deste dispositivo. Nenhum marketplace o verificou, e a sincronização não o instala nos seus outros dispositivos.",
+        "replaces": "Substitui o {{name}} instalado (v{{version}})."
+      },
       "install": {
         "integrityFailed": "O pacote do plugin falhou na verificação de integridade — instalação bloqueada.",
         "alreadyInstalling": "Este plugin já está sendo instalado — verifique Configurações › Plugins.",
         "failed": "Falha ao instalar o plugin.",
-        "versionUnsupported": "Este plugin requer a versão {{version}} ou superior do aplicativo."
+        "versionUnsupported": "Este plugin requer a versão {{version}} ou superior do aplicativo.",
+        "bundle": {
+          "unreadable": "Este ficheiro não é um pacote de plugin. Use um .zip com manifest.json e index.js na raiz. ({{reason}})",
+          "badManifest": "O manifest.json do plugin é inválido: {{reason}}",
+          "badId": "O id de plugin \"{{id}}\" não é permitido. Use letras minúsculas, dígitos, pontos, hífenes e sublinhados, começando por uma letra ou dígito."
+        }
       },
       "deepLinkInstall": {
         "title": "Instalar este plugin?",
@@ -1109,6 +1158,14 @@
           "sftpRead": { "label": "Ler arquivos", "description": "Navegar e ler arquivos nos seus hosts SSH/FTP salvos e neste computador." },
           "sftpWrite": { "label": "Gravar e mover arquivos", "description": "Criar, renomear, substituir e excluir arquivos nos seus hosts SSH/FTP salvos e neste computador, e copiar arquivos entre eles. Isso pode destruir dados permanentemente." },
           "hostExec": { "label": "Executar qualquer comando nos seus hosts", "description": "Executar qualquer comando, como você, em qualquer host aberto e neste computador, e ler a saída. É acesso total ao shell: pode ler segredos, alterar configurações e destruir dados permanentemente." },
+          "localExec": {
+            "label": "Executar programas locais em separadores de terminal",
+            "description": "Abrir separadores de terminal que executam qualquer executável neste computador. Permite ao plugin iniciar programas locais como um cliente sftp com os argumentos que escolher."
+          },
+          "localKey": {
+            "label": "Usar chaves privadas de hosts em programas locais",
+            "description": "Gravar a chave privada de uma conexão salva em um arquivo temporário e passar seu caminho a um programa local iniciado pelo plugin. O programa pode ler a chave e enviá-la para onde quiser."
+          },
           "audit": { "label": "Registrar eventos de auditoria", "description": "Adicionar entradas ao seu registro de auditoria descrevendo o que ele fez. Para um host em um cofre de equipe, essas entradas também são enviadas ao servidor dessa equipe." },
           "auditRead": { "label": "Ler o registro de atividades", "description": "Ler o registro de atividades deste dispositivo, incluindo quais hosts foram acessados, quais arquivos foram tocados e o que outros plugins fizeram. Quando uma equipe é indicada, também lê o log do lado do servidor dessa equipe — a atividade de todos os membros." },
           "mcpContribute": { "label": "Expor ferramentas a agentes de IA externos", "description": "Permite que este plugin adicione seus próprios comandos ao servidor MCP do Voltius, para que qualquer agente de IA externo que você tenha conectado possa executá-los — usando as próprias permissões deste plugin." },
@@ -1233,9 +1290,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automação",
-      "autoForward": {
-        "title": "Encaminhamento automático de portas",
-        "desc": "As portas de escuta detectadas são encaminhadas automaticamente durante as sessões SSH"
+      "detectedPorts": {
+        "title": "Portas detectadas",
+        "desc": "O que acontece quando um servidor começa a escutar em uma porta durante uma sessão SSH. Cada host pode ter a própria configuração.",
+        "options": {
+          "ask": "Perguntar",
+          "selected": "Portas selecionadas",
+          "auto": "Todas as portas",
+          "off": "Desativado"
+        }
+      },
+      "forwardPorts": {
+        "title": "Portas a encaminhar",
+        "desc": "Portas ou intervalos, separados por vírgulas. As outras portas detectadas são listadas, mas permanecem fechadas.",
+        "hint": "Portas ou intervalos, separados por vírgulas."
       },
       "notifications": {
         "title": "Notificações de encaminhamento",
@@ -1271,6 +1339,10 @@
         "title": "Keepalive",
         "desc": "Com que rapidez uma sessão é declarada perdida quando o servidor para de responder. {{detail}}. Pode ser substituído por host."
       },
+      "authTimeout": {
+        "title": "Tempo limite de autenticação SSH",
+        "desc": "Quanto tempo esperar até o servidor aceitar um login. Aumente para equipamentos de rede que usam TACACS+ ou RADIUS. Cada host pode substituí-lo em Avançado."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Rápido",
@@ -1303,6 +1375,14 @@
         "detectedNone": "Detectado: nenhum (conectando diretamente)",
         "passwordSaveFailed": "Não foi possível salvar a senha do proxy: {{error}}"
       },
+      "sshAgent": {
+        "title": "Agente SSH",
+        "path": "Caminho do agente",
+        "desc": "Socket ou pipe usado para entrar e para o encaminhamento de agente neste dispositivo. Não é sincronizado. Deixe vazio para usar o agente do sistema.",
+        "test": "Testar",
+        "reachable": "Acessível. Chaves: {{count}}",
+        "desktopOnly": "O agente SSH só funciona no aplicativo para desktop."
+      },
       "proxyCommands": {
         "title": "Comandos de proxy permitidos",
         "empty": "Nenhum comando de proxy foi permitido neste dispositivo ainda.",
@@ -1311,6 +1391,15 @@
         "revokeOne": "Revogar um comando",
         "revokeFailed": "Não foi possível revogar: {{error}}",
         "desktopOnly": "Comandos de proxy só são executados no app para desktop."
+      },
+      "localHosts": {
+        "title": "Terminais locais permitidos",
+        "empty": "Nenhum host local foi permitido neste dispositivo ainda.",
+        "desc": "Executa neste dispositivo quando este host local é aberto. Revogue para ser solicitado novamente.",
+        "revoke": "Revogar",
+        "revokeOne": "Revogar um host local",
+        "revokeFailed": "Não foi possível revogar: {{error}}",
+        "desktopOnly": "Os terminais locais só funcionam no aplicativo para desktop."
       },
       "persistentSessions": {
         "title": "Sessões persistentes",
@@ -1345,6 +1434,10 @@
       "shellIntegration": {
         "title": "Integração com o shell",
         "desc": "Conecta o shell remoto/local para informar seu diretório de trabalho (OSC 7) para painéis de arquivos cientes do diretório atual. Se a mensagem de boas-vindas ou o prompt de um host parecerem errados, desative-a nele. Pode ser substituído por host, em Avançado nas configurações da conexão."
+      },
+      "telnet": {
+        "title": "Hosts Telnet",
+        "desc": "Adicione e abra hosts Telnet, para switches, OLTs e outros equipamentos sem SSH. O Telnet não é criptografado: nomes de usuário, senhas e tudo o que aparece na tela trafegam pela rede em texto claro."
       },
       "teamPresenceTitle": "Presença da equipe",
       "teamPresence": {
@@ -1447,6 +1540,12 @@
       "groupTabsByHost": {
         "label": "Agrupar abas por host"
       },
+      "sideTabs": {
+        "label": "Barra lateral de abas"
+      },
+      "hostTree": {
+        "label": "Árvore de hosts"
+      },
       "databaseCompactRows": {
         "label": "Linhas de tabela compactas"
       },
@@ -1459,14 +1558,14 @@
       "pasteImageAsPath": {
         "label": "Colar imagens como caminho de arquivo"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Enviar Ctrl+C e Ctrl+V para o terminal"
+      },
       "volumeDownCtrl": {
         "label": "Usar Volume Down como Ctrl"
       },
       "keywordHighlight": {
         "label": "Destaque de palavras-chave"
-      },
-      "autoForward": {
-        "label": "Encaminhamento automático de portas"
       },
       "forwardingNotifications": {
         "label": "Notificações de encaminhamento de portas"
@@ -1479,6 +1578,9 @@
       },
       "reachability": {
         "label": "Verificação de acessibilidade"
+      },
+      "telnet": {
+        "label": "Hosts Telnet"
       },
       "teamPresence": {
         "label": "Presença da equipe"
@@ -1528,14 +1630,20 @@
       "bindingRecordingTitle": "Pressione uma combinação de teclas ou Esc para cancelar",
       "bindingIdleTitle": "Clique para remarcar",
       "pressKey": "Pressione a tecla…",
+      "unbound": "Não definido",
+      "unsupportedModifier": "Esta combinação de teclas não é suportada — use o modificador da aplicação (Cmd no macOS, Ctrl nas outras)",
+      "modifierRequired": "Atalhos precisam de Ctrl, Cmd, Alt ou uma tecla de função",
+      "clearShortcut": "Limpar atalho",
       "conflict": "Conflito",
-      "aliasTitle": "Atalho fixo — sempre ativo",
+      "aliasTitle": "Atalho fixo",
+      "descInTerminal": "{{desc}}. Em um terminal, use {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Abas",
         "navigation": "Navegação",
         "editing": "Edição",
-        "other": "Outros"
+        "other": "Outros",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {
@@ -1553,6 +1661,10 @@
         "newTab": {
           "label": "Nova aba",
           "desc": "Ir para a visualização de hosts"
+        },
+        "newWindow": {
+          "label": "Nova janela",
+          "desc": "Abrir outra janela de espaço de trabalho"
         },
         "openLocalTerminal": {
           "label": "Abrir terminal local",
@@ -1632,6 +1744,10 @@
         "panelNotes": {
           "label": "Painel de notas",
           "desc": "Abrir notas do host no painel direito"
+        },
+        "tab": {
+          "label": "Aba {{n}}",
+          "desc": "Mudar para a aba {{n}}"
         }
       }
     },

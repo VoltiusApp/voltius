@@ -1,8 +1,15 @@
+import i18n from "@/i18n";
 import { useHistoryStore } from "@/stores/historyStore";
 import { SECRET_OBJECT_KINDS, secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { saveTeamVaultObject, type PersistableTeamObject } from "@/services/teamObjectPersistence";
 import { teamSecretCache } from "@/services/teamSecretCache";
 import type { TeamObjectType } from "@/services/teamObjects";
+
+type HistoryObject = "connection" | "identity" | "key" | "snippet" | "folder";
+
+export function historyLabel(object: HistoryObject, verb: "Created" | "Updated" | "Deleted", name: string | undefined): string {
+  return i18n.t(`common.history.${object}${verb}`, { name: name ?? "" });
+}
 
 interface RecreateOptions<T extends { id: string }, D> {
   label: string;

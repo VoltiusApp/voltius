@@ -7,6 +7,7 @@ import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "
 import { Pills, type PillOption } from "@/components/shared/Pills";
 import { MobileSegmentedButtons } from "@/components/mobile/MobileSegmentedButtons";
 import { useSavedQueryWrites, type QueryFormTarget } from "./QueryLibrary";
+import { reasonTitle } from "@/components/shared/greyed";
 
 type Scope = "host" | "all";
 
@@ -81,7 +82,7 @@ export function SavedQueryForm({ sessionId, session, connection, target, mobile 
         <button
           type="submit"
           disabled={!named}
-          title={named ? undefined : t("database.saved.form.nameRequired")}
+          {...reasonTitle(!named && t("database.saved.form.nameRequired"))}
           className={`btn btn-primary ${button}`}
         >
           {t(target.snippet ? "common.action.save" : "database.saved.save")}

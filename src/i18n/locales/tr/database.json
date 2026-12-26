@@ -57,7 +57,16 @@
       "test": "Test et",
       "testTitle": "Bu ayarlarla bir bağlantı aç, sonra kapat",
       "testSucceeded": "{{name}} ile bağlantı kuruldu.",
-      "testFailed": "Bağlantı başarısız: {{error}}"
+      "testFailed": "Bağlantı başarısız: {{error}}",
+      "route": "Bağlantı yolu",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix soketi",
+      "socketPath": "Soket yolu",
+      "socketHint": "Son atlama sunucusunda açılır. unix_socket kullanan MariaDB ve MySQL hesapları, veritabanı kullanıcısı oradaki SSH kullanıcısıyla aynı adı taşıyorsa parolasız girer.",
+      "socketHintPostgres": "Son atlama sunucusunda açılır. Peer kimlik doğrulamasıyla PostgreSQL, veritabanı rolü oradaki SSH kullanıcısıyla aynı adı taşıyorsa parolasız girer. /var/run/postgresql gibi soketin dizini de olur.",
+      "socketNeedsJumpHost": "Veritabanının çalıştığı sunucuyu atlama sunucusu olarak ekleyin, soket orada açılır.",
+      "socketPathInvalid": "{{example}} gibi mutlak bir yol girin.",
+      "socketStep": "Soket açılıyor"
     },
     "card": {
       "openTitle": "Veritabanını aç"
@@ -346,16 +355,20 @@
       "menu": "Veritabanlarını bul…",
       "importFromHost": "Bir sunucudan içe aktar…",
       "title": "{{host}} üzerindeki veritabanları",
-      "searching": "{{host}} üzerinde veritabanı kapsayıcıları aranıyor…",
-      "emptyTitle": "Çalışan veritabanı kapsayıcısı yok",
-      "emptyBody": "Docker veya Podman ile PostgreSQL, MySQL, MariaDB ve SQL Server kapsayıcılarını arar.",
+      "searching": "{{host}} üzerinde veritabanları aranıyor…",
+      "emptyTitle": "Veritabanı bulunamadı",
+      "emptyBody": "Docker veya Podman kapsayıcılarında ve doğrudan sunucuya kurulu PostgreSQL, MySQL, MariaDB ve SQL Server'ı arar.",
       "retry": "Tekrar dene",
       "via": {
         "published": "yayımlanan port, {{host}} üzerinden",
         "container": "{{network}} ağındaki kapsayıcı adresi, her bağlantıda {{host}} üzerinde bulunur",
-        "hostNetwork": "sunucu ağı, {{host}} üzerinden"
+        "hostNetwork": "sunucu ağı, {{host}} üzerinden",
+        "native": "{{host}} üzerinden"
       },
       "noAddress": "Sunucunun erişebildiği bir adres yok",
+      "native": "Sunucuya kurulu",
+      "nativeUncertain": "Sunucuya kurulu ya da bir kapsayıcının yayımlanmış bağlantı noktası",
+      "containersSkipped": "Kapsayıcılar aranmadı: {{reason}}",
       "rootless": "Rootless Podman: sunucu kapsayıcı adreslerine erişemez. İçe aktarmak için portu yayımlayın, örneğin:",
       "duplicate": "Zaten içe aktarıldı",
       "saved": "İçe aktarıldı",
@@ -559,7 +572,7 @@
       },
       "cancel": {
         "title": "İptal edilip geri alınsın mı?",
-        "message_one": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
+        "message_one": "İptal işlemi bağlantıyı kapatır ve {{database}} üzerindeki açık işlemi geri alır.",
         "message_other": "İptal etmek bağlantıyı kapatır ve {{database}} üzerindeki {{count}} açık işlemi geri alır.",
         "confirm": "İptal et ve geri al"
       }
@@ -789,7 +802,7 @@
         "reading": "Tablolar okunuyor…",
         "progress": "Tablolar okunuyor: {{done}} / {{total}}",
         "find": "Tablo bul",
-        "notFound": "Gösterilen hiçbir tablo eşleşmiyor",
+        "notFound": "Hiçbir tablo eşleşmiyor",
         "keysOnly": "Yalnızca anahtarlar",
         "tables": "Tablolar",
         "all": "Tümü",
@@ -810,7 +823,9 @@
         "desktopOnly": "ER diyagramı masaüstünde kullanılabilir.",
         "show": "ER diyagramında göster",
         "layoutFailed": "Diyagram yerleşimi yüklenemedi.",
-        "addHidden": "{{name}} eklemek için Enter tuşuna basın"
+        "onlyMatches": "Yalnızca eşleşenler",
+        "showMore_one": "{{n}} tane daha göster",
+        "showMore_other": "{{n}} tane daha göster"
       },
       "copyTable": {
         "title": "Tabloyu kopyala",

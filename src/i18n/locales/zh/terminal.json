@@ -57,6 +57,7 @@
       "stop": "停止",
       "leave": "离开",
       "waitingForKey": "正在等待主持人…",
+      "reconnecting": "正在重新连接…",
       "keyFailed": "主持人未共享密钥",
       "typingNeedsControl": "你正在观看。请求控制权后才能输入。",
       "typingEnded": "此共享会话已结束。"
@@ -96,6 +97,15 @@
       "sectionSaved": "已保存",
       "sectionActive": "活跃",
       "sectionSuppressed": "已抑制",
+      "sectionDetected": "已检测到",
+      "notForwarded": "未转发",
+      "forward": "转发",
+      "alwaysForward": "在此主机上始终转发",
+      "alwaysForwardUnavailable": "无法在此处更改该主机的设置",
+      "pauseAuto": "暂停自动转发",
+      "resumeAuto": "恢复自动转发",
+      "pauseUnavailable": "此主机不会自动转发端口",
+      "paused": "已暂停",
       "header": {
         "title": "端口",
         "activeCount": "{{count}} 个活跃",
@@ -110,6 +120,11 @@
       },
       "toast": {
         "viewPorts": "查看端口 →",
+        "always": "始终",
+        "detectedOne": "检测到端口 {{port}}",
+        "detectedOneOn": "在 {{host}} 上检测到端口 {{port}}",
+        "detectedMany_other": "检测到 {{count}} 个端口",
+        "detectedManyOn_other": "在 {{host}} 上检测到 {{count}} 个端口",
         "forwardedOne": "已转发端口 {{port}} → localhost:{{localPort}}",
         "forwardedMany_other": "已转发 {{count}} 个端口",
         "autoForwardCapped_other": "自动转发已暂停 — 已转发 {{count}} 个端口"
@@ -307,7 +322,13 @@
         "allowProxyCommandAndRetry": "在此设备上允许此命令并连接",
         "proxyCommandNotAllowed": "此主机通过本设备上的一条命令连接，该命令尚未在此设备上获得允许：",
         "allowProxyCommandFailed": "无法保存允许：{{error}}",
-        "dismiss": "忽略"
+        "dismiss": "忽略",
+        "allowLocalHostAndRetry": "允许在此设备上使用这些设置并连接",
+        "localHostTitle": "允许此本地终端？",
+        "localHostHomeDirectory": "主目录",
+        "localHostNone": "无",
+        "localHostNotAllowed": "此本地主机会在此设备上运行尚未获准的命令：",
+        "allowLocalHostFailed": "无法保存授权：{{error}}"
       },
       "hostKeyConflict": {
         "title": "主机密钥已更改",
@@ -320,7 +341,14 @@
         "unknownTitle": "未验证的主机密钥",
         "unknownDescription": "<host>{{address}}</host> 出示了此设备未见过的密钥。",
         "certificateExpected": "受信任的证书颁发机构覆盖此主机，但它未出示该机构签发的有效证书。只有在通过其他途径核对过指纹后，才应信任此密钥。",
-        "trust": "信任此密钥"
+        "trust": "信任此密钥",
+        "certificate": {
+          "title": "证书已更改",
+          "description": "<host>{{address}}</host> 的证书已更改。",
+          "unknownTitle": "未验证的证书",
+          "unknownDescription": "<host>{{address}}</host> 出示了此设备未见过的证书。",
+          "trust": "信任此证书"
+        }
       },
       "passphrasePrompt": {
         "title": "需要密钥口令",
@@ -368,6 +396,10 @@
         "ownNote": "仅限你自己。队友仍使用主机自身的设置。",
         "teamNote": "“所有人”会为整个团队更新 {{host}}。“仅我自己”不改动主机。"
       },
+      "agentWait": {
+        "title": "正在等待 SSH 代理",
+        "description": "如有提示，请输入安全密钥的 PIN，然后在密钥闪烁时触摸它。或者在代理中批准请求。"
+      },
       "authQuestion": {
         "title": "服务器询问",
         "host": "登录 {{host}}",
@@ -380,10 +412,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "串口",
+        "telnet": "TELNET",
         "local": "本地"
       },
       "localSystemFallback": "本地系统",
       "serialFallback": "串口",
+      "telnetUnencrypted": "未加密",
+      "telnetPlaintext": "Telnet 会以明文发送所有内容，包括密码。通过跳板主机连接，可避免这些流量经过网络的其他部分。",
       "pingUp": "上行 · {{ms}}ms",
       "pingDown": "下行",
       "pingUnknown": "未知",
@@ -399,6 +434,8 @@
       "serialRtsFlowControlled": "RTS 由 RTS/CTS 流控制驱动",
       "serialBreak": "发送 break 信号",
       "systemMetricsTitle": "系统指标",
+      "detectedPorts_other": "检测到 {{count}} 个",
+      "detectionOff": "关闭",
       "activeTunnels_one": "{{count}} 个活跃隧道",
       "activeTunnels_other": "{{count}} 个活跃隧道",
       "cpu": "CPU {{pct}}%",
@@ -411,7 +448,8 @@
     "xterm": {
       "linkTooltip": "Alt+单击以打开",
       "sessionClosed": "会话已关闭",
-      "serialClosed": "串口连接已关闭"
+      "serialClosed": "串口连接已关闭",
+      "restoredNewShell": "之前的会话已在服务器上结束。已启动新的 Shell。"
     },
     "pasteImage": {
       "uploading": "正在上传截图",

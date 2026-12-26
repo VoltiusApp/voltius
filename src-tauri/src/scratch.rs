@@ -21,8 +21,16 @@ fn transfer_dir_in(cache: &Path, area: &str, transfer_id: &str) -> PathBuf {
     cache.join(area).join(safe_file_name(transfer_id))
 }
 
-fn transfer_file_in(cache: &Path, area: &str, transfer_id: &str, name: &str) -> PathBuf {
-    transfer_dir_in(cache, area, transfer_id).join(safe_file_name(name))
+fn transfer_file_in(
+    cache: &Path,
+    area: &str,
+    transfer_id: &str,
+    dir: &Path,
+    name: &str,
+) -> PathBuf {
+    transfer_dir_in(cache, area, transfer_id)
+        .join(dir)
+        .join(safe_file_name(name))
 }
 
 pub fn transfer_dir(app: &AppHandle, area: &str, transfer_id: &str) -> Result<PathBuf, String> {
@@ -49,7 +57,18 @@ pub fn transfer_file(
     transfer_id: &str,
     name: &str,
 ) -> Result<PathBuf, String> {
-    let path = transfer_file_in(&app_scratch_dir(app)?, area, transfer_id, name);
+    transfer_file_at(app, area, transfer_id, Path::new(""), name)
+}
+
+/// `dir` must already be a checked relative path: it is joined as is.
+pub fn transfer_file_at(
+    app: &AppHandle,
+    area: &str,
+    transfer_id: &str,
+    dir: &Path,
+    name: &str,
+) -> Result<PathBuf, String> {
+    let path = transfer_file_in(&app_scratch_dir(app)?, area, transfer_id, dir, name);
     let dir = path
         .parent()
         .ok_or_else(|| "Invalid temp transfer path".to_string())?;
@@ -67,6 +86,7 @@ mod tests {
             Path::new("/data/user/0/com.voltius.app/cache"),
             "voltius-downloads",
             "t1",
+            Path::new(""),
             "a.bin",
         );
         assert_eq!(
@@ -88,16 +108,34 @@ mod tests {
 
     #[test]
     fn transfer_file_flattens_separators_in_the_name() {
-        let p = transfer_file_in(Path::new("/cache"), "up", "t1", "../../etc/passwd");
+        let p = transfer_file_in(
+            Path::new("/cache"),
+            "up",
+            "t1",
+            Path::new(""),
+            "../../etc/passwd",
+        );
         assert_eq!(p, Path::new("/cache/up/t1/.._.._etc_passwd"));
-        let p = transfer_file_in(Path::new("/cache"), "up", "t1", "a\\b\0c");
+        let p = transfer_file_in(Path::new("/cache"), "up", "t1", Path::new(""), "a\\b\0c");
         assert_eq!(p, Path::new("/cache/up/t1/a_b_c"));
+    }
+
+    #[test]
+    fn transfer_file_nests_under_a_checked_folder() {
+        let p = transfer_file_in(
+            Path::new("/cache"),
+            "up",
+            "t1",
+            Path::new("0/docs"),
+            "a/b.txt",
+        );
+        assert_eq!(p, Path::new("/cache/up/t1/0/docs/a_b.txt"));
     }
 
     #[test]
     fn dot_and_empty_names_become_a_plain_file_name() {
         for name in ["", " ", ".", "..", " .. "] {
-            let p = transfer_file_in(Path::new("/cache"), "up", "t1", name);
+            let p = transfer_file_in(Path::new("/cache"), "up", "t1", Path::new(""), name);
             assert_eq!(p, Path::new("/cache/up/t1/file"), "{name:?}");
         }
     }

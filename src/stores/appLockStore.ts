@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getAppLock, setAppLock, type LockKind } from "@/services/account";
+import type { LockKind } from "@/services/account";
 
 interface AppLockStore {
   kind: LockKind | null;
@@ -9,13 +9,17 @@ interface AppLockStore {
 }
 
 export const useAppLockStore = create<AppLockStore>()((set) => {
-  const apply = (kind: LockKind | null) => {
+  const apply = async (kind: LockKind | null) => {
     set({ kind });
+    const { setAppLock } = await import("@/services/account");
     return setAppLock(kind);
   };
   return {
     kind: null,
-    hydrate: async () => set({ kind: await getAppLock() }),
+    hydrate: async () => {
+      const { getAppLock } = await import("@/services/account");
+      set({ kind: await getAppLock() });
+    },
     lockScreen: () => apply("screen"),
     unlock: () => apply(null),
   };

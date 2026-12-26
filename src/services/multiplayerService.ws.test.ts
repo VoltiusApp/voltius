@@ -1,29 +1,51 @@
-import { test, expect, vi, beforeEach } from "vitest";
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
 
+const h = vi.hoisted(() => ({
+  currentJwt: vi.fn(async (): Promise<string | null> => "jwt-2"),
+  fetchAuth: vi.fn(async (_url: string): Promise<Response> => new Response("{}", { status: 200 })),
+}));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
+vi.mock("@/services/authTokens", async (orig) => ({ ...(await orig<object>()), currentJwt: h.currentJwt }));
+vi.mock("@/services/authFetch", async (orig) => ({ ...(await orig<object>()), fetchAuth: h.fetchAuth }));
 
 import {
   openWebSocket,
   appendSessionOutputBuffer,
+  decryptData,
   drainSessionOutputBuffer,
   encryptData,
   importSessionKey,
+  RECONNECTING_NOTICE_MS,
 } from "./multiplayerService";
 
 class MockWS {
   static last: MockWS;
+  static all: MockWS[] = [];
   static OPEN = 1;
   readyState = MockWS.OPEN;
   sent: string[] = [];
+  closed = false;
   onopen: (() => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
+  onclose: ((e: { code: number }) => void) | null = null;
   constructor(public url: string) {
     MockWS.last = this;
+    MockWS.all.push(this);
   }
   send(data: string) {
     this.sent.push(data);
   }
-  close() {}
+  close() {
+    this.closed = true;
+    this.readyState = 3;
+  }
+  admit() {
+    return this.onmessage!({ data: JSON.stringify({ type: "participant_list", participants: [] }) });
+  }
+  drop(code: number) {
+    this.readyState = 3;
+    this.onclose?.({ code });
+  }
 }
 vi.stubGlobal("WebSocket", MockWS as unknown as typeof WebSocket);
 
@@ -41,6 +63,14 @@ const key = () => importSessionKey(new Uint8Array(32).fill(4));
 
 beforeEach(() => {
   MockWS.last = undefined as unknown as MockWS;
+  MockWS.all = [];
+  h.currentJwt.mockReset().mockResolvedValue("jwt-2");
+  h.fetchAuth.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 // This test exists to stop the email leak being reintroduced. The WebSocket
@@ -52,9 +82,9 @@ beforeEach(() => {
 // teamSessionStore's attachAsHost and joinSession — are covered by dedicated
 // "no identity string reaches openWebSocket" tests in teamSessionStore.test.ts,
 // which assert the full argument list, not just the call-site's own signature.
-test("openWebSocket's URL carries only the token, no display_name or any other parameter", async () => {
+test("openWebSocket's URL carries only the token and the resume flag, no display_name or any other parameter", async () => {
   openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks());
-  expect(MockWS.last.url).toBe("wss://s/v1/terminal-sessions/sid/ws?token=jwt");
+  expect(MockWS.last.url).toBe("wss://s/v1/terminal-sessions/sid/ws?token=jwt&resume=1");
 });
 
 test("openWebSocket rewrites https->wss and appends invite_token", async () => {
@@ -195,4 +225,330 @@ test("output that arrives before a pending key is held and delivered in order on
   resolveKey(k);
   await Promise.all(delivered);
   expect(cb.onOutput.mock.calls.map(([d]) => Array.from(d as Uint8Array))).toEqual([[1], [2], [3]]);
+});
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+async function openAdmitted(cb: ReturnType<typeof noopCallbacks> = noopCallbacks(), inviteToken?: string) {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const conn = openWebSocket("https://s", "sid", "jwt", await key(), cb, inviteToken);
+  await MockWS.last.admit();
+  return { conn, cb };
+}
+
+async function nextSocketAfter(ms: number) {
+  const count = MockWS.all.length;
+  await vi.advanceTimersByTimeAsync(ms - 1);
+  expect(MockWS.all).toHaveLength(count);
+  await vi.advanceTimersByTimeAsync(1);
+  await settle();
+  expect(MockWS.all).toHaveLength(count + 1);
+}
+
+const fire = (msg: unknown) => MockWS.last.onmessage!({ data: JSON.stringify(msg) });
+
+test("url carries resume 1", async () => {
+  await openAdmitted(noopCallbacks(), "tok");
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  for (const socket of MockWS.all) {
+    expect(new URL(socket.url).searchParams.get("resume")).toBe("1");
+    expect(new URL(socket.url).searchParams.get("invite_token")).toBe("tok");
+  }
+});
+
+test("reconnects on 1012 with backoff", async () => {
+  await openAdmitted();
+
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+  for (const delay of [1_000, 2_000, 4_000, 8_000, 10_000, 10_000]) {
+    MockWS.last.drop(1012);
+    await settle();
+    await nextSocketAfter(delay);
+  }
+});
+
+test.each([1001, 1006, 1005])("reconnects on a going-away or abnormal close (%i)", async (code) => {
+  const { cb } = await openAdmitted();
+
+  MockWS.last.drop(code);
+  await nextSocketAfter(500);
+  await MockWS.last.admit();
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+});
+
+test("a socket that rejoins redraws the replayed history instead of appending it", async () => {
+  const k = await key();
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  await MockWS.last.admit();
+  await fire({ type: "output", data: await encryptData(k, new Uint8Array([7])) });
+  await fire({ type: "output", data: await encryptData(k, new Uint8Array([8])) });
+
+  expect(cb.onOutput.mock.calls.map(([d]) => Array.from(d as Uint8Array))).toEqual([[0x1b, 0x63], [7], [8]]);
+});
+
+test("stops on session ended frame", async () => {
+  const { cb } = await openAdmitted();
+
+  await fire({ type: "session_ended", reason: "removed" });
+  MockWS.last.drop(1012);
+  await vi.advanceTimersByTimeAsync(120_000);
+
+  expect(MockWS.all).toHaveLength(1);
+  expect(cb.onSessionEnded).toHaveBeenCalledOnce();
+  expect(cb.onSessionEnded).toHaveBeenCalledWith("removed");
+});
+
+test.each([4404, 4403])("stops on %i", async (code) => {
+  const { cb } = await openAdmitted();
+
+  MockWS.last.drop(code);
+  await vi.advanceTimersByTimeAsync(120_000);
+
+  expect(MockWS.all).toHaveLength(1);
+  expect(cb.onSessionEnded).toHaveBeenCalledOnce();
+});
+
+test("stops when the rest check says the session is gone", async () => {
+  h.fetchAuth.mockImplementation(async (url: string) =>
+    url.endsWith("/my-key") ? new Response(null, { status: 404 }) : new Response("[]", { status: 200 }));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  MockWS.last.drop(1006);
+  await settle();
+
+  expect(h.fetchAuth.mock.calls.map(([url]) => url)).toEqual([
+    "https://s/v1/terminal-sessions/sid/my-key",
+    "https://s/v1/terminal-sessions",
+  ]);
+  expect(cb.onSessionEnded).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(MockWS.all).toHaveLength(2);
+});
+
+test("a host the key route does not know is kept going while the listing still shows the session", async () => {
+  h.fetchAuth.mockImplementation(async (url: string) =>
+    url.endsWith("/my-key")
+      ? new Response(null, { status: 404 })
+      : new Response(JSON.stringify([{ id: "sid" }]), { status: 200 }));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  MockWS.last.drop(1006);
+  await settle();
+  await nextSocketAfter(1_000);
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+});
+
+test("keeps trying when the rest check has no network", async () => {
+  h.fetchAuth.mockRejectedValue(new Error("error sending request"));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  for (const delay of [1_000, 2_000, 4_000]) {
+    MockWS.last.drop(1006);
+    await settle();
+    await nextSocketAfter(delay);
+  }
+
+  expect(h.fetchAuth).toHaveBeenCalledTimes(3);
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+});
+
+async function failEveryAttemptFor(ms: number, cb: ReturnType<typeof noopCallbacks>) {
+  const start = Date.now();
+  let seen = MockWS.all.length;
+  while (cb.onSessionEnded.mock.calls.length === 0 && Date.now() - start < ms) {
+    await vi.advanceTimersByTimeAsync(100);
+    if (MockWS.all.length > seen) {
+      seen = MockWS.all.length;
+      MockWS.last.drop(1006);
+      await settle();
+    }
+  }
+  return Date.now() - start;
+}
+
+test("stops after 60 seconds of failures when the rest check cannot reach the server", async () => {
+  h.fetchAuth.mockRejectedValue(new Error("error sending request"));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  const endedAfter = await failEveryAttemptFor(120_000, cb);
+
+  expect(endedAfter).toBeGreaterThanOrEqual(60_000);
+  expect(endedAfter).toBeLessThan(70_000);
+  const sockets = MockWS.all.length;
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(MockWS.all).toHaveLength(sockets);
+});
+
+test("keeps retrying past 60 seconds while the rest check says the session is live", async () => {
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  await failEveryAttemptFor(180_000, cb);
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+  expect(MockWS.all.length).toBeGreaterThan(15);
+});
+
+test("time asleep in a suspend does not count toward the 60 seconds", async () => {
+  h.fetchAuth.mockRejectedValue(new Error("error sending request"));
+  const { cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+
+  vi.setSystemTime(Date.now() + 5 * 60_000);
+  await vi.advanceTimersByTimeAsync(500);
+  await settle();
+  MockWS.last.drop(1006);
+  await settle();
+
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+  await nextSocketAfter(1_000);
+});
+
+test("close by the app never reconnects", async () => {
+  const { conn, cb } = await openAdmitted();
+  const socket = MockWS.last;
+
+  conn.close();
+  socket.drop(1006);
+  await vi.advanceTimersByTimeAsync(120_000);
+
+  expect(socket.closed).toBe(true);
+  expect(MockWS.all).toHaveLength(1);
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+});
+
+test("close by the app cancels a pending retry and a pending rest check", async () => {
+  let answer: (res: Response) => void = () => {};
+  h.fetchAuth.mockImplementation(() => new Promise<Response>((r) => { answer = r; }));
+  const { conn, cb } = await openAdmitted();
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+  MockWS.last.drop(1006);
+  await settle();
+
+  conn.close();
+  answer(new Response("{}", { status: 200 }));
+  await vi.advanceTimersByTimeAsync(120_000);
+
+  expect(MockWS.all).toHaveLength(2);
+  expect(cb.onSessionEnded).not.toHaveBeenCalled();
+});
+
+test("refreshes an expired jwt before reconnecting", async () => {
+  h.currentJwt.mockResolvedValue("fresh-jwt");
+  await openAdmitted();
+
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+
+  expect(h.currentJwt).toHaveBeenCalledOnce();
+  expect(new URL(MockWS.last.url).searchParams.get("token")).toBe("fresh-jwt");
+});
+
+test("the host sends initial snapshot only on the first open", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks(), undefined, new Uint8Array([5, 5]));
+  const first = MockWS.last;
+  await first.onopen!();
+  await first.admit();
+
+  first.drop(1012);
+  await nextSocketAfter(500);
+  await MockWS.last.onopen!();
+
+  expect(first.sent).toHaveLength(1);
+  expect(MockWS.last.sent).toHaveLength(0);
+});
+
+test("a first socket refused before admission leaves the pre-share output for the next one", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks(), undefined, new Uint8Array([5, 5]));
+  const refused = MockWS.last;
+  await refused.onopen!();
+
+  refused.drop(1012);
+  await settle();
+  await nextSocketAfter(500);
+  await MockWS.last.onopen!();
+
+  expect(MockWS.last.sent).toHaveLength(1);
+  expect(JSON.parse(MockWS.last.sent[0]).type).toBe("output");
+});
+
+test("the host answers snapshot request with a reset and serialized state", async () => {
+  const k = await key();
+  const cb = { ...noopCallbacks(), onSnapshotRequest: vi.fn(async () => "\x1b[1mstate") };
+  openWebSocket("https://s", "sid", "jwt", k, cb);
+
+  await fire({ type: "snapshot_request" });
+
+  const frame = JSON.parse(MockWS.last.sent[MockWS.last.sent.length - 1]);
+  expect(frame.type).toBe("snapshot");
+  expect(new TextDecoder().decode(await decryptData(k, frame.data))).toBe("\x1bc\x1b[1mstate");
+});
+
+test("a guest never sends a snapshot", async () => {
+  openWebSocket("https://s", "sid", "jwt", await key(), noopCallbacks());
+
+  await fire({ type: "snapshot_request" });
+
+  expect(MockWS.last.sent).toEqual([]);
+});
+
+test("reconnecting shows only after 3 seconds and clears on reopen", async () => {
+  const cb = { ...noopCallbacks(), onReconnecting: vi.fn() };
+  await openAdmitted(cb);
+
+  MockWS.last.drop(1012);
+  await nextSocketAfter(500);
+  await MockWS.last.admit();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+
+  MockWS.last.drop(1012);
+  await vi.advanceTimersByTimeAsync(RECONNECTING_NOTICE_MS - 1);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(true);
+
+  await MockWS.last.admit();
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(false);
+  expect(cb.onReconnecting).toHaveBeenCalledTimes(2);
+});
+
+test("a guest shows reconnecting 3 seconds after host away and clears on host back", async () => {
+  const cb = { ...noopCallbacks(), onReconnecting: vi.fn() };
+  await openAdmitted(cb);
+
+  await fire({ type: "host_away" });
+  await vi.advanceTimersByTimeAsync(1_000);
+  await fire({ type: "host_back" });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(cb.onReconnecting).not.toHaveBeenCalled();
+
+  await fire({ type: "host_away" });
+  await vi.advanceTimersByTimeAsync(RECONNECTING_NOTICE_MS);
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(true);
+
+  await fire({ type: "host_back" });
+  expect(cb.onReconnecting).toHaveBeenLastCalledWith(false);
+  expect(cb.onReconnecting).toHaveBeenCalledTimes(2);
 });

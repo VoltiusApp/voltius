@@ -26,7 +26,9 @@
       "moreOptions": "Plus d'options",
       "closePanel": "Fermer le panneau",
       "showPassword": "Afficher le mot de passe",
-      "hidePassword": "Masquer le mot de passe"
+      "hidePassword": "Masquer le mot de passe",
+      "undo": "Annuler",
+      "redo": "Rétablir"
     },
     "entity": {
       "host": "Hôte",
@@ -75,7 +77,11 @@
       "fileSaved": "Enregistré dans {{path}}",
       "fileSaveFailed": "Impossible d'enregistrer le fichier : {{error}}",
       "sessionRevoked": "Cet appareil a été déconnecté de votre compte Voltius. Reconnectez-vous pour continuer la synchronisation.",
-      "signInAgain": "Se connecter"
+      "signInAgain": "Se connecter",
+      "undone": "Annulé : {{action}}",
+      "redone": "Rétabli : {{action}}",
+      "localHostDesktopOnly": "Les terminaux locaux s'ouvrent dans l'application de bureau.",
+      "localStartupSkipped": "La commande de démarrage n'a pas été exécutée car le shell n'a jamais affiché d'invite."
     },
     "objectSync": {
       "notSynced": "Non synchronisé · reste sur cet appareil",
@@ -89,11 +95,13 @@
       "identityPickUnavailable": "Votre identité pour {{host}} n'est pas disponible",
       "failedToListIdentityPicks": "Impossible de charger vos choix d'identité ({{status}})",
       "failedToSaveIdentityPick": "Impossible d'enregistrer votre choix d'identité ({{status}})",
+      "localDataKeptChanging": "Les données locales changeaient sans cesse, la fusion n'a donc pas pu aboutir. Veuillez réessayer.",
       "notConnectedToServer": "Non connecté au serveur",
       "notAuthenticated": "Non authentifié",
       "invalidSessionKey": "La clé de session doit faire 32 octets",
       "sessionExpired": "Session expirée — veuillez vous reconnecter",
       "connectNotAllowed": "Vous n'avez pas l'autorisation de vous connecter à cet hôte",
+      "hostNeedsNewerVersion": "Cet hôte nécessite une version plus récente de Voltius",
       "vaultLocked": "Le coffre est verrouillé",
       "vaultUnreadable": "Le coffre de cet appareil ne peut pas être ouvert avec votre clé",
       "identityUnproven": "Cet appareil n'a pas pu vérifier les clés de votre compte. Déconnectez-vous puis reconnectez-vous avec votre mot de passe principal.",
@@ -102,6 +110,7 @@
       "connectionNotFound": "Connexion introuvable",
       "noConnectionsSelected": "Aucune connexion sélectionnée",
       "serialPortConfigNotFound": "Configuration du port série introuvable",
+      "telnetDisabled": "Les hôtes Telnet sont désactivés. Activez-les dans les réglages, sous Hôtes.",
       "connectionConfigNotFound": "Configuration de connexion introuvable",
       "failedToFetchAuditLogs": "Échec de la récupération des journaux d'audit : {{status}}",
       "failedToExportAuditLogs": "Échec de l'exportation des journaux d'audit : {{status}}",
@@ -210,6 +219,9 @@
       "hostDidNotShareKey": "L'hôte n'a pas partagé la clé de session. Demandez-lui de partager à nouveau.",
       "invalidJson": "JSON invalide",
       "notVoltiusExportBundle": "Ce n'est pas un fichier d'export Voltius (attendu : { version: 1, ... })",
+      "exportBundleTooNew": "Cette sauvegarde nécessite une version plus récente de Voltius. Mettez Voltius à jour pour l'importer.",
+      "malformedExportBundle": "Le fichier est endommagé : « {{collection}} » n'est pas une liste d'éléments.",
+      "exportSecretsUnreadable": "Export interrompu : les secrets de {{names}} n'ont pas pu être lus. Réessayez, ou retirez ces éléments de l'export.",
       "invalidEncryptedFile": "Fichier chiffré invalide",
       "notEncryptedVoltiusBackup": "Ce n'est pas une sauvegarde Voltius chiffrée",
       "unsupportedEncryptedBackup": "Sauvegarde Voltius chiffrée non prise en charge",
@@ -348,7 +360,24 @@
       "pastedItems_other": "{{count}} éléments collés",
       "movedToFolder_one": "{{count}} élément déplacé dans le dossier",
       "movedToFolder_many": "{{count}} éléments déplacés dans le dossier",
-      "movedToFolder_other": "{{count}} éléments déplacés dans le dossier"
+      "movedToFolder_other": "{{count}} éléments déplacés dans le dossier",
+      "connectionCreated": "Hôte « {{name}} » ajouté",
+      "connectionUpdated": "Hôte « {{name}} » modifié",
+      "connectionDeleted": "Hôte « {{name}} » supprimé",
+      "identityCreated": "Identité « {{name}} » ajoutée",
+      "identityUpdated": "Identité « {{name}} » modifiée",
+      "identityDeleted": "Identité « {{name}} » supprimée",
+      "keyCreated": "Clé « {{name}} » ajoutée",
+      "keyUpdated": "Clé « {{name}} » modifiée",
+      "keyDeleted": "Clé « {{name}} » supprimée",
+      "snippetCreated": "Snippet « {{name}} » ajouté",
+      "snippetUpdated": "Snippet « {{name}} » modifié",
+      "snippetDeleted": "Snippet « {{name}} » supprimé",
+      "folderCreated": "Dossier « {{name}} » ajouté",
+      "folderUpdated": "Dossier « {{name}} » modifié",
+      "tagDeleted": "Tag « {{name}} » supprimé",
+      "tagRenamed": "Tag « {{from}} » renommé en « {{to}} »",
+      "distroChanged": "Distribution de « {{name}} » modifiée"
     }
   }
 }

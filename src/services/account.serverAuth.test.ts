@@ -35,6 +35,7 @@ const h = vi.hoisted(() => ({
   isSyncPaused: vi.fn((): boolean => h.syncPaused),
   emailVerified: false,
   seq: [] as string[],
+  requireTpm: false,
   /** Request bodies by endpoint path, so a test can assert what was sent. */
   sent: {} as Record<string, Record<string, unknown>>,
 }));
@@ -61,6 +62,10 @@ vi.mock("@/stores/subscriptionStore", () => ({
   useSubscriptionStore: { getState: () => ({ load: h.load, emailVerified: h.emailVerified }) },
 }));
 vi.mock("@/services/identity", () => ({ ensureIdentity: h.ensureIdentity }));
+vi.mock("@/services/tpmPolicy", async (orig) => ({
+  ...(await orig<typeof import("@/services/tpmPolicy")>()),
+  requiresTpm: () => h.requireTpm,
+}));
 vi.mock("@/stores/vaultKeysStore", () => ({
   useVaultKeysStore: { getState: () => ({ set: h.keysSet, clear: vi.fn(), dek: h.dek, kek: h.kek, x25519Private: h.x25519 }) },
 }));
@@ -163,6 +168,7 @@ beforeEach(() => {
   h.ensureIdentity.mockReset();
   h.ensureIdentity.mockResolvedValue(STORED_IDENTITY);
   h.syncPaused = false;
+  h.requireTpm = false;
   h.isSyncPaused.mockClear();
   for (const m of [h.invoke, h.appFetch, h.setVaultKey, h.wipeLocalConfig, h.load, h.keysSet]) m.mockReset();
   h.readLocalSecrets.mockReset().mockResolvedValue({});
@@ -1327,6 +1333,18 @@ test("a bound device reads the old sealed password to reopen the vault, then sea
   await login("new");
   expect(h.setVaultKey).toHaveBeenLastCalledWith([1, 1, 1]);
   expect(h.store.master_password_sealed).toBe("S:new");
+});
+
+test("under the TPM policy the old sealed password is read for migration without the policy flag", async () => {
+  strandedOnOldKek();
+  h.requireTpm = true;
+  h.store.master_password_sealed = "S:old";
+  h.store.wrapped_user_secrets = "W_OLD";
+  await login("new");
+  const reads = h.invoke.mock.calls.filter(([cmd]) => cmd === "vault_secret_get");
+  expect(reads.length).toBeGreaterThan(0);
+  for (const [, args] of reads) expect((args as { requireTpm?: boolean }).requireTpm).not.toBe(true);
+  expect(h.setVaultKey).toHaveBeenLastCalledWith([1, 1, 1]);
 });
 
 test("a bound device signing in after a change elsewhere seals the new password", async () => {

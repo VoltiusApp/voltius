@@ -24,6 +24,10 @@ export function getSshSteps(knocks = false): StepConfig[] {
   ];
 }
 
+export function getLocalSteps(): StepConfig[] {
+  return [{ id: "opening_shell", label: i18n.t("terminal.overlay.steps.openingShell") }];
+}
+
 export function getSftpSteps(): StepConfig[] {
   return [
     wakeStep(),
@@ -35,9 +39,15 @@ export function getSftpSteps(): StepConfig[] {
 }
 
 /** The database's own sign-in is "authenticating"; jump hosts report under "tcp_connected". */
-export function getDatabaseSteps(knocks = false, container = false): StepConfig[] {
+export function getDatabaseSteps(knocks = false, container = false, socket = false): StepConfig[] {
   const resolve: StepConfig[] = container ? [{ id: "resolving_container", label: i18n.t("database.discover.resolveStep") }] : [];
-  return [wakeStep(), ...knockSteps(knocks), tcpStep(), ...resolve, authStep()];
+  const open: StepConfig[] = socket ? [{ id: "opening_socket", label: i18n.t("database.form.socketStep") }] : [];
+  return [wakeStep(), ...knockSteps(knocks), tcpStep(), ...resolve, ...open, authStep()];
+}
+
+/** Telnet has no handshake or sign-in of its own: the server's prompts show in the terminal. */
+export function getTelnetSteps(knocks = false): StepConfig[] {
+  return [wakeStep(), ...knockSteps(knocks), tcpStep()];
 }
 
 export function getDeviceSteps(name: string): StepConfig[] {

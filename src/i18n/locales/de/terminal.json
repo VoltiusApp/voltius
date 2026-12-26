@@ -57,6 +57,7 @@
       "stop": "Beenden",
       "leave": "Verlassen",
       "waitingForKey": "Warte auf den Host…",
+      "reconnecting": "Wird neu verbunden…",
       "keyFailed": "Der Host hat den Schlüssel nicht geteilt",
       "typingNeedsControl": "Du schaust zu. Fordere die Steuerung an, um zu tippen.",
       "typingEnded": "Diese geteilte Sitzung ist beendet."
@@ -96,6 +97,15 @@
       "sectionSaved": "GESPEICHERT",
       "sectionActive": "AKTIV",
       "sectionSuppressed": "UNTERDRÜCKT",
+      "sectionDetected": "ERKANNT",
+      "notForwarded": "nicht weitergeleitet",
+      "forward": "Weiterleiten",
+      "alwaysForward": "Auf diesem Host immer weiterleiten",
+      "alwaysForwardUnavailable": "Die Einstellungen dieses Hosts können hier nicht geändert werden",
+      "pauseAuto": "Automatische Weiterleitung pausieren",
+      "resumeAuto": "Automatische Weiterleitung fortsetzen",
+      "pauseUnavailable": "Dieser Host leitet Ports nicht automatisch weiter",
+      "paused": "pausiert",
       "header": {
         "title": "Ports",
         "activeCount": "{{count}} aktiv",
@@ -110,6 +120,13 @@
       },
       "toast": {
         "viewPorts": "Ports anzeigen →",
+        "always": "Immer",
+        "detectedOne": "Port {{port}} erkannt",
+        "detectedOneOn": "Port {{port}} auf {{host}} erkannt",
+        "detectedMany_one": "{{count}} Port erkannt",
+        "detectedMany_other": "{{count}} Ports erkannt",
+        "detectedManyOn_one": "{{count}} Port auf {{host}} erkannt",
+        "detectedManyOn_other": "{{count}} Ports auf {{host}} erkannt",
         "forwardedOne": "Port {{port}} → localhost:{{localPort}} weitergeleitet",
         "forwardedMany_one": "{{count}} Port weitergeleitet",
         "forwardedMany_other": "{{count}} Ports weitergeleitet",
@@ -309,7 +326,13 @@
         "allowProxyCommandAndRetry": "Diesen Befehl auf diesem Gerät erlauben und verbinden",
         "proxyCommandNotAllowed": "Dieser Host verbindet über einen Befehl auf diesem Gerät, der hier noch nicht erlaubt wurde:",
         "allowProxyCommandFailed": "Die Erlaubnis konnte nicht gespeichert werden: {{error}}",
-        "dismiss": "Schließen"
+        "dismiss": "Schließen",
+        "allowLocalHostAndRetry": "Diese Einstellungen auf diesem Gerät zulassen und verbinden",
+        "localHostTitle": "Dieses lokale Terminal zulassen?",
+        "localHostHomeDirectory": "Home-Verzeichnis",
+        "localHostNone": "keine",
+        "localHostNotAllowed": "Dieser lokale Host führt auf diesem Gerät Befehle aus, die hier noch nicht erlaubt wurden:",
+        "allowLocalHostFailed": "Zulassung konnte nicht gespeichert werden: {{error}}"
       },
       "hostKeyConflict": {
         "title": "HOST-SCHLÜSSEL GEÄNDERT",
@@ -322,7 +345,14 @@
         "unknownTitle": "UNGEPRÜFTER HOST-SCHLÜSSEL",
         "unknownDescription": "<host>{{address}}</host> hat einen Schlüssel gezeigt, den dieses Gerät noch nicht kennt.",
         "certificateExpected": "Eine vertrauenswürdige Zertifizierungsstelle deckt diesen Host ab, aber er hat kein gültiges Zertifikat von ihr gezeigt. Vertraue diesem Schlüssel nur, wenn du seinen Fingerabdruck auf anderem Weg geprüft hast.",
-        "trust": "Diesem Schlüssel vertrauen"
+        "trust": "Diesem Schlüssel vertrauen",
+        "certificate": {
+          "title": "ZERTIFIKAT GEÄNDERT",
+          "description": "Das Zertifikat für <host>{{address}}</host> hat sich geändert.",
+          "unknownTitle": "UNGEPRÜFTES ZERTIFIKAT",
+          "unknownDescription": "<host>{{address}}</host> hat ein Zertifikat gezeigt, das dieses Gerät noch nicht kennt.",
+          "trust": "Diesem Zertifikat vertrauen"
+        }
       },
       "passphrasePrompt": {
         "title": "SCHLÜSSEL-PASSPHRASE ERFORDERLICH",
@@ -370,6 +400,10 @@
         "ownNote": "Nur für dich. Teammitglieder behalten die Einstellungen des Hosts.",
         "teamNote": "„Alle“ ändert {{host}} für das ganze Team. „Nur mich“ lässt den Host, wie er ist."
       },
+      "agentWait": {
+        "title": "Warte auf den SSH-Agent",
+        "description": "Gib die PIN deines Sicherheitsschlüssels ein, falls danach gefragt wird, und berühre den Schlüssel, sobald er blinkt. Oder bestätige die Anfrage in deinem Agent."
+      },
       "authQuestion": {
         "title": "Der Server fragt",
         "host": "Anmeldung bei {{host}}",
@@ -382,10 +416,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIELL",
+        "telnet": "TELNET",
         "local": "LOKAL"
       },
       "localSystemFallback": "Lokales System",
       "serialFallback": "seriell",
+      "telnetUnencrypted": "Unverschlüsselt",
+      "telnetPlaintext": "Telnet sendet alles im Klartext, auch Passwörter. Verbinde dich über einen Jump-Host, damit dieser Verkehr nicht durch das übrige Netz läuft.",
       "pingUp": "Erreichbar · {{ms}} ms",
       "pingDown": "Nicht erreichbar",
       "pingUnknown": "Unbekannt",
@@ -401,6 +438,9 @@
       "serialRtsFlowControlled": "RTS wird über die RTS/CTS-Flusssteuerung gesteuert",
       "serialBreak": "Break-Signal senden",
       "systemMetricsTitle": "Systemmetriken",
+      "detectedPorts_one": "{{count}} erkannt",
+      "detectedPorts_other": "{{count}} erkannt",
+      "detectionOff": "aus",
       "activeTunnels_one": "{{count}} aktiver Tunnel",
       "activeTunnels_other": "{{count}} aktive Tunnel",
       "cpu": "CPU {{pct}}%",
@@ -413,7 +453,8 @@
     "xterm": {
       "linkTooltip": "Alt+Klick zum Öffnen",
       "sessionClosed": "Sitzung beendet",
-      "serialClosed": "Serielle Verbindung beendet"
+      "serialClosed": "Serielle Verbindung beendet",
+      "restoredNewShell": "Die vorherige Sitzung wurde auf dem Server beendet. Neue Shell gestartet."
     },
     "pasteImage": {
       "uploading": "Screenshot wird hochgeladen",

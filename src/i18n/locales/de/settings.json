@@ -45,19 +45,40 @@
         "title": "Bilder als Dateipfad einfügen",
         "desc": "Liegt ein Bild in der Zwischenablage, wird es auf den SSH-Host hochgeladen (~/.cache/voltius/pastes, nur für den Eigentümer lesbar, nach 7 Tagen gelöscht) und sein Pfad eingefügt. So können Tools auf dem Host wie Claude Code einen Screenshot anhängen. Verbindest du dich von dort per SSH weiter, zeigt der Pfad auf diesen ersten Host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Strg+C und Strg+V an das Terminal senden",
+        "desc": "Strg+C bricht immer ab und Strg+V erreicht Programme wie vim. Kopieren und Einfügen mit Strg+Umschalt+C und Strg+Umschalt+V. Unter macOS geht Strg bereits an das Terminal."
+      },
       "volumeDownCtrl": {
         "title": "Leiser-Taste als Strg verwenden",
         "desc": "Halte beim Tippen in einem Terminal die Leiser-Taste gedrückt, um den gedrückten Tasten Strg hinzuzufügen: Leiser + C sendet Strg+C. Außerhalb eines Terminals ändert die Taste wie gewohnt die Lautstärke."
       },
       "keywordHighlight": {
         "title": "Stichwort-Hervorhebung",
-        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben. Funktioniert in Sitzungen mit Shell-Integration.",
+        "desc": "Wörter wie „error“ oder „warning“ in der Befehlsausgabe einfärben.",
         "addRule": "Regel hinzufügen",
         "deleteRule": "Regel löschen",
         "ruleEnabled": "Regel aktivieren",
         "color": "Farbe",
         "wordsPlaceholder": "Wort hinzufügen…",
-        "removeWord": "{{word}} entfernen"
+        "removeWord": "{{word}} entfernen",
+        "regex": "Reguläre Ausdrücke verwenden",
+        "patternsPlaceholder": "Regulären Ausdruck hinzufügen, z. B. \\d+",
+        "invalidPattern": "Kein gültiger regulärer Ausdruck, wird nicht verwendet",
+        "slowPattern": "Die Suche dauerte zu lange, wird bis zum Neustart von Voltius nicht verwendet"
+      },
+      "extraKeys": {
+        "title": "Zusatztasten",
+        "edit": "Zusatztasten bearbeiten",
+        "reset": "Zurücksetzen",
+        "preview": "Vorschau",
+        "alwaysFirst": "Immer zuerst",
+        "swipeUp": "Nach oben wischen: {{key}}",
+        "swipeUpNone": "keine",
+        "remove": "{{key}} entfernen",
+        "addKey": "Taste hinzufügen",
+        "hint": "Ab etwa 8 Tasten scrollt die Leiste seitlich.",
+        "dragToReorder": "Zum Sortieren ziehen"
       }
     },
     "appearance": {
@@ -89,6 +110,14 @@
       "groupTabsByHost": {
         "title": "Tabs nach Host gruppieren",
         "desc": "Sitzungen auf demselben Host teilen sich einen Tab. Fahre mit der Maus darüber, um zwischen ihnen zu wechseln."
+      },
+      "sideTabs": {
+        "title": "Seitenleiste für Tabs",
+        "desc": "Tabs in einer vertikalen Leiste links anzeigen – in Terminal-, Tresor- und SFTP-Ansichten."
+      },
+      "hostTree": {
+        "title": "Host-Baum",
+        "desc": "Hosts und Ordner in einem Bereich links neben dem Terminal anzeigen."
       },
       "databaseCompactRows": {
         "title": "Kompakte Tabellenzeilen",
@@ -362,7 +391,14 @@
             "os-login": "Durch deine Geräteanmeldung geschützt.",
             "no-password": "Durch deine Geräteanmeldung geschützt. Lege ein Masterpasswort fest, um den Schlüssel an die Hardware dieses Geräts zu binden."
           },
+          "keyProtection": {
+            "hardware": "An das TPM dieses Geräts gebunden.",
+            "software": "An Windows Hello gebunden. Dieses Gerät hat kein nutzbares TPM, daher speichert Windows den Schlüssel in Software.",
+            "unknown": "An Windows Hello gebunden. Voltius konnte nicht prüfen, ob das TPM den Schlüssel hält."
+          },
           "bindNow": "Jetzt binden",
+          "tpmRequired": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel; der Schlüssel dieses Geräts wird in Software gehalten.",
+          "tpmUnchecked": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel; der Schlüssel dieses Geräts konnte nicht geprüft werden.",
           "confirm": "Bestätigen",
           "enableTitle": "Tresorschlüssel an dieses Gerät binden",
           "enableBody": "Gib dein Masterpasswort ein. Du brauchst es, falls sich die Anmeldung an diesem Gerät ändert.",
@@ -440,6 +476,7 @@
         "errorSamePassword": "Das neue Passwort muss sich vom aktuellen unterscheiden",
         "successMsg": "Passwort erfolgreich geändert.",
         "successNote": "Du bist weiterhin angemeldet. Deine Tresoreinträge sind unverändert.",
+        "deviceUnlockDropped": "{{method}} kann Voltius auf diesem Gerät nicht mehr entsperren: Das neue Passwort konnte nicht gespeichert werden. Entsperre einmal mit deinem Master-Passwort, um es wieder einzuschalten.",
         "done": "Fertig",
         "changing": "Wird geändert…",
         "changeBtn": "Passwort ändern"
@@ -856,7 +893,8 @@
         "uiPreferences": { "label": "Oberfläche", "sub": "Skalierung, Layouts und Sortierung" },
         "shortcuts": { "label": "Tastenkürzel", "sub": "Angepasste Tastenbelegungen" },
         "appSettings": { "label": "App-Einstellungen", "sub": "Terminal, SFTP, Plugins, Sprache" },
-        "recentPeople": { "label": "Letzte Personen", "sub": "Wen du zuletzt eingeladen hast" }
+        "recentPeople": { "label": "Letzte Personen", "sub": "Wen du zuletzt eingeladen hast" },
+        "sftpPairs": { "label": "SFTP-Paare", "sub": "Gespeicherte Paare aus Hosts und Ordnern" }
       },
       "settingKey": {
         "preferredShell": "Standard-Shell",
@@ -1056,11 +1094,22 @@
         "updateBadge": "Update verfügbar",
         "requiresVersion": "Erfordert v{{version}} oder neuer"
       },
+      "installFromFile": {
+        "button": "Aus Datei installieren",
+        "title": "Ein Plugin aus einer .zip mit manifest.json und index.js installieren",
+        "localNote": "Dieses Plugin stammt aus einer Datei auf diesem Gerät. Kein Marketplace hat es geprüft, und die Synchronisierung installiert es nicht auf deinen anderen Geräten.",
+        "replaces": "Es ersetzt das installierte {{name}} (v{{version}})."
+      },
       "install": {
         "integrityFailed": "Das Plugin-Paket hat die Integritätsprüfung nicht bestanden. Installation blockiert.",
         "alreadyInstalling": "Dieses Plugin wird bereits installiert. Sieh unter Einstellungen › Plugins nach.",
         "failed": "Plugin konnte nicht installiert werden.",
-        "versionUnsupported": "Dieses Plugin erfordert App-Version {{version}} oder neuer."
+        "versionUnsupported": "Dieses Plugin erfordert App-Version {{version}} oder neuer.",
+        "bundle": {
+          "unreadable": "Diese Datei ist kein Plugin-Paket. Verwende eine .zip mit manifest.json und index.js im Stammverzeichnis. ({{reason}})",
+          "badManifest": "Die manifest.json des Plugins ist ungültig: {{reason}}",
+          "badId": "Die Plugin-ID „{{id}}“ ist nicht erlaubt. Verwende Kleinbuchstaben, Ziffern, Punkte, Binde- und Unterstriche, beginnend mit einem Buchstaben oder einer Ziffer."
+        }
       },
       "deepLinkInstall": {
         "title": "Dieses Plugin installieren?",
@@ -1100,6 +1149,14 @@
           "sftpRead": { "label": "Dateien lesen", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer durchsuchen und lesen." },
           "sftpWrite": { "label": "Dateien schreiben und verschieben", "description": "Dateien auf deinen gespeicherten SSH/FTP-Hosts und auf diesem Computer anlegen, umbenennen, überschreiben und löschen sowie Dateien zwischen ihnen kopieren. Dabei können Daten dauerhaft zerstört werden." },
           "hostExec": { "label": "Beliebige Befehle auf deinen Hosts ausführen", "description": "Beliebige Befehle als du auf jedem geöffneten Host und auf diesem Computer ausführen und ihre Ausgabe lesen. Das ist voller Shell-Zugriff: Es kann Geheimnisse lesen, die Konfiguration ändern und Daten dauerhaft zerstören." },
+          "localExec": {
+            "label": "Lokale Programme in Terminal-Tabs ausführen",
+            "description": "Öffnet Terminal-Tabs, die beliebige Programme auf diesem Computer ausführen. Das Plugin kann so lokale Programme wie einen sftp-Client mit selbst gewählten Argumenten starten."
+          },
+          "localKey": {
+            "label": "Private Host-Schlüssel in lokalen Programmen verwenden",
+            "description": "Schreibt den privaten Schlüssel einer gespeicherten Verbindung in eine temporäre Datei und übergibt deren Pfad an ein vom Plugin gestartetes lokales Programm. Das Programm kann den Schlüssel lesen und beliebig weitergeben."
+          },
           "audit": { "label": "Audit-Ereignisse aufzeichnen", "description": "Einträge in dein Audit-Protokoll schreiben, die beschreiben, was es getan hat. Bei einem Host in einem Team-Tresor werden diese Einträge auch an den Server dieses Teams gesendet." },
           "auditRead": { "label": "Das Aktivitätsprotokoll lesen", "description": "Das Aktivitätsprotokoll dieses Geräts lesen, einschließlich der erreichten Hosts, der berührten Dateien und dessen, was andere Plugins getan haben. Wird ein Team angegeben, liest es auch das serverseitige Protokoll dieses Teams, also die Aktivität aller Mitglieder." },
           "mcpContribute": { "label": "Tools für externe KI-Agenten bereitstellen", "description": "Lässt dieses Plugin eigene Befehle zum Voltius-MCP-Server hinzufügen, sodass jeder verbundene externe KI-Agent sie ausführen kann, mit den Berechtigungen dieses Plugins." },
@@ -1224,9 +1281,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automatisierung",
-      "autoForward": {
-        "title": "Automatische Portweiterleitung",
-        "desc": "Erkannte lauschende Ports werden während SSH-Sitzungen automatisch weitergeleitet"
+      "detectedPorts": {
+        "title": "Erkannte Ports",
+        "desc": "Was passiert, wenn ein Server während einer SSH-Sitzung an einem Port lauscht. Jeder Host kann dies überschreiben.",
+        "options": {
+          "ask": "Fragen",
+          "selected": "Ausgewählte Ports",
+          "auto": "Alle Ports",
+          "off": "Aus"
+        }
+      },
+      "forwardPorts": {
+        "title": "Weiterzuleitende Ports",
+        "desc": "Ports oder Bereiche, durch Kommas getrennt. Andere erkannte Ports werden aufgelistet, bleiben aber geschlossen.",
+        "hint": "Ports oder Bereiche, durch Kommas getrennt."
       },
       "notifications": {
         "title": "Benachrichtigungen zur Weiterleitung",
@@ -1262,6 +1330,10 @@
         "title": "Keepalive",
         "desc": "Wie schnell eine Sitzung als verloren gilt, wenn der Server nicht mehr antwortet. {{detail}}. Lässt sich pro Host überschreiben."
       },
+      "authTimeout": {
+        "title": "SSH-Anmeldezeitlimit",
+        "desc": "Wie lange gewartet wird, bis der Server eine Anmeldung annimmt. Erhöhe den Wert für Netzwerkgeräte mit TACACS+ oder RADIUS. Hosts können ihn unter „Erweitert“ überschreiben."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Schnell",
@@ -1294,6 +1366,14 @@
         "detectedNone": "Erkannt: keiner (direkte Verbindung)",
         "passwordSaveFailed": "Das Proxy-Passwort konnte nicht gespeichert werden: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH-Agent",
+        "path": "Pfad des Agents",
+        "desc": "Socket oder Pipe für die Anmeldung und die Agent-Weiterleitung auf diesem Gerät. Wird nicht synchronisiert. Leer lassen für den Agent des Systems.",
+        "test": "Testen",
+        "reachable": "Erreichbar. Schlüssel: {{count}}",
+        "desktopOnly": "Der SSH-Agent funktioniert nur in der Desktop-App."
+      },
       "proxyCommands": {
         "title": "Erlaubte Proxy-Befehle",
         "empty": "Auf diesem Gerät wurde noch kein Proxy-Befehl erlaubt.",
@@ -1302,6 +1382,15 @@
         "revokeOne": "Einen Befehl widerrufen",
         "revokeFailed": "Widerrufen fehlgeschlagen: {{error}}",
         "desktopOnly": "Proxy-Befehle laufen nur in der Desktop-App."
+      },
+      "localHosts": {
+        "title": "Erlaubte lokale Terminals",
+        "empty": "Auf diesem Gerät wurde noch kein lokaler Host erlaubt.",
+        "desc": "Läuft auf diesem Gerät, wenn dieser lokale Host geöffnet wird. Widerrufen Sie es, um erneut gefragt zu werden.",
+        "revoke": "Widerrufen",
+        "revokeOne": "Lokalen Host widerrufen",
+        "revokeFailed": "Widerruf fehlgeschlagen: {{error}}",
+        "desktopOnly": "Lokale Terminals laufen nur in der Desktop-App."
       },
       "persistentSessions": {
         "title": "Dauerhafte Sitzungen",
@@ -1333,6 +1422,10 @@
       "shellIntegration": {
         "title": "Shell-Integration",
         "desc": "Klinkt sich in die entfernte oder lokale Shell ein, damit sie ihr Arbeitsverzeichnis meldet (OSC 7), für Dateibereiche, die dem aktuellen Verzeichnis folgen. Sehen Begrüßungsbanner oder Prompt eines Hosts falsch aus, deaktiviere sie dort. Lässt sich pro Host unter „Erweitert“ in den Einstellungen der Verbindung überschreiben."
+      },
+      "telnet": {
+        "title": "Telnet-Hosts",
+        "desc": "Telnet-Hosts anlegen und öffnen, für Switches, OLTs und andere Geräte ohne SSH. Telnet ist unverschlüsselt: Benutzernamen, Passwörter und alles auf dem Bildschirm gehen im Klartext über das Netz."
       },
       "teamPresenceTitle": "Team-Präsenz",
       "teamPresence": {
@@ -1434,6 +1527,12 @@
       "groupTabsByHost": {
         "label": "Tabs nach Host gruppieren"
       },
+      "sideTabs": {
+        "label": "Seitenleiste für Tabs"
+      },
+      "hostTree": {
+        "label": "Host-Baum"
+      },
       "databaseCompactRows": {
         "label": "Kompakte Tabellenzeilen"
       },
@@ -1446,14 +1545,14 @@
       "pasteImageAsPath": {
         "label": "Bilder als Dateipfad einfügen"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Strg+C und Strg+V an das Terminal senden"
+      },
       "volumeDownCtrl": {
         "label": "Leiser-Taste als Strg verwenden"
       },
       "keywordHighlight": {
         "label": "Stichwort-Hervorhebung"
-      },
-      "autoForward": {
-        "label": "Automatische Portweiterleitung"
       },
       "forwardingNotifications": {
         "label": "Benachrichtigungen zur Portweiterleitung"
@@ -1466,6 +1565,9 @@
       },
       "reachability": {
         "label": "Erreichbarkeitsprüfung"
+      },
+      "telnet": {
+        "label": "Telnet-Hosts"
       },
       "teamPresence": {
         "label": "Team-Präsenz"
@@ -1514,14 +1616,20 @@
       "bindingRecordingTitle": "Drücke eine Tastenkombination oder Esc zum Abbrechen",
       "bindingIdleTitle": "Klicken zum Neubelegen",
       "pressKey": "Taste drücken…",
+      "unbound": "Nicht belegt",
+      "unsupportedModifier": "Diese Tastenkombination wird nicht unterstützt – nutze die Modifikatortaste der App (Cmd auf macOS, sonst Ctrl)",
+      "modifierRequired": "Tastenkürzel brauchen Ctrl, Cmd, Alt oder eine Funktionstaste",
+      "clearShortcut": "Tastenkürzel löschen",
       "conflict": "Konflikt",
-      "aliasTitle": "Festes Tastenkürzel, immer aktiv",
+      "aliasTitle": "Festes Tastenkürzel",
+      "descInTerminal": "{{desc}}. Im Terminal: {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Bearbeiten",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {
@@ -1539,6 +1647,10 @@
         "newTab": {
           "label": "Neuer Tab",
           "desc": "Zur Host-Ansicht wechseln"
+        },
+        "newWindow": {
+          "label": "Neues Fenster",
+          "desc": "Ein weiteres Arbeitsbereichsfenster öffnen"
         },
         "openLocalTerminal": {
           "label": "Lokales Terminal öffnen",
@@ -1618,6 +1730,10 @@
         "panelNotes": {
           "label": "Notizbereich",
           "desc": "Host-Notizen in der rechten Seitenleiste öffnen"
+        },
+        "tab": {
+          "label": "Tab {{n}}",
+          "desc": "Zu Tab {{n}} wechseln"
         }
       }
     },

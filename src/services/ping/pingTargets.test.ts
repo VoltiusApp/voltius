@@ -16,6 +16,16 @@ function sess(over: Partial<TerminalSession>): TerminalSession {
 }
 
 describe("buildPingTargets", () => {
+  test("the same socket path behind two jump hosts gets one probe each", () => {
+    const socket = (id: string, jump: string) =>
+      conn({ id, host: "/run/mysqld/mysqld.sock", port: 3306, connection_type: "database", jump_hosts: [{ id: "x", connection_id: jump }] });
+    const targets = buildPingTargets([socket("a", "j1"), socket("b", "j2"), socket("c", "j1")], []);
+    expect(targets.map((t) => [t.key, t.connectionIds])).toEqual([
+      ["/run/mysqld/mysqld.sock:3306|via:j1", ["a", "c"]],
+      ["/run/mysqld/mysqld.sock:3306|via:j2", ["b"]],
+    ]);
+  });
+
   test("collapses connections sharing host:port into one target", () => {
     const targets = buildPingTargets(
       [conn({ id: "a" }), conn({ id: "b" }), conn({ id: "c", host: "h2" })],
@@ -34,6 +44,11 @@ describe("buildPingTargets", () => {
   test("a knock-protected and a plain host on one address get separate probes", () => {
     const targets = buildPingTargets([conn({ id: "a", port_knock: { enabled: true } }), conn({ id: "b" })], []);
     expect(targets.map((t) => t.key).sort()).toEqual(["h1:22", "h1:22|k"]);
+  });
+
+  test("never probes a VNC host, still probes RDP", () => {
+    const targets = buildPingTargets([conn({ id: "v", port: 5901, connection_type: "vnc" }), conn({ id: "r", port: 3389, connection_type: "rdp" })], []);
+    expect(targets.map((t) => t.key)).toEqual(["h1:3389"]);
   });
 
   test("excludes ping_disabled connections", () => {

@@ -6,7 +6,6 @@
 // so a store mock can never break them.
 
 import type { SettingsSection } from "./uiStore";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 
 export interface ToggleDef {
   /** i18n key resolving to the display label, translated at render time */
@@ -65,6 +64,20 @@ export const TOGGLE_DEFS = {
     keywords: ["tabs", "group", "stack", "host", "sessions", "titlebar"],
     default: false,
   },
+  "side-tabs": {
+    labelKey: "settings.toggleDefs.sideTabs.label",
+    icon: "lucide:panel-left",
+    section: "appearance",
+    keywords: ["tabs", "side", "vertical", "left", "sidebar", "titlebar", "layout"],
+    default: false,
+  },
+  "host-tree": {
+    labelKey: "settings.toggleDefs.hostTree.label",
+    icon: "lucide:folder-tree",
+    section: "appearance",
+    keywords: ["hosts", "tree", "folders", "panel", "left", "sidebar", "sessions", "layout"],
+    default: false,
+  },
   "database-compact-rows": {
     labelKey: "settings.toggleDefs.databaseCompactRows.label",
     icon: "lucide:rows-4",
@@ -100,6 +113,13 @@ export const TOGGLE_DEFS = {
     keywords: ["paste", "image", "screenshot", "clipboard", "upload", "claude", "terminal", "ssh"],
     default: true,
   },
+  "ctrl-copy-paste-to-terminal": {
+    labelKey: "settings.toggleDefs.ctrlCopyPasteToTerminal.label",
+    icon: "lucide:keyboard",
+    section: "terminal",
+    keywords: ["ctrl", "copy", "paste", "interrupt", "vim", "visual block", "shortcut", "terminal", "clipboard"],
+    default: false,
+  },
   "volume-down-ctrl": {
     labelKey: "settings.toggleDefs.volumeDownCtrl.label",
     icon: "lucide:volume-1",
@@ -113,13 +133,6 @@ export const TOGGLE_DEFS = {
     icon: "lucide:highlighter",
     section: "terminal",
     keywords: ["keyword", "highlight", "color", "colour", "error", "warning", "output", "terminal"],
-    default: true,
-  },
-  "auto-forward": {
-    labelKey: "settings.toggleDefs.autoForward.label",
-    icon: PORT_FORWARDING_ICON,
-    section: "portForwarding",
-    keywords: ["forward", "port", "tunnel", "auto", "detect", "ssh"],
     default: true,
   },
   "forwarding-notifications": {
@@ -149,6 +162,13 @@ export const TOGGLE_DEFS = {
     section: "hosts",
     keywords: ["ping", "reachability", "status", "check", "connectivity", "dot", "latency"],
     default: true,
+  },
+  "telnet": {
+    labelKey: "settings.toggleDefs.telnet.label",
+    icon: "lucide:cable",
+    section: "hosts",
+    keywords: ["telnet", "plaintext", "unencrypted", "legacy", "olt", "switch", "router", "network"],
+    default: false,
   },
   "team-presence": {
     labelKey: "settings.toggleDefs.teamPresence.label",

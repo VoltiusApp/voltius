@@ -20,7 +20,7 @@ export default function MobilePanelHeader({ title, sessionName, right, onBack, h
       )}
       <span className="flex flex-col min-w-0 flex-1">
         <span className="text-base font-semibold text-(--t-text-primary) leading-tight truncate">{title}</span>
-        {sessionName && <span className="text-[11px] text-(--t-text-dim) leading-tight truncate">{sessionName}</span>}
+        {sessionName && <span className="text-2xs text-(--t-text-dim) leading-tight truncate">{sessionName}</span>}
       </span>
       {right && <span className="shrink-0">{right}</span>}
     </header>

@@ -265,7 +265,7 @@ test("cancelling the bulk confirmation removes nobody", async () => {
   await renderPage();
   selectU1U2();
   fireEvent.click(screen.getByTestId("bulk-u1::members.contextMenu.kickBulk"));
-  fireEvent.click(screen.getByText("settings.shared.cancel"));
+  fireEvent.click(screen.getByText("common.action.cancel"));
 
   expect(h.removeMember).not.toHaveBeenCalled();
   expect(h.push).not.toHaveBeenCalled();

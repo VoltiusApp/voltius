@@ -70,8 +70,19 @@ export const BaseCard = memo(function BaseCard({
   const activeBorderColor = isEditing || isSelected ? "var(--t-accent)" : "transparent";
   const focusBoxShadow = isFocused && !isSelected && !isEditing ? "inset 0 0 0 2px var(--t-accent)" : "none";
   const showOverlay = isEditing || isSelected || isFocused;
+  // Selected, editing, active and focused cards keep their resting edge on hover: only the fill changes.
+  const quiet = !!(isActive || isSelected || isEditing || isFocused);
 
-  const glassStyle: React.CSSProperties = glass ? GLASS_CARD_STYLE : { border: "2px solid transparent" };
+  const plainHover = glass ? {} : {
+    onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => {
+      e.currentTarget.style.background = "var(--t-bg-card-hover)";
+      if (!quiet) e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--t-card-ring), var(--t-card-shadow)";
+    },
+    onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => {
+      e.currentTarget.style.background = "var(--t-bg-card)";
+      e.currentTarget.style.boxShadow = "none";
+    },
+  };
 
   return (
     <>
@@ -80,24 +91,15 @@ export const BaseCard = memo(function BaseCard({
         data-host-card={dataHostCard}
         data-connection-id={dataConnectionId}
         data-selectable-id={dataSelectableId}
-        className={`group relative flex items-center px-3 cursor-pointer transition-all duration-150 ${glass ? "" : "bg-(--t-bg-card)"} ${isList ? "gap-2.5 py-2.5 rounded-xl" : "gap-4 py-3 rounded-2xl"} ${className}`}
-        style={{ ...glassStyle, ...style }}
+        data-card-quiet={quiet || undefined}
+        className={`group relative flex items-center px-3 cursor-pointer transition-all duration-150 ${glass ? "surface-glass surface-glass-interactive" : "bg-(--t-bg-card)"} ${isList ? "gap-2.5 py-2.5 rounded-xl" : "gap-4 py-3 rounded-2xl"} ${className}`}
+        style={{ border: "2px solid transparent", ...style }}
         onPointerDown={onPointerDown}
         onClick={onClick ? (e) => { e.stopPropagation(); onClick(e); } : undefined}
         onDoubleClick={onDoubleClick}
         onContextMenu={activeMenuItems?.length ? (e) => { e.stopPropagation(); open(e); if (!isSelected) onClick?.(e); } : undefined}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = glass ? GLASS_BG_HOVER : "var(--t-bg-card-hover)";
-          if (!isActive && !isSelected && !isEditing && !isFocused) {
-            e.currentTarget.style.boxShadow = glass ? GLASS_SHADOW_HOVER : "inset 0 0 0 1px var(--t-card-ring), var(--t-card-shadow)";
-          }
-          onMouseEnter?.();
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = glass ? GLASS_BG : "var(--t-bg-card)";
-          e.currentTarget.style.boxShadow = glass ? GLASS_SHADOW : "none";
-          onMouseLeave?.();
-        }}
+        onMouseEnter={(e) => { plainHover.onMouseEnter?.(e); onMouseEnter?.(); }}
+        onMouseLeave={(e) => { plainHover.onMouseLeave?.(e); onMouseLeave?.(); }}
       >
         <CardMenuContext.Provider value={activeMenuItems?.length ? openMenuFrom : null}>
           {children}

@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   appFetch: vi.fn(),
   load: vi.fn(async () => undefined),
   addMemberById: vi.fn(async () => {}),
+  seats: { usedSeats: 2, totalSeats: 3 } as { usedSeats: number | null; totalSeats: number | null },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
@@ -17,8 +18,8 @@ vi.mock("react-i18next", () => ({
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/stores/subscriptionStore", () => ({
   useSubscriptionStore: Object.assign(
-    () => ({ usedSeats: 2, totalSeats: 3 }),
-    { getState: () => ({ load: h.load }) },
+    () => h.seats,
+    { getState: () => ({ ...h.seats, load: h.load }) },
   ),
 }));
 vi.mock("@/stores/teamStore", () => ({
@@ -42,7 +43,8 @@ function connected() {
 }
 
 beforeEach(() => {
-  Object.values(h).forEach((m) => m.mockReset?.());
+  [h.invoke, h.appFetch, h.load, h.addMemberById].forEach((m) => m.mockReset());
+  h.seats = { usedSeats: 2, totalSeats: 3 };
   h.load.mockResolvedValue(undefined);
   h.addMemberById.mockResolvedValue(undefined);
   props.onClose = vi.fn();
@@ -130,4 +132,34 @@ test("422 with another code keeps the generic errorUpdateSeats", async () => {
   render(<BuySeatsModal {...props} />);
   fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
   expect(await screen.findByText("settings.account.buySeats.errorUpdateSeats")).toBeTruthy();
+});
+
+test("unknown seat count: reloads it, and buying stays off with a reason until it is known", async () => {
+  connected();
+  h.seats = { usedSeats: null, totalSeats: null };
+  render(<BuySeatsModal {...props} />);
+  expect(await screen.findByText("members.invite.seatsUnknown")).toBeTruthy();
+  expect(h.load).toHaveBeenCalledTimes(1);
+  const buy = screen.getByText("settings.account.buySeats.buyAndInvite").closest("button")!;
+  expect(buy.disabled).toBe(true);
+  fireEvent.click(buy);
+  expect(h.appFetch).not.toHaveBeenCalled();
+  expect(screen.queryByText("settings.account.buySeats.seatsTotal")).toBeNull();
+});
+
+test("retry finds the seat count: buying adds to the real total", async () => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+  h.seats = { usedSeats: null, totalSeats: null };
+  render(<BuySeatsModal {...props} />);
+  const retry = await screen.findByText("settings.account.sessions.retry");
+  h.load.mockImplementation(async () => {
+    h.seats = { usedSeats: 10, totalSeats: 10 };
+    return undefined;
+  });
+  fireEvent.click(retry);
+  await screen.findByText("settings.account.buySeats.seatsTotal");
+  fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
+  await waitFor(() => expect(h.appFetch).toHaveBeenCalled());
+  expect(JSON.parse(h.appFetch.mock.calls[0][1].body).seats).toBe(11);
 });

@@ -1,0 +1,54 @@
+{
+  "notes": {
+    "toolbar": {
+      "heading": "見出し",
+      "h1": "見出し 1",
+      "h2": "見出し 2",
+      "h3": "見出し 3",
+      "bold": "太字",
+      "italic": "斜体",
+      "code": "インラインコード",
+      "link": "リンク",
+      "bullet": "箇条書きリスト",
+      "ordered": "番号付きリスト",
+      "task": "チェックリスト",
+      "codeBlock": "コードブロック",
+      "more": "その他の書式",
+      "preview": "プレビュー",
+      "edit": "編集"
+    },
+    "editor": {
+      "placeholder": "Markdown でメモを書きます — / を入力するとブロックを挿入できます"
+    },
+    "slash": {
+      "h1": "見出し 1",
+      "h2": "見出し 2",
+      "h3": "見出し 3",
+      "bullet": "箇条書きリスト",
+      "numbered": "番号付きリスト",
+      "todo": "チェックリスト",
+      "code": "コードブロック",
+      "table": "表",
+      "divider": "区切り線",
+      "link": "リンク"
+    },
+    "empty": {
+      "title": "メモはまだありません",
+      "start": "書き始める"
+    },
+    "code": {
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "sendToTerminal": "ターミナルに送信"
+    },
+    "panel": {
+      "noHost": "メモは保存済みのホストに紐づきます",
+      "readOnly": "読み取り専用",
+      "conflict": "メモが別の場所で変更されました",
+      "reload": "再読み込み",
+      "keepMine": "自分の内容を保持",
+      "saveFailed": "メモを保存できませんでした: {{error}}",
+      "retry": "再試行"
+    }
+  }
+}

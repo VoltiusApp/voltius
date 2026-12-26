@@ -51,6 +51,10 @@
         "message_other": "确定要删除 {{count}} 个项目吗？此操作无法撤销。",
         "folderCascade_one": "所选文件夹中的 {{count}} 个项目也将被删除。",
         "folderCascade_other": "所选文件夹中的 {{count}} 个项目也将被删除。"
+      },
+      "emptyState": {
+        "title": "密钥链为空",
+        "body": "只需保存一次 SSH 密钥和身份，即可在多台主机间复用。"
       }
     },
     "cards": {
@@ -153,6 +157,9 @@
     "dropZone": {
       "loaded": "密钥文件已加载",
       "error": "无法读取文件",
+      "errorNamed": "无法读取 {{name}}",
+      "tooLarge": "{{name}} 过大（上限 {{limit}}）",
+      "multiplePerField": "每次最多拖入一个私钥、公钥和证书",
       "dropToLoad": "拖放以加载密钥文件",
       "dropHere": "将密钥文件拖放到此处",
       "hint": ".pem、.key、.pub 或任何 SSH 密钥文件"

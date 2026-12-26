@@ -19,7 +19,7 @@ vi.mock("@/services/vaultBinding", () => ({
   bindingStatus: vi.fn(async () => h.status),
   enableBinding: vi.fn(), disableBinding: vi.fn(async () => "ok"), disableWithPassword: vi.fn(), bindNow: vi.fn(),
 }));
-vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.remembers }));
+vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.remembers, keyProtection: async () => null }));
 vi.mock("@/services/masterPasswordMemory", () => ({
   stopRememberingMasterPassword: vi.fn(async () => {
     h.remembers = false;

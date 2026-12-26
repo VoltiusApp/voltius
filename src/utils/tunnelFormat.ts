@@ -40,6 +40,12 @@ export function bareHost(host: string | undefined): string {
   return (host ?? "").trim().replace(/^\[|\]$/g, "");
 }
 
+/** The host as it goes in front of `:port`. An IPv6 literal gets brackets, or its last group would read as the port. */
+export function bracketHost(host: string | undefined): string {
+  const bare = bareHost(host);
+  return bare.includes(":") && !isUnixSocketPath(bare) ? `[${bare}]` : bare;
+}
+
 export function isLoopbackHost(host: string | undefined): boolean {
   return LOOPBACK_HOSTS.has(bareHost(host));
 }
@@ -49,7 +55,7 @@ export function isWildcardHost(host: string | undefined): boolean {
 }
 
 function listenerLabel(bindHost: string, port: number): string {
-  return isLoopbackHost(bindHost) ? String(port) : `${bindHost}:${port}`;
+  return isLoopbackHost(bindHost) ? String(port) : `${bracketHost(bindHost)}:${port}`;
 }
 
 function formatTunnelLabel(
@@ -58,11 +64,11 @@ function formatTunnelLabel(
 ): string {
   switch (type) {
     case "remote":
-      return `${opts.bindHost}:${opts.remotePort} → ${opts.targetHost}:${opts.localPort}`;
+      return `${bracketHost(opts.bindHost)}:${opts.remotePort} → ${bracketHost(opts.targetHost)}:${opts.localPort}`;
     case "dynamic":
-      return isLoopbackHost(opts.bindHost) ? `:${opts.localPort} (SOCKS5)` : `${opts.bindHost}:${opts.localPort} (SOCKS5)`;
+      return isLoopbackHost(opts.bindHost) ? `:${opts.localPort} (SOCKS5)` : `${bracketHost(opts.bindHost)}:${opts.localPort} (SOCKS5)`;
     default:
-      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${isUnixSocketPath(opts.remoteHost) ? opts.remoteHost : `${opts.remoteHost}:${opts.remotePort}`}`;
+      return `${listenerLabel(opts.bindHost, opts.localPort)} → ${isUnixSocketPath(opts.remoteHost) ? opts.remoteHost : `${bracketHost(opts.remoteHost)}:${opts.remotePort}`}`;
   }
 }
 
@@ -86,6 +92,5 @@ export function getLocalTunnelHttpUrl(
 // A listener bound to one address does not answer on localhost.
 function browsableHost(bindHost: string | undefined): string {
   if (isLoopbackHost(bindHost) || isWildcardHost(bindHost)) return "localhost";
-  const host = bareHost(bindHost);
-  return host.includes(":") ? `[${host}]` : host;
+  return bracketHost(bindHost);
 }

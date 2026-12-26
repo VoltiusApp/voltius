@@ -34,94 +34,83 @@ interface HistoryStore {
 
 const MAX_HISTORY = 50;
 
-export const useHistoryStore = create<HistoryStore>((set, get) => ({
-  past: [],
-  future: [],
-  bypassing: false,
-  suppressing: false,
-  suppressDepth: 0,
-  canUndo: false,
-  canRedo: false,
+type Direction = "undo" | "redo";
 
-  push: (entry) => {
-    if (get().bypassing || get().suppressing) return;
-    set((s) => {
-      const past = [...s.past, entry].slice(-MAX_HISTORY);
-      return { past, future: [], canUndo: true, canRedo: false };
-    });
-  },
+const REVERSE: Record<Direction, Direction> = { undo: "redo", redo: "undo" };
 
-  withoutHistory: async (fn) => {
-    set((s) => ({ suppressDepth: s.suppressDepth + 1, suppressing: true }));
+export const useHistoryStore = create<HistoryStore>((set, get) => {
+  const step = async (dir: Direction) => {
+    const { past, future, bypassing } = get();
+    const entry = dir === "undo" ? past[past.length - 1] : future[0];
+    if (bypassing || !entry) return;
+    const moved = dir === "undo"
+      ? { past: past.slice(0, -1), future: [entry, ...future] }
+      : { past: [...past, entry], future: future.slice(1) };
+    set({ ...moved, bypassing: true, canUndo: false, canRedo: false });
+    const { addToast } = useNotificationStore.getState();
     try {
-      return await fn();
+      await entry[dir]();
+      const reverse = REVERSE[dir];
+      addToast({
+        source: APP_SOURCE,
+        type: "toast",
+        message: i18n.t(dir === "undo" ? "common.toast.undone" : "common.toast.redone", { action: entry.label }),
+        severity: "info",
+        duration: 6000,
+        action: { label: i18n.t(`common.action.${reverse}`), onClick: () => void get()[reverse]() },
+      });
+    } catch (err) {
+      set((s) => (dir === "undo"
+        ? { past: [...s.past, entry], future: s.future.slice(1) }
+        : { past: s.past.slice(0, -1), future: [entry, ...s.future] }));
+      addToast({
+        source: APP_SOURCE,
+        type: "toast",
+        message: i18n.t(dir === "undo" ? "common.toast.undoFailed" : "common.toast.redoFailed", { error: describeError(err, i18n.t) }),
+        severity: "error",
+        duration: 4000,
+      });
     } finally {
+      set((s) => ({
+        bypassing: false,
+        canUndo: s.past.length > 0,
+        canRedo: s.future.length > 0,
+      }));
+    }
+  };
+
+  return {
+    past: [],
+    future: [],
+    bypassing: false,
+    suppressing: false,
+    suppressDepth: 0,
+    canUndo: false,
+    canRedo: false,
+
+    push: (entry) => {
+      if (get().bypassing || get().suppressing) return;
       set((s) => {
-        const suppressDepth = Math.max(0, s.suppressDepth - 1);
-        return { suppressDepth, suppressing: suppressDepth > 0 };
+        const past = [...s.past, entry].slice(-MAX_HISTORY);
+        return { past, future: [], canUndo: true, canRedo: false };
       });
-    }
-  },
+    },
 
-  undo: async () => {
-    const { past, future, bypassing } = get();
-    if (bypassing || past.length === 0) return;
-    const entry = past[past.length - 1];
-    const newPast = past.slice(0, -1);
-    const newFuture = [entry, ...future];
-    set({ past: newPast, future: newFuture, bypassing: true, canUndo: false, canRedo: false });
-    try {
-      await entry.undo();
-    } catch (err) {
-      set((s) => ({
-        past: [...s.past, entry],
-        future: s.future.slice(1),
-      }));
-      useNotificationStore.getState().addToast({
-        source: APP_SOURCE,
-        type: "toast",
-        message: i18n.t("common.toast.undoFailed", { error: describeError(err, i18n.t) }),
-        severity: "error",
-        duration: 4000,
-      });
-    } finally {
-      set((s) => ({
-        bypassing: false,
-        canUndo: s.past.length > 0,
-        canRedo: s.future.length > 0,
-      }));
-    }
-  },
+    withoutHistory: async (fn) => {
+      set((s) => ({ suppressDepth: s.suppressDepth + 1, suppressing: true }));
+      try {
+        return await fn();
+      } finally {
+        set((s) => {
+          const suppressDepth = Math.max(0, s.suppressDepth - 1);
+          return { suppressDepth, suppressing: suppressDepth > 0 };
+        });
+      }
+    },
 
-  redo: async () => {
-    const { past, future, bypassing } = get();
-    if (bypassing || future.length === 0) return;
-    const entry = future[0];
-    const newPast = [...past, entry];
-    const newFuture = future.slice(1);
-    set({ past: newPast, future: newFuture, bypassing: true, canUndo: false, canRedo: false });
-    try {
-      await entry.redo();
-    } catch (err) {
-      set((s) => ({
-        past: s.past.slice(0, -1),
-        future: [entry, ...s.future],
-      }));
-      useNotificationStore.getState().addToast({
-        source: APP_SOURCE,
-        type: "toast",
-        message: i18n.t("common.toast.redoFailed", { error: describeError(err, i18n.t) }),
-        severity: "error",
-        duration: 4000,
-      });
-    } finally {
-      set((s) => ({
-        bypassing: false,
-        canUndo: s.past.length > 0,
-        canRedo: s.future.length > 0,
-      }));
-    }
-  },
+    undo: () => step("undo"),
+    redo: () => step("redo"),
 
-  clear: () => set({ past: [], future: [], canUndo: false, canRedo: false }),
-}));
+    clear: () => set({ past: [], future: [], canUndo: false, canRedo: false }),
+  };
+});

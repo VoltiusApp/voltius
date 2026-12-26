@@ -9,12 +9,13 @@ import * as api from "@/services/snippets";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { useHistoryStore } from "@/stores/historyStore";
-import { pushCreateHistory, pushDeleteHistory, pushTeamDeleteHistory } from "@/stores/recreateHistory";
+import { pushCreateHistory, pushDeleteHistory, pushTeamDeleteHistory, historyLabel } from "@/stores/recreateHistory";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
 import { rulesSourceOf } from "@/services/ruleSetIntent";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaultMigration";
+import { recordRefile } from "@/services/sortKeys";
 
 export type GlobalPendingInject = SnippetPendingInject;
 
@@ -45,6 +46,7 @@ interface SnippetStore {
   clearTeamSnippets: (teamId?: string) => void;
   createSnippet: (data: SnippetFormData) => Promise<Snippet>;
   updateSnippet: (id: string, data: SnippetFormData) => Promise<void>;
+  moveSnippetsToFolder: (ids: string[], folderId: string | null) => Promise<void>;
   deleteSnippet: (id: string) => Promise<void>;
   pinSnippet: (id: string, pinned: boolean | null) => Promise<void>;
   pinSnippetForTeam: (id: string, pinned: boolean) => Promise<void>;
@@ -101,7 +103,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       set((s) => ({ teamSnippets: upsertInTeamMap(s.teamSnippets, vaultId, snippet) }));
       reportAuditMutation("snippet", "created", { id: snippet.id, name: snippet.name, vault_id: snippet.vault_id });
       pushCreateHistory({
-        label: `Created snippet "${snippet.name}"`,
+        label: historyLabel("snippet", "Created", snippet.name),
         id: snippet.id,
         data,
         create: (d) => useSnippetStore.getState().createSnippet(d),
@@ -116,7 +118,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     syncAfterEdit();
     reportAuditMutation("snippet", "created", { id: snippet.id, name: snippet.name, vault_id: snippet.vault_id });
     pushCreateHistory({
-      label: `Created snippet "${snippet.name}"`,
+      label: historyLabel("snippet", "Created", snippet.name),
       id: snippet.id,
       data,
       create: (d) => useSnippetStore.getState().createSnippet(d),
@@ -165,7 +167,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       reportAuditMutation("snippet", "updated", { id: migrated.id, name: migrated.name, vault_id: migrated.vault_id });
       const prevData = snippetToForm(prev);
       useHistoryStore.getState().push({
-        label: `Updated snippet "${prev.name}"`,
+        label: historyLabel("snippet", "Updated", prev.name),
         undo: async () => { await useSnippetStore.getState().updateSnippet(id, prevData); },
         redo: async () => { await useSnippetStore.getState().updateSnippet(id, data); },
       });
@@ -201,11 +203,25 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     if (prev) {
       const prevData = snippetToForm(prev);
       useHistoryStore.getState().push({
-        label: `Updated snippet "${prev.name}"`,
+        label: historyLabel("snippet", "Updated", prev.name),
         undo: async () => { await useSnippetStore.getState().updateSnippet(id, prevData); },
         redo: async () => { await useSnippetStore.getState().updateSnippet(id, data); },
       });
     }
+  },
+
+  moveSnippetsToFolder: async (ids, folderId) => {
+    assertNotPreviewing();
+    const from = new Map<string, string | null>();
+    await useHistoryStore.getState().withoutHistory(async () => {
+      for (const id of ids) {
+        const s = get().snippets.find((x) => x.id === id) ?? findTeamEntry(get().teamSnippets, id)?.item;
+        if (!s) continue;
+        from.set(id, s.folder_id ?? null);
+        await get().updateSnippet(id, { ...snippetToForm(s), folder_id: folderId ?? undefined });
+      }
+    });
+    await recordRefile("snippet", from, folderId, (moved, to) => useSnippetStore.getState().moveSnippetsToFolder(moved, to));
   },
 
   deleteSnippet: async (id) => {
@@ -217,7 +233,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
       set((s) => ({ teamSnippets: removeFromTeamMap(s.teamSnippets, teamId, id) }));
       reportAuditMutation("snippet", "deleted", { id: prev.id, name: prev.name, vault_id: prev.vault_id });
       pushTeamDeleteHistory({
-        label: `Deleted snippet "${prev.name}"`,
+        label: historyLabel("snippet", "Deleted", prev.name),
         teamId,
         type: "snippet",
         item: prev,
@@ -239,7 +255,7 @@ export const useSnippetStore = create<SnippetStore>((set, get) => ({
     if (prev) {
       const prevData = snippetToForm(prev);
       pushDeleteHistory({
-        label: `Deleted snippet "${prev.name}"`,
+        label: historyLabel("snippet", "Deleted", prev.name),
         id,
         data: prevData,
         create: (d) => useSnippetStore.getState().createSnippet(d),

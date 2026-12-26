@@ -11,6 +11,7 @@ import {
 import { useTeamStore } from "@/stores/teamStore";
 import { useCanConnect } from "@/hooks/useCanConnect";
 import { HostPingDot, hostAddress, hostDisplayName } from "./hostDisplay";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface Props {
   connection: Connection;
@@ -47,7 +48,7 @@ export function DashboardHostCard({ connection, onConnect }: Props) {
         type="button"
         disabled={!canConnect}
         className="surface-glass surface-glass-interactive flex flex-col items-center gap-2 w-full px-2 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-        title={canConnect ? undefined : t("common.error.connectNotAllowed")}
+        {...reasonTitle(!canConnect && t("common.error.connectNotAllowed"))}
         onClick={() => onConnect(connection)}
       >
         <span className="relative">

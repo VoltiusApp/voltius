@@ -13,6 +13,8 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
+import { notifyError } from "@/utils/notifyError";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -27,6 +29,7 @@ import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
 import { FolderEmptyState } from "@/components/folders/FolderEmptyState";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useRuleTunnels } from "@/hooks/useRuleTunnels";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
@@ -50,24 +53,12 @@ import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
-import { compareStrings } from "@/utils/localeFormat";
+import { sortByMode } from "@/utils/sortMode";
 import { useSearchMatcher } from "@/utils/search";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 import { folderTarget, refuseWhilePreviewing, ruleTarget, whenWritable } from "@/services/previewGuard";
 import { usePreviewActive } from "@/hooks/previewScope";
 import { TeamVaultNotes } from "@/components/shared/VaultUnavailableNote";
-
-function sortRules(rules: PortForwardingRule[], mode: SortMode): PortForwardingRule[] {
-  return [...rules].sort((a, b) => {
-    switch (mode) {
-      case "name-asc": return compareStrings(a.name, b.name);
-      case "name-desc": return compareStrings(b.name, a.name);
-      case "oldest": return a.created_at.localeCompare(b.created_at);
-      case "newest":
-      default: return b.created_at.localeCompare(a.created_at);
-    }
-  });
-}
 
 export function PortForwardingPage() {
   const { t } = useTranslation();
@@ -104,6 +95,7 @@ export function PortForwardingPage() {
   const ruleDirtyRef = useRef(false);
   const ruleFormSessionKeyRef = useRef<string>("new-rule");
   const ruleFormVersion = useSyncedFormKey(editingRule?.updated_at, showForm, () => ruleDirtyRef.current);
+  const saveRuleOnce = useCreateOnce<PortForwardingRule>(showForm ? ruleFormSessionKeyRef.current : "", (created) => setEditingRuleId(created.id));
 
   const { pos: bgMenuPos, open: openBgMenu, close: closeBgMenu } = useContextMenu();
 
@@ -145,7 +137,7 @@ export function PortForwardingPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "port_forwarding");
+  } = useFolderNavigation(scopedFolders, "port_forwarding", sortMode as SortMode);
   const { folderBlocked, addFolder } = useNewFolder("port_forwarding", folderPath, saveFolder);
 
   const q = search.trim();
@@ -159,7 +151,7 @@ export function PortForwardingPage() {
       if (activeFolderId) return r.folder_id === activeFolderId;
       return scopedFolders.length === 0 || !r.folder_id || !scopedFolderIds.has(r.folder_id);
     });
-    return sortRules(accessible, sortMode as SortMode);
+    return sortByMode(accessible, sortMode as SortMode);
   }, [rules, accessibleVaultIds, match, sortMode, activeFolderId, scopedFolders, scopedFolderIds]);
 
   const filteredIds = useMemo(
@@ -193,14 +185,8 @@ export function PortForwardingPage() {
     setEditingRuleId(null);
   }
 
-  async function handleSave(data: PortForwardingRuleFormData) {
-    if (editingRule) {
-      await updateRule(editingRule.id, data);
-    } else {
-      const rule = await createRule(data);
-      setEditingRuleId(rule.id);
-    }
-  }
+  const handleSave = (data: PortForwardingRuleFormData) =>
+    saveRuleOnce(editingRule, createOrUpdate(data, createRule, updateRule));
 
   async function confirmDelete() {
     if (confirmDeleteId) {
@@ -315,9 +301,17 @@ export function PortForwardingPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!q,
+      layout: layoutMode,
+      lists: { folders: { type: "folder", items: visibleFolders }, rules: { type: "port_forwarding_rule", items: filtered } },
+      onError: notifyError,
+    }),
     ...folderDragHandlers({
       moveItems: async (ids, folderId) => {
         for (const id of ids) await moveRuleFolder(id, folderId);
@@ -441,13 +435,13 @@ export function PortForwardingPage() {
           onDeleteSelected={[...selectedIdSet].some((id) => filteredRuleIdSet.has(id)) ? () => setConfirmDeleteIds([...selectedIdSet].filter((id) => filteredRuleIdSet.has(id))) : undefined}
         />
 
-        <TeamVaultNotes secrets={false} className="mx-5 mt-3" />
+        <TeamVaultNotes secrets={false} className="mx-(--bar-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
           onClick={() => {
             if (!showForm && !editingFolder) return;
             closeForm();
@@ -461,7 +455,7 @@ export function PortForwardingPage() {
         >
           {!previewing && <ActiveTunnelsSection />}
 
-          <div ref={itemAreaRef} data-drag-surface="true" className="space-y-6 mt-4">
+          <div ref={itemAreaRef} data-drag-surface="true" className="flex-1 flex flex-col space-y-6 mt-4">
 
             {/* ── Folder breadcrumb ── */}
             <FolderBreadcrumb
@@ -481,6 +475,7 @@ export function PortForwardingPage() {
                 />
                 <div
                   {...cardGridProps(layoutMode, "card")}
+                  {...reorderListProps("folders")}
                 >
                   {visibleFolders.map((folder) => {
                     const folderCanEdit = can("EDIT_FOLDERS", folder.vault_id ?? "personal", folder.id);
@@ -548,7 +543,7 @@ export function PortForwardingPage() {
                     {runningRuleCount.error > 0 && <StatusPill tone="error">{t("portForwarding.page.errorCount", { count: runningRuleCount.error })}</StatusPill>}
                   </>}
                 />
-                <div {...cardGridProps(layoutMode, "wide")}>
+                <div {...cardGridProps(layoutMode, "wide")} {...reorderListProps("rules")}>
                   {filtered.map((rule) => {
                     const { status, isActive, statusLabel, isBusy, webUrl } = statusFor(rule);
                     return (

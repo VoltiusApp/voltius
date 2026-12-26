@@ -356,7 +356,7 @@ export function SchemaExplorer({ sessionId, connection, connected, style }: {
         </div>
         {(settings?.environment || settings?.read_only) && (
           <div className="flex items-center gap-1.5">
-            {settings?.environment && <EnvironmentPill environment={settings.environment} className="px-1.5 py-0.5 rounded-md text-[0.6875rem] font-semibold" />}
+            {settings?.environment && <EnvironmentPill environment={settings.environment} className="px-1.5 py-0.5 rounded-md text-3xs font-semibold" />}
             {settings?.read_only && <ReadOnlyBadge icon="lucide:lock" tip={t("database.form.readOnlyHint")} />}
           </div>
         )}

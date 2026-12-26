@@ -1,0 +1,61 @@
+{
+  "desktop": {
+    "toolbar": {
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "ctrlAltDelTip": "傳送 Ctrl+Alt+Del 至遠端電腦",
+      "superKey": "Super 鍵",
+      "superKeyTip": "在遠端電腦上按下 Windows（Super）鍵",
+      "keyboard": "鍵盤",
+      "keyboardTip": "顯示或隱藏鍵盤",
+      "scaleFit": "符合視窗大小",
+      "scaleFitShort": "符合視窗",
+      "scaleActual": "實際大小（1:1）",
+      "scaleRemoteShort": "調整解析度",
+      "scaleRemoteTip": "調整遠端桌面大小以符合此分頁",
+      "viewOnly": "僅檢視",
+      "viewOnlyTip": "僅觀看畫面，不傳送鍵盤、滑鼠或剪貼簿內容",
+      "fullscreen": "全螢幕",
+      "exitFullscreen": "結束全螢幕",
+      "files": "檔案",
+      "filesTip": "顯示在遠端電腦上複製的檔案"
+    },
+    "warning": {
+      "unencrypted": "此連線未加密：網路上的任何人都能看到畫面與按鍵輸入，並可能攻擊密碼。請經由跳板機建立 SSH 通道來連線至此主機。"
+    },
+    "closed": "遠端桌面已關閉連線。",
+    "clipboardTooLarge": "剪貼簿文字過大，無法複製（{{size}} MB）。",
+    "disconnected": "已中斷連線。",
+    "viewOnlyKeys": "目前已開啟「僅檢視」模式：請先在工具列關閉，才能傳送按鍵。",
+    "files": {
+      "title": "遠端已複製",
+      "items_other": "{{count}} 項",
+      "vncUnsupported": "VNC 不支援檔案傳輸",
+      "serverUnsupported": "此伺服器不允許複製檔案",
+      "viewOnly": "僅檢視已開啟：請關閉後再複製檔案",
+      "fetch": "取得",
+      "saveTo": "儲存到…",
+      "saveAll": "全部儲存…",
+      "ready": "就緒",
+      "readyToDrag": "可拖曳",
+      "folderSize_other": "{{count}} 個檔案 · {{size}}",
+      "folderFiles_other": "{{count}} 個檔案",
+      "largeNote": "已複製 {{size}}。大型複製不會自動下載：請依需求取得，或拖曳某一列來取得。",
+      "largeNoteUnsized": "大型複製不會自動下載：請依需求取得，或拖曳某一列來取得。",
+      "empty": "尚未複製任何內容。在遠端電腦上複製檔案後會顯示在這裡。",
+      "transferLabel": "{{count}} 個已複製檔案",
+      "dropToPaste": "放開即可貼上到遠端電腦的放開位置",
+      "sendFiles": "傳送檔案…",
+      "pasted_other": "已將 {{count}} 個項目貼上到遠端電腦",
+      "pastedLeftOut_other": "已貼上到遠端電腦，{{count}} 個項目被略過（名稱過長或無法讀取）",
+      "share": "儲存或分享",
+      "shareAll": "全部儲存",
+      "asZip": "儲存為 .zip",
+      "largeNotePhone": "已複製 {{size}}。大型複製不會自動下載。",
+      "largeNoteUnsizedPhone": "大型複製不會自動下載。",
+      "sendFolder": "傳送資料夾…",
+      "readyToPaste": "已放入遠端剪貼簿：在目標位置按 Ctrl+V 貼上",
+      "phoneFilesOnly": "手機只能傳送檔案",
+      "zipping": "正在打包 ZIP {{pct}}%"
+    }
+  }
+}

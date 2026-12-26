@@ -1,7 +1,5 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { Icon } from "@iconify/react";
 import { useUIStore } from "@/stores/uiStore";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -16,49 +14,28 @@ import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { holdsControl } from "@/utils/multiplayerControl";
 import { ShareMenu } from "@/components/terminal/ShareMenu";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { usePfToastBridge } from "@/hooks/usePfToastBridge";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { SyncDropdown } from "@/components/layout/SyncDropdown";
 import { usePluginInstaller } from "@/components/settings/usePluginInstaller";
-import { NewSessionPopover } from "@/components/layout/NewSessionPopover";
-import { clearTitlebarDropTarget, useDragStore } from "@/stores/dragStore";
-import { useMcpOwnershipStore } from "@/stores/mcpOwnershipStore";
-import { McpMark, mcpOwnerTitle } from "@/components/shared/McpMark";
-import { findLeaf, firstLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
-import { shouldSuppressDragClick } from "@/components/panes/usePaneDragController";
-import { mergeTitlebarItems } from "@/utils/titlebarOrder";
-import { orderPinnedFirst } from "@/utils/pinnedOrder";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
+import { TrafficLightGap, WindowControls } from "./WindowControls";
+import { useTitleBarChrome } from "@/hooks/useTitleBarChrome";
 import { useStatusBarContributions } from "@/hooks/useStatusBarContributions";
-import { ContextMenu, useContextMenu, type ContextMenuItem } from "@/components/shared/ContextMenu";
-import { closeSessionTabs, closeSplitTabSessions } from "@/services/closeSession";
-import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
-import { pinHostList } from "@/services/hostStack";
-import { sessionMenuItems, pinListExtra } from "@/utils/sessionMenuItems";
 import { StatusDot } from "@/components/shared/StatusDot";
-import { isProduction } from "@/lib/database/engines";
 import { GREYED_CLASS } from "@/components/shared/greyed";
 import { EffectiveSyncIcon, effectiveSyncColor, useSyncMotion } from "@/components/shared/SyncStatusIcon";
-import { sessionStatusTone } from "@/utils/statusTone";
-import { sessionLabel, splitTabLabel } from "@/utils/sessionLabel";
-import { focusSession } from "@/hooks/useTerminal";
-import { splitTabMenuItems } from "@/utils/splitTabMenuItems";
-import { fadeMask, useTabStripScroll } from "@/hooks/useTabStripScroll";
-import { TitlebarTab, sessionTabIcon, tabSurfaceStyle } from "@/components/layout/TitlebarTab";
-import { StackTab } from "@/components/layout/StackTab";
-import { buildTitlebarItems, stackGroupKey, titlebarKeyGroupOf, visibleTitlebarKeys } from "@/utils/titlebarItems";
+import { sessionLabel } from "@/utils/sessionLabel";
 import { useToggle } from "@/stores/toggleSettingsStore";
-import { useLastActiveByHost, useSessionTabHandlers } from "@/hooks/useTitlebarTabState";
+import { toggleHostTree, useHostTreeStore } from "@/stores/hostTreeStore";
 import { SFTP_TAB_ICON } from "@/lib/conceptIcons";
-
-const appWindow = getCurrentWindow();
-
-/** A split tab's title, noting how many more sessions it holds. */
-function splitTitle(t: TFunction, label: string, more: number): string {
-  return more > 0 ? t("layout.titleBar.splitLabelMore", { label, count: more }) : label;
-}
+import { isTerminalSession } from "@/utils/sessionType";
+import { TabStrip } from "@/components/layout/TabStrip";
 
 export default function TitleBar() {
+  const scope = useWorkspaceWindow();
+  const chrome = useTitleBarChrome(scope);
   const { t } = useTranslation();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const leaveTerminal = useUIStore((s) => s.leaveTerminal);
@@ -68,66 +45,19 @@ export default function TitleBar() {
   const toggleRightPanel = useUIStore((s) => s.toggleRightPanel);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const setSftpPanelOpen = useUIStore((s) => s.setSftpPanelOpen);
-  const hostPanelPinned = useUIStore((s) => s.hostPanelPinned);
-  const setHostPanelPinned = useUIStore((s) => s.setHostPanelPinned);
-  const [grouped] = useToggle("group-tabs-by-host");
+  const [sideTabs] = useToggle("side-tabs");
+  const [hostTree] = useToggle("host-tree");
+  const hostTreeOpen = useHostTreeStore((s) => s.open);
   const activeThemeName = useThemeStore((s) => s.getActiveTheme().name);
-  const { sessions, activeSessionId } = useSessionStore();
+  const { sessions: allSessions, activeSessionId } = useSessionStore();
+  const sessions = useWindowSessions(allSessions);
   const connections = useAllConnections();
-  const splitTabs = useLayoutStore((s) => s.splitTabs);
-  const activeSplitTabId = useLayoutStore((s) => s.activeSplitTabId);
-  const splitTabActive = useLayoutStore((s) => s.splitTabActive);
-  const titlebarOrder = useLayoutStore((s) => s.titlebarOrder);
-  const pinnedKeys = useLayoutStore((s) => s.pinnedKeys);
-  const isPinned = (key: string) => pinnedKeys.includes(key);
-  const syncTitlebarOrder = useLayoutStore((s) => s.syncTitlebarOrder);
-  const isDraggingTitlebarItem = useDragStore((s) => s.isDragging && s.dragType === "tab");
-  const isDraggingPane = useDragStore((s) => s.isDragging && s.dragType === "pane");
-  const draggedSessionId = useDragStore((s) => s.sessionId);
-  const dropTarget = useDragStore((s) => s.dropTarget);
-  const titlebarDropActive = isDraggingPane && dropTarget?.type === "titlebar";
   const titleBarItems = useStatusBarContributions("titlebar.right");
-  const mcpOwners = useMcpOwnershipStore((s) => s.owners);
-  const mcpBusy = useMcpOwnershipStore((s) => s.busy);
-
-  usePfToastBridge();
 
   const { providers: syncProviders, effective: sync } = useSyncProviders();
   const syncInstaller = usePluginInstaller();
 
   const accountMode = useSubscriptionStore((s) => s.accountMode);
-
-  const { pos: tabMenuPos, open: openTabMenu, close: closeTabMenu } = useContextMenu();
-  const [menuTarget, setMenuTarget] = useState<{ kind: "session" | "split"; id: string } | null>(null);
-  const [menuExtras, setMenuExtras] = useState<ContextMenuItem[]>([]);
-  // The tab being renamed in place. Its label becomes an input; committing an
-  // empty name clears it, so the tab falls back to its connection again.
-  const [renaming, setRenaming] = useState<{ kind: "session" | "split"; id: string } | null>(null);
-  const isRenaming = (kind: "session" | "split", id: string) =>
-    renaming?.kind === kind && renaming.id === id;
-  /**
-   * A click on the label renames — but only on the tab the user is already on,
-   * so clicking a background tab still just switches to it, and not on the
-   * click that ends a drag.
-   */
-  const startRenameFromLabel = (
-    e: React.MouseEvent,
-    isActiveTab: boolean,
-    target: { kind: "session" | "split"; id: string },
-  ) => {
-    if (!isActiveTab || shouldSuppressDragClick()) return;
-    e.stopPropagation();
-    setRenaming(target);
-  };
-
-  // Closing the editor must not leave the keyboard on nothing: the terminal
-  // the user was working in takes focus back.
-  const endRename = (sessionId: string | undefined) => {
-    setRenaming(null);
-    if (sessionId) focusSession(sessionId);
-  };
-  const menuSession = menuTarget?.kind === "session" ? sessions.find((s) => s.id === menuTarget.id) ?? null : null;
-  const menuSplitTab = menuTarget?.kind === "split" ? splitTabs.find((tab) => tab.id === menuTarget.id) ?? null : null;
 
   const [syncDropdownOpen, setSyncDropdownOpen] = useState(false);
   const syncButtonRef = useRef<HTMLButtonElement>(null);
@@ -145,122 +75,23 @@ export default function TitleBar() {
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const isActiveSessionMultiplayer = activeSession?.type === "multiplayer";
-  const shareUnsupported = activeSession?.type === "database";
+  const shareUnsupported = !!activeSession && !isTerminalSession(activeSession);
   const activeMp = activeSessionId ? mpConnections[activeSessionId] : undefined;
   const isActiveSessionSharing = !!activeMp && !activeMp.ended;
   const isActiveSessionEnded = !!activeMp?.ended;
 
-  const lastActiveByHost = useLastActiveByHost(activeSession, sessions);
-  const pinnedHost = hostPanelPinned && activeNav === "terminal" && !sftpPanelOpen && activeSession ? stackGroupKey(activeSession) : null;
-
   const isSftpCompact = !sftpPanelOpen && sessions.length > 0;
-  const draggedSession = titlebarDropActive ? sessions.find((session) => session.id === draggedSessionId) : null;
-  const visibleItemKeys = visibleTitlebarKeys(sessions, splitTabs);
-  const orderedItemKeys = orderPinnedFirst(mergeTitlebarItems(titlebarOrder, visibleItemKeys), isPinned);
-  const titlebarItems = buildTitlebarItems(orderedItemKeys, sessions, splitTabs, grouped, isPinned);
-
-  const activeItemKey = activeNav !== "terminal" || sftpPanelOpen
-    ? null
-    : splitTabActive ? `split:${activeSplitTabId}` : `session:${activeSessionId}`;
-  const tabStrip = useTabStripScroll(`${activeItemKey}|${visibleItemKeys.length}`);
-  const isDraggingIntoTitlebar = isDraggingTitlebarItem || isDraggingPane;
-
-  useEffect(() => {
-    if (!isDraggingIntoTitlebar) tabStrip.stopAutoScroll();
-  }, [isDraggingIntoTitlebar, tabStrip.stopAutoScroll]);
-
-  useEffect(() => {
-    syncTitlebarOrder(visibleItemKeys, grouped ? titlebarKeyGroupOf : undefined);
-  }, [syncTitlebarOrder, visibleItemKeys.join("|"), grouped]);
 
   useEffect(() => {
     if (sessions.length === 0) leaveTerminal();
   }, [sessions.length, activeNav, leaveTerminal]);
 
-  const handleTabClick = (sessionId: string) => {
-    if (shouldSuppressDragClick()) return;
-    activateSessionTab(sessionId);
-  };
-
-  const closeTabById = (sessionId: string) => {
-    closeSessionTabs([sessionId]);
-  };
-
-  const handleTabClose = (e: React.MouseEvent, sessionId: string) => {
-    e.stopPropagation();
-    closeTabById(sessionId);
-  };
-
-  const sessionTabHandlers = useSessionTabHandlers({
-    t, isRenaming, handleTabClick, handleTabClose, startRenameFromLabel, setRenaming, setMenuTarget, setMenuExtras, openTabMenu, endRename,
-  });
-  const stackTabProps = { sessions, connections, activeSessionId, activeNav, sftpPanelOpen, splitTabActive, setHostPanelPinned, lastActiveByHost, buildHandlers: sessionTabHandlers };
-
-  const handleUnifiedTabClick = (tabId: string, paneId?: string) => {
-    if (shouldSuppressDragClick()) return;
-    activateSplitTabPane(tabId, paneId);
-  };
-
-  const closeUnifiedTab = (tabId: string) => {
-    closeSplitTabSessions(tabId);
-  };
-
-  const handleUnifiedTabClose = (e: React.MouseEvent, tabId: string) => {
-    e.stopPropagation();
-    closeUnifiedTab(tabId);
-  };
-
-  const updateTitlebarDropTarget = (e: React.MouseEvent<HTMLDivElement>) => {
-    const drag = useDragStore.getState();
-    if (drag.dragType !== "pane" && drag.dragType !== "tab") return;
-    if (drag.fromStackList) return;
-    tabStrip.autoScrollNear(e.clientX);
-    const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-titlebar-key]");
-    if (!tab || !e.currentTarget.contains(tab)) {
-      useDragStore.getState().setDropTarget({ type: "titlebar", targetKey: null, placement: "after" });
-      return;
-    }
-    const rect = tab.getBoundingClientRect();
-    useDragStore.getState().setDropTarget({
-      type: "titlebar",
-      targetKey: tab.dataset.titlebarKey ?? null,
-      placement: e.clientX < rect.left + rect.width / 2 ? "before" : "after",
-    });
-  };
-
-  const renderMcpBar = (key: string, sessionIds: string[]) => {
-    const owners = sessionIds.map((id) => mcpOwners[id]).filter((o) => o !== undefined);
-    const busy = sessionIds.some((id) => (mcpBusy[id] ?? 0) > 0);
-    if (owners.length === 0 && !busy) return null;
-    // Orphaned only if every owned session in this tab lost its client; an unowned,
-    // merely-busy session (a live call against a user-opened session) is not an orphan.
-    const disconnected = owners.length > 0 && owners.every((o) => o.clientId === null);
-    return <McpMark variant="rail" testId={`mcp-bar-${key}`} busy={busy} disconnected={disconnected} />;
-  };
-
-  const mcpTooltip = (sessionIds: string[]): string | undefined =>
-    mcpOwnerTitle(
-      sessionIds.map((id) => mcpOwners[id]).find((o) => o !== undefined),
-      t,
-      {
-        known: "panes.header.mcpTooltip",
-        unknown: "panes.header.mcpTooltipUnknown",
-        disconnected: "panes.header.mcpTooltipDisconnected",
-      },
-    );
-
-  const renderTitlebarDropCue = (itemKey: string | null, placement: "before" | "after") => {
-    if (dropTarget?.type !== "titlebar" || dropTarget.targetKey !== itemKey || (dropTarget.placement ?? "after") !== placement) return null;
-    if (titlebarDropActive && draggedSession) return <DetachedPanePreview key={`preview-${itemKey ?? "end"}-${placement}`} session={draggedSession} />;
-    if (!isDraggingTitlebarItem) return null;
-    return <div key={`marker-${itemKey ?? "end"}-${placement}`} className="h-7 w-0.5 rounded-full shrink-0 bg-(--t-accent)" />;
-  };
-
   return (
     <div
       data-tauri-drag-region="deep"
-      className="flex items-center h-[4.133rem] shrink-0 select-none bg-transparent"
+      className={`flex items-center ${chrome.height} shrink-0 select-none bg-transparent`}
     >
+      {chrome.trafficLights && <TrafficLightGap />}
       {/* Tabs row */}
       <div
         className="flex items-center flex-1 h-full gap-1.5 px-1 min-w-0"
@@ -324,147 +155,17 @@ export default function TitleBar() {
           {!isSftpCompact && <span>{t("layout.titleBar.sftp")}</span>}
         </button>
 
+        {hostTree && showTerminal && (
+          <PanelToggle icon="lucide:panel-left" title={t(hostTreeOpen ? "layout.hostTree.hide" : "layout.hostTree.show")} open={hostTreeOpen} onClick={toggleHostTree} />
+        )}
+
         {/* Separator */}
-        {sessions.length > 0 && (
+        {sessions.length > 0 && !sideTabs && (
           <div className="shrink-0 w-px h-[1.667rem] bg-(--t-bg-card-hover)" />
         )}
 
-        <div
-          className="flex items-center gap-1.5 flex-1 h-full min-w-0 rounded-xl transition-colors"
-          style={{
-            background: titlebarDropActive
-              ? "color-mix(in srgb, var(--t-accent) 10%, transparent)"
-              : undefined,
-          }}
-          onMouseEnter={updateTitlebarDropTarget}
-          onMouseMove={updateTitlebarDropTarget}
-          onMouseLeave={() => {
-            tabStrip.stopAutoScroll();
-            clearTitlebarDropTarget();
-          }}
-        >
-        <div
-          ref={tabStrip.ref}
-          className="flex items-center gap-1.5 h-full min-w-0 overflow-x-auto scrollbar-none"
-          style={fadeMask(tabStrip.overflow)}
-        >
-        {titlebarItems.map((item) => {
-          if (item.type === "split") {
-            const tab = item.tab;
-            const tabSessionIds = getPaneSessionIds(tab.root);
-            const tabActiveLeaf = findLeaf(tab.root, tab.activePaneId) ?? firstLeaf(tab.root);
-            const tabActiveSession = tabActiveLeaf ? sessions.find((session) => session.id === tabActiveLeaf.sessionId) : null;
-            const isActiveSplitTab = splitTabActive && activeSplitTabId === tab.id && activeNav === "terminal" && !sftpPanelOpen;
-            const splitTabTitle = t("layout.titleBar.unifiedSplitTab");
-            const splitTabMcpTooltip = mcpTooltip(tabSessionIds);
-            const splitLabel = splitTabLabel(tab, tabActiveSession ?? undefined, t("layout.titleBar.splitFallback"));
-
-            return (
-              <div key={item.key} className="contents">
-                {renderTitlebarDropCue(item.key, "before")}
-                <TitlebarTab
-                  itemKey={item.key}
-                  active={isActiveSplitTab}
-                  icon={<Icon icon="lucide:layout-dashboard" width={18} />}
-                  label={splitTitle(t, splitLabel, tabSessionIds.length - 1)}
-                  title={splitTabMcpTooltip ? `${splitTabTitle}\n${splitTabMcpTooltip}` : splitTabTitle}
-                  mcpBar={renderMcpBar(tab.id, tabSessionIds)}
-                  renaming={isRenaming("split", tab.id)}
-                  renameValue={splitLabel}
-                  renameAriaLabel={t("layout.titleBar.renameTab")}
-                  onRenameCommit={(name) => { useLayoutStore.getState().renameSplitTab(tab.id, name); endRename(tabActiveSession?.id); }}
-                  onRenameCancel={() => endRename(tabActiveSession?.id)}
-                  onClick={() => handleUnifiedTabClick(tab.id)}
-                  onLabelClick={(e) => startRenameFromLabel(e, isActiveSplitTab, { kind: "split", id: tab.id })}
-                  onClose={(e) => handleUnifiedTabClose(e, tab.id)}
-                  onContextMenu={(e) => { setMenuTarget({ kind: "split", id: tab.id }); openTabMenu(e); }}
-                  onDoubleClick={() => setRenaming({ kind: "split", id: tab.id })}
-                  onPointerDown={(e) => {
-                    if (e.button === 0) useDragStore.getState().beginSplitTabDrag(tab.id, e.clientX, e.clientY);
-                    if (e.button === 1) { e.preventDefault(); handleUnifiedTabClose(e, tab.id); }
-                  }}
-                  sessionIds={tabSessionIds}
-                  closeTitle={t("layout.titleBar.closeTab")}
-                  compact={isPinned(item.key)}
-                />
-                {renderTitlebarDropCue(item.key, "after")}
-              </div>
-            );
-          }
-
-          if (item.type === "stack") {
-            return (
-              <div key={item.key} className="contents">
-                {renderTitlebarDropCue(item.key, "before")}
-                <StackTab
-                  itemKey={item.key}
-                  groupKey={item.groupKey}
-                  members={item.members}
-                  mcpBar={renderMcpBar(item.key, item.members.map((m) => m.id))}
-                  title={mcpTooltip(item.members.map((m) => m.id))}
-                  panelShowsThisHost={pinnedHost === item.groupKey}
-                  {...stackTabProps}
-                />
-                {renderTitlebarDropCue(item.key, "after")}
-              </div>
-            );
-          }
-
-          const session = item.session;
-          const isActive = session.id === activeSessionId && activeNav === "terminal" && !sftpPanelOpen && !splitTabActive;
-          const panelShowsThisSession = pinnedHost === stackGroupKey(session);
-          const statusTone = sessionStatusTone(session.status);
-          const connection = connections.find((c) => c.id === session.connectionId);
-          const tabIcon = sessionTabIcon(session, connection, isActive, statusTone);
-
-          return (
-            <div key={item.key} className="contents">
-              {renderTitlebarDropCue(item.key, "before")}
-              <TitlebarTab
-                itemKey={item.key}
-                active={isActive}
-                icon={tabIcon}
-                label={sessionLabel(session)}
-                title={mcpTooltip([session.id])}
-                mcpBar={renderMcpBar(session.id, [session.id])}
-                compact={isPinned(item.key)}
-                trailing={isProduction(connection) ? <StatusDot tone="error" size="sm" label={t("database.session.production")} /> : undefined}
-                {...sessionTabHandlers(session, item.key, isActive, [pinListExtra(t, panelShowsThisSession, () => (panelShowsThisSession ? setHostPanelPinned(false) : pinHostList(session.id)))])}
-              />
-              {renderTitlebarDropCue(item.key, "after")}
-            </div>
-          );
-        })}
-
-        {renderTitlebarDropCue(null, "after")}
-        </div>
-
-        <NewTabButton />
-        </div>
+        {sideTabs ? <div className="flex-1 min-w-0" /> : <TabStrip orientation="horizontal" />}
       </div>
-
-      {tabMenuPos && (menuSession || menuSplitTab) && (
-        <ContextMenu
-          items={menuSession
-            ? sessionMenuItems({
-                session: menuSession,
-                t,
-                closeLabel: t("layout.titleBar.closeTab"),
-                onClose: () => closeTabById(menuSession.id),
-                onRename: () => setRenaming({ kind: "session", id: menuSession.id }),
-                extras: menuExtras,
-              })
-            : splitTabMenuItems({
-                tab: menuSplitTab!,
-                t,
-                onFocusPane: (paneId) => handleUnifiedTabClick(menuSplitTab!.id, paneId),
-                onClose: () => closeUnifiedTab(menuSplitTab!.id),
-                onRename: () => setRenaming({ kind: "split", id: menuSplitTab!.id }),
-              })}
-          pos={tabMenuPos}
-          onClose={closeTabMenu}
-        />
-      )}
 
       {accountMode === "server" && <SubscriptionBadge />}
 
@@ -575,20 +276,7 @@ export default function TitleBar() {
       {/* Right panel toggle — only in terminal view */}
       {showTerminal && (
         <div className="flex items-center px-2 shrink-0">
-          <button
-            onClick={() => toggleRightPanel()}
-            className="p-1.5 rounded-md transition-all"
-            style={{
-              background: rightPanelOpen ? "var(--t-tab-active-bg)" : "transparent",
-              color: rightPanelOpen ? "var(--t-tab-active-text)" : "var(--t-text-secondary)",
-              border: rightPanelOpen ? "1px solid var(--t-tab-active-border)" : "1px solid transparent",
-            }}
-            title={t("layout.titleBar.themesTools", { theme: activeThemeName })}
-            onMouseEnter={(e) => { if (!rightPanelOpen) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)"; } }}
-            onMouseLeave={(e) => { if (!rightPanelOpen) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-secondary)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; } }}
-          >
-            <Icon icon="lucide:panel-right" width={16} />
-          </button>
+          <PanelToggle icon="lucide:panel-right" title={t("layout.titleBar.themesTools", { theme: activeThemeName })} open={rightPanelOpen} onClick={() => toggleRightPanel()} />
         </div>
       )}
 
@@ -598,96 +286,8 @@ export default function TitleBar() {
 
       <NotificationBell />
 
-      {/* Window controls */}
-      <div className="flex items-center gap-0.5 px-2 shrink-0">
-        <TitleBarBtn onClick={() => appWindow.minimize()} title={t("layout.titleBar.minimize")}>
-          <Icon icon="lucide:minus" width={20} />
-        </TitleBarBtn>
-        <TitleBarBtn onClick={() => appWindow.toggleMaximize()} title={t("layout.titleBar.maximize")}>
-          <Icon icon="lucide:square" width={15} />
-        </TitleBarBtn>
-        <TitleBarBtn onClick={() => appWindow.close()} title={t("layout.titleBar.close")}>
-          <Icon icon="lucide:x" width={20} />
-        </TitleBarBtn>
-      </div>
+      <WindowControls scope={scope} />
     </div>
-  );
-}
-
-function NewTabButton() {
-  const { t } = useTranslation();
-  const { createRipple, rippleEls } = useRipple();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        onClick={() => setOpen((o) => !o)}
-        onPointerDown={createRipple}
-        className="flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors relative overflow-hidden"
-        style={{
-          color: open ? "var(--t-tab-active-text)" : "var(--t-text-dim)",
-          background: open ? "var(--t-bg-toolbar)" : "transparent",
-        }}
-        onMouseEnter={(e) => {
-          if (!open) {
-            (e.currentTarget as HTMLButtonElement).style.color = "var(--t-tab-active-text)";
-            (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-toolbar)";
-          }
-        }}
-        onMouseLeave={(e) => {
-          if (!open) {
-            (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-dim)";
-            (e.currentTarget as HTMLButtonElement).style.background = "transparent";
-          }
-        }}
-        title={t("layout.titleBar.newSession")}
-      >
-        {rippleEls}
-        <Icon icon="lucide:plus" width={22} />
-      </button>
-      <NewSessionPopover open={open} anchorRef={buttonRef} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
-function DetachedPanePreview({ session }: { session: ReturnType<typeof useSessionStore.getState>["sessions"][number] }) {
-  const connections = useAllConnections();
-  const connection = connections.find((c) => c.id === session.connectionId);
-  return (
-    <div
-      className="pointer-events-none flex items-center gap-2 h-9 px-2 rounded-xl text-base font-medium-bold shrink-0 transition-all"
-      style={{ ...tabSurfaceStyle(true), boxShadow: "0 0 0 1px color-mix(in srgb, var(--t-accent) 35%, transparent)" }}
-    >
-      {sessionTabIcon(session, connection, true, sessionStatusTone(session.status))}
-      <span className="max-w-[140px] truncate">{sessionLabel(session)}</span>
-    </div>
-  );
-}
-
-function TitleBarBtn({ onClick, title, children }: {
-  onClick: (() => void) | undefined;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const { createRipple, rippleEls } = useRipple();
-  return (
-    <button
-      onClick={onClick}
-      onPointerDown={createRipple}
-      title={title}
-      className="flex items-center justify-center size-8 rounded-md transition-colors text-(--t-text-dim) bg-transparent relative overflow-hidden"
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = "transparent";
-      }}
-    >
-      {rippleEls}
-      {children}
-    </button>
   );
 }
 
@@ -775,5 +375,24 @@ function SyncIndicator({ anchorRef, sync, active, onClick }: {
         <EffectiveSyncIcon sync={sync} motion={motion} width={18} />
       </button>
     </div>
+  );
+}
+
+function PanelToggle({ icon, title, open, onClick }: { icon: string; title: string; open: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="p-1.5 rounded-md shrink-0 transition-all"
+      style={{
+        background: open ? "var(--t-tab-active-bg)" : "transparent",
+        color: open ? "var(--t-tab-active-text)" : "var(--t-text-secondary)",
+        border: open ? "1px solid var(--t-tab-active-border)" : "1px solid transparent",
+      }}
+      title={title}
+      onMouseEnter={(e) => { if (!open) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; (e.currentTarget as HTMLButtonElement).style.background = "var(--t-bg-elevated)"; } }}
+      onMouseLeave={(e) => { if (!open) { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-secondary)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; } }}
+    >
+      <Icon icon={icon} width={16} />
+    </button>
   );
 }

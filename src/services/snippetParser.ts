@@ -1,4 +1,5 @@
 import { isoDate, isoTime } from "@/utils/isoDate";
+import { builtInScope, isRequiredBuiltIn, variableName } from "@/services/snippetVariables";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -17,20 +18,16 @@ export interface DynamicContext {
   connectionHost: string;
   connectionUsername: string;
   connectionName: string;
+  connectionPort?: number;
+  connectionOs?: string;
+  terminalCwd?: string;
   clipboard?: string;
+  selection?: string;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DYNAMIC_VARS = new Set([
-  "connection.host",
-  "connection.username",
-  "connection.name",
-  "date",
-  "datetime",
-  "timestamp",
-  "clipboard",
-]);
+const isDynamic = (name: string) => builtInScope(name) !== undefined;
 
 const VALID_TYPES = new Set<VarType>(["text", "number", "password", "boolean", "choice"]);
 
@@ -57,7 +54,7 @@ export function parseVariables(template: string): ParsedVariable[] {
     if (!name || seen.has(name)) continue;
     seen.add(name);
 
-    if (DYNAMIC_VARS.has(name)) {
+    if (isDynamic(name)) {
       vars.push({ name, type: "text", dynamic: true });
       continue;
     }
@@ -89,6 +86,31 @@ export function parseVariables(template: string): ParsedVariable[] {
   return vars;
 }
 
+/** Built-in variables the template uses that have no value here (no reported directory, no selection, ...). */
+export function unknownValues(template: string, values: Record<string, string>): string[] {
+  return parseVariables(template).filter((v) => isRequiredBuiltIn(v.name) && !values[v.name]).map((v) => v.name);
+}
+
+export type VariableDraft = Pick<ParsedVariable, "name" | "type" | "default" | "label" | "choices">;
+
+const clean = (v: string, banned: RegExp) => v.replace(banned, "").trim();
+
+/** The inverse of `parseVariables` for one prompt variable. Separators the parser splits on are dropped. */
+export function formatVariable(v: VariableDraft): string {
+  const name = clean(v.name, /[{}:|\s]/g);
+  const label = v.label ? clean(v.label, /[{}|]/g) : "";
+  const value = v.type === "choice"
+    ? (v.choices ?? []).map((c) => clean(c, /[{}:|,]/g)).filter(Boolean).join(",")
+    : clean(v.default ?? "", /[{}:|]/g);
+  const core = v.type === "text" && !value ? name : `${name}:${v.type}${value ? `:${value}` : ""}`;
+  return `{{${core}${label ? `|${label}` : ""}}}`;
+}
+
+/** Rewrites every occurrence of the variable `name`, whatever type or default each one spelled out. */
+export function replaceVariable(template: string, name: string, token: string): string {
+  return template.replace(/\{\{([^}]+)\}\}/g, (m, inner: string) => (variableName(inner) === name ? token : m));
+}
+
 /**
  * Returns true if the variable requires explicit user input: no resolvable
  * default, a password (never auto-injected), or a choice — whose first option
@@ -102,18 +124,34 @@ export function needsUserInput(v: ParsedVariable): boolean {
 
 // ─── Resolve dynamic ─────────────────────────────────────────────────────────
 
-function resolveDynamicVar(name: string, ctx: DynamicContext): string {
+export type TargetContext = Omit<DynamicContext, "clipboard" | "selection">;
+
+/** The dynamic variables that differ from one target to the next. */
+export function targetValues(ctx: TargetContext): Record<string, string> {
+  return {
+    "connection.host": ctx.connectionHost,
+    "connection.username": ctx.connectionUsername,
+    "connection.name": ctx.connectionName,
+    "connection.port": ctx.connectionPort === undefined ? "" : String(ctx.connectionPort),
+    "connection.os": ctx.connectionOs ?? "",
+    "terminal.cwd": ctx.terminalCwd ?? "",
+  };
+}
+
+export type SharedInputs = Pick<DynamicContext, "clipboard" | "selection">;
+
+function sharedDynamicVar(name: string, inputs: SharedInputs): string {
   switch (name) {
-    case "connection.host": return ctx.connectionHost;
-    case "connection.username": return ctx.connectionUsername;
-    case "connection.name": return ctx.connectionName;
     case "date": return isoDate(new Date());
     case "datetime": {
       const d = new Date();
       return `${isoDate(d)} ${isoTime(d)}`;
     }
+    case "time": return isoTime(new Date());
     case "timestamp": return String(Math.floor(Date.now() / 1000));
-    case "clipboard": return ctx.clipboard ?? "";
+    case "uuid": return crypto.randomUUID();
+    case "clipboard": return inputs.clipboard ?? "";
+    case "terminal.selection": return inputs.selection ?? "";
     default: return `{{${name}}}`;
   }
 }
@@ -130,7 +168,7 @@ export function resolveTemplate(
   values: Record<string, string>,
 ): string {
   return template.replace(/\{\{([^}]+)\}\}/g, (match, raw) => {
-    const name = raw.split("|")[0].split(":")[0].trim();
+    const name = variableName(raw);
     return name in values ? values[name] : match;
   });
 }
@@ -142,13 +180,21 @@ export function buildDynamicValues(
   vars: ParsedVariable[],
   ctx: DynamicContext,
 ): Record<string, string> {
+  return { ...buildSharedValues(vars, ctx), ...pick(targetValues(ctx), vars) };
+}
+
+/** Dynamic values that are the same for every target: time, clipboard, selection.
+ *  Per-target variables stay in the template for the send-time pass. */
+export function buildSharedValues(vars: ParsedVariable[], inputs: SharedInputs = {}): Record<string, string> {
   const values: Record<string, string> = {};
   for (const v of vars) {
-    if (v.dynamic) {
-      values[v.name] = resolveDynamicVar(v.name, ctx);
-    }
+    if (builtInScope(v.name) === "shared") values[v.name] = sharedDynamicVar(v.name, inputs);
   }
   return values;
+}
+
+function pick(values: Record<string, string>, vars: ParsedVariable[]): Record<string, string> {
+  return Object.fromEntries(vars.filter((v) => v.name in values).map((v) => [v.name, values[v.name]]));
 }
 
 /**

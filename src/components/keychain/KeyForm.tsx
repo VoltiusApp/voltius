@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isCertificateText } from "@/services/credentialLogic";
 import { CertificateField, isCertificateInvalid } from "./CertificateField";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -9,7 +8,7 @@ import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { StoredSecretsNote } from "@/components/shared/VaultUnavailableNote";
 import {
   PanelShell, PanelHeader, FormSection,
-  formInputClass, formInputStyle, formLabelClass, formLabelStyle, formIdentifierProps,
+  formInputClass, formInputStyle, formLabelClass, formLabelStyle, formIdentifierProps, OptionalLabel,
 } from "@/components/shared/Panel";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
@@ -26,7 +25,7 @@ import {
 import { VaultPicker } from "@/components/shared/VaultPicker";
 import type { SshKey, SshKeyFormData } from "@/types";
 import { buildKeychainMenuItems } from "@/utils/keychainMenuItems";
-import { detectKeyInfo } from "./keyDetection";
+import { detectKeyInfo, isSecurityKeyFile } from "./keyDetection";
 import { KeyFileDropZone } from "./KeyFileDropZone";
 import { KeyGenFields } from "./KeyGenFields";
 import { PublicKeyField, isPublicKeyInvalid } from "./PublicKeyField";
@@ -59,7 +58,7 @@ function ModeToggle({ mode, onChange }: { mode: KeyFormMode; onChange: (m: KeyFo
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className="relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+            className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
             style={{
               background: active ? "color-mix(in srgb, var(--t-accent) 15%, transparent)" : "transparent",
               color: active ? "var(--t-accent)" : "var(--t-text-secondary)",
@@ -126,9 +125,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
       passphrase: initial ? `key:${initial.id}:passphrase` : null,
     },
     (v) => {
-      if (v.privateKey && !privateKeyDirty.current) setPrivateKey(v.privateKey);
-      if (v.publicKey && !publicKeyDirty.current) setPublicKey(v.publicKey);
-      if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.privateKey !== undefined && !privateKeyDirty.current) setPrivateKey(v.privateKey);
+      if (v.publicKey !== undefined && !publicKeyDirty.current) setPublicKey(v.publicKey);
+      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
     },
   );
 
@@ -144,8 +143,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
       passphraseDirty.current ? passphrase : null,
     )),
     // A public half that is not a key is never persisted: autosave holds until
-    // the field is emptied or corrected, and the inline error says why.
-    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
+    // the field is emptied or corrected, and the inline error says why. The same
+    // goes for a security key file, but one already stored can still be renamed.
+    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !(privateKeyDirty.current && isSecurityKeyFile(privateKey)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -285,7 +285,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
                     </>
                   ) : (
                     <>
-                      <Icon icon="lucide:circle-x" width={12} className="text-(--t-status-error)" />
+                      <Icon icon="lucide:circle-x" width={12} className="shrink-0 text-(--t-status-error)" />
                       <span className="text-xs text-(--t-status-error)">
                         {t(keyInfo.errorKey ?? "keychain.keyForm.invalidKey")}
                       </span>
@@ -296,7 +296,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             </div>
             <div>
               <label className={formLabelClass} style={formLabelStyle}>
-                {t("keychain.common.passphrase")} <span className="text-(--t-text-dim) font-normal">{t("keychain.common.optional")}</span>
+                <OptionalLabel label={t("keychain.common.passphrase")} optional={t("keychain.common.optional")} />
               </label>
               <SecretInput
                 value={passphrase}
@@ -322,15 +322,8 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
           <FormSection label={t("keychain.keyForm.sectionImportFromFile")}>
             <KeyFileDropZone
               onPrivateKey={(v) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(v); }}
-              onPublicKey={(v) => {
-                markDirty();
-                if (isCertificateText(v)) {
-                  setCertificate(v.trim());
-                  return;
-                }
-                publicKeyDirty.current = true;
-                setPublicKey(v);
-              }}
+              onPublicKey={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
+              onCertificate={(v) => { markDirty(); setCertificate(v); }}
             />
           </FormSection>
         </>)}
@@ -343,7 +336,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             <div
               className="px-4 py-2 flex items-center gap-2 border-b border-b-(--t-bg-card-hover)"
             >
-              <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+              <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
                 {t("keychain.keyForm.sectionKeyExport")}
               </span>
             </div>

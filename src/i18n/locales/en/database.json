@@ -57,7 +57,16 @@
       "test": "Test",
       "testTitle": "Open a connection with these settings, then close it",
       "testSucceeded": "Connected to {{name}}.",
-      "testFailed": "Connection failed: {{error}}"
+      "testFailed": "Connection failed: {{error}}",
+      "route": "Connect through",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix socket",
+      "socketPath": "Socket path",
+      "socketHint": "Opened on the last jump host. MariaDB and MySQL accounts that use unix_socket sign in without a password when the database user has the same name as the SSH user there.",
+      "socketHintPostgres": "Opened on the last jump host. With peer authentication, PostgreSQL signs you in without a password when the database role has the same name as the SSH user there. The socket's directory, such as /var/run/postgresql, also works.",
+      "socketNeedsJumpHost": "Add the host the database runs on as a jump host, the socket is opened there.",
+      "socketPathInvalid": "Enter an absolute path, such as {{example}}.",
+      "socketStep": "Opening the socket"
     },
     "card": {
       "openTitle": "Open database"
@@ -346,16 +355,20 @@
       "menu": "Find databases…",
       "importFromHost": "Import from a host…",
       "title": "Databases on {{host}}",
-      "searching": "Looking for database containers on {{host}}…",
-      "emptyTitle": "No database containers running",
-      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server containers with Docker or Podman.",
+      "searching": "Looking for databases on {{host}}…",
+      "emptyTitle": "No databases found",
+      "emptyBody": "Looks for PostgreSQL, MySQL, MariaDB and SQL Server, in Docker or Podman containers and installed on the host.",
       "retry": "Try again",
       "via": {
         "published": "published port, through {{host}}",
         "container": "container address on {{network}}, looked up on {{host}} at each connect",
-        "hostNetwork": "host network, through {{host}}"
+        "hostNetwork": "host network, through {{host}}",
+        "native": "through {{host}}"
       },
       "noAddress": "No address the host can reach",
+      "native": "Installed on the host",
+      "nativeUncertain": "Installed on the host, or a container's published port",
+      "containersSkipped": "Containers weren't searched: {{reason}}",
       "rootless": "Rootless Podman: the host can't reach container addresses. Publish the port to import it, for example:",
       "duplicate": "Already imported",
       "saved": "Imported",
@@ -789,7 +802,7 @@
         "reading": "Reading the tables…",
         "progress": "Reading tables: {{done}} of {{total}}",
         "find": "Find a table",
-        "notFound": "No table shown matches",
+        "notFound": "No table matches",
         "keysOnly": "Keys only",
         "tables": "Tables",
         "all": "All",
@@ -810,7 +823,9 @@
         "desktopOnly": "The ER diagram is available on desktop.",
         "show": "Show in ER diagram",
         "layoutFailed": "Couldn't load the diagram layout.",
-        "addHidden": "Press Enter to add {{name}}"
+        "onlyMatches": "Only matches",
+        "showMore_one": "Show {{n}} more",
+        "showMore_other": "Show {{n}} more"
       },
       "copyTable": {
         "title": "Copy table",

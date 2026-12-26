@@ -69,7 +69,17 @@ export default function BottomSheet({ onClose, children, title, footer }: {
     setExitY(target);
     setClosing(true);
     // Fallback in case transitionend doesn't fire (e.g. already off-screen, or reduced motion).
-    closeTimer.current = setTimeout(onClose, motionMs(exit?.duration ?? SHEET_MOTION.exit.duration) + 60);
+    closeTimer.current = setTimeout(finishClose, motionMs(exit?.duration ?? SHEET_MOTION.exit.duration) + 60);
+  };
+  // A parent that refuses the close keeps the sheet mounted: bring it back instead of leaving an invisible scrim.
+  const finishClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    onClose();
+    closeTimer.current = setTimeout(() => {
+      closingRef.current = false;
+      setFling(null);
+      setClosing(false);
+    }, 0);
   };
   useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
   const requestCloseRef = useRef(requestClose);
@@ -281,8 +291,7 @@ export default function BottomSheet({ onClose, children, title, footer }: {
         }}
         onTransitionEnd={(e) => {
           if (closing && e.target === e.currentTarget && e.propertyName === "transform") {
-            if (closeTimer.current) clearTimeout(closeTimer.current);
-            onClose();
+            finishClose();
           }
         }}
       >

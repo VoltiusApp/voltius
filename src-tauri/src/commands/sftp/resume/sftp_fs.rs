@@ -596,7 +596,7 @@ mod live {
     use crate::known_hosts::KnownHostsStore;
     use crate::sftp::backend::test_tree::Recorder;
     use crate::sftp::real::{RealSftp, SftpOpener};
-    use crate::ssh::client::{connect_authenticated, HopRoute, SshClient};
+    use crate::ssh::client::{connect_authenticated, HopRoute, SshClient, DEFAULT_AUTH_TIMEOUT};
     use crate::ssh::live_cells::own_cell;
     use crate::ssh::session::SessionHandle;
     use crate::ssh::test_docker::{docker, Container};
@@ -642,6 +642,7 @@ mod live {
                 None,
                 false,
                 &route,
+                DEFAULT_AUTH_TIMEOUT,
             );
             match attempt.await {
                 Ok((h, _)) => return h,

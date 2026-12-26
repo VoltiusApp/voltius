@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { createHostShortcut } from "@/services/hostLinks";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import type { Connection, VaultOption } from "@/types";
@@ -7,7 +6,6 @@ import { BaseCard } from "@/components/shared/BaseCard";
 import { withGhost } from "@/components/preview/GhostCard";
 import { PreviewHint, usePreviewLevel } from "@/components/preview/PreviewHint";
 import { useLackReason } from "@/hooks/useGreyedUnless";
-import { connectionTarget, whenWritableOn } from "@/services/previewGuard";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { CardActionButton, CardMenuButton, CardPinButton } from "@/components/shared/CardActionButton";
 import { OverflowTagList } from "@/components/shared/OverflowTagList";
@@ -16,13 +14,8 @@ import { StatusDot } from "@/components/shared/StatusDot";
 import { STATUS_TONE_COLOR, pingStatusMotion, pingStatusTone } from "@/utils/statusTone";
 import { MiniAvatar } from "@/components/shared/AvatarStack";
 import { useConnectionPresence } from "@/hooks/useConnectionPresence";
-import { useUIContributions } from "@/hooks/useUIContributions";
-import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
-import { buildConnectionMenuItems } from "@/utils/connectionMenuItems";
-import { useCanConnect } from "@/hooks/useCanConnect";
 import { useInlineRename } from "@/hooks/useInlineRename";
-import { useConnectAsMenuItem } from "@/hooks/useConnectAsMenuItem";
-import { useCredentialPlan } from "@/hooks/useCredentialPlan";
+import { useHostMenu } from "@/hooks/useHostMenu";
 import { effectiveUsername } from "@/services/credentialScope";
 import { useConnectionStore, connectionToFormData } from "@/stores/connectionStore";
 import { useHostPingStore } from "@/stores/hostPingStore";
@@ -30,25 +23,16 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
-import { writeClipboard } from "@/utils/clipboard";
-import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import type { TeamMember } from "@/stores/teamStore";
-import { databasePreview, databaseSubtitle, hasFileBrowser, isDatabaseProtocol, isFileOnlyProtocol, isWebProtocol, opensTerminal, protocolLabel } from "@/utils/connectionType";
+import { databasePreview, databaseSubtitle, hasFileBrowser, hostAndPort, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isWebProtocol, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
+import { localHostSummary } from "@/utils/localHost";
 import { EnvironmentPill, HostPill } from "@/components/shared/HostPill";
-import { openWebHost } from "@/services/webHost";
-import { notifyError } from "@/utils/notifyError";
 import { ManagedBadge } from "@/components/sshConfig/ManagedHost";
-import { useAnyManaged, useManagedAlias } from "@/stores/sshConfigStore";
-import { detach } from "@/services/sshConfig/link";
-import {
-  useEffectivePinned,
-  useEffectivePinSource,
-  nextPersonalPinValue,
-} from "@/hooks/useEffectivePinned";
+import { useAnyManaged } from "@/stores/sshConfigStore";
 import { knocksOnConnect } from "@/services/portKnock";
 import { memberLabel } from "@/services/memberLabel";
 import { SFTP_ICON } from "@/lib/conceptIcons";
-import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const EMPTY_TEAM_MEMBERS: TeamMember[] = [];
 
@@ -86,41 +70,41 @@ function HostCardBody({
   const { t } = useTranslation();
   const isList = layout === "list";
   const isSerial = connection.connection_type === "serial";
+  const isLocal = isLocalProtocol(connection);
   const fileOnly = isFileOnlyProtocol(connection);
   const isWeb = isWebProtocol(connection);
   const isDb = isDatabaseProtocol(connection);
-  const hasShell = !isSerial && opensTerminal(connection);
+  const isDesktop = isDesktopProtocol(connection);
+  const hasShell = !isRawTerminalProtocol(connection) && opensTerminal(connection);
+  const canOpenSftp = hasShell && hasFileBrowser(connection);
   const protocol = protocolLabel(connection);
-  const contributions = useUIContributions("connection.contextMenu", connection);
-  const canConnect = useCanConnect(connection);
-  const credential = useCredentialPlan(connection);
-  const connectAs = useConnectAsMenuItem(connection, credential, () => onConnect(connection));
-  const shownUsername = effectiveUsername(connection, credential.plan);
-  const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
-  const viewOnly = usePreviewLevel("connection", connection.id) === "view";
-  const cannotEditReason = useLackReason("edit");
-  const connectTitle = viewOnly ? t("members.viewAs.level.view") : !canConnect ? t("common.error.connectNotAllowed") : fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : t("hosts.card.connectTitle");
-  const connectDisabled = !canConnect || viewOnly;
-  const editButton = (reveal: boolean) => (
-    <CardActionButton
-      icon="lucide:pencil"
-      title={canEdit ? t("common.action.edit") : cannotEditReason}
-      disabled={!canEdit}
-      reveal={reveal}
-      onClick={() => onEdit(connection)}
-    />
-  );
-  const isSynced = useSyncPrefsStore((s) => s.isObjectSynced(connection.id, "connection"));
-  const pinConnection = useConnectionStore((s) => s.pinConnection);
-  const pinConnectionForTeam = useConnectionStore((s) => s.pinConnectionForTeam);
+  const localSubtitle = localHostSummary(connection.local) || t("connections.form.protocolLocal");
   const updateConnection = useConnectionStore((s) => s.updateConnection);
   const displayName = connectionDisplayName(connection);
   const rename = useInlineRename(connection.id, canEdit, displayName, (name) => {
     void updateConnection(connection.id, { ...connectionToFormData(connection), name });
   });
-  const effectivePinned = useEffectivePinned(connection, "connection");
-  const pinSource = useEffectivePinSource(connection, "connection");
-  const isTeamVault = useTeamStore((s) => s.teams.some((t) => t.id === connection.vault_id));
+  const { items: contextMenuItems, canConnect, newerVersionReason, credential, isSynced, effectivePinned, pinSource, isTeamVault, togglePin } = useHostMenu({
+    connection, canEdit, vaults, renameItems: rename.menuItems,
+    onConnect, onEdit, onDuplicate, onExecuteSnippet, onDelete, onMoveToVault, onCopyToVault,
+  });
+  const canEditForm = canEdit && !newerVersionReason;
+  const shownUsername = effectiveUsername(connection, credential.plan);
+  const preview = isDb ? databasePreview(connection) : { user: shownUsername, target: connection.host };
+  const viewOnly = usePreviewLevel("connection", connection.id) === "view";
+  const cannotEditReason = useLackReason("edit");
+  const connectReason = viewOnly ? t("members.viewAs.level.view") : newerVersionReason ?? (!canConnect ? t("common.error.connectNotAllowed") : null);
+  const connectTitle = reasonTitle(connectReason, fileOnly ? t("hosts.card.openFilesTitle") : isWeb ? t("hosts.card.openWebTitle") : isDb ? t("database.card.openTitle") : isDesktop ? t("hosts.card.openDesktopTitle") : t("hosts.card.connectTitle"));
+  const connectDisabled = !canConnect || viewOnly;
+  const editButton = (reveal: boolean) => (
+    <CardActionButton
+      icon="lucide:pencil"
+      title={t("common.action.edit")}
+      reason={canEditForm ? null : newerVersionReason ?? cannotEditReason}
+      reveal={reveal}
+      onClick={() => onEdit(connection)}
+    />
+  );
   const teamMembers = useTeamStore((s) => connection.vault_id ? s.membersByTeam[connection.vault_id] ?? EMPTY_TEAM_MEMBERS : EMPTY_TEAM_MEMBERS);
   const pinnerName = (() => {
     if (!isTeamVault || pinSource === "none" || pinSource === "personal") return undefined;
@@ -128,9 +112,6 @@ function HostCardBody({
     const member = updatedBy ? teamMembers.find((m) => m.user_id === updatedBy) : undefined;
     return member ? memberLabel(member) : t("hosts.card.teamMemberFallback");
   })();
-  const handlePinClick = whenWritableOn(connectionTarget(connection.id), () => {
-    pinConnection(connection.id, isTeamVault ? nextPersonalPinValue(pinSource) : !effectivePinned).catch(() => {});
-  });
   const pinTooltip = (() => {
     if (!isTeamVault) return effectivePinned ? t("hosts.card.unpin") : t("hosts.card.pin");
     switch (pinSource) {
@@ -156,7 +137,7 @@ function HostCardBody({
   const [pingEnabled] = useToggle("reachability");
   const pingStatus = useHostPingStore((s) => s.statuses[connection.id]);
   const pingLatency = useHostPingStore((s) => s.latencies[connection.id]);
-  const showPingDot = !isSerial && pingEnabled && !connection.ping_disabled;
+  const showPingDot = probesReachability(connection) && pingEnabled && !connection.ping_disabled;
   const knockClosed = pingStatus === "knock";
   const knockIcon = showPingDot && knocksOnConnect(connection) && (knockClosed || pingStatus === "up") && (
     <span
@@ -176,81 +157,14 @@ function HostCardBody({
     <span className="flex items-center" title={presenceTitle}>
       <MiniAvatar name={presence.primary.avatar} size={18} />
       {presence.overflow > 0 && (
-        <span className="ml-1 text-[10px] font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
+        <span className="ml-1 text-3xs font-semibold px-1 rounded-full bg-(--t-bg-elevated) text-(--t-text-dim)">
           +{presence.overflow}
         </span>
       )}
     </span>
   );
 
-  const managedAlias = useManagedAlias(connection.id);
   const anyManaged = useAnyManaged();
-  const contextMenuItems: ContextMenuItem[] = [
-    ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E" }] : []),
-    ...rename.menuItems,
-    ...(isWeb ? [{ label: t("hosts.card.openWebWindow"), icon: "lucide:app-window", onClick: () => void openWebHost(connection).catch(notifyError) }] : []),
-    ...(!isSerial && hasFileBrowser(connection) ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
-    ...(connection.host ? [{
-      label: t("hosts.card.copyHostnameIp"),
-      icon: "lucide:clipboard-copy",
-      onClick: () => {
-        void writeClipboard(connection.host);
-        useNotificationStore.getState().addToast({
-          source: APP_SOURCE,
-          type: "toast",
-          message: t("hosts.card.copiedHost", { host: connection.host }),
-          host: { connectionId: connection.id, name: displayName },
-          severity: "success",
-          duration: 2000,
-        });
-      },
-    }] : []),
-    ...(hasShell && onExecuteSnippet ? [{ label: t("hosts.card.executeSnippet"), icon: "lucide:braces", onClick: () => onExecuteSnippet(connection), divider: true }] : []),
-    ...(hasShell ? [{ label: t("database.discover.menu"), icon: "lucide:database-search", onClick: () => openDatabaseDiscovery(connection.id), disabledReason: canConnect ? undefined : t("common.error.connectNotAllowed") }] : []),
-    ...buildConnectionMenuItems({
-      t,
-      canEdit,
-      contributions,
-      vaults,
-      isSynced,
-      pingDisabled: connection.ping_disabled ?? false,
-      connectShortcut: "↩",
-      duplicateShortcut: "D",
-      onConnect: canConnect ? () => onConnect(connection) : undefined,
-      connectAs,
-      onDuplicate: () => onDuplicate(connection),
-      onCreateShortcut: () => void createHostShortcut(connection),
-      onMoveToVault: onMoveToVault ? (vId) => onMoveToVault(connection, vId) : undefined,
-      onCopyToVault: onCopyToVault ? (vId) => onCopyToVault(connection, vId) : undefined,
-      onToggleSync: () => useSyncPrefsStore.getState().toggleExcluded(connection.id),
-      onTogglePing: () => updateConnection(connection.id, { ...connectionToFormData(connection), ping_disabled: !connection.ping_disabled }),
-      onDelete: canEdit ? () => onDelete(connection.id) : undefined,
-      extras: [
-        ...(managedAlias && canEdit ? [{ label: t("hosts.managed.detachMenu"), icon: "lucide:unlink", onClick: () => void detach([connection.id]), divider: true }] : []),
-        {
-          label: isTeamVault
-            ? (pinSource === "personal" || pinSource === "team+personal")
-              ? t("hosts.card.unpinForMe")
-              : pinSource === "team-hidden"
-              ? t("hosts.card.showInMyView")
-              : pinSource === "team"
-              ? t("hosts.card.hideForMe")
-              : t("hosts.card.pinForMe")
-            : effectivePinned ? t("hosts.card.unpin") : t("hosts.card.pin"),
-          icon: (pinSource === "personal" || pinSource === "team+personal" || (!isTeamVault && effectivePinned))
-            ? "lucide:pin-off"
-            : "lucide:pin",
-          onClick: handlePinClick,
-          divider: true,
-        },
-        ...(canEdit && isTeamVault ? [{
-          label: (connection.pinned === true) ? t("hosts.card.unpinForTeam") : t("hosts.card.pinForTeam"),
-          icon: "lucide:users",
-          onClick: whenWritableOn(connectionTarget(connection.id), () => pinConnectionForTeam(connection.id, !(connection.pinned === true)).catch(() => {})),
-        }] : []),
-      ],
-    }),
-  ];
 
   const contentColRef = useRef<HTMLDivElement>(null);
   const terminalBtnRef = useRef<HTMLButtonElement>(null);
@@ -318,7 +232,8 @@ function HostCardBody({
             {isSerial
               ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
               : isDb ? databaseSubtitle(connection)
-              : `${shownUsername}@${connection.host}:${connection.port}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
+              : isLocal ? localSubtitle
+              : `${shownUsername ? `${shownUsername}@` : ""}${hostAndPort(connection)}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
             }
           </p>
           {anyManaged && <span className="w-24 shrink-0 flex"><ManagedBadge id={connection.id} /></span>}
@@ -331,16 +246,16 @@ function HostCardBody({
             <PreviewHint type="connection" id={connection.id} layout="list" />
             {editButton(true)}
             {canEdit && <CardActionButton icon="lucide:trash-2" title={t("common.action.delete")} onClick={() => onDelete(connection.id)} danger />}
-            {canConnect && hasShell && <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />}
+            {canConnect && canOpenSftp && <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />}
             <button
               disabled={connectDisabled}
               onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
               className="flex items-center justify-center p-1.5 rounded-lg transition-colors text-(--t-accent) disabled:opacity-40 disabled:cursor-not-allowed"
               onMouseEnter={(e) => (e.currentTarget.style.background = "color-mix(in srgb, var(--t-accent) 16%, transparent)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-              title={connectTitle}
+              {...connectTitle}
             >
-              <Icon icon={fileOnly ? SFTP_ICON : isWeb ? "lucide:globe" : isDb ? "lucide:database" : "lucide:terminal"} width={18} />
+              <Icon icon={openIcon(connection)} width={18} />
             </button>
             <CardMenuButton />
           </div>
@@ -358,7 +273,7 @@ function HostCardBody({
                   <HostPill>{protocol}</HostPill>
                   <EnvironmentPill environment={connection.database?.environment} />
                   <ManagedBadge id={connection.id} />
-                  {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinTooltip} onClick={handlePinClick} />}
+                  {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinTooltip} onClick={togglePin} />}
                   <PreviewHint type="connection" id={connection.id} layout="grid" />
                   {(showPingDot || syncIcon || presenceAvatar) && (
                     <div className="flex items-center gap-1.5 ml-auto shrink-0 mr-1">
@@ -382,7 +297,7 @@ function HostCardBody({
                 </div>
                 <div className="self-start w-full min-h-[26px]" style={{ maxWidth: tagMaxWidth }}>
                   {connection.tags.length > 0 && (
-                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-[11px]" maxWidth={tagMaxWidth} />
+                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" maxWidth={tagMaxWidth} />
                   )}
                 </div>
               </div>
@@ -391,7 +306,7 @@ function HostCardBody({
             <div className="flex items-end">
               <div className="flex items-center gap-1 flex-1 -mb-1.5">
                 {editButton(false)}
-                {canConnect && hasShell && (
+                {canConnect && canOpenSftp && (
                   <CardActionButton icon={SFTP_ICON} title={t("hosts.card.openInSftp")} reveal={false} onClick={() => useUIStore.getState().openSftpWith(connection.id)} />
                 )}
                 <CardMenuButton />
@@ -404,13 +319,13 @@ function HostCardBody({
                 onClick={(e) => { e.stopPropagation(); onConnect(connection); }}
                 className="terminal-connect-btn disabled:opacity-40 disabled:cursor-not-allowed -mt-5 -mr-[calc(0.75rem+2px)] -mb-[calc(0.75rem+2px)] pr-[calc(0.75rem+2px)] pb-3.5 pt-2.5 pl-3 rounded-tl-xl rounded-br-2xl bg-(--t-bg-terminal) text-(--t-terminal-foreground) hover:brightness-150 transition-all text-xs flex flex-col min-w-0 overflow-hidden max-w-[75%]"
                 style={{ fontFamily: "var(--t-terminal-font-family)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.07), inset 1px 0 0 rgba(255,255,255,0.07)" }}
-                title={connectTitle}
+                {...connectTitle}
               >
                 <div className="flex items-center gap-1 mb-1.5 shrink-0">
                   <span className="w-2 h-2 rounded-full bg-[#ff5f56]" />
                   <span className="w-2 h-2 rounded-full bg-[#ffbd2e]" />
                   <span className="w-2 h-2 rounded-full bg-[#27c93f]" />
-                  {viewOnly && <span className="ml-1 text-[10px] leading-2 font-sans font-semibold">{t("members.viewAs.level.view")}</span>}
+                  {viewOnly && <span className="ml-1 text-3xs leading-2 font-sans font-semibold">{t("members.viewAs.level.view")}</span>}
                 </div>
                 <div className="flex items-center min-w-0 w-full">
                   {fileOnly ? (
@@ -418,7 +333,7 @@ function HostCardBody({
                       <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
                       <span className="shrink-0"> · {t("hosts.card.filesSuffix")}</span>
                     </>
-                  ) : isWeb ? (
+                  ) : isWeb || isDesktop ? (
                     <>
                       <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{connection.host}</span>
                       <span className="shrink-0"> · {protocol}</span>
@@ -426,6 +341,11 @@ function HostCardBody({
                   ) : isSerial ? (
                     <>
                       <span className="truncate" style={{ color: "var(--t-terminal-yellow)" }}>{connection.serial_port ?? "serial"}</span>
+                      <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
+                    </>
+                  ) : isLocal ? (
+                    <>
+                      <span className="truncate" style={{ color: "var(--t-terminal-cyan)" }}>{localSubtitle}</span>
                       <span className="shrink-0"> &gt;<span className="cursor-blink-char">_</span></span>
                     </>
                   ) : (

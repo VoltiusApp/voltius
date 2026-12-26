@@ -23,7 +23,7 @@ export function MobileScreenHeader({ title, subtitle, onBack, children }: {
       <span className="flex flex-col min-w-0 flex-1">
         <span className="text-base font-semibold text-(--t-text-primary) leading-tight truncate">{title}</span>
         {subtitle && (
-          <span className="text-[11px] text-(--t-text-dim) leading-tight truncate">{subtitle}</span>
+          <span className="text-2xs text-(--t-text-dim) leading-tight truncate">{subtitle}</span>
         )}
       </span>
       {children}

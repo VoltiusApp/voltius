@@ -1,3 +1,4 @@
+import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { getRuleSet } from "@/services/teamObjects";
 import { describeRuleSetChange, type RuleSetChange } from "@/services/ruleSetDiff";
 import { useRuleSetPromptStore } from "@/stores/ruleSetPromptStore";
@@ -21,8 +22,9 @@ export function confirmRuleSetMove(teamId: string, from: string | null, to: stri
   const key = `${teamId}|${from}|${to}`;
   const cached = answers.get(key);
   if (cached && Date.now() - cached.at < ANSWER_TTL_MS) return cached.answer;
+  const windowId = focusedWorkspaceWindow()?.id ?? null;
   const answer = changesBetween(teamId, from, to).then((changes) =>
-    changes && changes.length === 0 ? true : useRuleSetPromptStore.getState().ask({ kind: "move", teamId, changes }));
+    changes && changes.length === 0 ? true : useRuleSetPromptStore.getState().ask({ kind: "move", teamId, changes }, windowId));
   answers.set(key, { at: Date.now(), answer });
   void answer.then(() => answers.set(key, { at: Date.now(), answer }));
   return answer;

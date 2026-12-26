@@ -1,0 +1,169 @@
+{
+  "hosts": {
+    "toolbar": {
+      "filterPlaceholder": "ホストを絞り込み...",
+      "openSerialConsole": "シリアルコンソールを開く",
+      "serial": "シリアル",
+      "terminal": "ターミナル",
+      "importExport": "インポート/エクスポート",
+      "import": "インポート…",
+      "export": "エクスポート…",
+      "importFrom": "インポート元",
+      "newHost": "新規ホスト",
+      "newSerialHost": "新規シリアルホスト",
+      "newFolder": "新規フォルダー",
+      "systemShell": "システム既定"
+    },
+    "shortcut": {
+      "create": "デスクトップショートカットを作成",
+      "created": "ショートカットを作成しました：{{path}}",
+      "failed": "ショートカットを作成できませんでした：{{error}}",
+      "missing": "そのショートカットのホストは、このデバイスにありません。",
+      "refused": "そのリンクはこのデバイスで作成されたショートカットからのものではないため、何も開きません。"
+    },
+    "card": {
+      "pin": "ピン留め",
+      "unpin": "ピン留めを解除",
+      "pinned": "ピン留め済み",
+      "pinnedByTeam": "{{name}} がチーム用にピン留めしました",
+      "pinnedByTeamAndPersonal": "{{name}} がチーム用にピン留めしました · あなたもピン留めしています",
+      "hiddenPinnedByTeam": "自分の表示では非表示 · {{name}} がチーム用にピン留めしました",
+      "teamMemberFallback": "チームメンバー",
+      "unpinForMe": "自分のピン留めを解除",
+      "showInMyView": "自分の表示に表示",
+      "hideForMe": "自分には非表示",
+      "pinForMe": "自分用にピン留め",
+      "unpinForTeam": "チームのピン留めを解除",
+      "pinForTeam": "チーム用にピン留め",
+      "openInSftp": "SFTP で開く",
+      "copyHostnameIp": "ホスト名/IP をコピー",
+      "copiedHost": "{{host}} をコピーしました",
+      "executeSnippet": "スニペットを実行",
+      "enableReachability": "到達性チェックを有効にする",
+      "disableReachability": "到達性チェックを無効にする",
+      "connectTitle": "接続（またはダブルクリック）",
+      "openFilesTitle": "ファイルを開く（またはダブルクリック）",
+      "openWebTitle": "Web ビューで開く（またはダブルクリック）",
+      "openDesktopTitle": "リモートデスクトップを開く（またはダブルクリック）",
+      "openWebWindow": "別ウィンドウで開く",
+      "inUseBy": "{{name}} が使用中",
+      "inUseByOverflow_one": "{{name}} ほか {{count}} 人が使用中",
+      "inUseByOverflow_other": "{{name}} ほか {{count}} 人が使用中",
+      "filesSuffix": "ファイル",
+      "knockProtected": "ノック保護あり。Voltius がノックした後にのみ確認されます。",
+      "knockWindowOpen": "ノック時間枠が開いています",
+      "knockProtectedShort": "ノック保護あり"
+    },
+    "page": {
+      "all": "すべて",
+      "folders": "フォルダー",
+      "new": "新規",
+      "pinned": "ピン留め",
+      "noSearchResults": "「{{search}}」に一致するホストはありません",
+      "ejectMoveTo": "{{name}} に移動",
+      "ejectRemoveFromFolder": "フォルダーから削除",
+      "emptyState": {
+        "title": "ホストがありません",
+        "subtitle": "サーバーを追加すると、ワンクリックで接続できます。",
+        "import": "ホストをインポート",
+        "quickConnect": "保存せずに接続"
+      },
+      "draft": {
+        "unsaved": "未保存"
+      },
+      "bulk": {
+        "executeSnippetOn_one": "{{count}} 台のホストでスニペットを実行",
+        "executeSnippetOn_other": "{{count}} 台のホストでスニペットを実行",
+        "connectHosts": "{{count}} 台のホストに接続",
+        "duplicateHosts": "{{count}} 台のホストを複製",
+        "moveItemsTo_one": "{{count}} 件の項目の移動先",
+        "moveItemsTo_other": "{{count}} 件の項目の移動先",
+        "copyItemsTo_one": "{{count}} 件の項目のコピー先",
+        "copyItemsTo_other": "{{count}} 件の項目のコピー先",
+        "enableReachability": "到達性チェックを有効にする（{{count}} 件）",
+        "disableReachability": "到達性チェックを無効にする（{{count}} 件）",
+        "exportHosts": "{{count}} 台のホストをエクスポート",
+        "deleteItems_one": "{{count}} 件を削除",
+        "deleteItems_other": "{{count}} 件を削除"
+      },
+      "confirmDelete": {
+        "title_one": "{{count}} 件を削除",
+        "title_other": "{{count}} 件を削除",
+        "message_one": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "message_other": "{{count}} 件を削除してもよろしいですか？ この操作は元に戻せません。",
+        "folderCascade_one": "選択したフォルダー内の {{count}} 台のホストも削除されます。",
+        "folderCascade_other": "選択したフォルダー内の {{count}} 台のホストも削除されます。"
+      },
+      "confirmDeleteFolder": {
+        "title": "フォルダーを削除",
+        "message_one": "フォルダー、そのサブフォルダー、および内部の {{count}} 台のホストが削除されます。この操作は元に戻せません。",
+        "message_other": "フォルダー、そのサブフォルダー、および内部の {{count}} 台のホストが削除されます。この操作は元に戻せません。",
+        "messageEmpty": "フォルダーとその中身がすべて削除されます。この操作は元に戻せません。"
+      }
+    },
+    "remoteSessions": {
+      "title": "他のデバイスで稼働中",
+      "kill": "セッションを強制終了",
+      "join": "セッションに参加",
+      "killing": "セッションを強制終了中…",
+      "undo": "元に戻す",
+      "killFailed": "リモートから強制終了できませんでした：セッションを開いて終了してください",
+      "dismiss": "閉じる",
+      "deviceActive": "{{device}} · {{age}} にアクティブ",
+      "unknownDevice": "不明なデバイス"
+    },
+    "teamSessions": {
+      "title": "共有セッション",
+      "joinByCode": "コードで参加",
+      "emptyHint": "共有されたターミナルがここに表示されます。招待リンクやコードをお持ちですか？「コードで参加」をご利用ください。",
+      "live": "ライブ",
+      "sharedBy": "{{name}} が共有",
+      "pasteInviteCode": "招待リンクまたはコードを貼り付けて、非公開セッションに参加します：",
+      "inviteCodePlaceholder": "voltius://join?… または sessionId:token",
+      "join": "参加",
+      "resume": "再開",
+      "invalidCodeFormat": "招待が無効です：ホストから共有されたリンクまたはコードを貼り付けてください",
+      "failedToJoinSession": "セッションに参加できませんでした",
+      "sharedTerminalFallback": "共有ターミナル"
+    },
+    "snippetPicker": {
+      "title": "スニペットを実行",
+      "goToSnippets": "スニペットへ移動",
+      "filterPlaceholder": "スニペットを絞り込み...",
+      "newSnippetTitle": "新規スニペット",
+      "new": "新規",
+      "noSnippetsYet": "スニペットはまだありません",
+      "createSnippet": "スニペットを作成",
+      "noSnippetsMatch": "一致するスニペットがありません",
+      "recent": "最近",
+      "allSnippets": "すべてのスニペット",
+      "hostsSelected_one": "{{count}} 台のホストを選択中",
+      "hostsSelected_other": "{{count}} 台のホストを選択中",
+      "insert": "挿入",
+      "execute": "実行"
+    },
+    "hostCommand": {
+      "labelPre": "{{host}} — 開始前コマンド",
+      "labelPost": "{{host}} — 終了後コマンド",
+      "failed": "{{host}} のホストコマンドが失敗しました：{{error}}",
+      "missingSnippet": "{{host}} のホストコマンドのスニペットが見つかりません",
+      "postPromptTimedOut": "{{host}} の終了後コマンドをスキップしました：60 秒以内に応答がありませんでした"
+    },
+    "connectAs": {
+      "title": "接続ユーザー",
+      "yours": "自分",
+      "hostDefault": "ホストの既定",
+      "vaultDefault": "{{vault}} での自分の ID…",
+      "clearPick": "自分の選択を解除"
+    },
+    "managed": {
+      "badge": "ssh config",
+      "tooltip": "~/.ssh/config で管理 · エイリアス {{alias}}",
+      "bannerTitle": "~/.ssh/config で管理",
+      "bannerBodyBefore": "エイリアス ",
+      "bannerBodyAfter": "。ロックされた項目はファイルに従います。",
+      "detach": "切り離す",
+      "detachMenu": "~/.ssh/config から切り離す"
+    }
+  }
+}

@@ -21,11 +21,6 @@ test("seatCost: adds seats onto current total", () => {
   expect(seatCost(5, 2, 15)).toEqual({ newTotal: 7, monthlyCost: 105 });
 });
 
-test("seatCost: null total falls back to default (3), matching BuySeatsModal", () => {
-  expect(seatCost(null, 1, 15)).toEqual({ newTotal: 4, monthlyCost: 60 });
-  expect(seatCost(null, 1, 15, 3)).toEqual({ newTotal: 4, monthlyCost: 60 });
-});
-
 test("seat state reports unknown instead of question marks", () => {
   expect(seatState(undefined, undefined)).toEqual({ kind: "unknown" });
   expect(seatState(0, null)).toEqual({ kind: "unknown" });

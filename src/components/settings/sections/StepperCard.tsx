@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Icon } from "@iconify/react";
 import { useIsMobile } from "@/utils/platform";
 import { DirtyDot, SETTINGS_SURFACE } from "./shared";
@@ -29,6 +29,38 @@ export interface StepperCardProps {
   };
 }
 
+/** Click-to-type editing for a bounded number: the value turns into an input until Enter, blur or Escape. */
+export function useEditableNumber(value: number, min: number, max: number, onChange: (value: number) => void) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const start = () => {
+    setDraft(String(value));
+    setEditing(true);
+    setTimeout(() => { inputRef.current?.select(); }, 0);
+  };
+  const commit = () => {
+    const parsed = Number(draft);
+    if (Number.isFinite(parsed) && draft.trim() !== "") onChange(clamp(parsed));
+    setEditing(false);
+  };
+  const inputProps = {
+    ref: inputRef,
+    type: "number",
+    value: draft,
+    min,
+    max,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
+    onBlur: commit,
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") commit();
+      else if (e.key === "Escape") setEditing(false);
+    },
+  };
+  return { editing, start, clamp, inputProps };
+}
+
 /**
  * Title + click-to-type value + slider with -/+ and reset. Shared by the UI
  * scale and terminal font size settings, which differ only in their units and
@@ -38,40 +70,12 @@ export default function StepperCard({
   title, desc, value, unit, min, max, step, buttonStep, onChange, onReset, dirty, labels,
 }: StepperCardProps) {
   const isMobile = useIsMobile();
-  const [editing, setEditing] = useState(false);
-  const [inputValue, setInputValue] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const clamp = (v: number) => Math.min(max, Math.max(min, v));
-
-  const startEditing = () => {
-    setInputValue(String(value));
-    setEditing(true);
-    setTimeout(() => { inputRef.current?.select(); }, 0);
-  };
-
-  const commitEdit = () => {
-    const parsed = Number(inputValue);
-    if (Number.isFinite(parsed) && inputValue.trim() !== "") onChange(clamp(parsed));
-    setEditing(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") commitEdit();
-    else if (e.key === "Escape") setEditing(false);
-  };
+  const { editing, start: startEditing, clamp, inputProps } = useEditableNumber(value, min, max, onChange);
 
   const valueControl = editing ? (
     <input
-      ref={inputRef}
-      type="number"
-      value={inputValue}
-      onChange={(e) => setInputValue(e.target.value)}
-      onBlur={commitEdit}
-      onKeyDown={handleKeyDown}
+      {...inputProps}
       className="text-sm font-semibold px-2 h-12 rounded-lg w-20 text-center bg-(--t-bg-elevated) text-(--t-text-secondary) border border-(--t-accent) outline-hidden"
-      min={min}
-      max={max}
     />
   ) : (
     <button
@@ -138,15 +142,8 @@ export default function StepperCard({
         </div>
         {editing ? (
           <input
-            ref={inputRef}
-            type="number"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onBlur={commitEdit}
-            onKeyDown={handleKeyDown}
+            {...inputProps}
             className="text-xs font-semibold px-2 py-1 rounded-md w-16 text-center bg-(--t-bg-input) text-(--t-text-secondary) border border-(--t-accent) outline-hidden"
-            min={min}
-            max={max}
           />
         ) : (
           <button

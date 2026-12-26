@@ -70,13 +70,13 @@ pub(crate) fn with_causes(e: &dyn std::error::Error) -> String {
 }
 
 /// reqwest client builder with a platform-appropriate TLS stack. reqwest carries no crypto
-/// provider of its own, so ring is installed as the process default first.
+/// provider of its own, so ours is installed as the process default first.
 ///
 /// On Android, reqwest's rustls-platform-verifier trust store is *uninitialised* and hangs
 /// the TLS handshake forever — every HTTPS request, including cloud login, never completes.
 /// We hand reqwest a preconfigured rustls config with bundled webpki roots instead.
 pub(crate) fn client_builder() -> reqwest::ClientBuilder {
-    crate::tls::install_ring_provider();
+    crate::tls::install_default_provider();
     let builder = reqwest::Client::builder().user_agent("Voltius");
     #[cfg(target_os = "android")]
     let builder = builder.use_preconfigured_tls(android_tls_config());
@@ -121,7 +121,7 @@ fn android_tls_config() -> rustls::ClientConfig {
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         rustls::ClientConfig::builder_with_provider(crate::tls::provider())
             .with_safe_default_protocol_versions()
-            .expect("ring provider supports the default TLS protocol versions")
+            .expect("aws-lc-rs provider supports the default TLS protocol versions")
             .with_root_certificates(roots)
             .with_no_client_auth()
     })

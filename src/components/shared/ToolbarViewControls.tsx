@@ -11,9 +11,13 @@ import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
+import { useWindowView } from "@/stores/workspaceWindowScope";
+import type { SortMode } from "@/utils/sortMode";
+import type { TFunction } from "i18next";
 
 /** Focus a search/filter input when the user presses the `filter` shortcut (Ctrl+F). */
 export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
+  const view = useWindowView();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (matchShortcut("filter", e)) {
@@ -22,13 +26,13 @@ export function useFilterShortcut(ref: RefObject<HTMLInputElement | null>) {
         ref.current?.select();
       }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [ref]);
+    view.addEventListener("keydown", handler);
+    return () => view.removeEventListener("keydown", handler);
+  }, [ref, view]);
 }
 
 export type LayoutMode = "grid" | "list";
-export type SortMode = "name-asc" | "name-desc" | "newest" | "oldest" | "role-asc";
+export type { SortMode };
 
 export const SORT_MODE_ICONS: Record<SortMode, string> = {
   "name-asc":  "lucide:arrow-up-a-z",
@@ -36,7 +40,21 @@ export const SORT_MODE_ICONS: Record<SortMode, string> = {
   newest:      "lucide:arrow-down-0-1",
   oldest:      "lucide:arrow-up-0-1",
   "role-asc":  "lucide:shield",
+  custom:      "lucide:grip-vertical",
 };
+
+export type SortOption = { value: SortMode; label: string; icon: string };
+
+export function sortOptions(t: TFunction, { custom, extra }: { custom?: boolean; extra?: SortOption[] } = {}): SortOption[] {
+  return [
+    ...(extra ?? []),
+    { value: "name-asc",  label: t("shared.sort.nameAsc"), icon: SORT_MODE_ICONS["name-asc"] },
+    { value: "name-desc", label: t("shared.sort.nameDesc"), icon: SORT_MODE_ICONS["name-desc"] },
+    { value: "newest",    label: t("shared.sort.newest"), icon: SORT_MODE_ICONS.newest },
+    { value: "oldest",    label: t("shared.sort.oldest"), icon: SORT_MODE_ICONS.oldest },
+    ...(custom ? [{ value: "custom" as const, label: t("shared.sort.custom"), icon: SORT_MODE_ICONS.custom }] : []),
+  ];
+}
 
 export const LAYOUT_MODE_ICONS: Record<LayoutMode, string> = {
   grid: "lucide:layout-grid",
@@ -52,7 +70,8 @@ interface Props {
   onLayoutModeChange: (v: LayoutMode) => void;
   sortMode: SortMode;
   onSortModeChange: (v: SortMode) => void;
-  extraSortOptions?: { value: SortMode; label: string; icon: string }[];
+  extraSortOptions?: SortOption[];
+  customOrder?: boolean;
   filterWidth?: number;
   availableTags?: string[];
   tagCounts?: Record<string, number>;
@@ -123,6 +142,7 @@ export function ToolbarViewControls({
   sortMode,
   onSortModeChange,
   extraSortOptions,
+  customOrder,
   filterWidth = 144,
   availableTags,
   tagCounts,
@@ -160,13 +180,7 @@ export function ToolbarViewControls({
           value={sortMode}
           menuWidth={200}
           className="-ml-1"
-          options={[
-            ...(extraSortOptions ?? []),
-            { value: "name-asc",  label: t("shared.sort.nameAsc"), icon: "lucide:arrow-up-a-z" },
-            { value: "name-desc", label: t("shared.sort.nameDesc"), icon: "lucide:arrow-down-a-z" },
-            { value: "newest",    label: t("shared.sort.newest"), icon: "lucide:arrow-down-0-1" },
-            { value: "oldest",    label: t("shared.sort.oldest"), icon: "lucide:arrow-up-0-1" },
-          ]}
+          options={sortOptions(t, { custom: customOrder, extra: extraSortOptions })}
           onChange={onSortModeChange}
         />
       </div>
@@ -527,18 +541,14 @@ function TagRow({
               <button
                 onClick={(e) => { e.stopPropagation(); onStartEdit(); }}
                 title={t("shared.tagFilter.renameTagTitle")}
-                className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+                className="p-1 rounded-sm transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card) hover:text-(--t-text-primary) focus-visible:bg-(--t-bg-card) focus-visible:text-(--t-text-primary)"
               >
                 <Icon icon="lucide:pencil" width={13} />
               </button>
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete(); }}
                 title={t("shared.tagFilter.deleteTagButtonTitle")}
-                className="p-1 rounded-sm transition-colors text-(--t-text-dim)"
-                onMouseEnter={(e) => { e.currentTarget.style.background = "#3D1515"; e.currentTarget.style.color = "#F87171"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+                className="p-1 rounded-sm transition-colors text-(--t-text-dim) hover:bg-[#3D1515] hover:text-[#F87171] focus-visible:bg-[#3D1515] focus-visible:text-[#F87171]"
               >
                 <Icon icon="lucide:trash-2" width={13} />
               </button>

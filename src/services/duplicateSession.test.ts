@@ -82,6 +82,15 @@ describe("duplicateSession", () => {
     expect(beginLocalSession).toHaveBeenCalledWith("/bin/zsh", "/home/kipavy/work");
   });
 
+  test("a saved local host opens from its record, keeping its startup settings", () => {
+    sessions = [{ ...ssh, type: "local", connectionId: "c-local", connectionName: "tmux first" }];
+    useTerminalCwdStore.getState().setCwd("s1", "/other/project");
+    const id = duplicateSession("s1", "tab");
+    expect(beginSession).toHaveBeenCalledWith("c-local", "/other/project");
+    expect(beginLocalSession).not.toHaveBeenCalled();
+    expect(id).toBe("sess-of-c-local");
+  });
+
   test("falls back to the default directory when the source never reported one", () => {
     duplicateSession("s1", "tab");
     expect(beginSession).toHaveBeenCalledWith("c1", undefined);

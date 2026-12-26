@@ -1,37 +1,25 @@
-import { useRef, useState } from "react";
-import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
+import { usePersonalSecretField } from "@/hooks/usePersonalSecretField";
 import { decodeStoredTotp, editedTotp } from "@/services/totpSecret";
+
+const TOTP_CODEC = {
+  decode: (stored: string | null | undefined) => {
+    const totp = decodeStoredTotp(stored);
+    return totp && { secret: totp.secret, flag: totp.autofill };
+  },
+  edited: editedTotp,
+};
 
 /** A host's or identity's TOTP field: state, loading from the store, and what a save writes. */
 export function useTotpField(vaultId: string) {
-  const [secret, setSecret] = useState("");
-  const [autofill, setAutofill] = useState(false);
-  const dirty = useRef(false);
-  const teamVault = resolveTeamIdForVaultId(vaultId) !== null;
-
-  const edit = <T,>(set: (v: T) => void, markDirty: () => void) => (v: T) => {
-    markDirty();
-    dirty.current = true;
-    set(v);
-  };
-
+  const field = usePersonalSecretField(vaultId, TOTP_CODEC);
   return {
-    secret,
-    autofill,
-    load: (stored: string | null | undefined) => {
-      const totp = decodeStoredTotp(stored);
-      if (!totp || dirty.current) return;
-      setSecret(totp.secret);
-      setAutofill(totp.autofill);
+    secret: field.secret,
+    autofill: field.flag,
+    load: field.load,
+    edited: field.edited,
+    fieldProps: (markDirty: () => void) => {
+      const { onSecret, onFlag } = field.handlers(markDirty);
+      return { secret: field.secret, autofill: field.flag, teamVault: field.teamVault, onSecret, onAutofill: onFlag };
     },
-    /** null leaves the stored value alone, "" removes it. */
-    edited: () => editedTotp(dirty.current, teamVault, secret, autofill),
-    fieldProps: (markDirty: () => void) => ({
-      secret,
-      autofill,
-      teamVault,
-      onSecret: edit(setSecret, markDirty),
-      onAutofill: edit(setAutofill, markDirty),
-    }),
   };
 }

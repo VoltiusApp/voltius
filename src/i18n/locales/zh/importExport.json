@@ -94,16 +94,20 @@
       "resultVaultNote": "跨 {{count}} 个保险库",
       "resultError": "错误：{{error}}",
       "resultImportedWithErrors_other": "已导入 {{count}} 个项目{{vaultNote}}，{{errors}} 个失败。",
+      "resultUnresolvedLinks_other": "{{count}} 个关联无法恢复：{{items}}。",
+      "resultOriginalsKept_other": "由于副本不完整，保留了 {{count}} 个原始项目。",
       "groupNotImported": "未导入",
       "viaJump": "经由 {{hosts}}",
       "teamKeysWarning": "这些私钥将与 {{team}} 的所有成员共享。",
+      "newerBackup": "此备份由较新版本的 Voltius 创建。此版本无法识别的内容将被跳过。请更新 Voltius 以导入全部内容。",
       "notice": {
         "pattern": "模式：应用于匹配的主机，本身不会导入",
         "match": "Match 块：不支持，已忽略",
         "include": "无法读取 Include",
         "includeOutside": "~/.ssh 之外的 Include：未读取",
         "key": "IdentityFile 路径包含无法解析的占位符",
-        "proxyCommand": "暂不支持 ProxyCommand"
+        "proxyCommand": "暂不支持 ProxyCommand",
+        "unreadable": "无法读取：Termius 没有为这些记录保存 ID"
       }
     },
     "fileInput": {
@@ -133,6 +137,7 @@
         "shortcuts": { "label": "快捷键" },
         "appSettings": { "label": "应用设置" },
         "recentPeople": { "label": "最近的联系人" },
+        "sftpPairs": { "label": "SFTP 配对" },
         "vaults": { "label": "保险库" }
       },
       "describe": {
@@ -146,6 +151,8 @@
         "appSettingsDefault": "默认设置",
         "recentPeople_one": "{{count}} 位最近联系人",
         "recentPeople_other": "{{count}} 位最近联系人",
+        "sftpPairs_one": "{{count}} 个已保存的配对",
+        "sftpPairs_other": "{{count}} 个已保存的配对",
         "vaults_one": "{{count}} 个保险库",
         "vaults_other": "{{count}} 个保险库"
       }
@@ -184,13 +191,23 @@
       },
       "putty": {
         "sub": ".reg 或会话",
-        "hint": "在 Windows 上从注册表读取已保存的会话，在 Linux 和 macOS 上从 ~/.putty/sessions 读取。也可以拖入 .reg 导出文件或粘贴会话文件。将导入 SSH 和串口会话、代理和隧道，密钥文件不会导入。",
+        "hint": "在 Windows 上从注册表读取已保存的会话，在 Linux 和 macOS 上从 ~/.putty/sessions 读取。也可以拖入 .reg 导出文件或粘贴会话文件。将导入 SSH、串口和 Telnet 会话、代理和隧道，密钥文件不会导入。",
         "placeholder": "将 PuTTY .reg 导出文件拖到此处，或粘贴会话文件…"
       },
       "securecrt": {
         "sub": "会话 .ini · XML 导出",
-        "hint": "自动提取会读取 SecureCRT 的本地配置。也可以拖入会话的 .ini 文件（Config/Sessions），或通过 File → Export Settings 导出的 XML 文件。SSH 和串口会话会连同已保存的密码一起导入；Telnet、RLogin、Raw 等其他协议会被跳过。",
+        "hint": "自动提取会读取 SecureCRT 的本地配置。也可以拖入会话的 .ini 文件（Config/Sessions），或通过 File → Export Settings 导出的 XML 文件。将导入 SSH、串口和 Telnet 会话，其中 SSH 和 Telnet 会话会连同已保存的密码一起导入；RLogin、Raw 等其他协议会被跳过。",
         "placeholder": "将 SecureCRT 会话 .ini 文件或 .xml 导出文件拖到此处，或粘贴其内容…"
+      },
+      "remmina": {
+        "sub": "配置文件 · .remmina",
+        "hint": "从 ~/.local/share/remmina 读取 Remmina 配置文件（Linux）。也可以拖入 .remmina 文件。RDP、VNC 和 SSH 配置文件会连同已保存的密码一起导入，存放在系统密钥环中的密码除外；其他协议会被跳过。",
+        "placeholder": "将 .remmina 配置文件拖到此处，或粘贴其内容…"
+      },
+      "rdpfile": {
+        "sub": "远程桌面 .rdp",
+        "hint": "打开由“远程桌面连接”保存的 .rdp 文件。其中保存的密码绑定到写入它的 Windows 账户，不会被导入。",
+        "placeholder": "将 .rdp 文件拖到此处，或粘贴其内容…"
       }
     },
     "menu": {

@@ -1,0 +1,19 @@
+<resources>
+    <string name="tunnel_channel_name">バックグラウンド接続</string>
+    <string name="tunnel_notification_text">タップしてポートフォワーディングを管理</string>
+    <plurals name="tunnel_notification_title">
+        <item quantity="one">%d 個のポートを転送中</item>
+        <item quantity="other">%d 個のポートを転送中</item>
+    </plurals>
+    <string name="session_notification_text">タップして Voltius に戻る</string>
+    <plurals name="session_notification_title">
+        <item quantity="one">SSH セッション %d 件が接続中</item>
+        <item quantity="other">SSH セッション %d 件が接続中</item>
+    </plurals>
+    <string name="shortcut_host_removed">このホストは削除されました</string>
+    <string name="tunnel_action_stop">トンネルを停止</string>
+    <plurals name="tunnel_notification_more">
+        <item quantity="one">他 %d 件</item>
+        <item quantity="other">他 %d 件</item>
+    </plurals>
+</resources>

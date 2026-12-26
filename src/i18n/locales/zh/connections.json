@@ -38,6 +38,20 @@
         "searchPlaceholder": "搜索代码片段…"
       }
     },
+    "loginScripts": {
+      "title": "自动应答",
+      "purpose": "适用于登录后会提问的服务器，例如显示菜单。如果只想运行命令，请使用“会话前置命令”。",
+      "hint": "Voltius 会等待文本出现，输入你的回答并按回车。仅在新 shell 中运行。“等待文本”是区分大小写的正则表达式：`$` 需写成 `\\$`。回答以明文保存并同步，请勿填写密码。",
+      "expectPlaceholder": "留空：立即输入",
+      "sendPlaceholder": "命令或回答",
+      "expectLabel": "等待文本",
+      "sendLabel": "然后输入",
+      "add": "添加应答",
+      "remove": "移除应答",
+      "invalidRegex": "无效的正则表达式",
+      "notifyTimeout": "{{host}} 的自动应答已停止：等待的文本未出现",
+      "notifyInvalid": "{{host}} 的自动应答已停止：“等待文本”的正则无效"
+    },
     "form": {
       "titleEdit": "编辑主机",
       "titleNew": "新建主机",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "网页 (HTTP/HTTPS)",
+      "protocolVnc": "VNC（远程桌面）",
+      "protocolRdp": "RDP（远程桌面）",
+      "protocolTelnet": "Telnet（未加密）",
+      "protocolLocal": "本地终端",
+      "localShell": "Shell",
+      "localDefaultShell": "默认 Shell",
+      "localCwd": "工作目录",
+      "localCwdHint": "留空则从主目录启动，支持 ~ 和 $HOME。",
+      "localStartupCommand": "启动命令",
+      "localStartupCommandHint": "Shell 启动后自动输入；命令结束（例如退出 tmux 会话）后回到 Shell 提示符。",
       "webdavUrl": "服务器 URL",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "请输入 http:// 或 https:// 地址，不要包含用户名、密码、? 或 #",
       "webdavPlaintextWarning": "未加密——密码将以明文发送。如果服务器支持，请使用 https://。",
+      "telnetPlaintextWarning": "未加密：用户名、密码以及你输入的所有内容都会以明文发送。请只在可信的管理网络中使用 Telnet，或通过跳板主机连接。",
       "hostIp": "主机 / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "传统算法",
@@ -70,6 +95,9 @@
       "shellIntegration": "Shell 集成",
       "keepalive": "保持连接",
       "inheritKeepalive": "继承（{{label}}）",
+      "authTimeout": "认证超时",
+      "authTimeoutHint": "等待服务器接受登录的时间。留空则使用全局设置。",
+      "authTimeoutInherit": "默认（{{seconds}} 秒）",
       "persistentSession": "持久会话",
       "mux": {
         "unknown": "尚未检查。请先连接到此主机，查看它有什么。",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "继承（{{state}}）",
       "ftpsToggle": "显式 FTPS（AUTH TLS）",
       "httpsToggle": "使用 HTTPS",
+      "desktopViewOnly": "仅查看",
+      "desktopViewOnlyHint": "打开桌面时不发送键盘、鼠标或剪贴板；可在标签页工具栏中关闭。",
+      "vncUsernameHint": "在 Mac 上，请使用登录时的帐户名称。",
+      "telnetLoginHint": "服务器要求登录名时发送用户名，要求密码时发送密码。两者都留空则由你自己输入。",
+      "rdpDomain": "域",
+      "rdpDomainHint": "用于域帐户，例如 CORP 或 corp.example.com。本地帐户请留空。",
+      "rdpKdc": "域控制器 (KDC)",
+      "rdpKdcHint": "用于 Kerberos 登录，例如 dc1.corp.example.com。留空则根据域查找；若无响应，则使用 NTLM。",
+      "rdpGateway": "RD 网关",
+      "rdpGatewayHint": "用于只能通过远程桌面网关访问的计算机，例如 gateway.corp.example.com（除非加上 :端口，否则使用 443 端口）。留空则直接连接。",
+      "rdpGatewaySignIn": "网关登录",
+      "rdpGatewaySameAsHost": "与此主机相同",
+      "rdpGatewayRouteOff": "跳板机、代理和端口敲门不适用：Voltius 直接连接到 RD 网关。",
       "anonymousLogin": "匿名登录",
       "keychainIdentity": "密钥链身份",
       "passphrase": "口令",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "本地回显",
+      "options": {
+        "auto": "本地回显：自动",
+        "on": "本地回显：始终开启",
+        "off": "本地回显：始终关闭"
+      },
+      "hints": {
+        "auto": "在服务器接管回显之前本地回显",
+        "on": "适用于声称回显但实际不回显的设备。输入的密码也会显示",
+        "off": "适用于自行回显的控制台端口"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "没有环境变量",
       "emptySubtitle": "连接到此主机时将会设置变量",
@@ -225,6 +279,15 @@
       "hint": "按住拖拽可排序 · 在到达最终主机前按顺序连接",
       "removeAriaLabel": "移除跳板机",
       "addButton": "添加跳板机"
+    },
+    "sshAgent": {
+      "option": "SSH 代理",
+      "identityHint": "要使用 SSH 代理，请选择“无身份”。",
+      "anyKey": "代理提供的任意密钥",
+      "notHeld": "当前不在代理中",
+      "hint": "密钥保留在发起连接的设备的代理中，由代理签名。支持硬件密钥。",
+      "reload": "重新加载密钥",
+      "desktopOnly": "通过 SSH 代理登录仅适用于桌面应用。"
     },
     "keySelector": {
       "inlinePrivateKey": "内联私钥",
@@ -314,6 +377,14 @@
       "autofillHint": "Voltius 会自动回答服务器的验证码请求。此时保险库同时保存两个因素。",
       "autofillNeedsSecret": "请先在上方输入有效的 TOTP 密钥。",
       "teamDisabled": "TOTP 密钥只保存在个人保险库中。服务器询问时，Voltius 会向你询问验证码。"
+    },
+    "sudo": {
+      "password": "sudo 密码",
+      "usesLogin": "使用登录密码",
+      "hint": "只有在运行仅包含 <code>{{variable}}</code> 的代码片段时，才会输入到终端。",
+      "teamDisabled": "sudo 密码只保存在个人保险库中。在团队主机上请自行输入。",
+      "useLogin": "sudo 使用登录密码",
+      "useLoginHint": "发送 Voltius 登录时使用的密码。"
     }
   }
 }

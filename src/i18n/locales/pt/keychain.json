@@ -59,6 +59,10 @@
         "folderCascade_one": "{{count}} item arquivado nas pastas selecionadas também será excluído.",
         "folderCascade_other": "{{count}} itens arquivados nas pastas selecionadas também serão excluídos.",
         "folderCascade_many": "{{count}} itens arquivados nas pastas selecionadas também serão excluídos."
+      },
+      "emptyState": {
+        "title": "Seu keychain está vazio",
+        "body": "Salve chaves SSH e identidades uma vez e reutilize-as em vários hosts."
       }
     },
     "cards": {
@@ -161,6 +165,9 @@
     "dropZone": {
       "loaded": "Arquivo de chave carregado",
       "error": "Não foi possível ler o arquivo",
+      "errorNamed": "Não foi possível ler {{name}}",
+      "tooLarge": "{{name}} é grande demais (máx. {{limit}})",
+      "multiplePerField": "Solte no máximo uma chave privada, uma chave pública e um certificado",
       "dropToLoad": "Solte o arquivo de chave para carregar",
       "dropHere": "Solte um arquivo de chave aqui",
       "hint": ".pem, .key, .pub ou qualquer arquivo de chave SSH"

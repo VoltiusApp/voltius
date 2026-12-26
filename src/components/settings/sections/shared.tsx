@@ -15,6 +15,7 @@ import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import RowActionsButton from "@/components/mobile/RowActionsButton";
 import { useLongPress } from "@/components/mobile/useLongPress";
 import { ROW_ATTR, ROW_CONTROL_ATTR } from "@/components/settings/settingsMobileCore";
+import { AdaptiveDialog } from "@/components/shared/AdaptiveDialog";
 
 export const SETTINGS_SURFACE = "rounded-lg bg-(--t-bg-elevated) border border-(--t-border)";
 export const SETTINGS_ROW_BUTTON = "shrink-0 text-xs px-2.5 py-1.5 rounded-lg font-medium bg-(--t-bg-input) text-(--t-text-primary) transition-opacity hover:opacity-75 disabled:opacity-50";
@@ -35,7 +36,7 @@ export function SettingsGroup({ title, divided, className, children }: {
     // M3 list: section header + flat rows edge to edge (the page keeps 16 px gutters).
     return (
       <div className={className}>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">{title}</h3>
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">{title}</h3>
         <div data-settings-list className="-mx-4">
           <InSettingsGroup.Provider value={true}>{children}</InSettingsGroup.Provider>
         </div>
@@ -44,7 +45,7 @@ export function SettingsGroup({ title, divided, className, children }: {
   }
   return (
     <div className={className}>
-      <h3 className="text-xs font-bold uppercase tracking-widest mb-3 text-(--t-text-dim)">
+      <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-3 text-(--t-text-dim)">
         {title}
       </h3>
       <div
@@ -138,10 +139,12 @@ export function RowControl({ managed, note, children }: { managed: RowManaged; n
   return managed.locked ? <Managed policyKey={managed.key!} note={note}>{children}</Managed> : <>{children}</>;
 }
 
-export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
+export function ActionItem({ icon, label, sub, badge, danger, disabled, onClick }: {
   icon: string;
   label: string;
   sub: string;
+  /** Shown after the label, e.g. a plan badge. */
+  badge?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -160,7 +163,7 @@ export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
       >
         <Icon icon={icon} width={22} className="shrink-0" style={{ color: danger ? "var(--t-status-error)" : "var(--t-accent)" }} />
         <span className="flex-1 min-w-0">
-          <span className="block text-base" style={{ color: danger && !disabled ? "var(--t-status-error)" : color }}>{label}</span>
+          <span className="flex items-center gap-2 text-base" style={{ color: danger && !disabled ? "var(--t-status-error)" : color }}>{label}{badge}</span>
           <span className="block text-sm mt-0.5 text-(--t-text-dim)">{sub}</span>
         </span>
       </button>
@@ -193,7 +196,7 @@ export function ActionItem({ icon, label, sub, danger, disabled, onClick }: {
         style={{ color: danger ? "var(--t-status-error)" : "var(--t-accent)", marginTop: 2 }}
       />
       <div>
-        <p className="text-sm font-medium" style={{ color }}>{label}</p>
+        <p className="flex items-center gap-2 text-sm font-medium" style={{ color }}>{label}{badge}</p>
         <p className="text-xs mt-0.5 text-(--t-text-dim)">{sub}</p>
       </div>
     </button>
@@ -477,24 +480,17 @@ export function FormButtons({ onCancel, submitLabel, submitting }: {
   );
 }
 
-/**
- * Centered modal card used by the settings dialogs: scrim that closes on an
- * outside click, and a header with the title and a close button.
- */
 export function SettingsDialog({ title, onClose, children }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="w-80 rounded-xl p-5 shadow-2xl bg-(--t-bg-terminal) border border-(--t-border)"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AdaptiveDialog
+      onClose={onClose}
+      title={title}
+      className="w-80 p-5"
+      desktopHeader={
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-(--t-text-primary)">{title}</h2>
           <button
@@ -504,8 +500,9 @@ export function SettingsDialog({ title, onClose, children }: {
             <Icon icon="lucide:x" width={14} />
           </button>
         </div>
-        {children}
-      </div>
-    </div>
+      }
+    >
+      {children}
+    </AdaptiveDialog>
   );
 }

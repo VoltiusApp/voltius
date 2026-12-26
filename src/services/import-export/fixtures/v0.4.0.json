@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "exported_at": "2026-01-01T00:00:00.000Z",
+  "folders": [
+    {
+      "_eid": "f0",
+      "name": "Servers",
+      "object_type": "connection"
+    },
+    {
+      "_eid": "f1",
+      "name": "Prod",
+      "object_type": "connection",
+      "parent_folder_eid": "f0"
+    },
+    {
+      "_eid": "f2",
+      "name": "Keys",
+      "object_type": "keychain"
+    },
+    {
+      "_eid": "f3",
+      "name": "Tunnels",
+      "object_type": "port_forwarding"
+    },
+    {
+      "_eid": "f4",
+      "name": "Scripts",
+      "object_type": "snippet"
+    }
+  ],
+  "connections": [
+    {
+      "name": "bastion",
+      "host": "bastion.example.com",
+      "port": 22,
+      "username": "ops",
+      "auth_type": "key",
+      "tags": [
+        "prod"
+      ],
+      "key_id": "k-deploy",
+      "icon": "lucide:shield",
+      "agent_forwarding": true,
+      "_eid": "c0",
+      "_key_eid": "k0",
+      "_folder_eid": "f0"
+    },
+    {
+      "name": "app",
+      "host": "10.0.0.5",
+      "port": 2222,
+      "username": "deploy",
+      "auth_type": "password",
+      "tags": [
+        "prod"
+      ],
+      "pre_command": "uptime",
+      "post_command": "whoami",
+      "terminal_encoding": "utf-8",
+      "env_vars": [
+        {
+          "id": "e-1",
+          "key": "APP_ENV",
+          "value": "production"
+        }
+      ],
+      "persist_session": true,
+      "connection_type": "ssh",
+      "_eid": "c1",
+      "password": "fake-password-app",
+      "_identity_eid": "i0",
+      "_folder_eid": "f1",
+      "jump_hosts": [
+        {
+          "id": "j-1",
+          "host": "bastion.example.com",
+          "port": 22,
+          "username": "ops",
+          "_connection_eid": "c0"
+        }
+      ]
+    },
+    {
+      "name": "legacy",
+      "host": "192.0.2.10",
+      "port": 22,
+      "username": "root",
+      "auth_type": "key",
+      "tags": [],
+      "_eid": "c2",
+      "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nfake-inline-key\n-----END OPENSSH PRIVATE KEY-----",
+      "passphrase": "fake-inline-passphrase"
+    }
+  ],
+  "identities": [
+    {
+      "_eid": "i0",
+      "name": "ops",
+      "username": "ops",
+      "password": "fake-password-ops",
+      "tags": [
+        "team"
+      ],
+      "_key_eid": "k0",
+      "_folder_eid": "f2"
+    }
+  ],
+  "keys": [
+    {
+      "_eid": "k0",
+      "name": "deploy",
+      "key_type": "ed25519",
+      "tags": [
+        "ci"
+      ],
+      "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nfake-deploy-key\n-----END OPENSSH PRIVATE KEY-----",
+      "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeDeployKey ops@example",
+      "passphrase": "fake-key-passphrase",
+      "_folder_eid": "f2"
+    }
+  ],
+  "snippets": [
+    {
+      "_eid": "s0",
+      "name": "hello",
+      "content": "echo hello",
+      "description": "says hello",
+      "tags": [
+        "demo"
+      ],
+      "favorite": true,
+      "only_for_connection_tags": [
+        "prod"
+      ],
+      "only_for_distros": [
+        "debian"
+      ],
+      "_folder_eid": "f4"
+    },
+    {
+      "_eid": "s1",
+      "name": "release",
+      "content": "echo release",
+      "tags": [],
+      "favorite": false,
+      "only_for_connection_tags": [],
+      "only_for_distros": []
+    }
+  ],
+  "portForwardingRules": [
+    {
+      "_eid": "p0",
+      "name": "db",
+      "local_port": 5432,
+      "remote_port": 5432,
+      "remote_host": "127.0.0.1",
+      "tunnel_type": "remote",
+      "bind_host": "0.0.0.0",
+      "target_host": "db.internal",
+      "description": "postgres",
+      "_connection_eids": [
+        "c1"
+      ],
+      "_folder_eid": "f3"
+    }
+  ]
+}

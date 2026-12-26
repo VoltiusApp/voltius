@@ -1,4 +1,4 @@
-import type { Connection, Identity } from "@/types";
+import type { Connection, Identity, SshAgentLogin } from "@/types";
 
 export interface ResolvedCredentials {
   username: string;
@@ -48,11 +48,25 @@ export async function keyMaterial(keyId: string, fetchSecret: FetchSecret, certi
   return certificate ? `${privateKey!.trimEnd()}\n${certificate}\n` : privateKey;
 }
 
+const AGENT_MATERIAL = "voltius-ssh-agent";
+
+/** Stands where a private key would: the backend asks the SSH agent to sign instead.
+ *  Read by `Choice::parse` in src-tauri/src/ssh/agent.rs. */
+export const agentKeyMaterial = (agent: SshAgentLogin): string =>
+  [AGENT_MATERIAL, ...(agent.key ? [agent.key] : [])].join("\n");
+
+/** The key `material` asks the agent for, null for any; undefined when it is no agent material. */
+export function agentKeyOf(material: string | undefined): string | null | undefined {
+  const [marker, key] = material?.split("\n") ?? [];
+  return marker === AGENT_MATERIAL ? key ?? null : undefined;
+}
+
 interface ConnKey {
   id: string;
   username: string;
   key_id?: string;
   identity_id?: string;
+  ssh_agent?: SshAgentLogin;
   connection_type?: Connection["connection_type"];
 }
 
@@ -81,6 +95,8 @@ export async function resolveCredentials(
   const password = (await fetchSecret(`password:${conn.id}`)) ?? undefined;
   // A database host's key:<id> is its TLS client key, never an SSH key.
   if (conn.connection_type === "database") return { username: conn.username, password };
+  // A key set later by a version without the agent, or by the SSH config, wins.
+  if (conn.ssh_agent && !conn.key_id) return { username: conn.username, password, privateKey: agentKeyMaterial(conn.ssh_agent) };
   const privateKey = conn.key_id
     ? await keyMaterial(conn.key_id, fetchSecret, certificateOf)
     : (await fetchSecret(`key:${conn.id}`)) ?? undefined;

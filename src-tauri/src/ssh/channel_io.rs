@@ -21,14 +21,16 @@ pub struct ChannelIo {
 #[derive(Default)]
 struct CloseWatch {
     remote_exit: bool,
+    clean_exit: bool,
 }
 
 impl CloseWatch {
     fn observe(&mut self, msg: Option<&ChannelMsg>) -> Option<bool> {
         match msg {
             Some(ChannelMsg::Close) | None => Some(self.remote_exit),
-            Some(ChannelMsg::ExitStatus { .. } | ChannelMsg::ExitSignal { .. }) => {
+            Some(msg @ (ChannelMsg::ExitStatus { .. } | ChannelMsg::ExitSignal { .. })) => {
                 self.remote_exit = true;
+                self.clean_exit = matches!(msg, ChannelMsg::ExitStatus { exit_status: 0 });
                 None
             }
             _ => None,
@@ -63,6 +65,7 @@ enum Write {
 
 /// `spawn_channel_io` for callers that already split the channel. A clean exit of the
 /// `multiplexer` wrapper may be a detach, so it ends the session only once that is gone.
+/// A multiplexer that died under the shell is a drop, and the frontend reconnects.
 pub fn spawn_channel_io_split(
     app: AppHandle,
     session_id: &str,
@@ -137,7 +140,7 @@ pub fn spawn_channel_io_split(
                                     Some((handle, key)) => {
                                         persistent_session_state(handle, key)
                                             .await
-                                            .is_some_and(|s| s.ended())
+                                            .is_some_and(|s| s.ended(watch.clean_exit))
                                     }
                                     None => true,
                                 };
@@ -375,6 +378,15 @@ mod tests {
             [None, None, Some(false)]
         );
         assert_eq!(feed(&[Some(ChannelMsg::Close)]), [Some(false)]);
+    }
+
+    #[test]
+    fn only_a_zero_exit_status_is_clean() {
+        for (exit_status, clean) in [(0, true), (1, false), (97, false)] {
+            let mut watch = CloseWatch::default();
+            watch.observe(Some(&ChannelMsg::ExitStatus { exit_status }));
+            assert_eq!(watch.clean_exit, clean, "{exit_status}");
+        }
     }
 
     fn target(json: &str) -> ContainerTarget {

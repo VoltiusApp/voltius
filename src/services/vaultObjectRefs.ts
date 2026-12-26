@@ -65,6 +65,7 @@ function rawRefsOf(cat: VaultObjectCatalogue, kind: VaultClipboardKind, o: Vault
     case "connection": {
       const c = o as Connection;
       add("identity", c.identity_id);
+      add("identity", c.rdp_gateway?.identity_id);
       add("key", c.key_id);
       for (const jh of c.jump_hosts ?? []) {
         // A jump whose host is gone resolves from its snapshot, which may name an identity.
@@ -107,6 +108,7 @@ export function relinkedFields(
         })),
         pre_snippet_id: opt("snippet", c.pre_snippet_id),
         post_snippet_id: opt("snippet", c.post_snippet_id),
+        rdp_gateway: c.rdp_gateway && { ...c.rdp_gateway, identity_id: opt("identity", c.rdp_gateway.identity_id) },
       };
     }
     case "identity": return { key_id: opt("key", (o as Identity).key_id) };

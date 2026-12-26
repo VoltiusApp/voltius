@@ -38,6 +38,20 @@
         "searchPlaceholder": "Rechercher un snippet…"
       }
     },
+    "loginScripts": {
+      "title": "Réponses automatiques",
+      "purpose": "Pour les serveurs qui posent une question après la connexion, comme un menu. Pour simplement lancer une commande, utilisez plutôt « Commande de session avant ».",
+      "hint": "Voltius attend le texte, tape votre réponse et appuie sur Entrée. Ne s'exécute que dans un nouveau shell. « Attendre » est une expression régulière sensible à la casse : écrivez `\\$` pour `$`. Les réponses sont enregistrées et synchronisées en texte brut : n'y mettez pas de mots de passe.",
+      "expectPlaceholder": "Vide : taper tout de suite",
+      "sendPlaceholder": "Commande ou réponse",
+      "expectLabel": "Attendre",
+      "sendLabel": "Puis taper",
+      "add": "Ajouter une réponse",
+      "remove": "Supprimer la réponse",
+      "invalidRegex": "Expression régulière invalide",
+      "notifyTimeout": "Réponses automatiques pour {{host}} arrêtées : le texte attendu n'est pas apparu",
+      "notifyInvalid": "Réponses automatiques pour {{host}} arrêtées : une expression « Attendre » est invalide"
+    },
     "form": {
       "titleEdit": "Modifier l'hôte",
       "titleNew": "Nouvel hôte",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (bureau à distance)",
+      "protocolRdp": "RDP (bureau à distance)",
+      "protocolTelnet": "Telnet (non chiffré)",
+      "protocolLocal": "Terminal local",
+      "localShell": "Shell",
+      "localDefaultShell": "Shell par défaut",
+      "localCwd": "Répertoire de travail",
+      "localCwdHint": "Laissez vide pour démarrer dans votre répertoire personnel. Prend en charge ~ et $HOME.",
+      "localStartupCommand": "Commande de démarrage",
+      "localStartupCommandHint": "Saisie dans le shell une fois lancé. À la fin (par exemple après avoir détaché tmux), vous revenez à l'invite du shell.",
       "webdavUrl": "URL du serveur",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Saisissez une adresse http:// ou https://, sans nom d'utilisateur, mot de passe, ? ni #",
       "webdavPlaintextWarning": "Non chiffré — votre mot de passe est envoyé en clair. Utilisez https:// si le serveur le permet.",
+      "telnetPlaintextWarning": "Non chiffré : le nom d'utilisateur, le mot de passe et tout ce que vous tapez sont envoyés en clair. N'utilisez Telnet que sur un réseau d'administration de confiance, ou passez par un hôte de rebond.",
       "hostIp": "Hôte / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Algorithmes hérités",
@@ -70,6 +95,9 @@
       "shellIntegration": "Intégration au shell",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Hérite ({{label}})",
+      "authTimeout": "Délai d'authentification",
+      "authTimeoutHint": "Durée d'attente avant que le serveur accepte la connexion. Vide : utilise le réglage global.",
+      "authTimeoutInherit": "Par défaut ({{seconds}} s)",
       "persistentSession": "Session persistante",
       "mux": {
         "unknown": "Pas encore vérifié. Connectez-vous d'abord à cet hôte pour voir ce qu'il a.",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "Hérite ({{state}})",
       "ftpsToggle": "FTPS explicite (AUTH TLS)",
       "httpsToggle": "Utiliser HTTPS",
+      "desktopViewOnly": "Lecture seule",
+      "desktopViewOnlyHint": "Ouvre le bureau sans envoyer clavier, souris ni presse-papiers ; la barre d'outils de l'onglet permet de le désactiver.",
+      "vncUsernameHint": "Sur un Mac, utilisez le nom du compte avec lequel vous vous connectez.",
+      "telnetLoginHint": "Envoyé quand le serveur demande l'identifiant, et le mot de passe quand il le demande. Laissez les deux vides pour les saisir vous-même.",
+      "rdpDomain": "Domaine",
+      "rdpDomainHint": "Pour un compte de domaine, par exemple CORP ou corp.example.com. Laissez vide pour un compte local.",
+      "rdpKdc": "Contrôleur de domaine (KDC)",
+      "rdpKdcHint": "Pour la connexion Kerberos, par exemple dc1.corp.example.com. Laissez vide pour le trouver à partir du domaine ; NTLM est utilisé si aucun ne répond.",
+      "rdpGateway": "Passerelle RD",
+      "rdpGatewayHint": "Pour un ordinateur joignable seulement via une passerelle Bureau à distance, par exemple gateway.corp.example.com (port 443 sauf si vous ajoutez :port). Laissez vide pour vous connecter directement.",
+      "rdpGatewaySignIn": "Connexion à la passerelle",
+      "rdpGatewaySameAsHost": "Identique à cet hôte",
+      "rdpGatewayRouteOff": "Les hôtes de rebond, le proxy et le port knocking ne s'appliquent pas : Voltius se connecte directement à la passerelle RD.",
       "anonymousLogin": "Connexion anonyme",
       "keychainIdentity": "Identité du trousseau",
       "passphrase": "Phrase secrète",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Écho local",
+      "options": {
+        "auto": "Écho local : automatique",
+        "on": "Écho local : toujours activé",
+        "off": "Écho local : toujours désactivé"
+      },
+      "hints": {
+        "auto": "Écho jusqu'à ce que le serveur prenne le relais",
+        "on": "Pour un appareil qui annonce l'écho sans le faire. Les mots de passe saisis s'affichent aussi",
+        "off": "Pour un port console qui fait déjà l'écho"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Aucune variable d'environnement",
       "emptySubtitle": "Les variables seront définies lors de la connexion à cet hôte",
@@ -225,6 +279,15 @@
       "hint": "Maintenez et glissez pour réorganiser · Connexion dans l'ordre jusqu'à l'hôte final",
       "removeAriaLabel": "Supprimer l'hôte relais",
       "addButton": "Ajouter un hôte relais"
+    },
+    "sshAgent": {
+      "option": "Agent SSH",
+      "identityHint": "Pour utiliser un agent SSH, choisissez « Aucune identité ».",
+      "anyKey": "N'importe quelle clé proposée par l'agent",
+      "notHeld": "Absente de l'agent pour le moment",
+      "hint": "La clé reste dans l'agent de l'appareil qui se connecte, et c'est lui qui signe. Fonctionne avec les clés matérielles.",
+      "reload": "Recharger les clés",
+      "desktopOnly": "La connexion par un agent SSH ne fonctionne que dans l'application de bureau."
     },
     "keySelector": {
       "inlinePrivateKey": "Clé privée en ligne",
@@ -314,6 +377,14 @@
       "autofillHint": "Voltius répond lui-même au code de vérification du serveur. Votre coffre contient alors les deux facteurs.",
       "autofillNeedsSecret": "Saisissez un secret TOTP valide ci-dessus pour l'activer.",
       "teamDisabled": "Les secrets TOTP restent dans les coffres personnels. Quand le serveur le demande, Voltius vous demande le code."
+    },
+    "sudo": {
+      "password": "Mot de passe sudo",
+      "usesLogin": "Utilise le mot de passe de connexion",
+      "hint": "Saisi dans un terminal uniquement quand vous lancez un snippet qui contient seulement <code>{{variable}}</code>.",
+      "teamDisabled": "Les mots de passe sudo restent dans les coffres personnels. Sur un hôte d'équipe, saisissez-le vous-même.",
+      "useLogin": "Utiliser le mot de passe de connexion pour sudo",
+      "useLoginHint": "Envoie le mot de passe avec lequel Voltius se connecte."
     }
   }
 }

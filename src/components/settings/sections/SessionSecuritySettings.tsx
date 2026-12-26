@@ -20,7 +20,8 @@ import {
   bindNow, bindingStatus, disableBinding, disableWithPassword, enableBinding, type BindingStatus,
 } from "@/services/vaultBinding";
 import { startRememberingMasterPassword, stopRememberingMasterPassword } from "@/services/masterPasswordMemory";
-import { keepsPlainPassword } from "@/services/vaultSecret";
+import { tpmPolicyAppliesTo, useRequiresTpm } from "@/services/tpmPolicy";
+import { keepsPlainPassword, keyProtection, type KeyProtection } from "@/services/vaultSecret";
 import { BindPasswordDialog } from "./BindPasswordDialog";
 
 export function SessionSecuritySettings({ mode }: { mode: string | null }) {
@@ -50,6 +51,22 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   useEffect(() => { void systemAuthAvailable().then(setProviderAvailable); }, []);
   const refreshStatus = () => { void bindingStatus(mode).then(setStatus); };
   useEffect(refreshStatus, [mode, systemAuthUnlock]);
+  const [protection, setProtection] = useState<KeyProtection | null>(null);
+  const requiresTpm = useRequiresTpm() && tpmPolicyAppliesTo(platform);
+  const [bindError, setBindError] = useState("");
+  useEffect(() => {
+    setProtection(null);
+    if (status === "bound" || (status === "unbound" && requiresTpm)) void keyProtection().then(setProtection);
+  }, [status, requiresTpm]);
+  const tpmBlock = requiresTpm && (protection === "software" || protection === "unknown")
+    ? t(`settings.account.sessionSecurity.systemAuth.${protection === "software" ? "tpmRequired" : "tpmUnchecked"}`)
+    : "";
+  const bindNowClicked = async () => {
+    setBindError("");
+    if (rememberPassword === false) return setDialog("enable");
+    if ((await bindNow(reason)) === "not-hardware") setBindError(t("settings.account.sessionSecurity.systemAuth.tpmRequired"));
+    refreshStatus();
+  };
 
   const onRememberToggle = async (on: boolean) => {
     setRememberError("");
@@ -209,12 +226,17 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
             </p>
           ) : systemAuthUnlock && status && (
             <p className="text-xs mt-1 text-(--t-text-muted)">
-              {t(`settings.account.sessionSecurity.systemAuth.status.${status}`)}
+              {bindError || tpmBlock
+                || (status === "bound" && protection
+                  ? t(`settings.account.sessionSecurity.systemAuth.keyProtection.${protection}`)
+                  : t(`settings.account.sessionSecurity.systemAuth.status.${status}`))}
               {status === "unbound" && (
                 <button
                   type="button"
-                  className="ml-1 underline hover:text-(--t-text-primary)"
-                  onClick={() => (rememberPassword === false ? setDialog("enable") : void bindNow(reason).then(refreshStatus))}
+                  className="ml-1 underline hover:text-(--t-text-primary) disabled:opacity-50 disabled:no-underline"
+                  disabled={!!tpmBlock}
+                  title={tpmBlock || undefined}
+                  onClick={() => void bindNowClicked()}
                 >
                   {t("settings.account.sessionSecurity.systemAuth.bindNow")}
                 </button>
@@ -239,6 +261,7 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
             const r = await enableBinding(password, reason);
             if (r === "wrong-password") return t("layout.appLock.wrongPassword");
             if (r === "cancelled") return null;
+            if (r === "not-hardware") return t("settings.account.sessionSecurity.systemAuth.tpmRequired");
             if (r !== "ok") return t("layout.appLock.systemAuthFailed");
             finish(true);
             return null;

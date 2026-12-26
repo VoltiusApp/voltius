@@ -51,9 +51,9 @@ export function LogsView({ api, sessionId, target, previous, onBack, t }: {
         >
           <Icon icon="lucide:arrow-left" width={14} />
         </button>
-        <span className="flex-1 truncate text-[11px] font-mono text-(--t-text-primary)">{logsTitle(t, target, previous)}</span>
+        <span className="flex-1 truncate text-2xs font-mono text-(--t-text-primary)">{logsTitle(t, target, previous)}</span>
       </div>
-      <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-[10px] leading-4 px-2 py-1" />
+      <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-3xs leading-4 px-2 py-1" />
     </div>
   );
 }

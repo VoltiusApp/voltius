@@ -43,7 +43,7 @@ describe("killRemoteSession", () => {
     expect(sshKillPersistent).toHaveBeenCalledWith(
       expect.objectContaining({ host: "h", port: 22, username: "u", password: "p", sessionId: "s1" }),
     );
-    expect(markClosed).toHaveBeenCalledWith("s1");
+    expect(markClosed).toHaveBeenCalledWith("s1", "closed");
     expect(publishLiveSessionsNow).toHaveBeenCalled();
   });
 

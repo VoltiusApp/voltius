@@ -25,6 +25,7 @@ import { useIsMobile } from "@/utils/platform";
 import BottomSheet from "@/components/mobile/sheets/BottomSheet";
 import { SheetActionRow } from "@/components/mobile/sheets/SheetActionRow";
 import { DYNAMIC_THEME_ID } from "@/themes/dynamic";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function exportTheme(theme: AppTheme) {
   void saveTextFile(
@@ -61,7 +62,7 @@ export default function AppearanceSection() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-widest mb-4 text-(--t-text-dim)">
+        <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-4 text-(--t-text-dim)">
           {t("settings.appearance.interface")}
         </h3>
         <ScaleSection />
@@ -71,6 +72,8 @@ export default function AppearanceSection() {
         <Setting id="locale.language" variant="card" className="mt-4" />
         <Setting id="locale.timeFormat" variant="card" className="mt-4" />
         <Setting id="toggles.group-tabs-by-host" variant="card" className="mt-4" />
+        <Setting id="toggles.side-tabs" variant="card" className="mt-4" />
+        <Setting id="toggles.host-tree" variant="card" className="mt-4" />
         <Setting id="toggles.database-compact-rows" variant="card" className="mt-4" />
         <Setting id="toggles.database-alternate-rows" variant="card" className="mt-4" />
       </div>
@@ -87,7 +90,7 @@ export default function AppearanceSection() {
         const fmt = (d: Date) => formatTime(d, HOUR_MINUTE);
         return (
           <div className="mb-6">
-            <h3 className="text-xs font-bold uppercase tracking-widest mb-4 text-(--t-text-dim)">
+            <h3 className="text-xs font-bold uppercase section-label tracking-widest mb-4 text-(--t-text-dim)">
               {t("settings.appearance.automation.title")}
             </h3>
             <div data-settings-card className={`${SETTINGS_SURFACE} p-4 space-y-4`}>
@@ -165,7 +168,7 @@ export default function AppearanceSection() {
 
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             <SettingMark id="theme.activeThemeId">{t("settings.appearance.colorTheme")}</SettingMark>
           </h3>
           <div className="flex gap-1">
@@ -215,7 +218,7 @@ export default function AppearanceSection() {
                   {theme.name}
                 </span>
                 {theme.id === DYNAMIC_THEME_ID && (
-                  <span data-theme-dynamic className="-mt-2 text-[11px] leading-tight text-(--t-text-dim)">
+                  <span data-theme-dynamic className="-mt-2 text-2xs leading-tight text-(--t-text-dim)">
                     {t("settings.appearance.dynamicThemeHint")}
                   </span>
                 )}
@@ -260,7 +263,7 @@ export default function AppearanceSection() {
                       onClick={(e) => { e.stopPropagation(); removal.remove(); }}
                       disabled={removal.disabledReason !== null}
                       className="p-1 rounded-sm opacity-0 group-hover:opacity-50 hover:opacity-100! disabled:opacity-0 disabled:group-hover:opacity-30! disabled:cursor-not-allowed transition-opacity text-(--t-status-error)"
-                      title={removal.disabledReason ?? removalLabel(removal)}
+                      {...reasonTitle(removal.disabledReason, removalLabel(removal))}
                     >
                       <Icon icon="lucide:trash-2" width={11} />
                     </button>
@@ -285,7 +288,7 @@ export default function AppearanceSection() {
         </div>
 
         <div className="flex items-center justify-between mt-6 mb-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">
+          <h3 className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             {t("settings.appearance.marketplace.available")}
           </h3>
           <BrowseMarketplaceThemesButton onClick={openMarketplaceThemes} className="vt-hit" />
@@ -300,7 +303,7 @@ export default function AppearanceSection() {
                   key={item.entry.id}
                   data-theme-available={item.entry.id}
                   aria-disabled={disabled || busy}
-                  title={item.disabledReason ?? undefined}
+                  {...reasonTitle(item.disabledReason)}
                   onClick={() => { if (!disabled) marketplace.get(item); }}
                   className="flex flex-col gap-2.5 p-3 rounded-xl text-left transition-all bg-(--t-bg-card) border-[1.5px] border-(--t-border) hover-edge aria-disabled:cursor-not-allowed"
                 >
@@ -311,14 +314,14 @@ export default function AppearanceSection() {
                     <span className="text-xs font-medium leading-tight truncate text-(--t-text-primary)">{item.entry.name}</span>
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0 bg-(--t-accent) text-(--t-bg-base) ${disabled ? "opacity-40" : ""}`}
+                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-medium shrink-0 bg-(--t-accent) text-(--t-bg-base) ${disabled ? "opacity-40" : ""}`}
                       >
                         <Icon icon={busy ? "lucide:loader" : "lucide:download"} width={11} className={busy ? "animate-spin" : undefined} />
                         {t("settings.appearance.marketplace.get")}
                       </span>
                       <MarketplaceSourceBadge sourceName={item.sourceName} />
                     </span>
-                    {item.disabledReason && <span className="text-[11px] leading-tight text-(--t-text-dim)">{item.disabledReason}</span>}
+                    {item.disabledReason && <span className="text-2xs leading-tight text-(--t-text-dim)">{item.disabledReason}</span>}
                   </span>
                 </button>
               );

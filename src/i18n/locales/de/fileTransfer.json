@@ -4,7 +4,8 @@
       "localMachine": "Lokaler Rechner",
       "remoteFallback": "entfernt",
       "itemsCount_one": "{{count}} Element",
-      "itemsCount_other": "{{count}} Elemente"
+      "itemsCount_other": "{{count}} Elemente",
+      "foldersLeftOut": "Ordner, die nicht gelesen werden konnten oder leer waren, wurden ausgelassen"
     },
     "acceleratedBadge": {
       "title": "Tar-Beschleunigung",
@@ -68,6 +69,7 @@
         "disconnect": "Trennen",
         "hideHiddenFiles": "Versteckte Dateien ausblenden",
         "showHiddenFiles": "Versteckte Dateien anzeigen",
+        "treeView": "Baumansicht",
         "sizeColumn": "Spalte Größe",
         "dateColumn": "Spalte Datum",
         "permissionsColumn": "Spalte Berechtigungen"
@@ -134,6 +136,20 @@
       "connectionLost": "Verbindung verloren",
       "moveSourceNotDeleted": "Kopiert, aber das Original von {{names}} konnte nicht entfernt werden: {{error}}"
     },
+    "pairs": {
+      "label": "Gespeicherte Paare",
+      "save": "Beide Seiten als Paar speichern",
+      "needsBothSides": "Verbinde zuerst beide Seiten",
+      "noTeamHosts": "Ein Paar kann keinen Host aus einem Team-Tresor enthalten",
+      "hostUnavailable": "Einer der Hosts dieses Paars ist nicht auf diesem Gerät",
+      "nameLabel": "Name des Paars",
+      "update": "Auf die aktuellen Ordner aktualisieren",
+      "replace": "Durch die aktuellen Bereiche ersetzen",
+      "alreadySaved": "Diese Ordner sind bereits als Paar gespeichert",
+      "updateNeedsSameHosts": "Öffnen Sie zuerst die Hosts dieses Paares in beiden Bereichen",
+      "noLocalPane": "Dieses Paar nutzt einen lokalen Ordner, der auf diesem Gerät nicht verfügbar ist",
+      "otherOs": "Der lokale Ordner dieses Paars wurde auf einem anderen Betriebssystem gespeichert"
+    },
     "queue": {
       "queued": "In Warteschlange",
       "title": "Übertragungen",
@@ -196,6 +212,17 @@
         "download": "Herunterladen",
         "tooLarge": "Dieses Bild ist {{size}} groß und liegt über der Vorschaugrenze von {{limit}}.",
         "previewAnyway": "Trotzdem anzeigen"
+      },
+      "conflict": {
+        "changed": "Diese Datei hat sich geändert, seit du sie geöffnet hast. Es wurde nichts gespeichert.",
+        "compare": "Vergleichen",
+        "reload": "Neu laden",
+        "overwrite": "Überschreiben",
+        "comparing": "Änderungen seit dem Öffnen der Datei. Behalte jeweils deine Version oder übernimm ihre, dann speichere.",
+        "done": "Fertig",
+        "keepMine": "Meine behalten",
+        "useTheirs": "Ihre übernehmen",
+        "readFailed": "Die Datei konnte nicht erneut gelesen werden"
       },
       "tabStrip": {
         "filesTab": "Dateien",

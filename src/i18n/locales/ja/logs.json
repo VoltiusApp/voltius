@@ -1,0 +1,165 @@
+{
+  "logs": {
+    "gate": {
+      "noVaultSelected": {
+        "title": "保管庫が選択されていません",
+        "description": "監査ログを表示するには、保管庫を 1 つ選択してください。"
+      },
+      "restricted": {
+        "title": "アクセスが制限されています",
+        "description": "このページにアクセスするには「監査ログの表示」権限が必要です。"
+      }
+    },
+    "filters": {
+      "searchPlaceholder": "ログを絞り込み...",
+      "allActors": "すべての実行者",
+      "fromDate": "開始日",
+      "toDate": "終了日",
+      "dateRangeSeparator": "〜",
+      "reset": "リセット",
+      "actionOptions": {
+        "all": "すべてのアクション",
+        "memberInvited": "メンバーを招待",
+        "memberJoined": "メンバーが参加",
+        "memberRemoved": "メンバーを削除",
+        "memberRoleChanged": "ロールを変更",
+        "memberPermissionsChanged": "権限を変更",
+        "connectionCreated": "ホストを作成",
+        "connectionUpdated": "ホストを更新",
+        "connectionDeleted": "ホストを削除",
+        "identityCreated": "ID を作成",
+        "identityUpdated": "ID を更新",
+        "identityDeleted": "ID を削除",
+        "keyCreated": "鍵を作成",
+        "keyUpdated": "鍵を更新",
+        "keyDeleted": "鍵を削除",
+        "snippetCreated": "スニペットを作成",
+        "snippetUpdated": "スニペットを更新",
+        "snippetDeleted": "スニペットを削除",
+        "folderCreated": "フォルダーを作成",
+        "folderUpdated": "フォルダーを更新",
+        "folderDeleted": "フォルダーを削除",
+        "portForwardCreated": "ポートフォワードを作成",
+        "portForwardUpdated": "ポートフォワードを更新",
+        "portForwardDeleted": "ポートフォワードを削除",
+        "vaultRenamed": "保管庫の名前を変更",
+        "vaultKeyRotated": "鍵をローテーション",
+        "teamLockPolicySet": "ロックポリシーを設定",
+        "teamLockPolicyRemoved": "ロックポリシーを削除",
+        "roleCreated": "ロールを作成",
+        "roleUpdated": "ロールを更新",
+        "roleDeleted": "ロールを削除",
+        "connectionStarted": "接続を開始",
+        "connectionEnded": "接続を終了",
+        "secretViewed": "シークレットを表示",
+        "sessionStarted": "セッションを開始",
+        "sessionEnded": "セッションを終了",
+        "sessionJoined": "セッションに参加",
+        "memberRenamed": "メンバーの名前を変更",
+        "permissionGranted": "権限を付与",
+        "permissionRevoked": "権限を取り消し",
+        "sessionLeft": "セッションから退出",
+        "vaultCreated": "保管庫を作成",
+        "vaultDeleted": "保管庫を削除"
+      }
+    },
+    "timeRange": {
+      "lastDay": "過去 24 時間",
+      "lastWeek": "過去 1 週間",
+      "lastMonth": "過去 30 日間",
+      "all": "すべての期間",
+      "custom": "カスタム範囲"
+    },
+    "layout": {
+      "timeline": "タイムライン",
+      "horizontal": "ビジュアル",
+      "list": "リスト"
+    },
+    "export": {
+      "button": "エクスポート",
+      "failed": "エクスポートに失敗しました"
+    },
+    "badges": {
+      "client": "クライアント",
+      "clientTooltip": "クライアントアプリからの報告です — 正式な記録ではありません",
+      "ownKey": "本人の鍵",
+      "ownKeyTooltip": "メンバー自身の ID で接続しました。ID はメンバーのデバイスの外に出ることはありません。",
+      "shared": "共有 · {{name}}",
+      "sharedUnknown": "共有"
+    },
+    "eventLabels": {
+      "memberInvited": "{{name}} を招待しました",
+      "memberJoined": "{{role}} としてチームに参加しました",
+      "memberRemoved": "{{name}} を削除しました",
+      "memberRenamed": "{{name}} の名前を「{{to}}」に設定しました",
+      "memberNameRemoved": "{{name}} の名前を削除しました",
+      "memberRoleChanged": "{{name}} のロールを変更しました",
+      "memberPermissionsChanged": "{{name}} の権限を変更しました",
+      "vaultCreated": "保管庫「{{name}}」を作成しました",
+      "vaultDeleted": "保管庫「{{name}}」を削除しました",
+      "vaultRenamed": "保管庫の名前を「{{name}}」に変更しました",
+      "vaultKeyRotated": "保管庫「{{name}}」の鍵をローテーションしました",
+      "lockPolicySet": "ロックポリシーを設定しました（自動ロック: {{timeout}}）",
+      "lockPolicySetVault": "ロックポリシーを設定しました（自動ロック: {{timeout}}、「保管庫をロック」が必須）",
+      "lockPolicyRemoved": "ロックポリシーを削除しました",
+      "roleCreated": "ロール「{{name}}」を作成しました",
+      "roleUpdated": "ロール「{{name}}」を更新しました",
+      "roleDeleted": "ロール「{{name}}」を削除しました",
+      "permissionGranted": "{{name}} の権限を付与しました",
+      "permissionRevoked": "{{name}} の権限を取り消しました",
+      "connectionCreated": "ホスト「{{name}}」を作成しました",
+      "connectionUpdated": "ホスト「{{name}}」を更新しました",
+      "connectionDeleted": "ホスト「{{name}}」を削除しました",
+      "connectionStarted": "{{name}} に接続しました",
+      "connectionEnded": "{{name}} から切断しました",
+      "identityCreated": "ID「{{name}}」を作成しました",
+      "identityUpdated": "ID「{{name}}」を更新しました",
+      "identityDeleted": "ID「{{name}}」を削除しました",
+      "keyCreated": "鍵「{{name}}」を作成しました",
+      "keyUpdated": "鍵「{{name}}」を更新しました",
+      "keyDeleted": "鍵「{{name}}」を削除しました",
+      "snippetCreated": "スニペット「{{name}}」を作成しました",
+      "snippetUpdated": "スニペット「{{name}}」を更新しました",
+      "snippetDeleted": "スニペット「{{name}}」を削除しました",
+      "folderCreated": "フォルダー「{{name}}」を作成しました",
+      "folderUpdated": "フォルダー「{{name}}」を更新しました",
+      "folderDeleted": "フォルダー「{{name}}」を削除しました",
+      "portForwardCreated": "ポートフォワード「{{name}}」を作成しました",
+      "portForwardUpdated": "ポートフォワード「{{name}}」を更新しました",
+      "portForwardDeleted": "ポートフォワード「{{name}}」を削除しました",
+      "secretViewed": "シークレット「{{name}}」を表示しました",
+      "sessionStarted": "ターミナルセッションを開始しました",
+      "sessionEnded": "ターミナルセッションを終了しました",
+      "sessionJoined": "ターミナルセッションに参加しました",
+      "sessionLeft": "ターミナルセッションから退出しました",
+      "fallbackUser": "ユーザー",
+      "fallbackMember": "メンバー",
+      "fallbackRole": "メンバー",
+      "fallbackResource": "リソース",
+      "fallbackHost": "ホスト",
+      "you": "あなた"
+    },
+    "timeline": {
+      "today": "今日",
+      "yesterday": "昨日",
+      "weekOf": "{{date}} の週"
+    },
+    "list": {
+      "columns": {
+        "actor": "実行者",
+        "action": "アクション",
+        "target": "対象",
+        "time": "日時"
+      }
+    },
+    "pagination": {
+      "prev": "前へ",
+      "next": "次へ",
+      "pageOf": "{{page}} / {{totalPages}} ページ"
+    },
+    "emptyState": "フィルターに一致するイベントはありません。",
+    "error": {
+      "retry": "再試行"
+    }
+  }
+}

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { appCacheDir } from "@tauri-apps/api/path";
 import { breadcrumbs, type useSftpDir } from "@/services/useSftpDir";
 import { formatSize, formatPermissions, formatModifiedFull, type FileEntry } from "@/components/filetransfer/SFTPTypes";
-import { joinPath } from "@/components/filetransfer/moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { accelFor, tarMode } from "@/components/filetransfer/tarSupport";
 import { PermissionsDialog } from "@/components/filetransfer/PermissionsDialog";
 import { canEditPermissions } from "@/components/filetransfer/permissionsModel";
@@ -24,6 +24,7 @@ import { DEVICE_TILE_BASE, deviceIcon } from "@/utils/icons";
 import type { MyDevice } from "@/services/myDevices";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import BottomSheet from "../sheets/BottomSheet";
+import RenameSheet from "../sheets/RenameSheet";
 import { compareStrings } from "@/utils/localeFormat";
 import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { PaneDropOverlay } from "@/components/filetransfer/PaneDropOverlay";
@@ -36,9 +37,11 @@ import { sharedAxisPlan, useSwapThrough } from "@/hooks/pageTransition";
 import { PullIndicator, usePullToRefresh } from "../usePullToRefresh";
 import MobileSelectionBar from "../MobileSelectionBar";
 import { allSelected, pruneSelection, toggleAll, toggleItem } from "./sftpSelectionCore";
-import { canShareFiles as canShareStagedFiles, shareFiles, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
+import { ShareConfirmSheet } from "@/components/mobile/sheets/ShareConfirmSheet";
+import { canShareFiles as canShareStagedFiles, shareStaged, shareStageId, shareTotalBytes, shareableFiles, SHARE_CONFIRM_BYTES } from "@/services/share";
 import { SFTP_ICON } from "@/lib/conceptIcons";
 import { openEditorFile } from "@/components/filetransfer/editor/openEditorFile";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // Coded errors arrive translated, so only an uncoded one is matched by its English text.
 function isPermissionDenied(msg: string, code: BackendErrorCode | null): boolean {
@@ -84,7 +87,6 @@ export default function MobileSftpPane({
   const [showHidden, setShowHidden] = useState(false);
   const [sheetFor, setSheetFor] = useState<FileEntry | null>(null);
   const [renaming, setRenaming] = useState<FileEntry | null>(null);
-  const [renameVal, setRenameVal] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<FileEntry | null>(null);
   const [newFolder, setNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -100,7 +102,7 @@ export default function MobileSftpPane({
   const crumbsRef = useRef<HTMLDivElement | null>(null);
 
   const selecting = selected.length > 0;
-  const startRename = (f: FileEntry) => { setRenaming(f); setRenameVal(f.name); };
+  const startRename = (f: FileEntry) => setRenaming(f);
   const clearSelection = () => onSelectionChange([]);
 
   // A failed operation: error snackbar whose Retry runs it again (and reports again if it fails again).
@@ -205,10 +207,7 @@ export default function MobileSftpPane({
         staged.push({ path: tmp, name: f.name });
       });
     }
-    if (staged.length < files.length) { appToast("error", t("mobile.share.downloadFailed")); return; }
-    if (!shareFiles(staged.map((x) => x.path), staged.map((x) => x.name), files.length === 1 ? files[0].name : "")) {
-      appToast("error", t("mobile.share.failed"));
-    }
+    shareStaged(staged.map((x) => x.path), staged.map((x) => x.name), files);
   };
 
   if (!connection && !device) {
@@ -256,7 +255,7 @@ export default function MobileSftpPane({
         <button data-sftp-hidden onClick={() => setShowHidden((v) => !v)} className="h-12 px-3 text-xs rounded-full"
           style={{ color: showHidden ? "var(--t-accent)" : "var(--t-text-dim)" }}>{showHidden ? t("mobile.sftp.hidden") : t("mobile.sftp.visible")}</button>
         <button data-sftp-create onClick={() => setCreating(true)} disabled={readOnly} className="w-12 h-12 flex items-center justify-center rounded-full text-(--t-text-dim) disabled:opacity-35"
-          aria-label={readOnlyTip ?? t("common.action.create")} title={readOnlyTip}>
+          aria-label={readOnlyTip ?? t("common.action.create")} {...reasonTitle(readOnlyTip)}>
           <Icon icon="lucide:plus" width={20} />
         </button>
       </div>
@@ -357,13 +356,8 @@ export default function MobileSftpPane({
         </BottomSheet>
       )}
       {renaming && (
-        <BottomSheet title={t("mobile.sftp.renameTitle", { name: renaming.name })} onClose={() => setRenaming(null)}>
-          <input autoFocus value={renameVal} onChange={(e) => setRenameVal(e.target.value)}
-            className="w-full rounded-xl px-3 h-11 text-sm outline-none text-(--t-text-primary) mb-2"
-            style={{ background: "var(--t-bg-card)", border: "1px solid var(--t-border)" }} />
-          <button data-sftp-rename-go className="w-full px-3 py-3 rounded-xl text-sm font-medium" style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
-            onClick={async () => { const f = renaming; const v = renameVal.trim(); setRenaming(null); if (v && v !== f.name) await attempt(() => rename(f, v)); }}>{t("common.action.rename")}</button>
-        </BottomSheet>
+        <RenameSheet title={t("mobile.sftp.renameTitle", { name: renaming.name })} initial={renaming.name} attr="sftp-rename"
+          onClose={() => setRenaming(null)} onSubmit={(v) => void attempt(() => rename(renaming, v))} />
       )}
       {confirmDelete && (
         <BottomSheet title={t("mobile.sftp.deleteConfirmTitle", { name: confirmDelete.name })} onClose={() => setConfirmDelete(null)}>
@@ -395,14 +389,8 @@ export default function MobileSftpPane({
         </BottomSheet>
       )}
       {confirmShare && (
-        <BottomSheet title={t("mobile.share.largeTitle", { size: formatSize(shareTotalBytes(confirmShare)) })} onClose={() => setConfirmShare(null)}>
-          <div className="px-3 pt-1 pb-2 text-sm text-(--t-text-dim)">{t("mobile.share.largeBody")}</div>
-          <button data-sftp-share-go className="w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-(--t-text-primary)"
-            onClick={() => { const items = confirmShare; setConfirmShare(null); void share(items, true); }}>
-            <Icon icon="lucide:share-2" width={18} /><span className="text-sm font-medium">{t("mobile.share.action")}</span>
-          </button>
-          <button className="w-full px-3 py-3.5 rounded-xl text-sm text-(--t-text-dim)" onClick={() => setConfirmShare(null)}>{t("common.action.cancel")}</button>
-        </BottomSheet>
+        <ShareConfirmSheet bytes={shareTotalBytes(confirmShare)} onClose={() => setConfirmShare(null)}
+          onShare={() => { const items = confirmShare; setConfirmShare(null); void share(items, true); }} />
       )}
       {confirmBatchDelete && (
         <BottomSheet title={t("mobile.sftp.batchDeleteTitle", { count: selected.length })} onClose={() => setConfirmBatchDelete(false)}>
@@ -467,7 +455,7 @@ function FileRow({ file, checked, selecting, moreLabel, onTap, onLong, onToggle,
       </span>
       <span className="flex flex-col min-w-0 flex-1 py-2 pl-1">
         <span className="text-sm text-(--t-text-primary) truncate">{file.name}</span>
-        {!file.isDir && <span className="text-[11px] text-(--t-text-dim)">{formatSize(file.size)}</span>}
+        {!file.isDir && <span className="text-2xs text-(--t-text-dim)">{formatSize(file.size)}</span>}
       </span>
       {!selecting && (
         <button data-sftp-row-actions={file.path} aria-label={moreLabel} onClick={(e) => { e.stopPropagation(); onMore(); }}
@@ -490,7 +478,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 export function SheetItem({ icon, label, onTap, danger, attr, disabledReason }: { icon: string; label: string; onTap: () => void; danger?: boolean; attr?: string; disabledReason?: string }) {
   return (
-    <button data-sftp-action={attr ?? label.toLowerCase().replace(/\s+/g, "-")} disabled={!!disabledReason} title={disabledReason}
+    <button data-sftp-action={attr ?? label.toLowerCase().replace(/\s+/g, "-")} disabled={!!disabledReason} {...reasonTitle(disabledReason)}
       className="w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left active:bg-(--t-bg-card) disabled:opacity-35"
       style={{ color: danger ? "var(--t-status-error)" : "var(--t-text-primary)" }} onClick={onTap}>
       <Icon icon={icon} width={18} /><span className="text-sm font-medium">{label}</span>

@@ -5,6 +5,7 @@ import { captureCommand, sendKeysToSession, sendSerialCommand } from "../capture
 import { tokensToBytes } from "../keyTokens";
 import { closeSessionOp, makeGate, openSessionOp, sessionAuditMeta, sessionGate } from "./helpers";
 import { refusal } from "../refusal";
+import { isRawTerminalSession } from "@/plugins/sessionTargets";
 
 export const SESSION_PERMISSIONS = [
   "sessions:read", "sessions:write", "terminal:read", "terminal:stream", "terminal:write",
@@ -52,7 +53,7 @@ export function buildSessionTools(ports: ToolSurfacePorts): Tool[] {
       description:
         "Run a shell command in any open session — one from open_session, or one of the user's own "
         + "from list_sessions — and capture its output + exit code. Prompts for every command. On a "
-        + "serial session the text is sent to the device verbatim and there is no exit code.",
+        + "serial or telnet session the text is sent to the device verbatim and there is no exit code.",
       risk: "prompt",
       schema: z.object({ sessionId: z.string(), command: z.string() }),
       execute: async (raw) => {
@@ -69,7 +70,7 @@ export function buildSessionTools(ports: ToolSurfacePorts): Tool[] {
           sessionAuditMeta(ports, sg, "run_command"),
           { command },
         );
-        return session.type === "serial"
+        return isRawTerminalSession(session)
           ? sendSerialCommand(ports.api, sessionId, command, {})
           : captureCommand(ports.api, sessionId, command, {});
       },

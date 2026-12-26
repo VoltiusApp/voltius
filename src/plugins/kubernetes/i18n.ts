@@ -39,7 +39,6 @@ const en = {
   deleted: "Deleting {{name}}…",
   deleteFailed: "Could not delete the pod: {{error}}",
   init: "init",
-  cancel: "Cancel",
 };
 
 type Catalog = Record<keyof typeof en, string>;
@@ -83,7 +82,6 @@ const de: Catalog = {
   deleted: "{{name}} wird gelöscht…",
   deleteFailed: "Pod konnte nicht gelöscht werden: {{error}}",
   init: "init",
-  cancel: "Abbrechen",
 };
 
 const fr: Catalog = {
@@ -125,7 +123,6 @@ const fr: Catalog = {
   deleted: "Suppression de {{name}}…",
   deleteFailed: "Impossible de supprimer le pod : {{error}}",
   init: "init",
-  cancel: "Annuler",
 };
 
 const ru: Catalog = {
@@ -167,7 +164,6 @@ const ru: Catalog = {
   deleted: "Удаление {{name}}…",
   deleteFailed: "Не удалось удалить под: {{error}}",
   init: "init",
-  cancel: "Отмена",
 };
 
 const zh: Catalog = {
@@ -209,7 +205,47 @@ const zh: Catalog = {
   deleted: "正在删除 {{name}}…",
   deleteFailed: "无法删除 Pod：{{error}}",
   init: "init",
-  cancel: "取消",
+};
+
+const zhTw: Catalog = {
+  title: "Kubernetes",
+  noSession: "開啟 SSH 或本機終端機，以檢視其 kubectl 可存取的叢集。",
+  unsupported: "此工作階段無法執行指令。",
+  notConnected: "正在等待工作階段連線。",
+  context: "環境：{{name}}",
+  noContext: "沒有目前的 kubectl 環境",
+  refresh: "重新整理",
+  namespace: "命名空間",
+  allNamespaces: "所有命名空間",
+  loading: "正在載入 Pod……",
+  noPods: "沒有 Pod。",
+  noKubectl: "此主機未安裝 kubectl，或它不在 PATH 中。",
+  noCluster: "kubectl 無法連線至叢集：{{error}}",
+  forbidden: "您的帳號無權列出 Pod：{{error}}",
+  failed: "kubectl 執行失敗：{{error}}",
+  timedOut: "kubectl 在 20 秒內未回應。",
+  tooLarge: "Pod 清單超過 32 MB，過大而無法在此顯示。",
+  noOutput: "無輸出",
+  contextNamespaceOnly: "您的帳號無權列出所有命名空間的 Pod，因此僅顯示目前環境的命名空間。",
+  ready: "就緒的容器",
+  restarts: "重新啟動次數：{{count}}",
+  node: "節點：{{name}}",
+  logs: "紀錄",
+  previousLogs: "前一次",
+  previousLogsHint: "容器上次重新啟動前的紀錄",
+  shell: "Shell",
+  shellFailed: "無法開啟 Shell：{{error}}",
+  back: "返回",
+  logsFor: "{{pod}} · {{container}}",
+  previousLogsFor: "{{pod}} · {{container}}（上次重新啟動前）",
+  logsWaiting: "正在等待紀錄……",
+  logsEnded: "紀錄串流已結束。",
+  delete: "刪除 Pod",
+  deleteTitle: "刪除 Pod {{name}}？",
+  deleteMessage: "Kubernetes 將移除 {{namespace}}/{{name}}。Deployment 或其他控制器會啟動替代的 Pod；沒有控制器的 Pod 將永久消失。",
+  deleted: "正在刪除 {{name}}……",
+  deleteFailed: "無法刪除 Pod：{{error}}",
+  init: "init",
 };
 
 const tr: Catalog = {
@@ -251,7 +287,6 @@ const tr: Catalog = {
   deleted: "{{name}} siliniyor…",
   deleteFailed: "Pod silinemedi: {{error}}",
   init: "init",
-  cancel: "İptal",
 };
 
 const cs: Catalog = {
@@ -293,7 +328,6 @@ const cs: Catalog = {
   deleted: "Mazání {{name}}…",
   deleteFailed: "Pod nelze smazat: {{error}}",
   init: "init",
-  cancel: "Zrušit",
 };
 
 const pt: Catalog = {
@@ -335,7 +369,6 @@ const pt: Catalog = {
   deleted: "Excluindo {{name}}…",
   deleteFailed: "Não foi possível excluir o pod: {{error}}",
   init: "init",
-  cancel: "Cancelar",
 };
 
 const ptPt: Catalog = {
@@ -355,15 +388,58 @@ const ptPt: Catalog = {
   deleteFailed: "Não foi possível eliminar o pod: {{error}}",
 };
 
+const ja: Catalog = {
+  title: "Kubernetes",
+  noSession: "SSH またはローカルのターミナルを開くと、その kubectl が接続するクラスターを表示します。",
+  unsupported: "このセッションではコマンドを実行できません。",
+  notConnected: "セッションの接続を待っています。",
+  context: "コンテキスト: {{name}}",
+  noContext: "現在の kubectl コンテキストがありません",
+  refresh: "更新",
+  namespace: "Namespace",
+  allNamespaces: "すべての Namespace",
+  loading: "Pod を読み込み中…",
+  noPods: "Pod がありません。",
+  noKubectl: "このホストには kubectl がインストールされていないか、PATH に含まれていません。",
+  noCluster: "kubectl がクラスターに接続できません: {{error}}",
+  forbidden: "お使いのアカウントでは Pod を一覧表示できない可能性があります: {{error}}",
+  failed: "kubectl が失敗しました: {{error}}",
+  timedOut: "kubectl が 20 秒以内に応答しませんでした。",
+  tooLarge: "Pod の一覧が 32 MB を超えているため、ここには表示できません。",
+  noOutput: "出力なし",
+  contextNamespaceOnly: "お使いのアカウントではすべての Namespace の Pod を一覧表示できない可能性があるため、コンテキストの Namespace を表示しています。",
+  ready: "準備完了のコンテナー",
+  restarts: "再起動回数: {{count}}",
+  node: "ノード: {{name}}",
+  logs: "ログ",
+  previousLogs: "前回",
+  previousLogsHint: "最後の再起動前のコンテナーのログ",
+  shell: "シェル",
+  shellFailed: "シェルを開けませんでした: {{error}}",
+  back: "戻る",
+  logsFor: "{{pod}} · {{container}}",
+  previousLogsFor: "{{pod}} · {{container}} (最後の再起動前)",
+  logsWaiting: "ログを待っています…",
+  logsEnded: "ログのストリームが終了しました。",
+  delete: "Pod を削除",
+  deleteTitle: "Pod {{name}} を削除しますか？",
+  deleteMessage: "Kubernetes が {{namespace}}/{{name}} を削除します。Deployment などのコントローラーがある場合は代わりの Pod が起動しますが、ない場合は完全になくなります。",
+  deleted: "{{name}} を削除しています…",
+  deleteFailed: "Pod を削除できませんでした: {{error}}",
+  init: "init",
+};
+
 export const messages: Record<PluginLocale, Record<string, string>> = {
   en,
   de,
   fr,
   ru,
   zh,
+  "zh-TW": zhTw,
   tr,
   cs,
   pt,
   "pt-BR": pt,
   "pt-PT": ptPt,
+  ja,
 };

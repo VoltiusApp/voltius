@@ -5,7 +5,7 @@ import { allConnections } from "@/stores/connectionStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { buildPingTargets } from "@/services/ping/pingTargets";
 import { probeTarget } from "@/services/ping/probe";
-import { DOWN_RETRY_MS, TICK_MS, confirmDown, selectDue } from "@/services/ping/schedule";
+import { DOWN_RETRY_MS, TICK_MS, confirmDown, selectDue, targetChanges } from "@/services/ping/schedule";
 
 export function useHostPingPolling() {
   const [enabled] = useToggle("reachability");
@@ -19,6 +19,7 @@ export function useHostPingPolling() {
 
     let cancelled = false;
     let dueAt: Record<string, number> = {};
+    let keyOf = new Map<string, string>();
     const inFlight = new Set<string>();
     const failingSince = new Map<string, number>();
 
@@ -29,7 +30,12 @@ export function useHostPingPolling() {
       const targets = buildPingTargets(allConnections(), sessions);
 
       const { pollIntervalMs, activePollIntervalMs, setStatus } = useHostPingStore.getState();
-      const selected = selectDue(targets, dueAt, Date.now(), activePollIntervalMs, pollIntervalMs);
+      const now = Date.now();
+      const changes = targetChanges(targets, keyOf);
+      keyOf = changes.keyOf;
+      if (changes.moved.length) clearStatuses(changes.moved);
+      for (const key of changes.reprobe) dueAt[key] = now;
+      const selected = selectDue(targets, dueAt, now, activePollIntervalMs, pollIntervalMs);
       dueAt = selected.dueAt;
 
       for (const target of selected.due) {
@@ -45,7 +51,9 @@ export function useHostPingPolling() {
             dueAt[target.key] = Date.now() + DOWN_RETRY_MS;
             return;
           }
-          for (const id of target.connectionIds) setStatus(id, status, latencyMs);
+          for (const id of target.connectionIds) {
+            if (keyOf.get(id) === target.key) setStatus(id, status, latencyMs);
+          }
         });
       }
     };

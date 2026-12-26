@@ -1,6 +1,7 @@
-import { create } from "zustand";
+import { createDialogFlag } from "./dialogFlag";
 
-export const usePairDeviceDialogStore = create<{ open: boolean }>(() => ({ open: false }));
+const flag = createDialogFlag();
 
-export const openPairDeviceDialog = () => usePairDeviceDialogStore.setState({ open: true });
-export const closePairDeviceDialog = () => usePairDeviceDialogStore.setState({ open: false });
+export const usePairDeviceDialogStore = flag.useFlag;
+export const openPairDeviceDialog = flag.open;
+export const closePairDeviceDialog = flag.close;

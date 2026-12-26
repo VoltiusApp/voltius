@@ -1,17 +1,10 @@
 import { useSessionStore } from "@/stores/sessionStore";
-import { useUIStore } from "@/stores/uiStore";
-import { buildQuickConnectConnection, buildWebQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
+import { goToTerminal } from "@/stores/uiStore";
+import { buildAddressQuickConnectConnection, buildQuickConnectConnection, type QuickConnectTarget } from "@/services/quickConnect";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
-import { matchShortcut } from "@/stores/shortcutStore";
-import { isMobileShell } from "@/utils/platform";
+import { runDesktopShortcut } from "@/stores/shortcutStore";
 
-/** Bring the terminal view forward, closing the panels that would cover it. */
-export function goToTerminal(): void {
-  const ui = useUIStore.getState();
-  ui.setSidebarOpen(false);
-  ui.setSftpPanelOpen(false);
-  ui.setActiveNav("terminal");
-}
+export { goToTerminal };
 
 /** Connect to a saved host by id, then switch to the terminal view. */
 export function launchHost(connectionId: string): void {
@@ -20,14 +13,14 @@ export function launchHost(connectionId: string): void {
   goToTerminal();
 }
 
-/** Launch an SSH/web/serial/local quick-connect intent, then switch to the terminal view. */
+/** Launch an SSH/web/remote desktop/Telnet/serial/local quick-connect intent, then switch to the terminal view. */
 export function launchQuickConnect(intent: QuickConnectTarget): void {
   if (refuseWhilePreviewing()) return;
   const s = useSessionStore.getState();
   if (intent.kind === "ssh") {
     s.connectDirect(buildQuickConnectConnection(intent)).catch(() => {});
-  } else if (intent.kind === "web") {
-    s.connectDirect(buildWebQuickConnectConnection(intent)).catch(() => {});
+  } else if (intent.kind === "web" || intent.kind === "desktop" || intent.kind === "telnet") {
+    s.connectDirect(buildAddressQuickConnectConnection(intent)).catch(() => {});
   } else if (intent.kind === "serial") {
     s.connectSerialEphemeral(intent.port).catch(() => {});
   } else {
@@ -46,9 +39,7 @@ export function launchLocal(): void {
 
 /** Shared by the window handler and xterm's key handler. Returns true when the event was the shortcut. */
 export function handleLocalTerminalShortcut(e: KeyboardEvent): boolean {
-  if (isMobileShell() || !matchShortcut("open-local-terminal", e)) return false;
-  if (e.type === "keydown" && !e.repeat) launchLocal();
-  return true;
+  return runDesktopShortcut("open-local-terminal", e, launchLocal);
 }
 
 /**

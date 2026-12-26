@@ -4,7 +4,8 @@
       "localMachine": "Local Machine",
       "remoteFallback": "remote",
       "itemsCount_one": "{{count}} item",
-      "itemsCount_other": "{{count}} items"
+      "itemsCount_other": "{{count}} items",
+      "foldersLeftOut": "Folders that couldn't be read or were empty were left out"
     },
     "acceleratedBadge": {
       "title": "Tar acceleration",
@@ -68,6 +69,7 @@
         "disconnect": "Disconnect",
         "hideHiddenFiles": "Hide hidden files",
         "showHiddenFiles": "Show hidden files",
+        "treeView": "Tree view",
         "sizeColumn": "Size column",
         "dateColumn": "Date column",
         "permissionsColumn": "Permissions column"
@@ -134,6 +136,20 @@
       "connectionLost": "Connection lost",
       "moveSourceNotDeleted": "Copied, but could not remove the original of {{names}}: {{error}}"
     },
+    "pairs": {
+      "label": "Saved pairs",
+      "save": "Save both sides as a pair",
+      "needsBothSides": "Connect both sides first",
+      "noTeamHosts": "A pair can't include a host from a team vault",
+      "hostUnavailable": "One of this pair's hosts isn't on this device",
+      "nameLabel": "Pair name",
+      "update": "Update to the current folders",
+      "replace": "Replace with the current panes",
+      "alreadySaved": "These folders are already saved as a pair",
+      "updateNeedsSameHosts": "Open this pair's hosts in both panes first",
+      "noLocalPane": "This pair uses a local folder, which isn't available on this device",
+      "otherOs": "This pair's local folder was saved on another operating system"
+    },
     "queue": {
       "queued": "Queued",
       "title": "Transfers",
@@ -196,6 +212,17 @@
         "download": "Download",
         "tooLarge": "This image is {{size}}, above the {{limit}} preview limit.",
         "previewAnyway": "Preview anyway"
+      },
+      "conflict": {
+        "changed": "This file changed since you opened it. Nothing was saved.",
+        "compare": "Compare",
+        "reload": "Reload",
+        "overwrite": "Overwrite",
+        "comparing": "Changes made since you opened the file. Keep yours or use theirs for each one, then save.",
+        "done": "Done",
+        "keepMine": "Keep mine",
+        "useTheirs": "Use theirs",
+        "readFailed": "Couldn't read the file again"
       },
       "tabStrip": {
         "filesTab": "Files",

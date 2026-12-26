@@ -26,6 +26,7 @@ vi.mock("./shared/SqlEditor", () => ({
 import type { Connection } from "@/types";
 import { activeTab, useDatabaseStore } from "@/stores/databaseStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { DATABASE_LAYOUT_DEFAULT, useUIStore } from "@/stores/uiStore";
 import { loadedSchemas, schemaNode, tableNode } from "@/lib/database/schemaTestFixtures";
 import { DatabaseWorkspace } from "./DatabaseWorkspace";
 
@@ -130,4 +131,18 @@ test("a database's menu offers the dump, the restore, the comparisons, New table
   fireEvent.contextMenu(archive);
   fireEvent.click(toolItems()[5]);
   expect(tab()).toMatchObject({ database: "archive", tool: { kind: "users", table: null } });
+});
+
+test("the explorer's edge follows the pointer when the UI is scaled", () => {
+  useUIStore.setState({ uiScale: 1.25, databaseLayout: { ...DATABASE_LAYOUT_DEFAULT, explorerWidth: 300 } });
+  try {
+    render(<DatabaseWorkspace sessionId={ID} connection={host(false)} statusBarVisible={false} />);
+    const handle = screen.getByLabelText("database.workspace.resizeExplorer");
+    fireEvent.pointerDown(handle, { button: 0, clientX: 375, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 500, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 500, pointerId: 1 });
+    expect(useUIStore.getState().databaseLayout.explorerWidth).toBe(400);
+  } finally {
+    useUIStore.setState({ uiScale: 1, databaseLayout: DATABASE_LAYOUT_DEFAULT });
+  }
 });

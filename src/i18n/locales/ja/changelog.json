@@ -1,0 +1,22 @@
+{
+  "changelog": {
+    "title": "新着情報",
+    "autoDownload": "自動ダウンロード",
+    "quickLinks": {
+      "documentation": "ドキュメント"
+    },
+    "loading": "変更履歴を読み込み中…",
+    "unavailable": "変更履歴はオフラインでは利用できません。再接続して新着情報を確認してください。",
+    "hidePreviousReleases": "過去のリリースを非表示",
+    "previousReleases": "過去のリリース（{{count}} 件）",
+    "newBadge": "新着",
+    "updateBanner": {
+      "checking": "アップデートを確認しています…",
+      "downloading": "v{{version}} をダウンロード中… {{progress}}%",
+      "ready": "v{{version}} をインストールできます",
+      "restartToUpdate": "再起動してアップデート",
+      "available": "v{{version}} が利用可能です",
+      "download": "ダウンロード"
+    }
+  }
+}

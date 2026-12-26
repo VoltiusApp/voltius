@@ -26,9 +26,9 @@ test("dragging the first row after the second swaps them", () => {
   const onChange = vi.fn();
   render(<JumpHostsPanel jumpHosts={rows} onChange={onChange} onBack={() => {}} vaultId="personal" />);
   const handles = screen.getAllByLabelText("connections.jumpHostsPanel.dragToReorderAriaLabel");
-  fireEvent.mouseDown(handles[0]);
-  fireEvent.mouseMove(screen.getByText("B").closest("[class*='rounded-lg']")!, { clientY: 10 });
-  fireEvent.mouseUp(handles[0]);
+  fireEvent.pointerDown(handles[0], { pointerId: 1 });
+  fireEvent.pointerMove(screen.getByText("B").closest("[class*='rounded-lg']")!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerUp(handles[0], { pointerId: 1 });
   expect(onChange).toHaveBeenCalledWith([rows[1], rows[0]]);
 });
 

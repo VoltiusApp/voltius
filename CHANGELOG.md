@@ -7,9 +7,217 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-26
+
+### Added
+
+- Sign in to a host with a key held by your system's SSH agent: any key it offers, or one you choose. This makes FIDO2 security keys usable. The agent's path is under Settings > Hosts (#1252).
+- Telnet hosts for equipment without SSH, off by default under Settings > Hosts. Local echo can be set per host, and PuTTY and SecureCRT imports keep their Telnet sessions (#1224, #1227).
+- Save local terminals as hosts, with a shell, working directory, environment variables and startup command. A synced one asks for approval on each device before it starts (#1261, #1268, #1269).
+- Automatic answers after login, per host, for servers that show a menu or ask something first (#1246).
+- Optional vertical tab bar on the left, under Settings > Appearance (#1243).
+- Shortcuts for tabs 1 to 20. macOS uses Cmd+1 to Cmd+0 by default; on Windows and Linux they start unset (#1259, #1270).
+- Native window buttons and fullscreen on macOS (#1263, #1265).
+- Keyword highlighting accepts regular expressions and works in sessions without shell integration, such as network devices (#1220, #1222, #1241, #1250).
+- Pause and resume automatic port forwarding per host (#1262).
+- Plugins can add entries to the session tab menu, open a local command in a tab and register shortcuts (#1242).
+- New switch in Settings > Terminal, off by default, sends Ctrl+C and Ctrl+V to the terminal instead of copying and pasting. Ctrl+Shift+C and Ctrl+Shift+V still copy and paste (#1267, #1271).
+- Hover a file's size in the file browser to see it in bytes (#1233, #1235).
+
+### Changed
+
+- Ports a server opens are no longer forwarded automatically by default: Voltius lists them and asks. If you never changed the old setting, you move to Ask. Settings > Port Forwarding also offers Selected ports, All ports and Off, and each host can override it (#1258, #1262).
+- Ctrl+K (Windows and Linux) and F1 now go to the program in the terminal, such as nano or vim, when the terminal has focus. Open Omni Search from there with Ctrl+Shift+P. Outside the terminal, both keys work as before (#1267, #1271).
+- Cmd+W on macOS no longer quits the app (#1265).
+- user@host labels show the SSH port, and IPv6 addresses are in brackets in front of a port (#1245, #1255).
+
+### Fixed
+
+- Deleted passwords and passphrases no longer come back after a sync, and a failed save shows as not saved (#1228, #1230).
+- Edits made while a sync is running are no longer lost (#1231).
+- SSH tabs stay open with a new shell when the server reboots or their tmux or screen session is gone (#1257, #1266).
+- Closing Omni Search with Esc no longer sends Esc to the terminal on Linux, which broke the next paste (#1273).
+- New Host, New SSH Key and other Omni Search commands that open a page now work from Home (#1273).
+- Dropping a key file on the key form works in the desktop app (#1260).
+- Termius imports keep records that were never synced, and list what could not be read (#1223, #1225, #1226).
+- FIDO2 security key files are refused with a clear message instead of failing at sign-in (#1240).
+- The window closes from the sign-in screen after a sign-out (#1264).
+- Resize handles, the ER diagram and the image preview follow the pointer at any UI scale (#1244, #1250).
+- A click or back press right after the screen changes is no longer lost (#1249).
+
+### Security
+
+- Read-only database mode refuses more statements that could change data (#1238).
+- Web hosts opened through Voltius can no longer read each other's cookies (#1238).
+- A directory name reported by a server can no longer add shell commands to a snippet (#1238).
+
+## [0.98.0] - 2026-12-18
+
+### Added
+
+- Connect to RDP hosts through a Remote Desktop Gateway. The gateway signs in with the host's credentials by default, or with a keychain identity; a gateway certificate your system doesn't trust shows its fingerprint and is remembered once you accept it; `.rdp` files import their gateway. An RDP host on port 443 that drops the connection now suggests setting the gateway (#1207, #1218).
+- TLS connections to Voltius servers and SQL databases now use post-quantum key exchange (X25519MLKEM768) (#1213).
+
+### Changed
+
+- On the first sign-in on a new device, the app waits for your data to sync (up to 15 s) instead of opening on empty lists (#1216).
+- SQL Server connections use tiberius 0.13, which drops the last copy of rustls 0.21 and its security advisories (#1065, #1217).
+
+### Fixed
+
+- On phones, team folders and hosts no longer show under "Personal" after the first sync; one vault is shown at a time (#1215).
+- Android autofill and some keyboards no longer raise an error on every key press right after signing in (#1214).
+
+## [0.97.0] - 2026-12-17
+
+### Added
+
+- Organisations can turn off update checks and automatic update downloads for every machine with a policy (`updates.check`, `updates.autoDownload`). The settings show as managed and greyed out (#1206).
+- Release files now come with signed build provenance you can check with `gh attestation verify`, and each release publishes CycloneDX SBOMs for the Rust and frontend dependencies (#1205).
+
+### Fixed
+
+- Bundled terminal fonts such as JetBrains Mono now load on macOS and Linux when the app opens straight into a terminal, instead of staying on the system fallback font, and terminals in hidden tabs pick up the font once shown (#1203, #1204).
+- A stray line no longer appears at the right edge of the terminal after quitting a full-screen program such as vim (#1202).
+
+## [0.96.1] - 2026-12-16
+
+### Added
+
+- Set the SSH authentication timeout for all hosts or for one host, for devices that take more than 30 s to sign in. Teams can lock it or limit its range with a policy (#1200).
+- Flat UI, a bundled plugin that is off by default, gives the app a flat look (#1188).
+- Keyboard focus rings, screen-reader semantics for dialogs and controls, and support for reduced motion and Windows high-contrast mode (#1186).
+- Empty states sit in the centre of every page, and an empty Keychain shows one empty state with both add buttons (#1187).
+- A JSON backup made by a newer Voltius can be imported, with a warning that some of its data may be left out (#1195).
+
+### Fixed
+
+- JSON export and import no longer lose data without saying so. An export whose secrets can't be read stops with an error, the import summary names links it couldn't restore (including links that files from versions before 0.43.0 stored by ID), a damaged file is refused, and an overwrite deletes the original only once its copy is saved with all its links (#1179).
+- Large serial pastes are now sent in full instead of being cut off at 4096 bytes (#1190).
+- IME input on Linux and macOS, such as Chinese punctuation or dead-key accents, no longer types twice in the terminal (#1184).
+- Fixed colours, scrollbars and the connection spinner now follow the active theme (#1189).
+- The drop marker no longer flickers while you reorder tabs in the title bar (#1198).
+- RDP file copy: errors are translated, a copy is fetched only once and failed rows stay in the tray, phones show progress and a Cancel button while zipping and can retry a send, and on Linux, files dragged out of the window with spaces or accents in their names now drop correctly (#1192, #1194, #1196, #1197).
+- Tapping a greyed-out control in the Containers, Proxmox and Gist Sync plugins now shows why it is off (#1193).
+
+## [0.95.0] - 2026-12-15
+
+### Added
+
+- Bind the vault key to Windows Hello, see whether it is TPM-backed, and let teams require TPM-only Hello (#1130, #1141, #1176).
+- Recently deleted vault items can be recovered or erased, and vault versions can be browsed, compared and restored (#1170, #1169).
+- The sign-in screen offers saved accounts (#1166).
+- RDP file copy: copy files from the remote desktop, drag them out of the window, drop local files onto the remote, on phones, and from the iPad Files app (#1140, #1147, #1153, #1154, #1160).
+- RDP and VNC tabs reconnect after a lost connection (#1137).
+- Edit a terminal's files in a pane beside it, without overwriting a file that changed since it was opened (#1157, #1156).
+- Tree view in the terminal's SFTP panel (#1158).
+- Customizable extra-keys row on mobile (#1152).
+- Drag to reorder in a Custom sort (#1144).
+- Tapping a greyed-out button on mobile shows why it is off (#1155).
+- Japanese and Traditional Chinese (Taiwan) languages (#1121, #1125).
+
+### Fixed
+
+- Windows Hello: no plain master password is left behind a binding, a binding whose cleanup fails is undone, and other accounts' remembered passwords are kept (#1133, #1143, #1135).
+- RDP and VNC clipboard text is capped at 8 MiB in both directions (#1136).
+- After Send files in RDP, Voltius tells you to paste (#1173).
+- VNC hosts are never probed by ping (#1174).
+- Full-screen terminal apps no longer leave transient modes on after a disconnect (#1172).
+- Ctrl+Z no longer touches the vault while the theme creator or a dialog is open (#1167).
+- Folders sort with the page's sort menu (#1138).
+- The Get started screen shows the error when it fails (#1165).
+- Turkish singular cancel message matches English (#1132).
+- SSH Config Sync and OpenSSH config import now ignore inline comments in `Host` and `Include` directives. With two-way sync, entries accidentally created from comment words are removed once no syncing device retains them, or detached if linked to an existing host. Review any such entries you edited before updating (#1148).
+
+## [0.94.2] - 2026-12-11
+
+### Added
+
+- RDP sessions use the graphics pipeline when the server offers it, without H.264: Windows sends about half the data while text scrolls (#1123).
+- When an RDP desktop fills its pane, Voltius tells the server your display scaling, so text is the right size on high-resolution screens (#1128).
+
+### Fixed
+
+- An RDP server without NLA, such as xrdp, asks for the password when a host has a username but no saved password, instead of showing the server's login screen (#1127).
+- An xrdp session no longer drops with "the server closed the session" right after signing in: resizes now wait until the session has started (#1127).
+
+## [0.94.1] - 2026-12-11
+
+### Fixed
+
+- The iOS app builds again, so RDP and VNC hosts reach the App Store (#1124).
+
+## [0.94.0] - 2026-12-11
+
+### Added
+
+- RDP and VNC hosts, built in and free. A remote desktop opens in a tab or a split like a terminal, goes through the host's jump hosts or proxy, and pins the server's certificate the first time you connect. Plain unencrypted VNC shows a warning (#1108, #1113, #1115).
+- VNC: VeNCrypt encryption with X.509 certificates, macOS Screen Sharing sign-in, Tight, ZRLE and other encodings, view only, and resizing the remote screen to fit the pane (#1114).
+- RDP: NLA, text clipboard both ways, and resizing the remote desktop to fit the pane. Hosts in a domain sign in with Kerberos, through an optional domain controller (KDC) field or the KDC found from the domain, and fall back to NTLM when Kerberos is unavailable (#1115, #1120).
+- On phones, remote desktops take touch gestures: tap to click, long press or two-finger tap for a right click, two fingers to scroll, pinch to zoom, and a keys row with Ctrl, Alt, Win, F1-F12 and Ctrl+Alt+Del (#1116).
+- Import RDP and VNC hosts from MobaXterm, Remmina and `.rdp` files (#1117, #1119).
+
+### Fixed
+
+- MobaXterm import no longer skips SSH sessions that use a custom icon (#1117).
+
+## [0.93.1] - 2026-12-10
+
+### Added
+
+- Hosts saved by a newer version of Voltius, such as a new kind of host, stay as they are instead of turning into SSH hosts. They show their own protocol, and Connect, Edit, Duplicate and moving to another vault are greyed out until you update. Rename, pin, tags and delete still work (#1109).
+
+### Fixed
+
+- In micro over SSH, Ctrl+V pastes the editor's own copy or cut after a mouse selection. Ctrl+Shift+V still pastes from the desktop, and any OSC 52 copy (tmux mouse copy included) puts Ctrl+V back on the desktop clipboard (#1105).
+
+## [0.93.0] - 2026-12-09
+
+### Added
+
+- Snippets get a variable picker: a button beside Add step, on each script step and in the mobile editor, or Ctrl+Space in the editor. Ask when run… builds a prompt variable from a form, and clicking a prompt variable edits it. New built-in variables: `{{connection.port}}`, `{{connection.os}}`, `{{terminal.cwd}}`, `{{terminal.selection}}`, `{{time}}` and `{{uuid}}`. A target that has no value for one the snippet uses is skipped with a warning instead of getting a half-filled command (#1100).
+- A snippet that is exactly `{{connection.sudo_password}}` types each host's saved sudo password into its own terminal, including every pane of a broadcast split. It only goes into a running command, never to a shell prompt (#1093, #1099).
+- Install a plugin from a local .zip in Settings › Plugins › Installed. It always asks for its permissions, with a note that no marketplace checked it (#1095, #1097).
+- A shared terminal reconnects after a server restart, a crash or a network drop, and picks up the host's current screen (#1103).
+
+### Fixed
+
+- On Windows, Voltius relaunches when its WebView2 browser process exits, instead of showing an empty window that never repaints, as after hours minimized (#1107).
+- On Windows, restoring a minimized window keeps split terminals at their size, instead of squeezing them to one row and wrapping their scrollback at 2 columns (#1102).
+- Free accounts no longer show a sync error on every launch (#1101).
+- A snippet sent to several hosts fills `{{connection.*}}` for each host, instead of using the first host's values everywhere (#1098).
+- Pill labels no longer show through panels that slide in from the right, such as Import from .pgpass (#1096).
+
+## [0.92.0] - 2026-12-07
+
+### Added
+
+- Find in the ER diagram matches every table that fits: step through the matches, or narrow the diagram to them (#1079).
+- The MCP connection tools can read and edit database hosts and jump hosts.
+
+### Fixed
+
+- A device on a version before 0.90 no longer turns database hosts into SSH hosts when it syncs. Hosts it already turned come back as database hosts if their settings survived. A device that gets such a host for the first time, while signing in, joining a LAN group or syncing, also keeps its settings now when the older device's copy happens to arrive first. Thanks to @Musiker15 (#1080).
+- On Linux, the main window and terminal windows can be resized from their edges again, which stopped working in 0.80.0 (#1092).
+- On phones, confirmations and dialogs open as bottom sheets, including the remaining hand-built ones (#1087, #1090).
+- Calmer cyan for the active tab, readable empty states, and three Voltius theme colours raised to readable contrast (#1089, #1091).
+- Hover popovers in panes close even when the mouse leaves without the app noticing (#1088).
+- A Coolify Compose database container is found again after a redeploy (#1085).
+- MySQL TEXT columns are named by their charset, so they can be edited (#1083).
+- The side panel's Font row sets the terminal font size (#1077).
+- A second workspace window can be maximized by dragging its title bar and by double-clicking it (#1074).
+- The close button on database and editor tabs gets the same hover as other tab close buttons (#1075).
+- Picking a pane from the palette focuses that pane, not the one the palette opened over (#1073).
+
+## [0.91.1] - 2026-12-06
+
+0.91.0 was never published, so its changes ship here.
+
 ### Added
 
 - A database host now reaches every database on its server: the explorer lists them, each tab remembers its database, and a host setting chooses which ones appear. Hosts saved before this keep showing only their own database.
+- Tables open in their own tab instead of a query tab holding a generated `SELECT`. A table tab switches between Data, Structure and DDL, and Open as query copies its `SELECT` into a new query tab. Structure lists columns, indexes and constraints, and DDL shows the `CREATE` statement, read-only, with Copy, on desktop and mobile.
+- On desktop, Edit structure in a table's Structure view turns it into a table designer: add, rename, retype, reorder or drop columns, and edit the primary key, unique keys, foreign keys, checks and indexes, then review the exact SQL before it runs. New table… is in the explorer's menus, Tools and Ctrl+K. PostgreSQL, SQL Server and SQLite apply the changes in one transaction; MySQL and MariaDB warn that each statement commits on its own. Production hosts confirm before applying, and changes that lose data confirm on every host. On mobile both are greyed out with "Available on desktop".
 - Table tabs scroll through tables of any size: rows load in chunks as you scroll, column headers sort on the server, and the row count shows the database's estimate with an exact count one click away. Long values show a preview and load in full when you edit, copy or export them.
 - Result grids number their rows, mark primary and foreign key columns, and show booleans as a coloured dot. Two new settings under Appearance: compact rows, and alternate row colours (on by default).
 - Table tabs filter the whole table on the server: add filters by column with operators that fit its type, write your own WHERE condition, or turn a search into "search all rows". Filters are saved with the tab, the row count counts the matches, and "Open as query" keeps them. Thanks to @KyuubiDDragon, whose #996 was the reference.
@@ -24,13 +232,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Explain shows the plan of the statement at the cursor without running it, Format SQL tidies the selection or the whole query, and statements that drop, truncate or alter objects, or delete or update every row, ask before they run, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - A table's new Relations view lists the foreign keys going out of it and coming into it, from other schemas and databases too, each opening the other table, on desktop and mobile. On desktop, the ER diagram tool draws a schema or the tables you pick as boxes and arrows, laid out automatically, with find, Keys only, zoom, drag and SVG export; "Show in ER diagram" opens it on a table and its neighbours. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Export query results and whole tables to Excel (.xlsx) and HTML, on desktop and mobile; dates and decimals arrive in Excel as real values. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- A MySQL, MariaDB or PostgreSQL host can connect through a Unix socket on its last jump host instead of TCP. Pick "Unix socket" in the host form and enter the path. MariaDB and MySQL accounts that use unix_socket then sign in without a password when their name matches the SSH user on that host, for example root when you connect to the server as root. A path typed or pasted into the host field, a connection URL with a socket (`?host=/var/run/postgresql`, `?unix_socket=…`) and a `.pgpass` entry that libpq would use for the socket all open the socket route.
 - Server monitor for PostgreSQL, MySQL, MariaDB and SQL Server: live sessions and running queries, locks and who blocks whom, with Cancel query and End session behind a confirmation, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
 - Users and privileges for PostgreSQL, MySQL, MariaDB and SQL Server: users, roles and logins with their memberships and grants; create, drop, change password, enable or disable login, grant and revoke, each confirmed with the SQL it runs, on desktop and mobile. Thanks to @KyuubiDDragon, whose #996 was the reference.
+- "Find databases…" also finds PostgreSQL, MySQL, MariaDB and SQL Server installed directly on the host, one host per server, and works on hosts without Docker, and on BusyBox and Alpine hosts without `ss`. When `~/.my.cnf` or `~/.pgpass` holds a login that works over TCP, the host comes with it. Without root, a port Docker publishes is no longer shown as installed, and when the container search fails, a server known only by its port number says it may be a container's port and starts unchosen.
+- Saved SFTP pairs: the bookmark button between the panes saves both sides' hosts and folders, and a click on a saved pair above the panes reopens them, on desktop and mobile. Pairs sync across your devices under their own switch in Settings > Sync. A pair whose host this device lacks, or whose local folder was saved on another operating system (Windows against macOS or Linux), is greyed out with the reason. On desktop, the Menu key or Shift+F10 opens a focused pair's menu, and the arrow keys move through it.
+- Desktop windows each have their own Vault, SFTP browser and terminal tabs. Open one from the + menu or the Windows taskbar, and Move tab to window carries a running tab or split to another window with its process and scrollback. With workspace restore on, Voltius reopens each window on its monitor with its size, position, view, tabs and splits. Closing a secondary window returns its terminals to the main window.
+- A New window shortcut, Ctrl+Shift+N (Cmd+Shift+N on macOS), shown in the + menu and customisable in Settings > Shortcuts. On macOS the Window menu has New Window too.
+- Host search finds hosts by connection type: `ssh`, `serial`, `ftp`, `ftps`, `webdav`, `web`, `database` or `db`, and the database engine (`postgres`, `mysql`, `mariadb`, `sql server`, `sqlite`), in the Hosts page, host pickers and Ctrl+K.
+- Kubernetes is a built-in plugin next to Docker and Proxmox. It uses the host's own `kubectl` and kubeconfig, on an SSH host or this computer: pods grouped by namespace with status, ready, restarts and age, kept current; a namespace filter; container logs, including the ones before the last restart; a shell in a container as a new terminal tab; and delete pod after a confirm. On mobile too. Thanks to @Musiker15, whose marketplace plugin it is based on.
+
+### Changed
+
+- Toggle Notes panel moves to Ctrl+Shift+M (Cmd+Shift+M on macOS) to free Ctrl+Shift+N for New window. A Notes binding you changed yourself is kept, and if you had given Ctrl+Shift+N to another shortcut, New window starts unbound instead of taking it.
+- Updated the bundled SSH library (`russh`) to 0.66. It adds the two ML-DSA host key types, and every algorithm offered before is still offered.
 
 ### Fixed
 
 - A MySQL or MariaDB host with a database set lists only that database's tables, instead of reading every database on the server, which took minutes on a busy server and blocked queries meanwhile. Thanks to @Musiker15 (#1008).
 - A database running in a container showed as offline in the host list even when it was up. Its reachability check now looks the container up on the host it runs on, the same way opening it does. Thanks to @Musiker15 (#1007).
+- Hosts with the same address behind different jump hosts, such as 127.0.0.1 on two servers, shared one reachability dot. Each route now gets its own check.
+- In a second workspace window, plugin keyboard shortcuts work and run their command in that window, and the theme creator's element picker, Escape, undo and redo listen there. Replaying a recent snippet, or running one on hosts that were not open yet, opens the new sessions and the split in the window you started from instead of the main one.
+- The theme creator's undo and redo follow the Undo and Redo bindings in Settings > Shortcuts, so on macOS they use Cmd instead of Ctrl.
+- "Find databases…" offered a database again when the host saved for it opens another database by default. A found database now counts as imported when a saved host reaches the same server: same engine, address or container, port and jump host.
+- Changing a host's jump hosts, address or port left its reachability dot showing the old route's result until the next check, up to a minute later. The dot now clears and the new route is checked at once.
+- SFTP downloads keep several reads in flight instead of waiting for each chunk, so a download is no longer held to one chunk per round trip (#1026). Uploads keep more writes in flight too. On a slow link a request now waits up to 60 seconds before the transfer counts as stalled and resumes.
+- The active database query tab and SFTP editor tab showed black text on dark themes. Ten theme colours that were read but never defined now use the theme, so hover fills, the read-only badge, role and invite hovers, and danger text on mobile follow it too.
+- Closing the enrol window right after the sign-in outcome appeared could leave the new account out and the window open.
+- The Monitoring and Process manager plugins move to 1.3.8 and 1.3.9, so their published bundles match the ones built into the app.
 
 ## [0.90.1] - 2026-12-03
 

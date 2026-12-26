@@ -53,6 +53,8 @@ error_codes! {
     ConnectionLostResumable,
     TransferVerifyFailed,
     TransferSourceChanged,
+    // Editor saves.
+    FileChangedSinceRead,
     // Port forwarding. Params: `port` and `attempts` for PortInUse, `address`
     // for BindAddressUnavailable.
     PortInUse,
@@ -62,11 +64,20 @@ error_codes! {
     SshLegacyAlgorithmsRequired,
     SshNoCommonAlgorithm,
     // SSH authentication. Params: `prompt` / `methods` / `seconds` / `minutes`,
-    // `expired` for SshKeyCertificateExpired.
+    // `expired` for SshKeyCertificateExpired, `error` for SshAgentUnavailable,
+    // `count` for SshAgentTooManyKeys, `path` for SshAgentPathInvalid.
     SshKeyRejected,
     SshKeyCertificateMismatch,
     SshKeyCertificateExpired,
     SshKeyCertificateRejected,
+    SshSecurityKeyUnsupported,
+    SshAgentUnavailable,
+    SshAgentEmpty,
+    SshAgentKeyMissing,
+    SshAgentKeyRejected,
+    SshAgentTooManyKeys,
+    SshAgentRefused,
+    SshAgentPathInvalid,
     SshPasswordRejected,
     SshPasswordExpired,
     SshPromptUnanswerable,
@@ -88,7 +99,7 @@ error_codes! {
     SshNetbirdRejected,
     SshNetbirdAuthFailed,
     SshNetbirdPinMismatch,
-    // SSH host certificates. Params: `host`, `port`, and `authority` where one signed it.
+    // SSH host certificates. Params: `host` (IPv6 in brackets, for display), `port`, and `authority` where one signed it.
     SshHostCertificateRequired,
     SshHostCertificateExpired,
     SshHostCertificateWrongHost,
@@ -125,6 +136,13 @@ error_codes! {
     ProxyCommandName,
     ProxyCommandStartFailed,
     ProxyCommandQuitEarly,
+    // Local terminal hosts. Params: `command` for
+    // LocalHostNotTrusted, `path` for LocalHostWorkingDirectoryNotFound,
+    // `field` for LocalHostSettingsInvalid.
+    LocalHostNotTrusted,
+    LocalHostSettingsHiddenCharacters,
+    LocalHostSettingsInvalid,
+    LocalHostWorkingDirectoryNotFound,
     // My devices file access.
     DeviceFileAccessOff,
     DeviceAccessDenied,
@@ -147,6 +165,34 @@ error_codes! {
     DbDesignStale,
     DbDesignChanged,
     DbDesignBlocked,
+    // Remote desktops. Params: `reason` for DesktopSignInRefused, `needed` and `free` for
+    // DesktopNotEnoughSpace, `name` for DesktopRemoteUnreadable, `error` for the ones that
+    // wrap a local failure.
+    DesktopSignInRefused,
+    DesktopNotEnoughSpace,
+    DesktopFilesGone,
+    DesktopRemoteClipboardChanged,
+    DesktopFilesRefused,
+    DesktopRemoteUnreadable,
+    DesktopSaveFailed,
+    DesktopNoFileCopy,
+    DesktopFilesNotAccepted,
+    DesktopFilesReplaced,
+    DesktopFilesNewerOffer,
+    DesktopFilesLocalCopy,
+    DesktopFilesRemoteCopy,
+    DesktopFilesUnreadable,
+    DesktopSessionEnded,
+    DesktopFilesUnavailable,
+    DesktopZipFailed,
+    DesktopNotFetched,
+    // RD Gateway. Params: `host` for DesktopGatewayNotAllowed and DesktopGatewayUnreached,
+    // `reason` for DesktopGatewayFailed, `address` for DesktopMaybeGateway.
+    DesktopGatewaySignInRefused,
+    DesktopGatewayNotAllowed,
+    DesktopGatewayUnreached,
+    DesktopGatewayFailed,
+    DesktopMaybeGateway,
 }
 
 /// A lower-level failure whose cause may have an [`ErrorCode`]. The one place
@@ -433,6 +479,67 @@ impl From<voltius_db::DbError> for AppError {
     }
 }
 
+impl From<voltius_desktop::DesktopError> for AppError {
+    fn from(e: voltius_desktop::DesktopError) -> Self {
+        match e {
+            voltius_desktop::DesktopError::AuthFailed(ref reason) => {
+                AppError::coded(ErrorCode::DesktopSignInRefused, e.to_string())
+                    .with_param("reason", reason)
+            }
+            voltius_desktop::DesktopError::Gateway(ref gateway) => {
+                use voltius_desktop::rdp::GatewayError as G;
+                let (code, param) = match gateway {
+                    G::SignInRefused => (ErrorCode::DesktopGatewaySignInRefused, None),
+                    G::NotAllowed(host) => {
+                        (ErrorCode::DesktopGatewayNotAllowed, Some(("host", host)))
+                    }
+                    G::Unreached(host) => {
+                        (ErrorCode::DesktopGatewayUnreached, Some(("host", host)))
+                    }
+                    G::Failed(reason) => {
+                        (ErrorCode::DesktopGatewayFailed, Some(("reason", reason)))
+                    }
+                };
+                let coded = AppError::coded(code, e.to_string());
+                match param {
+                    Some((key, value)) => coded.with_param(key, value),
+                    None => coded,
+                }
+            }
+            _ => AppError::Msg(e.to_string()),
+        }
+    }
+}
+
+impl From<voltius_desktop::TransferError> for AppError {
+    fn from(e: voltius_desktop::TransferError) -> Self {
+        use voltius_desktop::TransferError as T;
+        use ErrorCode as C;
+        let message = e.to_string();
+        let (code, param) = match &e {
+            T::Cancelled | T::Protocol(_) => return AppError::Msg(message),
+            T::Gone => (C::DesktopFilesGone, None),
+            T::RemoteChanged => (C::DesktopRemoteClipboardChanged, None),
+            T::Refused => (C::DesktopFilesRefused, None),
+            T::RemoteUnreadable(name) => (C::DesktopRemoteUnreadable, Some(("name", name))),
+            T::Save(error) => (C::DesktopSaveFailed, Some(("error", error))),
+            T::NoFileCopy => (C::DesktopNoFileCopy, None),
+            T::NotAccepted => (C::DesktopFilesNotAccepted, None),
+            T::Replaced => (C::DesktopFilesReplaced, None),
+            T::NewerOffer => (C::DesktopFilesNewerOffer, None),
+            T::LocalCopy => (C::DesktopFilesLocalCopy, None),
+            T::RemoteCopy => (C::DesktopFilesRemoteCopy, None),
+            T::Unreadable(error) => (C::DesktopFilesUnreadable, Some(("error", error))),
+            T::SessionEnded => (C::DesktopSessionEnded, None),
+        };
+        let coded = AppError::coded(code, message);
+        match param {
+            Some((key, value)) => coded.with_param(key, value),
+            None => coded,
+        }
+    }
+}
+
 impl From<String> for AppError {
     fn from(s: String) -> Self {
         AppError::Msg(s)
@@ -639,6 +746,45 @@ mod tests {
             assert_eq!(status(code).error_code(), want, "{code:?}");
         }
         assert_eq!(Sftp::Timeout.error_code(), Some(ErrorCode::TimedOut));
+    }
+
+    #[test]
+    fn a_gateway_failure_is_coded_by_what_went_wrong() {
+        use voltius_desktop::rdp::GatewayError;
+        let coded = |e: GatewayError| AppError::from(voltius_desktop::DesktopError::from(e)).code();
+        let refused = coded(GatewayError::SignInRefused);
+        assert_eq!(refused, Some(ErrorCode::DesktopGatewaySignInRefused));
+        let denied = coded(GatewayError::NotAllowed("pc".into()));
+        assert_eq!(denied, Some(ErrorCode::DesktopGatewayNotAllowed));
+        let failed = coded(GatewayError::Failed("tls".into()));
+        assert_eq!(failed, Some(ErrorCode::DesktopGatewayFailed));
+    }
+
+    #[test]
+    fn a_refused_desktop_sign_in_is_coded_with_its_reason() {
+        let e = AppError::from(voltius_desktop::DesktopError::AuthFailed(
+            "bad password".into(),
+        ));
+        assert_eq!(e.code(), Some(ErrorCode::DesktopSignInRefused));
+        assert_eq!(e.to_string(), "Authentication failed: bad password");
+        let ended = AppError::from(voltius_desktop::DesktopError::Ended("bye".into()));
+        assert_eq!(ended.code(), None);
+    }
+
+    #[test]
+    fn file_copy_failures_are_coded_but_a_cancel_stays_plain() {
+        use voltius_desktop::TransferError as T;
+        let json = |e: T| serde_json::to_value(AppError::from(e)).unwrap();
+        assert_eq!(json(T::Cancelled), "Cancelled");
+        let gone = json(T::Gone);
+        assert_eq!(gone["code"], "desktop-files-gone");
+        assert_eq!(gone["message"], T::Gone.to_string());
+        let unreadable = json(T::RemoteUnreadable("a.txt".into()));
+        assert_eq!(unreadable["code"], "desktop-remote-unreadable");
+        assert_eq!(unreadable["params"]["name"], "a.txt");
+        let save = json(T::Save("disk full".into()));
+        assert_eq!(save["params"]["error"], "disk full");
+        assert_eq!(json(T::LocalCopy)["code"], "desktop-files-local-copy");
     }
 
     /// Every code the backend can send has an English translation; the locale

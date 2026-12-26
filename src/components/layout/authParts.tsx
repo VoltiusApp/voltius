@@ -5,15 +5,24 @@ import { Icon } from "@iconify/react";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
 import LogoBadge from "./LogoBadge";
 import { systemAuthMethodKey, type SystemAuthPrompt } from "@/hooks/useSystemAuthPrompt";
-import { usePlatform } from "@/utils/platform";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
+import { WindowControls } from "./WindowControls";
+import { useTitleBarChrome } from "@/hooks/useTitleBarChrome";
 
 export function Layout({ children, onBack }: { children: React.ReactNode; onBack?: () => void }) {
   const { t } = useTranslation();
+  const platform = usePlatform();
+  const chrome = useTitleBarChrome();
   return (
     <div className="h-full w-full flex flex-col items-center overflow-y-auto pt-[max(4rem,16vh)] pb-8 bg-(--t-bg-terminal)">
+      {platform && !isMobilePlatform(platform) && (
+        <div data-tauri-drag-region className={`absolute inset-x-0 top-0 ${chrome.height} flex items-center justify-end`}>
+          <WindowControls />
+        </div>
+      )}
       {onBack && (
         <button onClick={onBack}
-          className="focus-ring absolute top-[max(1.5rem,env(safe-area-inset-top))] left-6 flex items-center gap-1.5 text-xs transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)"
+          className={`focus-ring absolute ${chrome.trafficLights ? `top-0 ${chrome.height} left-[calc(100px/var(--t-ui-scale,1))]` : "top-[max(1.5rem,env(safe-area-inset-top))] left-6"} flex items-center gap-1.5 text-xs transition-colors text-(--t-text-secondary) hover:text-(--t-text-primary)`}
         >
           <Icon icon="lucide:arrow-left" width={13} /> {t("layout.auth.back")}
         </button>
@@ -29,19 +38,21 @@ export function Layout({ children, onBack }: { children: React.ReactNode; onBack
   );
 }
 
-export function ActionButton({ icon, label, sub, primary, loading, onClick }: {
+export function ActionButton({ icon, label, sub, primary, loading, disabled, onClick }: {
   icon: string; label: string; sub?: string;
-  primary?: boolean; loading?: boolean; onClick: () => void;
+  primary?: boolean; loading?: boolean; disabled?: boolean; onClick: () => void;
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
+      aria-busy={loading || undefined}
       className="focus-ring w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-left transition-all"
       style={{
         background: primary ? "var(--t-accent)" : "var(--t-bg-elevated)",
         border: `1px solid ${primary ? "var(--t-accent)" : "var(--t-border)"}`,
-        opacity: loading ? 0.7 : 1,
+        opacity: loading || disabled ? 0.7 : 1,
       }}
       onMouseEnter={(e) => {
         if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-accent)";
@@ -50,7 +61,7 @@ export function ActionButton({ icon, label, sub, primary, loading, onClick }: {
         if (!primary) (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--t-border)";
       }}
     >
-      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18}
+      <Icon icon={loading ? "lucide:loader-circle" : icon} width={18} aria-hidden="true"
         className={`shrink-0 ${loading ? "animate-spin" : ""}`}
         style={{ color: primary ? "var(--t-on-accent)" : "var(--t-accent)" }} />
       <div>
@@ -67,17 +78,30 @@ export function ActionButton({ icon, label, sub, primary, loading, onClick }: {
   );
 }
 
+export function OrDivider() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center gap-2 my-4">
+      <div className="flex-1 h-px bg-(--t-border)" />
+      <span className="text-xs text-(--t-text-dim)">{t("layout.auth.or")}</span>
+      <div className="flex-1 h-px bg-(--t-border)" />
+    </div>
+  );
+}
+
 export const INPUT_CLASS =
   "form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)";
 
-export function Input({ type, placeholder, value, onChange, autoFocus, invalid, disabled, className = INPUT_CLASS }: {
+export function Input({ type, placeholder, value, onChange, autoFocus, invalid, disabled, className = INPUT_CLASS, inputRef }: {
   type: string; placeholder: string; value: string;
   onChange: (v: string) => void; autoFocus?: boolean; invalid?: boolean; disabled?: boolean; className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const [shown, setShown] = useState(false);
   const secret = type === "password";
   const input = (
     <input
+      ref={inputRef}
       type={secret && shown ? "text" : type}
       placeholder={placeholder}
       aria-label={placeholder}
@@ -149,13 +173,15 @@ export function SystemAuthButton({ auth, loading }: { auth: SystemAuthPrompt; lo
     <>
       <ActionButton
         icon="lucide:fingerprint"
-        label={auth.outcome && auth.outcome !== "ok"
+        label={auth.outcome && auth.outcome !== "ok" && auth.outcome !== "not-hardware"
           ? t("layout.appLock.tryAgain")
           : t("layout.appLock.unlockWith", { method: t(systemAuthMethodKey(platform)) })}
         primary
         loading={auth.busy || loading}
+        disabled={auth.outcome === "not-hardware"}
         onClick={auth.prompt}
       />
+      {auth.outcome === "not-hardware" && <ErrorMsg msg={t("layout.appLock.tpmRequired")} />}
       {auth.outcome === "failed" && <ErrorMsg msg={t("layout.appLock.systemAuthFailed")} />}
       {auth.outcome === "invalidated" && <ErrorMsg msg={t("layout.appLock.bindingLost")} />}
       {auth.outcome === "declined" && <ErrorMsg msg={t("layout.appLock.keychainEmpty")} />}

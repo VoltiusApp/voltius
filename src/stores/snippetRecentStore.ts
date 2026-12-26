@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { TerminalTransport } from "@/types";
 
 export interface RecentTarget {
   connectionId: string;
   connectionName: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   localShell?: string;
 }
 

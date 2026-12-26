@@ -6,7 +6,8 @@
       "itemsCount_one": "{{count}} položka",
       "itemsCount_few": "{{count}} položky",
       "itemsCount_many": "{{count}} položky",
-      "itemsCount_other": "{{count}} položek"
+      "itemsCount_other": "{{count}} položek",
+      "foldersLeftOut": "Složky, které nešlo přečíst nebo byly prázdné, byly vynechány"
     },
     "acceleratedBadge": {
       "title": "Zrychlení přes tar",
@@ -82,6 +83,7 @@
         "disconnect": "Odpojit",
         "hideHiddenFiles": "Skrýt skryté soubory",
         "showHiddenFiles": "Zobrazit skryté soubory",
+        "treeView": "Stromové zobrazení",
         "sizeColumn": "Sloupec Velikost",
         "dateColumn": "Sloupec Datum",
         "permissionsColumn": "Sloupec Oprávnění"
@@ -158,6 +160,20 @@
       "connectionLost": "Spojení ztraceno",
       "moveSourceNotDeleted": "Zkopírováno, ale původní položky se nepodařilo odstranit: {{names}}. Chyba: {{error}}"
     },
+    "pairs": {
+      "label": "Uložené páry",
+      "save": "Uložit obě strany jako pár",
+      "needsBothSides": "Nejprve připojte obě strany",
+      "noTeamHosts": "Pár nemůže obsahovat host z týmového trezoru",
+      "hostUnavailable": "Jeden z hostů tohoto páru není na tomto zařízení",
+      "nameLabel": "Název páru",
+      "update": "Aktualizovat na aktuální složky",
+      "replace": "Nahradit aktuálními panely",
+      "alreadySaved": "Tyto složky jsou již uloženy jako pár",
+      "updateNeedsSameHosts": "Nejprve otevřete hosty tohoto páru v obou panelech",
+      "noLocalPane": "Tento pár používá místní složku, která na tomto zařízení není k dispozici",
+      "otherOs": "Místní složka tohoto páru byla uložena v jiném operačním systému"
+    },
     "queue": {
       "queued": "Ve frontě",
       "title": "Přenosy",
@@ -226,6 +242,17 @@
         "download": "Stáhnout",
         "tooLarge": "Tento obrázek má {{size}}, což je nad limitem náhledu {{limit}}.",
         "previewAnyway": "Přesto zobrazit"
+      },
+      "conflict": {
+        "changed": "Soubor se od otevření změnil. Nic se neuložilo.",
+        "compare": "Porovnat",
+        "reload": "Načíst znovu",
+        "overwrite": "Přepsat",
+        "comparing": "Změny provedené od otevření souboru. U každé ponechte svou verzi nebo použijte jejich, pak uložte.",
+        "done": "Hotovo",
+        "keepMine": "Ponechat moje",
+        "useTheirs": "Použít jejich",
+        "readFailed": "Soubor se nepodařilo znovu načíst"
       },
       "tabStrip": {
         "filesTab": "Soubory",

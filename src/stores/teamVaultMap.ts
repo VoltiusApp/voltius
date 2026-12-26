@@ -62,7 +62,7 @@ export function removeFromTeamMap<T extends Identifiable>(
   return { ...map, [teamId]: (map[teamId] ?? []).filter((x) => x.id !== id) };
 }
 
-interface StampedTeamObject {
+export interface StampedTeamObject {
   id: string;
   name?: string;
   folder_id?: string;
@@ -71,9 +71,9 @@ interface StampedTeamObject {
 }
 
 /**
- * Applies a patch to a team-vault object, bumps its `updated_at` clock and
- * persists it. The caller upserts the result, so the map it writes into is read
- * inside `set` rather than before the await.
+ * Applies a patch to a team-vault object, stamps a clock for every patched field
+ * and `updated_at`, and persists it. The caller upserts the result, so the map it
+ * writes into is read inside `set` rather than before the await.
  */
 export async function saveStampedTeamObject<T extends StampedTeamObject>(
   teamId: string,
@@ -82,11 +82,12 @@ export async function saveStampedTeamObject<T extends StampedTeamObject>(
   patch: Partial<T>,
 ): Promise<T> {
   const now = new Date().toISOString();
+  const stamped = Object.fromEntries(Object.keys(patch).map((field) => [field, now]));
   const updated: T = {
     ...prev,
     ...patch,
     updated_at: now,
-    clocks: { ...prev.clocks, updated_at: now },
+    clocks: { ...prev.clocks, ...stamped, updated_at: now },
   };
   await saveTeamVaultObject(teamId, objectType, updated);
   return updated;

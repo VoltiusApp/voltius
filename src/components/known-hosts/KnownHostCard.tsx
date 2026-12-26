@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { AvatarTile } from "@/components/shared/AvatarTile";
 import { BaseCard } from "@/components/shared/BaseCard";
-import { fingerprintLabel, truncateFingerprint } from "@/services/knownHosts";
+import { fingerprintLabel } from "@/services/knownHosts";
 import { KnownHostBadges } from "./KnownHostBadges";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import type { KnownHost, VaultOption } from "@/types";
 import { CardActionButton, CardMenuButton } from "@/components/shared/CardActionButton";
+import { hostAndPort } from "@/utils/connectionType";
 
 interface KnownHostCardProps {
   host: KnownHost;
@@ -34,8 +35,8 @@ export function KnownHostCard({
   onCopyVault,
 }: KnownHostCardProps) {
   const { t } = useTranslation();
-  const fingerprint = fingerprintLabel(host.fingerprint, t, truncateFingerprint);
-  const address = `${host.host}:${host.port}`;
+  const fingerprint = fingerprintLabel(host.fingerprint, t);
+  const address = hostAndPort(host);
   const title = host.name ?? address;
   const contextMenuItems = [
     ...vaultMenuItems(otherVaults, canEdit, onMoveVault, onCopyVault, t),

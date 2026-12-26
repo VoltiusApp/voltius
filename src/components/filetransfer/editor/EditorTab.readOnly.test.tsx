@@ -20,8 +20,8 @@ vi.mock("@uiw/react-codemirror", () => ({
 }));
 vi.mock("./useCmTheme", () => ({ useCmTheme: () => [] }));
 vi.mock("@/components/filetransfer/FilePane", () => ({
-  IconBtn: ({ title, onClick, disabled }: { title: string; onClick: () => void; disabled?: boolean }) => (
-    <button title={title} onClick={onClick} disabled={disabled} />
+  IconBtn: ({ title, reason, onClick }: { title: string; reason?: string | null; onClick: () => void }) => (
+    <button title={reason || title} onClick={onClick} disabled={!!reason} />
   ),
 }));
 vi.mock("@/services/sftp", async (orig) => ({ ...(await orig<object>()), ...sftp }));

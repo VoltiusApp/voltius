@@ -51,6 +51,10 @@
         "message_other": "Möchtest du {{count}} Elemente wirklich löschen? Das lässt sich nicht rückgängig machen.",
         "folderCascade_one": "{{count}} Element in den ausgewählten Ordnern wird ebenfalls gelöscht.",
         "folderCascade_other": "{{count}} Elemente in den ausgewählten Ordnern werden ebenfalls gelöscht."
+      },
+      "emptyState": {
+        "title": "Dein Schlüsselbund ist leer",
+        "body": "Speichere SSH-Schlüssel und Identitäten einmal und nutze sie für mehrere Hosts."
       }
     },
     "cards": {
@@ -153,6 +157,9 @@
     "dropZone": {
       "loaded": "Schlüsseldatei geladen",
       "error": "Datei konnte nicht gelesen werden",
+      "errorNamed": "{{name}} konnte nicht gelesen werden",
+      "tooLarge": "{{name}} ist zu groß (max. {{limit}})",
+      "multiplePerField": "Höchstens einen privaten Schlüssel, öffentlichen Schlüssel und ein Zertifikat ablegen",
       "dropToLoad": "Ablegen, um die Schlüsseldatei zu laden",
       "dropHere": "Schlüsseldatei hier ablegen",
       "hint": ".pem, .key, .pub oder eine beliebige SSH-Schlüsseldatei"

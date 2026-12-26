@@ -1,0 +1,4 @@
+[env]
+# Jitter entropy can abort() inside Windows VMs; seed from the OS RNG instead.
+AWS_LC_SYS_NO_JITTER_ENTROPY = "1"
+AWS_LC_SYS_SMALL = "1"

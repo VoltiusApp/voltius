@@ -19,9 +19,6 @@ on:
       tag:
         required: true
         type: string
-  push:
-    branches: [ci/ios]
-    paths-ignore: ["scripts/asc/**", ".github/workflows/asc.yml", ".github/workflows/ios-e2e.yml", "scripts/ios-e2e/**"]
   workflow_dispatch:
     inputs:
       ref:
@@ -37,26 +34,24 @@ on:
 permissions:
   contents: read
 
-# A newer push replaces the build of the previous one; release and TestFlight
-# runs are never cancelled.
-concurrency:
-  group: ios-${{ inputs.tag || github.event_name }}-${{ github.event_name == 'push' && !inputs.tag && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' && !inputs.tag }}
-
 jobs:
   ipa:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: macos-latest
+    environment: release
+    # Others can write to the caches of dev and main.
+    cache-mode: none
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || inputs.ref || github.ref }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || inputs.ref || github.ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: "pnpm"
@@ -66,13 +61,13 @@ jobs:
         run: echo "channel=$(sed -nE "s/^channel[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           targets: aarch64-apple-ios
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: aarch64-apple-ios
           workspaces: ". -> target"
@@ -165,7 +160,7 @@ jobs:
           exit $status
 
       - name: Upload the package
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-ios-ipa
           path: src-tauri/gen/apple/build/arm64/*.ipa
@@ -187,15 +182,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || inputs.ref || github.ref }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: "pnpm"
@@ -205,13 +200,13 @@ jobs:
         run: echo "channel=$(sed -nE "s/^channel[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ steps.rust.outputs.channel }}
           targets: aarch64-apple-ios-sim
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: aarch64-apple-ios-sim
           workspaces: ". -> target"
@@ -259,7 +254,7 @@ jobs:
 
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voltius-ios-simulator
           path: sim/

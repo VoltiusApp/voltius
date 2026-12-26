@@ -1,34 +1,36 @@
 use sha2::{Digest, Sha256};
+use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio_rustls::client::TlsStream;
 use tokio_rustls::rustls::client::danger::{
     HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
 };
 use tokio_rustls::rustls::client::WebPkiServerVerifier;
-use tokio_rustls::rustls::crypto::{ring, CryptoProvider};
+use tokio_rustls::rustls::crypto::{aws_lc_rs, CryptoProvider};
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{
     ClientConfig, ConfigBuilder, DigitallySignedStruct, Error as TlsError, RootCertStore,
     SignatureScheme, WantsVerifier,
 };
+use tokio_rustls::TlsConnector;
 
 pub const TLS_PIN_PREFIX: &str = "tls-sha256:";
 
-pub fn install_ring_provider() {
-    let _ = ring_provider().install_default();
+pub fn install_default_provider() {
+    let _ = crypto_provider().install_default();
 }
 
-// Deprecated in rustls 0.23.48 (no post-quantum key exchange), but aws-lc-rs hangs TLS on Android.
-// Move to the rustls-ring crate once rustls 0.24 is released.
-#[allow(deprecated)]
-fn ring_provider() -> CryptoProvider {
-    ring::default_provider()
+// aws-lc-rs for X25519MLKEM768; ring has no post-quantum key exchange.
+fn crypto_provider() -> CryptoProvider {
+    aws_lc_rs::default_provider()
 }
 /// Known-hosts entry for a host whose certificate a CA vouched for; never a pin.
 pub const TLS_WEBPKI_MARKER: &str = "tls-webpki";
 
-/// rustls config trusting the OS root store, using the `ring` provider (matches
-/// the rest of the tree). Self-signed/invalid certs are rejected. On Android the
+/// rustls config trusting the OS root store. Self-signed/invalid certs are rejected. On Android the
 /// bundled webpki roots are added too, as reqwest does there (see commands/http.rs).
 /// Built once: reading the OS store is slow.
 pub fn client_config() -> Result<Arc<ClientConfig>, String> {
@@ -83,7 +85,7 @@ fn setup_failed(e: impl std::fmt::Display) -> String {
 }
 
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring_provider())
+    Arc::new(crypto_provider())
 }
 
 /// WebPKI first; a certificate it refuses passes only if its fingerprint is pinned.
@@ -93,10 +95,24 @@ pub struct PinningVerifier {
     pins: Vec<String>,
     rejected: Mutex<Option<String>>,
     webpki_accepted: AtomicBool,
+    deferred: bool,
 }
 
 impl PinningVerifier {
     pub fn new(roots: Arc<RootCertStore>, pins: Vec<String>) -> Result<Arc<Self>, String> {
+        Self::build(roots, pins, false)
+    }
+
+    /// Lets a refused certificate through; settle its fingerprint before sending any data.
+    pub fn deferring(roots: Arc<RootCertStore>) -> Result<Arc<Self>, String> {
+        Self::build(roots, Vec::new(), true)
+    }
+
+    fn build(
+        roots: Arc<RootCertStore>,
+        pins: Vec<String>,
+        deferred: bool,
+    ) -> Result<Arc<Self>, String> {
         let webpki = WebPkiServerVerifier::builder_with_provider(roots, provider())
             .build()
             .map_err(setup_failed)?;
@@ -105,6 +121,7 @@ impl PinningVerifier {
             pins,
             rejected: Mutex::new(None),
             webpki_accepted: AtomicBool::new(false),
+            deferred,
         }))
     }
 
@@ -151,6 +168,9 @@ impl ServerCertVerifier for PinningVerifier {
                     return Ok(ServerCertVerified::assertion());
                 }
                 *self.rejected.lock().unwrap() = Some(fp);
+                if self.deferred {
+                    return Ok(ServerCertVerified::assertion());
+                }
                 Err(e)
             }
         }
@@ -179,13 +199,31 @@ impl ServerCertVerifier for PinningVerifier {
     }
 }
 
+pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
+    verifier: &Arc<PinningVerifier>,
+    host: &str,
+    stream: S,
+    limit: Duration,
+) -> io::Result<TlsStream<S>> {
+    let config = verifier.client_config().map_err(io::Error::other)?;
+    let name = ServerName::try_from(host.to_string()).map_err(io::Error::other)?;
+    tokio::time::timeout(limit, TlsConnector::from(config).connect(name, stream))
+        .await
+        .unwrap_or_else(|_| {
+            Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "TLS handshake timed out",
+            ))
+        })
+}
+
 #[cfg(test)]
 pub(crate) mod pin_tests {
     use super::*;
     use tokio::net::{TcpListener, TcpStream};
     use tokio_rustls::rustls::pki_types::PrivatePkcs8KeyDer;
     use tokio_rustls::rustls::ServerConfig;
-    use tokio_rustls::{TlsAcceptor, TlsConnector};
+    use tokio_rustls::TlsAcceptor;
 
     pub(crate) struct Leaf {
         pub cert: CertificateDer<'static>,
@@ -259,11 +297,13 @@ pub(crate) mod pin_tests {
         roots: RootCertStore,
         pins: Vec<String>,
     ) -> (bool, Option<String>, bool) {
-        let verifier = PinningVerifier::new(Arc::new(roots), pins).unwrap();
-        let connector = TlsConnector::from(verifier.client_config().unwrap());
+        outcome(port, PinningVerifier::new(Arc::new(roots), pins).unwrap()).await
+    }
+
+    async fn outcome(port: u16, verifier: Arc<PinningVerifier>) -> (bool, Option<String>, bool) {
         let tcp = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-        let ok = connector
-            .connect(ServerName::try_from("127.0.0.1").unwrap(), tcp)
+        let limit = Duration::from_secs(5);
+        let ok = super::handshake(&verifier, "127.0.0.1", tcp, limit)
             .await
             .is_ok();
         (
@@ -313,6 +353,17 @@ pub(crate) mod pin_tests {
         assert_eq!(
             handshake(port, unrelated_roots(), pins).await,
             (true, None, false)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_deferring_verifier_finishes_the_handshake_and_reports_the_certificate() {
+        let leaf = self_signed();
+        let port = serve_tls(&leaf).await;
+        let verifier = PinningVerifier::deferring(Arc::new(unrelated_roots())).unwrap();
+        assert_eq!(
+            outcome(port, verifier).await,
+            (true, Some(tls_fingerprint(&leaf.cert)), false)
         );
     }
 }

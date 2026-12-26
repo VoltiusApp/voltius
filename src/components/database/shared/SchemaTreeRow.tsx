@@ -22,7 +22,7 @@ export function ColumnTypeTag({ column }: { column: DbColumnNode }) {
   const { t } = useTranslation();
   return (
     <>
-      {column.nullable && <span className="text-[10px] italic text-(--t-text-muted) opacity-70">{t("database.workspace.explorer.nullable")}</span>}
+      {column.nullable && <span className="text-3xs italic text-(--t-text-muted) opacity-70">{t("database.workspace.explorer.nullable")}</span>}
       <DetailTag text={column.type_name} />
     </>
   );
@@ -36,7 +36,7 @@ export const DATABASE_ICON = "lucide:database";
 
 export function DefaultTag() {
   const { t } = useTranslation();
-  return <span className="text-[10px] font-semibold uppercase tracking-wide text-(--t-accent)">{t("database.workspace.explorer.default")}</span>;
+  return <span className="text-3xs font-semibold uppercase section-label tracking-wide text-(--t-accent)">{t("database.workspace.explorer.default")}</span>;
 }
 
 const TRAILING_SHRINK = { none: "shrink-0", column: "", object: "shrink-[1000]" } as const;

@@ -1,0 +1,209 @@
+import type { LoginScript } from "@/types";
+import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptMatch";
+
+export const MAX_LOGIN_SCRIPTS = 100;
+export const MAX_LOGIN_SCRIPT_FIELD_LENGTH = 4096;
+
+/** Rebuilds a login-script list from untrusted data (peer sync, CLI, import, team hosts).
+ *  Returns null when anything is wrong, rather than dropping a row and shifting later rows up. */
+export function normalizeLoginScripts(raw: unknown): LoginScript[] | null {
+  if (!Array.isArray(raw) || raw.length > MAX_LOGIN_SCRIPTS) return null;
+  const out: LoginScript[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const { id, expect, send } = item as Record<string, unknown>;
+    if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") return null;
+    if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) return null;
+    if (seen.has(id)) return null;
+    seen.add(id);
+    out.push({ id, expect, send });
+  }
+  return out;
+}
+
+/** Case-sensitive regular expression check for an Expect field (empty means "send now"). */
+export function isValidLoginScriptExpect(expect: string): boolean {
+  if (!expect) return true;
+  try {
+    new RegExp(expect);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface CompiledScript {
+  expect: string;
+  send: string;
+  invalid: boolean;
+}
+
+const isBlankRow = (script: LoginScript) => script.expect === "" && script.send === "";
+
+/** Keeps rows in order; invalid rows stay as a barrier so later scripts never jump ahead. */
+function compileLoginScripts(scripts: LoginScript[]): CompiledScript[] {
+  const out: CompiledScript[] = [];
+  for (const script of scripts) {
+    if (isBlankRow(script)) continue;
+    out.push({
+      expect: script.expect,
+      send: script.send,
+      invalid: !isValidLoginScriptExpect(script.expect),
+    });
+  }
+  return out;
+}
+
+export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
+  return compileLoginScripts(scripts).length > 0;
+}
+
+const MAX_OUTPUT_BUFFER = 64 * 1024;
+
+type EscapeState = "normal" | "esc" | "csi" | "osc" | "osc-esc" | "charset";
+
+/** Streaming terminal-control stripper. Escape state persists across chunks, so a
+ *  long OSC/DCS sequence is discarded without buffering it or leaking its tail as text. */
+function createTerminalTextFilter(): (chunk: string) => string {
+  let state: EscapeState = "normal";
+  return (chunk: string) => {
+    let out = "";
+    for (let i = 0; i < chunk.length; i++) {
+      const ch = chunk[i];
+      const code = chunk.charCodeAt(i);
+      switch (state) {
+        case "normal":
+          if (code === 0x1b) state = "esc";
+          else if (code === 0x0d || code === 0x07 || code === 0x08) continue;
+          else out += ch;
+          break;
+        case "esc":
+          if (ch === "[") state = "csi";
+          else if (ch === "]" || ch === "P" || ch === "_" || ch === "^") state = "osc";
+          else if (ch === "(" || ch === ")") state = "charset";
+          else state = "normal";
+          break;
+        case "csi":
+          if (code >= 0x40 && code <= 0x7e) state = "normal";
+          break;
+        case "osc":
+          if (ch === "\x07") state = "normal";
+          else if (code === 0x1b) state = "osc-esc";
+          break;
+        case "osc-esc":
+          state = ch === "\\" ? "normal" : "osc";
+          break;
+        case "charset":
+          state = "normal";
+          break;
+      }
+    }
+    return out;
+  };
+}
+
+export type LoginScriptStopReason = "done" | "invalid" | "timeout";
+
+export interface LoginScriptEngine {
+  /** Begin matching against what has already been buffered. */
+  start(): void;
+  feed(text: string): void;
+  /** Stop without reporting a reason (used when the session goes away). */
+  stop(): void;
+}
+
+/** Runs scripts in order: an empty Expect sends at once; otherwise the next chunk(s) of
+ *  output must match the Expect regex (off the UI thread) before its Send is emitted.
+ *  An invalid row or a regex that exceeds the time limit stops the sequence. */
+export function createLoginScriptEngine(
+  scripts: LoginScript[],
+  onSend: (text: string) => void,
+  onDone?: (reason: LoginScriptStopReason) => void,
+  match: MatchLoginScript = matchLoginScript,
+): LoginScriptEngine {
+  const compiled = compileLoginScripts(scripts);
+  const filter = createTerminalTextFilter();
+  let buffer = "";
+  let trimmed = 0;
+  let index = 0;
+  let started = false;
+  let done = false;
+  let processing = false;
+  let queued = false;
+
+  const finish = (reason: LoginScriptStopReason) => {
+    if (done) return;
+    done = true;
+    onDone?.(reason);
+  };
+
+  const append = (text: string) => {
+    buffer += text;
+    if (buffer.length > MAX_OUTPUT_BUFFER) {
+      const cut = buffer.length - MAX_OUTPUT_BUFFER;
+      buffer = buffer.slice(cut);
+      trimmed += cut;
+    }
+  };
+
+  const process = async () => {
+    if (!started || done || processing) return;
+    processing = true;
+    queued = false;
+    try {
+      while (index < compiled.length && !done) {
+        const script = compiled[index];
+        if (script.invalid) {
+          finish("invalid");
+          return;
+        }
+        if (!script.expect) {
+          index++;
+          onSend(script.send);
+          continue;
+        }
+        const startTrimmed = trimmed;
+        const outcome = await match(script.expect, buffer);
+        if (done) return;
+        if (outcome.kind === "timeout") {
+          finish("timeout");
+          return;
+        }
+        if (outcome.kind === "no-match") break;
+        // A match answered against a buffer that was trimmed during the await still
+        // refers to that older text; shift it, or retry if the match was trimmed away.
+        const offset = outcome.index - (trimmed - startTrimmed);
+        if (offset < 0) {
+          queued = true;
+          break;
+        }
+        buffer = buffer.slice(offset + outcome.length);
+        index++;
+        onSend(script.send);
+      }
+      if (index >= compiled.length) finish("done");
+    } finally {
+      processing = false;
+      if (!done && queued) void process();
+    }
+  };
+
+  return {
+    start() {
+      if (started) return;
+      started = true;
+      queued = true;
+      void process();
+    },
+    feed(text: string) {
+      if (done) return;
+      append(filter(text));
+      queued = true;
+      if (started) void process();
+    },
+    stop() {
+      done = true;
+    },
+  };
+}

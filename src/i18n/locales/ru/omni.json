@@ -47,7 +47,9 @@
       "portSsh": "Порт {{port}} — SSH",
       "openWeb": "Открыть {{host}}:{{port}}",
       "portWeb": "{{protocol}} — веб-страница",
+      "remoteDesktop": "{{protocol}} — удалённый рабочий стол",
       "serialConnection": "Последовательное подключение",
+      "telnetConnection": "Telnet, без шифрования",
       "configurePortAndBaud": "Настроить порт и скорость",
       "localShellNamed": "Локальная оболочка ({{shell}})",
       "localShell": "Локальная оболочка",
@@ -151,7 +153,10 @@
       "copyTerminalOutput": "Копировать вывод терминала",
       "saveTerminalOutput": "Сохранить вывод терминала…",
       "terminalOutputCopied": "Вывод терминала скопирован",
-      "databaseTool": "База данных: {{tool}}"
+      "databaseTool": "База данных: {{tool}}",
+      "vaultHistory": "История хранилища",
+      "vaultHistoryNeedsCloud": "Для истории хранилища нужна учётная запись Voltius Cloud",
+      "recentlyDeleted": "Недавно удалённые"
     },
     "dialogLabel": "Палитра команд",
     "resultCount_one": "{{count}} результат",

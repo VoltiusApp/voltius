@@ -1,11 +1,11 @@
+import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { broadcastSnippetInject } from "@/services/snippetInject";
-import { buildDynamicContext, resolveSnippetPayload, type SnippetPendingInject } from "@/services/snippetRunCore";
-import { parseVariables } from "@/services/snippetParser";
+import { buildDynamicContext, sharedInputsFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
-import { readClipboard } from "@/utils/clipboard";
+import { sudoPasswordUse } from "@/services/sudoPassword";
 import type { Snippet, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 import { isRunnableSession } from "@/utils/sessionType";
@@ -35,34 +35,35 @@ export async function runSnippetIntoSessions(
   snippet: Snippet, sessionIds: string[], execute: boolean, opts: RunOpts,
 ): Promise<boolean> {
   if (refuseWhilePreviewing(snippetTarget(snippet.id))) return false;
+  const windowId = focusedWorkspaceWindow()?.id ?? null;
   const all = useSessionStore.getState().sessions;
   const targets = sessionIds
     .map((id) => all.find((s) => s.id === id))
     .filter((s): s is TerminalSession => !!s && isRunnableSession(s));
   if (targets.length === 0) return false;
 
-  const allConns = allConnections();
-
-  // Only read the clipboard when the snippet actually uses {{clipboard}} — otherwise
-  // every run would trigger a clipboard-permission prompt (notably on Android).
-  let clipboard = "";
-  if (parseVariables(snippetScriptText(snippet)).some((v) => v.dynamic && v.name === "clipboard")) {
-    try { clipboard = await readClipboard(); } catch { /* permission denied */ }
+  if (sudoPasswordUse(snippet)) {
+    useSnippetStore.getState().trackUsed(snippet.id);
+    const { runSudoPasswordSnippet } = await import("@/services/sudoPasswordRun");
+    await runSudoPasswordSnippet(snippet, targets, execute);
+    return true;
   }
 
-  const ctx = buildDynamicContext(targets[0], allConns, clipboard);
-  const r = resolveSnippetPayload(snippet, ctx);
+  const allConns = allConnections();
+  const template = snippetScriptText(snippet);
+  const r = resolveSnippetPayload(snippet, buildDynamicContext(targets[0], allConns, await sharedInputsFor(template, targets[0].id)));
   useSnippetStore.getState().trackUsed(snippet.id);
 
   if (r.missing.length > 0) {
     opts.onNeedVars({
+      windowId,
       snippet, userVars: r.userVars, partialTemplate: r.partialTemplate,
       initialValues: r.initialValues, execute, sessionIds: targets.map((t) => t.id),
     });
     return true;
   }
 
-  await broadcastSnippetInject(targets, r.payload, execute).catch(console.error);
+  await broadcastSnippetInject(targets, snippetTextFor(template, r.initialValues, allConns), execute).catch(console.error);
   return true;
 }
 

@@ -35,7 +35,7 @@ describe("searchSettings", () => {
   });
 
   test("the section name matches", () => {
-    expect(keys(searchSettings("port forwarding", everywhere))).toContain("toggles.auto-forward");
+    expect(keys(searchSettings("port forwarding", everywhere))).toContain("connectivity.detectedPorts");
   });
 
   test("English still matches in another language", async () => {

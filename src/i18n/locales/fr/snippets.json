@@ -88,10 +88,6 @@
       "filterPlaceholder": "Filtrer les snippets...",
       "gridLabel": "Grille",
       "listLabel": "Liste",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Plus récents",
-      "sortOldest": "Plus anciens",
       "newSnippet": "Nouveau snippet",
       "newSnippetOptions": "Options du nouveau snippet",
       "newFolder": "Nouveau dossier"
@@ -138,9 +134,17 @@
         "date": "Aujourd'hui — AAAA-MM-JJ",
         "datetime": "Date + heure — AAAA-MM-JJ HH:MM:SS",
         "timestamp": "Horodatage Unix",
-        "clipboard": "Contenu actuel du presse-papiers"
+        "clipboard": "Contenu actuel du presse-papiers",
+        "connectionSudoPassword": "Mot de passe sudo enregistré pour l'hôte (snippet entier uniquement)",
+        "connectionPort": "Port SSH actif",
+        "connectionOs": "Système détecté de l'hôte",
+        "terminalCwd": "Dossier courant de chaque terminal",
+        "terminalSelection": "Texte sélectionné dans le terminal",
+        "time": "Heure — HH:MM:SS",
+        "uuid": "UUID aléatoire, identique pour tous les hôtes d'une exécution"
       },
-      "syntaxHint": "Tapez <code>{{open}}</code> pour l'auto-complétion. Invites personnalisées : <code>{{prompt}}</code> — types : text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Tapez <code>{{open}}</code> pour l'auto-complétion. Invites personnalisées : <code>{{prompt}}</code> — types : text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} ne fonctionne que comme snippet entier. Créez un snippet qui contient seulement cette variable et lancez-le quand sudo demande le mot de passe."
     },
     "step": {
       "kind": {
@@ -237,6 +241,57 @@
         "messageEmpty": "Cela supprimera le dossier et tout ce qu'il contient. Cette action est irréversible.",
         "confirmLabel": "Supprimer le dossier"
       }
+    },
+    "variable": {
+      "unknown": "Non envoyé à {{targets}} : {{variables}} n'y a pas de valeur, ou une valeur qu'un shell pourrait exécuter.",
+      "unknownHere": "{{variables}} n'a pas de valeur sur cet hôte, ou une valeur qu'un shell pourrait exécuter ; rien n'a été exécuté.",
+      "button": "Variable",
+      "title": "Insérer une variable",
+      "search": "Rechercher une variable",
+      "noMatch": "Aucune variable ne correspond.",
+      "sudoWholeOnly": "Ne fonctionne que comme snippet entier. Videz l'éditeur pour l'utiliser.",
+      "ask": "Demander à l'exécution…",
+      "askHint": "Demander une valeur à chaque exécution du snippet",
+      "name": "Nom",
+      "namePlaceholder": "environnement",
+      "nameReserved": "Ce nom est une variable intégrée.",
+      "nameInvalid": "Lettres, chiffres, _ et -, en commençant par une lettre.",
+      "type": "Type",
+      "choices": "Choix, séparés par des virgules",
+      "default": "Valeur par défaut",
+      "optional": "Facultatif",
+      "label": "Libellé affiché lors de la demande",
+      "insert": "Insérer",
+      "update": "Mettre à jour partout",
+      "edit": "Modifier la variable",
+      "groups": {
+        "host": "Hôte",
+        "terminal": "Terminal",
+        "time": "Heure",
+        "clipboard": "Presse-papiers",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Texte",
+        "number": "Nombre",
+        "password": "Mot de passe",
+        "boolean": "Oui/Non",
+        "choice": "Choix"
+      }
+    },
+    "local": {
+      "startupNotRun": "Non envoyé, car la commande de démarrage n'a pas été exécutée."
+    },
+    "sudo": {
+      "sent": "Mot de passe sudo envoyé à {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}} : seuls les terminaux SSH reçoivent un mot de passe sudo.",
+        "noPassword": "{{targets}} : aucun mot de passe sudo enregistré.",
+        "atPrompt": "{{targets}} : aucune commande en cours, donc rien ne demande de mot de passe."
+      },
+      "unknown": "{{targets}} : l'intégration du shell est désactivée, Voltius ne peut pas savoir si sudo demande le mot de passe. N'envoyez que si c'est le cas.",
+      "sendAnyway": "Envoyer quand même",
+      "mixed": "« {{name}} » n'a pas été lancé : {{variable}} ne fonctionne que comme snippet entier, lancé depuis un terminal."
     }
   }
 }

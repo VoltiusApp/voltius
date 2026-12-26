@@ -1,3 +1,4 @@
+import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useCallback, useEffect, useRef } from "react";
 import i18n from "@/i18n";
 import { isNavPageVisible } from "@/utils/navPageVisible";
@@ -222,13 +223,15 @@ function queuePaste(
 }
 
 export function usePageClipboard(adapter: PageClipboardAdapter): TransferToVault {
+  const view = useWindowView();
+  const scope = useWorkspaceWindow();
   const ref = useRef(adapter);
   ref.current = adapter;
   const navItem = adapter.navItem;
   const abortedRef = useRef<Promise<false>>(new Promise<false>(() => {}));
 
   useEffect(() => {
-    const isActive = () => isNavPageVisible(navItem);
+    const isActive = () => isNavPageVisible(navItem, scope);
 
     // The paste chain is shared by every page, so a confirmation whose UI is torn
     // down mid-prompt would wedge Ctrl+V on all of them. Losing this hook declines it.
@@ -255,16 +258,16 @@ export function usePageClipboard(adapter: PageClipboardAdapter): TransferToVault
 
     const onCopy = fill("copy");
     const onCut = fill("cut");
-    window.addEventListener("voltius:clipboard-copy", onCopy);
-    window.addEventListener("voltius:clipboard-cut", onCut);
-    window.addEventListener("voltius:clipboard-paste", handlePaste);
+    view.addEventListener("voltius:clipboard-copy", onCopy);
+    view.addEventListener("voltius:clipboard-cut", onCut);
+    view.addEventListener("voltius:clipboard-paste", handlePaste);
     return () => {
-      window.removeEventListener("voltius:clipboard-copy", onCopy);
-      window.removeEventListener("voltius:clipboard-cut", onCut);
-      window.removeEventListener("voltius:clipboard-paste", handlePaste);
+      view.removeEventListener("voltius:clipboard-copy", onCopy);
+      view.removeEventListener("voltius:clipboard-cut", onCut);
+      view.removeEventListener("voltius:clipboard-paste", handlePaste);
       abortConfirm();
     };
-  }, [navItem]);
+  }, [navItem, view, scope]);
 
   return useCallback<TransferToVault>((ids, vaultId, mode) => {
     const clipboard = clipboardOf(ref.current, ids, mode);

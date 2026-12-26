@@ -1,4 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { SECURITY_KEY_FILE } from "@/components/keychain/__fixtures__/opensshKeyFile";
 import { render, cleanup, act, fireEvent, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { Connection } from "@/types";
@@ -32,6 +33,7 @@ const h = vi.hoisted(() => ({
   nextPersonalPinValue: vi.fn((_source: string) => true),
   serialListPorts: vi.fn(async () => [{ name: "ttyUSB0", path: "/dev/ttyUSB0" }]),
   defaultVaultId: "personal",
+  mobile: false,
 }));
 
 // A team connection the caller holds no role in, so the forms open it read-only.
@@ -42,9 +44,14 @@ function lockedConn(over: Partial<Connection> = {}): Connection {
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.mock("@/utils/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/platform")>()),
+  useIsMobile: () => h.mobile,
+}));
 
 vi.mock("@/stores/folderStore", () => ({
   useFolderStore: Object.assign(
@@ -89,18 +96,27 @@ vi.mock("@/stores/keyStore", () => ({
 vi.mock("@/stores/syncPrefsStore", () => ({
   useSyncPrefsStore: () => ({ toggleExcluded: vi.fn(), isObjectSynced: () => true }),
 }));
-vi.mock("@/stores/uiStore", () => ({
-  useUIStore: (sel?: (s: unknown) => unknown) => {
-    const state = { setActiveNav: vi.fn() };
-    return sel ? sel(state) : state;
-  },
-  findAnyConnection: () => undefined,
-}));
+vi.mock("@/stores/uiStore", () => {
+  const state = { setActiveNav: vi.fn(), settingsOpen: false, settingsSubPage: null };
+  return {
+    useUIStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state) : state), { getState: () => state }),
+    findAnyConnection: () => undefined,
+  };
+});
 vi.mock("@/stores/toggleSettingsStore", () => ({ useToggle: () => [false, vi.fn()], toggleKey: (id: string) => `appSettings.toggles.${id}` }));
 vi.mock("@/stores/connectivitySettingsStore", () => ({
   DETACHED_TTL_HOURS: [1, 6, 12, 24, 72, 168],
   GLOBAL_PROXY_MODES: ["none", "system", "socks5", "http", "https"],
   useGlobalKeepalivePreset: () => ["balanced", vi.fn()],
+  useGlobalAuthTimeoutSecs: () => [30, vi.fn()],
+  resolveHostAuthTimeout: (perHost?: number) => perHost ?? 30,
+  AUTH_TIMEOUT_POLICY_KEY: "appSettings.authTimeoutSecs",
+  useGlobalDetectedPorts: () => ["ask", vi.fn()],
+  DETECTED_PORTS_POLICY_KEY: "appSettings.detectedPorts",
+  useGlobalForwardPorts: () => ["", vi.fn()],
+  FORWARD_PORTS_POLICY_KEY: "appSettings.forwardPorts",
+  MIN_AUTH_TIMEOUT_SECS: 5,
+  MAX_AUTH_TIMEOUT_SECS: 600,
   useGlobalProxy: () => [{ mode: "none" }, vi.fn()],
   HOST_PROXY_MODES: ["direct", "system", "socks5", "http", "https"],
 }));
@@ -122,6 +138,22 @@ vi.mock("@/services/ssh", () => ({ sshDetectDistroDirect: vi.fn(async () => "deb
 vi.mock("@/services/serial", () => ({ serialListPorts: () => h.serialListPorts() }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: () => ({}) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }));
+vi.mock("./PgpassPanel", async () => {
+  const { pgpassConnection } = await import("@/lib/database/pgpass");
+  const entries = [
+    { host: "localhost", port: null, database: null, user: "app" },
+    { host: "db.internal", port: 5432, database: "orders", user: "app" },
+  ];
+  return {
+    PgpassPanel: ({ socketPath, onPick }: { socketPath?: string; onPick: (c: unknown) => void }) => (
+      <div>
+        {entries.map((e) => (
+          <button key={e.host} onClick={() => onPick(pgpassConnection(e, "pw", socketPath))}>{`pick ${e.host}`}</button>
+        ))}
+      </div>
+    ),
+  };
+});
 
 vi.mock("@/components/shared/TagSelector", () => ({
   default: ({ value, vaultId, onChange }: { value: string[]; vaultId: string; onChange: (v: string[]) => void }) => (
@@ -160,6 +192,14 @@ vi.mock("@/components/shared/PinButton", () => ({
 }));
 vi.mock("@/components/shared/PanelActionsMenu", () => ({
   PanelActionsMenu: ({ items }: { items: unknown[] }) => <div data-actions-menu data-count={items.length} />,
+}));
+vi.mock("./LocalEchoSelector", () => ({
+  default: ({ value, onChange }: { value?: string; onChange: (v: "on" | "off" | undefined) => void }) => (
+    <div data-local-echo={value ?? "auto"}>
+      <button data-echo-option="off" onClick={() => onChange("off")} />
+      <button data-echo-option="auto" onClick={() => onChange(undefined)} />
+    </div>
+  ),
 }));
 vi.mock("./EncodingSelector", () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -229,6 +269,7 @@ beforeEach(() => {
   h.teams = [];
   h.effectivePinned = false;
   h.defaultVaultId = "personal";
+  h.mobile = false;
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -430,6 +471,35 @@ test("a managed host whose key ~/.ssh/config owns offers no private key to paste
   useSshConfigStore.setState({ state: { managed: { c1: { alias: "web", at: 1, devices: {} } } } });
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/)).not.toBeNull();
+});
+
+test("ssh form refuses to save a security key file until it is taken out again", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+  const field = screen.getByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/);
+  fireEvent.change(field, { target: { value: SECURITY_KEY_FILE } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+  fireEvent.change(field, { target: { value: "" } });
+  await act(async () => { ref.current!.flush(); });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("errors.ssh-security-key-unsupported")).toBeNull();
+});
+
+test("a host stored with a security key before the check can still be edited", async () => {
+  const { getSecret } = await import("@/services/vault");
+  (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "key:c1" ? SECURITY_KEY_FILE : null));
+  try {
+    const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root" }) });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText("errors.ssh-security-key-unsupported")).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue("Web"), { target: { value: "Web 2" } });
+    await act(async () => { ref.current!.flush(); });
+    expect(lastSubmit(onSubmit)[0].name).toBe("Web 2");
+    expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
+  } finally {
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  }
 });
 
 test("a vault change drops the key ~/.ssh/config owns, for the sync to resolve in the new vault", async () => {
@@ -756,6 +826,136 @@ test("leaving webdav resets the port its URL derived", async () => {
   expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ host: "dav.example", port: 22 });
 });
 
+test("vnc form saves a password host with its route and no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "vnc", host: "10.0.0.9", port: 5901, username: "", proxy: { mode: "socks5", host: "p.example", port: 1080 } }),
+  });
+  fireEvent.change(screen.getByLabelText("connections.form.proxy.port"), { target: { value: "1081" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({ connection_type: "vnc", host: "10.0.0.9", port: 5901, auth_type: "password", proxy: { mode: "socks5", port: 1081 } });
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getAllByText("connections.knock.title").length).toBeGreaterThan(0);
+  expect(screen.getByText("connections.form.keychainIdentity")).toBeTruthy();
+  expect(screen.getByText("connections.form.optional").closest("label")!.textContent).toContain("connections.common.username");
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("telnet form saves its route, login and encoding, warns that it is plaintext, and has no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "olt.lab", port: 23, username: "admin" }),
+  });
+  fireEvent.click(document.querySelector("[data-encoding]")!);
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({
+    connection_type: "telnet", host: "olt.lab", port: 23, username: "admin", auth_type: "password", terminal_encoding: "utf-8",
+  });
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(document.querySelector("[data-telnet-plaintext]")).toBeTruthy();
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.form.telnetLoginHint")).toBeTruthy();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("telnet form saves a local echo override and drops it again on automatic", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "telnet", host: "console.lab", port: 2001, username: "admin", telnet_local_echo: "on" }),
+  });
+  expect(document.querySelector("[data-local-echo]")!.getAttribute("data-local-echo")).toBe("on");
+  const pick = async (key: string) => {
+    fireEvent.click(document.querySelector(`[data-echo-option="${key}"]`)!);
+    await act(async () => {
+      ref.current!.flush();
+    });
+    return onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0];
+  };
+  expect((await pick("off")).telnet_local_echo).toBe("off");
+  expect((await pick("auto")).telnet_local_echo).toBeUndefined();
+});
+
+test("with Telnet hosts turned off the picker greys Telnet out and says where to turn it on", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolTelnet");
+  const options = screen.getAllByText("connections.form.protocolTelnet");
+  const item = options[options.length - 1].closest("button")!;
+  expect(item.matches(":disabled")).toBe(true);
+  expect(item.getAttribute("title")).toBe("common.error.telnetDisabled");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  // The greyed entry ignores the click, so the form stays an unchanged SSH host.
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test("switching to vnc takes its default port", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "lab" }) });
+  pickProtocol("protocolSsh", "protocolVnc");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ connection_type: "vnc", host: "lab", port: 5900 });
+});
+
+const domainField = () => screen.getByText("connections.form.rdpDomainHint").parentElement!.querySelector("input")!;
+
+test("rdp form saves its domain and view only with the route and no ssh-only settings", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "rdp", host: "win.corp", port: 3390, username: "alice", rdp: { domain: "CORP", view_only: true } }),
+  });
+  expect(domainField().value).toBe("CORP");
+  fireEvent.change(domainField(), { target: { value: " LAB " } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data, secrets] = onSubmit.mock.calls[onSubmit.mock.calls.length - 1];
+  expect(data).toMatchObject({ connection_type: "rdp", host: "win.corp", port: 3390, username: "alice", auth_type: "password", rdp: { domain: "LAB", view_only: true } });
+  expect(data.vnc).toBeUndefined();
+  expect(data.agent_forwarding).toBeUndefined();
+  expect(data.persist_session).toBeUndefined();
+  expect(data.env_vars).toBeUndefined();
+  expect(secrets.private_key).toBeNull();
+  expect(screen.getAllByText("connections.form.desktopViewOnly").length).toBeGreaterThan(0);
+  expect(screen.getByText("connections.common.hostsChaining")).toBeTruthy();
+  expect(screen.getByText("connections.form.keychainIdentity")).toBeTruthy();
+  expect(screen.queryByText("connections.form.vncUsernameHint")).toBeNull();
+  expect(screen.queryByText("connections.form.agentForwarding")).toBeNull();
+  expect(screen.queryByText("connections.common.privateKey")).toBeNull();
+});
+
+test("an rdp host saves a blank domain as none", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "rdp", host: "win.corp", port: 3389, rdp: { domain: "CORP" } }),
+  });
+  fireEvent.change(domainField(), { target: { value: "  " } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0].rdp).toEqual({ view_only: false });
+});
+
+test("switching to rdp takes its default port and shows the domain field", async () => {
+  const { onSubmit, ref } = renderSsh({ initial: conn({ host: "win" }) });
+  expect(screen.queryByText("connections.form.rdpDomainHint")).toBeNull();
+  pickProtocol("protocolSsh", "protocolRdp");
+  expect(domainField().value).toBe("");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  expect(onSubmit.mock.calls[onSubmit.mock.calls.length - 1][0]).toMatchObject({ connection_type: "rdp", host: "win", port: 3389, rdp: { view_only: false } });
+});
+
 test("a new file-only host starts with no username", () => {
   renderSsh({ initial: { connection_type: "ftp" } as Connection });
   expect(usernameField().value).toBe("");
@@ -885,4 +1085,221 @@ test("a database host without a client certificate drops a key left from another
 test("the client certificate row is greyed out for SQL Server", () => {
   renderSsh({ initial: databaseHost({ host: "sql", port: 1433, database: { engine: "mssql" } }) });
   expect(screen.getByText("database.form.clientCertUnsupported")).toBeTruthy();
+});
+
+test("a database host on a socket path shows the socket field instead of host, port and TLS", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/run/mysqld/mysqld.sock", port: 3306, database: { engine: "mariadb" } }) });
+  expect((document.querySelector("[data-database-socket]") as HTMLInputElement).value).toBe("/run/mysqld/mysqld.sock");
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+  expect(screen.queryByPlaceholderText("connections.form.hostPlaceholder")).toBeNull();
+});
+
+test("back_to_tcp_clears_the_socket_path", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/run/mysqld/mysqld.sock", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.click(screen.getByText("database.form.routeTcp"));
+  expect(document.querySelector("[data-database-socket]")).toBeNull();
+  expect((screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
+  expect(screen.getByText("database.form.sectionTls")).toBeTruthy();
+});
+
+const socketHost = (host = "/run/mysqld/mysqld.sock") =>
+  conn({ connection_type: "database", host, port: 3306, database: { engine: "mariadb" } });
+const socketInput = () => document.querySelector("[data-database-socket]") as HTMLInputElement | null;
+
+test("clicking the selected route keeps the host", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "db.internal", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.click(screen.getByText("database.form.routeTcp"));
+  expect((screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement).value).toBe("db.internal");
+  cleanup();
+  renderSsh({ initial: socketHost("/srv/db.sock") });
+  fireEvent.click(screen.getByText("database.form.routeSocket"));
+  expect(socketInput()!.value).toBe("/srv/db.sock");
+});
+
+test("emptying the socket path keeps the socket route", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.change(socketInput()!, { target: { value: "" } });
+  expect(socketInput()).not.toBeNull();
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+});
+
+test("a socket path must be absolute", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.change(socketInput()!, { target: { value: "run/mysqld/mysqld.sock" } });
+  expect(socketInput()).not.toBeNull();
+  expect(screen.getByText("database.form.socketPathInvalid")).toBeTruthy();
+});
+
+test("leaving the database protocol drops a socket path from the host", () => {
+  renderSsh({ initial: socketHost() });
+  fireEvent.click(screen.getAllByText("database.form.protocol")[0]);
+  const options = screen.getAllByText("connections.form.protocolSsh");
+  fireEvent.click(options[options.length - 1]);
+  expect((screen.getByPlaceholderText("connections.form.hostPlaceholder") as HTMLInputElement).value).toBe("");
+});
+
+
+const tcpHostInput = () => screen.getByPlaceholderText("database.form.hostPlaceholder") as HTMLInputElement;
+
+test("a path typed into the TCP host field moves to the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "/" } });
+  expect(socketInput()!.value).toBe("/");
+  expect(document.activeElement).toBe(socketInput());
+  expect(screen.queryByText("database.form.sectionTls")).toBeNull();
+});
+
+test("SQL Server keeps a path in the TCP host field", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 1433, database: { engine: "mssql" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "/" } });
+  expect(socketInput()).toBeNull();
+  expect(tcpHostInput().value).toBe("/");
+});
+
+test("a pasted socket URL opens the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "", port: 3306, database: { engine: "mariadb" } }) });
+  fireEvent.change(tcpHostInput(), { target: { value: "postgresql://app@/orders?host=/var/run/postgresql" } });
+  expect(socketInput()!.value).toBe("/var/run/postgresql");
+});
+
+test("a .pgpass entry libpq uses for the socket keeps the socket path, another host leaves the socket route", () => {
+  renderSsh({ initial: conn({ connection_type: "database", host: "/var/run/postgresql", port: 5432, database: { engine: "postgres" } }) });
+  const pick = (name: string) => {
+    fireEvent.click(screen.getByText("database.form.pgpassImport"));
+    fireEvent.click(screen.getByText(name));
+  };
+  pick("pick localhost");
+  expect(socketInput()!.value).toBe("/var/run/postgresql");
+  pick("pick db.internal");
+  expect(socketInput()).toBeNull();
+  expect(tcpHostInput().value).toBe("db.internal");
+});
+
+test("a host on the SSH agent keeps it through an edit and offers no key to paste", async () => {
+  const ssh_agent = { key: "ssh-ed25519 AAAA" };
+  const { onSubmit, ref } = renderSsh({ initial: conn({ name: "Web", host: "h.example", username: "root", ssh_agent }) });
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.queryByPlaceholderText(/BEGIN OPENSSH PRIVATE KEY/)).toBeNull();
+  fireEvent.change(screen.getByDisplayValue("Web"), { target: { value: "Web 2" } });
+  await act(async () => { ref.current!.flush(); });
+  expect(lastSubmit(onSubmit)[0]).toMatchObject({ ssh_agent, auth_type: "key", key_id: undefined });
+  expect(lastSubmit(onSubmit)[1].private_key).toBeNull();
+});
+
+test("an SSH host with an identity says how to reach the SSH agent option", () => {
+  renderSsh({ initial: conn({ identity_id: "id-1" }) });
+  expect(screen.getByText("connections.sshAgent.identityHint")).toBeTruthy();
+  cleanup();
+  renderSsh({ initial: conn({}) });
+  expect(screen.queryByText("connections.sshAgent.identityHint")).toBeNull();
+});
+
+test("local terminal form saves its settings without a host or credentials", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "local",
+      host: "",
+      port: 0,
+      username: "",
+      local: { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" },
+    }),
+  });
+  expect(screen.queryByText("connections.form.sectionCredentials")).toBeNull();
+  fireEvent.change(screen.getByPlaceholderText("connections.form.namePlaceholder"), { target: { value: "zsh first" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    name: "zsh first",
+    connection_type: "local",
+    host: "",
+    port: 0,
+    username: "",
+    local: { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" },
+  });
+});
+
+test("a new local terminal saves after picking the local protocol", async () => {
+  const { onSubmit, ref } = renderSsh();
+  pickProtocol("protocolSsh", "protocolLocal");
+  fireEvent.change(screen.getByPlaceholderText("~"), { target: { value: "~/code" } });
+  fireEvent.change(screen.getByPlaceholderText("tmux attach -t first || tmux new -s first"), {
+    target: { value: "tmux new -A -s second" },
+  });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    connection_type: "local",
+    local: { cwd: "~/code", startup_command: "tmux new -A -s second" },
+  });
+});
+
+test("switching an SSH host to Local keeps its address, username and identity", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "ssh",
+      host: "prod.example.com",
+      port: 2222,
+      username: "alice",
+      identity_id: "id-1",
+      local: undefined,
+    }),
+  });
+  pickProtocol("protocolSsh", "protocolLocal");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({
+    connection_type: "local",
+    host: "prod.example.com",
+    port: 2222,
+    username: "alice",
+    identity_id: "id-1",
+  });
+});
+
+test("switching a local host to SSH keeps its local settings", async () => {
+  const local = { shell: "/bin/zsh", cwd: "~/work", startup_command: "tmux attach -t first" };
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({ connection_type: "local", host: "local.example", port: 22, username: "root", local }),
+  });
+  pickProtocol("protocolLocal", "protocolSsh");
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ local });
+});
+
+test("editing a local host keeps its stored shell integration override", async () => {
+  const { onSubmit, ref } = renderSsh({
+    initial: conn({
+      connection_type: "local",
+      host: "",
+      port: 0,
+      username: "",
+      shell_integration: false,
+      local: { shell: "/bin/zsh" },
+    }),
+  });
+  fireEvent.change(screen.getByPlaceholderText("connections.form.namePlaceholder"), { target: { value: "renamed" } });
+  await act(async () => {
+    ref.current!.flush();
+  });
+  const [data] = lastSubmit(onSubmit);
+  expect(data).toMatchObject({ name: "renamed", shell_integration: false });
+});
+
+test("a phone cannot pick Local as a new protocol", () => {
+  h.mobile = true;
+  renderSsh();
+  fireEvent.click(screen.getAllByText("connections.form.protocolSsh")[0]);
+  const option = screen.getAllByText("connections.form.protocolLocal").pop()!;
+  fireEvent.click(option);
+  expect(screen.getByPlaceholderText("connections.form.hostPlaceholder")).toBeTruthy();
+  expect(screen.queryByPlaceholderText("~")).toBeNull();
 });

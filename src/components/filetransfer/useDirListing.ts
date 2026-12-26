@@ -11,6 +11,11 @@ const toEntry = (f: RemoteFile): FileEntry => ({
   permissions: f.permissions ?? undefined, isSymlink: f.is_symlink,
 });
 
+export const listDir = (isLocal: boolean, sftpId: string | null, path: string): Promise<FileEntry[]> => isLocal
+  ? fsListDir(path).then((files) => files.map(toEntry))
+  // The download guard checks a path's last segment, so a name that is not exactly that segment must not be listed.
+  : sftpListDir(sftpId!, path).then((files) => files.filter((f) => isPlainName(f.name, false)).map(toEntry));
+
 /** Listing of `cwd`, re-read whenever `reloadKey` changes; results for a location the pane has left are dropped.
  *  A remote listing that succeeds is remembered under `lastDirKey`. */
 export function useDirListing(isLocal: boolean, sftpId: string | null, cwd: string, reloadKey: unknown, lastDirKey?: string) {
@@ -35,11 +40,7 @@ export function useDirListing(isLocal: boolean, sftpId: string | null, cwd: stri
     const seq = ++issued.current;
     const current = () => wantedLocation.current === location && seq > landed.current;
     const land = () => { landed.current = seq; shownLocation.current = location; setLoading(false); setLandedCwd(cwd); };
-    const load = isLocal
-      ? fsListDir(cwd).then((files) => files.map(toEntry))
-      // The download guard checks a path's last segment, so a name that is not exactly that segment must not be listed.
-      : sftpListDir(sftpId!, cwd).then((files) => files.filter((f) => isPlainName(f.name, false)).map(toEntry));
-    load
+    listDir(isLocal, sftpId, cwd)
       .then((e) => {
         if (!current()) return;
         land();

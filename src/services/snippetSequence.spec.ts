@@ -207,12 +207,13 @@ describe("buildTargetContext — per-target dynamic resolution", () => {
     // A second fan-out target resolves {{connection.host}} to ITS own host, not h2.
     expect(t3.connectionHost).toBe("h3");
     expect(t3.connectionName).toBe("h3"); // falls back to host when name unset
+    expect(t2.connectionPort).toBe(22);
   });
 
   it("prefers a session target's captured context over the store lookup", () => {
     // A post-command's session row is already gone; without the capture the store
     // lookup falls back to the local-shell context.
-    const gone = buildTargetContext({ kind: "session", sessionId: "dead", sessionType: "ssh" }, "cb");
+    const gone = buildTargetContext({ kind: "session", sessionId: "dead", sessionType: "ssh" }, { clipboard: "cb" });
     expect(gone.connectionHost).toBe("localhost");
 
     const captured = buildTargetContext(
@@ -220,7 +221,7 @@ describe("buildTargetContext — per-target dynamic resolution", () => {
         kind: "session", sessionId: "dead", sessionType: "ssh",
         context: { connectionHost: "h9", connectionUsername: "u9", connectionName: "web-09" },
       },
-      "cb",
+      { clipboard: "cb" },
     );
     expect(captured).toEqual({
       connectionHost: "h9", connectionUsername: "u9", connectionName: "web-09", clipboard: "cb",
@@ -402,6 +403,23 @@ describe("runSnippetSequence — clipboard", () => {
       () => {},
     );
     expect(readClipboard).not.toHaveBeenCalled();
+  });
+});
+
+describe("runSnippetSequence — sudo password", () => {
+  it("refuses a sequence that would type {{connection.sudo_password}} as text", async () => {
+    const snippet = {
+      id: "s1", name: "upgrade",
+      steps: [
+        { kind: "transfer", from: "local", to: "remote", from_path: "/l", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" },
+        { kind: "script", content: "{{connection.sudo_password}}" },
+      ],
+      tags: [], favorite: false, only_for_connection_tags: [], only_for_distros: [],
+      created_at: "", updated_at: "", vault_id: "personal", clocks: {},
+    } as Snippet;
+    const res = await runSnippetSequence(snippet, [{ kind: "session", sessionId: "s1", sessionType: "ssh" }], () => {});
+    expect(res).toMatchObject({ targets: [], flattenErrors: [expect.any(String)] });
+    expect(sftpUpload).not.toHaveBeenCalled();
   });
 });
 

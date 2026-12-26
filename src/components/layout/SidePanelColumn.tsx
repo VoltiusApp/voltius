@@ -1,11 +1,20 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Icon } from "@iconify/react";
+import { GREYED_CLASS } from "@/components/shared/greyed";
 import { useStatusBarMounted } from "@/stores/statusBarStore";
+import { windowOf } from "@/stores/workspaceWindowScope";
 import { panelTransition } from "@/components/shared/panelMotion";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { toLayoutPx } from "@/utils/layoutPx";
 
 const KEYBOARD_STEP = 16;
-const MAX_VIEWPORT_SHARE = 0.5;
+export const MAX_VIEWPORT_SHARE = 0.5;
+
+/** Largest width a docked panel may take in a viewport, after `gutter` px. */
+export function maxPanelWidth(viewportWidth: number, gutter = 0): number {
+  return viewportWidth * MAX_VIEWPORT_SHARE - gutter;
+}
 
 export interface SidePanelResize {
   min: number;
@@ -87,6 +96,15 @@ export function SidePanelColumn({ open, side, columnWidth, cardWidth, resize, te
   );
 }
 
+export function PanelIconButton({ title, icon, iconWidth, disabled, onClick }: { title: string; icon: string; iconWidth: number; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" title={title} disabled={disabled} onClick={onClick}
+      className={`size-8 flex items-center justify-center rounded-lg text-(--t-text-muted) enabled:hover:bg-(--t-bg-elevated) enabled:hover:text-(--t-text-primary) ${GREYED_CLASS}`}>
+      <Icon icon={icon} width={iconWidth} />
+    </button>
+  );
+}
+
 function useSidePanelDrag(
   side: "left" | "right",
   resize: SidePanelResize | undefined,
@@ -96,9 +114,9 @@ function useSidePanelDrag(
   const grow = side === "right" ? -1 : 1;
 
   const measure = () => {
-    const column = columnRef.current?.getBoundingClientRect().width ?? 0;
-    const card = cardRef.current?.getBoundingClientRect().width ?? 0;
-    return { card, maxCard: window.innerWidth * MAX_VIEWPORT_SHARE - (column - card) };
+    const column = toLayoutPx(columnRef.current?.getBoundingClientRect().width ?? 0);
+    const card = toLayoutPx(cardRef.current?.getBoundingClientRect().width ?? 0);
+    return { card, maxCard: maxPanelWidth(windowOf(columnRef.current).innerWidth, column - card) };
   };
 
   const apply = (next: number, maxCard: number) => {
@@ -108,8 +126,8 @@ function useSidePanelDrag(
 
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
-    begin: (e) => ({ x: e.clientX, ...measure() }),
-    move: (e, start) => apply(start.card + grow * (e.clientX - start.x), start.maxCard),
+    begin: measure,
+    move: (_e, start, dx) => apply(start.card + grow * dx, start.maxCard),
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

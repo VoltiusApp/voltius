@@ -3,6 +3,19 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use x25519_dalek::{PublicKey, StaticSecret};
 
+pub(crate) fn cbc_decrypt<C>(key: &[u8], iv: &[u8], data: &[u8]) -> Option<Vec<u8>>
+where
+    C: cbc::cipher::BlockCipherDecrypt + cbc::cipher::KeyInit,
+{
+    use cbc::cipher::{block_padding::NoPadding, BlockModeDecrypt, KeyIvInit};
+    let mut buf = data.to_vec();
+    cbc::Decryptor::<C>::new_from_slices(key, iv)
+        .ok()?
+        .decrypt_padded::<NoPadding>(&mut buf)
+        .ok()?;
+    Some(buf)
+}
+
 pub(crate) fn decode_hex(s: &str) -> Result<Vec<u8>, String> {
     if !s.is_ascii() {
         return Err("invalid hex: non-ASCII input".to_string());

@@ -26,7 +26,9 @@
       "moreOptions": "Дополнительные параметры",
       "closePanel": "Закрыть панель",
       "showPassword": "Показать пароль",
-      "hidePassword": "Скрыть пароль"
+      "hidePassword": "Скрыть пароль",
+      "undo": "Отменить",
+      "redo": "Повторить"
     },
     "entity": {
       "host": "Хост",
@@ -75,7 +77,11 @@
       "fileSaved": "Сохранено в {{path}}",
       "fileSaveFailed": "Не удалось сохранить файл: {{error}}",
       "sessionRevoked": "На этом устройстве выполнен выход из учётной записи Voltius. Войдите снова, чтобы продолжить синхронизацию.",
-      "signInAgain": "Войти"
+      "signInAgain": "Войти",
+      "undone": "Отменено: {{action}}",
+      "redone": "Повторено: {{action}}",
+      "localHostDesktopOnly": "Локальные терминалы открываются в настольном приложении.",
+      "localStartupSkipped": "Команда запуска не была выполнена, потому что оболочка так и не показала приглашение."
     },
     "objectSync": {
       "notSynced": "Не синхронизируется · остаётся на этом устройстве",
@@ -89,11 +95,13 @@
       "identityPickUnavailable": "Ваша личность для {{host}} недоступна",
       "failedToListIdentityPicks": "Не удалось загрузить выбор личностей ({{status}})",
       "failedToSaveIdentityPick": "Не удалось сохранить выбор личности ({{status}})",
+      "localDataKeptChanging": "Локальные данные постоянно менялись, поэтому завершить объединение не удалось. Повторите попытку.",
       "notConnectedToServer": "Нет подключения к серверу",
       "notAuthenticated": "Не выполнена аутентификация",
       "invalidSessionKey": "Ключ сессии должен быть длиной 32 байта",
       "sessionExpired": "Сессия истекла — пожалуйста, войдите снова",
       "connectNotAllowed": "У вас нет прав на подключение к этому хосту",
+      "hostNeedsNewerVersion": "Для этого хоста нужна более новая версия Voltius",
       "vaultLocked": "Хранилище заблокировано",
       "vaultUnreadable": "Хранилище этого устройства не открывается вашим ключом",
       "identityUnproven": "Это устройство не смогло проверить ключи вашей учётной записи. Выйдите и войдите снова с главным паролем.",
@@ -102,6 +110,7 @@
       "connectionNotFound": "Подключение не найдено",
       "noConnectionsSelected": "Не выбрано ни одного подключения",
       "serialPortConfigNotFound": "Конфигурация последовательного порта не найдена",
+      "telnetDisabled": "Хосты Telnet отключены. Включите их в настройках, в разделе «Хосты».",
       "connectionConfigNotFound": "Конфигурация подключения не найдена",
       "failedToFetchAuditLogs": "Не удалось получить журнал аудита: {{status}}",
       "failedToExportAuditLogs": "Не удалось экспортировать журнал аудита: {{status}}",
@@ -210,6 +219,9 @@
       "hostDidNotShareKey": "Хост не передал ключ сеанса. Попросите его поделиться снова.",
       "invalidJson": "Некорректный JSON",
       "notVoltiusExportBundle": "Это не пакет экспорта Voltius (ожидается { version: 1, ... })",
+      "exportBundleTooNew": "Для этой резервной копии нужна более новая версия Voltius. Обновите Voltius, чтобы импортировать её.",
+      "malformedExportBundle": "Файл повреждён: \"{{collection}}\" не является списком записей.",
+      "exportSecretsUnreadable": "Экспорт остановлен: не удалось прочитать секреты {{names}}. Повторите попытку или исключите эти элементы из экспорта.",
       "invalidEncryptedFile": "Некорректный зашифрованный файл",
       "notEncryptedVoltiusBackup": "Это не зашифрованная резервная копия Voltius",
       "unsupportedEncryptedBackup": "Неподдерживаемая зашифрованная резервная копия Voltius",
@@ -366,7 +378,24 @@
       "movedToFolder_one": "{{count}} элемент перемещён в папку",
       "movedToFolder_few": "{{count}} элемента перемещены в папку",
       "movedToFolder_many": "{{count}} элементов перемещено в папку",
-      "movedToFolder_other": "{{count}} элемента перемещено в папку"
+      "movedToFolder_other": "{{count}} элемента перемещено в папку",
+      "connectionCreated": "Добавлен хост «{{name}}»",
+      "connectionUpdated": "Изменён хост «{{name}}»",
+      "connectionDeleted": "Удалён хост «{{name}}»",
+      "identityCreated": "Добавлена личность «{{name}}»",
+      "identityUpdated": "Изменена личность «{{name}}»",
+      "identityDeleted": "Удалена личность «{{name}}»",
+      "keyCreated": "Добавлен ключ «{{name}}»",
+      "keyUpdated": "Изменён ключ «{{name}}»",
+      "keyDeleted": "Удалён ключ «{{name}}»",
+      "snippetCreated": "Добавлен сниппет «{{name}}»",
+      "snippetUpdated": "Изменён сниппет «{{name}}»",
+      "snippetDeleted": "Удалён сниппет «{{name}}»",
+      "folderCreated": "Добавлена папка «{{name}}»",
+      "folderUpdated": "Изменена папка «{{name}}»",
+      "tagDeleted": "Удалён тег «{{name}}»",
+      "tagRenamed": "Тег «{{from}}» переименован в «{{to}}»",
+      "distroChanged": "Изменён дистрибутив «{{name}}»"
     }
   }
 }

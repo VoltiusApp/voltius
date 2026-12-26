@@ -1,0 +1,155 @@
+{
+  "portForwarding": {
+    "toolbar": {
+      "filterPlaceholder": "ルールを絞り込み…",
+      "deleteSelected": "選択項目を削除",
+      "deleteButton": "削除",
+      "newRule": "新規ルール",
+      "newFolder": "新規フォルダー"
+    },
+    "reach": { "copied": "{{address}} をクリップボードにコピーしました" },
+    "page": {
+      "all": "すべて",
+      "folders": "フォルダー",
+      "new": "新規",
+      "noRulesMatchSearch": "検索に一致するルールがありません。",
+      "noRulesYet": "ルールはまだありません。作成して始めましょう。",
+      "addRule": "ルールを追加",
+      "ejectMoveTo": "{{name}} に移動",
+      "ejectRemoveFromFolder": "フォルダーから削除",
+      "activeCount": "{{count}} 件アクティブ",
+      "errorCount": "エラー {{count}} 件",
+      "confirmDelete": {
+        "title": "ルールを削除",
+        "message": "このルールは完全に削除されます。"
+      },
+      "confirmDeleteBulk": {
+        "title_one": "{{count}} 件のルールを削除",
+        "title_other": "{{count}} 件のルールを削除",
+        "message_one": "{{count}} 件のルールを削除してもよろしいですか？ この操作は元に戻せません。",
+        "message_other": "{{count}} 件のルールを削除してもよろしいですか？ この操作は元に戻せません。"
+      },
+      "confirmDeleteFolder": {
+        "title": "フォルダーを削除",
+        "message_one": "フォルダー、そのサブフォルダー、および内部の {{count}} 件のルールが削除されます。この操作は元に戻せません。",
+        "message_other": "フォルダー、そのサブフォルダー、および内部の {{count}} 件のルールが削除されます。この操作は元に戻せません。",
+        "messageEmpty": "フォルダーとその中身がすべて削除されます。この操作は元に戻せません。"
+      },
+      "bulk": {
+        "duplicateRules": "{{count}} 件のルールを複製",
+        "exportRules": "{{count}} 件のルールをエクスポート",
+        "deleteRules": "{{count}} 件のルールを削除"
+      }
+    },
+    "ruleCard": {
+      "pause": "一時停止",
+      "resume": "再開",
+      "openWebLink": "Web リンクを開く",
+      "activateInSession": "セッションで有効化",
+      "duplicate": "複製",
+      "pauseForwarding": "フォワーディングを一時停止",
+      "resumeForwarding": "フォワーディングを再開",
+      "active": "アクティブ",
+      "error": "エラー",
+      "stopped": "停止中",
+      "noSshSession": "SSH セッションなし",
+      "openUrl": "{{url}} を開く",
+      "scopedToConnections_one": "{{count}} 件の接続に限定",
+      "scopedToConnections_other": "{{count}} 件の接続に限定",
+      "connectionsCount_one": "{{count}} 件の接続",
+      "connectionsCount_other": "{{count}} 件の接続"
+    },
+    "activeTunnels": {
+      "sectionTitle": "アクティブなセッションのフォワード",
+      "tunnelCount_one": "{{count}} 件のトンネル",
+      "tunnelCount_other": "{{count}} 件のトンネル",
+      "forwardCount_one": "{{count}} 件のフォワード",
+      "forwardCount_other": "{{count}} 件のフォワード",
+      "errorCount": "エラー {{count}} 件",
+      "activeCountLabel": "{{count}} 件アクティブ",
+      "connected": "接続済み",
+      "local": "ローカル",
+      "remote": "リモート",
+      "socks5": "SOCKS5",
+      "auto": "自動",
+      "adHoc": "アドホック",
+      "portLabel": "ポート {{port}}",
+      "socksPortLabel": "SOCKS5 :{{port}}",
+      "pauseForwarding": "フォワーディングを一時停止",
+      "resumeForwarding": "フォワーディングを再開",
+      "openUrl": "{{url}} を開く"
+    },
+    "ruleForm": {
+      "editRule": "ルールを編集",
+      "newRule": "新規ルール",
+      "general": "全般",
+      "name": "名前",
+      "namePlaceholder": "マイトンネル",
+      "description": "説明",
+      "descriptionPlaceholder": "開発サーバー、データベースのプロキシなど…",
+      "type": "種類",
+      "tunnelTypes": {
+        "local": {
+          "label": "ローカル",
+          "title": "ローカルトンネル",
+          "summary": "SSH サーバー上のサービスを、お使いのマシンで開きます。"
+        },
+        "remote": {
+          "label": "リモート",
+          "title": "リモートトンネル",
+          "summary": "お使いのマシン上のサービスを、SSH サーバーに公開します。"
+        },
+        "dynamic": {
+          "label": "ダイナミック",
+          "title": "ダイナミック SOCKS プロキシ",
+          "summary": "アプリの通信を SSH サーバー経由で送る、ローカルの SOCKS5 プロキシを作成します。"
+        }
+      },
+      "route": "経路",
+      "yourComputer": "お使いのコンピューター",
+      "sshServer": "SSH サーバー",
+      "service": "サービス",
+      "anyDestination": "任意の宛先",
+      "anyDestinationHelp": "接続先は各アプリが選びます。通信は SSH サーバーから出ていきます。",
+      "listenPort": "待ち受けるポート",
+      "socksPort": "SOCKS プロキシのポート",
+      "whoCanConnect": "接続できるユーザー",
+      "audience": {
+        "thisComputer": "このコンピューター",
+        "serverOnly": "サーバーのみ",
+        "network": "ネットワーク",
+        "custom": "カスタム",
+        "customAddress": "待ち受けるアドレス"
+      },
+      "sharedWarning": {
+        "computer": "このアドレスに到達できる他のデバイスが、このトンネルを使用できます。",
+        "server": "サーバー上でこのアドレスに到達できるユーザーは誰でも、このトンネルを使用できます。"
+      },
+      "host": "ホスト",
+      "port": "ポート",
+      "hostOrSocket": "ホストまたは Unix ソケット",
+      "socketHint": "パスを指定すると、ssh -L port:/path のように、サーバー上の Unix ソケットを指します。サーバー側で許可されている必要があります（AllowStreamLocalForwarding）。",
+      "socketProblem": {"length": "ソケットのパスが、Unix ソケットで許可される 107 バイトを超えています。", "control": "ソケットのパスに改行や制御文字を含めることはできません。"},
+      "throughTunnel": "トンネル経由で",
+      "reaches": "到達",
+      "backThroughTunnel": "トンネル経由で戻る",
+      "summary": {
+        "incomplete": "ポートを入力すると、通信の行き先が表示されます。",
+        "invalidSocket": "ソケットのパスを修正すると、通信の行き先が表示されます。",
+        "local": "このコンピューターで <b>{{listener}}</b> を開くと、SSH サーバーから見た <b>{{target}}</b> に到達します。",
+        "localShared": "ネットワーク上のデバイスが <b>{{listener}}</b> を開くと、SSH サーバーから見た <b>{{target}}</b> に到達します。",
+        "remote": "SSH サーバーが <b>{{listener}}</b> で待ち受け、各接続をこのコンピューター上の <b>{{target}}</b> に送ります。",
+        "dynamic": "<b>{{listener}}</b> を SOCKS5 プロキシとして使用するアプリは、SSH サーバーからブラウズします。",
+        "dynamicShared": "<b>{{listener}}</b> を SOCKS5 プロキシとして使用するデバイスは、SSH サーバーからブラウズします。",
+        "anyAddress": "<your-ip>",
+        "anyHost": "<host>",
+        "copyCommand": "コマンドをコピー"
+      },
+      "applyTo": "適用先",
+      "allConnections": "すべての接続",
+      "specificConnections": "特定の接続",
+      "noSavedConnections": "保存済みの接続がありません。",
+      "removeHost": "{{name}} を削除"
+    }
+  }
+}

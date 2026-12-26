@@ -112,7 +112,7 @@ pub(super) fn refuse_locked_server(
     what: &str,
 ) -> Result<(), CliError> {
     let locked = doc.policy.get("server.url").and_then(Value::as_str);
-    let allow_other = doc.policy.get("server.allowOther").and_then(Value::as_bool);
+    let allow_other = doc.locked_bool("server.allowOther");
     match locked.filter(|l| allow_other == Some(false) && !policy::same_server(l, server)) {
         Some(locked) => Err(fail(format!(
             "This machine's policy locks server.url to {}; {what} is for {}.",

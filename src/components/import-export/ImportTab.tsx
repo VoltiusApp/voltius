@@ -6,11 +6,12 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import LogoSvg from "/logo.svg?react";
 import { useDefaultVaultId, resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
-import { isLocked } from "@/services/import-export/formats";
+import { isLocked, madeByNewerVoltius } from "@/services/import-export/formats";
+import { clientVersion } from "@/services/clientHeaders";
 import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, ImportNotice, ImportOutcome, KeyExport, LockedImport, PortForwardingRuleExport, SnippetExport } from "@/services/import-export/formats";
 import { runImport, reloadAll } from "@/services/import-export/registry";
-import { findDupes, newImportCtx } from "@/services/import-export/context";
-import type { Dupes } from "@/services/import-export/context";
+import { findDupes, namedList, newImportCtx, removeReplaced } from "@/services/import-export/context";
+import type { Dupes, Replacement, UnresolvedLink } from "@/services/import-export/context";
 import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
@@ -23,7 +24,9 @@ import { defaultActions, setActions, type ItemAction } from "./importActions";
 import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { DESKTOP_ICON, PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
+import { localHostSummary } from "@/utils/localHost";
 
 type ItemMeta = { isDupe: boolean };
 type RefMeta = { icon: string; title: string; linkedTo?: string };
@@ -59,7 +62,7 @@ function ReadOnlySection({ label, rows }: { label: string; rows: { icon: string;
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim) mb-1">{label}</span>
+      <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) mb-1">{label}</span>
       {rows.map((r, i) => (
         <ItemRow key={i} icon={r.icon} title={r.title} sub={r.sub} readOnly isDupe={false} action="include" onToggle={() => {}} onActionChange={() => {}} />
       ))}
@@ -74,6 +77,7 @@ const NOTICE_ICONS: Record<ImportNotice["kind"], string> = {
   includeOutside: "lucide:folder-x",
   key: "lucide:key-round",
   proxyCommand: "lucide:terminal-square",
+  unreadable: "lucide:file-question-mark",
 };
 
 function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: ItemAction) => void }) {
@@ -157,7 +161,7 @@ function GroupHeader({ label, icon, included, total, allSkipped, collapsed, onTo
       >
         <Icon icon={collapsed ? "lucide:chevron-right" : "lucide:chevron-down"} width={11} style={{ color: "var(--t-text-dim)" }} />
         <Icon icon={icon} width={12} style={{ color: "var(--t-text-dim)" }} />
-        <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{label}</span>
+        <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{label}</span>
         <span className="text-xs text-(--t-text-muted)">{included}/{total}</span>
       </button>
       {!collapsed && (
@@ -184,6 +188,37 @@ function useOnChange<T>(value: T, onChange: () => void) {
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
+
+type ImportResult = { text: string; tone: "success" | "warning" | "error" };
+
+const RESULT_TONES = {
+  success: { color: "var(--t-status-connected)", background: "rgba(34,197,94,0.1)", border: "rgba(34,197,94,0.2)", icon: "lucide:circle-check-big" },
+  warning: { color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "color-mix(in srgb, var(--t-status-warning) 25%, transparent)", icon: "lucide:triangle-alert" },
+  error: { color: "var(--t-status-error)", background: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.25)", icon: "lucide:circle-alert" },
+} as const;
+
+function WarningNote({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`flex items-start gap-2 px-3 py-2 rounded-lg text-xs ${className}`}
+      style={{ color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--t-status-warning) 30%, transparent)" }}>
+      <Icon icon="lucide:triangle-alert" width={13} className="mt-0.5 shrink-0" />
+      {children}
+    </div>
+  );
+}
+
+function ResultBanner({ result }: { result: ImportResult | null }) {
+  if (!result) return null;
+  const tone = RESULT_TONES[result.tone];
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
+      style={{ background: tone.background, color: tone.color, border: `1px solid ${tone.border}` }}
+    >
+      <Icon icon={tone.icon} width={14} className="shrink-0" />
+      {result.text}
+    </div>
+  );
+}
 
 export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: string; autoTrigger?: boolean }) {
   const { t } = useTranslation();
@@ -219,13 +254,16 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const [parsed, setParsed] = useState<ExportBundle | null>(null);
   const [targetVaultIds, setTargetVaultIds] = useState<string[]>([defaultVaultId]);
   const [text, setText] = useState("");
+  const fileName = useRef<string | undefined>(undefined);
   const [addTag, setAddTag] = useState("");
   const [status, setStatus] = useState<ImportStatus>({ type: "idle" });
   const [decryptPassword, setDecryptPassword] = useState("");
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ text: string; isError: boolean } | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
+  useEffect(() => { void clientVersion().then(setAppVersion); }, []);
 
   const writableVaults = useVaultList(true);
   const teams = useTeamStore((s) => s.teams);
@@ -306,7 +344,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
   useOnChange(text, () => {
     const trimmed = text.trim();
-    if (trimmed) void load(() => parseImport(trimmed));
+    if (trimmed) void load(() => parseImport(trimmed, fileName.current));
     else reset();
   });
 
@@ -395,56 +433,62 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     setImporting(true);
     setImportResult(null);
     let imported = 0; let errors = 0;
+    const unresolved: UnresolvedLink[] = [];
+    let keptOriginals = 0;
     try {
       for (const vaultTargetId of targetVaultIds) {
         const vault_id = resolveVaultIdForSave(vaultTargetId);
 
+        // Each bundle item with its chosen action. Originals to replace are matched
+        // here, before the import adds their copies.
         const dupes = findDupes(existingItems, vault_id);
-        const overwritten = <T,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
-          items.flatMap((item, i) => {
-            const id = getAction(`${type}:${i}`) === "overwrite" ? match(item) : undefined;
-            return id ? [remove(id)] : [];
-          });
-        const deleteOps = [
-          ...overwritten("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
-          ...overwritten("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
-          ...overwritten("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
-          ...overwritten("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
-          ...overwritten("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
+        const entries = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
+          items.map((item, i) => ({ item, action: getAction(`${type}:${i}`), originalId: () => match(item), remove }));
+        const planned = [
+          ...entries("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
+          ...entries("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
+          ...entries("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
+          ...entries("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
+          ...entries("pfRules", status.bundle.portForwardingRules, dupes.pfRule, deletes.deleteRule),
         ];
-        await Promise.all(deleteOps);
+        const replacements: Replacement[] = planned.flatMap(({ item, action, originalId, remove }) => {
+          const id = action === "overwrite" ? originalId() : undefined;
+          return id ? [{ item, originalId: id, remove }] : [];
+        });
 
-        const skippedOf = (type: string, items: object[]) => items.filter((_, i) => getAction(`${type}:${i}`) === "skip");
-        const result = await runImport(status.bundle, newImportCtx({
+        const ctx = newImportCtx({
           vault_id,
           tag: addTag.trim(),
           skipDupes: false,
-          skipped: new Set([
-            ...skippedOf("connections", status.bundle.connections),
-            ...skippedOf("keys", status.bundle.keys),
-            ...skippedOf("identities", status.bundle.identities),
-            ...skippedOf("snippets", status.bundle.snippets),
-            ...skippedOf("pfRules", status.bundle.portForwardingRules),
-          ]),
+          skipped: new Set(planned.filter((e) => e.action === "skip").map((e) => e.item)),
           ...existingItems,
           existingFolders: [...storeSlices.folders, ...storeSlices.snippetFolders],
           stores: importStores,
-        }));
+        });
+        const result = await runImport(status.bundle, ctx);
         imported += result.imported;
         errors += result.errors;
+        unresolved.push(...ctx.unresolved);
+
+        // An original goes only once its copy is in with every link: otherwise it stays.
+        const { failed, kept } = await removeReplaced(replacements, ctx.saved);
+        errors += failed;
+        keptOriginals += kept;
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";
-      setImportResult({
-        text: errors > 0
-          ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
-          : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote }),
-        isError: false,
-      });
+      const summary = errors > 0
+        ? t("importExport.import.resultImportedWithErrors", { count: imported, vaultNote, errors })
+        : t("importExport.import.resultImportedSuccess", { count: imported, vaultNote });
+      const lost = unresolved.length > 0
+        ? ` ${t("importExport.import.resultUnresolvedLinks", { count: unresolved.length, items: namedList([...new Set(unresolved.map((u) => u.item).filter(Boolean))]) })}`
+        : "";
+      const kept = keptOriginals > 0 ? ` ${t("importExport.import.resultOriginalsKept", { count: keptOriginals })}` : "";
+      setImportResult({ text: summary + lost + kept, tone: errors > 0 ? "error" : lost || kept ? "warning" : "success" });
       setText("");
       setStep(1);
     } catch (err) {
-      setImportResult({ text: t("importExport.import.resultError", { error: String(err) }), isError: true });
+      setImportResult({ text: t("importExport.import.resultError", { error: String(err) }), tone: "error" });
     } finally {
       setImporting(false);
     }
@@ -493,18 +537,28 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         meta: connectionMeta,
         rows: bundle.connections.map((c: ConnectionExport, i: number) => {
           const fp = getFolderPath(c._folder_eid, bundle.folders);
-          if (!matches([c.name, c.host, c.username, c.serial_port, fp])) return null;
+          if (!matches([c.name, c.host, c.username, c.serial_port, c.local?.shell, c.local?.cwd, c.local?.startup_command, ...(c.env_vars?.flatMap((e) => [e.key, e.value]) ?? []), fp])) return null;
           const serial = c.connection_type === "serial";
-          const address = serial ? c.serial_port ?? "" : `${c.host}:${c.port}`;
+          const local = c.connection_type === "local";
+          const address = serial ? c.serial_port ?? ""
+            : local ? (localHostSummary(c.local) ?? t("connections.form.protocolLocal"))
+            : hostAndPort(c);
+          const localDetails = local ? [
+            c.local?.shell?.trim() && `${t("connections.form.localShell")}: ${c.local.shell.trim()}`,
+            c.local?.cwd?.trim() && `${t("connections.form.localCwd")}: ${c.local.cwd.trim()}`,
+            c.local?.startup_command?.trim() && `${t("connections.form.localStartupCommand")}: ${c.local.startup_command.trim()}`,
+            c.env_vars?.length ? `${t("connections.common.environmentVariables")}: ${c.env_vars.map((e) => `${e.key}=${e.value}`).join(", ")}` : "",
+          ].filter(Boolean).join(" · ") : "";
           return (
-            <ItemRow key={i} icon="lucide:server"
+            <ItemRow key={i} icon={isDesktopProtocol(c) ? DESKTOP_ICON : local ? "lucide:terminal" : "lucide:server"}
               title={c.name || address}
-              sub={serial ? address : [
-                `${address} · ${c.username}`,
+              sub={serial ? address : local ? (localDetails || address) : [
+                address,
+                c.rdp?.domain && c.username ? `${c.rdp.domain}\\${c.username}` : c.username,
                 ...(c.jump_hosts?.length ? [t("importExport.import.viaJump", {
                   hosts: c.jump_hosts.map((j) => bundle.connections.find((x) => x._eid === j._connection_eid)?.name ?? j.host).join(", "),
                 })] : []),
-              ].join(" · ")}
+              ].filter(Boolean).join(" · ")}
               folderPath={fp || undefined}
               isDupe={connectionMeta[i].isDupe}
               action={getAction(`connections:${i}`)}
@@ -632,6 +686,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
         {/* Item list */}
         <div className="flex-1 overflow-y-auto min-h-0 flex flex-col gap-4 pr-0.5">
+          {madeByNewerVoltius(bundle, appVersion) && <WarningNote>{t("importExport.import.newerBackup")}</WarningNote>}
           {groups.map(g => {
             const visibleRows = g.rows.filter(Boolean);
             if (g.meta.length === 0 || visibleRows.length === 0) return null;
@@ -639,11 +694,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
             return (
               <div key={g.type}>
                 {g.type === "keys" && teamTargets.map((team) => (
-                  <div key={team} className="flex items-start gap-2 px-3 py-2 mb-2 rounded-lg text-xs"
-                    style={{ color: "var(--t-status-warning)", background: "color-mix(in srgb, var(--t-status-warning) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--t-status-warning) 30%, transparent)" }}>
-                    <Icon icon="lucide:triangle-alert" width={13} className="mt-0.5 shrink-0" />
-                    {t("importExport.import.teamKeysWarning", { team })}
-                  </div>
+                  <WarningNote key={team} className="mb-2">{t("importExport.import.teamKeysWarning", { team })}</WarningNote>
                 ))}
                 <GroupHeader
                   label={g.label} icon={g.icon}
@@ -669,18 +720,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           }))} />
         </div>
 
-        {importResult && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
-            style={{
-              background: importResult.isError ? "rgba(239,68,68,0.12)" : "rgba(34,197,94,0.1)",
-              color: importResult.isError ? "var(--t-status-error)" : "var(--t-status-connected)",
-              border: `1px solid ${importResult.isError ? "rgba(239,68,68,0.25)" : "rgba(34,197,94,0.2)"}`,
-            }}
-          >
-            <Icon icon={importResult.isError ? "lucide:circle-alert" : "lucide:circle-check-big"} width={14} />
-            {importResult.text}
-          </div>
-        )}
+        <ResultBanner result={importResult} />
 
         <div className="flex flex-col gap-2 pt-3 border-t border-(--t-border)">
           {showAdvanced && (
@@ -732,7 +772,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importFrom")}</p>
         <div data-chip-group className="flex flex-wrap gap-1.5">
           {IMPORTERS.map(importer => (
             <SourceChip
@@ -762,7 +802,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
 
       {writableVaults.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("importExport.import.importInto")}</p>
           <VaultChipSelect selectedIds={targetVaultIds} onChange={setTargetVaultIds} writableOnly />
         </div>
       )}
@@ -826,7 +866,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       {selectedSource !== "termius" && (
         <FileInputArea
           text={text}
-          onChange={setText}
+          onChange={(next, name) => { fileName.current = name; setText(next); }}
           placeholder={t(source.placeholderKey)}
           fileAccept={source.fileAccept}
           openLabel={t("importExport.import.openFileLabel", { sub: t(source.subKey) })}
@@ -873,18 +913,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         </div>
       )}
 
-      {importResult && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm"
-          style={{
-            background: importResult.isError ? "rgba(239,68,68,0.12)" : "rgba(34,197,94,0.1)",
-            color: importResult.isError ? "var(--t-status-error)" : "var(--t-status-connected)",
-            border: `1px solid ${importResult.isError ? "rgba(239,68,68,0.25)" : "rgba(34,197,94,0.2)"}`,
-          }}
-        >
-          <Icon icon={importResult.isError ? "lucide:circle-alert" : "lucide:circle-check-big"} width={14} />
-          {importResult.text}
-        </div>
-      )}
+      <ResultBanner result={importResult} />
 
       {status.type === "ready" && (
         <div className="mt-auto pt-3 border-t border-(--t-border)">

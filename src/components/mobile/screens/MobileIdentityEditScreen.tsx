@@ -14,7 +14,7 @@ export default function MobileIdentityEditScreen({ identityId }: { identityId?: 
   const { t } = useTranslation();
   const pop = useMobileNavStore((s) => s.pop);
   const { createVaultId } = useVaultScope();
-  const { editing, gone, onCreated } = useEditedItem(useAllIdentities(), identityId, pop);
+  const { editing, save } = useEditedItem(useAllIdentities(), identityId, pop);
   const flushRef = useRef<(() => void) | null>(null);
   const inlineKeyIdRef = useRef<string | null>(null);
   const [actions, setActions] = useState(false);
@@ -35,9 +35,8 @@ export default function MobileIdentityEditScreen({ identityId }: { identityId?: 
         {...exit.formProps}
         initial={editing ?? undefined}
         flushRef={flushRef}
-        onSubmit={(data, password, inlineKeyMaterial, totp) => (gone
-          ? undefined
-          : saveIdentityFromForm(editing, data, password, inlineKeyMaterial, inlineKeyIdRef, createVaultId, onCreated, totp ?? null))}
+        onSubmit={(data, password, inlineKeyMaterial, totp) => save((target, onCreated) =>
+          saveIdentityFromForm(target, data, password, inlineKeyMaterial, inlineKeyIdRef, createVaultId, onCreated, totp ?? null))}
         onClose={pop}
       />
     </MobileEditScreen>

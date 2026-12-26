@@ -2,7 +2,7 @@
 # the last 5 GitHub releases. Runs after a release is published (and can be
 # re-run manually). Stateless rebuild → smoke-tested install → rclone sync.
 #
-# Required repository secrets:
+# Required secrets of the release environment:
 #   REPO_GPG_PRIVATE_KEY, REPO_GPG_PASSPHRASE   package signing key
 #   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY      R2 S3 token (bucket voltius-repo)
 name: publish-repo
@@ -23,15 +23,28 @@ concurrency:
   group: publish-repo
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   publish:
+    if: github.event_name != 'workflow_dispatch' || github.actor == 'kipavy' && github.triggering_actor == 'kipavy'
     runs-on: ubuntu-24.04
+    environment: release
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install rclone (latest; Ubuntu's apt rclone is too old for R2)
-        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      # Bumped by hand; the checksum is in the release's SHA256SUMS.
+      - name: Install rclone (Ubuntu's apt rclone is too old for R2)
+        env:
+          VERSION: 1.76.1
+          SHA256: 4518e2fe43af85d241153f03e85e0fc16f52d89c07425fc500cfa23b8b59d108
+        run: |
+          deb="$RUNNER_TEMP/rclone.deb"
+          curl -fsSL "https://github.com/rclone/rclone/releases/download/v$VERSION/rclone-v$VERSION-linux-amd64.deb" -o "$deb"
+          echo "$SHA256  $deb" | sha256sum --check
+          sudo dpkg -i "$deb"
 
       - name: Build, smoke-test, and publish repos to R2
         env:

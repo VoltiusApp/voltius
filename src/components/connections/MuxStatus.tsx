@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useTmuxPinVersion } from "@/services/tmuxInstall";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
 import { useTmuxHostActions } from "./useTmuxHostActions";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const BTN_BASE =
-  "shrink-0 text-[11px] px-2 py-1 rounded-md font-medium bg-(--t-bg-input) transition-opacity hover:opacity-75 disabled:opacity-50 disabled:cursor-not-allowed";
+  "shrink-0 text-2xs px-2 py-1 rounded-md font-medium bg-(--t-bg-input) transition-opacity hover:opacity-75 disabled:opacity-50 disabled:cursor-not-allowed";
 const WARN = "var(--t-status-warning)";
 const OK = "var(--t-status-connected)";
 
@@ -27,14 +28,14 @@ export default function MuxStatus({ connectionId, persistOn }: Props) {
   const connectFirst = t("connections.form.mux.connectFirst");
 
   const line = (icon: string, color: string, text: string, actions?: React.ReactNode, spin = false) => (
-    <div className="flex items-start gap-1.5 pl-[19px] pb-1 text-[11px] leading-snug text-(--t-text-dim)">
+    <div className="flex items-start gap-1.5 pl-[19px] pb-1 text-2xs leading-snug text-(--t-text-dim)">
       <Icon icon={icon} width={12} className={`mt-px shrink-0 ${spin ? "animate-spin" : ""}`} style={{ color }} />
       <span className="flex-1 min-w-0">{text}</span>
       {actions}
     </div>
   );
   const install = (label: string, disabled = !live, title = gate) => (
-    <button type="button" className={`${BTN_BASE} text-(--t-text-primary)`} disabled={disabled} title={title} onClick={runInstall}>
+    <button type="button" className={`${BTN_BASE} text-(--t-text-primary)`} disabled={disabled} {...reasonTitle(title)} onClick={runInstall}>
       {label}
     </button>
   );
@@ -64,7 +65,7 @@ export default function MuxStatus({ connectionId, persistOn }: Props) {
       t("connections.form.mux.voltius", { version: host.voltius.active }),
       <>
         {host.voltius.outdated && install(t("settings.hosts.voltiusTmux.updateNow"))}
-        <button type="button" className={`${BTN_BASE} text-(--t-text-muted)`} disabled={!live} title={gate} onClick={askRemove}>
+        <button type="button" className={`${BTN_BASE} text-(--t-text-muted)`} disabled={!live} {...reasonTitle(gate)} onClick={askRemove}>
           {t("connections.form.mux.remove")}
         </button>
       </>,

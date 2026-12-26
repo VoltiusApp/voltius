@@ -173,7 +173,7 @@ test("close_is_greyed_while_saving_and_says_why", () => {
   expect(close.getAttribute("aria-disabled")).toBe("true");
   expect(close.className).toContain("aria-disabled:opacity-40");
   fireEvent.click(close);
-  expect(toast).toHaveBeenCalledWith("info", "common.state.saving");
+  expect(toast).toHaveBeenCalledWith("info", "common.state.saving", { archive: false });
   expect(usePreviewStore.getState().session).not.toBeNull();
   expectNav("hosts", []);
 });

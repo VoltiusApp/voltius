@@ -1,4 +1,4 @@
-import { readClipboard } from "../../utils/clipboard";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
@@ -7,26 +7,19 @@ import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useConnectionStore } from "@/stores/connectionStore";
-import { broadcastSnippetInject } from "@/services/snippetInject";
-import {
-  parseVariables,
-  needsUserInput,
-  buildDynamicValues,
-  buildDefaultValues,
-  resolveTemplate,
-  type ParsedVariable,
-  type DynamicContext,
-} from "@/services/snippetParser";
-import { buildDynamicContext } from "@/services/snippetRunCore";
+import type { SnippetPendingInject } from "@/services/snippetRunCore";
+import { runSnippetIntoSessions } from "@/services/snippetRun";
+import { injectPendingSnippet } from "@/services/snippetPendingInject";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { MenuItemList, type ContextMenuItem } from "@/components/shared/ContextMenu";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
-import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
+import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { itemsInFolderSubtree } from "@/utils/folderTree";
@@ -36,6 +29,7 @@ import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -101,7 +95,7 @@ function FolderModal({
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--t-bg-elevated)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>{t("common.action.cancel")}</button>
           <button onClick={handleSave} disabled={saving || !name.trim()} className="px-3 py-1.5 text-xs rounded-lg disabled:opacity-50"
-            style={{ background: "var(--t-accent)", color: "var(--t-tab-active-text)" }}>
+            style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}>
             {saving ? t("common.state.saving") : t("common.action.save")}
           </button>
         </div>
@@ -170,13 +164,13 @@ function SnippetRow({
               <Icon icon="lucide:pin" width={10} style={{ color: "var(--t-accent)", flexShrink: 0 }} />
             )}
           </div>
-          <p className="text-[11px] font-mono truncate mt-0.5 leading-tight" style={{ color: "var(--t-text-muted)" }}>
+          <p className="text-2xs font-mono truncate mt-0.5 leading-tight" style={{ color: "var(--t-text-muted)" }}>
             <SnippetPreview snippet={snippet} />
           </p>
           {snippet.tags.length > 0 && (
             <div className="flex gap-1 mt-1 flex-wrap">
               {snippet.tags.map((tag) => (
-                <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-sm"
+                <span key={tag} className="text-3xs px-1.5 py-0.5 rounded-sm"
                   style={{ background: "var(--t-bg-input)", color: "var(--t-text-muted)" }}>
                   {tag}
                 </span>
@@ -194,14 +188,14 @@ function SnippetRow({
             <Icon icon="lucide:pin" width={12} />
           </button>
 
-          <button onClick={onInsert} disabled={!canInject} title={canInject ? t("terminal.shared.insert") : t("terminal.shared.noActiveSession")}
+          <button onClick={onInsert} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insert"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
             onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)"; }}
             onMouseLeave={(e) => (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"}>
             <Icon icon="lucide:arrow-down-to-line" width={13} />
           </button>
-          <button onClick={onExecute} disabled={!canInject} title={canInject ? t("terminal.shared.insertAndExecute") : t("terminal.shared.noActiveSession")}
+          <button onClick={onExecute} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insertAndExecute"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
             onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-accent)"; }}
@@ -237,18 +231,10 @@ function SnippetRow({
   );
 }
 
-// ─── Pending inject state ─────────────────────────────────────────────────────
-
-interface PendingInject {
-  snippet: Snippet;
-  userVars: ParsedVariable[];
-  partialTemplate: string;
-  initialValues: Record<string, string>;
-}
-
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
 export function SnippetsPanel() {
+  const view = useWindowView();
   const { t } = useTranslation();
   const { loading, recentSnippetIds, loadSnippets, createSnippet, updateSnippet, deleteSnippet, trackUsed } =
     useSnippetStore();
@@ -262,8 +248,7 @@ export function SnippetsPanel() {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [editingSnippetId, setEditingSnippetId] = useState<string | null | "new">(null);
-  // Tracks the id of a snippet created during a "new" session, so subsequent
-  // autosaves update rather than re-create.
+  // The snippet a "new" session created, so the editor closes if it is deleted.
   const [createdSnippetId, setCreatedSnippetId] = useState<string | null>(null);
   const liveEditingSnippet = editingSnippetId && editingSnippetId !== "new"
     ? (snippets.find((s) => s.id === editingSnippetId) ?? null)
@@ -275,9 +260,10 @@ export function SnippetsPanel() {
     editingSnippetId !== null && editingSnippetId !== "new",
     () => snippetIsDirtyRef.current,
   );
+  const saveSnippetOnce = useCreateOnce<{ id: string }>(editingSnippetId === null ? "" : formSessionKeyRef.current, (created) => setCreatedSnippetId(created.id));
   const [editingFolder, setEditingFolder] = useState<Folder | null | "new">(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
-  const [pendingInject, setPendingInject] = useState<PendingInject | null>(null);
+  const [pendingInject, setPendingInject] = useState<SnippetPendingInject | null>(null);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
@@ -309,18 +295,8 @@ export function SnippetsPanel() {
   const shownFolderId = editingFolder && editingFolder !== "new" ? editingFolder.id : null;
   useCloseWhenGone(shownFolderId, folders.some((f) => f.id === shownFolderId), () => setEditingFolder(null));
 
-  const handleSnippetFormSubmit = useCallback(async (data: SnippetFormData) => {
-    if (editingSnippetId === "new") {
-      if (createdSnippetId) {
-        await updateSnippet(createdSnippetId, data);
-      } else {
-        const created = await createSnippet(data);
-        setCreatedSnippetId(created.id);
-      }
-    } else if (editingSnippetId) {
-      await updateSnippet(editingSnippetId, data);
-    }
-  }, [editingSnippetId, createdSnippetId, createSnippet, updateSnippet]);
+  const handleSnippetFormSubmit = (data: SnippetFormData) =>
+    saveSnippetOnce(shownSnippetId ? { id: shownSnippetId } : null, createOrUpdate(data, createSnippet, updateSnippet));
 
   useEffect(() => {
     loadSnippets();
@@ -329,31 +305,19 @@ export function SnippetsPanel() {
 
   useEffect(() => {
     const focus = () => { searchRef.current?.focus(); searchRef.current?.select(); };
-    window.addEventListener("voltius:focus-panel-search", focus);
-    return () => window.removeEventListener("voltius:focus-panel-search", focus);
-  }, []);
+    view.addEventListener("voltius:focus-panel-search", focus);
+    return () => view.removeEventListener("voltius:focus-panel-search", focus);
+  }, [view]);
 
   const canInject = !!activeSession && acceptsTerminalInput(activeSession);
 
   const allFiltered = snippets.filter(snippetMatcher(query));
 
-  async function buildContext(): Promise<DynamicContext> {
-    let clipboard = "";
-    try { clipboard = await readClipboard(); } catch { /* permission denied or unavailable */ }
-    return buildDynamicContext(activeSession, connections, clipboard);
-  }
-
-  async function inject(text: string, execute: boolean) {
-    if (!activeSession || !acceptsTerminalInput(activeSession)) return;
-    try { await broadcastSnippetInject([activeSession], text, execute); }
-    catch (e) { console.error("snippet inject failed:", e); }
-  }
-
   async function handleTrigger(snippet: Snippet, execute: boolean) {
     if (!activeSession || !acceptsTerminalInput(activeSession)) return;
-    trackUsed(snippet.id);
 
     if (snippet.steps.some((s) => s.kind !== "script")) {
+      trackUsed(snippet.id);
       runSnippetSequence(
         snippet,
         [{ kind: "session", sessionId: activeSession.id, sessionType: activeSession.type }],
@@ -364,19 +328,7 @@ export function SnippetsPanel() {
       return;
     }
 
-    const text = snippetScriptText(snippet);
-    const allVars = parseVariables(text);
-    const ctx = await buildContext();
-    const dynamicValues = buildDynamicValues(allVars, ctx);
-    const userVars = allVars.filter((v) => !v.dynamic);
-    const defaultValues = buildDefaultValues(userVars);
-    const partialTemplate = resolveTemplate(text, dynamicValues);
-
-    if (!userVars.some(needsUserInput)) {
-      inject(resolveTemplate(partialTemplate, defaultValues), execute);
-      return;
-    }
-    setPendingInject({ snippet, userVars, partialTemplate, initialValues: defaultValues });
+    await runSnippetIntoSessions(snippet, [activeSession.id], execute, { onNeedVars: setPendingInject });
   }
 
   async function handleMoveToFolder(snippet: Snippet, folderId: string | null) {
@@ -545,10 +497,10 @@ export function SnippetsPanel() {
                   <Icon icon={isCollapsed ? "lucide:chevron-right" : "lucide:chevron-down"}
                     width={11} style={{ color: "var(--t-text-muted)" }} />
                   <FolderGlyph folder={folder} width={13} />
-                  <span className="text-[11px] font-medium" style={{ color: "var(--t-text-primary)" }}>
+                  <span className="text-2xs font-medium" style={{ color: "var(--t-text-primary)" }}>
                     {folder.name}
                   </span>
-                  <span className="text-[10px]" style={{ color: "var(--t-text-muted)" }}>
+                  <span className="text-3xs" style={{ color: "var(--t-text-muted)" }}>
                     {folderSnippets.length}
                   </span>
                 </button>
@@ -606,8 +558,8 @@ export function SnippetsPanel() {
           partialTemplate={pendingInject.partialTemplate}
           userVars={pendingInject.userVars}
           initialValues={pendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
-            inject(resolvedText, execute);
+          onInject={(values, execute) => {
+            void injectPendingSnippet(pendingInject, values, execute);
             setPendingInject(null);
           }}
           onClose={() => setPendingInject(null)}

@@ -1,6 +1,8 @@
 import type { IBufferCell, IDecoration, IMarker, ITheme, Terminal } from "@xterm/xterm";
 import type { OutputSpan } from "./commandMarks";
-import { ANSI_SLOTS, compileKeywordRules, type AnsiSlot, type KeywordMatcher } from "@/utils/keywordMatcher";
+import { createPatternScan, type PatternScan } from "./patternScan";
+import type { RunPatterns } from "@/services/patterns/patternRunner";
+import { ANSI_SLOTS, compileKeywordRules, enabledPatterns, fillGaps, type AnsiSlot, type KeywordMatch, type KeywordMatcher, type KeywordPattern } from "@/utils/keywordMatcher";
 import { opaqueHex } from "@/utils/terminalColors";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { keywordRulesSetting, useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
@@ -14,6 +16,7 @@ export interface HighlightTarget {
   term: Terminal;
   spans: (top: number, bottom: number, bufferEnd: number) => OutputSpan[];
   isVisible: () => boolean;
+  runPatterns?: RunPatterns;
 }
 
 export interface KeywordHighlighter {
@@ -35,6 +38,8 @@ interface PaintedLine {
   anchor: IMarker;
   text: string;
   cols: number;
+  /** Painted before its regex matches were known. */
+  partial: boolean;
   markers: IMarker[];
   decorations: IDecoration[];
 }
@@ -61,14 +66,15 @@ function rowSegments(run: Cell[]): { row: number; col: number; width: number }[]
   const segments: { row: number; col: number; width: number }[] = [];
   for (const cell of run) {
     const last = segments[segments.length - 1];
-    if (last && last.row === cell.row) last.width = cell.col + cell.width - last.col;
+    if (last && last.row === cell.row && cell.col <= last.col + last.width) last.width = cell.col + cell.width - last.col;
     else segments.push({ row: cell.row, col: cell.col, width: cell.width });
   }
   return segments;
 }
 
-export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTarget) {
+export function createKeywordHighlighter({ term, spans, isVisible, runPatterns }: HighlightTarget) {
   let matcher: KeywordMatcher | null = null;
+  let scan: PatternScan | null = null;
   let painted: PaintedLine[] = [];
   let paletteKey = "";
   let frame: number | null = null;
@@ -103,19 +109,21 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
     return cells;
   };
 
-  const decorate = (first: number, rowCount: number, text: string, palette: Palette, cursorLine: number): PaintedLine | null => {
-    const matches = matcher?.(text) ?? [];
-    if (matches.length === 0) return null;
+  const decorate = (first: number, rowCount: number, text: string, patterns: KeywordMatch[] | null, palette: Palette, cursorLine: number): PaintedLine | null => {
+    const words = matcher?.(text) ?? [];
+    if (words.length === 0 && !patterns?.length) return null;
     const cells = cellsOf(first, rowCount);
     if (cells.length !== text.length) return null;
+    // Text a program coloured itself stays: a keyword is coloured whole or not at all, a pattern around it.
+    const matches = fillGaps(words.filter(({ start, end }) => cells.slice(start, end).every((cell) => cell.plain)), patterns ?? []);
     const anchor = term.registerMarker(first - cursorLine);
     if (!anchor) return null;
-    const line: PaintedLine = { anchor, text, cols: term.cols, markers: [anchor], decorations: [] };
+    const line: PaintedLine = { anchor, text, cols: term.cols, partial: !patterns, markers: [anchor], decorations: [] };
     const rowMarkers = new Map<number, IMarker>([[0, anchor]]);
     for (const match of matches) {
       const color = palette[match.color];
-      const run = cells.slice(match.start, match.end);
-      if (!color || run.some((cell) => !cell.plain)) continue;
+      if (!color) continue;
+      const run = cells.slice(match.start, match.end).filter((cell) => cell.plain);
       for (const segment of rowSegments(run)) {
         let marker = rowMarkers.get(segment.row);
         if (!marker) {
@@ -141,7 +149,7 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
     frame = null;
     lastPaint = Date.now();
     const buf = term.buffer.active;
-    if (!matcher || buf.type !== "normal") return clear();
+    if (!(matcher || scan) || buf.type !== "normal") return clear();
     if (!isVisible()) return;
     const top = buf.viewportY;
     const bottom = top + term.rows;
@@ -174,7 +182,9 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
           let text = "";
           for (let row = 0; row < rowCount; row++) text += buf.getLine(first + row)?.translateToString(false) ?? "";
           const kept = known.get(first);
-          const line = kept && kept.text === text && kept.cols === term.cols ? kept : decorate(first, rowCount, text, palette, cursorLine);
+          const patterns = scan ? scan.matches(text.trimEnd()) : [];
+          const current = kept && kept.text === text && kept.cols === term.cols && !(kept.partial && patterns);
+          const line = current ? kept : decorate(first, rowCount, text, patterns, palette, cursorLine);
           if (line) next.push(line);
         }
         midLine = false;
@@ -188,12 +198,12 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
   };
 
   const request = () => {
-    if (!matcher || frame !== null) return;
+    if (!(matcher || scan) || frame !== null) return;
     frame = requestAnimationFrame(paint);
   };
 
   const requestThrottled = () => {
-    if (!matcher || frame !== null || timer !== null) return;
+    if (!(matcher || scan) || frame !== null || timer !== null) return;
     const wait = PAINT_INTERVAL_MS - (Date.now() - lastPaint);
     if (wait <= 0) return request();
     timer = setTimeout(() => {
@@ -210,8 +220,10 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
   ];
 
   return {
-    setMatcher(next: KeywordMatcher | null) {
+    setMatcher(next: KeywordMatcher | null, patterns: KeywordPattern[] = []) {
       matcher = next;
+      scan?.dispose();
+      scan = patterns.length > 0 ? createPatternScan(patterns, requestThrottled, runPatterns) : null;
       clear();
       request();
     },
@@ -229,6 +241,8 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
       if (frame !== null) cancelAnimationFrame(frame);
       if (timer !== null) clearTimeout(timer);
       matcher = null;
+      scan?.dispose();
+      scan = null;
       clear();
     },
   };
@@ -237,7 +251,7 @@ export function createKeywordHighlighter({ term, spans, isVisible }: HighlightTa
 export function attachKeywordHighlighter(target: HighlightTarget): KeywordHighlighter {
   const highlighter = createKeywordHighlighter(target);
   const read = () => ({ enabled: getToggle("keyword-highlight"), rules: keywordRulesSetting.get() });
-  const follow = ({ enabled, rules }: ReturnType<typeof read>) => highlighter.setMatcher(enabled ? compileKeywordRules(rules) : null);
+  const follow = ({ enabled, rules }: ReturnType<typeof read>) => enabled ? highlighter.setMatcher(compileKeywordRules(rules), enabledPatterns(rules)) : highlighter.setMatcher(null);
   follow(read());
 
   const unsubscribe = [

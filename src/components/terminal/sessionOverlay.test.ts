@@ -28,6 +28,10 @@ describe("needsConnectionOverlay", () => {
 
 describe("the username shown for an SSH session", () => {
   const host = { username: "root", host: "web-01", port: 2222 };
+
+  test("the overlay keeps an IPv6 address and its port apart", () => {
+    expect(sshOverlaySubtitle({ ...host, host: "2001:db8::1" }, { kind: "host" })).toBe("root@[2001:db8::1]:2222");
+  });
   const alice = { id: "own", username: "alice" };
 
   test("the overlay subtitle shows who the plan connects as", () => {

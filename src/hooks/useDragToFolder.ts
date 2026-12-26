@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
+import { dropZone, type DropSide } from "@/utils/dropZone";
 
 // HTML5 drag-and-drop is unreliable inside the Tauri WebView2 on Windows when
 // `dragDropEnabled: true` is set in tauri.conf.json — Tauri's OLE drop target
@@ -25,6 +26,20 @@ interface UseDragToFolderOptions {
   onMoveFolders?: (folderIds: string[], targetParentId: string) => Promise<void>;
   /** Called when folders are dropped onto the eject zone. Optional — pairs with onMoveFolders. */
   onEjectFolders?: (folderIds: string[], targetParentId: string | null) => Promise<void>;
+  /** Set only while the page sorts by custom order: drops beside a card in the same list reorder. */
+  reorder?: ReorderOptions;
+}
+
+export interface ReorderOptions {
+  axis: "x" | "y";
+  onReorder(listId: string, ids: string[], targetId: string, side: DropSide): void;
+  blockedReason(listId: string, ids: string[]): string | null;
+  onBlocked(reason: string): void;
+}
+
+interface ReorderListProps {
+  "data-reorder-list": string;
+  "data-reorder-blocked"?: string;
 }
 
 interface UseDragToFolderResult {
@@ -39,6 +54,7 @@ interface UseDragToFolderResult {
   handleDragEnd: () => void;
   folderDropProps: (folderId: string) => { "data-drop-folder": string };
   ejectDropProps: (targetFolderId: string | null) => { "data-drop-eject": string };
+  reorderListProps: (listId: string, blockedReason?: string) => ReorderListProps;
 }
 
 interface PendingDrag {
@@ -51,17 +67,45 @@ interface PendingDrag {
   offsetY: number;
 }
 
-function findDropTargets(x: number, y: number): { folder: HTMLElement | null; eject: HTMLElement | null } {
+interface DropTargets {
+  folder: HTMLElement | null;
+  eject: HTMLElement | null;
+  card: HTMLElement | null;
+}
+
+interface ReorderHit {
+  reorder: ReorderOptions;
+  card: HTMLElement;
+  listId: string;
+  ids: string[];
+  targetId: string;
+  side: DropSide;
+  blocked: string | null;
+}
+
+const REORDER_LIST = "data-reorder-list";
+
+function findDropTargets(x: number, y: number): DropTargets {
   const el = document.elementFromPoint(x, y);
   let folder: HTMLElement | null = null;
   let eject: HTMLElement | null = null;
+  let card: HTMLElement | null = null;
   let cur: HTMLElement | null = el as HTMLElement | null;
-  while (cur && (!folder || !eject)) {
+  while (cur && (!folder || !eject || !card)) {
     if (!folder && cur.hasAttribute("data-drop-folder")) folder = cur;
     if (!eject && cur.hasAttribute("data-drop-eject")) eject = cur;
+    if (!card && cur.hasAttribute("data-selectable-id")) card = cur;
     cur = cur.parentElement;
   }
-  return { folder, eject };
+  return { folder, eject, card };
+}
+
+function idsInList(list: Element): Set<string> {
+  const ids = new Set<string>();
+  list.querySelectorAll("[data-selectable-id]").forEach((el) => {
+    if (el.closest(`[${REORDER_LIST}]`) === list) ids.add(el.getAttribute("data-selectable-id")!);
+  });
+  return ids;
 }
 
 export function useDragToFolder({
@@ -71,19 +115,22 @@ export function useDragToFolder({
   onEject,
   onMoveFolders,
   onEjectFolders,
+  reorder,
 }: UseDragToFolderOptions): UseDragToFolderResult {
   const pendingRef = useRef<PendingDrag | null>(null);
   const draggingItemIdsRef = useRef<string[]>([]);
   const draggingFolderIdsRef = useRef<string[]>([]);
   const ghostRef = useRef<HTMLElement | null>(null);
+  const indicatorRef = useRef<HTMLElement | null>(null);
+  const sourceListRef = useRef<Element | null>(null);
   const isDraggingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const [dragOverEject, setDragOverEject] = useState(false);
 
   // Keep latest options accessible from window handlers without re-binding listeners.
-  const optsRef = useRef({ selectedIdSet, folderIds, onDropToFolder, onEject, onMoveFolders, onEjectFolders });
-  optsRef.current = { selectedIdSet, folderIds, onDropToFolder, onEject, onMoveFolders, onEjectFolders };
+  const optsRef = useRef({ selectedIdSet, folderIds, onDropToFolder, onEject, onMoveFolders, onEjectFolders, reorder });
+  optsRef.current = { selectedIdSet, folderIds, onDropToFolder, onEject, onMoveFolders, onEjectFolders, reorder };
 
   useEffect(() => {
     function cleanup() {
@@ -91,6 +138,8 @@ export function useDragToFolder({
       draggingItemIdsRef.current = [];
       draggingFolderIdsRef.current = [];
       if (ghostRef.current) { ghostRef.current.remove(); ghostRef.current = null; }
+      if (indicatorRef.current) { indicatorRef.current.remove(); indicatorRef.current = null; }
+      sourceListRef.current = null;
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
       isDraggingRef.current = false;
@@ -253,6 +302,12 @@ export function useDragToFolder({
       } else {
         draggingFolderIdsRef.current = [p.id];
       }
+      const list = optsRef.current.reorder ? p.el.closest(`[${REORDER_LIST}]`) : null;
+      const dragged = p.kind === "item" ? draggingItemIdsRef.current : draggingFolderIdsRef.current;
+      if (list) {
+        const listed = idsInList(list);
+        if (dragged.every((id) => listed.has(id))) sourceListRef.current = list;
+      }
 
       const { title, subtitle } = readSourceText(p.el);
       const avatar = readSourceAvatar(p.el);
@@ -269,11 +324,63 @@ export function useDragToFolder({
       setIsDragging(true);
     }
 
-    function applyHover(x: number, y: number) {
-      if (ghostRef.current) ghostRef.current.style.visibility = "hidden";
-      const { folder, eject } = findDropTargets(x, y);
-      if (ghostRef.current) ghostRef.current.style.visibility = "";
+    function hitTest(x: number, y: number): DropTargets {
+      const overlays = [ghostRef.current, indicatorRef.current];
+      overlays.forEach((o) => { if (o) o.style.visibility = "hidden"; });
+      const targets = findDropTargets(x, y);
+      overlays.forEach((o) => { if (o) o.style.visibility = ""; });
+      return targets;
+    }
 
+    function resolveReorder({ card, folder }: DropTargets, x: number, y: number): ReorderHit | null {
+      const { reorder } = optsRef.current;
+      const list = sourceListRef.current;
+      if (!reorder || !card || !list || card.closest(`[${REORDER_LIST}]`) !== list) return null;
+      const targetId = card.getAttribute("data-selectable-id")!;
+      const draggingFolders = draggingFolderIdsRef.current.length > 0;
+      const targetIsFolder = folder?.getAttribute("data-drop-folder") === targetId;
+      if (targetIsFolder && !draggingFolders) return null;
+      const ids = draggingFolders ? draggingFolderIdsRef.current : draggingItemIdsRef.current;
+      if (ids.includes(targetId)) return null;
+      const side = dropZone(card.getBoundingClientRect(), x, y, reorder.axis, draggingFolders && targetIsFolder);
+      if (side === "into") return null;
+      const listId = list.getAttribute(REORDER_LIST)!;
+      const blocked = list.getAttribute("data-reorder-blocked") || reorder.blockedReason(listId, ids);
+      return { reorder, card, listId, ids: [...ids], targetId, side, blocked };
+    }
+
+    function showReorderIndicator(hit: ReorderHit | null) {
+      document.body.style.cursor = hit?.blocked ? "not-allowed" : "grabbing";
+      if (!hit) {
+        if (indicatorRef.current) indicatorRef.current.style.display = "none";
+        return;
+      }
+      if (!indicatorRef.current) {
+        indicatorRef.current = document.createElement("div");
+        document.body.appendChild(indicatorRef.current);
+      }
+      const r = hit.card.getBoundingClientRect();
+      const line = hit.blocked ? "2px dashed var(--t-text-dim)" : "2px solid var(--t-accent)";
+      const horizontal = hit.reorder.axis === "x";
+      const lead = horizontal ? r.left : r.top;
+      const edge = (hit.side === "after" ? lead + (horizontal ? r.width : r.height) : lead) - 1;
+      const box = horizontal
+        ? `left:${edge}px;top:${r.top}px;width:0;height:${r.height}px;border-left:${line}`
+        : `left:${r.left}px;top:${edge}px;width:${r.width}px;height:0;border-top:${line}`;
+      indicatorRef.current.style.cssText = `position:fixed;pointer-events:none;z-index:9998;${box}`;
+    }
+
+    function applyHover(x: number, y: number) {
+      const targets = hitTest(x, y);
+      const hit = resolveReorder(targets, x, y);
+      showReorderIndicator(hit);
+      if (hit) {
+        setDragOverFolderId(null);
+        setDragOverEject(false);
+        return;
+      }
+
+      const { folder, eject } = targets;
       if (folder) {
         const folderId = folder.getAttribute("data-drop-folder")!;
         const hasItems = draggingItemIdsRef.current.length > 0;
@@ -314,15 +421,19 @@ export function useDragToFolder({
       if (!p) return;
       if (!isDraggingRef.current) { pendingRef.current = null; return; }
 
-      if (ghostRef.current) ghostRef.current.style.visibility = "hidden";
-      const { folder, eject } = findDropTargets(e.clientX, e.clientY);
+      const targets = hitTest(e.clientX, e.clientY);
+      const hit = resolveReorder(targets, e.clientX, e.clientY);
+      const { folder, eject } = targets;
 
       const folderDragIds = [...draggingFolderIdsRef.current];
       const itemIds = [...draggingItemIdsRef.current];
       cleanup();
 
-      const dropped = (folder !== null || eject !== null) && !refuseWhilePreviewing();
-      if (dropped && folder) {
+      const dropped = (hit !== null || folder !== null || eject !== null) && !refuseWhilePreviewing();
+      if (dropped && hit) {
+        if (hit.blocked) hit.reorder.onBlocked(hit.blocked);
+        else hit.reorder.onReorder(hit.listId, hit.ids, hit.targetId, hit.side);
+      } else if (dropped && folder) {
         const folderId = folder.getAttribute("data-drop-folder")!;
         if (folderDragIds.length > 0 && !folderDragIds.includes(folderId)) {
           void optsRef.current.onMoveFolders?.(folderDragIds, folderId);
@@ -359,6 +470,7 @@ export function useDragToFolder({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
+      onPointerCancel();
     };
   }, []);
 
@@ -397,6 +509,8 @@ export function useDragToFolder({
 
   const folderDropProps = (folderId: string) => ({ "data-drop-folder": folderId });
   const ejectDropProps = (targetFolderId: string | null) => ({ "data-drop-eject": targetFolderId ?? "" });
+  const reorderListProps = (listId: string, blockedReason?: string): ReorderListProps =>
+    blockedReason ? { "data-reorder-list": listId, "data-reorder-blocked": blockedReason } : { "data-reorder-list": listId };
 
   return {
     isDragging,
@@ -407,5 +521,6 @@ export function useDragToFolder({
     handleDragEnd,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   };
 }

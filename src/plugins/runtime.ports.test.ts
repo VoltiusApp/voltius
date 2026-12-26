@@ -40,7 +40,7 @@ describe("api.ports.reach", () => {
 
   test("a remote target opens a tunnel through pf_tunnel_open", async () => {
     (invoke as Mock).mockImplementation(async (cmd: string) => {
-      if (cmd === "pf_get_state") return { tunnels: [], suppressed_ports: [] };
+      if (cmd === "pf_get_state") return { tunnels: [], suppressed_ports: [], detected_ports: [], detect_mode: "auto", paused: false };
       if (cmd === "pf_tunnel_open") {
         return {
           id: "t1",

@@ -30,9 +30,14 @@ const stored = {
   notes: "keep me",
 };
 
+const dbStored = {
+  ...stored, id: "d1", tags: [], connection_type: "database", port: 5432,
+  database: { engine: "postgres", database: "shop", read_only: true, ca_pem: "PEM" },
+};
+
 const updateConnection = vi.fn(async (_id: string, _data: Record<string, unknown>) => {});
 vi.mock("@/services/connections", () => ({
-  listConnections: vi.fn(async () => [stored]),
+  listConnections: vi.fn(async () => [stored, dbStored]),
   updateConnection: (id: string, data: Record<string, unknown>) => updateConnection(id, data),
   saveConnection: vi.fn(async () => stored),
 }));
@@ -85,5 +90,20 @@ describe("api.connections.update", () => {
     } finally {
       useSshConfigStore.getState().setState({});
     }
+  });
+
+  test("replaces a database host's settings and keeps them when none are given", async () => {
+    const api = load("agent-db-update");
+    const database = { engine: "postgres" as const, database: "shop", ca_pem: "PEM" };
+    await api.connections.update("d1", { database });
+    expect(updateConnection.mock.calls[0][1]).toMatchObject({ connection_type: "database", database });
+    await api.connections.update("d1", { name: "orders" });
+    expect(updateConnection.mock.calls[1][1].database).toEqual(dbStored.database);
+  });
+
+  test("ignores database settings on an SSH host", async () => {
+    const api = load("agent-db-on-ssh");
+    await api.connections.update("c1", { database: { engine: "mysql" } });
+    expect(updateConnection.mock.calls[0][1].database).toBeUndefined();
   });
 });

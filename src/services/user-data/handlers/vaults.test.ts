@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
 import { describe, test, expect, beforeEach, vi } from "vitest";
 import { vaultsHandler } from "./vaults";
-import {
-  isAliveVaultRow,
-  mergeVaultSections,
-  TOMBSTONE_TTL_MS,
-  type VaultsSection,
-} from "@/services/vaultSection";
+import { parseVaultsSection, type VaultsSection } from "@/services/vaultSection";
+import { isAliveRow, mergeRows, TOMBSTONE_TTL_MS } from "@/services/syncedRows";
 import { useVaultStore } from "@/stores/vaultStore";
 
 const scheduleSync = vi.fn();
@@ -21,7 +17,7 @@ const T3 = ago(1);
 const row = (name: string, updatedAt: string, extra: Partial<VaultsSection[string]> = {}) =>
   ({ name, updatedAt, ...extra });
 
-const merge = mergeVaultSections;
+const merge = (local: unknown, remote: unknown) => mergeRows(parseVaultsSection(local), parseVaultsSection(remote));
 
 beforeEach(() => {
   scheduleSync.mockClear();
@@ -62,23 +58,23 @@ describe("mergeVaultSections", () => {
   test("a tombstone is kept, not dropped, so the deletion keeps propagating", () => {
     const { value } = merge({ a: row("A", T1) }, { a: row("A", T1, { deletedAt: T2 }) });
     expect(value.a.deletedAt).toBe(T2);
-    expect(isAliveVaultRow(value.a)).toBe(false);
+    expect(isAliveRow(value.a)).toBe(false);
   });
 
   test("a deletion is not resurrected by the other device's live copy", () => {
     const { value } = merge({ a: row("A", T1, { deletedAt: T2 }) }, { a: row("A", T1) });
-    expect(isAliveVaultRow(value.a)).toBe(false);
+    expect(isAliveRow(value.a)).toBe(false);
   });
 
   test("a rename newer than the delete revives the vault under the new name", () => {
     const { value } = merge({ a: row("A", T1, { deletedAt: T2 }) }, { a: row("Renamed", T3) });
-    expect(isAliveVaultRow(value.a)).toBe(true);
+    expect(isAliveRow(value.a)).toBe(true);
     expect(value.a.name).toBe("Renamed");
   });
 
   test("a delete newer than the rename wins", () => {
     const { value } = merge({ a: row("Renamed", T1) }, { a: row("A", T1, { deletedAt: T2 }) });
-    expect(isAliveVaultRow(value.a)).toBe(false);
+    expect(isAliveRow(value.a)).toBe(false);
   });
 
   test("teamId travels with the newer row, and unlinking clears it", () => {
@@ -131,7 +127,7 @@ describe("vaultsHandler export/import", () => {
 
     const section = vaultsHandler.export() as VaultsSection;
     expect(section[vault.id].deletedAt).toBeTruthy();
-    expect(isAliveVaultRow(section[vault.id])).toBe(false);
+    expect(isAliveRow(section[vault.id])).toBe(false);
   });
 
   test("importing a live row adds the vault and selects it, so its hosts are visible", async () => {

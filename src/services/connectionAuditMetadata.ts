@@ -1,6 +1,6 @@
 import { getSecret } from "@/services/vault";
 import { derivePublicKey } from "@/services/publicKeyStore";
-import type { ResolvedCredentials } from "@/services/credentialLogic";
+import { agentKeyOf, type ResolvedCredentials } from "@/services/credentialLogic";
 
 export async function sshPublicKeyFingerprint(publicKey: string): Promise<string | null> {
   const blob = publicKey.trim().split(/\s+/)[1];
@@ -21,6 +21,8 @@ export async function publicKeyFor(creds: ResolvedCredentials): Promise<string |
     if (stored) return stored;
   }
   if (!creds.privateKey) return null;
+  const agentKey = agentKeyOf(creds.privateKey);
+  if (agentKey !== undefined) return agentKey;
   const derived = await derivePublicKey(creds.privateKey, creds.passphrase);
   return "publicKey" in derived ? derived.publicKey : null;
 }

@@ -426,6 +426,8 @@
       "forceVaultDesc": "Mitglieder können „Bildschirm sperren“ nicht wählen, daher entfernt das Sperren den Tresorschlüssel immer aus dem Speicher.",
       "immediateVaultWarning": "Mit „Sofort“ und „Tresor sperren“ schließen sich die offenen Sitzungen der Mitglieder jedes Mal, wenn sie Voltius verlassen, auch nur kurz.",
       "appliesToAll": "Gilt für jedes Mitglied, auch für dich.",
+      "requireTpm": "TPM für Windows Hello verlangen",
+      "requireTpmDesc": "Mitglieder unter Windows können den Tresor nur dann mit Windows Hello entsperren, wenn der Windows-Hello-Schlüssel im TPM des Geräts liegt. Andere Plattformen sind nicht betroffen.",
       "lockBody": "Sperrrichtlinien erfordern den Business-Tarif des Teams.",
       "lapsed": "Business-Tarif abgelaufen: Diese Richtlinie bleibt in Kraft. Du kannst sie entfernen.",
       "remove": "Richtlinie entfernen",

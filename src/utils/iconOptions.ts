@@ -43,10 +43,29 @@ export const CONNECTION_ICON_OPTIONS = [
   { group: "Monitoring", id: "grafana", label: "Grafana" },
 ] as const;
 
-export type ConnectionIconId = typeof CONNECTION_ICON_OPTIONS[number]["id"];
+export const HOST_TYPE_ICON_OPTIONS = [
+  { id: "vnc", label: "VNC" },
+  { id: "rdp", label: "RDP" },
+  { id: "telnet", label: "Telnet" },
+  { id: "local", label: "Local Terminal" },
+] as const;
 
-export function connectionIconKey(c: { icon?: string; distro?: string; connection_type?: string; database?: { engine: DatabaseEngine } }): string {
-  return c.icon || c.distro || (c.connection_type === "database" && c.database ? DATABASE_ENGINE[c.database.engine].icon : "");
+export type ConnectionIconId = typeof CONNECTION_ICON_OPTIONS[number]["id"] | typeof HOST_TYPE_ICON_OPTIONS[number]["id"];
+
+type IconSource = { icon?: string; distro?: string; connection_type?: string; database?: { engine: DatabaseEngine } };
+
+function hostTypeIconKey(c: IconSource): ConnectionIconId | "" {
+  if (c.connection_type === "database") return c.database ? DATABASE_ENGINE[c.database.engine].icon : "";
+  return HOST_TYPE_ICON_OPTIONS.find((o) => o.id === c.connection_type)?.id ?? "";
+}
+
+export function connectionIconKey(c: IconSource): string {
+  return c.icon || c.distro || hostTypeIconKey(c);
+}
+
+/** The host's icon for a tab that dials a saved host; null for a local, serial or pane tab. */
+export function sessionConnectionIconKey(session: { type: string }, connection: IconSource | undefined): string | null {
+  return (session.type === "ssh" || session.type === "telnet") && connection ? connectionIconKey(connection) : null;
 }
 
 /** Case-insensitive filter over CONNECTION_ICON_OPTIONS for the distro/icon picker.

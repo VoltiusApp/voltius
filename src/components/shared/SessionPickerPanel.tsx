@@ -1,4 +1,5 @@
-import { createPortal } from "react-dom";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { useEffect } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import { PickerSectionLabel } from "./pickerParts";
 import { RecentHostsGroup } from "./HostPickerTree";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
 import type { Connection } from "@/types";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
 
 interface Props {
   mode: "insert" | "execute";
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
+  const ownerDocument = useWindowDocument();
   const { t } = useTranslation();
   const picker = useSnippetTargetPicker();
 
@@ -25,8 +28,8 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    ownerDocument.addEventListener("keydown", onKey);
+    return () => ownerDocument.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const label = mode === "insert" ? t("shared.sessionPicker.insertTitle") : t("shared.sessionPicker.executeTitle");
@@ -38,16 +41,14 @@ export function SessionPickerPanel({ mode, onConfirm, onClose }: Props) {
     <ConnectionHostRow key={c.id} connection={c} isSelected={picker.selectedConnectionIds.has(c.id)} onClick={() => picker.toggleConnection(c.id)} multiSelect />
   );
 
-  return createPortal(
+  return createWindowPortal(
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div className="fixed right-0 top-0 h-full w-72 z-50 flex flex-col bg-(--t-bg-base) border-l border-(--t-bg-terminal) shadow-xl">
         <div className="flex items-center gap-2 px-3 py-3 shrink-0 bg-(--t-bg-card) border-b border-(--t-bg-terminal)">
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 text-(--t-text-dim) ${ICON_HOVER}`}
           >
             <Icon icon="lucide:x" width={14} />
           </button>

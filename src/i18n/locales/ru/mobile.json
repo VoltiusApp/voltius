@@ -27,12 +27,14 @@
       "panelsAriaLabel": "Панели"
     },
     "keysDrawer": {
+      "editKeys": "Изменить клавиши",
       "toggleAriaLabel": "Больше клавиш",
       "tabs": {
         "nav": "Навиг.",
         "edit": "Правка",
         "fn": "Fn",
-        "panels": "Панели"
+        "panels": "Панели",
+        "system": "Система"
       },
       "captions": {
         "lineStart": "нач. строки",
@@ -46,7 +48,25 @@
         "deleteToStart": "удал. до нач.",
         "deleteToEnd": "удал. до кон.",
         "interrupt": "прервать",
-        "endInput": "конец ввода"
+        "endInput": "конец ввода",
+        "startMenu": "меню Пуск",
+        "security": "безопасность",
+        "taskManager": "дисп. задач",
+        "switchWindow": "сменить окно",
+        "closeWindow": "закрыть окно",
+        "screenshot": "снимок экрана"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Добавить клавишу",
+      "altTitle": "Свайп вверх на {{key}}",
+      "noAlt": "Без клавиши свайпа",
+      "taken": "Серые клавиши уже есть в ряду.",
+      "groups": {
+        "keys": "Клавиши",
+        "symbols": "Символы",
+        "fn": "Fn",
+        "chords": "Сочетания"
       }
     },
     "panelItems": {

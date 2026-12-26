@@ -1,12 +1,13 @@
 import { test, expect, vi, beforeEach } from "vitest";
 
-const h = vi.hoisted(() => ({ invoke: vi.fn(), store: {} as Record<string, string>, loadSubscription: vi.fn() }));
+const h = vi.hoisted(() => ({ invoke: vi.fn(), appFetch: vi.fn(), store: {} as Record<string, string>, loadSubscription: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
+vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 vi.mock("@/stores/subscriptionStore", () => ({
   useSubscriptionStore: { getState: () => ({ load: h.loadSubscription }) },
 }));
 
-import { refreshAccessToken, tryRefreshJwt } from "./authTokens";
+import { currentJwt, refreshAccessToken, tryRefreshJwt } from "./authTokens";
 
 const answer = (jwt: string) => new Response(JSON.stringify({ jwt_token: jwt }), { status: 200 });
 
@@ -18,6 +19,7 @@ function gate() {
 
 beforeEach(() => {
   h.loadSubscription.mockReset().mockResolvedValue(undefined);
+  h.appFetch.mockReset();
   h.store = { refresh_token: "session-one", server_url: "https://srv" };
   h.invoke.mockImplementation(async (cmd: string, args: { key: string; value?: string }) => {
     if (cmd === "keychain_get") return h.store[args.key] ?? null;
@@ -127,4 +129,23 @@ test("an upgrade answered after the session changed keeps the newer session", as
   expect(await refreshAccessToken({ fetchImpl })).toBe("failed");
   expect(h.store.refresh_token).toBe("adopted");
   expect(h.store.jwt).toBeUndefined();
+});
+
+function jwtExpiringIn(seconds: number): string {
+  const b64 = (o: unknown) => btoa(JSON.stringify(o));
+  return `${b64({ alg: "none" })}.${b64({ exp: Math.floor(Date.now() / 1000) + seconds })}.sig`;
+}
+
+test("a live access token is used as stored", async () => {
+  h.store.jwt = jwtExpiringIn(3600);
+
+  expect(await currentJwt()).toBe(h.store.jwt);
+  expect(h.appFetch).not.toHaveBeenCalled();
+});
+
+test("an expired access token is refreshed before it is used", async () => {
+  h.store.jwt = jwtExpiringIn(-10);
+  h.appFetch.mockResolvedValueOnce(answer("fresh"));
+
+  expect(await currentJwt()).toBe("fresh");
 });

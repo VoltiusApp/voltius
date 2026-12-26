@@ -47,6 +47,8 @@ function serve(): void {
         return decrypt();
       case "backup_export":
         return [];
+      case "state_import":
+        return true;
       default:
         return cmd.endsWith("_list") ? [] : null;
     }

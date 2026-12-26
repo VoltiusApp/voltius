@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  canShare, canShareFiles, mimeForName, publicKeyShareText, shareFiles, shareMime, shareStageId, shareTotalBytes,
+  canShare, canShareFiles, mimeForName, publicKeyShareText, shareFiles, shareMime, shareStaged, shareStageId, shareTotalBytes,
   shareableFiles, shareText, snippetShareText, MAX_SHARE_TEXT,
 } from "./share";
 import { isLeaveLockSuppressed } from "./leaveLockSuppression";
 
 const platform = vi.hoisted(() => ({ os: null as string | null }));
 const invoke = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/invoke", () => ({ invoke }));
+vi.mock("@/services/appToast", () => ({ appToast: toast }));
+vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/utils/platform", async (orig) => ({
   ...(await orig<typeof import("@/utils/platform")>()),
   getPlatformSync: () => platform.os,
@@ -25,6 +28,7 @@ type W = Window & { VoltiusShare?: unknown };
 afterEach(() => {
   delete (window as W).VoltiusShare;
   platform.os = null;
+  toast.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -159,5 +163,28 @@ describe("shareFiles on iOS", () => {
     platform.os = "linux";
     expect(canShareFiles()).toBe(false);
     expect(shareFiles(["/tmp/a"], ["a"])).toBe(false);
+  });
+});
+
+describe("shareStaged", () => {
+  it("reports files that never arrived instead of sharing the rest", () => {
+    const b = installBridge();
+    shareStaged(["/s/a"], ["a"], [{ name: "a" }, { name: "b" }]);
+    expect(b.shareFiles).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledExactlyOnceWith("error", "mobile.share.downloadFailed");
+  });
+
+  it("titles the sheet with a single file's name and leaves several untitled", () => {
+    const b = installBridge();
+    shareStaged(["/s/a"], ["a"], [{ name: "a" }]);
+    shareStaged(["/s/a", "/s/b"], ["a", "b"], [{ name: "a" }, { name: "b" }]);
+    expect(b.shareFiles).toHaveBeenNthCalledWith(1, JSON.stringify(["/s/a"]), expect.any(String), "a");
+    expect(b.shareFiles).toHaveBeenNthCalledWith(2, JSON.stringify(["/s/a", "/s/b"]), expect.any(String), "");
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("reports a share sheet that could not open", () => {
+    shareStaged(["/s/a"], ["a"], [{ name: "a" }]);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("error", "mobile.share.failed");
   });
 });

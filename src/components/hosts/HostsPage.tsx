@@ -22,6 +22,7 @@ import { useDragSelection } from "@/hooks/useDragSelection";
 import { useListKeyNav } from "@/hooks/useListKeyNav";
 import { usePageBulkActions } from "@/hooks/usePageBulkActions";
 import { useDragToFolder } from "@/hooks/useDragToFolder";
+import { useCustomOrder } from "@/hooks/useCustomOrder";
 import { folderDragHandlers } from "@/utils/folderDragHandlers";
 import { useFolderNavigation } from "@/hooks/useFolderNavigation";
 import { useNewFolder } from "@/hooks/useNewFolder";
@@ -36,8 +37,7 @@ import { usePermissions } from "@/hooks/usePermission";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { useAccessibleVaultIds, useScopedVaultId } from "@/hooks/useAccessibleVaultIds";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
-import { storeObjectPorts } from "@/services/vaultObjectStores";
-import { duplicateInPlace } from "@/services/vaultObjectWrites";
+import { duplicateHost } from "@/services/duplicateHost";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
 import { ClipboardPill } from "@/components/shared/ClipboardPill";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
@@ -56,6 +56,7 @@ import { TeamSessions } from "./TeamSessions";
 import { RemoteDeviceSessions } from "./RemoteDeviceSessions";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { useCreateOnce } from "@/hooks/useCreateOnce";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { SnippetPickerPanel } from "./SnippetPickerPanel";
@@ -69,9 +70,10 @@ import { useVaultOptions } from "@/hooks/useVaultOptions";
 import { useScopedFolders } from "@/hooks/useScopedFolders";
 import { FolderBreadcrumb } from "@/components/folders/FolderBreadcrumb";
 import { FolderEjectZone } from "@/components/folders/FolderEjectZone";
-import { passMoveCancelled } from "@/services/teamObjectPersistence";
+import { reportSaveFailure } from "@/services/teamObjectPersistence";
 import { describeError } from "@/services/backendErrors";
 import { connectionTarget, folderTarget, refuseWhilePreviewing, whenWritable } from "@/services/previewGuard";
+import { refuseUnsupportedHost } from "@/services/unsupportedHost";
 
 
 export default function HostsPage() {
@@ -107,11 +109,12 @@ export default function HostsPage() {
   const editing = editingId ? (connections.find((c) => c.id === editingId) ?? null) : null;
   const isEditingSerial = editing?.connection_type === "serial";
   const [error, setError] = useState<string | null>(null);
-  const reportSaveError = passMoveCancelled(setError);
+  const reportSaveError = reportSaveFailure(setError);
   const formRef = useRef<ConnectionFormHandle>(null);
   const serialFormRef = useRef<ConnectionFormHandle>(null);
   const hostFormSessionKeyRef = useRef<string>("new");
   const formVersion = useSyncedFormKey(editing?.updated_at, showForm || showSerialForm, () => (formRef.current?.isDirty() ?? serialFormRef.current?.isDirty() ?? false));
+  const saveHostOnce = useCreateOnce<Connection>(showForm || showSerialForm ? hostFormSessionKeyRef.current : "", (created) => setEditingId(created.id));
   const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [showSnippetPicker, setShowSnippetPicker] = useState(false);
@@ -123,8 +126,8 @@ export default function HostsPage() {
     void loadFolders();
   }, [loadConnections, loadFolders]);
 
-  const openEdit = (conn: { id: string; connection_type?: string }) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
+  const openEdit = (conn: Pick<Connection, "id" | "connection_type">) => {
+    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     hostFormSessionKeyRef.current = conn.id;
     setEditingId(conn.id);
     setEditingFolderId(null);
@@ -213,7 +216,7 @@ export default function HostsPage() {
     navigateTo,
     navigateToRoot,
     onFolderDeleted,
-  } = useFolderNavigation(scopedFolders, "connection");
+  } = useFolderNavigation(scopedFolders, "connection", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("connection", folderPath, saveFolder);
 
   // When inside a folder, show only that folder's items; otherwise show unfoldered items
@@ -345,9 +348,17 @@ export default function HostsPage() {
     handleFolderDragStart,
     folderDropProps,
     ejectDropProps,
+    reorderListProps,
   } = useDragToFolder({
     selectedIdSet,
     folderIds: visibleFolderIds,
+    reorder: useCustomOrder({
+      sortMode,
+      filtering: !!searchQuery || tagFilter.length > 0,
+      layout: layoutMode,
+      lists: { folders: { type: "folder", items: visibleFolders }, hosts: { type: "connection", items: mainHosts } },
+      onError: setError,
+    }),
     ...folderDragHandlers({
       moveItems: async (ids, folderId) => {
         await moveObjectsToFolder(ids, "connection", folderId);
@@ -362,9 +373,8 @@ export default function HostsPage() {
   });
 
   const handleDuplicate = async (conn: Connection) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
     try {
-      await duplicateInPlace(storeObjectPorts, "connection", conn);
+      await duplicateHost(conn);
     } catch (err) {
       setError(describeError(err, t));
     }
@@ -396,7 +406,7 @@ export default function HostsPage() {
   }, [connectMany, openSessions, setActiveNav]);
 
   const handleConnect = useCallback(async (conn: Connection) => {
-    if (refuseWhilePreviewing(connectionTarget(conn.id))) return;
+    if (refuseWhilePreviewing(connectionTarget(conn.id)) || refuseUnsupportedHost(conn)) return;
     if (selectedIdSet.size > 1 && selectedIdSet.has(conn.id) && selectedConnections.length > 1) {
       await handleBulkConnect(selectedConnections);
       return;
@@ -516,7 +526,8 @@ export default function HostsPage() {
 
   const handleSubmit = async (data: ConnectionFormData, secrets: HostFormSecrets) => {
     try {
-      await saveHostFromForm(editing, data, secrets, selectedVaultIds[0] ?? "personal", (created) => setEditingId(created.id));
+      await saveHostOnce(editing, (target, onCreated) =>
+        saveHostFromForm(target, data, secrets, selectedVaultIds[0] ?? "personal", onCreated));
     } catch (err) {
       reportSaveError(err);
     }
@@ -648,13 +659,13 @@ export default function HostsPage() {
 
         {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
-        <TeamVaultNotes className="mx-5 mt-3" />
+        <TeamVaultNotes className="mx-(--bar-gutter) mt-3" />
 
         <DragSelectSurface
           selectionAreaRef={selectionAreaRef}
           onMouseDown={handleSelectionAreaMouseDown}
           dragBox={dragBox}
-          className="flex-1 overflow-y-auto px-9 pt-5 pb-9"
+          className="flex-1 flex flex-col overflow-y-auto px-(--page-gutter) pt-5 pb-9"
           onClick={() => {
             if (!showForm && !showSerialForm && !editingFolder && !showSnippetPicker) return;
             formRef.current?.flush();
@@ -678,7 +689,6 @@ export default function HostsPage() {
               title={t("hosts.page.emptyState.title")}
               body={t("hosts.page.emptyState.subtitle")}
               action={canCreate ? { label: t("hosts.toolbar.newHost"), onClick: () => openNew() } : undefined}
-              primary
               links={[
                 ...(canCreate ? [{ label: t("hosts.page.emptyState.import"), onClick: () => useUIStore.getState().openImportExport("import") }] : []),
                 { label: t("hosts.page.emptyState.quickConnect"), hint: omniHint, onClick: () => useUIStore.getState().setOmniOpen(true) },
@@ -712,6 +722,7 @@ export default function HostsPage() {
                   <div
                     data-drag-surface="true"
                     {...cardGridProps(layoutMode, "card")}
+                    {...reorderListProps("folders")}
                   >
                     {visibleFolders.map((folder) => {
                       const canEditFolder = can("EDIT_FOLDERS", folder.vault_id ?? "personal", folder.id);
@@ -763,6 +774,7 @@ export default function HostsPage() {
                   <SectionHeader label={t("hosts.page.pinned")} count={pinnedHosts.length} />
                   <div
                     {...cardGridProps(layoutMode, "wide")}
+                    {...reorderListProps("pinned", t("shared.reorder.unpin"))}
                   >
                     {pinnedHosts.map(renderHost)}
                   </div>
@@ -780,6 +792,7 @@ export default function HostsPage() {
                   <div
                     data-drag-surface="true"
                     {...cardGridProps(layoutMode, "wide")}
+                    {...reorderListProps("hosts")}
                   >
                     {(showForm || showSerialForm) && !editing && <DraftHostCard layout={layoutMode} serial={showSerialForm} iconKey={draftIcon} />}
                     {mainHosts.map(renderHost)}

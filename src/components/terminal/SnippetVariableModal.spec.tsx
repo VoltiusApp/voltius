@@ -41,7 +41,8 @@ describe("SnippetVariableModal choice variables", () => {
     const { onInject, trigger } = renderModal();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByText("staging"));
+    expect(screen.getByText("echo staging")).toBeTruthy();
     fireEvent.click(screen.getByText("terminal.snippetVariableModal.execute"));
-    expect(onInject).toHaveBeenCalledWith("echo staging", true);
+    expect(onInject).toHaveBeenCalledWith({ environment: "staging" }, true);
   });
 });

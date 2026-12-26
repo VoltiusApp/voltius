@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/invoke";
-import type { UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { onTerminalClosed, onTerminalOutput } from "@/services/terminalOutput";
 import { isEnforcedLock, lockedValue, policyRange } from "@/stores/policyStore";
 import { preferredShellSetting } from "@/stores/terminalSettingsStore";
@@ -71,18 +71,106 @@ export async function policyShell(requested: string | undefined): Promise<string
   return spawnShell(entries ? await listLocalShells() : [], requested, entries);
 }
 
+/** Whether an executable path exists where local commands actually run
+ * (on the host, not inside a Flatpak sandbox). */
+export function localProgramExists(program: string): Promise<boolean> {
+  return invoke<boolean>("local_program_exists", { program });
+}
+
 export function effectiveShell(requested: string | null): string | null {
   const entries = shellPolicyEntries();
   return entries && shellsDetected ? spawnShell(shellsDetected, requested ?? undefined, entries) ?? null : requested;
 }
 
-export async function localConnect(sessionId: string, cols: number, rows: number, shell?: string, cwd?: string, shellIntegration?: boolean): Promise<string | undefined> {
-  const spawned = await policyShell(shell);
+const KNOWN_SHELL_NAMES = new Set([
+  "sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh", "csh", "tcsh",
+  "pwsh", "powershell", "cmd", "nu", "elvish", "xonsh", "wsl",
+]);
+
+const executableStem = (value: string) =>
+  (value.split(/[\\/]/).pop() ?? value).replace(/\.[^.]*$/, "").toLowerCase();
+
+function shellNameOf(value: string): string | null {
+  const stem = executableStem(value);
+  return KNOWN_SHELL_NAMES.has(stem) ? stem : null;
+}
+
+async function assertCommandAllowed(program: string | undefined): Promise<void> {
+  const entries = shellPolicyEntries();
+  if (!entries || !program) return;
+  const shells = await listLocalShells();
+  const detected = shells.find((s) => matchesEntry(s, program));
+  if (detected) {
+    if (!entries.some((e) => matchesEntry(detected, e))) {
+      throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+    }
+    return;
+  }
+  const name = shellNameOf(program);
+  if (!name) return;
+  const allowed = entries.some((entry) => {
+    const target = shells.find((s) => matchesEntry(s, entry));
+    return executableStem(target?.path ?? entry) === name;
+  });
+  if (!allowed) {
+    throw new Error(`Shell "${program}" is not allowed by the shell policy`);
+  }
+}
+
+export interface LocalConnectOptions {
+  cols?: number;
+  rows?: number;
+  shell?: string;
+  cwd?: string;
+  /** Saved hosts only: tracked directory used when no configured cwd exists; not part of approval. */
+  fallbackCwd?: string;
+  shellIntegration?: boolean;
+  args?: string[];
+  env?: Record<string, string>;
+  keyContent?: string;
+  startupCommand?: string;
+  /** Saved local host: checks this device's allow list and expands `~` in cwd. */
+  savedHost?: boolean;
+}
+
+export async function localConnect(
+  sessionId: string,
+  options: LocalConnectOptions = {},
+): Promise<string | undefined> {
+  const {
+    cols = 80,
+    rows = 24,
+    shell,
+    cwd,
+    fallbackCwd,
+    shellIntegration,
+    args,
+    env,
+    keyContent,
+    startupCommand,
+    savedHost,
+  } = options;
+  // A command tab (args given) runs a fixed executable, not a user shell, so
+  // the shell-allowlist policy only rejects it when the program is a shell the
+  // policy forbids.
+  let spawned: string | undefined;
+  if (args === undefined) {
+    spawned = await policyShell(shell);
+  } else {
+    await assertCommandAllowed(shell);
+    spawned = shell;
+  }
   await invoke("local_connect", {
     sessionId, cols, rows,
     shell: spawned ?? null,
     cwd: cwd ?? null,
+    fallbackCwd: fallbackCwd ?? null,
     shellIntegration: shellIntegration ?? null,
+    args: args ?? null,
+    env: env ?? null,
+    keyContent: keyContent ?? null,
+    startupCommand: startupCommand ?? null,
+    savedHost: savedHost ?? false,
   });
   return spawned;
 }
@@ -96,6 +184,11 @@ export async function localReady(sessionId: string): Promise<void> {
 
 export async function localDisconnect(sessionId: string): Promise<void> {
   return invoke("local_disconnect", { sessionId });
+}
+
+/** Resolves once the session has no startup command waiting to be typed: false when it was dropped during this wait. */
+export async function localStartupSettled(sessionId: string): Promise<boolean> {
+  return invoke("local_startup_settled", { sessionId });
 }
 
 export async function localSendInput(sessionId: string, data: Uint8Array): Promise<void> {
@@ -118,4 +211,9 @@ export async function onLocalClosed(
   callback: (cleanExit: boolean) => void,
 ): Promise<UnlistenFn> {
   return onTerminalClosed(sessionId, true, callback);
+}
+
+/** Fires when a saved host's startup command was dropped because its prompt marker never arrived. */
+export function onLocalStartupSkipped(sessionId: string, callback: () => void): Promise<UnlistenFn> {
+  return listen(`local-startup-skipped-${sessionId}`, () => callback());
 }

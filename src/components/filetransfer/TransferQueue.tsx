@@ -24,7 +24,8 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
   const expanded = !collapsible || hovered;
 
   // ── Aggregates for the compact header ──────────────────────────────────────
-  const active = transfers.filter((tr) => tr.status === "running" && !tr.queued);
+  const waitingOnPeer = (tr: Transfer) => !!tr.rerun?.detached && tr.transferred === 0;
+  const active = transfers.filter((tr) => tr.status === "running" && !tr.queued && !waitingOnPeer(tr));
   const totalSpeed = active.reduce((acc, tr) => acc + (tr.speed ?? 0), 0);
   const aggTransferred = active.reduce((acc, tr) => acc + tr.transferred, 0);
   const aggTotal = active.reduce((acc, tr) => acc + tr.total, 0);
@@ -66,9 +67,9 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             className={`shrink-0 ${hasActive ? "animate-spin" : ""}`}
             style={{ color: hasActive ? "var(--t-accent)" : "var(--t-text-dim)" }}
           />
-          <span className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("fileTransfer.queue.title")}</span>
+          <span className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("fileTransfer.queue.title")}</span>
           <span
-            className="shrink-0 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-[0.625rem] font-bold tabular-nums leading-none"
+            className="shrink-0 min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center rounded-full text-3xs font-bold tabular-nums leading-none"
             style={{
               background: hasActive ? "color-mix(in srgb, var(--t-accent) 18%, transparent)" : "var(--t-bg-card)",
               color: hasActive ? "var(--t-accent)" : "var(--t-text-dim)",
@@ -97,9 +98,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
             <button
               onClick={onCancelAll}
               title={t("fileTransfer.queue.cancelAll")}
-              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-status-error)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+              className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-status-error) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-status-error)"
             >
               <Icon icon="lucide:circle-x" width={13} />
             </button>
@@ -107,9 +106,7 @@ export function TransferQueue({ transfers, onClear, onCancel, onCancelAll, onRet
           <button
             onClick={onClear}
             title={t("fileTransfer.queue.clearFinished")}
-            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim)"
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) hover:bg-(--t-bg-card-hover) hover:text-(--t-text-primary) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-text-primary)"
           >
             <Icon icon="lucide:list-x" width={13} />
           </button>

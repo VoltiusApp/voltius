@@ -19,6 +19,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "tags",
     "folder_id",
     "vault_id",
+    "sort_key",
 ];
 
 vault_object_commands!(
@@ -54,6 +55,7 @@ fn build_identity(
         deleted_at: None,
         pinned: data.pinned,
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -98,6 +100,7 @@ mod tests {
             "folder_id",
             "key_id",
             "name",
+            "sort_key",
             "tags",
             "username",
             "vault_id"

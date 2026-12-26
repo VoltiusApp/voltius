@@ -47,7 +47,14 @@ function varCompletions(defs: { value: string; desc: string }[]): CompletionSour
   return (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
     const query = activeVarQuery(line.text.slice(0, ctx.pos - line.from));
-    if (query === null) return null;
+    if (query === null) {
+      if (!ctx.explicit) return null;
+      return {
+        from: ctx.pos,
+        filter: false,
+        options: defs.map((d) => ({ label: `{{${d.value}}}`, detail: d.desc, apply: `{{${d.value}}}` })),
+      };
+    }
     const options: Completion[] = filterDynamicVars(defs, query).map((d) => ({
       label: d.value,
       displayLabel: `{{${d.value}}}`,
@@ -66,7 +73,7 @@ function varCompletions(defs: { value: string; desc: string }[]): CompletionSour
 
 type Props = Omit<CodeFieldProps, "extensions">;
 
-/** Snippet script editor: shell/PowerShell highlighting plus the `{{`-variable autocomplete. */
+/** Snippet script editor: shell/PowerShell highlighting plus the `{{`-variable autocomplete (also on Ctrl+Space). */
 export function ScriptEditor(props: Props) {
   const { t } = useTranslation();
   const language = detectScriptLanguage(props.value);

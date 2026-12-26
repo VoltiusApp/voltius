@@ -20,6 +20,19 @@ import { useIsAndroid, useIsIOS } from "@/utils/platform";
 import SftpHostPickerSheet from "../sheets/SftpHostPickerSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { NO_SELECTION, paneItems, setPaneSelection, type SftpPaneId, type SftpPaneTarget, type SftpSelection } from "./sftpSelectionCore";
+import MobileSftpPairs, { type PairTargets } from "./MobileSftpPairs";
+import type { HostChoice } from "@/components/filetransfer/SFTPTypes";
+import { unsavable } from "@/components/filetransfer/pairGuard";
+import { savePair } from "@/components/filetransfer/pairActions";
+import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairSide, type SavedPair } from "@/services/sftpPairs";
+import { openPairOn } from "@/services/openPair";
+import { useSftpPairsStore } from "@/stores/sftpPairsStore";
+import { greyedTapProps } from "../tapOrExplain";
+
+const paneKey = (t: SftpPaneTarget) => (t.kind === "device" ? t.device.deviceId : t.id);
+const sideOf = (id: SftpPaneId): PairSide => (id === "a" ? "left" : "right");
+const paneHost = (t: SftpPaneTarget | undefined, conn: Connection | undefined): HostChoice | null =>
+  t?.kind === "device" ? { kind: "device", device: t.device } : conn ? { kind: "remote", connection: conn } : null;
 
 /**
  * Mobile SFTP: one remote pane by default; the top-bar toggle (remembered) adds the second
@@ -64,8 +77,17 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const connA = useMemo(() => connections.find((c) => c.id === connAId), [connections, connAId]);
   const connB = useMemo(() => connections.find((c) => c.id === connBId), [connections, connBId]);
   const dirTarget = (t: SftpPaneTarget | undefined, conn: Connection | undefined) => (t?.kind === "device" ? { device: t.device } : conn);
-  const ctrlA = useSftpDir(dirTarget(targetA, connA));
-  const ctrlB = useSftpDir(dirTarget(targetB, connB));
+  const [startA, setStartA] = useState<{ key: string; path: string }>();
+  const [startB, setStartB] = useState<{ key: string; path: string }>();
+  const ctrlA = useSftpDir(dirTarget(targetA, connA), startA);
+  const ctrlB = useSftpDir(dirTarget(targetB, connB), startB);
+  // Bumped by any hand-made move on a pane, so a saved pair's pending folder jump there is dropped.
+  const pairJump = useRef<Record<PairSide, number>>({ left: 0, right: 0 });
+  const byHand = (id: SftpPaneId, ctrl: typeof ctrlA): typeof ctrlA => ({
+    ...ctrl,
+    navigate: (path) => { pairJump.current[sideOf(id)]++; ctrl.navigate(path); },
+    goUp: () => { pairJump.current[sideOf(id)]++; ctrl.goUp(); },
+  });
 
   // The SFTP tab opens on the current terminal session's host when nothing is picked yet.
   const activeConnId = useSessionStore((s) => s.sessions.find((x) => x.id === s.activeSessionId)?.connectionId);
@@ -99,13 +121,51 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
     const [ctrl, conn, target, other] = id === "a" ? [ctrlA, connA, targetA, ctrlB] : [ctrlB, connB, targetB, ctrlA];
     return (
       <div className="flex-1 min-h-0 flex flex-col" data-sftp-pane={id} onPointerDown={() => setFocused(id)}>
-        <MobileSftpPane controller={ctrl} connection={conn} device={target?.kind === "device" ? target.device : undefined} selected={paneItems(sel, id)}
+        <MobileSftpPane controller={byHand(id, ctrl)} connection={conn} device={target?.kind === "device" ? target.device : undefined} selected={paneItems(sel, id)}
           onSelectionChange={(items) => setSel(setPaneSelection(id, items))} onPickHost={() => setPicking(id)}
           onCopyToOther={(items) => void copy(id, items)} otherConnected={twoPanes && other.sftpId != null && !other.readOnly}
           headerSlot={headerSlot} onScreen={visible} backUp={visible && backPane === id && sel.pane == null}
           dropRef={id === "a" ? dropA : dropB} dropHover={dropHover === id} />
       </div>
     );
+  };
+
+  const hostA = paneHost(targetA, connA);
+  const hostB = paneHost(targetB, connB);
+  const endOf = (host: HostChoice | null, ctrl: typeof ctrlA): PairEndpoint | null =>
+    host && ctrl.phase.tag === "connected" ? endpointOf(host, ctrl.cwd, null) : null;
+  const endA = endOf(hostA, ctrlA);
+  const endB = endOf(hostB, ctrlB);
+  const shown = twoPanes && endA && endB ? { left: endA, right: endB } : null;
+  const pairRows = useSftpPairsStore((s) => s.rows);
+  const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
+  const pairBlock = unsavable(shown, pairs);
+  const [renamingPair, setRenamingPair] = useState<string | null>(null);
+
+  const panes = {
+    left: { id: "a" as const, host: hostA, ctrl: ctrlA, target: targetA, setTarget: setTargetA, setStart: setStartA },
+    right: { id: "b" as const, host: hostB, ctrl: ctrlB, target: targetB, setTarget: setTargetB, setStart: setStartB },
+  };
+  const openPair = (pair: SavedPair, targets: PairTargets) => {
+    if (!twoPanes) toggleTwoPanes();
+    const now = ({ host, ctrl }: { host: HostChoice | null; ctrl: typeof ctrlA }) => ({ ref: host && hostRefOf(host), sftpId: ctrl.sftpId, connected: ctrl.phase.tag === "connected" });
+    openPairOn(pair, { left: now(panes.left), right: now(panes.right) }, pairJump.current, {
+      connect: (side, path) => {
+        const pane = panes[side];
+        const target = targets[side];
+        pane.setStart({ key: paneKey(target), path });
+        if (pane.target && paneKey(pane.target) === paneKey(target)) pane.ctrl.reconnect();
+        else pane.setTarget(target);
+        setSel((s) => (s.pane === pane.id ? NO_SELECTION : s));
+      },
+      jump: (side, _sftpId, path) => {
+        panes[side].ctrl.navigate(path);
+        setSel((s) => (s.pane === panes[side].id ? NO_SELECTION : s));
+      },
+    });
+  };
+  const savePairNow = () => {
+    if (shown && hostA && hostB) setRenamingPair(savePair({ left: hostA, right: hostB }, shown, t));
   };
 
   const paneToggleLabel = twoPanes ? t("mobile.sftp.onePane") : t("mobile.sftp.twoPanes");
@@ -129,6 +189,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
           </span>
         )} />
       )}
+      <MobileSftpPairs shown={shown} renaming={renamingPair} onRenaming={setRenamingPair} onOpen={openPair} />
       <div className="flex-1 min-h-0 flex flex-col">
         {pane("a")}
         {twoPanes && (
@@ -137,6 +198,12 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
             <div className="shrink-0 flex items-center justify-center gap-3 px-3 h-12 border-y" style={{ borderColor: "var(--t-border)", background: "var(--t-bg-chrome)" }}>
               <TransferArrow dir="down" count={selA.length} enabled={selA.length > 0 && ctrlB.sftpId != null} onTap={() => void copy("a", selA)} />
               <TransferArrow dir="up" count={selB.length} enabled={selB.length > 0 && ctrlA.sftpId != null} onTap={() => void copy("b", selB)} />
+              <button data-sftp-save-pair aria-label={t("fileTransfer.pairs.save")}
+                {...greyedTapProps(pairBlock ? t(`fileTransfer.pairs.${pairBlock}`) : null, savePairNow)}
+                className="vt-hit flex items-center px-4 py-1.5 rounded-xl aria-disabled:opacity-45"
+                style={{ background: "var(--t-bg-card)", color: pairBlock ? "var(--t-text-dim)" : "var(--t-accent)" }}>
+                <Icon icon="lucide:bookmark-plus" width={18} />
+              </button>
             </div>
             {pane("b")}
           </>
@@ -155,17 +222,17 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
                 <span className="flex flex-col min-w-0 flex-1">
                   <span className="text-xs text-(--t-text-primary) truncate">{tr.label}</span>
                   {failed ? (
-                    <span data-sftp-transfer-error className="text-[10px] mt-0.5 break-all" style={{ color: "var(--t-status-error)" }}>{tr.error ?? t("mobile.sftp.transferFailed")}</span>
+                    <span data-sftp-transfer-error className="text-3xs mt-0.5 break-all" style={{ color: "var(--t-status-error)" }}>{tr.error ?? t("mobile.sftp.transferFailed")}</span>
                   ) : (
                     <>
                       <div className="h-1 rounded-full mt-1 overflow-hidden" style={{ background: "var(--t-bg-card)" }}>
                         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--t-accent)" }} />
                       </div>
-                      <span data-sftp-transfer-meta className="text-[10px] text-(--t-text-dim) tabular-nums truncate mt-0.5">{tr.queued ? t("fileTransfer.queue.queued") : formatTransferProgress(tr)}</span>
+                      <span data-sftp-transfer-meta className="text-3xs text-(--t-text-dim) tabular-nums truncate mt-0.5">{tr.queued ? t("fileTransfer.queue.queued") : formatTransferProgress(tr)}</span>
                     </>
                   )}
                 </span>
-                {!failed && !tr.queued && <span className="text-[11px] text-(--t-text-dim) tabular-nums shrink-0">{pct}%</span>}
+                {!failed && !tr.queued && <span className="text-2xs text-(--t-text-dim) tabular-nums shrink-0">{pct}%</span>}
                 {failed && canRetry(tr.id) && (
                   <button data-sftp-transfer-retry={tr.id} onClick={() => { setDismissed((d) => [...d, tr.id]); retryTransfer(tr.id); }}
                     className="vt-hit px-2 py-1 text-xs font-semibold shrink-0" style={{ color: "var(--t-accent)" }}>{t("common.action.retry")}</button>
@@ -186,6 +253,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
           excludeId={picking === "a" ? connBId : connAId}
           onClose={() => setPicking(null)}
           onPick={(target) => {
+            pairJump.current[sideOf(picking)]++;
             if (picking === "a") setTargetA(target); else setTargetB(target);
             setSel((s) => (s.pane === picking ? NO_SELECTION : s));
             setPicking(null);

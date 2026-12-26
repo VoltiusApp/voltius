@@ -92,6 +92,24 @@
     "defaultApplied": false
   },
   {
+    "id": "security.systemAuthRequireTpm",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "updates.check",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "updates.autoDownload",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.domains.themes",
     "type": "bool",
     "enforced": true,
@@ -117,6 +135,12 @@
   },
   {
     "id": "sync.domains.recentPeople",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.domains.sftpPairs",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -182,6 +206,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.terminal.extraKeys",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.sftp.autoRefreshIntervalMs",
     "type": "bool",
     "enforced": true,
@@ -200,7 +230,25 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.authTimeoutSecs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.detachedTtlHours",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.detectedPorts",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.forwardPorts",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -260,6 +308,18 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.side-tabs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.toggles.host-tree",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.database-compact-rows",
     "type": "bool",
     "enforced": true,
@@ -290,6 +350,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.ctrl-copy-paste-to-terminal",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.volume-down-ctrl",
     "type": "bool",
     "enforced": true,
@@ -297,12 +363,6 @@
   },
   {
     "id": "sync.settings.appSettings.toggles.keyword-highlight",
-    "type": "bool",
-    "enforced": true,
-    "defaultApplied": false
-  },
-  {
-    "id": "sync.settings.appSettings.toggles.auto-forward",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -327,6 +387,12 @@
   },
   {
     "id": "sync.settings.appSettings.toggles.reachability",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
+    "id": "sync.settings.appSettings.toggles.telnet",
     "type": "bool",
     "enforced": true,
     "defaultApplied": false
@@ -450,11 +516,19 @@
       ],
       "maxRules": 20,
       "maxWords": 50,
-      "maxLength": 64
+      "maxLength": 64,
+      "maxPatternLength": 256
     },
     "lock": "add",
     "implies": "appSettings.toggles.keyword-highlight",
     "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.terminal.extraKeys",
+    "type": "json",
+    "lock": "never",
+    "enforced": false,
     "defaultApplied": true
   },
   {
@@ -495,6 +569,20 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.authTimeoutSecs",
+    "type": "number",
+    "domain": {
+      "min": 5,
+      "max": 600
+    },
+    "range": [
+      "min",
+      "max"
+    ],
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.detachedTtlHours",
     "type": "number",
     "domain": {
@@ -517,6 +605,29 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.detectedPorts",
+    "type": "string",
+    "domain": {
+      "values": [
+        "ask",
+        "selected",
+        "auto",
+        "off"
+      ]
+    },
+    "range": [
+      "allowed"
+    ],
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.forwardPorts",
+    "type": "string",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.locale",
     "type": "string",
     "domain": {
@@ -526,11 +637,13 @@
         "fr",
         "ru",
         "zh",
+        "zh-TW",
         "tr",
         "cs",
         "pt",
         "pt-BR",
-        "pt-PT"
+        "pt-PT",
+        "ja"
       ]
     },
     "range": [
@@ -611,6 +724,18 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.toggles.side-tabs",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.host-tree",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.toggles.database-compact-rows",
     "type": "bool",
     "enforced": true,
@@ -641,6 +766,12 @@
     "defaultApplied": true
   },
   {
+    "id": "appSettings.toggles.ctrl-copy-paste-to-terminal",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
     "id": "appSettings.toggles.volume-down-ctrl",
     "type": "bool",
     "enforced": true,
@@ -648,12 +779,6 @@
   },
   {
     "id": "appSettings.toggles.keyword-highlight",
-    "type": "bool",
-    "enforced": true,
-    "defaultApplied": true
-  },
-  {
-    "id": "appSettings.toggles.auto-forward",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
@@ -678,6 +803,12 @@
   },
   {
     "id": "appSettings.toggles.reachability",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.telnet",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
@@ -747,5 +878,17 @@
     "type": "bool",
     "enforced": true,
     "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.auto-forward",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "sync.settings.appSettings.toggles.auto-forward",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
   }
 ]

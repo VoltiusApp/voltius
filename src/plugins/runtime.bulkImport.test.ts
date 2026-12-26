@@ -36,4 +36,18 @@ describe("api.connections.bulkImport", () => {
       jump_hosts: jumpHosts,
     }));
   });
+
+  test("saves a database host with its settings, and drops settings on an SSH host", async () => {
+    const api = load("agent-db", ["connections:write"]);
+    const database = { engine: "postgres" as const, database: "shop", read_only: true };
+    const base = { host: "h", port: 5432, username: "u", auth_type: "password" as const };
+    await api.connections.bulkImport([
+      { ...base, connection_type: "database", database },
+      { ...base, database },
+    ]);
+    expect(saveConnection).toHaveBeenCalledWith(expect.objectContaining({ connection_type: "database", database }));
+    const ssh = saveConnection.mock.calls[saveConnection.mock.calls.length - 1][0];
+    expect(ssh.connection_type).toBeUndefined();
+    expect(ssh.database).toBeUndefined();
+  });
 });

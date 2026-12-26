@@ -4,7 +4,8 @@
       "localMachine": "Yerel bilgisayar",
       "remoteFallback": "uzak",
       "itemsCount_one": "{{count}} öğe",
-      "itemsCount_other": "{{count}} öğe"
+      "itemsCount_other": "{{count}} öğe",
+      "foldersLeftOut": "Okunamayan veya boş klasörler dışarıda bırakıldı"
     },
     "acceleratedBadge": {
       "title": "Tar hızlandırma",
@@ -68,6 +69,7 @@
         "disconnect": "Bağlantıyı kes",
         "hideHiddenFiles": "Gizli dosyaları gizle",
         "showHiddenFiles": "Gizli dosyaları göster",
+        "treeView": "Ağaç görünümü",
         "sizeColumn": "Boyut sütunu",
         "dateColumn": "Tarih sütunu",
         "permissionsColumn": "İzinler sütunu"
@@ -134,6 +136,20 @@
       "connectionLost": "Bağlantı koptu",
       "moveSourceNotDeleted": "Kopyalandı, ancak {{names}} için orijinal silinemedi: {{error}}"
     },
+    "pairs": {
+      "label": "Kayıtlı çiftler",
+      "save": "İki tarafı çift olarak kaydet",
+      "needsBothSides": "Önce iki tarafı da bağlayın",
+      "noTeamHosts": "Bir çift, ekip kasasındaki bir sunucuyu içeremez",
+      "hostUnavailable": "Bu çiftin sunucularından biri bu cihazda yok",
+      "nameLabel": "Çift adı",
+      "update": "Geçerli klasörlere güncelle",
+      "replace": "Geçerli panellerle değiştir",
+      "alreadySaved": "Bu klasörler zaten bir çift olarak kayıtlı",
+      "updateNeedsSameHosts": "Önce bu çiftin sunucularını iki panelde de açın",
+      "noLocalPane": "Bu çift, bu cihazda bulunmayan yerel bir klasör kullanıyor",
+      "otherOs": "Bu çiftin yerel klasörü başka bir işletim sisteminde kaydedildi"
+    },
     "queue": {
       "queued": "Sırada",
       "title": "Aktarımlar",
@@ -196,6 +212,17 @@
         "download": "İndir",
         "tooLarge": "Bu görsel {{size}}, {{limit}} önizleme sınırının üzerinde.",
         "previewAnyway": "Yine de önizle"
+      },
+      "conflict": {
+        "changed": "Bu dosya, siz açtıktan sonra değişti. Hiçbir şey kaydedilmedi.",
+        "compare": "Karşılaştır",
+        "reload": "Yeniden yükle",
+        "overwrite": "Üzerine yaz",
+        "comparing": "Dosyayı açtığınızdan beri yapılan değişiklikler. Her biri için kendi sürümünüzü koruyun veya onlarınkini kullanın, sonra kaydedin.",
+        "done": "Bitti",
+        "keepMine": "Benimkini koru",
+        "useTheirs": "Onlarınkini kullan",
+        "readFailed": "Dosya yeniden okunamadı"
       },
       "tabStrip": {
         "filesTab": "Dosyalar",

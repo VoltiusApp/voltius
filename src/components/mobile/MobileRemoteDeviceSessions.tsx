@@ -46,7 +46,7 @@ export default function MobileRemoteDeviceSessions() {
 
   return (
     <div className="pt-3 pb-1" data-mobile-remote-sessions>
-      <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim) mb-1 px-4">
+      <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim) mb-1 px-4">
         {t("hosts.remoteSessions.title")}
       </p>
       <div className="flex gap-3 overflow-x-auto px-4 py-2" style={{ scrollbarWidth: "none" }}>

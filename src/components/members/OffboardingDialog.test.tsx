@@ -65,7 +65,7 @@ test("cancelling departs nobody", () => {
   const onClose = vi.fn();
   render(<OffboardingDialog members={members} teamId="t1" mode="remove" onClose={onClose} />);
 
-  fireEvent.click(screen.getByText("settings.shared.cancel"));
+  fireEvent.click(screen.getByText("common.action.cancel"));
 
   expect(h.depart).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalled();

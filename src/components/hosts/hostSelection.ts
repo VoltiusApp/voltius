@@ -6,7 +6,3 @@ export function getHostDeleteTargetIds(clickedId: string, selectedIdSet: Set<str
   if (selectedIdSet.has(clickedId) && selectedConnectionIds.length > 1) return selectedConnectionIds;
   return [clickedId];
 }
-
-export function shouldOpenSnippetTargetsInSplitTab(targetSessionCount: number) {
-  return targetSessionCount > 1;
-}

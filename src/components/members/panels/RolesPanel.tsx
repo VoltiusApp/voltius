@@ -13,8 +13,10 @@ import { CheckboxBox } from "@/components/shared/Checkbox";
 import { BusinessLockCard } from "@/components/shared/BusinessLockBanner";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useViewAsEntry } from "@/components/preview/useViewAsEntry";
-import { greyedTapProps } from "@/components/mobile/tapOrExplain";
+import { greyedProps } from "@/components/mobile/tapOrExplain";
 import { isMobileShell } from "@/utils/platform";
+import { DialogActions, DialogButton, SectionedDialog } from "@/components/shared/AdaptiveDialog";
+import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Permission metadata ──────────────────────────────────────────────────────
 
@@ -51,11 +53,11 @@ function PermissionRow({
     <label
       className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors${size === "touch" ? " min-h-12" : ""}`}
       style={{
-        background: checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.08)" : "transparent",
+        background: checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent",
         cursor: readOnly ? "default" : "pointer",
       }}
-      onMouseEnter={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.12)" : "var(--t-bg-elevated)"; }}
-      onMouseLeave={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "rgba(var(--t-accent-rgb, 99,102,241), 0.08)" : "transparent"; }}
+      onMouseEnter={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)"; }}
+      onMouseLeave={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent"; }}
       onClick={() => { if (!readOnly) onToggle(bit); }}
     >
       <CheckboxBox checked={checked} />
@@ -88,7 +90,7 @@ export function PermissionGrid({
     <div className="space-y-4">
       {PERMISSION_GROUPS.map((group) => (
         <div key={group.key}>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-1 px-3" style={{ color: "var(--t-text-dim)" }}>
+          <p className="text-3xs font-bold uppercase section-label tracking-widest mb-1 px-3" style={{ color: "var(--t-text-dim)" }}>
             {t(`settings.vaults.rolesPanel.permGroup.${GROUP_LABEL_KEY[group.key]}`)}
           </p>
           <div className="grid grid-cols-1 gap-0.5">
@@ -140,105 +142,65 @@ export function RoleModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-200 flex items-center justify-center"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        className="flex flex-col rounded-2xl overflow-hidden"
-        style={{
-          width: "min(32rem, 94vw)",
-          maxHeight: "min(44rem, 90vh)",
-          background: "var(--t-bg-base)",
-          border: "1px solid var(--t-border)",
-          boxShadow: "var(--t-elev-3)",
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-b-(--t-border) shrink-0">
-          <span className="text-sm font-semibold" style={{ color: "var(--t-text-bright)" }}>
-            {role ? t("settings.vaults.rolesPanel.editRole") : t("settings.vaults.rolesPanel.newRole")}
-          </span>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{ color: "var(--t-text-muted)" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-bright)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"; }}
-          >
-            <Icon icon="lucide:x" width={15} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* Name */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.roleName")}
-            </label>
-            <input
-              autoFocus
-              type="text"
-              placeholder={t("settings.vaults.rolesPanel.roleNamePlaceholder")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void handleSave(); }}
-              className="form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden"
-              style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
-            />
-          </div>
-
-          {/* Color */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.colorLabel")}
-            </label>
-            <ColorSwatches value={color} onChange={setColor} clearLabel={t("settings.vaults.rolesPanel.clearColor")} />
-            {color && (
-              <div className="mt-2 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
-                  {name || t("settings.vaults.rolesPanel.preview")}
-                </span>
-                <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{color}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Permissions */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
-              {t("settings.vaults.rolesPanel.permissionsLabel")}
-            </label>
-            <p className="text-xs text-(--t-text-dim) px-3 mb-2">{t("settings.vaults.rolesPanel.objectOverrideNote")}</p>
-            <PermissionGrid value={permissions} onChange={setPermissions} />
-          </div>
-
-          {error && <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-t-(--t-border) shrink-0">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm"
-            style={{ background: "var(--t-bg-elevated)", color: "var(--t-text-muted)" }}
-          >
-            {t("settings.shared.cancel")}
-          </button>
-          <button
-            onClick={() => void handleSave()}
-            disabled={saving || !name.trim()}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-2"
-            style={{ background: "var(--t-accent)", opacity: saving || !name.trim() ? 0.7 : 1 }}
-          >
+    <SectionedDialog
+      onClose={onClose}
+      title={role ? t("settings.vaults.rolesPanel.editRole") : t("settings.vaults.rolesPanel.newRole")}
+      style={{ width: "min(32rem, 94vw)", maxHeight: "min(44rem, 90vh)" }}
+      bodyClassName="p-6 space-y-5"
+      footer={
+        <DialogActions>
+          <DialogButton tone="secondary" onClick={onClose}>{t("settings.shared.cancel")}</DialogButton>
+          <DialogButton tone="primary" onClick={() => void handleSave()} disabled={saving || !name.trim()} className="inline-flex items-center justify-center gap-2">
             {saving && <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />}
             {role ? t("settings.vaults.rolesPanel.saveChanges") : t("settings.vaults.rolesPanel.createRole")}
-          </button>
-        </div>
+          </DialogButton>
+        </DialogActions>
+      }
+    >
+      {/* Name */}
+      <div>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.roleName")}
+        </label>
+        <input
+          autoFocus
+          type="text"
+          placeholder={t("settings.vaults.rolesPanel.roleNamePlaceholder")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void handleSave(); }}
+          className="form-input w-full px-3 py-2 rounded-lg text-sm outline-hidden"
+          style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
+        />
       </div>
-    </div>
+
+      {/* Color */}
+      <div>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.colorLabel")}
+        </label>
+        <ColorSwatches value={color} onChange={setColor} clearLabel={t("settings.vaults.rolesPanel.clearColor")} />
+        {color && (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-3xs font-medium px-2 py-0.5 rounded-full" style={{ color, background: `${color}1a` }}>
+              {name || t("settings.vaults.rolesPanel.preview")}
+            </span>
+            <span className="text-xs" style={{ color: "var(--t-text-dim)" }}>{color}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Permissions */}
+      <div>
+        <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
+          {t("settings.vaults.rolesPanel.permissionsLabel")}
+        </label>
+        <p className="text-xs text-(--t-text-dim) px-3 mb-2">{t("settings.vaults.rolesPanel.objectOverrideNote")}</p>
+        <PermissionGrid value={permissions} onChange={setPermissions} />
+      </div>
+
+      {error && <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>}
+    </SectionedDialog>
   );
 }
 
@@ -250,7 +212,7 @@ function PreviewAsRoleButton({ teamId, roleId, compact = false }: { teamId: stri
   const entry = useViewAsEntry(teamId, { type: "role", role_id: roleId });
   const label = t("members.viewAs.previewAsRole");
   const mobile = isMobileShell();
-  const action = mobile ? greyedTapProps(entry.reasonText, entry.enter) : entry.button;
+  const action = greyedProps(mobile, entry.reasonText, entry.enter);
   return (
     <button
       type="button"
@@ -279,7 +241,7 @@ function BuiltinRoleCard({ teamId, roleId, name, permissions }: { teamId: string
         <button className={ROLE_NAME_BUTTON} onClick={() => setExpanded((v) => !v)}>
           <Icon icon="lucide:lock" width={13} className="shrink-0" style={{ color: "var(--t-text-dim)" }} />
           <span className={ROLE_NAME} style={{ color: "var(--t-text-primary)" }}>{roleLabel(t, name)}</span>
-          <span className="shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-sm" style={{ background: "var(--t-bg-card)", color: "var(--t-text-dim)" }}>{t("settings.vaults.rolesPanel.builtinBadge")}</span>
+          <span className="shrink-0 whitespace-nowrap text-3xs px-2 py-0.5 rounded-sm" style={{ background: "var(--t-bg-card)", color: "var(--t-text-dim)" }}>{t("settings.vaults.rolesPanel.builtinBadge")}</span>
         </button>
         <PreviewAsRoleButton teamId={teamId} roleId={roleId} compact />
         <button onClick={() => setExpanded((v) => !v)}>
@@ -387,7 +349,7 @@ function RoleCard({
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-status-error)"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = confirmDelete ? "var(--t-status-error)" : "var(--t-text-dim)"; }}
             onBlur={() => setConfirmDelete(false)}
-            title={greyedUnless(canDelete).title ?? (confirmDelete ? t("settings.vaults.rolesPanel.clickToConfirm") : t("settings.vaults.rolesPanel.deleteRoleTitle"))}
+            {...reasonTitle(greyedUnless(canDelete).title, confirmDelete ? t("settings.vaults.rolesPanel.clickToConfirm") : t("settings.vaults.rolesPanel.deleteRoleTitle"))}
           >
             {deleting
               ? <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />
@@ -480,7 +442,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
 
       {/* Built-in roles */}
       <div>
-        <h4 className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "var(--t-text-dim)" }}>
+        <h4 className="text-3xs font-bold uppercase section-label tracking-widest mb-3" style={{ color: "var(--t-text-dim)" }}>
           {t("settings.vaults.rolesPanel.builtinRoles")}
         </h4>
         <div className="space-y-2">
@@ -493,7 +455,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
       {/* Custom roles */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "var(--t-text-dim)" }}>
+          <h4 className="text-3xs font-bold uppercase section-label tracking-widest" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.vaults.rolesPanel.customRoles")}
           </h4>
           {!locked && (
@@ -502,7 +464,7 @@ export function TeamRolesPanel({ teamId }: { teamId: string }) {
               {...greyedUnless(canEdit)}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors"
               style={{ color: "var(--t-accent)", border: "1px solid var(--t-accent)", background: "transparent" }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(var(--t-accent-rgb, 99,102,241), 0.1)"; }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "color-mix(in srgb, var(--t-accent) 10%, transparent)"; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
             >
               <Icon icon="lucide:plus" width={11} />

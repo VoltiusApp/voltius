@@ -70,7 +70,7 @@ export function BusinessLockLine({ teamId, label, compact = false }: { teamId: s
   const { locked } = useBusinessLock(teamId);
   if (!locked) return null;
   return (
-    <p className={`${compact ? "text-[11px]" : "text-xs"} text-(--t-text-dim)`}>
+    <p className={`${compact ? "text-2xs" : "text-xs"} text-(--t-text-dim)`}>
       <Icon icon="lucide:lock" width={compact ? 11 : 12} className="inline align-[-1px] mr-1.5" />
       {label} <UpgradeAction teamId={teamId} look="link" />
     </p>

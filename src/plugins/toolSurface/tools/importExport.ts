@@ -25,7 +25,8 @@ export function buildImportExportTools(ports: ToolSurfacePorts): Tool[] {
         "Export saved objects — connections, identities, SSH keys, snippets, port-forwarding rules "
         + "— from one or more vaults. If the selection carries any secret (a password, a private "
         + "key, a passphrase, a connection note), the call is refused unless you pass a passphrase, "
-        + "and the result is then encrypted with it: you get ciphertext, not the secrets. With "
+        + "and the result is then encrypted with it: you get ciphertext, not the secrets. A CSV "
+        + "export never carries secrets, so it needs no passphrase. With "
         + "`path`, the bundle is written to that file — which must be under the user's home "
         + "directory — and only the path and per-type counts come back; without it, the bundle is "
         + "returned inline.",

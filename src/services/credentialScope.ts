@@ -4,7 +4,7 @@ import { resolveTeamIdFromCollections } from "@/services/resolveTeamId";
 import type { CredentialPlan, CredentialScope, IdentityPickIssue, PickIssueReason, PickTarget } from "./credentialPlan";
 
 export type Can = (permission: Permission, vaultId: string, objectId?: string) => boolean;
-export type ScopedConnection = Pick<Connection, "id" | "vault_id" | "identity_id" | "key_id" | "name" | "username" | "host" | "connection_type">;
+export type ScopedConnection = Pick<Connection, "id" | "vault_id" | "identity_id" | "key_id" | "ssh_agent" | "name" | "username" | "host" | "connection_type">;
 
 export interface CredentialSnapshot {
   teams: { id: string; name?: string }[];
@@ -68,7 +68,7 @@ export function hostIdentityOf(conn: ScopedConnection, snapshot: CredentialSnaps
 }
 
 function hostHasSharedCredential(conn: ScopedConnection, teamId: string, snapshot: CredentialSnapshot): boolean {
-  if (conn.key_id || hostIdentityOf(conn, snapshot)) return true;
+  if (conn.key_id || conn.ssh_agent || hostIdentityOf(conn, snapshot)) return true;
   return !!snapshot.teamSecret(teamId, `password:${conn.id}`) || !!snapshot.teamSecret(teamId, `key:${conn.id}`);
 }
 

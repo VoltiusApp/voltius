@@ -47,7 +47,7 @@ export function FolderAppearanceFields({ value, onChange }: {
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("folders.appearance.color")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("folders.appearance.color")}</p>
         <ColorSwatches
           value={value.color ?? ""}
           onChange={(color) => onChange({ ...value, color: color || undefined })}
@@ -55,7 +55,7 @@ export function FolderAppearanceFields({ value, onChange }: {
         />
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("folders.appearance.icon")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("folders.appearance.icon")}</p>
         <div className="grid grid-cols-8 gap-1.5">
           {FOLDER_ICONS.map((icon) => {
             const selected = icon === selectedIcon;

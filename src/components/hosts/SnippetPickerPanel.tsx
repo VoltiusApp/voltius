@@ -3,18 +3,16 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
-import { snippetInject } from "@/services/snippetInject";
-import {
-  parseVariables,
-  needsUserInput,
-  buildDynamicValues,
-  buildDefaultValues,
-  resolveTemplate,
-  type ParsedVariable,
-} from "@/services/snippetParser";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
+import { injectEach } from "@/services/snippetInject";
+import { surfaceSessions } from "@/services/tabActivation";
+import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
+import { parseVariables, needsUserInput, buildDefaultValues, buildSharedValues, type ParsedVariable } from "@/services/snippetParser";
+import { snippetTextFor } from "@/services/snippetRunCore";
+import { sudoPasswordUse } from "@/services/sudoPassword";
+import { runSudoPasswordSnippet } from "@/services/sudoPasswordRun";
 import { snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
 import type { RunTarget } from "@/services/sftpTarget";
@@ -23,9 +21,9 @@ import { PanelShell, PanelHeader, PanelHeaderIconButton } from "@/components/sha
 import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
-import type { Snippet, SnippetFormData } from "@/types";
-import { shouldOpenSnippetTargetsInSplitTab } from "./hostSelection";
+import type { Snippet, SnippetFormData, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
+import { isRawTerminalProtocol } from "@/utils/connectionType";
 
 interface PendingInject {
   snippet: Snippet;
@@ -33,6 +31,9 @@ interface PendingInject {
   initialValues: Record<string, string>;
   execute: boolean;
 }
+
+const liveSession = (sessions: TerminalSession[], connectionId: string) =>
+  sessions.find((s) => s.connectionId === connectionId && s.status === "connected" && (s.type === "ssh" || s.type === "local"));
 
 interface Props {
   connectionIds: string[];
@@ -42,8 +43,7 @@ interface Props {
 export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
   const { t } = useTranslation();
   const { loadSnippets, trackUsed, createSnippet, updateSnippet } = useSnippetStore();
-  const { sessions, connectMany, setActive } = useSessionStore();
-  const openSessions = useLayoutStore((s) => s.openSessions);
+  const { sessions, connectMany } = useSessionStore();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
   const connections = useAllConnections();
 
@@ -57,81 +57,59 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
   // ── Inline create (reuses full SnippetForm) ───────────────────────────────
   const [isCreating, setIsCreating] = useState(false);
-  // Track the created snippet's id so autosave updates rather than re-creates
-  const [createdSnippetId, setCreatedSnippetId] = useState<string | null>(null);
-
-  const handleFormSubmit = useCallback(async (data: SnippetFormData) => {
-    if (createdSnippetId) {
-      await updateSnippet(createdSnippetId, data);
-    } else {
-      const s = await createSnippet(data);
-      setCreatedSnippetId(s.id);
-    }
-  }, [createdSnippetId, createSnippet, updateSnippet]);
-
-  const handleFormClose = useCallback(() => {
-    setIsCreating(false);
-    setCreatedSnippetId(null);
-  }, []);
+  const saveSnippetOnce = useCreateOnce<Snippet>(isCreating ? "new" : "", () => {});
+  const handleFormSubmit = (data: SnippetFormData) =>
+    saveSnippetOnce(null, createOrUpdate(data, createSnippet, updateSnippet));
+  const handleFormClose = () => setIsCreating(false);
 
   // ── Inject logic ──────────────────────────────────────────────────────────
 
-  const doInjectText = useCallback(async (snippet: Snippet, partiallyResolvedText: string, execute: boolean) => {
+  const doInjectText = useCallback(async (snippet: Snippet, values: Record<string, string>, execute: boolean) => {
     setError(null);
+    const scope = interactionWindow();
     try {
-      const vars = parseVariables(snippetScriptText(snippet));
-
+      const textFor = snippetTextFor(snippetScriptText(snippet), values, connections);
       const toConnect: string[] = [];
-      const toInject: Array<{ sessionId: string; connId: string }> = [];
+      const toInject: TerminalSession[] = [];
 
       for (const connId of connectionIds) {
         const conn = connections.find((c) => c.id === connId);
-        if (!conn || conn.connection_type === "serial") continue;
-        const live = sessions.find((s) => s.connectionId === connId && s.status === "connected" && s.type === "ssh");
+        if (!conn || isRawTerminalProtocol(conn)) continue;
+        const live = liveSession(sessions, connId);
         if (live) {
-          toInject.push({ sessionId: live.id, connId });
+          toInject.push(live);
         } else {
           toConnect.push(connId);
         }
       }
 
-      for (const { sessionId, connId } of toInject) {
-        const conn = connections.find((c) => c.id === connId);
-        const ctx = {
-          connectionHost: conn?.host ?? "",
-          connectionUsername: conn?.username ?? "",
-          connectionName: conn?.name ?? conn?.host ?? "",
-        };
-        const dynamicVals = buildDynamicValues(vars, ctx);
-        const finalText = resolveTemplate(partiallyResolvedText, dynamicVals);
-        await snippetInject(sessionId, "ssh", finalText, execute);
-      }
+      await injectEach(toInject, textFor, execute);
 
-      const newSessionIds = toConnect.length > 0 ? await connectMany(toConnect) : [];
-      const allSessionIds = [...toInject.map((x) => x.sessionId), ...newSessionIds];
-      if (shouldOpenSnippetTargetsInSplitTab(allSessionIds.length)) {
-        openSessions(allSessionIds);
-      } else if (allSessionIds.length === 1) {
-        setActive(allSessionIds[0]);
-        useLayoutStore.getState().setSplitTabActive(false);
-      }
-      setActiveNav("terminal");
+      const newSessionIds = toConnect.length > 0 ? await runInWindow(scope, () => connectMany(toConnect)) : [];
+      surfaceSessions([...toInject.map((x) => x.id), ...newSessionIds], scope);
       trackUsed(snippet.id);
       onClose();
     } catch (err) {
       setError(String(err));
     }
-  }, [connectionIds, connections, sessions, connectMany, openSessions, setActive, setActiveNav, trackUsed, onClose]);
+  }, [connectionIds, connections, sessions, connectMany, trackUsed, onClose]);
 
   const handleTrigger = useCallback((snippet: Snippet, execute: boolean) => {
     if (refuseWhilePreviewing(snippetTarget(snippet.id))) return;
+    if (sudoPasswordUse(snippet)) {
+      const live = connectionIds.flatMap((id) => liveSession(sessions, id) ?? []);
+      trackUsed(snippet.id);
+      onClose();
+      void runSudoPasswordSnippet(snippet, live, execute);
+      return;
+    }
     if (snippet.steps.some((s) => s.kind !== "script")) {
       const targets: RunTarget[] = connectionIds.flatMap((connId) => {
         const conn = connections.find((c) => c.id === connId);
-        if (!conn || conn.connection_type === "serial") return [];
-        const live = sessions.find((s) => s.connectionId === connId && s.status === "connected" && s.type === "ssh");
+        if (!conn || isRawTerminalProtocol(conn)) return [];
+        const live = liveSession(sessions, connId);
         return [live
-          ? { kind: "session" as const, sessionId: live.id, sessionType: "ssh" }
+          ? { kind: "session" as const, sessionId: live.id, sessionType: live.type }
           : { kind: "connection" as const, connection: conn }];
       });
       if (targets.length === 0) return;
@@ -146,12 +124,12 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
     const text = snippetScriptText(snippet);
     const vars = parseVariables(text);
     const userVars = vars.filter((v) => !v.dynamic);
-    const initialValues = buildDefaultValues(userVars);
+    const initialValues = { ...buildDefaultValues(userVars), ...buildSharedValues(vars) };
 
     if (userVars.some(needsUserInput)) {
       setPendingInject({ snippet, userVars, initialValues, execute });
     } else {
-      void doInjectText(snippet, resolveTemplate(text, initialValues), execute);
+      void doInjectText(snippet, initialValues, execute);
     }
   }, [doInjectText, connectionIds, connections, sessions, trackUsed, onClose]);
 
@@ -231,7 +209,7 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
           {/* Footer */}
           <div className="shrink-0 border-t border-t-(--t-bg-terminal) bg-(--t-bg-status-bar)">
             {error && (
-              <div className="px-4 py-2 text-xs" style={{ color: "var(--t-error, #f87171)" }}>
+              <div className="px-4 py-2 text-xs" style={{ color: "var(--t-status-error)" }}>
                 {error}
               </div>
             )}
@@ -251,10 +229,10 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
           partialTemplate={snippetScriptText(pendingInject.snippet)}
           userVars={pendingInject.userVars}
           initialValues={pendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
+          onInject={(values, execute) => {
             const snap = pendingInject;
             setPendingInject(null);
-            void doInjectText(snap.snippet, resolvedText, execute);
+            void doInjectText(snap.snippet, values, execute);
           }}
           onClose={() => setPendingInject(null)}
         />

@@ -2,6 +2,7 @@ import type { OmniCommand } from "@/plugins/api";
 import { useUIStore } from "@/stores/uiStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { checkForUpdate } from "@/services/updater";
+import { updateChecksOff } from "@/services/updatePolicy";
 import { closeSessionTabs } from "@/services/closeSession";
 import { activeTabTarget, isPinnedKey, isSessionLocked, setTabLocked, tabTargetKey, tabTargetLocked } from "@/services/tabLock";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -12,6 +13,9 @@ import { clearTerminal, getTerminalApi, readTerminalSnapshot, selectAllTerminal 
 import { writeClipboard } from "@/utils/clipboard";
 import { appToast } from "@/services/appToast";
 import { saveTextFile } from "@/services/saveFile";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { openVaultHistory } from "@/stores/vaultHistoryDialogStore";
+import { openRecentlyDeleted, RECENTLY_DELETED_ICON } from "@/stores/recentlyDeletedDialogStore";
 
 const noActiveTab = () =>
   activeTabTarget() ? undefined : { message: i18n.t("omni.commands.noActiveTab"), proceed: false };
@@ -50,6 +54,8 @@ const outputFileName = (sessionId: string) => {
   const name = useSessionStore.getState().sessions.find((s) => s.id === sessionId)?.connectionName ?? "terminal";
   return `${name.replace(/[^\w.-]+/g, "_")}.txt`;
 };
+
+const cloudAccount = () => useSubscriptionStore.getState().accountMode === "server";
 
 const openSessions = () =>
   useSessionStore.getState().sessions.filter((s) => s.status === "connected" || s.status === "connecting");
@@ -90,10 +96,27 @@ export const commands: OmniCommand[] = [
     execute: () => useUIStore.getState().openSettings(),
   }),
   defineCommand({
+    id: "core:vault-history",
+    label: lazyT("omni.commands.vaultHistory"),
+    icon: "lucide:history",
+    keywords: ["history", "version", "restore", "recover", "undo", "backup", "deleted", "vault"],
+    guard: () => (cloudAccount() ? undefined : { message: i18n.t("omni.commands.vaultHistoryNeedsCloud"), proceed: false }),
+    badge: () => (cloudAccount() && !useSubscriptionStore.getState().isPro ? i18n.t("settings.account.plan.name.pro") : undefined),
+    execute: openVaultHistory,
+  }),
+  defineCommand({
+    id: "core:recently-deleted",
+    label: lazyT("omni.commands.recentlyDeleted"),
+    icon: RECENTLY_DELETED_ICON,
+    keywords: ["deleted", "trash", "recover", "restore", "undo", "bin", "removed"],
+    execute: openRecentlyDeleted,
+  }),
+  defineCommand({
     id: "core:check-for-update",
     label: lazyT("omni.commands.checkForUpdate"),
     icon: "lucide:refresh-cw",
     keywords: ["update", "version", "upgrade", "release", "changelog"],
+    guard: () => (updateChecksOff() ? { message: i18n.t("common.policy.managed"), proceed: false } : undefined),
     execute: () => {
       checkForUpdate().catch(() => {});
       useUIStore.getState().openSettings("about");
@@ -141,11 +164,7 @@ export const commands: OmniCommand[] = [
     label: lazyT("omni.commands.teamMembers"),
     icon: "lucide:users",
     keywords: ["team", "members", "people", "invite", "manage", "roles"],
-    execute: () => {
-      const { setActiveNav, setHomeView } = useUIStore.getState();
-      setActiveNav("members");
-      setHomeView(false);
-    },
+    execute: () => useUIStore.getState().openPage("members"),
   }),
   defineCommand({
     id: "core:disconnect-all",

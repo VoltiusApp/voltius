@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, BottomSheet, useT, useSessionById, MobileScreenHeader } from "@voltius/ui";
+import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader } from "@voltius/ui";
 import type { FC } from "react";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { createProcessesService } from "../services";
@@ -124,7 +124,7 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
                         }}
                         className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-(--t-bg-card) min-w-0"
                       >
-                        <span className="shrink-0 w-12 text-[11px] font-mono text-(--t-text-dim) tabular-nums">
+                        <span className="shrink-0 w-12 text-2xs font-mono text-(--t-text-dim) tabular-nums">
                           {e.pid}
                         </span>
                         <span className="flex flex-col min-w-0 flex-1">
@@ -137,7 +137,7 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
                           >
                             {expanded ? e.command || e.name : e.name}
                           </span>
-                          <span className="text-[11px] text-(--t-text-dim) truncate">{e.user}</span>
+                          <span className="text-2xs text-(--t-text-dim) truncate">{e.user}</span>
                         </span>
                         <span
                           className="shrink-0 w-14 text-right text-xs font-mono tabular-nums"
@@ -174,32 +174,17 @@ export function createMobileProcessesScreen(api: PluginAPI): FC<MobileScreenProp
         )}
 
         {confirm && (
-          <BottomSheet title={confirm.force ? t("forceKillConfirmTitle") : t("killConfirmTitle")} onClose={() => setConfirm(null)}>
-            <div className="flex flex-col gap-3 px-2 py-1">
-              <p className="text-xs text-(--t-text-dim)">
-                {t("killConfirmBody", {
-                  signal: confirm.force ? "SIGKILL" : "SIGTERM",
-                  name: confirm.entry.name,
-                  pid: confirm.entry.pid,
-                })}
-              </p>
-              <button
-                data-mobile-process-kill-confirm
-                onClick={() => runKill(confirm.entry, confirm.force)}
-                className="w-full rounded-xl py-3 text-sm font-medium"
-                style={{ background: "var(--t-status-error)", color: "#fff" }}
-              >
-                {confirm.force ? t("confirmForceKill") : t("confirmKill")}
-              </button>
-              <button
-                onClick={() => setConfirm(null)}
-                className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)"
-                style={{ background: "var(--t-bg-card)" }}
-              >
-                {t("cancel")}
-              </button>
-            </div>
-          </BottomSheet>
+          <ConfirmModal
+            title={confirm.force ? t("forceKillConfirmTitle") : t("killConfirmTitle")}
+            message={t("killConfirmBody", {
+              signal: confirm.force ? "SIGKILL" : "SIGTERM",
+              name: confirm.entry.name,
+              pid: confirm.entry.pid,
+            })}
+            confirmLabel={confirm.force ? t("confirmForceKill") : t("confirmKill")}
+            onConfirm={() => runKill(confirm.entry, confirm.force)}
+            onCancel={() => setConfirm(null)}
+          />
         )}
       </div>
     );

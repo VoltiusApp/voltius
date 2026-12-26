@@ -4,11 +4,15 @@ import { MultiplayerSessionView } from "@/components/terminal/MultiplayerSession
 import { HostAwareTerminalView, SessionConnectionOverlay } from "@/components/terminal/SessionView";
 import { WebPane } from "@/components/panes/WebPane";
 import { DatabasePane } from "@/components/panes/DatabasePane";
+import { RemoteDesktopPane } from "@/components/panes/RemoteDesktopPane";
+import { EditorPane } from "@/components/panes/EditorPane";
 import { sessionClosed } from "@/stores/reconnectBackoff";
 import type { TerminalSession } from "@/types";
 
+// Kept apart from MainPanel's SessionTab: its panes take tab-only visibility and status-bar props.
 export function PaneTerminal({ session, active, visible }: { session: TerminalSession; active: boolean; visible: boolean }) {
   if (session.type === "web") return <WebPane session={session} visible={visible} />;
+  if (session.type === "editor") return <EditorPane sessionId={session.id} />;
 
   if (session.type === "multiplayer") {
     return <MultiplayerSessionView localSessionId={session.id} active={active} visible={visible} />;
@@ -17,7 +21,9 @@ export function PaneTerminal({ session, active, visible }: { session: TerminalSe
   return (
     <div className="absolute inset-0 flex flex-col">
       <SessionConnectionOverlay session={session} />
-      {session.type === "database" ? <DatabasePane sessionId={session.id} connectionId={session.connectionId} /> : (
+      {session.type === "database" ? <DatabasePane sessionId={session.id} connectionId={session.connectionId} /> : session.type === "desktop" ? (
+        <RemoteDesktopPane sessionId={session.id} visible={visible} active={active} />
+      ) : (
         <HostAwareTerminalView
           session={session}
           active={active && session.status === "connected"}

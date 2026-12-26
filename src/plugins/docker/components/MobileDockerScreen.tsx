@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Icon, BottomSheet, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
+import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
 import type { FC } from "react";
 import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
 import { createMobileDockerListService } from "../services";
@@ -125,7 +125,7 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
                   <span className="text-xs text-(--t-text-dim) truncate">{c.image}</span>
                   <PortChips ports={c.ports} sessionId={sessionId} isRemote size="md" />
                 </span>
-                <span className="shrink-0 text-[11px] text-(--t-text-dim) truncate max-w-[40%]">{c.status}</span>
+                <span className="shrink-0 text-2xs text-(--t-text-dim) truncate max-w-[40%]">{c.status}</span>
               </div>
             );
           })}
@@ -200,32 +200,17 @@ export function createMobileDockerScreen(api: PluginAPI): FC<MobileScreenProps> 
         )}
 
         {confirmRemove && (
-          <BottomSheet title={t("removeConfirmTitle")} onClose={() => setConfirmRemove(null)}>
-            <div className="flex flex-col gap-3 px-2 py-1">
-              <p className="text-xs text-(--t-text-dim)">
-                {t("removeConfirmBody", { name: containerName(confirmRemove) })}
-              </p>
-              <button
-                data-mobile-docker-remove-confirm
-                onClick={() => {
-                  const c = confirmRemove;
-                  setConfirmRemove(null);
-                  void runAction(c, "remove");
-                }}
-                className="w-full rounded-xl py-3 text-sm font-medium"
-                style={{ background: "var(--t-status-error)", color: "#fff" }}
-              >
-                {t("remove")}
-              </button>
-              <button
-                onClick={() => setConfirmRemove(null)}
-                className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)"
-                style={{ background: "var(--t-bg-card)" }}
-              >
-                {t("cancel")}
-              </button>
-            </div>
-          </BottomSheet>
+          <ConfirmModal
+            title={t("removeConfirmTitle")}
+            message={t("removeConfirmBody", { name: containerName(confirmRemove) })}
+            confirmLabel={t("remove")}
+            onConfirm={() => {
+              const c = confirmRemove;
+              setConfirmRemove(null);
+              void runAction(c, "remove");
+            }}
+            onCancel={() => setConfirmRemove(null)}
+          />
         )}
       </div>
     );

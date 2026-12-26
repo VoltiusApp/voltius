@@ -4,6 +4,7 @@ import {
   parseManifest,
   resolveRemoteSessions,
   pruneStale,
+  tombstoneReason,
   MANIFEST_VERSION,
   type LiveSessionManifest,
 } from "./liveSessionManifestCore.ts";
@@ -77,7 +78,7 @@ const mkManifest = (
   deviceName: string,
   updatedAt: string,
   sessions: { id: string; openedAt: string }[],
-  closed: { id: string; closedAt: string }[] = [],
+  closed: { id: string; closedAt: string; reason?: "closed" | "gone" }[] = [],
 ): LiveSessionManifest => ({
   version: MANIFEST_VERSION,
   deviceId,
@@ -238,5 +239,50 @@ assertEqual(
   manifestSignature(sigMoved),
   manifestSignature(sigBase),
   "cwd churn is not worth publishing",
+);
+
+// --- tombstone reasons ---
+const reasons = buildManifest({
+  snapshotSessions: [],
+  opens: {},
+  tombstones: {
+    userClosed: { closedAt: "2026-06-10T08:00:00Z", reason: "closed" },
+    gone: { closedAt: "2026-06-10T08:00:00Z", reason: "gone" },
+    legacy: { closedAt: "2026-06-10T08:00:00Z" },
+  },
+  deviceId: "devA",
+  deviceName: "laptop",
+  now,
+});
+assertEqual(reasons.closedSessions[0], { id: "userClosed", closedAt: "2026-06-10T08:00:00Z", reason: "closed" }, "closed reason carried");
+assertEqual(reasons.closedSessions[2], { id: "legacy", closedAt: "2026-06-10T08:00:00Z" }, "legacy tombstone has no reason");
+
+const parsedReasons = parseManifest({
+  version: 2,
+  deviceId: "devB",
+  deviceName: "desktop",
+  updatedAt: "",
+  sessions: [],
+  closedSessions: [
+    { id: "a", closedAt: "2026-06-11T09:00:00Z", reason: "closed" },
+    { id: "b", closedAt: "2026-06-11T09:00:00Z", reason: "gone" },
+    { id: "c", closedAt: "2026-06-11T09:00:00Z", reason: "bogus" },
+  ],
+});
+assertEqual(parsedReasons?.closedSessions.map((c) => c.id), ["a", "b"], "unknown reason drops the tombstone");
+
+const remoteReasons = mkManifest("devB", "desktop", "2026-06-11T11:00:00Z", [], [
+  { id: "s1", closedAt: "2026-06-11T10:00:00Z", reason: "closed" },
+  { id: "s2", closedAt: "2026-06-11T10:00:00Z", reason: "gone" },
+  { id: "s3", closedAt: "2026-06-11T10:00:00Z" },
+]);
+assertEqual(tombstoneReason("s1", {}, [remoteReasons], "devA"), "closed", "user close is told apart");
+assertEqual(tombstoneReason("s2", {}, [remoteReasons], "devA"), "gone", "found-gone is told apart");
+assertEqual(tombstoneReason("s3", {}, [remoteReasons], "devA"), "closed", "missing legacy reason counts as closed");
+assertEqual(tombstoneReason("s4", {}, [remoteReasons], "devA"), undefined, "no tombstone means unknown");
+assertEqual(
+  tombstoneReason("s2", { s2: { closedAt: "2026-06-11T10:00:00Z", reason: "closed" } }, [remoteReasons], "devA"),
+  "closed",
+  "local explicit close wins",
 );
 });

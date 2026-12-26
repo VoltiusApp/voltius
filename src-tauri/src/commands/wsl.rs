@@ -69,6 +69,17 @@ pub fn exec_command(distro: &str, program: &str) -> tokio::process::Command {
     wsl(&["-d", distro, "--exec", program])
 }
 
+/// Runs `argv` directly in the default distro; None when it fails or hangs.
+#[cfg(target_os = "windows")]
+pub async fn exec_in_default(argv: &[&str]) -> Option<std::process::Output> {
+    output_within(wsl(&[&["--exec"][..], argv].concat()), BOOT_TIMEOUT).await
+}
+
+#[cfg(not(target_os = "windows"))]
+pub async fn exec_in_default(_argv: &[&str]) -> Option<std::process::Output> {
+    None
+}
+
 /// Installed WSL distros, excluding Docker's internal ones. Empty if WSL is unavailable or hangs.
 #[cfg(target_os = "windows")]
 pub async fn list_distros() -> Vec<String> {

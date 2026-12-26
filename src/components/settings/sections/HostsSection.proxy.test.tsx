@@ -92,6 +92,14 @@ test("system mode shows what the OS proxy detection found", async () => {
   expect(screen.getByText(/settings\.hosts\.proxy\.detected .*10\.0\.0\.1/)).toBeTruthy();
 });
 
+test("a detected IPv6 proxy keeps its address and port apart", async () => {
+  h.detectSystemProxy.mockResolvedValueOnce({ kind: "http", host: "fd00::1", port: 3128 });
+  useConnectivitySettingsStore.setState({ proxy: { mode: "system" } });
+  render(<HostsSection />);
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByText(/"host":"\[fd00::1\]","port":3128/)).toBeTruthy();
+});
+
 test("proxy host and username keystrokes stay local until the field loses focus", () => {
   renderSocks5();
   const host = screen.getByLabelText("connections.form.proxy.host") as HTMLInputElement;

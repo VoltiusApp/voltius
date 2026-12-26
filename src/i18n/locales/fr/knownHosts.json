@@ -10,7 +10,8 @@
     },
     "page": {
       "noSearchResults": "Aucun hôte connu ne correspond à votre recherche",
-      "emptyState": "Aucun hôte connu pour l'instant — ils apparaissent lorsque vous vous connectez à un serveur",
+      "emptyTitle": "Aucun hôte connu pour l'instant",
+      "emptyBody": "Ils apparaissent quand vous vous connectez à un serveur.",
       "confirmDelete": {
         "title_one": "Supprimer l'hôte connu ?",
         "title_many": "Supprimer {{count}} hôtes connus ?",

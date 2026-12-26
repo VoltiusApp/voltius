@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { usePreviewActive } from "@/hooks/previewScope";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface Greyed {
   disabled: boolean;
   title: string | undefined;
+  "data-greyed-reason"?: string;
 }
 
 export { GREYED_CLASS } from "@/components/shared/greyed";
@@ -28,5 +30,5 @@ export function usePreviewReadOnly(): string | null {
 /** Props that grey a control out, with the standard reason, unless the subject holds the permission. */
 export function useGreyedUnless(): (has: boolean) => Greyed {
   const reason = useLackReason();
-  return (has) => ({ disabled: !has, title: has ? undefined : reason });
+  return (has) => ({ disabled: !has, ...reasonTitle(has ? undefined : reason) });
 }

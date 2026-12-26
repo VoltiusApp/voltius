@@ -1,21 +1,23 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { toLayoutPx } from "@/utils/layoutPx";
 
 type DragEvent = ReactPointerEvent<HTMLElement>;
 
 interface PointerDragOptions<T> {
   cursor: string;
   begin: (e: DragEvent) => T;
-  move: (e: DragEvent, origin: T) => void;
+  /** `dx` is the horizontal distance from the start, in layout pixels. */
+  move: (e: DragEvent, origin: T, dx: number) => void;
 }
 
 export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>) {
-  const originRef = useRef<{ value: T } | null>(null);
+  const originRef = useRef<{ value: T; x: number } | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const setBodyDragStyle = (active: boolean) => {
-    document.body.style.cursor = active ? cursor : "";
-    document.body.style.userSelect = active ? "none" : "";
+  const setBodyDragStyle = (doc: Document, active: boolean) => {
+    doc.body.style.cursor = active ? cursor : "";
+    doc.body.style.userSelect = active ? "none" : "";
   };
 
   const finish = (e: DragEvent) => {
@@ -25,7 +27,7 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
     originRef.current = null;
     setDragging(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    setBodyDragStyle(false);
+    setBodyDragStyle(e.currentTarget.ownerDocument, false);
   };
 
   const handlers = {
@@ -33,16 +35,17 @@ export function usePointerDrag<T>({ cursor, begin, move }: PointerDragOptions<T>
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      originRef.current = { value: begin(e) };
+      originRef.current = { value: begin(e), x: e.clientX };
       setDragging(true);
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      setBodyDragStyle(true);
+      setBodyDragStyle(e.currentTarget.ownerDocument, true);
     },
     onPointerMove: (e: DragEvent) => {
       if (!originRef.current) return;
       e.preventDefault();
       e.stopPropagation();
-      move(e, originRef.current.value);
+      const { value, x } = originRef.current;
+      move(e, value, toLayoutPx(e.clientX - x));
     },
     onPointerUp: finish,
     onPointerCancel: finish,

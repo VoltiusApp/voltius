@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,7 +21,9 @@ use crate::ssh::session::Machine;
 const PS_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
 const LOOPBACK: &str = "127.0.0.1";
+pub(crate) const NO_ENGINE: &str = "docker_not_found";
 const ROOTLESS_INFO: &str = "docker info --format '{{.Host.Security.Rootless}}'";
+const RUNNING_NAMES: &str = "docker ps --format '{{.Names}}'";
 
 struct Account {
     users: &'static [&'static str],
@@ -143,6 +146,8 @@ pub enum Via {
     Published,
     Container,
     HostNetwork,
+    /// Installed on the host itself, outside any container.
+    Native,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -162,13 +167,54 @@ pub struct ContainerRef {
     pub port: u16,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FoundKind {
+    Container,
+    Native,
+}
+
+/// Serialises as the plain text; `Debug` never shows it.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+impl std::ops::Deref for Secret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for Secret {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl From<&str> for Secret {
+    fn from(text: &str) -> Self {
+        Self(text.to_string())
+    }
+}
+
+/// `container`, `image` and `runtime` are set for a container and `process` for a native database.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundDatabase {
-    pub container_id: String,
-    pub container: String,
-    pub image: String,
-    pub runtime: Runtime,
+    /// A container's id, or `native:<engine>:<host>:<port>`.
+    pub id: String,
+    pub kind: FoundKind,
+    pub container: Option<String>,
+    pub image: Option<String>,
+    pub runtime: Option<Runtime>,
+    pub process: Option<String>,
     /// Rootless Podman: container addresses live in a namespace the jump host cannot reach.
     pub rootless: bool,
     pub engine: DbEngine,
@@ -177,8 +223,26 @@ pub struct FoundDatabase {
     pub target: Option<Target>,
     pub database: Option<String>,
     pub username: Option<String>,
-    pub password: Option<String>,
+    pub password: Option<Secret>,
     pub password_file: Option<String>,
+    /// Installed on the host, or a container's port: only the port number named it while the container search failed.
+    pub uncertain: bool,
+}
+
+/// What "Find databases" returns: the rows, and the container search's error when rows exist anyway.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Discovery {
+    pub found: Vec<FoundDatabase>,
+    pub container_error: Option<String>,
+}
+
+/// The TLS mode the engine's stock image serves; a database installed on the host gets the same.
+pub(crate) fn tls_for(engine: DbEngine) -> TlsMode {
+    RULES
+        .iter()
+        .find(|r| r.engine == engine)
+        .map_or(TlsMode::NoVerify, |r| r.tls)
 }
 
 /// `docker.io/library/postgres:16@sha256:…` → `postgres`; any registry host is dropped.
@@ -353,10 +417,12 @@ fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<Found
         .unwrap_or(rule.port);
     let account = login(rule, &env);
     Some(FoundDatabase {
-        container_id: c.id.clone(),
-        container: c.name.trim_start_matches('/').to_string(),
-        image: c.config.image.clone(),
-        runtime,
+        id: c.id.clone(),
+        kind: FoundKind::Container,
+        container: Some(c.name.trim_start_matches('/').to_string()),
+        image: Some(c.config.image.clone()),
+        runtime: Some(runtime),
+        process: None,
         rootless,
         engine: rule.engine,
         tls_mode: rule.tls,
@@ -364,8 +430,9 @@ fn found(c: &InspectContainer, runtime: Runtime, rootless: bool) -> Option<Found
         target: target(c, port, rootless),
         database: first(&env, rule.databases).map(str::to_string),
         username: account.user,
-        password: account.password,
+        password: account.password.map(Secret::from),
         password_file: account.password_file,
+        uncertain: false,
     })
 }
 
@@ -402,7 +469,7 @@ pub fn engine_error(code: Option<i32>, stderr: &str) -> String {
     if lower.contains("permission denied") || lower.contains("sudo") {
         "docker_permission_denied".into()
     } else if code == Some(127) || lower.contains("command not found") {
-        "docker_not_found".into()
+        NO_ENGINE.into()
     } else if lower.contains("cannot connect to the docker daemon")
         || lower.contains("is the docker daemon running")
     {
@@ -475,7 +542,7 @@ pub async fn discover(host: Machine) -> Result<Vec<FoundDatabase>, String> {
         None => *detect(&host)
             .await?
             .first()
-            .ok_or_else(|| "docker_not_found".to_string())?,
+            .ok_or_else(|| NO_ENGINE.to_string())?,
     };
     let host = host.using(Some(runtime));
     let ids = running_ids(&run_ok(&host, "docker ps -q --no-trunc", PS_TIMEOUT).await?);
@@ -505,20 +572,72 @@ fn address_in(inspect: &str, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("Container {name} has no address on its host: is it running?"))
 }
 
-/// The container's address now: Docker hands out another one when it restarts or is recreated.
+/// A Coolify Compose container's name without its deployment stamp: `db-<uuid>-20261206T131600` → `db-<uuid>`.
+fn deployment_base(name: &str) -> Option<&str> {
+    let (base, stamp) = name.rsplit_once('-')?;
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    let stamped = match stamp.split_once('T') {
+        Some((date, time)) => date.len() == 8 && time.len() == 6 && digits(date) && digits(time),
+        None => stamp.len() >= 12 && digits(stamp),
+    };
+    (stamped && !base.is_empty()).then_some(base)
+}
+
+fn redeployed<'a>(running: &'a str, name: &str) -> Vec<&'a str> {
+    let Some(base) = deployment_base(name) else {
+        return Vec::new();
+    };
+    running
+        .lines()
+        .map(str::trim)
+        .filter(|n| *n != name && deployment_base(n) == Some(base))
+        .collect()
+}
+
+/// `Err` when the engine itself fails; `Ok(Err)` when no running container answers to `name`.
+async fn address_on(host: &Machine, name: &str) -> Result<Result<String, String>, String> {
+    match run_ok(host, &inspect_line(&[shell_quote(name)]), INSPECT_TIMEOUT).await {
+        Ok(out) => Ok(address_in(&out, name)),
+        Err(code) if code.starts_with("docker_failed") => Ok(Err(resolve_error(&code, name))),
+        Err(code) => Err(resolve_error(&code, name)),
+    }
+}
+
+pub struct ContainerAt {
+    pub name: String,
+    pub ip: String,
+}
+
+/// The container's address now: Docker hands out another one when it restarts or is recreated,
+/// and a Coolify Compose redeploy renames it.
 pub async fn container_address(
     handle: Arc<Handle<SshClient>>,
     container: &ContainerRef,
-) -> Result<String, String> {
+) -> Result<ContainerAt, String> {
     let host = Machine::over(handle, Some(container.runtime));
-    let name = &container.name;
-    let out = engine_captured(&host, &inspect_line(&[shell_quote(name)]), INSPECT_TIMEOUT)
-        .await
-        .map_err(|code| resolve_error(&code, name))?;
-    if out.code != Some(0) {
-        return Err(resolve_error(&engine_error(out.code, &out.stderr), name));
+    let name = container.name.as_str();
+    let at = |name: &str, ip| ContainerAt {
+        name: name.to_string(),
+        ip,
+    };
+    let missing = match address_on(&host, name).await? {
+        Ok(ip) => return Ok(at(name, ip)),
+        Err(missing) => missing,
+    };
+    if deployment_base(name).is_none() {
+        return Err(missing);
     }
-    address_in(&out.stdout_text(), name)
+    let Ok(running) = run_ok(&host, RUNNING_NAMES, PS_TIMEOUT).await else {
+        return Err(missing);
+    };
+    match redeployed(&running, name).as_slice() {
+        &[renamed] => Ok(at(renamed, address_on(&host, renamed).await??)),
+        [] => Err(missing),
+        several => Err(format!(
+            "{missing}. It may have been redeployed as one of {}",
+            several.join(", ")
+        )),
+    }
 }
 
 fn resolve_error(code: &str, name: &str) -> String {
@@ -527,7 +646,7 @@ fn resolve_error(code: &str, name: &str) -> String {
         "docker_permission_denied" => {
             "No permission to run the container engine on the host".into()
         }
-        "docker_not_found" => "The container engine isn't installed on the host".into(),
+        NO_ENGINE => "The container engine isn't installed on the host".into(),
         "docker_daemon_down" => "The container engine on the host isn't running".into(),
         other => format!(
             "Container {name} was not found on its host: {}",
@@ -677,8 +796,8 @@ mod tests {
         ));
         assert_eq!(db.engine, DbEngine::Postgres);
         assert_eq!(db.tls_mode, TlsMode::Disable);
-        assert_eq!(db.container, "db");
-        assert_eq!(db.container_id, "abc123");
+        assert_eq!(db.container.as_deref(), Some("db"));
+        assert_eq!(db.id, "abc123");
         assert_eq!(db.username.as_deref(), Some("app"));
         assert_eq!(db.password.as_deref(), Some("s3cret"));
         assert_eq!(db.database.as_deref(), Some("shop"));
@@ -871,6 +990,20 @@ mod tests {
     }
 
     #[test]
+    fn debug_never_shows_a_password() {
+        let db = one(&container(
+            "postgres",
+            &["POSTGRES_PASSWORD=hunter2"],
+            "{}",
+            BRIDGE,
+        ));
+        let shown = format!("{db:?}");
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(shown.contains("<redacted>"));
+        assert_eq!(serde_json::to_value(&db).unwrap()["password"], "hunter2");
+    }
+
+    #[test]
     fn an_env_value_may_hold_an_equals_sign() {
         let db = one(&container(
             "postgres",
@@ -888,7 +1021,7 @@ mod tests {
             "HostConfig":{"NetworkMode":"coolify"},"NetworkSettings":{"Ports":{"5432/tcp":null},"Networks":{"coolify":{"IPAddress":"10.0.1.7"}}}}]"#;
         let db = one(json);
         assert_eq!(db.label.as_deref(), Some("Shop / orders-db"));
-        assert_eq!(db.container, "x8k2m");
+        assert_eq!(db.container.as_deref(), Some("x8k2m"));
         assert_eq!(db.target.unwrap().network.as_deref(), Some("coolify"));
 
         let plain = one(&container("postgres", &[], "{}", BRIDGE));
@@ -901,7 +1034,7 @@ mod tests {
             "HostConfig":{"NetworkMode":"bridge","PortBindings":{}},
             "NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"","HostPort":"5432"}]},"Networks":{"podman":{"IPAddress":"10.88.0.2"}}}}]"#;
         let db = one(json);
-        assert_eq!(db.container, "pg");
+        assert_eq!(db.container.as_deref(), Some("pg"));
         assert_eq!(db.target.unwrap().via, Via::Published);
     }
 
@@ -919,9 +1052,9 @@ mod tests {
             "HostConfig":{"NetworkMode":"bridge"},"NetworkSettings":{"Ports":{},"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}},
             {"Id":"9e8d7c6b5a43","Name":"/web","Image":"sha256:aa","Config":{"Image":"nginx","Env":[]},"HostConfig":{},"NetworkSettings":{}}]"#;
         let db = one(json);
-        assert_eq!(db.container, "pg");
+        assert_eq!(db.container.as_deref(), Some("pg"));
         assert_eq!(db.engine, DbEngine::Postgres);
-        assert_eq!(db.runtime, Runtime::Docker);
+        assert_eq!(db.runtime, Some(Runtime::Docker));
     }
 
     #[test]
@@ -963,6 +1096,43 @@ mod tests {
     fn an_id_prefix_match_never_stands_in_for_a_missing_name() {
         let other = r#"[{"Id":"cafe1234","Name":"/billing","NetworkSettings":{"Networks":{"n":{"IPAddress":"10.0.2.2"}}}}]"#;
         assert!(address_in(other, "cafe").is_err());
+    }
+
+    #[test]
+    fn coolify_deployment_stamps_are_dropped() {
+        assert_eq!(
+            deployment_base("db-x2k9q-20261206T131600"),
+            Some("db-x2k9q")
+        );
+        assert_eq!(deployment_base("db-x2k9q-123456789012"), Some("db-x2k9q"));
+        for name in [
+            "x2k9q",
+            "app-db-1",
+            "db-x2k9q-2026T131600",
+            "db-x2k9q-20261206T1316",
+            "db-x2k9q-12345678901",
+            "-20261206T131600",
+        ] {
+            assert_eq!(deployment_base(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_redeployed_container_is_found_by_its_service_and_resource() {
+        let running = "web-x2k9q-20261207T090000\ndb-x2k9q-20261207T090000\ndb-other-20261207T090000\ndb-x2k9q\n";
+        assert_eq!(
+            redeployed(running, "db-x2k9q-20261206T131600"),
+            ["db-x2k9q-20261207T090000"]
+        );
+        assert_eq!(
+            redeployed(
+                "db-x2k9q-20261207T090000\ndb-x2k9q-123456789012",
+                "db-x2k9q-20261206T131600"
+            ),
+            ["db-x2k9q-20261207T090000", "db-x2k9q-123456789012"]
+        );
+        assert!(redeployed(running, "db-x2k9q").is_empty());
+        assert!(redeployed("db-x2k9q-20261206T131600", "db-x2k9q-20261206T131600").is_empty());
     }
 
     #[test]
@@ -1040,6 +1210,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         };
         let known_hosts = Arc::new(KnownHostsStore::pinned(&[
             (LOOPBACK, jump_port, &served_key()),

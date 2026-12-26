@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  droppedDatabaseSessions, handleBack, initialMobileNavState,
+  droppedScreenSessions, handleBack, initialMobileNavState,
   type MobileNavState, type MobileScreen, type MobileSheet, type MobileTab,
 } from "./mobileNavCore";
 
@@ -37,7 +37,7 @@ export const setDatabaseCloseGuard = (guard: (sessionIds: string[]) => boolean):
 
 export const useMobileNavStore = create<MobileNavStore>()((set, get) => {
   const held = (stack: MobileScreen[]): boolean => {
-    const dropped = droppedDatabaseSessions(get().stack, stack);
+    const dropped = droppedScreenSessions(get().stack, stack);
     return dropped.length > 0 && databaseCloseGuard(dropped);
   };
   return {

@@ -45,8 +45,24 @@ describe("parseConnectionUrl", () => {
     });
   });
 
-  it("refuses a Unix socket directory or an empty host", () => {
-    expect(parseConnectionUrl("postgresql:///orders?host=/var/run/postgresql")).toBe("unreadable");
+  it("reads a Unix socket as the host", () => {
+    expect(parseConnectionUrl("postgresql:///orders?host=/var/run/postgresql")).toEqual({
+      engine: "postgres", host: "/var/run/postgresql", database: "orders", user: "",
+    });
+    expect(parseConnectionUrl("postgresql://app@%2Fvar%2Frun%2Fpostgresql/orders")).toMatchObject({ host: "/var/run/postgresql", user: "app" });
+    expect(parseConnectionUrl("mysql+mysqldb://app@localhost/orders?unix_socket=/run/mysqld/mysqld.sock")).toMatchObject({
+      engine: "mysql", host: "/run/mysqld/mysqld.sock", database: "orders",
+    });
+    expect(parseConnectionUrl("sqlserver:///orders?host=/run/mssql.sock")).toBe("unreadable");
+  });
+
+  it("lets the host query parameter win over the URL's host, as libpq does", () => {
+    expect(parseConnectionUrl("postgresql://localhost:5433/orders?host=/var/run/postgresql")).toMatchObject({ host: "/var/run/postgresql", port: 5433 });
+    expect(parseConnectionUrl("postgresql://a.internal/orders?host=b.internal")).toMatchObject({ host: "b.internal", database: "orders" });
+    expect(parseConnectionUrl("postgresql://a.internal:5433/orders?host=b.internal:6432")).toMatchObject({ host: "b.internal", port: 6432 });
+  });
+
+  it("refuses an empty host", () => {
     expect(parseConnectionUrl("postgresql://app@/orders")).toBe("unreadable");
     expect(parseConnectionUrl("postgres://")).toBe("unreadable");
   });

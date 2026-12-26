@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useTerminalWindows } from "@/stores/terminalWindowStore";
+import { useCallback, useEffect, useState } from "react";
 import type { PluginAPI, PluginSession } from "@/plugins/api";
 
 /** Re-renders the caller whenever the host's active locale changes, so `t()`
@@ -9,18 +11,27 @@ export function useT(api: PluginAPI): PluginAPI["i18n"]["t"] {
   return api.i18n.t;
 }
 
-/** The session backing the active terminal tab, kept live via the sessions
- *  lifecycle events (no host store import available to an external bundle).
+/** The session backing this window's active terminal tab, projected through the plugin API.
  *  `api` is nullable because a panel registered as a bare component reads it
  *  from its plugin's runtime singleton, which is empty until register(). */
 export function useActiveSession(api: PluginAPI | null): PluginSession | null {
-  const [session, setSession] = useState<PluginSession | null>(() => api?.sessions.getActive() ?? null);
+  const scope = useWorkspaceWindow();
+  const current = useCallback(() => {
+    if (!scope) return api?.sessions.getActive() ?? null;
+    const activeSessionId = useTerminalWindows.getState().windows.find((w) => w.id === scope.id)?.activeSessionId;
+    return api?.sessions.list().find((s) => s.id === activeSessionId) ?? null;
+  }, [api, scope]);
+  const [session, setSession] = useState<PluginSession | null>(current);
 
   useEffect(() => {
     if (!api) return;
-    setSession(api.sessions.getActive());
-
-    const offActivated = api.sessions.onActivated((s) => setSession(s));
+    setSession(current());
+    const offActivated = scope
+      ? useTerminalWindows.subscribe((state, prev) => {
+          const activeId = (s: typeof state) => s.windows.find((w) => w.id === scope.id)?.activeSessionId;
+          if (activeId(state) !== activeId(prev)) setSession(current());
+        })
+      : api.sessions.onActivated((s) => setSession(s));
     const offConnected = api.sessions.onConnected((s) => {
       setSession((cur) => (cur && cur.id === s.id ? s : cur));
     });
@@ -33,7 +44,7 @@ export function useActiveSession(api: PluginAPI | null): PluginSession | null {
       offConnected();
       offDisconnected();
     };
-  }, [api]);
+  }, [api, scope, current]);
 
   return session;
 }

@@ -8,20 +8,61 @@
 
 use std::path::{Path, PathBuf};
 
+/// Private OSC emitted only by a local prompt hook when a startup command is
+/// waiting. Deliberately not OSC 133;B: that means "prompt finished", and the
+/// command history anchors there before the prompt has been printed.
+pub const PROMPT_READY_MARKER: &[u8] = b"\x1b]7770;voltius-ready\x07";
+
 /// Files/dirs to clean up when the session ends.
 pub struct LocalIntegration {
     pub program: String,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub tempfiles: Vec<PathBuf>,
+    /// Set when the local rc file was given the prompt-ready hook.
+    pub prompt_marker: Option<&'static [u8]>,
 }
+
+/// Appended to the local rc file only when a startup command is waiting.
+const BASH_READY_RC: &str = r##"__voltius_ready() { printf '\e]7770;voltius-ready\a'; }
+case ";${PROMPT_COMMAND-};" in
+  *"__voltius_ready"*) ;;
+  *) PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND}
+}__voltius_ready" ;;
+esac
+"##;
+
+const ZSH_READY_HOOKS: &str = r##"__voltius_ready() { printf '\e]7770;voltius-ready\a'; }
+typeset -ag precmd_functions
+(($precmd_functions[(I)__voltius_ready])) || precmd_functions+=(__voltius_ready)
+"##;
+
+const PWSH_READY_HOOK: &str = r##"$global:__voltiusReadyPrompt = $function:prompt
+function global:prompt {
+  $text = & $global:__voltiusReadyPrompt
+  [Console]::Write([char]27 + ']7770;voltius-ready' + [char]7)
+  $text
+}
+"##;
 
 /// Inspect a shell path and prepare a local PTY spawn that injects OSC 7
 /// emission on every prompt. Returns `Ok(None)` for shells that need no
 /// injection (fish already emits OSC 7) or can't be hooked (cmd, wsl).
 // Spawns a local desktop shell; Android has no local shell to hook.
 #[allow(clippy::disallowed_methods)]
-pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<LocalIntegration>> {
+pub fn prepare_local(
+    shell: &str,
+    session_id: &str,
+    prompt_ready: bool,
+) -> std::io::Result<Option<LocalIntegration>> {
+    let marker = prompt_ready.then_some(PROMPT_READY_MARKER);
+    let with = |base: &str, extra: &str| {
+        let mut script = base.to_string();
+        if prompt_ready {
+            script.push_str(extra);
+        }
+        script
+    };
     let shell_name = Path::new(shell)
         .file_stem()
         .and_then(|s| s.to_str())
@@ -33,7 +74,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
     match shell_name.as_str() {
         "bash" | "sh" => {
             let rc_path = temp_dir.join(format!("voltius-bashrc-{session_id}"));
-            std::fs::write(&rc_path, BASH_RC)?;
+            std::fs::write(&rc_path, with(BASH_RC, BASH_READY_RC))?;
             Ok(Some(LocalIntegration {
                 program: shell.to_string(),
                 // GNU bash requires long options before short options;
@@ -45,12 +86,13 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![rc_path],
+                prompt_marker: marker,
             }))
         }
         "zsh" => {
             let zdotdir = temp_dir.join(format!("voltius-zdotdir-{session_id}"));
             std::fs::create_dir_all(&zdotdir)?;
-            std::fs::write(zdotdir.join(".zshenv"), ZSH_ZSHENV)?;
+            std::fs::write(zdotdir.join(".zshenv"), with(ZSH_ZSHENV, ZSH_READY_HOOKS))?;
             let orig = std::env::var("ZDOTDIR")
                 .or_else(|_| std::env::var("HOME"))
                 .unwrap_or_default();
@@ -62,11 +104,12 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                     ("ZDOTDIR_ORIG".into(), orig),
                 ],
                 tempfiles: vec![zdotdir],
+                prompt_marker: marker,
             }))
         }
         "pwsh" | "powershell" => {
             let script_path = temp_dir.join(format!("voltius-pwsh-{session_id}.ps1"));
-            std::fs::write(&script_path, PWSH_SCRIPT)?;
+            std::fs::write(&script_path, with(PWSH_SCRIPT, PWSH_READY_HOOK))?;
             Ok(Some(LocalIntegration {
                 program: shell.to_string(),
                 args: vec![
@@ -76,6 +119,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 ],
                 env: vec![],
                 tempfiles: vec![script_path],
+                prompt_marker: marker,
             }))
         }
         "cmd" => {
@@ -89,6 +133,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 args: vec!["/k".into(), bat_path.to_string_lossy().into_owned()],
                 env: vec![],
                 tempfiles: vec![bat_path],
+                prompt_marker: None,
             }))
         }
         "wsl" => {
@@ -104,6 +149,7 @@ pub fn prepare_local(shell: &str, session_id: &str) -> std::io::Result<Option<Lo
                 args: vec!["--".into(), "sh".into(), "-c".into(), wsl_exec_command()],
                 env: vec![],
                 tempfiles: vec![],
+                prompt_marker: None,
             }))
         }
         // fish already emits OSC 7 on every prompt. Unknown shells fall
@@ -526,7 +572,8 @@ pub fn tmux_session_key(session_id: &str) -> String {
 /// still expands in this outer shell exactly as when it was inlined.
 ///
 /// tmux writes to stderr only when it cannot start (no terminfo for `$TERM`); the session
-/// then falls back to a plain shell instead of closing.
+/// then falls back to a plain shell instead of closing. That shell's own status is dropped:
+/// a non-zero exit means the multiplexer was killed.
 pub fn persistent_exec_command(session_key: &str, inner: &str) -> String {
     let script = format!(
         r#"{raw_fn}
@@ -564,7 +611,8 @@ EOF
     [ -n "$CC" ] && R none
     cat "$E" >&2
     rm -f "$E"
-    exec sh -c "$V" <&2
+    sh -c "$V" <&2
+    exit 0
   fi
   [ "$E" = /dev/null ] || rm -f "$E"
   exit $X
@@ -635,7 +683,7 @@ exit 97
 /// One-shot existence probe mirroring the wrapper's tmux-first order. Prints
 /// VOLTIUS_PRESENT when the session is alive, VOLTIUS_NOMUX when the host has
 /// neither multiplexer (a Voltius-installed tmux counts as one); `screen -wipe` first so a
-/// dead entry doesn't read as present.
+/// dead entry doesn't read as present. VOLTIUS_STOPPING: the host is going down.
 pub fn persistent_probe_command(session_key: &str) -> String {
     let script = format!(
         r#"{TMUX_FIND}{TMUX_PICK}if F {session_key}; then
@@ -646,6 +694,7 @@ elif command -v screen >/dev/null 2>&1; then
 elif P; [ -z "$T" ]; then
   printf VOLTIUS_NOMUX
 fi
+[ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && printf VOLTIUS_STOPPING
 true"#
     );
     encode_wrapper(&script)
@@ -1420,6 +1469,32 @@ mod tests {
         assert!(script.trim_end().ends_with("true"));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn persistent_probe_reports_a_host_that_is_shutting_down() {
+        let dir = ttl_scratch("stopping");
+        let path = fake_bin_path(
+            &dir.join("bin"),
+            &[
+                ("tmux", "#!/bin/sh\n[ \"$1\" = -V ] && echo 'tmux 3.4'\n"),
+                ("systemctl", "#!/bin/sh\necho \"$STATE\"\n"),
+            ],
+        );
+        for (state, stopping) in [("stopping", true), ("running", false), ("degraded", false)] {
+            let out = std::process::Command::new("sh")
+                .arg("-c")
+                .arg(decode_bootstrap(&persistent_probe_command("voltius_s1")))
+                .env("PATH", &path)
+                .env("HOME", &dir)
+                .env("STATE", state)
+                .output()
+                .expect("sh runs");
+            let out = String::from_utf8_lossy(&out.stdout).into_owned();
+            assert_eq!(out.contains("VOLTIUS_STOPPING"), stopping, "{state}: {out}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn test_colors() -> crate::ssh::control_mode::TerminalColors {
         crate::ssh::control_mode::TerminalColors {
             fg: "#101820".into(),
@@ -1453,7 +1528,10 @@ mod tests {
         let failed = script
             .find(r#"if [ $X -ne 0 ] && [ -s "$E" ]; then"#)
             .unwrap();
-        let shell = script[failed..].find(r#"exec sh -c "$V" <&2"#).unwrap() + failed;
+        let shell = script[failed..]
+            .find("sh -c \"$V\" <&2\n    exit 0")
+            .unwrap()
+            + failed;
         let screen = script.find("elif command -v screen").unwrap();
         assert!(run < failed && shell < screen, "{script}");
         assert!(script[failed..shell].contains(r#"[ -n "$CC" ] && R none"#));
@@ -1816,7 +1894,7 @@ esac
     #[test]
     fn prepare_local_zsh_writes_zshenv() {
         let session_id = format!("test-zshenv-{}", std::process::id());
-        let result = prepare_local("/bin/zsh", &session_id).expect("prepare_local failed");
+        let result = prepare_local("/bin/zsh", &session_id, false).expect("prepare_local failed");
         let integration = result.expect("expected Some(LocalIntegration) for zsh");
 
         let zdotdir = integration
@@ -1852,12 +1930,152 @@ esac
     }
 
     #[test]
+    fn prompt_ready_marker_is_only_in_local_scripts_when_asked() {
+        let id = format!("test-ready-{}", std::process::id());
+        let plain = prepare_local("/bin/zsh", &id, false)
+            .unwrap()
+            .expect("zsh integration");
+        assert_eq!(plain.prompt_marker, None);
+        let dir = plain
+            .env
+            .iter()
+            .find(|(k, _)| k == "ZDOTDIR")
+            .map(|(_, v)| std::path::PathBuf::from(v))
+            .unwrap();
+        assert!(!std::fs::read_to_string(dir.join(".zshenv"))
+            .unwrap()
+            .contains("7770"));
+        cleanup(&plain.tempfiles);
+
+        let ready = prepare_local("/bin/zsh", &format!("{id}-z"), true)
+            .unwrap()
+            .expect("zsh integration");
+        assert_eq!(ready.prompt_marker, Some(PROMPT_READY_MARKER));
+        let dir = ready
+            .env
+            .iter()
+            .find(|(k, _)| k == "ZDOTDIR")
+            .map(|(_, v)| std::path::PathBuf::from(v))
+            .unwrap();
+        let script = std::fs::read_to_string(dir.join(".zshenv")).unwrap();
+        assert!(script.contains("7770;voltius-ready"), "{script}");
+        cleanup(&ready.tempfiles);
+
+        for shell in ["/bin/bash", "pwsh"] {
+            let shell_id = format!("{id}-{}", shell.trim_start_matches('/').replace('/', "-"));
+            let integration = prepare_local(shell, &shell_id, true).unwrap().unwrap();
+            assert_eq!(integration.prompt_marker, Some(PROMPT_READY_MARKER));
+            let path = integration
+                .args
+                .iter()
+                .find(|a| a.contains(&shell_id) && std::path::Path::new(a).exists())
+                .expect("script path in args");
+            assert!(std::fs::read_to_string(path)
+                .unwrap()
+                .contains("7770;voltius-ready"));
+            cleanup(&integration.tempfiles);
+        }
+    }
+
+    #[test]
+    fn bash_ready_hook_survives_a_trailing_semicolon_in_prompt_command() {
+        let available = std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| out.status.success());
+        if !available {
+            return;
+        }
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        let rc_path =
+            std::env::temp_dir().join(format!("voltius-ready-bash-{}", uuid::Uuid::new_v4()));
+        let script = format!(
+            "{}\n{}",
+            bash_hooks!("file://%s%s", "$HOSTNAME"),
+            BASH_READY_RC
+        );
+        std::fs::write(&rc_path, script).unwrap();
+        let rc_arg = rc_path.to_string_lossy().replace('\\', "/");
+        let mut child = Command::new("bash")
+            .args(["--rcfile", &rc_arg, "-i"])
+            .env("PROMPT_COMMAND", "true; ")
+            .env("PS1", "$ ")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("bash starts");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"true\nexit\n")
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let _ = std::fs::remove_file(&rc_path);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(text.contains("7770;voltius-ready"), "{text:?}");
+        assert!(text.contains("133;D;"), "{text:?}");
+        assert!(!text.contains("syntax error"), "{text:?}");
+    }
+
+    #[test]
+    fn pwsh_ready_hook_preserves_the_failed_command_status() {
+        if std::process::Command::new("pwsh")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "exit 0",
+            ])
+            .status()
+            .is_err()
+        {
+            return;
+        }
+        let id = uuid::Uuid::new_v4();
+        let script = format!(
+            r#"$PROFILE = Join-Path ([IO.Path]::GetTempPath()) 'voltius-no-profile-{id}.ps1'
+{PWSH_SCRIPT}
+{PWSH_READY_HOOK}
+$global:LASTEXITCODE = 0
+Get-Item -ErrorAction SilentlyContinue -Path (Join-Path ([IO.Path]::GetTempPath()) 'voltius-missing-{id}') | Out-Null
+prompt | Out-Null
+"#
+        );
+        let out = std::process::Command::new("pwsh")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                &script,
+            ])
+            .output()
+            .expect("pwsh runs");
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(text.contains("7770;voltius-ready"), "{text:?}");
+        assert!(text.contains("133;D;1"), "{text:?}");
+        assert!(!text.contains("133;D;0"), "{text:?}");
+    }
+
+    #[test]
     fn prepare_local_bash_passes_long_option_before_short() {
         // GNU bash rejects a `--long` option that appears after a short option
         // (`bash -i --rcfile FILE` => "bash: --: invalid option"). The rcfile
         // long option must come before `-i`.
         let session_id = format!("test-bashrc-{}", std::process::id());
-        let integration = prepare_local("/usr/bin/bash", &session_id)
+        let integration = prepare_local("/usr/bin/bash", &session_id, false)
             .expect("prepare_local failed")
             .expect("expected Some(LocalIntegration) for bash");
 
@@ -1913,9 +2131,14 @@ esac
         }
         assert!(BASH_RC.contains("PS0="));
         assert!(ZSH_ZSHENV.contains("preexec_functions+=(__voltius_run)"));
+        assert!(!BASH_RC.contains("133;B"));
+        assert!(!ZSH_ZSHENV.contains("133;B"));
+        assert!(!PWSH_SCRIPT.contains("133;B"));
         assert!(!sh_hooks!().contains("133;"));
         assert!(PWSH_SCRIPT.contains("']133;D;' + $code"));
         assert!(PWSH_SCRIPT.contains("']133;C'"));
+        assert!(!BASH_RC.contains("7770"));
+        assert!(!PWSH_SCRIPT.contains("7770"));
     }
 
     #[cfg(target_os = "linux")]
@@ -1948,7 +2171,7 @@ esac
     }
 
     // One D;A pair from the rc's own call, then per line: C when a command
-    // ran, and the D that reports it. The empty line re-reports the last status.
+    // ran, and the D/A that reports it. The empty line re-reports the last status.
     #[cfg(target_os = "linux")]
     const EXPECTED_MARKS: [&str; 12] = [
         "D;0", "A", "D;0", "A", "C", "D;0", "A", "C", "D;1", "A", "D;1", "A",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import type { PluginSession } from "@/plugins/api";
 import { EMPTY_HOST_METRICS, hostKey, type HostMetrics, type HostMetricsHub } from "./hostMetricsHub";
+import { isRawTerminalSession } from "@/plugins/sessionTargets";
 
 /** Live metrics for the session's host. Tabs of the same host share one stream and history.
  *  Shared by desktop MetricsPanel + mobile Metrics screen. */
@@ -12,7 +13,7 @@ export function useHostMetrics(
   const streaming =
     !!session &&
     session.status === "connected" &&
-    session.type !== "serial" &&
+    !isRawTerminalSession(session) &&
     !opts.localUnsupported &&
     !opts.paused;
   const key = streaming ? hostKey(session) : null;

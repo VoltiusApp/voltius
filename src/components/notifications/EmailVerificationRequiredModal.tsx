@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, ModalCard } from "@/components/shared/Modal";
+import { DialogButton, HeroDialog } from "@/components/shared/AdaptiveDialog";
 import { resendVerificationEmail } from "@/services/account";
 import { EMAIL_VERIFICATION_REQUIRED_EVENT } from "@/services/billingCheckout";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
@@ -43,34 +43,22 @@ export function EmailVerificationRequiredModal() {
     }
   }
 
-  return (
-    <Modal onClose={() => setVisible(false)}>
-      <ModalCard className="flex flex-col gap-4 animate-fadeIn p-8" style={{ width: "min(28rem, 92vw)" }}>
-        <div>
-          <p className="text-base font-semibold text-(--t-text-primary) mb-1">
-            {t("notifications.emailVerification.modal.title")}
-          </p>
-          <p className="text-sm text-(--t-text-muted) leading-relaxed">
-            {t("notifications.emailVerification.modal.body")}
-          </p>
-        </div>
+  const close = () => setVisible(false);
 
-        <div className="flex flex-col gap-2">
-          <button
-            onClick={() => void handleResend()}
-            disabled={sending}
-            className="btn btn-primary w-full py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60"
-          >
-            {sending ? t("notifications.emailVerification.modal.resending") : t("notifications.emailVerification.modal.resend")}
-          </button>
-          <button
-            onClick={() => setVisible(false)}
-            className="btn btn-ghost w-full py-2.5 rounded-lg text-sm"
-          >
-            {t("common.action.close")}
-          </button>
-        </div>
-      </ModalCard>
-    </Modal>
+  return (
+    <HeroDialog
+      onClose={close}
+      title={t("notifications.emailVerification.modal.title")}
+      body={t("notifications.emailVerification.modal.body")}
+      className="flex flex-col gap-4 animate-fadeIn p-8"
+      style={{ width: "min(28rem, 92vw)" }}
+    >
+      <div className="flex flex-col gap-2">
+        <DialogButton tone="primary" onClick={() => void handleResend()} disabled={sending}>
+          {sending ? t("notifications.emailVerification.modal.resending") : t("notifications.emailVerification.modal.resend")}
+        </DialogButton>
+        <DialogButton tone="ghost" onClick={close}>{t("common.action.close")}</DialogButton>
+      </div>
+    </HeroDialog>
   );
 }

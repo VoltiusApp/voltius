@@ -104,3 +104,18 @@ test("levelOf describes any folder, and a missing one as the root", () => {
   expect(prod.ejectTargetFolderId).toBe("servers");
   expect(result.current.levelOf("gone")).toMatchObject({ activeFolderId: null, folderPath: [] });
 });
+
+test("folders follow the page's sort mode at every level", () => {
+  const folders = [
+    { id: "b", parent_folder_id: null, name: "Beta", created_at: "2026-01-01T00:00:00Z" },
+    { id: "a", parent_folder_id: null, name: "alpha", created_at: "2026-03-01T00:00:00Z" },
+    { id: "c", parent_folder_id: null, name: "Gamma", created_at: "2026-02-01T00:00:00+00:00" },
+  ];
+  const ids = (mode: Parameters<typeof useFolderNavigation>[2]) =>
+    renderHook(() => useFolderNavigation(folders, undefined, mode)).result.current.visibleFolders.map((f) => f.id);
+  expect(ids(undefined)).toEqual(["b", "a", "c"]);
+  expect(ids("name-asc")).toEqual(["a", "b", "c"]);
+  expect(ids("name-desc")).toEqual(["c", "b", "a"]);
+  expect(ids("newest")).toEqual(["a", "c", "b"]);
+  expect(ids("oldest")).toEqual(["b", "c", "a"]);
+});

@@ -25,10 +25,6 @@
       "filterPlaceholder": "Filter snippets...",
       "gridLabel": "Grid",
       "listLabel": "List",
-      "sortNameAsc": "A → Z",
-      "sortNameDesc": "Z → A",
-      "sortNewest": "Newest first",
-      "sortOldest": "Oldest first",
       "newSnippet": "New Snippet",
       "newSnippetOptions": "New snippet options",
       "newFolder": "New Folder"
@@ -75,9 +71,17 @@
         "date": "Today — YYYY-MM-DD",
         "datetime": "Date + time — YYYY-MM-DD HH:MM:SS",
         "timestamp": "Unix timestamp",
-        "clipboard": "Current clipboard contents"
+        "clipboard": "Current clipboard contents",
+        "connectionSudoPassword": "Host's saved sudo password (whole snippet only)",
+        "connectionPort": "Active SSH port",
+        "connectionOs": "Detected OS of the host",
+        "terminalCwd": "Current directory of each terminal",
+        "terminalSelection": "Text selected in the terminal",
+        "time": "Time — HH:MM:SS",
+        "uuid": "Random UUID, the same for every host in one run"
       },
-      "syntaxHint": "Type <code>{{open}}</code> for autocomplete. Custom prompts: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>"
+      "syntaxHint": "Type <code>{{open}}</code> for autocomplete. Custom prompts: <code>{{prompt}}</code> — text · number · password · boolean · <code>{{choice}}</code>",
+      "sudoPasswordMixed": "{{variable}} only works as the whole snippet. Make a snippet that is just this variable and run it when sudo asks for the password."
     },
     "step": {
       "kind": {
@@ -237,6 +241,57 @@
       "destination": "They will be added to the {{vault}} vault.",
       "action": "Install",
       "failed": "Could not install these snippets"
+    },
+    "variable": {
+      "unknown": "Not sent to {{targets}}: {{variables}} has no value there, or one that a shell could run.",
+      "unknownHere": "{{variables}} has no value on this host, or one that a shell could run, so nothing was run.",
+      "button": "Variable",
+      "title": "Insert variable",
+      "search": "Search variables",
+      "noMatch": "No variable matches.",
+      "sudoWholeOnly": "Only works as the whole snippet. Clear the editor to use it.",
+      "ask": "Ask when run…",
+      "askHint": "Prompt for a value each time the snippet runs",
+      "name": "Name",
+      "namePlaceholder": "environment",
+      "nameReserved": "That name is a built-in variable.",
+      "nameInvalid": "Letters, digits, _ and -, starting with a letter.",
+      "type": "Type",
+      "choices": "Choices, comma-separated",
+      "default": "Default",
+      "optional": "Optional",
+      "label": "Label shown when asked",
+      "insert": "Insert",
+      "update": "Update everywhere",
+      "edit": "Edit variable",
+      "groups": {
+        "host": "Host",
+        "terminal": "Terminal",
+        "time": "Time",
+        "clipboard": "Clipboard",
+        "sudo": "Sudo"
+      },
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "password": "Password",
+        "boolean": "Yes/No",
+        "choice": "Choice"
+      }
+    },
+    "local": {
+      "startupNotRun": "Not sent, because the startup command did not run."
+    },
+    "sudo": {
+      "sent": "Sudo password sent to {{targets}}.",
+      "skipped": {
+        "notSsh": "{{targets}}: only SSH terminals get a sudo password.",
+        "noPassword": "{{targets}}: no sudo password saved.",
+        "atPrompt": "{{targets}}: no command is running, so nothing is asking for a password."
+      },
+      "unknown": "{{targets}}: shell integration is off, so Voltius can't tell whether sudo is asking. Send only if it is.",
+      "sendAnyway": "Send anyway",
+      "mixed": "\"{{name}}\" was not run: {{variable}} only works as the whole snippet, run from a terminal."
     }
   }
 }

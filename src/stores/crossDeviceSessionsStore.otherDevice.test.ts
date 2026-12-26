@@ -25,3 +25,11 @@ test("false when only MY device lists it (self excluded)", () => {
   });
   expect(otherDeviceListsSession("s1")).toBe(false);
 });
+
+test("markClosed records the reason with the tombstone", () => {
+  useCrossDeviceSessionsStore.getState().markClosed("s1", "closed");
+  useCrossDeviceSessionsStore.getState().markClosed("s2", "gone");
+  const { tombstones } = useCrossDeviceSessionsStore.getState();
+  expect(tombstones.s1.reason).toBe("closed");
+  expect(tombstones.s2.reason).toBe("gone");
+});

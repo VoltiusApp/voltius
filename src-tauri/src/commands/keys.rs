@@ -19,6 +19,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "tags",
     "folder_id",
     "vault_id",
+    "sort_key",
 ];
 
 vault_object_commands!(
@@ -49,6 +50,7 @@ fn build_key(id: String, data: SshKeyFormData, now: &str, created_at: Option<Str
         deleted_at: None,
         pinned: data.pinned,
         clocks: initial_clocks(CLOCK_FIELDS, now),
+        sort_key: None,
     }
 }
 
@@ -103,6 +105,7 @@ mod tests {
             "folder_id",
             "key_type",
             "name",
+            "sort_key",
             "tags",
             "vault_id"
         ],

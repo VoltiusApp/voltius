@@ -1,14 +1,16 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MergeView } from "@codemirror/merge";
 import { EditorView, keymap } from "@codemirror/view";
 import { history, historyKeymap } from "@codemirror/commands";
-import { readEditorFile, writeEditorFile } from "@/services/sftp";
+import { changedSinceRead, readEditorFile, writeEditorFile, type FileStamp } from "@/services/sftp";
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { useThemeStore } from "@/stores/themeStore";
 import { useEditorStore, type DiffDoc, type DiffSide } from "@/stores/editorStore";
 import { languageForPath } from "./languageForPath";
 import { shouldHandleSaveKey } from "./editorSaveKey";
+import { isShownTab } from "./shownTab";
 import { sideMeta, type DiffPane } from "./diffSave";
 import { cmTheme } from "./cmTheme";
 import { IconBtn } from "@/components/filetransfer/FilePane";
@@ -17,6 +19,7 @@ import { activeChunkIndex, nextChunkIndex, prevChunkIndex } from "./diffChunks";
 import "./diffRibbons.css";
 
 export function DiffTab({ doc }: { doc: DiffDoc }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDiffDirty = useEditorStore((s) => s.setDiffDirty);
@@ -40,6 +43,8 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
   const [savingB, setSavingB] = useState(false);
   const [errorA, setErrorA] = useState<string | null>(null);
   const [errorB, setErrorB] = useState<string | null>(null);
+  const stamps = useRef<Record<DiffPane, FileStamp | null>>({ a: null, b: null });
+  const [changed, setChanged] = useState<Record<DiffPane, boolean>>({ a: false, b: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +58,7 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
         if (cancelled) return;
         baseA.current = a.content;
         baseB.current = b.content;
+        stamps.current = { a: a.stamp, b: b.stamp };
         contentA.current = a.content;
         contentB.current = b.content;
         setDirtyA(false);
@@ -67,7 +73,7 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
     };
   }, [doc.id, maxBytes, doc.left.sftpId, doc.left.path, doc.right.sftpId, doc.right.path]);
 
-  const doSave = async (side: DiffPane) => {
+  const doSave = async (side: DiffPane, overwrite = false) => {
     const view = side === "a" ? mergeRef.current?.a : mergeRef.current?.b;
     if (!view) return;
     const text = view.state.doc.toString();
@@ -78,12 +84,15 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
     const baseRef = side === "a" ? baseA : baseB;
     setSaving(true);
     try {
-      await writeEditorFile(meta.sftpId, meta.path, text);
+      stamps.current[side] = await writeEditorFile(meta.sftpId, meta.path, text, overwrite ? null : stamps.current[side]);
       baseRef.current = text;
       setDirty(false);
       setErr(null);
+      setChanged((c) => ({ ...c, [side]: false }));
     } catch (e) {
-      setErr(typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
+      const moved = changedSinceRead(e);
+      setChanged((c) => ({ ...c, [side]: moved }));
+      setErr(moved ? t("errors.file-changed-since-read") : typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -98,7 +107,7 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const isActive = useEditorStore.getState().activeTabId === doc.id;
+      const isActive = isShownTab(doc);
       if (!shouldHandleSaveKey(e, isActive)) return;
       e.preventDefault();
       const mv = mergeRef.current;
@@ -106,8 +115,8 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
       if (mv.a.state.doc.toString() !== baseA.current) void saveRef.current("a");
       if (mv.b.state.doc.toString() !== baseB.current) void saveRef.current("b");
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
   }, [doc.id]);
 
   useEffect(() => {
@@ -173,7 +182,7 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
 
   if (error)
     return (
-      <div className="p-4 text-sm" style={{ color: "var(--t-error, #ef4444)" }}>
+      <div className="p-4 text-sm" style={{ color: "var(--t-status-error)" }}>
         {error}
       </div>
     );
@@ -223,8 +232,8 @@ export function DiffTab({ doc }: { doc: DiffDoc }) {
       </div>
       {(errorA || errorB) && (
         <div className="flex shrink-0 gap-2 border-b" style={{ borderColor: "var(--t-border)" }}>
-          {errorA && <SaveErrorBanner label={doc.left.path} msg={errorA} onRetry={() => void doSave("a")} onDismiss={() => setErrorA(null)} />}
-          {errorB && <SaveErrorBanner label={doc.right.path} msg={errorB} onRetry={() => void doSave("b")} onDismiss={() => setErrorB(null)} />}
+          {errorA && <SaveErrorBanner label={doc.left.path} msg={errorA} overwrite={changed.a} onRetry={() => void doSave("a", changed.a)} onDismiss={() => setErrorA(null)} />}
+          {errorB && <SaveErrorBanner label={doc.right.path} msg={errorB} overwrite={changed.b} onRetry={() => void doSave("b", changed.b)} onDismiss={() => setErrorB(null)} />}
         </div>
       )}
       <div ref={hostRef} className="min-h-0 flex-1 overflow-auto" />
@@ -253,7 +262,7 @@ function SideControls({
         title={saving ? t("common.state.saving") : t("fileTransfer.editor.common.saveCtrlS")}
         onClick={() => { if (!saving) onSave(); }}
       />
-      {dirty && <span className="shrink-0" style={{ color: "var(--t-accent-warn, #f59e0b)" }}>●</span>}
+      {dirty && <span className="shrink-0" style={{ color: "var(--t-status-warning)" }}>●</span>}
       <span className="truncate min-w-0" style={{ color: "var(--t-text-dim)" }}>
         {meta.hostLabel}:{meta.path}
       </span>
@@ -264,11 +273,13 @@ function SideControls({
 function SaveErrorBanner({
   label,
   msg,
+  overwrite,
   onRetry,
   onDismiss,
 }: {
   label: string;
   msg: string;
+  overwrite: boolean;
   onRetry: () => void;
   onDismiss: () => void;
 }) {
@@ -283,7 +294,9 @@ function SaveErrorBanner({
     >
       <span className="shrink-0">⚠</span>
       <span className="truncate min-w-0">{t("fileTransfer.editor.diff.saveErrorLine", { label, msg })}</span>
-      <button className="ml-auto shrink-0 px-1 rounded" title={t("fileTransfer.editor.common.retrySave")} onClick={onRetry}>{t("fileTransfer.editor.common.retry")}</button>
+      <button className="ml-auto shrink-0 px-1 rounded" title={overwrite ? undefined : t("fileTransfer.editor.common.retrySave")} onClick={onRetry}>
+        {t(overwrite ? "fileTransfer.editor.conflict.overwrite" : "fileTransfer.editor.common.retry")}
+      </button>
       <button className="shrink-0 px-1 rounded" title={t("fileTransfer.editor.common.dismiss")} onClick={onDismiss}>×</button>
     </div>
   );

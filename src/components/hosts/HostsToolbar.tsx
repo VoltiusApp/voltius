@@ -87,7 +87,7 @@ export function HomeToolbar({
 
   return (
     <>
-      <div ref={rowRef} className="flex items-center gap-2 px-5 py-2.5 chrome-toolbar">
+      <div ref={rowRef} className="flex items-center gap-2 px-(--bar-gutter) py-2.5 chrome-toolbar">
         <div ref={leftRef} className="flex items-center">
           <ToolbarViewControls
             search={search}
@@ -99,6 +99,7 @@ export function HomeToolbar({
             onLayoutModeChange={onLayoutModeChange}
             sortMode={sortMode}
             onSortModeChange={onSortModeChange}
+            customOrder
             availableTags={availableTags}
             tagCounts={tagCounts}
             tagFilter={tagFilter}

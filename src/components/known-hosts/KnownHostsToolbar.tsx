@@ -31,7 +31,7 @@ export function KnownHostsToolbar({
     <>
       <div
         ref={rowRef}
-        className="flex items-center gap-2 px-5 py-2.5 shrink-0 chrome-toolbar"
+        className="flex items-center gap-2 px-(--bar-gutter) py-2.5 shrink-0 chrome-toolbar"
       >
         <div ref={leftRef} className="flex items-center">
           <ToolbarViewControls

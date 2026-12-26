@@ -358,9 +358,7 @@ pub(super) fn unknown_key_message(key: &str) -> String {
     unknown_message("key", key, policy::key_ids())
 }
 
-pub(super) fn locked_message(what: &str) -> String {
-    format!("{what} is locked by your organization's policy")
-}
+pub(super) use crate::policy::locked_message;
 
 pub(super) fn machine_doc(machine: Option<&Path>) -> PolicyDoc {
     machine

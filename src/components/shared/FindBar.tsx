@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { primaryModifier } from "@/utils/primaryModifier";
+import { findCounter } from "./findCounter";
 
 export type FindOption = "caseSensitive" | "wholeWord" | "regex";
 
@@ -48,15 +49,7 @@ export function FindBar(props: FindBarProps) {
 
   const hasQuery = query.length > 0;
   const showError = invalidRegex || (hasQuery && resultCount === 0);
-  const counter = !hasQuery
-    ? ""
-    : invalidRegex
-      ? t("terminal.search.invalid")
-      : resultCount === 0
-        ? t("terminal.search.noResults")
-        : resultIndex < 0
-          ? String(resultCount)
-          : t("terminal.search.resultCounter", { index: resultIndex + 1, count: resultCount });
+  const counter = findCounter(t, { query, invalid: invalidRegex, index: resultIndex, count: resultCount });
 
   function sharedKeys(e: React.KeyboardEvent<HTMLInputElement>): boolean {
     if (e.key === "Escape") {

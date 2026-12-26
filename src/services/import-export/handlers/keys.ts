@@ -2,8 +2,8 @@ import { storeSecret } from "@/services/vault";
 import type { SshKey } from "@/types";
 import type { DataTypeHandler } from "../handler";
 import type { ExportBundle, KeyExport, KeyRefExport } from "../formats";
-import type { ExportCtx, ImportCtx, ReloadFns } from "../context";
-import { dupesOf, resolveRefs, selectionMethods, skipItem } from "../context";
+import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
+import { dupesOf, importItem, linkTo, resolveRefs, selectionMethods, skipItem } from "../context";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { fetchKeySecrets, storeKeySecrets } from "../secretsLogic";
 
@@ -36,26 +36,25 @@ export const keysHandler: DataTypeHandler = {
   },
 
   async importItems(bundle: ExportBundle, ctx: ImportCtx) {
-    let imported = 0; let errors = 0;
+    const tally: ImportTally = { imported: 0, errors: 0 };
     resolveRefs(bundle.keyRefs, dupesOf(ctx).keyRef, ctx.keyEidMap);
     for (const key of bundle.keys) {
       if (skipItem(ctx, key, dupesOf(ctx).key(key), ctx.keyEidMap)) continue;
-      try {
+      await importItem(ctx, tally, key, async () => {
         const saved = await ctx.stores.saveKey({
           name: key.name, key_type: key.key_type,
           ...(key.certificate ? { certificate: key.certificate } : {}),
           tags: ctx.tag ? [...(key.tags ?? []), ctx.tag] : key.tags ?? [],
-          folder_id: key._folder_eid ? ctx.folderEidMap.get(key._folder_eid) : undefined,
+          folder_id: linkTo(ctx, ctx.folderEidMap, key._folder_eid, key.name, "folder"),
           vault_id: ctx.vault_id,
         });
         await storeKeySecrets(key, saved.id, (k, value) =>
           storeSecret(k, value).catch(reportUploadFailure("import")),
         );
         if (key._eid) ctx.keyEidMap.set(key._eid, saved.id);
-        imported++;
-      } catch { errors++; }
+      });
     }
-    return { imported, errors };
+    return tally;
   },
 
   async reload(r: ReloadFns) { await r.loadKeys(); },

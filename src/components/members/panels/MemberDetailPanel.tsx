@@ -18,6 +18,7 @@ import { MemberNameField } from "@/components/members/MemberNameInput";
 import { inviterLabel, memberLabel, secondaryHandle } from "@/services/memberLabel";
 import { groupOverrideRows, useMemberDetailModel, type MemberDetailModel } from "./useMemberDetailModel";
 import { MemberDetailDialogs } from "./MemberDetailDialogs";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface MemberDetailPanelProps {
   member: TeamMember;
@@ -34,7 +35,7 @@ export interface MemberDetailPanelProps {
 }
 
 const PRIMARY_OWNER_LOOK = {
-  desktop: { note: "text-xs", hint: "text-[11px]", button: "px-3 py-2 rounded-lg text-xs", icon: 13 },
+  desktop: { note: "text-xs", hint: "text-2xs", button: "px-3 py-2 rounded-lg text-xs", icon: 13 },
   touch: { note: "text-sm", hint: "text-xs", button: "min-h-12 px-4 rounded-xl text-sm", icon: 16 },
 };
 
@@ -120,7 +121,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
             <button
               onClick={roles.create}
               disabled={model.readOnly.roleBlock !== null}
-              title={roles.readOnlyReason ?? undefined}
+              {...reasonTitle(roles.readOnlyReason)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
               style={{ color: "var(--t-accent)", border: "1px dashed var(--t-accent)", background: "transparent", opacity: 0.7 }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
@@ -145,7 +146,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
           {!overrides.lockedEmpty && (
             <>
             {readOnlyReason && (
-              <p className="text-[10px] text-(--t-text-dim) mb-1">{readOnlyReason}</p>
+              <p className="text-3xs text-(--t-text-dim) mb-1">{readOnlyReason}</p>
             )}
             {overrides.rows.length > 6 && (
               <div className="relative mb-2">
@@ -196,7 +197,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
         </FormSection>
 
         {remove.leaveBlocked && (
-          <p className="text-[11px] px-1 text-(--t-text-secondary)">{t("members.ownership.leaveBlocked")}</p>
+          <p className="text-2xs px-1 text-(--t-text-secondary)">{t("members.ownership.leaveBlocked")}</p>
         )}
 
         {/* Danger zone */}
@@ -204,7 +205,7 @@ export function MemberDetailPanel({ onClose, ...props }: MemberDetailPanelProps)
           <button
             onClick={remove.open}
             disabled={remove.disabled}
-            title={remove.title}
+            {...reasonTitle(remove.title)}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: "var(--t-bg-elevated)",

@@ -179,3 +179,19 @@ test("role_flash_timer_is_cleared_on_unmount", async () => {
     vi.useRealTimers();
   }
 });
+
+test("a failed rename reads as failed, also after the stored name is put back", async () => {
+  vi.useFakeTimers();
+  try {
+    const setMemberName = vi.fn().mockRejectedValue(new Error("nope"));
+    useTeamStore.setState({ setMemberName });
+    const result = model(U1);
+    act(() => result.current.name.setValue("Amber"));
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(setMemberName).toHaveBeenCalledTimes(1);
+    expect(result.current.name.error).toBe("nope");
+    expect(result.current.name.saveState).toBe("error");
+  } finally {
+    vi.useRealTimers();
+  }
+});

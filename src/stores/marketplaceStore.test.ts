@@ -107,7 +107,7 @@ test("matching cssHash fetches and injects the stylesheet, and records the hash"
 
   const meta = useMarketplaceStore.getState().installedMeta.find((m) => m.id === "p1");
   expect(meta?.cssHash).toBe(cssHash);
-  expect(h.importPluginModule).toHaveBeenCalledWith(JS_TEXT, CSS_TEXT, "p1");
+  expect(h.loadPlugin).toHaveBeenCalledWith(expect.anything(), expect.any(Function), true, false, CSS_TEXT);
   const wroteCss = h.invoke.mock.calls.some(
     ([cmd, args]) => cmd === "plugin_write_file" && (args as { filename: string }).filename === "voltius.css",
   );

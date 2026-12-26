@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { logFailure } from "@/lib/logger";
 
-export type SaveState = "idle" | "dirty" | "saving" | "saved";
+export type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 
 const DEFAULT_DELAY = 600;
 const SAVED_DISPLAY_MS = 2000;
@@ -38,19 +39,29 @@ export function useAutosave({
 
   const markDirty = useCallback(() => { dirtyRef.current = true; }, []);
 
-  const markSaved = useCallback(() => {
-    setSaveState("saved");
+  // Every result drops the timer of an earlier "saved", which would blank it.
+  const showState = useCallback((state: SaveState) => {
     if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-    savedTimerRef.current = setTimeout(() => setSaveState("idle"), SAVED_DISPLAY_MS);
+    setSaveState(state);
   }, []);
+
+  const markSaved = useCallback(() => {
+    showState("saved");
+    savedTimerRef.current = setTimeout(() => setSaveState("idle"), SAVED_DISPLAY_MS);
+  }, [showState]);
+
+  const markFailed = useCallback((e: unknown) => {
+    logFailure("autosave")(e);
+    showState("error");
+  }, [showState]);
 
   const runSave = useCallback(() => {
     pendingRef.current = false;
-    setSaveState("saving");
+    showState("saving");
     const result = onSaveRef.current();
-    if (result instanceof Promise) result.then(markSaved, markSaved);
+    if (result instanceof Promise) result.then(markSaved, markFailed);
     else markSaved();
-  }, [markSaved]);
+  }, [showState, markSaved, markFailed]);
 
   const schedule = useCallback((): (() => void) | undefined => {
     if (!dirtyRef.current) return undefined;

@@ -75,6 +75,7 @@ pub struct Domain {
     pub max_rules: Option<usize>,
     pub max_words: Option<usize>,
     pub max_length: Option<usize>,
+    pub max_pattern_length: Option<usize>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -144,6 +145,16 @@ pub struct PolicyDoc {
     pub version: u32,
     pub policy: BTreeMap<String, Value>,
     pub defaults: BTreeMap<String, Value>,
+}
+
+impl PolicyDoc {
+    pub fn locked_bool(&self, key: &str) -> Option<bool> {
+        self.policy.get(key).and_then(Value::as_bool)
+    }
+}
+
+pub fn locked_message(what: &str) -> String {
+    format!("{what} is locked by your organization's policy")
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
@@ -370,10 +381,32 @@ fn keyword_text_check(s: Option<&Value>, what: &str, max_len: usize) -> Check {
     }
 }
 
+fn keyword_list_check(
+    list: Option<&Value>,
+    name: &str,
+    max_words: usize,
+    what: &str,
+    max_len: usize,
+) -> Check {
+    let Some(words) = list
+        .and_then(Value::as_array)
+        .filter(|w| (1..=max_words).contains(&w.len()))
+    else {
+        return fail(format!("{name} must be a list of 1 to {max_words} strings"));
+    };
+    words
+        .iter()
+        .try_for_each(|w| keyword_text_check(Some(w), what, max_len))
+}
+
 fn keyword_rule_check(d: &Domain, rule: &Value, seen: &mut HashSet<String>) -> Check {
     let max_len = d.max_length.unwrap_or(usize::MAX);
     let max_words = d.max_words.unwrap_or(usize::MAX);
-    let o = object_with(rule, "a rule", &["id", "color", "words", "enabled"])?;
+    let o = object_with(
+        rule,
+        "a rule",
+        &["id", "color", "words", "enabled", "regex", "patterns"],
+    )?;
     keyword_text_check(o.get("id"), "id", max_len)?;
     let id = o["id"].as_str().unwrap_or_default();
     if !seen.insert(id.to_string()) {
@@ -387,20 +420,22 @@ fn keyword_rule_check(d: &Domain, rule: &Value, seen: &mut HashSet<String>) -> C
     {
         return fail(format!("color must be one of: {}", colors.join(", ")));
     }
-    let Some(words) = o
-        .get("words")
-        .and_then(Value::as_array)
-        .filter(|w| (1..=max_words).contains(&w.len()))
-    else {
-        return fail(format!("words must be a list of 1 to {max_words} strings"));
+    for flag in ["enabled", "regex"] {
+        if o.get(flag).is_some_and(|f| !f.is_boolean()) {
+            return fail(format!("{flag} must be a boolean"));
+        }
+    }
+    let pattern = ("a pattern", d.max_pattern_length.unwrap_or(usize::MAX));
+    let (what, max_len) = match o.get("regex") {
+        Some(Value::Bool(true)) => pattern,
+        _ => ("a word", max_len),
     };
-    for w in words {
-        keyword_text_check(Some(w), "a word", max_len)?;
+    keyword_list_check(o.get("words"), "words", max_words, what, max_len)?;
+    // What the app keeps aside when a rule's regex switch is turned off.
+    match o.get("patterns") {
+        Some(kept) => keyword_list_check(Some(kept), "patterns", max_words, pattern.0, pattern.1),
+        None => Ok(()),
     }
-    if o.get("enabled").is_some_and(|e| !e.is_boolean()) {
-        return fail("enabled must be a boolean");
-    }
-    Ok(())
 }
 
 fn keyword_rules_check(d: &Domain, v: &Value) -> Check {
@@ -764,10 +799,14 @@ fn is_range_entry(v: &Value) -> bool {
 
 pub fn lock_problem(layer: Layer, key: &str) -> Option<String> {
     match (layer, key_def(key)?.lock) {
-        (Layer::Policy, LockKind::Never) => Some(
-            "appSettings.plugins.overrides cannot be locked; use plugins.enabled / plugins.disabled"
-                .to_string(),
-        ),
+        (Layer::Policy, LockKind::Never) => {
+            let hint = if key == "appSettings.plugins.overrides" {
+                "; use plugins.enabled / plugins.disabled"
+            } else {
+                ""
+            };
+            Some(format!("{key} cannot be locked{hint}"))
+        }
         (Layer::Defaults, LockKind::Only) => Some(format!("{key} belongs under policy")),
         _ => None,
     }
@@ -872,12 +911,14 @@ pub fn parse(text: &str) -> (PolicyDoc, Vec<Issue>) {
     )
 }
 
-pub const TEAM_REFUSED_KEYS: [&str; 5] = [
+pub const TEAM_REFUSED_KEYS: [&str; 7] = [
     "server.url",
     "server.allowOther",
     "server.previousUrls",
     "enrollment.token",
     "plugins.install",
+    "updates.check",
+    "updates.autoDownload",
 ];
 
 pub fn check_team_doc(text: &str) -> (PolicyDoc, Vec<Issue>) {
@@ -1659,6 +1700,18 @@ mod tests {
     }
 
     #[test]
+    fn parse_keeps_a_regex_rule_longer_than_a_keyword() {
+        let rule = json!([
+            {"id":"a","color":"red","words":["\\d".repeat(100)],"regex":true},
+            {"id":"b","color":"red","words":["\\s".repeat(32)],"patterns":["\\S".repeat(100)]},
+        ]);
+        let (doc, issues) =
+            parse(&json!({"policy":{"appSettings.terminal.keywordRules":rule}}).to_string());
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(doc.policy["appSettings.terminal.keywordRules"], rule);
+    }
+
+    #[test]
     fn parse_rejects_bad_entries() {
         let rules = |n: usize| {
             let r: Vec<Value> = (0..n)
@@ -1692,6 +1745,9 @@ mod tests {
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":{"max":"24"}}"#.into(), "min and max must be numbers and allowed a list"),
             ("policy", "appSettings.detachedTtlHours".into(), r#"{"$range":[1]}"#.into(), "a range must be an object"),
             ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["\u{1F600}".repeat(33)]}]).to_string(), "at most 64"),
+            ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["x"],"regex":1}]).to_string(), "regex must be a boolean"),
+            ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["x".repeat(257)],"regex":true}]).to_string(), "at most 256"),
+            ("policy", "appSettings.terminal.keywordRules".into(), json!([{"id":"a","color":"red","words":["x"],"patterns":["x".repeat(257)]}]).to_string(), "at most 256"),
             ("policy", "appSettings.proxy".into(), r#"{"mode":"none","extra":1}"#.into(), "unknown field extra"),
             ("policy", "appSettings.terminal.keywordRules".into(), rules(21), "at most 20"),
             ("policy", "appSettings.terminal.keywordRules".into(), dup, "duplicate"),
@@ -2154,6 +2210,26 @@ mod tests {
     }
 
     #[test]
+    fn update_keys_are_machine_only_bools() {
+        let text = r#"{"version":1,"policy":{"updates.check":false,"updates.autoDownload":true}}"#;
+        let (doc, issues) = parse(text);
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(doc.locked_bool("updates.check"), Some(false));
+        assert_eq!(doc.locked_bool("updates.autoDownload"), Some(true));
+        assert!(is_enforced("updates.check") && is_enforced("updates.autoDownload"));
+        assert!(!is_default_applied("updates.check"));
+        let (_, wrong) = parse(r#"{"policy":{"updates.check":"off"}}"#);
+        assert_eq!(
+            wrong.iter().map(|i| i.kind).collect::<Vec<_>>(),
+            [IssueKind::Type]
+        );
+        let (team, dropped) = check_team_doc(text);
+        assert!(team.policy.is_empty());
+        assert!(dropped.iter().all(|i| i.kind == IssueKind::NotForTeam));
+        assert_eq!(dropped.len(), 2);
+    }
+
+    #[test]
     fn check_team_doc_reports_type_errors_like_parse() {
         let text = json!({"version": 1, "policy": {"sshConfig.import": "yes"}}).to_string();
         let (doc, issues) = check_team_doc(&text);
@@ -2165,6 +2241,14 @@ mod tests {
     fn enrollment_token_in_defaults_is_refused() {
         assert!(lock_problem(Layer::Defaults, "enrollment.token").is_some());
         assert!(lock_problem(Layer::Policy, "enrollment.token").is_none());
+    }
+
+    #[test]
+    fn a_never_lock_key_names_itself() {
+        assert_eq!(
+            lock_problem(Layer::Policy, "appSettings.terminal.extraKeys").as_deref(),
+            Some("appSettings.terminal.extraKeys cannot be locked")
+        );
     }
 
     #[test]

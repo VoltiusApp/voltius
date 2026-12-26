@@ -8,6 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
 vi.mock("@/services/authTokens", () => ({
   getJwt: vi.fn(async () => "jwt"),
+  currentJwt: vi.fn(async () => "jwt"),
   getServerUrl: vi.fn(async () => "https://example.test"),
   isJwtExpiredOrExpiring: vi.fn(() => false),
 }));
@@ -64,6 +65,7 @@ function mockPeerModules(getVersion: ReturnType<typeof vi.fn>) {
   vi.doMock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
   vi.doMock("@/services/authTokens", () => ({
     getJwt: vi.fn(async () => "jwt"),
+    currentJwt: vi.fn(async () => "jwt"),
     getServerUrl: vi.fn(async () => "https://example.test"),
     isJwtExpiredOrExpiring: vi.fn(() => false),
   }));

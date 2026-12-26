@@ -10,6 +10,7 @@ import { Toggle } from "@/components/shared/Toggle";
 import { EditButton } from "../shared/useResultEditing";
 import { SectionFrame, SUBGRID_ROW } from "../shared/detailSections";
 import { rowSurface } from "../shared/ResultCell";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export type DraftEdit = (edit: (draft: TableDraft) => TableDraft) => void;
 
@@ -51,7 +52,7 @@ export function DraftInput({ label, value, onChange, lock, placeholder, title, c
       style={formInputStyle}
       value={value}
       placeholder={placeholder}
-      title={why(lock) ?? title ?? (value || undefined)}
+      {...reasonTitle(why(lock), title ?? (value || undefined))}
       onFocus={() => { start.current = value; }}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -68,7 +69,7 @@ export function DraftInput({ label, value, onChange, lock, placeholder, title, c
 
 export function SwitchCell({ label, checked, onChange, lock }: { label: string; checked: boolean; onChange: (on: boolean) => void; lock?: Lock }) {
   return (
-    <span className="flex" title={why(lock)} aria-disabled={!!lock || undefined}>
+    <span className="flex" {...reasonTitle(why(lock))} aria-disabled={!!lock || undefined}>
       <Toggle aria-label={label} checked={checked} disabled={!!lock} onChange={onChange} />
     </span>
   );
@@ -92,14 +93,14 @@ export function ColumnsSelect({ label, choices, value, onChange, lock }: {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-disabled={!!lock || undefined}
-        title={why(lock)}
+        {...reasonTitle(why(lock))}
         className={`${FIELD} flex items-center gap-1 text-left`}
         style={formInputStyle}
         onClick={() => { if (!lock) setOpen(!open); }}
       >
         <span className="flex flex-1 min-w-0 items-center gap-1 overflow-hidden">
           {value.length ? value.map((v) => (
-            <span key={v} className="shrink-0 px-1.5 py-px rounded-md font-mono text-[0.6875rem] bg-(--t-bg-input) text-(--t-text-primary)">{name(v)}</span>
+            <span key={v} className="shrink-0 px-1.5 py-px rounded-md font-mono text-3xs bg-(--t-bg-input) text-(--t-text-primary)">{name(v)}</span>
           )) : <span className="truncate text-(--t-text-dim)">{t("database.design.pickColumns")}</span>}
         </span>
         <Icon icon="lucide:chevron-down" width={12} className="shrink-0 text-(--t-text-dim)" />

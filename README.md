@@ -3,17 +3,17 @@
   <br/>
   <h1>Voltius</h1>
   
-  <p><strong>A local-first SSH/SFTP/Serial client with E2EE sync, plugins, and no account required — a modern alternative to Termius.</strong></p>
+  <p><strong>A local-first SSH/SFTP/RDP/VNC client with E2EE sync, plugins, and no account required — a modern alternative to Termius.</strong></p>
   
   <p>
     <a href="https://github.com/VoltiusApp/voltius/releases/latest"><img src="https://img.shields.io/github/v/release/VoltiusApp/voltius?label=release&color=3b82f6" alt="Latest release" /></a>
     <img src="https://img.shields.io/github/stars/VoltiusApp/voltius?style=flat&color=eab308" alt="Stars" />
-    <img src="https://img.shields.io/badge/status-beta-f59e0b" alt="Beta" />
     <img src="https://img.shields.io/badge/built_with-Rust-dea584?logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-Tauri-24c8db?logo=tauri" alt="Tauri" />
     <img src="https://img.shields.io/badge/Security-E2EE-green" alt="E2EE" />
     <a href="https://docs.voltius.app"><img src="https://img.shields.io/badge/docs-docs.voltius.app-3b82f6" alt="Docs" /></a>
     <img src="https://img.shields.io/github/license/VoltiusApp/voltius" alt="License" />
+    <a href="https://scorecard.dev/viewer/?uri=github.com/VoltiusApp/voltius"><img src="https://api.scorecard.dev/projects/github.com/VoltiusApp/voltius/badge" alt="OpenSSF Scorecard" /></a>
   </p>
 
   <img width="960" height="540" alt="demo" src="https://github.com/user-attachments/assets/cbe743be-47d2-4565-9ead-b38c619db019" />
@@ -26,21 +26,28 @@
 No account required. Everything below is free, forever.
 
 **Terminal**
-- **SSH, your way** — Jump hosts, agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
+- **SSH, your way** — Jump hosts, sign-in through your SSH agent (FIDO2 security keys included), agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
 - **Persistent sessions** — tmux/screen on the host; tabs, splits and scrollback survive app restarts. [More →](https://voltius.app/blog/cross-device-session-pickup)
+- **Multiple desktop windows** — Open **New window** from the + menu or **New Window** from the Windows taskbar with the standalone installer. Each window has its own Vault view, SFTP browser and terminal tabs. Drag a running terminal tab or split outside the window, or use **Move tab to window** to send it to an existing window. Closing a secondary window returns its terminals to the main window. With **Restore workspace on launch** enabled, quitting from the main window saves each window’s monitor, size, position, selected view, tabs and split layout. Local shells reopen in their saved working directories.
 - **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
+- **Host tree** — Keep your hosts and folders in a panel on the left of the terminal (Settings → Appearance → Host tree, off by default). Double-click a host to open a new session.
+- **Side tab bar** — Show tabs in a resizable, collapsible vertical rail on the left (Settings → Appearance → Side tab bar), always visible across terminal, vault and SFTP views.
 - **Port forwarding** — Local, remote and dynamic (SOCKS), to a TCP port or a Unix socket.
-- **Local terminal & serial console** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab.
+- **Local terminal, serial console & Telnet** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop and Telnet for switches, OLTs and other gear without SSH (off until you turn it on, since Telnet is unencrypted). Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab. Save local hosts with a shell, working directory, environment and optional startup command (for example `tmux attach -t first || tmux new -s first`); each saved host runs only after you allow its settings on this device.
 - **Containers & monitoring** — Docker and Podman containers, Kubernetes pods, Proxmox LXC, live CPU/memory/disk stats, a process manager.
 
-**Files**
-- **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers. [More →](https://voltius.app/blog/sftp-tar-acceleration)
+**Remote desktops**
+- **RDP & VNC** — Native, no guacd or FreeRDP: tabs and splits, jump hosts and proxies, certificates pinned on first use, NLA and Kerberos, VeNCrypt and Apple Remote Desktop sign-in, text clipboard, resize to the pane. Touch gestures and a special-keys row on phones.
+
+**Files & databases**
+- **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers, saved pairs of hosts and folders that reopen both sides in one click. [More →](https://voltius.app/blog/sftp-tar-acceleration)
 - **My Devices** — Move files between your own devices over LAN or Tailscale (free account).
+- **Database client** — PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, through your jump hosts. Browse, query and edit tables on desktop and mobile.
 
 **Sync & data**
 - **Local network sync** — Device to device, end-to-end encrypted, over LAN or Tailscale/VPN. No server.
 - **Gist, Cloudflare & S3 sync** — End-to-end encrypted, through storage you own.
-- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC or CSV; export as open JSON.
+- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files, OpenSSH config or CSV; export as open JSON.
 
 **Security & automation**
 - **Encrypted vault, 2FA & app lock** — Authenticator app and passkeys; biometric lock on desktop and Android.
@@ -178,15 +185,14 @@ on macOS and Windows after installation.
 
 ✅ yes · ❌ no · 🟡 partial or paid-tier · ? not tested · Checked against each project's source or official docs in November 2026
 
-¹ Idle on the first-run screen, 90 s after a cold start, on Windows Server 2025: private working set (the Task Manager figure) of the app and all its child processes, WebView2 included. ² Install folder on Windows, excluding the WebView2 runtime that Windows 10/11 already ship.
-
 | Feature | Voltius | Termius | [Reach](https://github.com/alexandrosnt/Reach) | [Termix](https://github.com/Termix-SSH/Termix) | Tabby |
 | --- | --- | --- | --- | --- | --- |
 | **Engine** | **Rust + Tauri** 🦀 | Electron (closed-source) | **Rust + Tauri** 🦀 | Web + Electron (React + Node.js) | Electron / Node.js |
-| **RAM Usage**¹ | ~110MB | ~590MB | ~90MB | ~250MB | ~180MB |
+| **RAM, idle**¹ | ~140MB | ~830MB | ~130MB | ~1,360MB | ~285MB |
+| **RAM, 3 SSH tabs**¹ | ~310MB | Needs an account | ~300MB | ~1,850MB | ~485MB |
 | **Installed Size**² | ~45MB | ~560MB | ~85MB | ~610MB | ~480MB |
 | **Sync** | Local network + Gist + Cloudflare + S3 (Free) / Voltius Cloud (Pro) | 🟡 Only Pro | 🟡 Via Turso (own account) | ✅ Through your self-hosted server | 🟡 Tabby Web server (E2EE opt-in) or community plugins |
-| **Import/Export** | ✅ Import from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, `~/.ssh/config` (optional two-way sync), CSV; JSON/CSV Export | 🟡 Import from `~/.ssh/config`, CSV, PuTTY, MobaXterm, SecureCRT; no export | 🟡 `~/.ssh/config` import; own encrypted backup | 🟡 `~/.ssh/config` + JSON import; JSON export | 🟡 `~/.ssh/config` import only |
+| **Import/Export** | ✅ Import from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, `.rdp` files, `~/.ssh/config` (optional two-way sync), CSV; JSON/CSV Export | 🟡 Import from `~/.ssh/config`, CSV, PuTTY, MobaXterm, SecureCRT; no export | 🟡 `~/.ssh/config` import; own encrypted backup | 🟡 `~/.ssh/config` + JSON import; JSON export | 🟡 `~/.ssh/config` import only |
 | **Security** | **End-to-End Encrypted** | Proprietary E2EE | **End-to-End Encrypted** | Encrypted at rest, server holds the key | Local; optional encrypted vault |
 | **Persistent sessions** | ✅ uses tmux/screen, default behavior | 🟡 (via Mosh, must be installed on the host; not built-in) | ❌ | ✅ Kept on the server, optional tmux | 🟡 (community plugin) |
 | **Cross-device live resume** | ✅ Seamless pickup | ❌ | ❌ | ✅ Sessions run on the server | ❌ |
@@ -196,6 +202,8 @@ on macOS and Windows after installation.
 | **Plugins** | ✅ | ❌ | ✅ | ✅ | ✅ |
 | **Platforms** | Windows, Linux, macOS, Android, iOS | Windows, Linux, macOS, Android, iOS | Windows, Linux, macOS, Android | Web, Windows, Linux, macOS, Android, iOS | Windows, Linux, macOS, Web |
 | **License** | **AGPLv3** | Commercial / Paid | MIT | Apache 2.0 | MIT |
+
+¹ Committed memory of the app and all its child processes, WebView2 included, on Windows Server 2025 in December 2026, average of two runs. Idle: first-run screen, 90 s after a cold start. 3 SSH tabs: three sessions to a local OpenSSH server, each printing 20,000 lines, read 5 minutes later. The Task Manager figure (private working set) is not used because Windows trims it while an app sits idle. Termius opens no connection without an account, so only its sign-in screen was measured. Termix runs its default plugins, each in its own Node.js process. Versions: Voltius 0.93.0, Termius 10.4.1, Reach 0.9.3, Termix 26.12.0, Tabby 1.0.238. ² Install folder on Windows, excluding the WebView2 runtime that Windows 10/11 already ship.
 
 <details>
 <summary>Full comparison (28 more features)</summary>
@@ -213,9 +221,10 @@ on macOS and Windows after installation.
 | **Proxmox LXC Integration** | ✅ | ❌ | ❌ | ✅ | ❌ |
 | **System Monitoring** | ✅ | ? | ✅ | ✅ | 🟡 (community plugin) |
 | **Jump Hosts** | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Remote desktop (RDP / VNC)** | ✅ Native, desktop and mobile | ❌ | ✅ | ✅ Plugin, in the browser | ❌ |
 | **Audit logs** | ✅ | 🟡 Teams plan | ❌ | ✅ | ❌ |
 | **Custom Themes** | ✅ | ? | ✅ | ✅ | ✅ |
-| **Keyword highlighting** | ✅ Editable rules | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
+| **Keyword highlighting** | ✅ Editable rules, regex | ✅ | ❌ | 🟡 Fixed categories | 🟡 (community plugin) |
 | **Folders &amp; Tags** | ✅ | ✅ | ✅ | ✅ | 🟡 Folders only |
 | **Auto-Updates** | ✅ | 🟡 Manual on desktop | ✅ | ✅ | ✅ |
 | **Modern UI/UX** | ✅ | ✅ | 🟡 | ✅ | 🟡 |
@@ -228,13 +237,17 @@ on macOS and Windows after installation.
 | **Resumable transfers** | ✅ SFTP, FTP, WebDAV, Docker | ? | ❌ | 🟡 Host↔host only | ❌ |
 | **Serial Console** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Local-first** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Languages** | 8 | English only | 9 | 42 | 24 |
+| **Languages** | 10 | English only | 9 | 42 | 24 |
 | **OS Detection** | ✅ | ✅ | ✅ | 🟡 Text only, in metrics | ❌ |
 
 </details>
 
 ## 🛡️ Architecture & Security
 Voltius is built on a **Local-First, Zero-Knowledge** architecture. Your sensitive data (private keys, passwords, and server metadata) is encrypted on your machine before it ever touches a disk or a network.
+
+### Signing in with an SSH agent
+
+Set a host's key to **SSH agent** and the agent on the connecting device signs the login, so the key itself never reaches Voltius. That is also how a FIDO2 security key such as a YubiKey works. [Setup, including macOS →](docs/ssh-agent.md)
 
 ### NetBird SSH
 
@@ -372,7 +385,7 @@ flowchart TD
 
 ## 🛠️ Development & Build
 
-Early beta — PRs and issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+PRs and issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 ### Prerequisites
 

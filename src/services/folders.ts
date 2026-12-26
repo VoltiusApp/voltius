@@ -1,5 +1,7 @@
 import { invoke } from "@/lib/invoke";
 import type { Folder, FolderFormData } from "@/types";
+import type { TeamObjectType } from "@/services/teamObjects";
+import type { SortKeyEntry } from "@/utils/orderKeys";
 
 export async function listFolders(): Promise<Folder[]> {
   return invoke("folder_list");
@@ -29,4 +31,8 @@ export async function moveObjectsToFolder(
   folderId: string | null,
 ): Promise<void> {
   return invoke("folder_move_objects", { objectIds, objectType, folderId });
+}
+
+export async function setSortKeyApi(objectType: TeamObjectType, entries: SortKeyEntry[]): Promise<void> {
+  return invoke("vault_set_sort_keys", { objectType, entries });
 }

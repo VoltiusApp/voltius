@@ -6,7 +6,7 @@ export interface TimestampedEntity {
 }
 
 // Sorted keys: a nested object's key order depends on which side serialised it.
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   return JSON.stringify(v, (_k, x: unknown) =>
     x && typeof x === "object" && !Array.isArray(x)
       ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -14,11 +14,39 @@ function canonical(v: unknown): string {
   ) ?? "";
 }
 
+export function unionKeys(...maps: object[]): Set<string> {
+  return new Set(maps.flatMap((m) => Object.keys(m)));
+}
+
+export interface MergeOptions {
+  /**
+   * On equal clocks a value beats a missing one. For merging remote blobs with each
+   * other: there a missing field means that blob's device hasn't seen it.
+   */
+  fillGaps?: boolean;
+}
+
+// What a build writes over a value it can't read: `migrate_enum_fields` in
+// storage/config.rs drops an unknown variant, serde fills in the default, and the
+// field's clock is left as it was. That write ties with the real value, so it loses
+// the tie; otherwise one older device turns the field back everywhere (#1080).
+// Add a field here when a new variant is added to an enum that function covers.
+const UNREADABLE_FALLBACK = new Map<string, unknown>([["connection_type", "ssh"]]);
+
 // Equal clocks settle on the value, so both sides pick the same winner. A side
-// lacking the field (a version that can't store it) keeps its own copy.
-function bWins(clockA: string, clockB: string, valueA: unknown, valueB: unknown): boolean {
+// lacking the field (a version that can't store it) keeps its own copy, unless `fillGaps`.
+function bWins(
+  clockA: string,
+  clockB: string,
+  valueA: unknown,
+  valueB: unknown,
+  fallback?: unknown,
+  fillGaps = false,
+): boolean {
   if (clockA !== clockB) return clockB > clockA;
-  if (clockB === "" || valueA === undefined || valueB === undefined) return false;
+  if (clockB === "") return false;
+  if (valueA === undefined || valueB === undefined) return fillGaps && valueA === undefined && valueB !== undefined;
+  if (fallback !== undefined && (valueA === fallback) !== (valueB === fallback)) return valueA === fallback;
   return canonical(valueB) > canonical(valueA);
 }
 
@@ -32,11 +60,8 @@ function bWins(clockA: string, clockB: string, valueA: unknown, valueB: unknown)
  * `deleted_at` uses the dedicated "__deleted__" clock key.
  * Tiebreak on equal clocks: see `bWins`.
  */
-function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
-  const allFields = new Set([
-    ...Object.keys(a.clocks),
-    ...Object.keys(b.clocks),
-  ]);
+function mergeTwo<T extends TimestampedEntity>(a: T, b: T, { fillGaps = false }: MergeOptions): T {
+  const allFields = unionKeys(a.clocks, b.clocks);
   allFields.delete("__deleted__");
 
   const merged: Record<string, unknown> = { ...(a as Record<string, unknown>) };
@@ -45,8 +70,10 @@ function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
   for (const field of allFields) {
     const clockA = a.clocks[field] ?? "";
     const clockB = b.clocks[field] ?? "";
-    if (bWins(clockA, clockB, (a as Record<string, unknown>)[field], (b as Record<string, unknown>)[field])) {
-      merged[field] = (b as Record<string, unknown>)[field];
+    const valueA = (a as Record<string, unknown>)[field];
+    const valueB = (b as Record<string, unknown>)[field];
+    if (bWins(clockA, clockB, valueA, valueB, UNREADABLE_FALLBACK.get(field), fillGaps)) {
+      merged[field] = valueB;
       mergedClocks[field] = clockB;
     } else {
       mergedClocks[field] = clockA;
@@ -79,7 +106,7 @@ function mergeTwo<T extends TimestampedEntity>(a: T, b: T): T {
  * Entities present on only one side are kept as-is.
  * Entities present on both sides are field-merged via mergeTwo().
  */
-export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T[]): T[] {
+export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T[], options: MergeOptions = {}): T[] {
   const map = new Map<string, T>();
   for (const item of local) {
     map.set(item.id, item);
@@ -89,14 +116,14 @@ export function mergeEntities<T extends TimestampedEntity>(local: T[], remote: T
     if (!existing) {
       map.set(item.id, item);
     } else {
-      map.set(item.id, mergeTwo(existing, item));
+      map.set(item.id, mergeTwo(existing, item, options));
     }
   }
   return [...map.values()];
 }
 
 function entityDiffers<T extends TimestampedEntity>(a: T, b: T): boolean {
-  const fields = new Set([...Object.keys(a.clocks), ...Object.keys(b.clocks)]);
+  const fields = unionKeys(a.clocks, b.clocks);
   for (const field of fields) {
     if (a.clocks[field] !== b.clocks[field]) return true;
     const key = field === "__deleted__" ? "deleted_at" : field;
@@ -158,12 +185,7 @@ export function mergeSecrets(
 ): SecretMergeResult {
   const secrets: Record<string, string> = {};
   const clocks: Record<string, string> = {};
-  const keys = new Set([
-    ...Object.keys(localSecrets),
-    ...Object.keys(localClocks),
-    ...Object.keys(remoteSecrets),
-    ...Object.keys(remoteClocks),
-  ]);
+  const keys = unionKeys(localSecrets, localClocks, remoteSecrets, remoteClocks);
 
   for (const key of keys) {
     const lts = localClocks[key] ?? "";
@@ -203,7 +225,7 @@ export function mergeSecrets(
   return { secrets, clocks };
 }
 
-/** True if two secret maps differ in keys or values (used to detect sync changes). */
+/** True if two secret or clock maps differ in keys or values (used to detect sync changes). */
 export function secretsDiffer(
   a: Record<string, string>,
   b: Record<string, string>,
@@ -223,6 +245,11 @@ export function stamped<T extends object>(
 ): T & { clocks: Record<string, string>; updated_at: string } {
   const clocks = Object.fromEntries(Object.keys(fields).map((k) => [k, at]));
   return { ...fields, clocks, updated_at: at };
+}
+
+export function justAfter(clock: string | undefined): string | undefined {
+  const t = Date.parse(clock ?? "");
+  return Number.isNaN(t) ? undefined : new Date(t + 1).toISOString();
 }
 
 export function tombstoned<T extends TimestampedEntity>(e: T, at: string): T {

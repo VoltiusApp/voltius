@@ -8,6 +8,8 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
+const explain = vi.hoisted(() => vi.fn());
+vi.mock("@/services/greyedReason", () => ({ explainGreyed: explain }));
 vi.mock("@/components/mobile/sheets/BottomSheet", () => ({
   default: ({ title, children }: { title?: string; children: ReactNode }) => <div role="dialog" aria-label={title}>{children}</div>,
 }));
@@ -16,14 +18,13 @@ import { useDatabaseStore, type DbQueryTab, type DbSessionState } from "@/stores
 import { TransactionBar, TransactionModeChip } from "./MobileTransaction";
 
 const ID = "s1";
-const onLocked = vi.fn();
 const { setManualCommit, endTransaction } = useDatabaseStore.getState();
 
 const setSession = (patch: Partial<DbSessionState>, tab: Partial<DbQueryTab> = {}) => useDatabaseStore.setState((s) => {
   const cur = s.sessions[ID];
   return { sessions: { ...s.sessions, [ID]: { ...cur, ...patch, tabs: cur.tabs.map((t) => ({ ...t, ...tab })) } } };
 });
-const props = () => ({ sessionId: ID, session: useDatabaseStore.getState().sessions[ID], connected: true, onLocked });
+const props = () => ({ sessionId: ID, session: useDatabaseStore.getState().sessions[ID], connected: true });
 const showChip = (readOnly = false) => render(<TransactionModeChip {...props()} readOnly={readOnly} />);
 const showBar = () => render(<TransactionBar {...props()} />);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -59,7 +60,7 @@ test("on a read-only host the chip explains why and opens no sheet", () => {
   expect(chip.getAttribute("aria-disabled")).toBe("true");
   expect(chip.getAttribute("title")).toBe("database.transaction.lock.readOnly");
   fireEvent.click(chip);
-  expect(onLocked).toHaveBeenCalledWith("database.transaction.lock.readOnly");
+  expect(explain).toHaveBeenCalledWith("database.transaction.lock.readOnly");
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -77,7 +78,7 @@ test("an open transaction shows its statements, Rollback then Commit, and Commit
   expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["database.transaction.rollback", "database.transaction.commit"]);
   fireEvent.click(button("database.transaction.commit"));
   expect(spy).toHaveBeenCalledWith(ID, true);
-  expect(onLocked).not.toHaveBeenCalled();
+  expect(explain).not.toHaveBeenCalled();
 });
 
 test("a transaction open only on another database shows there, with nothing to commit here", () => {
@@ -102,7 +103,7 @@ test("while a tab runs, Commit reports the busy reason instead", () => {
   const commit = button("database.transaction.commit");
   expect(commit.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(commit);
-  expect(onLocked).toHaveBeenCalledWith("database.transaction.lock.busy");
+  expect(explain).toHaveBeenCalledWith("database.transaction.lock.busy");
   expect(spy).not.toHaveBeenCalled();
 });
 
@@ -122,7 +123,7 @@ test("a failed transaction says so, and Commit reports why it can only roll back
   expect(screen.getByRole("status").textContent).toBe("database.transaction.failed · database.transaction.others:1");
   expect(screen.getByText("database.transaction.others:1").getAttribute("title")).toBe("logs");
   fireEvent.click(button("database.transaction.commit"));
-  expect(onLocked).toHaveBeenCalledWith("database.transaction.lock.failed");
+  expect(explain).toHaveBeenCalledWith("database.transaction.lock.failed");
   expect(spy).not.toHaveBeenCalled();
   fireEvent.click(button("database.transaction.rollback"));
   expect(spy).toHaveBeenCalledWith(ID, false);

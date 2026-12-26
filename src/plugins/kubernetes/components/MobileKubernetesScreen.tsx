@@ -1,5 +1,5 @@
 import { useState, type FC } from "react";
-import { BottomSheet, Icon, MobileScreenHeader, StatusDot, useSessionById, useT } from "@voltius/ui";
+import { BottomSheet, ConfirmModal, Icon, MobileScreenHeader, StatusDot, useSessionById, useT } from "@voltius/ui";
 import type { MobileScreenProps, PluginAPI, PluginSession } from "@/plugins/api";
 import type { KubernetesPodRef } from "@/types";
 import { age, podKey, sortedPods, type Pod } from "../kubectl";
@@ -87,7 +87,7 @@ function Cluster({ api, session, onBack, t }: { api: PluginAPI; session: PluginS
           {pods.map((pod, i) => (
             <div key={podKey(pod)}>
               {!filter && pod.namespace !== pods[i - 1]?.namespace && (
-                <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-(--t-text-dim)">{pod.namespace}</p>
+                <p className="px-4 pt-3 pb-1 text-2xs font-semibold text-(--t-text-dim)">{pod.namespace}</p>
               )}
               <button
                 onClick={() => setSheetFor(pod)}
@@ -155,25 +155,13 @@ function Cluster({ api, session, onBack, t }: { api: PluginAPI; session: PluginS
       )}
 
       {confirm && (
-        <BottomSheet title={t("deleteTitle", { name: confirm.name })} onClose={() => setConfirm(null)}>
-          <div className="flex flex-col gap-3 px-2 py-1">
-            <p className="text-xs text-(--t-text-dim)">{t("deleteMessage", { namespace: confirm.namespace, name: confirm.name })}</p>
-            <button
-              onClick={() => void remove()}
-              className="w-full rounded-xl py-3 text-sm font-medium"
-              style={{ background: "var(--t-status-error)", color: "#fff" }}
-            >
-              {t("delete")}
-            </button>
-            <button
-              onClick={() => setConfirm(null)}
-              className="w-full rounded-xl py-3 text-sm text-(--t-text-primary)"
-              style={{ background: "var(--t-bg-card)" }}
-            >
-              {t("cancel")}
-            </button>
-          </div>
-        </BottomSheet>
+        <ConfirmModal
+          title={t("deleteTitle", { name: confirm.name })}
+          message={t("deleteMessage", { namespace: confirm.namespace, name: confirm.name })}
+          confirmLabel={t("delete")}
+          onConfirm={() => void remove()}
+          onCancel={() => setConfirm(null)}
+        />
       )}
     </>
   );
@@ -191,7 +179,7 @@ export function createMobileKubernetesLogsScreen(api: PluginAPI): FC<MobileScree
       <div className="absolute inset-0 z-40 flex flex-col bg-(--t-bg-base)">
         <MobileScreenHeader title={logsTitle(t, target, previous)} subtitle={session?.connectionName} onBack={onBack} />
         {ready ? (
-          <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-[11px] leading-4 px-3 py-2 pb-[env(safe-area-inset-bottom,0px)]" />
+          <LogLines api={api} sessionId={sessionId} target={target} previous={previous} t={t} className="text-2xs leading-4 px-3 py-2 pb-[env(safe-area-inset-bottom,0px)]" />
         ) : (
           <Empty text={t("notConnected")} />
         )}

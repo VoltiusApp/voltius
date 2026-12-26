@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type Po
 import { Icon } from "@iconify/react";
 import { ER_GEOMETRY, boxTitle, edgePath, erNeighbours, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
 import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, type ErTone } from "./erSvg";
 
 const G = ER_GEOMETRY;
@@ -51,15 +52,18 @@ interface BoxEvents {
 
 const TONE_CLASS: Record<ErTone, string> = { pk: "", fk: "text-(--t-accent)", plain: "text-(--t-text-dim)" };
 
-const ErBox = memo(function ErBox({ node, focused, dim, more, openLabel, events }: {
-  node: ErNode; focused: boolean; dim: boolean; more: string; openLabel: string; events: BoxEvents;
+const ErBox = memo(function ErBox({ node, focused, match, dim, more, openLabel, events }: {
+  node: ErNode; focused: boolean; match: boolean; dim: boolean; more: string; openLabel: string; events: BoxEvents;
 }) {
+  const accent = focused || match;
   return (
     <g
       data-er-node={node.table}
       data-er-schema={node.schema}
       data-er-stub={node.stub || undefined}
       data-er-focused={focused || undefined}
+      data-er-match={match || undefined}
+      data-er-dim={dim || undefined}
       transform={`translate(${node.x} ${node.y})`}
       opacity={dim ? 0.35 : 1}
       className="cursor-move transition-opacity"
@@ -77,7 +81,7 @@ const ErBox = memo(function ErBox({ node, focused, dim, more, openLabel, events 
         width={node.width}
         height={node.height}
         rx={ER_BOX.radius}
-        className={`fill-(--t-bg-card) ${focused ? "stroke-(--t-accent)" : "stroke-(--t-border-hover)"}`}
+        className={`fill-(--t-bg-card) ${accent ? "stroke-(--t-accent)" : "stroke-(--t-border-hover)"}`}
         strokeWidth={focused ? 1.5 : 1}
         strokeDasharray={node.stub ? "4 3" : undefined}
       />
@@ -149,6 +153,7 @@ function ErLine({ layout, edge, lit, dim, title, marker, onHover }: {
     <g
       data-er-edge={edge.name ?? ""}
       data-er-lit={lit || undefined}
+      data-er-dim={dim || undefined}
       opacity={dim ? 0.2 : 1}
       className="transition-opacity"
       onPointerEnter={() => onHover({ edge: edge.id })}
@@ -168,9 +173,10 @@ function ErLine({ layout, edge, lit, dim, title, marker, onHover }: {
   );
 }
 
-export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onOpen, onMove }: {
+export function ErCanvas({ layout, focused, matches, viewport, label, texts, onFocus, onOpen, onMove }: {
   layout: ErLayout;
   focused: string | null;
+  matches: ReadonlySet<string> | null;
   viewport: ErViewport;
   label: string;
   texts: { open: string; more: (n: number) => string; edge: (edge: ErEdge) => string };
@@ -191,15 +197,11 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const at = (e: { clientX: number; clientY: number }) => {
-      const r = el.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
     let pinched: number | null = null;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!(e.ctrlKey || e.metaKey)) pan(-e.deltaX, -e.deltaY);
-      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), at(e));
+      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), toLayoutPoint(el, e));
     };
     // WKWebView reports a trackpad pinch as gesture events with a running scale, not as ctrl+wheel.
     const onGesture = (e: Event) => {
@@ -210,7 +212,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
       else if (gesture.scale > 0) {
         const ratio = gesture.scale / pinched;
         pinched = gesture.scale;
-        zoom((k) => k * ratio, at(gesture));
+        zoom((k) => k * ratio, toLayoutPoint(el, gesture));
       }
     };
     const listeners: [string, (e: Event) => void][] = [
@@ -231,7 +233,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
     move: (e) => {
       const drag = dragging.current;
       if (!drag) return;
-      onMove(drag.id, (e.clientX - drag.x) / scale.current, (e.clientY - drag.y) / scale.current);
+      onMove(drag.id, toLayoutPx(e.clientX - drag.x) / scale.current, toLayoutPx(e.clientY - drag.y) / scale.current);
       dragging.current = { ...drag, x: e.clientX, y: e.clientY };
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP) dragged.current = true;
     },
@@ -265,7 +267,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
       onPointerMove={(e) => {
         const from = panning.current;
         if (!from) return;
-        pan(e.clientX - from.x, e.clientY - from.y);
+        pan(toLayoutPx(e.clientX - from.x), toLayoutPx(e.clientY - from.y));
         panning.current = { x: e.clientX, y: e.clientY };
       }}
       onPointerUp={() => { panning.current = null; }}
@@ -305,7 +307,7 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
                 layout={layout}
                 edge={edge}
                 lit={lit}
-                dim={!!hover && !lit}
+                dim={hover ? !lit : !!matches && !matches.has(edge.from) && !matches.has(edge.to)}
                 title={texts.edge(edge)}
                 marker={lit ? marker.lit : marker.base}
                 onHover={setHover}
@@ -317,7 +319,8 @@ export function ErCanvas({ layout, focused, viewport, label, texts, onFocus, onO
               key={node.id}
               node={node}
               focused={node.id === focused}
-              dim={!!near && !near.has(node.id)}
+              match={!!matches?.has(node.id)}
+              dim={hover ? !!near && !near.has(node.id) : !!matches && !matches.has(node.id)}
               more={texts.more(node.more)}
               openLabel={texts.open}
               events={events}

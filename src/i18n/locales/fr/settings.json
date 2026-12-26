@@ -45,19 +45,40 @@
         "title": "Coller les images comme chemin de fichier",
         "desc": "Quand le presse-papiers contient une image, l'envoyer sur l'hôte SSH (~/.cache/voltius/pastes, accessible au seul propriétaire, supprimée après 7 jours) et coller son chemin. Permet aux outils de l'hôte comme Claude Code de joindre une capture d'écran. Si vous rebondissez en SSH depuis cet hôte, le chemin désigne ce premier hôte."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Envoyer Ctrl+C et Ctrl+V au terminal",
+        "desc": "Ctrl+C interrompt toujours et Ctrl+V atteint les programmes comme vim. Copiez et collez avec Ctrl+Shift+C et Ctrl+Shift+V. Sur macOS, Ctrl va déjà au terminal."
+      },
       "volumeDownCtrl": {
         "title": "Utiliser Volume bas comme Ctrl",
         "desc": "Dans un terminal, maintenez le bouton Volume bas pour ajouter Ctrl aux touches tapées : Volume bas + C envoie Ctrl+C. Hors d'un terminal, le bouton règle le volume comme d'habitude."
       },
       "keywordHighlight": {
         "title": "Mise en évidence de mots-clés",
-        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes. Fonctionne dans les sessions avec l'intégration du shell.",
+        "desc": "Colore des mots comme « error » ou « warning » dans la sortie des commandes.",
         "addRule": "Ajouter une règle",
         "deleteRule": "Supprimer la règle",
         "ruleEnabled": "Activer la règle",
         "color": "Couleur",
         "wordsPlaceholder": "Ajouter un mot…",
-        "removeWord": "Retirer {{word}}"
+        "removeWord": "Retirer {{word}}",
+        "regex": "Utiliser des expressions régulières",
+        "patternsPlaceholder": "Ajouter une expression régulière, p. ex. \\d+",
+        "invalidPattern": "Expression régulière non valide, elle n'est pas utilisée",
+        "slowPattern": "La recherche a pris trop de temps, elle n'est pas utilisée jusqu'au redémarrage de Voltius"
+      },
+      "extraKeys": {
+        "title": "Touches supplémentaires",
+        "edit": "Modifier les touches supplémentaires",
+        "reset": "Réinitialiser",
+        "preview": "Aperçu",
+        "alwaysFirst": "Toujours en premier",
+        "swipeUp": "Glisser vers le haut : {{key}}",
+        "swipeUpNone": "aucune",
+        "remove": "Retirer {{key}}",
+        "addKey": "Ajouter une touche",
+        "hint": "Au-delà d'environ 8 touches, la rangée défile horizontalement.",
+        "dragToReorder": "Faire glisser pour réordonner"
       }
     },
     "appearance": {
@@ -90,6 +111,14 @@
       "groupTabsByHost": {
         "title": "Regrouper les onglets par hôte",
         "desc": "Les sessions d'un même hôte partagent un onglet. Survolez-le pour passer de l'une à l'autre."
+      },
+      "sideTabs": {
+        "title": "Barre d'onglets latérale",
+        "desc": "Afficher les onglets dans une barre verticale à gauche, dans les vues terminal, coffre et SFTP."
+      },
+      "hostTree": {
+        "title": "Arborescence des hôtes",
+        "desc": "Afficher vos hôtes et dossiers dans un panneau à gauche du terminal."
       },
       "databaseCompactRows": {
         "title": "Lignes de tableau compactes",
@@ -371,7 +400,14 @@
             "os-login": "Protégée par la connexion de votre appareil.",
             "no-password": "Protégée par la connexion de votre appareil. Définissez un mot de passe principal pour lier la clé au matériel de cet appareil."
           },
+          "keyProtection": {
+            "hardware": "Liée au TPM de cet appareil.",
+            "software": "Liée à Windows Hello. Cet appareil n'a pas de TPM utilisable : Windows garde donc la clé en logiciel.",
+            "unknown": "Liée à Windows Hello. Voltius n'a pas pu vérifier si le TPM détient la clé."
+          },
           "bindNow": "Lier maintenant",
+          "tpmRequired": "Votre équipe exige une clé Windows Hello protégée par le TPM ; la clé de cet appareil est conservée dans le logiciel.",
+          "tpmUnchecked": "Votre équipe exige une clé Windows Hello protégée par le TPM ; la clé de cet appareil n'a pas pu être vérifiée.",
           "confirm": "Confirmer",
           "enableTitle": "Lier la clé du coffre à cet appareil",
           "enableBody": "Saisissez votre mot de passe principal. Il vous sera demandé si la connexion de cet appareil change.",
@@ -442,6 +478,7 @@
         "errorSamePassword": "Le nouveau mot de passe doit être différent de l'actuel",
         "successMsg": "Mot de passe modifié avec succès.",
         "successNote": "Vous êtes toujours connecté. Les entrées de votre coffre-fort sont inchangées.",
+        "deviceUnlockDropped": "{{method}} ne peut plus déverrouiller Voltius sur cet appareil : le nouveau mot de passe n'a pas pu y être enregistré. Déverrouillez une fois avec votre mot de passe maître pour le réactiver.",
         "done": "Terminé",
         "changing": "Modification…",
         "changeBtn": "Changer le mot de passe"
@@ -862,7 +899,8 @@
         "uiPreferences": { "label": "Interface", "sub": "Échelle, dispositions et tri" },
         "shortcuts": { "label": "Raccourcis", "sub": "Raccourcis clavier personnalisés" },
         "appSettings": { "label": "Paramètres de l'application", "sub": "Terminal, SFTP, extensions, langue" },
-        "recentPeople": { "label": "Personnes récentes", "sub": "Vos invitations récentes" }
+        "recentPeople": { "label": "Personnes récentes", "sub": "Vos invitations récentes" },
+        "sftpPairs": { "label": "Paires SFTP", "sub": "Paires d'hôtes et de dossiers enregistrées" }
       },
       "settingKey": {
         "preferredShell": "Shell par défaut",
@@ -1065,11 +1103,22 @@
         "updateBadge": "mise à jour disponible",
         "requiresVersion": "Nécessite la v{{version}} ou supérieure"
       },
+      "installFromFile": {
+        "button": "Installer depuis un fichier",
+        "title": "Installer une extension depuis un .zip contenant manifest.json et index.js",
+        "localNote": "Cette extension provient d'un fichier de cet appareil. Aucune marketplace ne l'a vérifiée, et la synchronisation ne l'installera pas sur vos autres appareils.",
+        "replaces": "Elle remplace {{name}} (v{{version}}), déjà installée."
+      },
       "install": {
         "integrityFailed": "L'intégrité du module a échoué — installation bloquée.",
         "alreadyInstalling": "Ce module est déjà en cours d'installation — voir Paramètres › Modules.",
         "failed": "Échec de l'installation du module.",
-        "versionUnsupported": "Ce module nécessite la version {{version}} ou supérieure de l'application."
+        "versionUnsupported": "Ce module nécessite la version {{version}} ou supérieure de l'application.",
+        "bundle": {
+          "unreadable": "Ce fichier n'est pas une extension. Utilisez un .zip avec manifest.json et index.js à la racine. ({{reason}})",
+          "badManifest": "Le manifest.json de l'extension est invalide : {{reason}}",
+          "badId": "L'identifiant d'extension « {{id}} » n'est pas autorisé. Utilisez des minuscules, chiffres, points, tirets et tirets bas, en commençant par une lettre ou un chiffre."
+        }
       },
       "deepLinkInstall": {
         "title": "Installer ce plugin ?",
@@ -1109,6 +1158,14 @@
           "sftpRead": { "label": "Lire les fichiers", "description": "Parcourir et lire les fichiers de vos hôtes SSH/FTP enregistrés et de cet ordinateur." },
           "sftpWrite": { "label": "Écrire et déplacer des fichiers", "description": "Créer, renommer, écraser et supprimer des fichiers sur vos hôtes SSH/FTP enregistrés et sur cet ordinateur, et les copier entre eux. Cela peut détruire définitivement des données." },
           "hostExec": { "label": "Exécuter n'importe quelle commande sur vos hôtes", "description": "Exécuter n'importe quelle commande, en votre nom, sur tout hôte ouvert et sur cet ordinateur, et lire sa sortie. C'est un accès shell complet : il peut lire des secrets, modifier la configuration et détruire définitivement des données." },
+          "localExec": {
+            "label": "Exécuter des programmes locaux dans des onglets de terminal",
+            "description": "Ouvrir des onglets de terminal exécutant n'importe quel exécutable sur cet ordinateur. Cela permet au plugin de lancer des programmes locaux comme un client sftp avec les arguments de son choix."
+          },
+          "localKey": {
+            "label": "Utiliser les clés privées des hôtes dans des programmes locaux",
+            "description": "Écrire la clé privée d'une connexion enregistrée dans un fichier temporaire et transmettre son chemin à un programme local lancé par le plugin. Ce programme peut lire la clé et l'envoyer où il veut."
+          },
           "audit": { "label": "Enregistrer des événements d'audit", "description": "Ajouter à votre journal d'audit des entrées décrivant ses actions. Pour un hôte d'un coffre d'équipe, ces entrées sont également envoyées au serveur de cette équipe." },
           "auditRead": { "label": "Lire le journal d'activité", "description": "Lire le journal d'activité de cet appareil, y compris les hôtes contactés, les fichiers touchés et les actions des autres plugins. Lorsqu'une équipe est nommée, cela lit aussi le journal côté serveur de cette équipe — l'activité de chacun de ses membres." },
           "mcpContribute": { "label": "Exposer des outils aux agents IA externes", "description": "Permet à ce plugin d'ajouter ses propres commandes au serveur MCP de Voltius, afin que tout agent IA externe connecté puisse les exécuter — avec les autorisations de ce plugin." },
@@ -1233,9 +1290,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automatisation",
-      "autoForward": {
-        "title": "Transfert de ports automatique",
-        "desc": "Les ports en écoute détectés sont transférés automatiquement lors des sessions SSH"
+      "detectedPorts": {
+        "title": "Ports détectés",
+        "desc": "Ce qui se passe quand un serveur se met à écouter sur un port pendant une session SSH. Chaque hôte peut avoir son propre réglage.",
+        "options": {
+          "ask": "Demander",
+          "selected": "Ports choisis",
+          "auto": "Tous les ports",
+          "off": "Désactivé"
+        }
+      },
+      "forwardPorts": {
+        "title": "Ports à rediriger",
+        "desc": "Ports ou plages, séparés par des virgules. Les autres ports détectés sont listés mais restent fermés.",
+        "hint": "Ports ou plages, séparés par des virgules."
       },
       "notifications": {
         "title": "Notifications de transfert",
@@ -1271,6 +1339,10 @@
         "title": "Keepalive",
         "desc": "Délai avant qu'une session soit considérée comme perdue lorsque le serveur cesse de répondre. {{detail}}. Peut être remplacé par hôte."
       },
+      "authTimeout": {
+        "title": "Délai d'authentification SSH",
+        "desc": "Durée d'attente avant que le serveur accepte une connexion. Augmentez-la pour les équipements réseau utilisant TACACS+ ou RADIUS. Chaque hôte peut la remplacer dans Avancé."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Rapide",
@@ -1303,6 +1375,14 @@
         "detectedNone": "Détecté : aucun (connexion directe)",
         "passwordSaveFailed": "Impossible d'enregistrer le mot de passe du proxy : {{error}}"
       },
+      "sshAgent": {
+        "title": "Agent SSH",
+        "path": "Chemin de l'agent",
+        "desc": "Socket ou tube utilisé pour la connexion et la redirection de l'agent sur cet appareil. Il n'est pas synchronisé. Laissez vide pour utiliser l'agent du système.",
+        "test": "Tester",
+        "reachable": "Joignable. Clés : {{count}}",
+        "desktopOnly": "L'agent SSH ne fonctionne que dans l'application de bureau."
+      },
       "proxyCommands": {
         "title": "Commandes de proxy autorisées",
         "empty": "Aucune commande de proxy n'a encore été autorisée sur cet appareil.",
@@ -1311,6 +1391,15 @@
         "revokeOne": "Révoquer une commande",
         "revokeFailed": "Impossible de révoquer : {{error}}",
         "desktopOnly": "Les commandes de proxy ne s'exécutent que dans l'application de bureau."
+      },
+      "localHosts": {
+        "title": "Terminaux locaux autorisés",
+        "empty": "Aucun hôte local n'a encore été autorisé sur cet appareil.",
+        "desc": "S'exécute sur cet appareil à l'ouverture de cet hôte local. Révoquez-le pour être redemandé.",
+        "revoke": "Révoquer",
+        "revokeOne": "Révoquer un hôte local",
+        "revokeFailed": "Impossible de révoquer : {{error}}",
+        "desktopOnly": "Les terminaux locaux ne fonctionnent que dans l'application de bureau."
       },
       "persistentSessions": {
         "title": "Sessions persistantes",
@@ -1345,6 +1434,10 @@
       "shellIntegration": {
         "title": "Intégration du shell",
         "desc": "Accroche le shell distant/local pour signaler son répertoire de travail (OSC 7) pour les panneaux de fichiers sensibles au répertoire courant. Si la bannière d'accueil ou l'invite d'un hôte semble incorrecte, désactivez-la là-bas. Peut être remplacé par hôte, sous Avancé dans les paramètres de la connexion."
+      },
+      "telnet": {
+        "title": "Hôtes Telnet",
+        "desc": "Ajouter et ouvrir des hôtes Telnet, pour les switchs, OLT et autres équipements sans SSH. Telnet n'est pas chiffré : noms d'utilisateur, mots de passe et tout ce qui s'affiche passent en clair sur le réseau."
       },
       "teamPresenceTitle": "Présence d'équipe",
       "teamPresence": {
@@ -1447,6 +1540,12 @@
       "groupTabsByHost": {
         "label": "Regrouper les onglets par hôte"
       },
+      "sideTabs": {
+        "label": "Barre d'onglets latérale"
+      },
+      "hostTree": {
+        "label": "Arborescence des hôtes"
+      },
       "databaseCompactRows": {
         "label": "Lignes de tableau compactes"
       },
@@ -1459,14 +1558,14 @@
       "pasteImageAsPath": {
         "label": "Coller les images comme chemin de fichier"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Envoyer Ctrl+C et Ctrl+V au terminal"
+      },
       "volumeDownCtrl": {
         "label": "Utiliser Volume bas comme Ctrl"
       },
       "keywordHighlight": {
         "label": "Mise en évidence de mots-clés"
-      },
-      "autoForward": {
-        "label": "Transfert de ports automatique"
       },
       "forwardingNotifications": {
         "label": "Notifications de transfert de ports"
@@ -1479,6 +1578,9 @@
       },
       "reachability": {
         "label": "Vérification d'accessibilité"
+      },
+      "telnet": {
+        "label": "Hôtes Telnet"
       },
       "teamPresence": {
         "label": "Présence d'équipe"
@@ -1528,14 +1630,20 @@
       "bindingRecordingTitle": "Appuyez sur une combinaison ou Échap pour annuler",
       "bindingIdleTitle": "Cliquer pour modifier",
       "pressKey": "Appuyez sur une touche…",
+      "unbound": "Non défini",
+      "unsupportedModifier": "Cette combinaison n'est pas prise en charge — utilisez la touche de modification de l'application (Cmd sur macOS, Ctrl ailleurs)",
+      "modifierRequired": "Les raccourcis nécessitent Ctrl, Cmd, Alt ou une touche de fonction",
+      "clearShortcut": "Effacer le raccourci",
       "conflict": "Conflit",
-      "aliasTitle": "Raccourci fixe — toujours actif",
+      "aliasTitle": "Raccourci fixe",
+      "descInTerminal": "{{desc}}. Dans un terminal, utilisez {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Onglets",
         "navigation": "Navigation",
         "editing": "Édition",
-        "other": "Autre"
+        "other": "Autre",
+        "plugins": "Extensions"
       },
       "items": {
         "omni": {
@@ -1553,6 +1661,10 @@
         "newTab": {
           "label": "Nouvel onglet",
           "desc": "Aller à la vue des hôtes"
+        },
+        "newWindow": {
+          "label": "Nouvelle fenêtre",
+          "desc": "Ouvrir une autre fenêtre d'espace de travail"
         },
         "openLocalTerminal": {
           "label": "Ouvrir un terminal local",
@@ -1632,6 +1744,10 @@
         "panelNotes": {
           "label": "Panneau des notes",
           "desc": "Ouvrir les notes de l'hôte dans le panneau latéral"
+        },
+        "tab": {
+          "label": "Onglet {{n}}",
+          "desc": "Passer à l’onglet {{n}}"
         }
       }
     },

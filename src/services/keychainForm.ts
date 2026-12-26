@@ -82,5 +82,6 @@ export async function unlinkIdentityFromHost(
     auth_type: authType,
     identity_id: undefined,
     key_id: undefined,
+    ssh_agent: undefined,
   });
 }

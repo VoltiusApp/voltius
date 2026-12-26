@@ -4,6 +4,7 @@ import { EditorView, placeholder as cmPlaceholder } from "@codemirror/view";
 import { Prec, type Extension } from "@codemirror/state";
 import { useCmTheme } from "@/components/filetransfer/editor/useCmTheme";
 import { cmPopupChrome } from "@/components/filetransfer/editor/cmTheme";
+import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useFieldsReadOnly } from "@/components/shared/editAccess";
 import { formInputStyle } from "@/components/shared/Panel";
 
@@ -26,23 +27,25 @@ export interface CodeFieldProps {
   /** Grow to the parent's height (a flex column) instead of sizing to the content. */
   fill?: boolean;
   className?: string;
+  onCreateEditor?: (view: EditorView) => void;
 }
 
-export function CodeField({ value, onChange, extensions, placeholder, minHeight = "4.5rem", onBlur, "aria-invalid": invalid, "aria-label": label, required, fill, className = "" }: CodeFieldProps) {
+export function CodeField({ value, onChange, extensions, placeholder, minHeight = "4.5rem", onBlur, "aria-invalid": invalid, "aria-label": label, required, fill, className = "", onCreateEditor }: CodeFieldProps) {
   const themeExt = useCmTheme();
+  const doc = useWindowDocument();
   const readOnly = useFieldsReadOnly();
 
   const all = useMemo(
     () => [
       ...themeExt,
-      cmPopupChrome,
+      cmPopupChrome(doc),
       CHROME,
       EditorView.lineWrapping,
       ...extensions,
       ...(label ? [EditorView.contentAttributes.of({ "aria-label": label })] : []),
       ...(placeholder ? [cmPlaceholder(placeholder)] : []),
     ],
-    [themeExt, extensions, label, placeholder],
+    [themeExt, doc, extensions, label, placeholder],
   );
 
   return (
@@ -57,6 +60,7 @@ export function CodeField({ value, onChange, extensions, placeholder, minHeight 
         value={value}
         onChange={onChange}
         onBlur={onBlur}
+        onCreateEditor={onCreateEditor}
         extensions={all}
         editable={!readOnly}
         readOnly={readOnly}

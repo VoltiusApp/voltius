@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from "vitest";
 import { render, screen, cleanup, fireEvent, within, act } from "@testing-library/react";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -168,6 +168,26 @@ it("draws no drop cue on the bar for a drag that started on a list row", () => {
   act(() => useDragStore.setState({ fromStackList: false }));
   fireEvent.mouseMove(pill);
   expect(useDragStore.getState().dropTarget).toMatchObject({ type: "titlebar", targetKey: "session:d1" });
+});
+
+it("keeps the drop slot while the pointer crosses the gap between two tabs", () => {
+  useToggleSettingsStore.setState({ values: { "group-tabs-by-host": false } });
+  render(<TitleBar />);
+  const tabs = () => [...document.querySelectorAll<HTMLElement>("[data-titlebar-key]")];
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const i = tabs().indexOf(this);
+    const [left, width] = i < 0 ? [0, 1000] : [i * 106, 100];
+    return { left, right: left + width, width, x: left, top: 0, bottom: 36, height: 36, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
+  onTestFinished(() => rect.mockRestore());
+  act(() => useDragStore.setState({ isDragging: true, dragType: "tab", sessionId: "w1", sourceTitlebarKey: "session:w1", dropTarget: null }));
+  const strip = screen.getByTestId("titlebar-tab-strip");
+
+  fireEvent.mouseMove(strip, { clientX: 103 });
+  expect(useDragStore.getState().dropTarget).toMatchObject({ targetKey: tabs()[1].dataset.titlebarKey, placement: "before" });
+
+  fireEvent.mouseMove(strip, { clientX: 400 });
+  expect(useDragStore.getState().dropTarget).toMatchObject({ targetKey: null, placement: "after" });
 });
 
 describe("hover intent", () => {

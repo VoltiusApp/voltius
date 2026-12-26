@@ -3,10 +3,17 @@
     "badge": {
       "ssh": "SSH",
       "serial": "SERIELL",
+      "telnet": "TELNET",
       "multiplayer": "MPX",
       "local": "LOKAL",
       "web": "WEB",
-      "database": "DB"
+      "database": "DB",
+      "desktop": "DESKTOP",
+      "editor": "EDITOR"
+    },
+    "editor": {
+      "empty": "Wähle eine Datei im SFTP-Bereich, um sie hier zu bearbeiten.",
+      "unsaved": "Dateien in diesem Editor haben ungespeicherte Änderungen. Beim Schließen gehen sie verloren."
     },
     "header": {
       "copied": "Kopiert!",

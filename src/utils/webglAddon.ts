@@ -29,6 +29,8 @@ class PooledWebglAddon extends WebglAddon {
   }
 }
 
+export const webglTerminals = (): Iterable<Terminal> => pool.keys();
+
 /** Render `term` with WebGL, evicting the least recently claimed terminal back to the DOM renderer. */
 export function claimWebglRenderer(term: Terminal): void {
   const held = pool.get(term);

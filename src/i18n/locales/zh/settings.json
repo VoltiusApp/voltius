@@ -45,19 +45,40 @@
         "title": "以文件路径粘贴图片",
         "desc": "剪贴板中是图片时，将其上传到 SSH 主机（~/.cache/voltius/pastes，仅所有者可访问，7 天后清理）并粘贴其路径。让主机上的工具（如 Claude Code）可以附加截图。若从该主机再 SSH 到其他主机，路径仍指向这第一台主机。"
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "将 Ctrl+C 和 Ctrl+V 发送到终端",
+        "desc": "Ctrl+C 始终中断程序，Ctrl+V 会传给 vim 等程序。使用 Ctrl+Shift+C 和 Ctrl+Shift+V 复制和粘贴。在 macOS 上，Ctrl 本来就会发送到终端。"
+      },
       "volumeDownCtrl": {
         "title": "将音量减键用作 Ctrl",
         "desc": "在终端中输入时，按住音量减键即可为所按的键加上 Ctrl：音量减 + C 发送 Ctrl+C。在终端之外，该按键照常调节音量。"
       },
       "keywordHighlight": {
         "title": "关键词高亮",
-        "desc": "为命令输出中的“error”“warning”等词语着色。仅在启用 Shell 集成的会话中生效。",
+        "desc": "为命令输出中的“error”“warning”等词语着色。",
         "addRule": "添加规则",
         "deleteRule": "删除规则",
         "ruleEnabled": "启用规则",
         "color": "颜色",
         "wordsPlaceholder": "添加词语…",
-        "removeWord": "移除 {{word}}"
+        "removeWord": "移除 {{word}}",
+        "regex": "使用正则表达式",
+        "patternsPlaceholder": "添加正则表达式，例如 \\d+",
+        "invalidPattern": "不是有效的正则表达式，不会使用",
+        "slowPattern": "匹配耗时过长，在重启 Voltius 之前不会使用"
+      },
+      "extraKeys": {
+        "title": "额外按键",
+        "edit": "编辑额外按键",
+        "reset": "重置",
+        "preview": "预览",
+        "alwaysFirst": "始终在最前",
+        "swipeUp": "上滑：{{key}}",
+        "swipeUpNone": "无",
+        "remove": "移除 {{key}}",
+        "addKey": "添加按键",
+        "hint": "按键超过约 8 个时，按键行可横向滚动。",
+        "dragToReorder": "拖动以排序"
       }
     },
     "appearance": {
@@ -86,6 +107,14 @@
       "groupTabsByHost": {
         "title": "按主机分组标签页",
         "desc": "同一主机上的会话共用一个标签页。将鼠标悬停在上面即可切换。"
+      },
+      "sideTabs": {
+        "title": "侧边标签栏",
+        "desc": "在终端、保险库和 SFTP 页面的左侧以纵向栏显示标签页。"
+      },
+      "hostTree": {
+        "title": "主机树",
+        "desc": "在终端左侧的面板中显示主机和文件夹。"
       },
       "databaseCompactRows": {
         "title": "紧凑表格行",
@@ -237,7 +266,14 @@
             "os-login": "受设备登录保护。",
             "no-password": "受设备登录保护。设置主密码后即可将密钥绑定到此设备的硬件。"
           },
+          "keyProtection": {
+            "hardware": "已绑定到此设备的 TPM。",
+            "software": "已绑定到 Windows Hello。此设备没有可用的 TPM，因此 Windows 以软件方式保存密钥。",
+            "unknown": "已绑定到 Windows Hello。Voltius 无法确认密钥是否由 TPM 保存。"
+          },
           "bindNow": "立即绑定",
+          "tpmRequired": "你的团队要求使用由 TPM 保护的 Windows Hello 密钥；此设备的密钥以软件方式保存。",
+          "tpmUnchecked": "你的团队要求使用由 TPM 保护的 Windows Hello 密钥；无法检查此设备的密钥。",
           "confirm": "确认",
           "enableTitle": "将保险库密钥绑定到此设备",
           "enableBody": "请输入主密码。如果此设备的登录方式发生变化，您将需要它。",
@@ -308,6 +344,7 @@
         "errorSamePassword": "新密码必须与当前密码不同",
         "successMsg": "密码更改成功。",
         "successNote": "您仍处于登录状态。保险库条目未改变。",
+        "deviceUnlockDropped": "{{method}} 已无法在此设备上解锁 Voltius：无法保存新密码。使用主密码解锁一次即可重新启用。",
         "done": "完成",
         "changing": "正在更改…",
         "changeBtn": "更改密码"
@@ -702,7 +739,8 @@
         "uiPreferences": { "label": "界面", "sub": "缩放、布局和排序方式" },
         "shortcuts": { "label": "快捷键", "sub": "键盘快捷键覆盖" },
         "appSettings": { "label": "应用设置", "sub": "终端、SFTP、插件、语言" },
-        "recentPeople": { "label": "最近联系人", "sub": "您最近邀请过的人" }
+        "recentPeople": { "label": "最近联系人", "sub": "您最近邀请过的人" },
+        "sftpPairs": { "label": "SFTP 配对", "sub": "已保存的主机与文件夹配对" }
       },
       "settingKey": {
         "preferredShell": "默认 Shell",
@@ -902,11 +940,22 @@
         "updateBadge": "有可用更新",
         "requiresVersion": "需要 v{{version}} 或更高版本"
       },
+      "installFromFile": {
+        "button": "从文件安装",
+        "title": "从包含 manifest.json 和 index.js 的 .zip 安装插件",
+        "localNote": "此插件来自本设备上的文件。没有任何插件市场审核过它，同步也不会把它安装到你的其他设备上。",
+        "replaces": "它会替换已安装的 {{name}}（v{{version}}）。"
+      },
       "install": {
         "integrityFailed": "插件包未通过完整性校验——已阻止安装。",
         "alreadyInstalling": "该插件正在安装中——请查看“设置 › 插件”。",
         "failed": "安装插件失败。",
-        "versionUnsupported": "此插件需要应用版本 {{version}} 或更高版本。"
+        "versionUnsupported": "此插件需要应用版本 {{version}} 或更高版本。",
+        "bundle": {
+          "unreadable": "此文件不是插件包。请使用根目录包含 manifest.json 和 index.js 的 .zip 文件。（{{reason}}）",
+          "badManifest": "插件的 manifest.json 无效：{{reason}}",
+          "badId": "不允许使用插件 ID“{{id}}”。请使用小写字母、数字、点、短横线和下划线，并以字母或数字开头。"
+        }
       },
       "deepLinkInstall": {
         "title": "安装此插件？",
@@ -982,6 +1031,14 @@
           "sftpRead": { "label": "读取文件", "description": "浏览并读取已保存的 SSH/FTP 主机以及本机上的文件。" },
           "sftpWrite": { "label": "写入和移动文件", "description": "在已保存的 SSH/FTP 主机和本机上创建、重命名、覆盖和删除文件，并在它们之间复制文件。这可能会永久销毁数据。" },
           "hostExec": { "label": "在你的主机上运行任意命令", "description": "以你的身份在任何已打开的主机和本机上运行任意命令并读取输出。这是完整的 shell 访问权限：可以读取机密、更改配置并永久删除数据。" },
+          "localExec": {
+            "label": "在终端标签中运行本地程序",
+            "description": "打开终端标签并在此电脑上运行任意可执行文件。这允许插件以自选参数启动本地程序（例如 sftp 客户端）。"
+          },
+          "localKey": {
+            "label": "在本地程序中使用主机私钥",
+            "description": "将已保存连接的私钥写入临时文件，并将其路径传给插件启动的本地程序。该程序可以读取该私钥并将其发送到任何地方。"
+          },
           "audit": {
             "label": "记录审计事件",
             "description": "在您的审计日志中添加描述其操作的条目。对于团队保险库中的主机，这些条目也会发送到该团队的服务器。"
@@ -1274,9 +1331,20 @@
     },
     "portForwarding": {
       "automationTitle": "自动化",
-      "autoForward": {
-        "title": "自动端口转发",
-        "desc": "在 SSH 会话期间自动转发检测到的监听端口"
+      "detectedPorts": {
+        "title": "检测到的端口",
+        "desc": "服务器在 SSH 会话期间开始监听端口时的处理方式。每台主机都可以单独设置。",
+        "options": {
+          "ask": "询问",
+          "selected": "选定的端口",
+          "auto": "所有端口",
+          "off": "关闭"
+        }
+      },
+      "forwardPorts": {
+        "title": "要转发的端口",
+        "desc": "以逗号分隔的端口或范围。其他检测到的端口会列出，但保持关闭。",
+        "hint": "以逗号分隔的端口或范围。"
       },
       "notifications": {
         "title": "转发通知",
@@ -1312,6 +1380,10 @@
         "title": "保持连接",
         "desc": "当服务器停止响应时，多快声明会话已丢失。{{detail}}。可以在每台主机上覆盖。"
       },
+      "authTimeout": {
+        "title": "SSH 认证超时",
+        "desc": "等待服务器接受登录的时间。对于使用 TACACS+ 或 RADIUS 的网络设备，请调大此值。可在每台主机的“高级”中覆盖。"
+      },
       "keepalivePresets": {
         "fast": { "label": "快速", "detail": "在约 4 秒内检测到断开的连接" },
         "balanced": { "label": "均衡", "detail": "约 9 秒；容忍短暂的网络波动" },
@@ -1332,6 +1404,14 @@
         "detectedNone": "已检测到：无（直接连接）",
         "passwordSaveFailed": "无法保存代理密码：{{error}}"
       },
+      "sshAgent": {
+        "title": "SSH 代理",
+        "path": "代理路径",
+        "desc": "此设备用于登录和代理转发的套接字或管道。不会同步。留空则使用系统代理。",
+        "test": "测试",
+        "reachable": "可连接。密钥数：{{count}}",
+        "desktopOnly": "SSH 代理仅适用于桌面应用。"
+      },
       "proxyCommands": {
         "title": "已允许的代理命令",
         "empty": "此设备上尚未允许任何代理命令。",
@@ -1340,6 +1420,15 @@
         "revokeOne": "撤销命令",
         "revokeFailed": "无法撤销：{{error}}",
         "desktopOnly": "代理命令只能在桌面应用中运行。"
+      },
+      "localHosts": {
+        "title": "已允许的本地终端",
+        "empty": "此设备上尚未允许任何本地主机。",
+        "desc": "打开此本地主机时会在本设备上运行。撤销后下次会再次询问。",
+        "revoke": "撤销",
+        "revokeOne": "撤销本地主机",
+        "revokeFailed": "无法撤销：{{error}}",
+        "desktopOnly": "本地终端仅在桌面应用中运行。"
       },
       "persistentSessions": {
         "title": "持久会话",
@@ -1370,6 +1459,10 @@
       "shellIntegration": {
         "title": "Shell 集成",
         "desc": "挂钩远程/本地 shell 以报告其工作目录（OSC 7），用于 cwd 感知的文件面板。如果主机的欢迎横幅或提示符看起来不正确，请在那里禁用。可以在连接设置的“高级”中按主机覆盖。"
+      },
+      "telnet": {
+        "title": "Telnet 主机",
+        "desc": "为没有 SSH 的交换机、OLT 等设备添加并打开 Telnet 主机。Telnet 不加密：用户名、密码以及屏幕上的所有内容都会以明文在网络上传输。"
       },
       "teamPresenceTitle": "团队在线状态",
       "teamPresence": {
@@ -1460,15 +1553,24 @@
       "selectToCopy": { "label": "选择即复制" },
       "dragSelectsText": { "label": "拖动即选择文本" },
       "groupTabsByHost": { "label": "按主机分组标签页" },
+      "sideTabs": { "label": "侧边标签栏" },
+      "hostTree": {
+        "label": "主机树"
+      },
       "ignoreBracketedPaste": { "label": "纯文本粘贴（无括号粘贴）" },
       "pasteImageAsPath": { "label": "以文件路径粘贴图片" },
+      "ctrlCopyPasteToTerminal": {
+        "label": "将 Ctrl+C 和 Ctrl+V 发送到终端"
+      },
       "volumeDownCtrl": { "label": "将音量减键用作 Ctrl" },
       "keywordHighlight": { "label": "关键词高亮" },
-      "autoForward": { "label": "自动端口转发" },
       "forwardingNotifications": { "label": "端口转发通知" },
       "sftpTar": { "label": "SFTP Tar 加速" },
       "sftpAutoRefresh": { "label": "SFTP 自动刷新" },
       "reachability": { "label": "可达性检查" },
+      "telnet": {
+        "label": "Telnet 主机"
+      },
       "teamPresence": { "label": "团队在线状态" },
       "shellIntegration": { "label": "Shell 集成" },
       "persistentSessions": { "label": "持久会话" },
@@ -1502,20 +1604,27 @@
       "bindingRecordingTitle": "按组合键或 Esc 取消",
       "bindingIdleTitle": "点击以重新绑定",
       "pressKey": "按键…",
+      "unbound": "未设置",
+      "unsupportedModifier": "不支持此组合键，请使用 Cmd（macOS）或 Ctrl 作为修饰键",
+      "modifierRequired": "快捷键需要包含 Ctrl、Cmd、Alt 或功能键",
+      "clearShortcut": "清除快捷键",
       "conflict": "冲突",
-      "aliasTitle": "固定快捷键——始终活跃",
+      "aliasTitle": "固定快捷键",
+      "descInTerminal": "{{desc}}。在终端中请使用 {{chord}}",
       "group": {
         "global": "全局",
         "tabs": "标签页",
         "navigation": "导航",
         "editing": "编辑",
-        "other": "其他"
+        "other": "其他",
+        "plugins": "插件"
       },
       "items": {
         "omni":           { "label": "全局搜索",      "desc": "从一个地方访问所有内容" },
         "shortcuts":      { "label": "键盘快捷键", "desc": "打开快捷键设置" },
         "themes":         { "label": "设置",         "desc": "打开设置" },
         "newTab":         { "label": "新建标签页",          "desc": "前往主机视图" },
+        "newWindow":      { "label": "新建窗口", "desc": "打开另一个工作区窗口" },
         "openLocalTerminal": {"label": "打开本地终端", "desc": "在新标签页中打开首选 shell"},
         "duplicateSession":      { "label": "复制会话",   "desc": "在同一主机上打开第二个终端" },
         "duplicateSessionSplit": { "label": "复制到分屏", "desc": "在当前终端旁打开第二个终端" },
@@ -1537,7 +1646,11 @@
         "history":        { "label": "历史面板",    "desc": "在右侧面板打开命令历史" },
         "snippets":       { "label": "代码片段面板",   "desc": "在右侧面板打开代码片段" },
         "panelThemes":    { "label": "主题面板",     "desc": "在右侧面板打开主题" },
-        "panelNotes":     { "label": "备注面板", "desc": "在右侧面板中打开主机备注" }
+        "panelNotes":     { "label": "备注面板", "desc": "在右侧面板中打开主机备注" },
+        "tab": {
+          "label": "标签页 {{n}}",
+          "desc": "切换到第 {{n}} 个标签页"
+        }
       }
     },
     "search": {

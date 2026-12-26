@@ -7,6 +7,7 @@ import { DecisionPanel } from "./DecisionPanel";
 import { OverlayIdentityField } from "./OverlayIdentityField";
 import { identityOverride, type SaveTarget } from "./saveTarget";
 import type { ConnectRetryOverride } from "@/types";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 export function UsernamePromptPanel({
   vaultId,
@@ -21,6 +22,7 @@ export function UsernamePromptPanel({
   onSubmit: (override: ConnectRetryOverride, save: boolean) => void;
   onCancel?: () => void;
 }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const setActiveNav = useUIStore((s) => s.setActiveNav);
 
@@ -49,10 +51,10 @@ export function UsernamePromptPanel({
       event.preventDefault();
       onSubmit(buildOverride(), true);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasValue, identityId, saveTarget, username, onSubmit]);
+  }, [hasValue, identityId, saveTarget, username, onSubmit, view]);
 
   return (
     <DecisionPanel

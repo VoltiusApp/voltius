@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { useTranslation } from "react-i18next";
+import type { AuthPromptHop } from "@/services/authPrompt";
 import { resolveKnownHostConflict } from "@/services/knownHosts";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import type {
@@ -117,4 +119,12 @@ export function useHostKeyConflict({
   }
 
   return { conflict, resolving, resolveConflict };
+}
+
+/** Which machine a sign-in question is about. */
+export function useAskingHost({ host, jump_index }: AuthPromptHop): string {
+  const { t } = useTranslation();
+  return jump_index === null
+    ? t("terminal.overlay.authQuestion.host", { host })
+    : t("terminal.overlay.authQuestion.jumpHost", { host });
 }

@@ -13,11 +13,13 @@ const LEAVE_IN_BOTH_GROUPED: Record<string, string> = {
   de: "Diese Gruppe verlassen",
   en: "Leave the group",
   fr: "Quittez le groupe",
+  ja: "グループから退出",
   pt: "Saia do grupo",
   "pt-PT": "Saia do grupo",
   ru: "Покиньте группу",
   tr: "gruptan ayrılın",
   zh: "退出该组",
+  "zh-TW": "退出群組",
 };
 
 test.each(Object.entries(LEAVE_IN_BOTH_GROUPED))("%s: both-grouped refusal points at Leave, not at Forget", (locale, leave) => {

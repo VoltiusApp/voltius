@@ -7,7 +7,7 @@ import { accelFor, tarModeForPair, type Accel } from "./tarSupport";
 import { copyNameCandidate } from "./copyNameCandidate";
 import { sameHost } from "@/stores/fileClipboardStore";
 import { runIntraPaneMove } from "./moveService";
-import { joinPath } from "./moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import {
   fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete,
 } from "@/services/sftp";

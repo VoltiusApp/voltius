@@ -184,10 +184,10 @@ function SnippetCardBody({
                   {pinAlwaysVisible && <CardPinButton color={pinColor} title={pinLabel} onClick={handlePinClick} />}
                   <PreviewHint type="snippet" id={snippet.id} layout="grid" />
                   {snippet.tags.slice(0, 2).map((tag) => (
-                    <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-[10px]" />
+                    <TagBadge key={tag} tag={tag} className="rounded-md shrink-0 py-0 text-3xs" />
                   ))}
                   {snippet.tags.length > 2 && (
-                    <span className="text-[10px] text-(--t-text-dim) shrink-0">+{snippet.tags.length - 2}</span>
+                    <span className="text-3xs text-(--t-text-dim) shrink-0">+{snippet.tags.length - 2}</span>
                   )}
                 </div>
                 {/* Description */}
@@ -210,7 +210,7 @@ function SnippetCardBody({
                 <span className="w-2 h-2 rounded-full bg-[#27c93f]" />
               </div>
               <p
-                className="px-2.5 pb-2.5 text-[11px] leading-relaxed break-all"
+                className="px-2.5 pb-2.5 text-2xs leading-relaxed break-all"
                 style={{
                   fontFamily: "var(--t-terminal-font-family)",
                   color: snippetSearchText(snippet) ? "var(--t-terminal-foreground)" : "var(--t-text-dim)",

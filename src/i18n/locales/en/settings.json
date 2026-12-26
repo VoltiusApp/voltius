@@ -45,19 +45,40 @@
         "title": "Paste images as a file path",
         "desc": "When the clipboard holds an image, upload it to the SSH host (~/.cache/voltius/pastes, owner-only, pruned after 7 days) and paste its path. Lets tools on the host such as Claude Code attach a screenshot. If you SSH further from there, the path points to this first host."
       },
+      "ctrlCopyPasteToTerminal": {
+        "title": "Send Ctrl+C and Ctrl+V to the terminal",
+        "desc": "Ctrl+C always interrupts and Ctrl+V reaches programs like vim. Copy and paste with Ctrl+Shift+C and Ctrl+Shift+V. On macOS, Ctrl already goes to the terminal."
+      },
       "volumeDownCtrl": {
         "title": "Use Volume Down as Ctrl",
         "desc": "While typing in a terminal, hold the Volume Down button to add Ctrl to the keys you press: Volume Down + C sends Ctrl+C. Outside a terminal the button changes the volume as usual."
       },
       "keywordHighlight": {
         "title": "Keyword highlighting",
-        "desc": "Color words such as “error” or “warning” in command output. Works in sessions with shell integration.",
+        "desc": "Color words such as “error” or “warning” in command output.",
         "addRule": "Add rule",
         "deleteRule": "Delete rule",
         "ruleEnabled": "Enable rule",
         "color": "Color",
         "wordsPlaceholder": "Add a word…",
-        "removeWord": "Remove {{word}}"
+        "removeWord": "Remove {{word}}",
+        "regex": "Use regular expressions",
+        "patternsPlaceholder": "Add a regular expression, e.g. \\d+",
+        "invalidPattern": "Not a valid regular expression, so it isn't used",
+        "slowPattern": "Took too long to match, so it isn't used until Voltius restarts"
+      },
+      "extraKeys": {
+        "title": "Extra keys",
+        "edit": "Edit extra keys",
+        "reset": "Reset",
+        "preview": "Preview",
+        "alwaysFirst": "Always first",
+        "swipeUp": "Swipe up: {{key}}",
+        "swipeUpNone": "none",
+        "remove": "Remove {{key}}",
+        "addKey": "Add key",
+        "hint": "Past about 8 keys the row scrolls sideways.",
+        "dragToReorder": "Drag to reorder"
       }
     },
     "appearance": {
@@ -89,6 +110,14 @@
       "groupTabsByHost": {
         "title": "Group tabs by host",
         "desc": "Sessions on the same host share one tab. Hover it to switch between them."
+      },
+      "sideTabs": {
+        "title": "Side tab bar",
+        "desc": "Show tabs in a vertical rail on the left, across terminal, vault and SFTP views."
+      },
+      "hostTree": {
+        "title": "Host tree",
+        "desc": "Show your hosts and folders in a panel on the left of the terminal."
       },
       "databaseCompactRows": {
         "title": "Compact table rows",
@@ -362,7 +391,14 @@
             "os-login": "Protected by your device login.",
             "no-password": "Protected by your device login. Set a master password to bind the key to this device's hardware."
           },
+          "keyProtection": {
+            "hardware": "Bound to this device's TPM.",
+            "software": "Bound to Windows Hello. This device has no usable TPM, so Windows keeps the key in software.",
+            "unknown": "Bound to Windows Hello. Voltius couldn't check whether the TPM holds the key."
+          },
           "bindNow": "Bind now",
+          "tpmRequired": "Your team requires a TPM-backed Windows Hello key; this device's key is kept in software.",
+          "tpmUnchecked": "Your team requires a TPM-backed Windows Hello key; this device's key couldn't be checked.",
           "confirm": "Confirm",
           "enableTitle": "Bind your vault key to this device",
           "enableBody": "Enter your master password. You'll need it if this device's sign-in changes.",
@@ -440,6 +476,7 @@
         "errorSamePassword": "New password must differ from the current one",
         "successMsg": "Password changed successfully.",
         "successNote": "You are still logged in. Your vault entries are unchanged.",
+        "deviceUnlockDropped": "{{method}} can no longer unlock Voltius on this device: it could not store the new password. Unlock once with your master password to turn it back on.",
         "done": "Done",
         "changing": "Changing…",
         "changeBtn": "Change password"
@@ -856,7 +893,8 @@
         "uiPreferences": { "label": "Interface", "sub": "Scale, layouts and sort order" },
         "shortcuts": { "label": "Shortcuts", "sub": "Keyboard overrides" },
         "appSettings": { "label": "App settings", "sub": "Terminal, SFTP, plugins, language" },
-        "recentPeople": { "label": "Recent people", "sub": "Who you have invited lately" }
+        "recentPeople": { "label": "Recent people", "sub": "Who you have invited lately" },
+        "sftpPairs": { "label": "SFTP pairs", "sub": "Saved pairs of hosts and folders" }
       },
       "settingKey": {
         "preferredShell": "Default shell",
@@ -1056,11 +1094,22 @@
         "updateBadge": "update available",
         "requiresVersion": "Requires v{{version}} or later"
       },
+      "installFromFile": {
+        "button": "Install from file",
+        "title": "Install a plugin from a .zip that holds manifest.json and index.js",
+        "localNote": "This plugin comes from a file on this device. No marketplace has checked it, and sync won't install it on your other devices.",
+        "replaces": "It replaces the installed {{name}} (v{{version}})."
+      },
       "install": {
         "integrityFailed": "Plugin bundle failed its integrity check — install blocked.",
         "alreadyInstalling": "This plugin is already being installed — check Settings › Plugins.",
         "failed": "Failed to install plugin.",
-        "versionUnsupported": "This plugin requires app version {{version}} or later."
+        "versionUnsupported": "This plugin requires app version {{version}} or later.",
+        "bundle": {
+          "unreadable": "This file isn't a plugin bundle. Use a .zip with manifest.json and index.js at its root. ({{reason}})",
+          "badManifest": "The plugin's manifest.json is invalid: {{reason}}",
+          "badId": "The plugin id \"{{id}}\" isn't allowed. Use lowercase letters, digits, dots, dashes and underscores, starting with a letter or digit."
+        }
       },
       "deepLinkInstall": {
         "title": "Install this plugin?",
@@ -1100,6 +1149,14 @@
           "sftpRead": { "label": "Read files", "description": "Browse and read files on your saved SSH/FTP hosts and on this computer." },
           "sftpWrite": { "label": "Write and move files", "description": "Create, rename, overwrite and delete files on your saved SSH/FTP hosts and on this computer, and copy files between them. This can permanently destroy data." },
           "hostExec": { "label": "Run any command on your hosts", "description": "Run any command, as you, on any host you have open and on this computer, and read its output. This is full shell access: it can read secrets, change configuration and permanently destroy data." },
+          "localExec": {
+            "label": "Run local programs in terminal tabs",
+            "description": "Open terminal tabs that run any executable on this computer. This lets the plugin start local programs such as an sftp client with arguments of its choosing."
+          },
+          "localKey": {
+            "label": "Use host private keys in local programs",
+            "description": "Write a saved connection's private key to a temporary file and pass its path to a local program the plugin starts. The program can read the key and send it anywhere."
+          },
           "audit": { "label": "Record audit events", "description": "Add entries to your audit log describing what it did. For a host in a team vault, these entries are also sent to that team's server." },
           "auditRead": { "label": "Read the activity log", "description": "Read this device's activity log, including which hosts were reached, which files were touched and what other plugins did. When a team is named, it also reads that team's server-side log — every member's activity." },
           "mcpContribute": { "label": "Expose tools to external AI agents", "description": "Lets this plugin add its own commands to the Voltius MCP server, so any external AI agent you have connected can run them — using this plugin's own permissions." },
@@ -1224,9 +1281,20 @@
     },
     "portForwarding": {
       "automationTitle": "Automation",
-      "autoForward": {
-        "title": "Automatic port forwarding",
-        "desc": "Detected listening ports are forwarded automatically during SSH sessions"
+      "detectedPorts": {
+        "title": "Detected ports",
+        "desc": "What happens when a server starts listening on a port during an SSH session. Each host can override this.",
+        "options": {
+          "ask": "Ask",
+          "selected": "Selected ports",
+          "auto": "All ports",
+          "off": "Off"
+        }
+      },
+      "forwardPorts": {
+        "title": "Ports to forward",
+        "desc": "Ports or ranges, separated by commas. Other detected ports are listed but stay closed.",
+        "hint": "Ports or ranges, separated by commas."
       },
       "notifications": {
         "title": "Forwarding notifications",
@@ -1262,6 +1330,10 @@
         "title": "Keepalive",
         "desc": "How quickly a session is declared lost when the server stops responding. {{detail}}. Can be overridden per host."
       },
+      "authTimeout": {
+        "title": "SSH authentication timeout",
+        "desc": "How long to wait for the server to accept a sign-in. Raise it for network gear using TACACS+ or RADIUS. Hosts can override it under Advanced."
+      },
       "keepalivePresets": {
         "fast": {
           "label": "Fast",
@@ -1294,6 +1366,14 @@
         "detectedNone": "Detected: none (connecting directly)",
         "passwordSaveFailed": "Couldn't save the proxy password: {{error}}"
       },
+      "sshAgent": {
+        "title": "SSH agent",
+        "path": "Agent path",
+        "desc": "Socket or pipe used for sign-in and agent forwarding on this device. It isn't synced. Leave it empty for the system's agent.",
+        "test": "Test",
+        "reachable": "Reachable. Keys: {{count}}",
+        "desktopOnly": "The SSH agent works only in the desktop app."
+      },
       "proxyCommands": {
         "title": "Allowed proxy commands",
         "empty": "No proxy command has been allowed on this device yet.",
@@ -1302,6 +1382,15 @@
         "revokeOne": "Revoke a command",
         "revokeFailed": "Couldn't revoke: {{error}}",
         "desktopOnly": "Proxy commands run only in the desktop app."
+      },
+      "localHosts": {
+        "title": "Allowed local terminals",
+        "empty": "No local host has been allowed on this device yet.",
+        "desc": "Runs on this device when this local host opens. Revoke it to be asked again.",
+        "revoke": "Revoke",
+        "revokeOne": "Revoke a local host",
+        "revokeFailed": "Couldn't revoke: {{error}}",
+        "desktopOnly": "Local terminals run only in the desktop app."
       },
       "persistentSessions": {
         "title": "Persistent sessions",
@@ -1333,6 +1422,10 @@
       "shellIntegration": {
         "title": "Shell integration",
         "desc": "Hooks the remote/local shell to report its working directory (OSC 7) for cwd-aware file panels. If a host's welcome banner or prompt looks wrong, disable it there. Can be overridden per host, under Advanced in the connection's settings."
+      },
+      "telnet": {
+        "title": "Telnet hosts",
+        "desc": "Add and open Telnet hosts, for switches, OLTs and other equipment without SSH. Telnet is not encrypted: user names, passwords and everything on screen cross the network in plain text."
       },
       "teamPresenceTitle": "Team presence",
       "teamPresence": {
@@ -1434,6 +1527,12 @@
       "groupTabsByHost": {
         "label": "Group tabs by host"
       },
+      "sideTabs": {
+        "label": "Side tab bar"
+      },
+      "hostTree": {
+        "label": "Host tree"
+      },
       "databaseCompactRows": {
         "label": "Compact table rows"
       },
@@ -1446,14 +1545,14 @@
       "pasteImageAsPath": {
         "label": "Paste images as a file path"
       },
+      "ctrlCopyPasteToTerminal": {
+        "label": "Send Ctrl+C and Ctrl+V to the terminal"
+      },
       "volumeDownCtrl": {
         "label": "Use Volume Down as Ctrl"
       },
       "keywordHighlight": {
         "label": "Keyword highlighting"
-      },
-      "autoForward": {
-        "label": "Automatic port forwarding"
       },
       "forwardingNotifications": {
         "label": "Port forwarding notifications"
@@ -1466,6 +1565,9 @@
       },
       "reachability": {
         "label": "Reachability check"
+      },
+      "telnet": {
+        "label": "Telnet hosts"
       },
       "teamPresence": {
         "label": "Team presence"
@@ -1514,14 +1616,20 @@
       "bindingRecordingTitle": "Press a key combo or Esc to cancel",
       "bindingIdleTitle": "Click to rebind",
       "pressKey": "Press key…",
+      "unbound": "Not set",
+      "unsupportedModifier": "This key combination isn't supported — use the app modifier (Cmd on macOS, Ctrl elsewhere)",
+      "modifierRequired": "Shortcuts need Ctrl, Cmd, Alt or a function key",
+      "clearShortcut": "Clear shortcut",
       "conflict": "Conflict",
-      "aliasTitle": "Fixed shortcut — always active",
+      "aliasTitle": "Fixed shortcut",
+      "descInTerminal": "{{desc}}. In a terminal, use {{chord}}",
       "group": {
         "global": "Global",
         "tabs": "Tabs",
         "navigation": "Navigation",
         "editing": "Editing",
-        "other": "Other"
+        "other": "Other",
+        "plugins": "Plugins"
       },
       "items": {
         "omni": {
@@ -1539,6 +1647,10 @@
         "newTab": {
           "label": "New Tab",
           "desc": "Go to hosts view"
+        },
+        "newWindow": {
+          "label": "New Window",
+          "desc": "Open another workspace window"
         },
         "openLocalTerminal": {
           "label": "Open Local Terminal",
@@ -1618,6 +1730,10 @@
         "panelNotes": {
           "label": "Notes Panel",
           "desc": "Open host notes in right panel"
+        },
+        "tab": {
+          "label": "Tab {{n}}",
+          "desc": "Switch to tab {{n}}"
         }
       }
     },

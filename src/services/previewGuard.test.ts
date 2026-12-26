@@ -124,7 +124,7 @@ import { prepareVaultTransfer } from "@/services/vaultObjectTransfer";
 import { duplicateInPlace } from "@/services/vaultObjectWrites";
 import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { runSnippetIntoActiveSession, runSnippetIntoSessions } from "@/services/snippetRun";
-import { openPfTunnel, openRuleTunnel, resumeAutoPort, closePfTunnel } from "@/services/portForwardingTunnels";
+import { openPfTunnel, openRuleTunnel, forwardDetectedPort, forwardAllPorts, setForwardingPaused, closePfTunnel } from "@/services/portForwardingTunnels";
 import { addHostAuthority, deleteHostAuthority, importHostAuthorities, importHostAuthoritiesText } from "@/services/hostAuthorities";
 import { joinSessionByCode } from "@/services/teamSessionJoin";
 import { saveObjectRules, syncWithFolder } from "@/services/ruleSetEditing";
@@ -295,7 +295,9 @@ const rows: Row[] = [
 
   { name: "portForwardingTunnels.openPfTunnel", run: () => openPfTunnel({ sessionId: "s1", localPort: 8080 }), effect: () => invoked("pf_tunnel_open") },
   { name: "portForwardingTunnels.openRuleTunnel", run: () => openRuleTunnel("s1", rule), effect: () => invoked("pf_tunnel_open"), target: { type: "port_forwarding_rule", objectId: "r1" } },
-  { name: "portForwardingTunnels.resumeAutoPort", run: () => resumeAutoPort("s1", 3000), effect: () => invoked("pf_tunnel_resume_auto") },
+  { name: "portForwardingTunnels.forwardDetectedPort", run: () => forwardDetectedPort("s1", 3000), effect: () => invoked("pf_forward_detected") },
+  { name: "portForwardingTunnels.forwardAllPorts", run: () => forwardAllPorts("s1"), effect: () => invoked("pf_forward_all") },
+  { name: "portForwardingTunnels.setForwardingPaused", run: () => setForwardingPaused("s1", true), effect: () => invoked("pf_set_paused") },
 
   { name: "teamSessionStore.joinSession", run: () => useTeamSessionStore.getState().joinSession("m1", () => {}), effect: () => h.mp.getMySessionKey.mock.calls.length > 0 },
   { name: "teamSessionStore.startSharing", run: () => useTeamSessionStore.getState().startSharing("s1", ["v1"], [], "c1", []), effect: () => h.mp.createVaultSession.mock.calls.length > 0 },
@@ -422,6 +424,7 @@ const storeWrites: [string, () => unknown][] = [
   ["key.pinKeyForTeam", () => useKeyStore.getState().pinKeyForTeam("k1", true)],
   ["snippet.createSnippet", () => useSnippetStore.getState().createSnippet(formData)],
   ["snippet.updateSnippet", () => useSnippetStore.getState().updateSnippet("sn1", formData)],
+  ["snippet.moveSnippetsToFolder", () => useSnippetStore.getState().moveSnippetsToFolder(["sn1"], "f1")],
   ["snippet.deleteSnippet", () => useSnippetStore.getState().deleteSnippet("sn1")],
   ["snippet.pinSnippet", () => useSnippetStore.getState().pinSnippet("sn1", true)],
   ["snippet.pinSnippetForTeam", () => useSnippetStore.getState().pinSnippetForTeam("sn1", true)],
@@ -443,6 +446,7 @@ const storeWrites: [string, () => unknown][] = [
   ["pf.deleteRule", () => usePortForwardingStore.getState().deleteRule("r1")],
   ["pf.duplicateRule", () => usePortForwardingStore.getState().duplicateRule("r1")],
   ["pf.moveRuleFolder", () => usePortForwardingStore.getState().moveRuleFolder("r1", null)],
+  ["ports.setSortKeys", () => storeObjectPorts.setSortKeys("connection", [{ id: "c1", sort_key: "V" }])],
   ["knownHost.removeKnownHost", () => useKnownHostStore.getState().removeKnownHost("kh1")],
   ["knownHost.moveKnownHostVault", () => useKnownHostStore.getState().moveKnownHostVault("kh1", "v2")],
   ["knownHost.copyKnownHostVault", () => useKnownHostStore.getState().copyKnownHostVault("kh1", "v2")],

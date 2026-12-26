@@ -13,6 +13,13 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "ssh-key-certificate-mismatch",
   "ssh-key-certificate-expired",
   "ssh-key-certificate-rejected",
+  "ssh-security-key-unsupported",
+  "ssh-agent-unavailable",
+  "ssh-agent-empty",
+  "ssh-agent-key-missing",
+  "ssh-agent-key-rejected",
+  "ssh-agent-too-many-keys",
+  "ssh-agent-refused",
   "ssh-password-rejected",
   "ssh-password-expired",
   "ssh-prompt-unanswerable",
@@ -49,6 +56,14 @@ const FINAL_CODES: ReadonlySet<BackendErrorCode> = new Set<BackendErrorCode>([
   "proxy-command-start-failed",
   "proxy-command-quit-early",
   "proxy-command-with-jump-hosts",
+  "local-host-not-trusted",
+  "local-host-settings-hidden-characters",
+  "local-host-settings-invalid",
+  "local-host-working-directory-not-found",
+  "desktop-sign-in-refused",
+  "desktop-gateway-sign-in-refused",
+  "desktop-gateway-not-allowed",
+  "desktop-maybe-gateway",
 ]);
 
 /**
@@ -63,7 +78,7 @@ export function stopsRetrying(msg?: string, code?: BackendErrorCode): boolean {
 
 // Still matched as text for failures that arrive uncoded, e.g. wrapped by a jump host.
 function isAuthRejected(msg?: string): boolean {
-  return !!msg && /authentication rejected|No usable authentication method|can't be answered automatically|requires a new password|FTP login failed/.test(msg);
+  return !!msg && /authentication rejected|FIDO2 security key|No usable authentication method|can't be answered automatically|requires a new password|FTP login failed/.test(msg);
 }
 
 // Retrying would re-open the host-key prompt the user just turned down, or, where
@@ -116,7 +131,12 @@ export interface StrandableSession {
   identityPick?: IdentityPickIssue;
 }
 
-/** An ssh tab showing a failure the network returning can fix. */
+/** Session types that dial over the network, so going offline pauses their retries. */
+export const NETWORK_SESSION_TYPES: ReadonlySet<string> = new Set(["ssh", "desktop", "telnet"]);
+
+const RECONNECTING_SESSION_TYPES: ReadonlySet<string> = new Set([...NETWORK_SESSION_TYPES, "serial"]);
+
+/** An ssh tab showing a failure the network returning can fix. Desktop tabs show ended sessions as errors too. */
 export function strandedByNetwork(s: StrandableSession): boolean {
   return (
     s.type === "ssh" &&
@@ -147,9 +167,6 @@ export interface BackoffStore {
   online(sessionId: string): boolean;
   /** Silent connect attempt: mutates no visible status, returns the outcome. */
   attempt(sessionId: string): Promise<ReconnectAttemptResult>;
-  /** The multiplexer session is gone on the host (attach-only probe failed):
-   * tear the session down — retrying can never succeed. */
-  sessionEnded(sessionId: string): void;
 }
 
 /** Per-session generation counter: a newer loop supersedes any older one. */
@@ -211,11 +228,6 @@ export async function runBackoff(
       store.markConnected(sessionId);
       return true;
     }
-    // The session no longer exists on the host: terminal, tear down.
-    if (isSessionEnded(errorMessage)) {
-      store.sessionEnded(sessionId);
-      return false;
-    }
     // Nothing a retry can fix. The code must travel with the message, or the overlay
     // falls back to the generic panel.
     if (identityPick || stopsRetrying(errorMessage, errorCode)) {
@@ -234,7 +246,7 @@ export async function runBackoff(
 
 /** Route a session whose channel just closed.
  *
- * ssh/serial: start the reconnect backoff, but ONLY when the session was still
+ * ssh/serial/desktop: start the reconnect backoff, but ONLY when the session was still
  * 'connected'. A close arriving while we're already reconnecting — a duplicate
  * event, or the intentional disconnect performed inside an attempt — is ignored
  * so the steady overlay never flickers and no second loop spawns. The loop owns
@@ -261,7 +273,7 @@ export function handleSessionClosed(
   },
   remoteExit = false,
 ): void {
-  if (sessionType !== "ssh" && sessionType !== "serial") {
+  if (!RECONNECTING_SESSION_TYPES.has(sessionType)) {
     if (sessionType === "local" && remoteExit) deps.endSession(sessionId);
     else deps.markDisconnected(sessionId);
     return;

@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeAll, afterAll } from "vitest";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { init, parse } from "es-module-lexer";
+import { buildPluginBundle } from "../scripts/build-plugins.mjs";
 import { HOST_SPECIFIERS } from "../src/plugins/hostSpecifiers";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -16,8 +16,7 @@ const PLUGINS_DIR = path.join(ROOT, "src/plugins");
 
 // Every plugin id with a manifest.json is migrated to the external-bundle pipeline
 // and gets built by `pnpm build:plugins`. Deriving the list from disk (rather than
-// hardcoding it, or importing scripts/build-plugins.mjs — which builds every plugin
-// as an import-time side effect) keeps this test accurate as more plugins migrate.
+// hardcoding it) keeps this test accurate as more plugins migrate.
 function migratedPluginIds(): string[] {
   return readdirSync(PLUGINS_DIR, { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(path.join(PLUGINS_DIR, e.name, "manifest.json")))
@@ -61,20 +60,12 @@ describe("plugin bundle build (webview compatibility)", () => {
     const cached = built.get(id);
     if (cached !== undefined) return cached;
     const outDir = path.join(outRoot, id);
-    execFileSync(
-      "pnpm",
-      ["vite", "build", "--config", "vite.plugins.config.ts", "--outDir", outDir, "--emptyOutDir"],
-      {
-        cwd: ROOT,
-        stdio: "pipe",
-        // Deliberately does NOT force NODE_ENV=production here — the point of this
-        // test is to prove the build pipeline itself pins production mode regardless
-        // of the caller's ambient environment (vite.plugins.config.ts does this).
-        // Leaving the test runner's own NODE_ENV (e.g. "test") in place is what
-        // caught the dev-mode-JSX defect in the first place.
-        env: { ...process.env, VOLTIUS_PLUGIN_ID: id },
-      },
-    );
+    // Deliberately does NOT force NODE_ENV=production here — the point of this
+    // test is to prove the build pipeline itself pins production mode regardless
+    // of the caller's ambient environment (vite.plugins.config.ts does this).
+    // Leaving the test runner's own NODE_ENV (e.g. "test") in place is what
+    // caught the dev-mode-JSX defect in the first place.
+    buildPluginBundle(id, { outDir, stdio: "pipe" });
     const code = readFileSync(path.join(outDir, "index.js"), "utf8");
     built.set(id, code);
     return code;

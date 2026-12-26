@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { Icon } from "@iconify/react";
 import { useUIStore } from "@/stores/uiStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { clearTitlebarDropTarget } from "@/stores/dragStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { HostSessionRows } from "@/components/layout/HostSessionRows";
-import { SidePanelColumn } from "@/components/layout/SidePanelColumn";
+import { PanelIconButton, SidePanelColumn } from "@/components/layout/SidePanelColumn";
 import { sessionTabIcon } from "@/components/layout/TitlebarTab";
 import { newSessionOnHostItem } from "@/utils/sessionMenuItems";
 import { hostSessionsInOrder, shownMember, stackGroupKey, stackHostName, stackMemberLabels, visibleTitlebarKeys, worstStatus } from "@/utils/titlebarItems";
@@ -19,7 +19,7 @@ export function HostSessionsPanel() {
   const activeNav = useUIStore((s) => s.activeNav);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const setPinned = useUIStore((s) => s.setHostPanelPinned);
-  const sessions = useSessionStore((s) => s.sessions);
+  const sessions = useWindowSessions(useSessionStore((s) => s.sessions));
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const splitTabs = useLayoutStore((s) => s.splitTabs);
   const titlebarOrder = useLayoutStore((s) => s.titlebarOrder);
@@ -56,14 +56,5 @@ export function HostSessionsPanel() {
         <HostSessionRows rows={rows} members={unsplitMembers} labels={labels} shownId={shown.id} activeSessionId={activeSessionId} variant="panel" onActivate={() => {}} />
       </div>
     </SidePanelColumn>
-  );
-}
-
-function PanelIconButton({ title, icon, iconWidth, onClick }: { title: string; icon: string; iconWidth: number; onClick: () => void }) {
-  return (
-    <button type="button" title={title} onClick={onClick}
-      className="size-8 flex items-center justify-center rounded-lg text-(--t-text-muted) hover:bg-(--t-bg-elevated) hover:text-(--t-text-primary)">
-      <Icon icon={icon} width={iconWidth} />
-    </button>
   );
 }

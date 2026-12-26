@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ConnectRetryOverride, KnownHost, NetbirdChallenge, NetbirdSettings, TerminalSession } from "@/types";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import type { ProxyCommandPrompt } from "@/services/proxyCommandTrust";
+import type { LocalHostPrompt } from "@/services/localHostTrust";
 
 export type StepStatus = "pending" | "active" | "done" | "error";
 
@@ -74,6 +75,8 @@ export interface ConnectionOverlayProps {
   onEnableLegacyAlgorithms?: () => void;
   /** The proxy command this device refused, offered for approval and a retry. */
   proxyCommandPrompt?: ProxyCommandPrompt;
+  /** The local host settings this device has not allowed yet, offered for approval and a retry. */
+  localHostPrompt?: LocalHostPrompt;
 }
 
 export interface DecisionPanelAction {

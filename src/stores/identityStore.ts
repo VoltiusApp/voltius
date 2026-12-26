@@ -3,7 +3,7 @@ import { assertNotPreviewing } from "@/services/previewGuard";
 import type { Identity, IdentityFormData } from "@/types";
 import * as api from "@/services/identities";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
-import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory } from "@/stores/recreateHistory";
+import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory, historyLabel } from "@/stores/recreateHistory";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
@@ -72,7 +72,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
       set((s) => ({ teamIdentities: upsertInTeamMap(s.teamIdentities, vaultId, identity) }));
       reportAuditMutation("identity", "created", { id: identity.id, name: identity.name ?? identity.username, vault_id: identity.vault_id });
       pushCreateHistory({
-        label: `Created identity "${identity.name ?? identity.username}"`,
+        label: historyLabel("identity", "Created", identity.name ?? identity.username),
         id: identity.id,
         data,
         create: (d) => useIdentityStore.getState().saveIdentity(d),
@@ -87,7 +87,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
     syncAfterEdit("identity");
     reportAuditMutation("identity", "created", { id: identity.id, name: identity.name ?? identity.username, vault_id: identity.vault_id });
     pushCreateHistory({
-      label: `Created identity "${identity.name ?? identity.username}"`,
+      label: historyLabel("identity", "Created", identity.name ?? identity.username),
       id: identity.id,
       data,
       create: (d) => useIdentityStore.getState().saveIdentity(d),
@@ -201,7 +201,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
       set((s) => ({ teamIdentities: removeFromTeamMap(s.teamIdentities, teamId, id) }));
       reportAuditMutation("identity", "deleted", { id: prev.id, name: prev.name ?? prev.username, vault_id: prev.vault_id });
       pushTeamDeleteHistory({
-        label: `Deleted identity "${prev.name ?? prev.username}"`,
+        label: historyLabel("identity", "Deleted", prev.name ?? prev.username),
         teamId,
         type: "identity",
         item: prev,
@@ -223,7 +223,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
     if (prev) {
       const prevData = identityToFormData(prev);
       pushDeleteHistory({
-        label: `Deleted identity "${prev.name ?? prev.username}"`,
+        label: historyLabel("identity", "Deleted", prev.name ?? prev.username),
         id,
         data: prevData,
         create: (d) => useIdentityStore.getState().saveIdentity(d),
@@ -235,7 +235,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => ({
 
 function recordIdentityUpdate(prev: Identity, data: IdentityFormData): void {
   pushUpdateHistory({
-    label: `Updated identity "${prev.name ?? prev.username}"`,
+    label: historyLabel("identity", "Updated", prev.name ?? prev.username),
     kind: "identity",
     id: prev.id,
     before: identityToFormData(prev),

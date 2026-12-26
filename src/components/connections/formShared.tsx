@@ -181,7 +181,7 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
       <Icon icon={icon} width={13} className="shrink-0" />
       <span className="shrink-0 whitespace-nowrap">{label}{locked && <LockMark />}</span>
       {count > 0 && (
-        <span className="shrink-0 ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-[10px] font-bold leading-none">
+        <span className="shrink-0 ml-0.5 px-1.5 py-0.5 rounded-full bg-(--t-accent) text-(--t-bg-card) text-3xs font-bold leading-none">
           {count}
         </span>
       )}
@@ -194,6 +194,17 @@ export function DrillInRow({ icon, label, count, value, onClick, locked, disable
     <div>
       {row}
       <FormHint>{disabledReason}</FormHint>
+    </div>
+  );
+}
+
+/** Rows that don't apply right now: shown greyed, with one line saying why. */
+export function GreyedGroup({ reason, children }: { reason?: string; children: ReactNode }) {
+  if (!reason) return <>{children}</>;
+  return (
+    <div>
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0 opacity-50">{children}</fieldset>
+      <FormHint>{reason}</FormHint>
     </div>
   );
 }
@@ -229,7 +240,7 @@ export function hostCommandFieldsSet(f: HostCommandFieldsState): boolean {
 }
 
 export function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`${className} text-[10px] font-semibold uppercase tracking-wide text-(--t-text-dim)`.trim()}>{children}</p>;
+  return <p className={`${className} text-3xs font-semibold uppercase tracking-wide text-(--t-text-dim)`.trim()}>{children}</p>;
 }
 
 export { FormHint };

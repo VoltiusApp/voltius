@@ -102,6 +102,6 @@ test("greyed_mobile_preview_as_role_toasts_the_reason_without_entering", async (
   const [first] = await buttons();
   expect(first.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(first);
-  expect(h.toast).toHaveBeenCalledWith("info", "members.viewAs.reason.serverTooOld");
+  expect(h.toast).toHaveBeenCalledWith("info", "members.viewAs.reason.serverTooOld", { archive: false });
   expect(h.enter).not.toHaveBeenCalled();
 });

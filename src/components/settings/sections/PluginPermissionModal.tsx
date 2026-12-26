@@ -1,6 +1,6 @@
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { Modal, ModalCard } from "@/components/shared/Modal";
+import { AdaptiveDialog, DialogActions, DialogButton } from "@/components/shared/AdaptiveDialog";
 import { PluginPermissionList } from "@/components/settings/sections/PluginPermissionList";
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
   permissions: string[];
   /** For updates: permissions newly requested by this version (subset of `permissions`). */
   addedPermissions?: string[];
+  notes?: string[];
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -25,6 +26,7 @@ export function PluginPermissionModal({
   pluginName,
   permissions,
   addedPermissions = [],
+  notes = [],
   onConfirm,
   onCancel,
 }: Props) {
@@ -32,45 +34,45 @@ export function PluginPermissionModal({
   const isUpdate = mode === "update";
 
   return (
-    <Modal onClose={onCancel} onEnter={onConfirm}>
-      <ModalCard className="p-6 flex flex-col gap-4 min-w-[min(21.333rem,calc(100vw-2rem))] max-w-[min(26.667rem,calc(100vw-2rem))] max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-            style={{ background: "color-mix(in srgb, var(--t-accent) 15%, transparent)" }}
-          >
-            <Icon icon="lucide:shield-check" width={16} className="text-(--t-accent)" />
-          </div>
-          <h2 className="text-sm font-semibold text-(--t-text-bright)">
-            {isUpdate
-              ? t("settings.plugins.permissionModal.updateTitle", { name: pluginName })
-              : t("settings.plugins.permissionModal.installTitle", { name: pluginName })}
-          </h2>
-        </div>
-
-        <p className="text-sm text-(--t-text-secondary)">
-          {isUpdate
-            ? t("settings.plugins.permissionModal.updateBody")
-            : t("settings.plugins.permissionModal.installBody")}
-        </p>
-
-        <PluginPermissionList
-          permissions={permissions}
-          addedPermissions={addedPermissions}
-          showNewHeading={isUpdate}
-        />
-
-        <div className="flex gap-2 justify-end">
-          <button onClick={onCancel} className="btn btn-secondary px-4 py-2 rounded-lg text-sm font-medium">
-            {t("common.action.cancel")}
-          </button>
-          <button onClick={onConfirm} className="btn btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+    <AdaptiveDialog
+      onClose={onCancel}
+      onEnter={onConfirm}
+      title={isUpdate
+        ? t("settings.plugins.permissionModal.updateTitle", { name: pluginName })
+        : t("settings.plugins.permissionModal.installTitle", { name: pluginName })}
+      icon="lucide:shield-check"
+      className="p-6 flex flex-col gap-4 min-w-[min(21.333rem,calc(100vw-2rem))] max-w-[min(26.667rem,calc(100vw-2rem))] max-h-[90dvh] overflow-y-auto"
+      footer={
+        <DialogActions>
+          <DialogButton tone="secondary" onClick={onCancel}>{t("common.action.cancel")}</DialogButton>
+          <DialogButton tone="primary" onClick={onConfirm}>
             {isUpdate
               ? t("settings.plugins.permissionModal.updateConfirm")
               : t("settings.plugins.permissionModal.installConfirm")}
-          </button>
+          </DialogButton>
+        </DialogActions>
+      }
+    >
+      {notes.length > 0 && (
+        <div className="flex gap-2 rounded-lg border border-(--t-border) px-3 py-2 text-xs text-(--t-text-dim)">
+          <Icon icon="lucide:file-archive" width={14} className="shrink-0 mt-px" />
+          <div className="flex flex-col gap-1">
+            {notes.map((note) => <p key={note}>{note}</p>)}
+          </div>
         </div>
-      </ModalCard>
-    </Modal>
+      )}
+
+      <p className="text-sm text-(--t-text-secondary)">
+        {isUpdate
+          ? t("settings.plugins.permissionModal.updateBody")
+          : t("settings.plugins.permissionModal.installBody")}
+      </p>
+
+      <PluginPermissionList
+        permissions={permissions}
+        addedPermissions={addedPermissions}
+        showNewHeading={isUpdate}
+      />
+    </AdaptiveDialog>
   );
 }

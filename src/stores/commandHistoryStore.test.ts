@@ -379,6 +379,21 @@ describe("a shell that sends OSC 133 marks", () => {
     expect(commands()).toEqual(["docker compose up -d"]);
   });
 
+  test("the prompt is never stored with a command at the real mark order", async () => {
+    const s = session();
+    await s.shell(prompt);
+    await s.type("ls\r");
+    await s.shell(run);
+    await s.print("a.txt\r\n");
+    await s.shell(prompt);
+    await s.type("uptime\r");
+    await s.shell(run);
+    await s.print("load average: 0.1\r\n");
+    await s.shell(prompt);
+    expect(commands()).toEqual(["ls", "uptime"]);
+    expect(commands().some((c) => c.includes("alice@box"))).toBe(false);
+  });
+
   test("a command edited with the arrow keys is kept as shown", async () => {
     const s = session();
     await s.shell(prompt);

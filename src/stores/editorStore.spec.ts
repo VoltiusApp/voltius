@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useEditorStore } from "./editorStore";
+import { activeTabOf, paneHasUnsavedEdits, useEditorStore } from "./editorStore";
 
 const reset = () =>
-  useEditorStore.setState({ tabs: [], activeTabId: null });
+  useEditorStore.setState({ tabs: [], activeTabId: null, paneActive: {} });
 
 describe("editorStore", () => {
   beforeEach(reset);
@@ -93,5 +93,52 @@ describe("editorStore", () => {
     useEditorStore.getState().moveTab(a, 3); // move A to after C
     expect(useEditorStore.getState().tabs.map((t) => t.id)).toEqual([b, c, a]);
     expect(useEditorStore.getState().activeTabId).toBe(b);
+  });
+
+  describe("editor panes", () => {
+    const open = (path: string, pane?: string) =>
+      useEditorStore.getState().openDoc({ sftpId: "s1", path, hostLabel: "h", autoSave: false, pane });
+
+    it("keeps a pane's tabs and active tab apart from the SFTP page's", () => {
+      const page = open("/a");
+      const inPane = open("/a", "p1");
+      expect(inPane).not.toBe(page);
+      const s = useEditorStore.getState();
+      expect(s.activeTabId).toBe(page);
+      expect(activeTabOf(s, "p1")).toBe(inPane);
+      expect(open("/a", "p1")).toBe(inPane);
+    });
+
+    it("shows the neighbouring tab when the active one in a pane closes", () => {
+      const a = open("/a", "p1");
+      const b = open("/b", "p1");
+      const c = open("/c", "p1");
+      useEditorStore.getState().setPaneTab("p1", b);
+      useEditorStore.getState().closeTab(b);
+      expect(activeTabOf(useEditorStore.getState(), "p1")).toBe(c);
+      useEditorStore.getState().closeTab(c);
+      expect(activeTabOf(useEditorStore.getState(), "p1")).toBe(a);
+      useEditorStore.getState().closeTab(a);
+      expect(activeTabOf(useEditorStore.getState(), "p1")).toBeNull();
+    });
+
+    it("closing a pane drops only its tabs", () => {
+      const page = open("/a");
+      open("/a", "p1");
+      open("/b", "p2");
+      useEditorStore.getState().closePane("p1");
+      const s = useEditorStore.getState();
+      expect(s.tabs.map((t) => t.pane ?? null)).toEqual([null, "p2"]);
+      expect(s.paneActive.p1).toBeUndefined();
+      expect(s.activeTabId).toBe(page);
+    });
+
+    it("sees unsaved edits only in that pane", () => {
+      const id = open("/a", "p1");
+      open("/b", "p2");
+      useEditorStore.getState().setDirty(id, true);
+      expect(paneHasUnsavedEdits("p1")).toBe(true);
+      expect(paneHasUnsavedEdits("p2")).toBe(false);
+    });
   });
 });

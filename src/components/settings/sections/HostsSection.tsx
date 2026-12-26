@@ -24,7 +24,9 @@ import { Setting } from "@/components/settings/Setting";
 import { useSettingState } from "@/components/settings/registry/useSettingState";
 import { SettingRow, SettingsGroup } from "./shared";
 import { VoltiusTmuxGroup } from "./VoltiusTmuxGroup";
-import { ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
+import { SshAgentGroup } from "./SshAgentGroup";
+import { LocalHostTrustGroup, ProxyCommandTrustGroup } from "./ProxyCommandTrustGroup";
+import { bracketHost } from "@/utils/tunnelFormat";
 
 function SshLinkHandlerRow() {
   const { t } = useTranslation();
@@ -196,6 +198,7 @@ export default function HostsSection() {
           id="connectivity.keepalivePreset"
           desc={t("settings.hosts.keepalive.desc", { detail: t(KEEPALIVE_PRESETS[keepalivePreset].detailKey) })}
         />
+        <Setting id="connectivity.authTimeoutSecs" />
         <div>
           <ProxyFields
             modes={globalProxyModes}
@@ -225,7 +228,7 @@ export default function HostsSection() {
               {detectedProxy
                 ? t("settings.hosts.proxy.detected", {
                   kind: t(`settings.hosts.proxy.modes.${detectedProxy.kind}`),
-                  host: detectedProxy.host,
+                  host: bracketHost(detectedProxy.host),
                   port: detectedProxy.port,
                 })
                 : t("settings.hosts.proxy.detectedNone")}
@@ -239,7 +242,9 @@ export default function HostsSection() {
       </SettingsGroup>
 
       <SshLinkHandlerRow />
+      <SshAgentGroup />
       <ProxyCommandTrustGroup />
+      <LocalHostTrustGroup />
 
       <VoltiusTmuxGroup />
 
@@ -247,6 +252,7 @@ export default function HostsSection() {
 
       <SettingsGroup title={t("settings.hosts.terminalTitle")}>
         <Setting id="toggles.shell-integration" />
+        <Setting id="toggles.telnet" />
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.hosts.teamPresenceTitle")}>

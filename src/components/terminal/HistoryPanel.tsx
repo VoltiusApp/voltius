@@ -1,3 +1,4 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { writeClipboard } from "../../utils/clipboard";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { formatRelative } from "@/utils/localeFormat";
 import { searchMatcher } from "@/utils/search";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { reasonTitle } from "@/components/shared/greyed";
 
 interface HistoryItem {
   id: string;
@@ -44,8 +46,9 @@ function snippetNameFor(command: string): string {
 function RowButton({
   icon,
   title,
+  reason,
   onClick,
-  disabled,
+  disabled = !!reason,
   color,
   filled,
   hoverClass = "enabled:hover:text-(--t-text-primary)",
@@ -53,6 +56,7 @@ function RowButton({
 }: {
   icon: string;
   title: string;
+  reason?: string | null;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** A fixed colour for a state (copied, favorite); it also turns the hover colour off. */
@@ -65,8 +69,8 @@ function RowButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
-      aria-label={title}
+      {...reasonTitle(reason, title)}
+      aria-label={reason || title}
       className={`w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30 ${color ? "" : hoverClass} ${className}`}
       style={{ color: color ?? "var(--t-text-muted)" }}
     >
@@ -126,13 +130,13 @@ const HistoryRow = memo(function HistoryRow({
       <div className="flex items-start justify-between gap-1">
         <div className="flex-1 min-w-0">
           <p
-            className="text-[11px] font-mono leading-tight break-all"
+            className="text-2xs font-mono leading-tight break-all"
             style={{ color: "var(--t-text-primary)" }}
             title={item.command}
           >
             {item.command}
           </p>
-          <p className="flex text-[10px] mt-1 min-w-0" style={{ color: "var(--t-text-muted)" }}>
+          <p className="flex text-3xs mt-1 min-w-0" style={{ color: "var(--t-text-muted)" }}>
             <button
               onClick={() => actions.filterHost(item)}
               title={t("terminal.historyPanel.showOnlyHost", { host: hostName })}
@@ -162,15 +166,15 @@ const HistoryRow = memo(function HistoryRow({
           />
           <RowButton
             icon="lucide:arrow-down-to-line"
-            title={canInject ? t("terminal.shared.insert") : noSession}
+            title={t("terminal.shared.insert")}
+            reason={canInject ? null : noSession}
             onClick={() => actions.inject(item, false)}
-            disabled={!canInject}
           />
           <RowButton
             icon="lucide:play"
-            title={canInject ? t("terminal.shared.insertAndExecute") : noSession}
+            title={t("terminal.shared.insertAndExecute")}
+            reason={canInject ? null : noSession}
             onClick={() => actions.inject(item, true)}
-            disabled={!canInject}
             hoverClass="enabled:hover:text-(--t-accent)"
           />
           <RowButton
@@ -194,7 +198,7 @@ function GroupHeader({ label, count, open, onToggle }: { label: string; count: n
       <span className="font-normal tracking-normal opacity-80">{count}</span>
     </>
   );
-  const className = "w-full flex items-center gap-1 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-left";
+  const className = "w-full flex items-center gap-1 px-3 pt-2 pb-1 text-3xs font-semibold uppercase tracking-wider text-left";
   const style = { color: "var(--t-text-muted)" };
   return onToggle ? (
     <button onClick={onToggle} aria-expanded={open} className={className} style={style}>{content}</button>
@@ -204,6 +208,7 @@ function GroupHeader({ label, count, open, onToggle }: { label: string; count: n
 }
 
 export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const entries = useCommandHistoryStore((s) => s.entries);
   const clear = useCommandHistoryStore((s) => s.clear);
@@ -232,9 +237,9 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
 
   useEffect(() => {
     const focus = () => { searchRef.current?.focus(); searchRef.current?.select(); };
-    window.addEventListener("voltius:focus-panel-search", focus);
-    return () => window.removeEventListener("voltius:focus-panel-search", focus);
-  }, []);
+    view.addEventListener("voltius:focus-panel-search", focus);
+    return () => view.removeEventListener("voltius:focus-panel-search", focus);
+  }, [view]);
 
   useEffect(() => {
     useFavoriteCommandStore.getState().load().catch(() => {});
@@ -378,7 +383,7 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
           <Icon icon="lucide:search" width={12} className="shrink-0 pointer-events-none" style={{ color: "var(--t-text-muted)" }} />
           {hostFilter && (
             <span
-              className="flex items-center gap-0.5 min-w-0 max-w-[45%] pl-1.5 pr-0.5 rounded-full text-[10px] shrink-0"
+              className="flex items-center gap-0.5 min-w-0 max-w-[45%] pl-1.5 pr-0.5 rounded-full text-3xs shrink-0"
               style={{ background: "color-mix(in srgb, var(--t-accent) 16%, transparent)", color: "var(--t-accent)" }}
             >
               <span className="truncate">{hostName(hostFilter.id, hostFilter.label)}</span>
@@ -425,7 +430,7 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
 
       {confirmClear && (
         <div
-          className="flex items-center gap-2 px-3 py-2 border-b shrink-0 text-[11px]"
+          className="flex items-center gap-2 px-3 py-2 border-b shrink-0 text-2xs"
           style={{ borderColor: "var(--t-border)", background: "color-mix(in srgb, var(--t-status-error) 8%, transparent)", color: "var(--t-text-primary)" }}
           onKeyDown={(e) => { if (e.key === "Escape") setConfirmClear(false); }}
         >
@@ -435,7 +440,7 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
           </p>
           <button
             onClick={() => setConfirmClear(false)}
-            className="h-6 px-2 text-[10px] font-semibold rounded-md border shrink-0"
+            className="h-6 px-2 text-3xs font-semibold rounded-md border shrink-0"
             style={{ borderColor: "var(--t-border)", color: "var(--t-text-primary)" }}
           >
             {t("common.action.cancel")}
@@ -443,7 +448,7 @@ export function HistoryPanel({ onInjected }: { onInjected?: () => void } = {}) {
           <button
             onClick={() => { clear(); setConfirmClear(false); }}
             autoFocus
-            className="h-6 px-2 text-[10px] font-semibold rounded-md shrink-0"
+            className="h-6 px-2 text-3xs font-semibold rounded-md shrink-0"
             style={{ background: "var(--t-status-error)", color: "white" }}
           >
             {t("terminal.historyPanel.clear")}

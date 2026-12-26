@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, ModalCard } from "@/components/shared/Modal";
+import { AdaptiveDialog } from "@/components/shared/AdaptiveDialog";
 import { ErrorMsg } from "@/components/layout/authParts";
 import { useLocalUpgrade } from "@/components/layout/useLocalUpgrade";
 import { authenticateServerAccount, getAccountId, getCurrentUserEmail } from "@/services/account";
@@ -88,27 +88,25 @@ function EnrollModalBody({ target }: { target: EnrollTarget }) {
   };
 
   return (
-    <Modal onClose={() => void leave()} blur>
-      <ModalCard className="flex flex-col p-6" style={{ width: "min(27rem, 92vw)" }}>
-        {done ? (
-          <EnrollOutcome outcome={done.outcome} email={done.email} teamName={done.teamName} session={done.account ? sessionOf(done.account) : undefined}
-            onContinue={() => void leave()} />
-        ) : (
-          <EnrollForm
-            key={target.token.id}
-            token={target.token}
-            source={target.source}
-            host="modal"
-            passwordMode={local ? upgrade.passwordMode : "new"}
-            activeAccount={local ? "local" : { ...session, teamIds: teams.map((team) => team.id) }}
-            auth={local ? localAuth : otherAccountAuth}
-            onDone={(outcome, result) => setDone({ outcome, ...result, account: signedIn.current })}
-            onSkip={() => void leave()}
-            onBusyChange={onBusyChange}
-          />
-        )}
-        <ErrorMsg msg={error} />
-      </ModalCard>
-    </Modal>
+    <AdaptiveDialog onClose={() => void leave()} className="flex flex-col p-6" style={{ width: "min(27rem, 92vw)" }}>
+      {done ? (
+        <EnrollOutcome outcome={done.outcome} email={done.email} teamName={done.teamName} session={done.account ? sessionOf(done.account) : undefined}
+          onContinue={() => void leave()} />
+      ) : (
+        <EnrollForm
+          key={target.token.id}
+          token={target.token}
+          source={target.source}
+          host="modal"
+          passwordMode={local ? upgrade.passwordMode : "new"}
+          activeAccount={local ? "local" : { ...session, teamIds: teams.map((team) => team.id) }}
+          auth={local ? localAuth : otherAccountAuth}
+          onDone={(outcome, result) => setDone({ outcome, ...result, account: signedIn.current })}
+          onSkip={() => void leave()}
+          onBusyChange={onBusyChange}
+        />
+      )}
+      <ErrorMsg msg={error} />
+    </AdaptiveDialog>
   );
 }

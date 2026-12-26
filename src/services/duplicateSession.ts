@@ -10,14 +10,14 @@ export type DuplicateTarget = "tab" | SplitPosition;
 
 /** A serial port takes one session, multiplayer is joined not owned, and a container exec is not a host shell. */
 export function canDuplicateSession(session: TerminalSession | undefined): boolean {
-  if (!session || session.containerExec) return false;
+  if (!session || session.containerExec || session.localCommand) return false;
   return session.type === "ssh" || session.type === "local";
 }
 
 /** Where a split duplicate attaches. Defaults to the duplicated session's own pane. */
 export type DuplicateAnchor = { paneId: string } | { sessionId: string };
 
-function placeSplit(anchor: DuplicateAnchor, newSessionId: string, position: SplitPosition): void {
+export function placeSplit(anchor: DuplicateAnchor, newSessionId: string, position: SplitPosition): void {
   const layout = useLayoutStore.getState();
   if ("paneId" in anchor) {
     layout.splitPane(anchor.paneId, newSessionId, position);
@@ -51,9 +51,12 @@ export function duplicateSession(sessionId: string, target: DuplicateTarget, anc
   const cwd = inheritedCwd(sessionId);
 
   // begin* return synchronously so the pane appears before the SSH handshake.
-  const newSessionId = session.type === "local"
-    ? store.beginLocalSession(session.localShell, cwd)
-    : store.beginSession(session.connectionId, cwd);
+  const savedLocal = session.type === "local" && session.connectionId !== "local";
+  const newSessionId = savedLocal
+    ? store.beginSession(session.connectionId, cwd)
+    : session.type === "local"
+      ? store.beginLocalSession(session.localShell, cwd)
+      : store.beginSession(session.connectionId, cwd);
 
   if (target === "tab") useLayoutStore.getState().setSplitTabActive(false);
   else placeSplit(anchor ?? { sessionId }, newSessionId, target);

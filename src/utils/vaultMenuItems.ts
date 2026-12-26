@@ -12,6 +12,7 @@ import type { ContextMenuItem } from "@/components/shared/ContextMenu";
  * @param onMoveTo Called with the target vaultId; omit to hide "Move to"
  * @param onCopyTo Called with the target vaultId; omit to hide "Copy to"
  * @param t        Translation function, called at render time (no caching)
+ * @param disabledReason Greys both entries out, without their submenus
  */
 export function vaultMenuItems(
   vaults: VaultOption[] | undefined,
@@ -19,6 +20,7 @@ export function vaultMenuItems(
   onMoveTo: ((vaultId: string) => void) | undefined,
   onCopyTo: ((vaultId: string) => void) | undefined,
   t: TFunction,
+  disabledReason?: string,
 ): ContextMenuItem[] {
   if (!vaults || vaults.length === 0) return [];
 
@@ -50,5 +52,6 @@ export function vaultMenuItems(
     });
   }
 
+  if (disabledReason) return items.map(({ label, icon, divider }) => ({ label, icon, divider, disabledReason }));
   return items;
 }

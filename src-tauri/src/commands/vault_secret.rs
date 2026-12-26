@@ -1,5 +1,5 @@
 use crate::commands::keychain;
-use crate::system_auth::seal::{PlatformSealer, SealOutcome, SealStatus, Sealer};
+use crate::system_auth::seal::{KeyProtection, PlatformSealer, SealOutcome, SealStatus, Sealer};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -43,7 +43,7 @@ pub fn state(store: &impl Store) -> Result<State, String> {
     let plain = store.get(PLAIN)?.is_some();
     Ok(match (sealed, plain) {
         (true, true) => {
-            let _ = store.delete(PLAIN);
+            store.delete(PLAIN)?;
             State::Sealed
         }
         (true, false) => State::Sealed,
@@ -85,7 +85,30 @@ fn replace_with_plain(store: &impl Store, value: &str, keep: bool) -> Result<(),
     store.delete(SEALED)
 }
 
-pub async fn get(store: &impl Store, sealer: &impl Sealer, reason: &str) -> Read {
+/// Attestation is a blocking WinRT call that can take seconds, so it is only asked under the policy.
+fn hardware_ok(sealer: &impl Sealer, require_tpm: bool) -> bool {
+    !require_tpm || blocking(|| sealer.key_protection()) == Some(KeyProtection::Hardware)
+}
+
+/// Under the policy a key already known not to be TPM-backed is refused before sealing raises a prompt.
+/// `Ok(true)`: no key yet, so the seal creates one and its protection is checked afterwards.
+fn check_before_seal(sealer: &impl Sealer, require_tpm: bool) -> Result<bool, SealStatus> {
+    if !require_tpm {
+        return Ok(false);
+    }
+    match blocking(|| sealer.key_protection()) {
+        Some(KeyProtection::Hardware) => Ok(false),
+        Some(_) => Err(SealStatus::NotHardware),
+        None => Ok(true),
+    }
+}
+
+pub async fn get(
+    store: &impl Store,
+    sealer: &impl Sealer,
+    reason: &str,
+    require_tpm: bool,
+) -> Read {
     match state(store) {
         Err(_) => read(SealStatus::Failed, None),
         Ok(State::None) => read(SealStatus::None, None),
@@ -103,6 +126,9 @@ pub async fn get(store: &impl Store, sealer: &impl Sealer, reason: &str) -> Read
                 let _ = store.delete(SEALED);
                 return read(SealStatus::Invalidated, None);
             };
+            if !hardware_ok(sealer, require_tpm) {
+                return read(SealStatus::NotHardware, None);
+            }
             match sealer.unseal(reason, &blob).await {
                 SealOutcome::Ok(pt) => match String::from_utf8(Zeroizing::new(pt).to_vec()) {
                     Ok(v) => read(SealStatus::Ok, Some(v)),
@@ -123,6 +149,7 @@ pub async fn set(
     sealer: &impl Sealer,
     reason: &str,
     value: &str,
+    require_tpm: bool,
 ) -> SealStatus {
     match state(store) {
         Err(_) => return SealStatus::Failed,
@@ -134,13 +161,17 @@ pub async fn set(
             }
         }
     }
-    let status = match seal_to_string(sealer, reason, value).await {
-        Ok(blob) if store.set(SEALED, &blob).is_ok() => return SealStatus::Ok,
-        Ok(_) => SealStatus::Failed,
+    let status = match check_before_seal(sealer, require_tpm) {
         Err(status) => status,
+        Ok(check_after) => match seal_to_string(sealer, reason, value).await {
+            Ok(_) if !hardware_ok(sealer, check_after) => SealStatus::NotHardware,
+            Ok(blob) if store.set(SEALED, &blob).is_ok() => return SealStatus::Ok,
+            Ok(_) => SealStatus::Failed,
+            Err(status) => status,
+        },
     };
-    // The sealed copy holds the old password; keep the new one reachable instead.
-    match import(store, State::Plain, value) {
+    // The sealed copy holds the old password, and a plain copy would quietly undo the binding.
+    match clear(store) {
         Ok(()) => status,
         Err(_) => SealStatus::Failed,
     }
@@ -151,16 +182,25 @@ pub async fn bind(
     sealer: &impl Sealer,
     reason: &str,
     value: &str,
+    require_tpm: bool,
 ) -> SealStatus {
     if !sealer.available() {
         return SealStatus::Unavailable;
     }
+    let check_after = match check_before_seal(sealer, require_tpm) {
+        Ok(check_after) => check_after,
+        Err(status) => return status,
+    };
     match seal_to_string(sealer, reason, value).await {
+        Ok(_) if !hardware_ok(sealer, check_after) => SealStatus::NotHardware,
         Ok(blob) => {
             if store.set(SEALED, &blob).is_err() {
                 return SealStatus::Failed;
             }
-            let _ = store.delete(PLAIN);
+            if store.delete(PLAIN).is_err() {
+                let _ = store.delete(SEALED);
+                return SealStatus::Failed;
+            }
             SealStatus::Ok
         }
         Err(status) => status,
@@ -168,7 +208,7 @@ pub async fn bind(
 }
 
 pub async fn unbind(store: &impl Store, sealer: &impl Sealer, reason: &str) -> SealStatus {
-    let r = get(store, sealer, reason).await;
+    let r = get(store, sealer, reason, false).await;
     match (r.outcome, r.value) {
         (SealStatus::Ok, Some(v)) => match import(store, State::Plain, &v) {
             Ok(()) => SealStatus::Ok,
@@ -229,6 +269,10 @@ impl Store for Keychain {
     }
 }
 
+fn strict(require_tpm: Option<bool>) -> bool {
+    require_tpm.unwrap_or(false) && cfg!(target_os = "windows")
+}
+
 #[tauri::command]
 pub async fn vault_secret_state() -> Result<State, String> {
     state(&Keychain)
@@ -240,18 +284,45 @@ pub async fn vault_secret_seal_available() -> bool {
 }
 
 #[tauri::command]
-pub async fn vault_secret_get(reason: String) -> Read {
-    get(&Keychain, &PlatformSealer, &reason).await
+pub async fn vault_secret_key_protection() -> Option<KeyProtection> {
+    blocking(|| PlatformSealer.key_protection())
 }
 
 #[tauri::command]
-pub async fn vault_secret_set(value: String, reason: String) -> SealStatus {
-    set(&Keychain, &PlatformSealer, &reason, &value).await
+pub async fn vault_secret_get(reason: String, require_tpm: Option<bool>) -> Read {
+    get(&Keychain, &PlatformSealer, &reason, strict(require_tpm)).await
 }
 
 #[tauri::command]
-pub async fn vault_secret_bind(value: String, reason: String) -> SealStatus {
-    bind(&Keychain, &PlatformSealer, &reason, &value).await
+pub async fn vault_secret_set(
+    value: String,
+    reason: String,
+    require_tpm: Option<bool>,
+) -> SealStatus {
+    set(
+        &Keychain,
+        &PlatformSealer,
+        &reason,
+        &value,
+        strict(require_tpm),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn vault_secret_bind(
+    value: String,
+    reason: String,
+    require_tpm: Option<bool>,
+) -> SealStatus {
+    bind(
+        &Keychain,
+        &PlatformSealer,
+        &reason,
+        &value,
+        strict(require_tpm),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -293,13 +364,13 @@ pub async fn vault_secret_set_remembers(on: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
 
     #[derive(Default)]
     struct MemStore {
         map: RefCell<HashMap<String, String>>,
         failing_get: RefCell<Option<&'static str>>,
-        failing_delete: RefCell<Option<&'static str>>,
+        failing_delete: RefCell<HashSet<&'static str>>,
     }
 
     impl MemStore {
@@ -307,7 +378,7 @@ mod tests {
             *self.failing_get.borrow_mut() = Some(k);
         }
         fn fail_delete(&self, k: &'static str) {
-            *self.failing_delete.borrow_mut() = Some(k);
+            self.failing_delete.borrow_mut().insert(k);
         }
         fn raw(&self, k: &str) -> Option<String> {
             self.map.borrow().get(k).cloned()
@@ -326,7 +397,7 @@ mod tests {
             Ok(())
         }
         fn delete(&self, k: &str) -> Result<(), String> {
-            if *self.failing_delete.borrow() == Some(k) {
+            if self.failing_delete.borrow().contains(k) {
                 return Err("keychain busy".into());
             }
             self.map.borrow_mut().remove(k);
@@ -375,7 +446,7 @@ mod tests {
     fn plain_reads_without_prompting() {
         let s = MemStore::default();
         s.set(PLAIN, "pw").unwrap();
-        let r = run(get(&s, &C, "r"));
+        let r = run(get(&s, &C, "r", false));
         assert_eq!(
             (r.outcome, r.value.as_deref()),
             (SealStatus::Ok, Some("pw"))
@@ -384,7 +455,7 @@ mod tests {
 
     #[test]
     fn nothing_stored_reads_as_none() {
-        let r = run(get(&MemStore::default(), &W, "r"));
+        let r = run(get(&MemStore::default(), &W, "r", false));
         assert_eq!((r.outcome, r.value), (SealStatus::None, None));
     }
 
@@ -392,25 +463,28 @@ mod tests {
     fn bind_replaces_the_plain_entry() {
         let s = MemStore::default();
         s.set(PLAIN, "pw").unwrap();
-        assert_eq!(run(bind(&s, &W, "r", "pw")), SealStatus::Ok);
+        assert_eq!(run(bind(&s, &W, "r", "pw", false)), SealStatus::Ok);
         assert_eq!(state(&s), Ok(State::Sealed));
         assert_eq!(s.get(PLAIN).unwrap(), None);
-        assert_eq!(run(get(&s, &W, "r")).value.as_deref(), Some("pw"));
+        assert_eq!(run(get(&s, &W, "r", false)).value.as_deref(), Some("pw"));
     }
 
     #[test]
     fn a_cancelled_bind_keeps_the_plain_entry() {
         let s = MemStore::default();
         s.set(PLAIN, "pw").unwrap();
-        assert_eq!(run(bind(&s, &C, "r", "pw")), SealStatus::Cancelled);
+        assert_eq!(run(bind(&s, &C, "r", "pw", false)), SealStatus::Cancelled);
         assert_eq!(state(&s), Ok(State::Plain));
     }
 
     #[test]
     fn an_invalidated_unseal_drops_the_sealed_entry() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
-        assert_eq!(run(get(&s, &I, "r")).outcome, SealStatus::Invalidated);
+        run(bind(&s, &W, "r", "pw", false));
+        assert_eq!(
+            run(get(&s, &I, "r", false)).outcome,
+            SealStatus::Invalidated
+        );
         assert_eq!(state(&s), Ok(State::None));
     }
 
@@ -418,51 +492,86 @@ mod tests {
     fn an_unreadable_blob_reads_as_invalidated() {
         let s = MemStore::default();
         s.set(SEALED, "not base64!").unwrap();
-        assert_eq!(run(get(&s, &W, "r")).outcome, SealStatus::Invalidated);
+        assert_eq!(
+            run(get(&s, &W, "r", false)).outcome,
+            SealStatus::Invalidated
+        );
         assert_eq!(state(&s), Ok(State::None));
     }
 
     #[test]
     fn a_cancelled_unseal_keeps_the_sealed_entry() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
-        assert_eq!(run(get(&s, &C, "r")).outcome, SealStatus::Cancelled);
+        run(bind(&s, &W, "r", "pw", false));
+        assert_eq!(run(get(&s, &C, "r", false)).outcome, SealStatus::Cancelled);
         assert_eq!(state(&s), Ok(State::Sealed));
     }
 
     #[test]
     fn set_seals_when_bound_and_writes_plain_otherwise() {
         let s = MemStore::default();
-        assert_eq!(run(set(&s, &W, "r", "a")), SealStatus::Ok);
+        assert_eq!(run(set(&s, &W, "r", "a", false)), SealStatus::Ok);
         assert_eq!(s.get(PLAIN).unwrap().as_deref(), Some("a"));
-        run(bind(&s, &W, "r", "a"));
-        assert_eq!(run(set(&s, &W, "r", "b")), SealStatus::Ok);
-        assert_eq!(run(get(&s, &W, "r")).value.as_deref(), Some("b"));
+        run(bind(&s, &W, "r", "a", false));
+        assert_eq!(run(set(&s, &W, "r", "b", false)), SealStatus::Ok);
+        assert_eq!(run(get(&s, &W, "r", false)).value.as_deref(), Some("b"));
         assert_eq!(s.get(PLAIN).unwrap(), None);
     }
 
     #[test]
-    fn a_failed_reseal_keeps_the_new_password_in_plain() {
+    fn a_failed_reseal_keeps_neither_password() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "a"));
-        assert_eq!(run(set(&s, &C, "r", "b")), SealStatus::Cancelled);
-        assert_eq!(state(&s), Ok(State::Plain));
-        assert_eq!(s.raw(PLAIN).as_deref(), Some("b"));
+        run(bind(&s, &W, "r", "a", false));
+        assert_eq!(run(set(&s, &C, "r", "b", false)), SealStatus::Cancelled);
+        assert_eq!(state(&s), Ok(State::None));
+        assert_eq!(s.raw(PLAIN), None);
+    }
+
+    #[test]
+    fn a_bind_that_cannot_drop_the_plain_entry_fails_and_stays_unbound() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        s.fail_delete(PLAIN);
+        assert_eq!(run(bind(&s, &W, "r", "pw", false)), SealStatus::Failed);
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
+    fn a_bind_that_cannot_undo_itself_fails_closed_until_the_plain_entry_goes() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        s.fail_delete(PLAIN);
+        s.fail_delete(SEALED);
+        assert_eq!(run(bind(&s, &W, "r", "pw", false)), SealStatus::Failed);
+        assert!(state(&s).is_err());
+        assert_eq!(run(get(&s, &W, "r", false)).outcome, SealStatus::Failed);
+        s.failing_delete.borrow_mut().clear();
+        assert_eq!(state(&s), Ok(State::Sealed));
+        assert_eq!(s.raw(PLAIN), None);
+    }
+
+    #[test]
+    fn state_reports_a_leftover_plain_entry_it_cannot_drop() {
+        let s = MemStore::default();
+        run(bind(&s, &W, "r", "pw", false));
+        s.set(PLAIN, "pw").unwrap();
+        s.fail_delete(PLAIN);
+        assert!(state(&s).is_err());
     }
 
     #[test]
     fn a_keychain_read_error_keeps_the_sealed_entry() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         s.fail_get(SEALED);
-        assert_eq!(run(get(&s, &W, "r")).outcome, SealStatus::Failed);
+        assert_eq!(run(get(&s, &W, "r", false)).outcome, SealStatus::Failed);
         assert!(s.raw(SEALED).is_some());
     }
 
     #[test]
     fn state_reports_a_keychain_read_error() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         s.fail_get(SEALED);
         assert!(state(&s).is_err());
     }
@@ -470,9 +579,9 @@ mod tests {
     #[test]
     fn set_writes_nothing_when_the_state_cannot_be_read() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "old"));
+        run(bind(&s, &W, "r", "old", false));
         s.fail_get(SEALED);
-        assert_eq!(run(set(&s, &W, "r", "new")), SealStatus::Failed);
+        assert_eq!(run(set(&s, &W, "r", "new", false)), SealStatus::Failed);
         assert_eq!(s.raw(PLAIN), None);
     }
 
@@ -489,7 +598,7 @@ mod tests {
     #[test]
     fn unbind_restores_the_plain_entry() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         assert_eq!(run(unbind(&s, &W, "r")), SealStatus::Ok);
         assert_eq!(s.get(PLAIN).unwrap().as_deref(), Some("pw"));
         assert_eq!(s.get(SEALED).unwrap(), None);
@@ -516,7 +625,7 @@ mod tests {
         let s = MemStore::default();
         s.set(PLAIN, "old").unwrap();
         s.fail_get(FORGET);
-        assert_eq!(run(set(&s, &W, "r", "new")), SealStatus::Failed);
+        assert_eq!(run(set(&s, &W, "r", "new", false)), SealStatus::Failed);
         assert!(import(&s, State::Plain, "new").is_err());
         assert_eq!(s.raw(PLAIN).as_deref(), Some("old"));
     }
@@ -525,7 +634,7 @@ mod tests {
     fn forgetting_set_drops_the_plain_copy() {
         let s = forgetting();
         s.set(PLAIN, "old").unwrap();
-        assert_eq!(run(set(&s, &W, "r", "new")), SealStatus::Ok);
+        assert_eq!(run(set(&s, &W, "r", "new", false)), SealStatus::Ok);
         assert_eq!(state(&s), Ok(State::None));
     }
 
@@ -545,17 +654,9 @@ mod tests {
     }
 
     #[test]
-    fn forgetting_a_failed_reseal_leaves_no_plain_copy() {
-        let s = forgetting();
-        run(bind(&s, &W, "r", "a"));
-        assert_eq!(run(set(&s, &C, "r", "b")), SealStatus::Cancelled);
-        assert_eq!(state(&s), Ok(State::None));
-    }
-
-    #[test]
     fn forgetting_unbind_leaves_no_plain_copy() {
         let s = forgetting();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         assert_eq!(run(unbind(&s, &W, "r")), SealStatus::Ok);
         assert_eq!(state(&s), Ok(State::None));
     }
@@ -577,7 +678,7 @@ mod tests {
     #[test]
     fn state_heals_a_leftover_plain_entry() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         s.set(PLAIN, "pw").unwrap();
         assert_eq!(state(&s), Ok(State::Sealed));
         assert_eq!(s.get(PLAIN).unwrap(), None);
@@ -586,14 +687,14 @@ mod tests {
     #[test]
     fn export_and_import_copy_the_stored_form() {
         let s = MemStore::default();
-        run(bind(&s, &W, "r", "pw"));
+        run(bind(&s, &W, "r", "pw", false));
         let e = export(&s).unwrap().unwrap();
         assert_eq!(e.kind, State::Sealed);
         let t = MemStore::default();
         t.set(PLAIN, "old").unwrap();
         import(&t, e.kind, &e.value).unwrap();
         assert_eq!(state(&t), Ok(State::Sealed));
-        assert_eq!(run(get(&t, &W, "r")).value.as_deref(), Some("pw"));
+        assert_eq!(run(get(&t, &W, "r", false)).value.as_deref(), Some("pw"));
     }
 
     #[test]
@@ -610,5 +711,171 @@ mod tests {
         assert!(crate::commands::keychain::guard(PLAIN).is_err());
         assert!(crate::commands::keychain::guard(SEALED).is_err());
         assert!(crate::commands::keychain::guard("jwt").is_ok());
+    }
+
+    struct Attests(Option<KeyProtection>, std::cell::Cell<u32>);
+
+    impl Attests {
+        fn new(p: Option<KeyProtection>) -> Self {
+            Attests(p, std::cell::Cell::new(0))
+        }
+        fn seals(&self) -> u32 {
+            self.1.get()
+        }
+    }
+
+    impl Sealer for Attests {
+        fn available(&self) -> bool {
+            true
+        }
+        async fn seal(&self, r: &str, pt: &[u8]) -> SealOutcome {
+            self.1.set(self.1.get() + 1);
+            W.seal(r, pt).await
+        }
+        async fn unseal(&self, r: &str, blob: &[u8]) -> SealOutcome {
+            W.unseal(r, blob).await
+        }
+        fn key_protection(&self) -> Option<KeyProtection> {
+            self.0
+        }
+    }
+
+    fn soft() -> Attests {
+        Attests::new(Some(KeyProtection::Software))
+    }
+    fn tpm() -> Attests {
+        Attests::new(Some(KeyProtection::Hardware))
+    }
+
+    #[test]
+    fn strict_bind_on_a_software_key_stores_nothing_and_keeps_plain() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        assert_eq!(
+            run(bind(&s, &soft(), "r", "pw", true)),
+            SealStatus::NotHardware
+        );
+        assert_eq!(state(&s), Ok(State::Plain));
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
+    fn strict_bind_on_an_unknown_key_is_refused() {
+        let s = MemStore::default();
+        let u = Attests::new(Some(KeyProtection::Unknown));
+        assert_eq!(run(bind(&s, &u, "r", "pw", true)), SealStatus::NotHardware);
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
+    fn strict_bind_on_a_tpm_key_binds() {
+        let s = MemStore::default();
+        assert_eq!(run(bind(&s, &tpm(), "r", "pw", true)), SealStatus::Ok);
+        assert_eq!(state(&s), Ok(State::Sealed));
+    }
+
+    #[test]
+    fn strict_get_refuses_a_software_sealed_blob_and_keeps_it() {
+        let s = MemStore::default();
+        run(bind(&s, &soft(), "r", "pw", false));
+        let r = run(get(&s, &soft(), "r", true));
+        assert_eq!((r.outcome, r.value), (SealStatus::NotHardware, None));
+        assert_eq!(state(&s), Ok(State::Sealed));
+    }
+
+    #[test]
+    fn strict_get_with_no_key_is_refused() {
+        let s = MemStore::default();
+        run(bind(&s, &W, "r", "pw", false));
+        let r = run(get(&s, &Attests::new(None), "r", true));
+        assert_eq!((r.outcome, r.value), (SealStatus::NotHardware, None));
+        assert_eq!(state(&s), Ok(State::Sealed));
+    }
+
+    #[test]
+    fn strict_get_leaves_a_plain_secret_alone() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        let r = run(get(&s, &Attests::new(None), "r", true));
+        assert_eq!(
+            (r.outcome, r.value.as_deref()),
+            (SealStatus::Ok, Some("pw"))
+        );
+    }
+
+    #[test]
+    fn strict_set_on_a_software_key_clears_the_stale_blob() {
+        let s = MemStore::default();
+        run(bind(&s, &soft(), "r", "old", false));
+        assert_eq!(
+            run(set(&s, &soft(), "r", "new", true)),
+            SealStatus::NotHardware
+        );
+        assert_eq!(state(&s), Ok(State::None));
+    }
+
+    #[test]
+    fn strict_set_on_a_known_software_key_never_prompts() {
+        let s = MemStore::default();
+        let k = soft();
+        run(bind(&s, &W, "r", "old", false));
+        assert_eq!(run(set(&s, &k, "r", "new", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 0);
+        assert_eq!(state(&s), Ok(State::None));
+    }
+
+    #[test]
+    fn strict_bind_on_a_known_software_key_never_prompts() {
+        let s = MemStore::default();
+        s.set(PLAIN, "pw").unwrap();
+        let k = Attests::new(Some(KeyProtection::Unknown));
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 0);
+        assert_eq!(state(&s), Ok(State::Plain));
+    }
+
+    #[test]
+    fn strict_set_on_a_tpm_key_reseals() {
+        let s = MemStore::default();
+        let k = tpm();
+        run(bind(&s, &k, "r", "old", true));
+        assert_eq!(run(set(&s, &k, "r", "new", true)), SealStatus::Ok);
+        assert_eq!(run(get(&s, &k, "r", true)).value.as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn strict_bind_on_a_tpm_key_round_trips() {
+        let s = MemStore::default();
+        let k = tpm();
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::Ok);
+        let r = run(get(&s, &k, "r", true));
+        assert_eq!(
+            (r.outcome, r.value.as_deref()),
+            (SealStatus::Ok, Some("pw"))
+        );
+    }
+
+    #[test]
+    fn strict_bind_that_creates_a_software_key_is_still_refused() {
+        let s = MemStore::default();
+        let k = Attests::new(None);
+        assert_eq!(run(bind(&s, &k, "r", "pw", true)), SealStatus::NotHardware);
+        assert_eq!(k.seals(), 1);
+        assert_eq!(s.raw(SEALED), None);
+    }
+
+    #[test]
+    fn flag_off_ignores_attestation() {
+        let s = MemStore::default();
+        assert_eq!(run(bind(&s, &soft(), "r", "pw", false)), SealStatus::Ok);
+        assert_eq!(run(get(&s, &soft(), "r", false)).outcome, SealStatus::Ok);
+    }
+
+    #[test]
+    fn not_hardware_serializes_kebab() {
+        assert_eq!(
+            serde_json::to_string(&SealStatus::NotHardware).unwrap(),
+            "\"not-hardware\""
+        );
     }
 }

@@ -69,13 +69,3 @@ export function getStepTextClass(status: StepStatus): string {
   if (status === "active") return "text-text-primary";
   return "text-text-muted";
 }
-
-export function truncateFp(fp: string): string {
-  const colonIdx = fp.indexOf(":");
-  if (colonIdx !== -1) {
-    const algo = fp.slice(0, colonIdx + 1);
-    const hash = fp.slice(colonIdx + 1);
-    return algo + (hash.length > 20 ? hash.slice(0, 20) + "…" : hash);
-  }
-  return fp.length > 26 ? fp.slice(0, 26) + "…" : fp;
-}

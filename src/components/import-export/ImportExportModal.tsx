@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { Modal, ModalCard } from "@/components/shared/Modal";
 import { useUIStore } from "@/stores/uiStore";
 import { useIsMobile } from "@/utils/platform";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
+import { SAFE_AREA_PADDING } from "@/components/mobile/safeArea";
 import { useOverlayTransition } from "@/hooks/pageTransition";
 import { reloadAll } from "@/services/import-export/registry";
 import { useReloadFns } from "./useStores";
@@ -58,9 +59,9 @@ export function ImportExportModal() {
   );
 
   if (isMobile) {
-    return createPortal(
+    return createWindowPortal(
       <div ref={overlay.ref} data-import-export-fullscreen data-vt-hit-scope className="fixed inset-0 z-50 flex flex-col surface-modal-solid"
-        style={{ paddingTop: "var(--vt-safe-top)", paddingBottom: "var(--vt-safe-bottom)", paddingLeft: "var(--vt-safe-left)", paddingRight: "var(--vt-safe-right)" }}>
+        style={SAFE_AREA_PADDING}>
         {body}
       </div>,
       document.body,

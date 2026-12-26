@@ -140,3 +140,9 @@ export function tryRefreshJwt(fetchImpl?: typeof appFetch): Promise<string | nul
     return outcome.jwt;
   });
 }
+
+/** The stored JWT, refreshed first when it has expired or is about to. */
+export async function currentJwt(refresh: () => Promise<string | null> = tryRefreshJwt): Promise<string | null> {
+  const jwt = await getJwt();
+  return jwt && !isJwtExpiredOrExpiring(jwt) ? jwt : refresh();
+}

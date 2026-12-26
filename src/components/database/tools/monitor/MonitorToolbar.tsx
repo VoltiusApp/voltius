@@ -18,6 +18,7 @@ import { formatNumber, formatTime } from "@/utils/localeFormat";
 import { IconOnlyButton } from "../../shared/IconOnlyButton";
 import { SMALL_BUTTON } from "../shared/ToolFrame";
 import { M } from "./monitorParts";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface ToolbarProps {
   prefs: MonitorPrefs;
@@ -76,7 +77,7 @@ function HideIdle({ prefs, onChange, className, showReason }: Pick<ToolbarProps,
   const { t } = useTranslation();
   const reason = prefs.view === "locks" ? t(`${M}.hideIdleSessionsOnly`) : null;
   return (
-    <label data-monitor-hide-idle aria-disabled={!!reason || undefined} title={reason ?? undefined} className={`flex items-center gap-2 ${className}`}>
+    <label data-monitor-hide-idle aria-disabled={!!reason || undefined} {...reasonTitle(reason)} className={`flex items-center gap-2 ${className}`}>
       <Toggle checked={prefs.hideIdle} disabled={!!reason} aria-label={t(`${M}.hideIdle`)} onChange={(hideIdle) => onChange({ hideIdle })} />
       <span className={`min-w-0 ${reason ? "opacity-50" : ""}`}>
         {t(`${M}.hideIdle`)}
@@ -110,7 +111,7 @@ export function DesktopToolbar(p: ToolbarProps) {
           icon="lucide:refresh-cw"
           iconSize={14}
           label={t(`${M}.refresh`)}
-          title={p.refreshBlocked ?? t(`${M}.refreshTip`)}
+          {...reasonTitle(p.refreshBlocked, t(`${M}.refreshTip`))}
           aria-disabled={!!p.refreshBlocked || undefined}
           aria-busy={p.loading || undefined}
           className={SMALL_BUTTON}

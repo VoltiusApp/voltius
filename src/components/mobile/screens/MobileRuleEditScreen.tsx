@@ -4,6 +4,7 @@ import { RuleForm } from "@/components/port_forwarding/RuleForm";
 import { useAllPortForwardingRules } from "@/hooks/useAllPortForwardingRules";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { useEditedItem } from "@/hooks/useEditedItem";
+import { createOrUpdate } from "@/hooks/useCreateOnce";
 import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import type { PortForwardingRule, TunnelType } from "@/types";
 
@@ -21,7 +22,7 @@ export default function MobileRuleEditScreen({ rule, tunnelType, onClose }: {
   const { t } = useTranslation();
   const createRule = usePortForwardingStore((s) => s.createRule);
   const updateRule = usePortForwardingStore((s) => s.updateRule);
-  const { editing, gone, onCreated } = useEditedItem(useAllPortForwardingRules(), rule?.id, onClose);
+  const { editing, save } = useEditedItem(useAllPortForwardingRules(), rule?.id, onClose);
   const exit = useAutosaveExit();
   // Registered before the guard's own interceptor, so an incomplete rule still asks first.
   useBackInterceptor(true, onClose);
@@ -41,11 +42,7 @@ export default function MobileRuleEditScreen({ rule, tunnelType, onClose }: {
         rule={rule}
         initialTunnelType={tunnelType}
         onClose={onClose}
-        onSave={async (data) => {
-          if (gone) return;
-          if (editing) await updateRule(editing.id, data);
-          else onCreated(await createRule(data));
-        }}
+        onSave={(data) => save(createOrUpdate(data, createRule, updateRule))}
       />
     </MobileEditScreen>
   );

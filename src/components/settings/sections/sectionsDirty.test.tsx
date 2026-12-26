@@ -55,6 +55,9 @@ const OTHER: Record<string, unknown> = {
   "hosts.pollIntervalMs": 120_000,
   "hosts.activePollIntervalMs": 10_000,
   "connectivity.keepalivePreset": "fast",
+  "connectivity.authTimeoutSecs": 90,
+  "connectivity.detectedPorts": "off",
+  "connectivity.forwardPorts": "3000",
   "connectivity.proxy": { mode: "system" },
   "connectivity.detachedTtlHours": "72",
   "appearance.uiScale": 1.25,
@@ -73,13 +76,13 @@ const ROWS: [string, ComponentType, string[]][] = [
   ["terminal", TerminalSection, [
     "terminal.scrollbackLines", "terminal.cursorStyle", "toggles.cursor-blink", "toggles.scroll-minimap",
     "toggles.select-to-copy", "toggles.drag-selects-text", "toggles.ignore-bracketed-paste",
-    "toggles.paste-image-as-path", "toggles.command-history", "toggles.keyword-highlight",
+    "toggles.paste-image-as-path", "toggles.ctrl-copy-paste-to-terminal", "toggles.command-history", "toggles.keyword-highlight",
   ]],
   ["sftp", SFTPSection, ["toggles.sftp-tar", "sftp.parallelTransfers", "toggles.sftp-autorefresh", "sftp.autoRefreshIntervalMs", "sftp.editorAutoSave"]],
-  ["portForwarding", PortForwardingSection, ["toggles.auto-forward", "toggles.forwarding-notifications"]],
+  ["portForwarding", PortForwardingSection, ["connectivity.detectedPorts", "connectivity.forwardPorts", "toggles.forwarding-notifications"]],
   ["hosts", HostsSection, [
     "toggles.reachability", "hosts.pollIntervalMs", "hosts.activePollIntervalMs", "connectivity.keepalivePreset",
-    "connectivity.proxy", "toggles.persistent-sessions", "toggles.detached-session-ttl", "connectivity.detachedTtlHours",
+    "connectivity.authTimeoutSecs", "connectivity.proxy", "toggles.persistent-sessions", "toggles.detached-session-ttl", "connectivity.detachedTtlHours",
     "toggles.shell-integration", "toggles.team-presence",
   ]],
   ["appearance", AppearanceSection, [

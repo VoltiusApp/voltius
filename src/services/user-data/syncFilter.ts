@@ -3,7 +3,7 @@ import { isEnforcedLock } from "@/stores/policyStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { deletePath, getPath, hasPath, setPath } from "@/utils/dotPath";
 import { USER_DATA_HANDLERS } from "./registry";
-import { domainOf, keysForDomain, relPath, SETTING_KEYS, type SettingKeyDef } from "./settingKeys";
+import { domainOf, keysForDomain, relPath, relPaths, SETTING_KEYS, type SettingKeyDef } from "./settingKeys";
 import type { UserDataBundle, UserDataSection } from "./formats";
 
 // The domain pass shared by filterOutgoing and filterIncoming: drop every
@@ -57,8 +57,19 @@ function heldBackEntries(
 
 function stripHeldBackKeys(bundle: UserDataBundle, held?: SettingKeyDef[]): UserDataBundle {
   const { keys, out } = heldBackEntries(bundle, held);
-  for (const key of keys) deletePath(out.sections[domainOf(key.id)].data, relPath(key.id));
+  for (const key of keys) for (const path of relPaths(key)) deletePath(out.sections[domainOf(key.id)].data, path);
   return out;
+}
+
+function toWire(bundle: UserDataBundle): UserDataBundle {
+  const sections = { ...bundle.sections };
+  for (const h of USER_DATA_HANDLERS) {
+    const section = sections[h.key];
+    if (!section || !h.toWire) continue;
+    const data = h.toWire(section.data);
+    if (data !== section.data) sections[h.key] = { ...section, data };
+  }
+  return { ...bundle, sections };
 }
 
 /**
@@ -69,7 +80,7 @@ function stripHeldBackKeys(bundle: UserDataBundle, held?: SettingKeyDef[]): User
  * keys are withheld too, so a company default never spreads to other devices.
  */
 export function filterOutgoing(bundle: UserDataBundle): UserDataBundle {
-  return stripHeldBackKeys(keepSyncedSections(bundle), [...notSyncedKeys(), ...adminDefaultedKeys()]);
+  return stripHeldBackKeys(toWire(keepSyncedSections(bundle)), [...notSyncedKeys(), ...adminDefaultedKeys()]);
 }
 
 /**
@@ -104,11 +115,11 @@ export function restoreLocal(bundle: UserDataBundle): UserDataBundle {
     const local = localByDomain.get(domain);
     const rel = relPath(key.id);
     const data = out.sections[domain].data;
+    for (const path of relPaths(key)) deletePath(data, path);
     // Delete rather than set-undefined when this device has no value: a toggle
     // the user never changed has no entry, and leaving the remote's value in
     // place would apply exactly what the user held back.
     if (hasPath(local, rel)) setPath(data, rel, getPath(local, rel));
-    else deletePath(data, rel);
   }
   return out;
 }

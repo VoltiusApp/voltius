@@ -44,15 +44,23 @@ vi.mock("@/services/vault", async (original) => ({
   ...(await original<typeof import("@/services/vault")>()),
   storeSecret: vi.fn(async () => {}),
 }));
+const sync = vi.hoisted(() => ({ syncInBackground: vi.fn(async () => {}) }));
+vi.mock("@/services/sync", () => sync);
+const backoff = vi.hoisted(() => ({ reconnectWithBackoff: vi.fn(async () => true) }));
+vi.mock("./reconnectBackoff", () => backoff);
+const layout = vi.hoisted(() => ({ rekeySession: vi.fn() }));
 vi.mock("./layoutStore", () => ({
-  useLayoutStore: { getState: () => ({ setSplitTabActive: vi.fn() }) },
+  useLayoutStore: { getState: () => ({ setSplitTabActive: vi.fn(), removeSession: vi.fn(), rekeySession: layout.rekeySession }) },
 }));
 vi.mock("@/services/hostCommandRun", () => ({ runHostCommand: vi.fn(async () => {}) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: vi.fn() }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: vi.fn(() => ({})) }));
 
 import { useSessionStore } from "./sessionStore";
-import { sshConnect } from "@/services/ssh";
+import { useCrossDeviceSessionsStore } from "./crossDeviceSessionsStore";
+import { resolveLoginSync, setLoginSyncPending } from "@/services/loginSyncGate";
+import { inBackground, isInBackground } from "@/services/authPrompt";
+import { sshConnect, sshDisconnect } from "@/services/ssh";
 import { VaultUnreadableError } from "@/services/vaultErrors";
 
 const session = (over: Partial<TerminalSession> = {}) =>
@@ -75,6 +83,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.resolveConnectionCredentials.mockResolvedValue({ username: "root", password: "pw" });
   useSessionStore.setState({ sessions: [], activeSessionId: null });
+  useCrossDeviceSessionsStore.setState({ manifests: {}, opens: {}, tombstones: {} });
 });
 
 describe("session error state", () => {
@@ -88,6 +97,7 @@ describe("session error state", () => {
       params.onNetbirdChallenge!(challenge);
       expect(current().netbirdChallenge).toEqual(challenge);
       params.onNetbirdChallenge!();
+      return true;
     });
     try {
       await useSessionStore.getState().connect("c1");
@@ -117,6 +127,243 @@ describe("session error state", () => {
     resolve({ username: "root", password: "pw" });
     await reconnecting;
     expect(sshConnect).not.toHaveBeenCalled();
+  });
+
+  test("a restored tab creates a fresh shell under a new id when its old multiplexer is gone", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    await useSessionStore.getState().reconnect("s1", {
+      restore: true, joinShared: true, createIfGone: true, initialCwd: "/srv/app",
+    });
+    expect(sshConnect).toHaveBeenCalledTimes(2);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({
+      attachOnly: false,
+      initialCwd: "/srv/app",
+      startNotice: expect.stringMatching(/\S/),
+    }));
+    expect(vi.mocked(sshConnect).mock.calls[0][0].startNotice).toBeUndefined();
+    const sessions = useSessionStore.getState().sessions;
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].id).not.toBe("s1");
+    expect(sessions[0]).toMatchObject({ status: "connected", id: expect.any(String) });
+    expect(useSessionStore.getState().activeSessionId).toBe(sessions[0].id);
+    expect(layout.rekeySession).toHaveBeenCalledWith("s1", sessions[0].id);
+  });
+
+  test("a restored tab whose old multiplexer is gone does not reuse the id of a stale tombstone", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    const freshId = useSessionStore.getState().sessions[0].id;
+    expect(freshId).not.toBe("s1");
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: freshId }));
+  });
+
+  test("a restored tab is removed without a second dial when another device closed it on purpose", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    const cds = await import("@/services/crossDeviceSessions");
+    const reasonSpy = vi.spyOn(cds, "tombstoneReasonFor").mockReturnValue("closed");
+    try {
+      await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    } finally {
+      reasonSpy.mockRestore();
+    }
+    expect(sshConnect).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().sessions).toHaveLength(0);
+  });
+
+  test("an auto-reconnect recreates a gone session under a new id and says so", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    const result = await useSessionStore.getState().reconnectAttempt("s1");
+    expect(result.ok).toBe(true);
+    expect(sync.syncInBackground).toHaveBeenCalled();
+    expect(sshConnect).toHaveBeenCalledTimes(2);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ startNotice: expect.stringMatching(/\S/) }));
+    expect(current().status).toBe("connected");
+    expect(current().id).not.toBe("s1");
+  });
+
+  test("an auto-reconnect drops a gone session that another device closed", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    sync.syncInBackground.mockImplementationOnce(async () => {
+      useCrossDeviceSessionsStore.setState({
+        manifests: {
+          devB: {
+            version: 2, deviceId: "devB", deviceName: "desktop", updatedAt: "",
+            sessions: [],
+            closedSessions: [{ id: "s1", closedAt: new Date().toISOString(), reason: "closed" }],
+          },
+        },
+      });
+    });
+    expect((await useSessionStore.getState().reconnectAttempt("s1")).ok).toBe(false);
+    expect(sshConnect).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().sessions).toHaveLength(0);
+  });
+
+  test("an auto-reconnect keeps trying the new shell while the host is still coming up", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("Connection refused"));
+    await useSessionStore.getState().reconnectAttempt("s1");
+    const { id } = current();
+    await vi.waitFor(() => expect(backoff.reconnectWithBackoff).toHaveBeenCalledWith(id));
+
+    await useSessionStore.getState().reconnectAttempt(id);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessionId: id, attachOnly: false, startNotice: expect.stringMatching(/\S/),
+    }));
+
+    await useSessionStore.getState().reconnectAttempt(id);
+    expect(vi.mocked(sshConnect).mock.lastCall![0].startNotice).toBeUndefined();
+  });
+
+  test("an auto-reconnect whose new shell is refused sign-in waits for the user", async () => {
+    seed({ status: "connecting", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("authentication rejected"));
+    await useSessionStore.getState().reconnectAttempt("s1");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(current().status).toBe("error");
+    expect(backoff.reconnectWithBackoff).not.toHaveBeenCalled();
+  });
+
+  test("a failed fresh shell keeps the tab under its new id with an error", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("Connection refused"));
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    const sessions = useSessionStore.getState().sessions;
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].id).not.toBe("s1");
+    expect(sessions[0]).toMatchObject({ status: "error", errorMessage: "Connection refused" });
+  });
+
+  test("a tombstone arriving during the restore sync wait removes the tab without a second dial", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    setLoginSyncPending();
+    try {
+      const reconnecting = useSessionStore.getState().reconnect("s1", {
+        restore: true, joinShared: true, createIfGone: true,
+      });
+      await vi.waitFor(() => expect(sshConnect).toHaveBeenCalledTimes(1));
+      useCrossDeviceSessionsStore.setState({
+        manifests: {
+          devB: {
+            version: 2, deviceId: "devB", deviceName: "desktop", updatedAt: "",
+            sessions: [],
+            closedSessions: [{ id: "s1", closedAt: new Date().toISOString(), reason: "closed" }],
+          },
+        },
+      });
+      resolveLoginSync();
+      await reconnecting;
+    } finally {
+      resolveLoginSync();
+    }
+    expect(sshConnect).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().sessions).toHaveLength(0);
+  });
+
+  test("a tombstone for the old id arriving after the fresh shell does not remove it", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    const freshId = useSessionStore.getState().sessions[0].id;
+    useCrossDeviceSessionsStore.setState({
+      manifests: {
+        devB: {
+          version: 2, deviceId: "devB", deviceName: "desktop", updatedAt: "",
+          sessions: [],
+          closedSessions: [{ id: "s1", closedAt: new Date().toISOString(), reason: "closed" }],
+        },
+      },
+    });
+    const { runClosedCheck } = await import("@/services/crossDeviceSessions");
+    runClosedCheck();
+    expect(useSessionStore.getState().sessions.map((s) => s.id)).toEqual([freshId]);
+  });
+
+  test("retrying after a failed fresh restore keeps the new id and creates a shell", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockRejectedValueOnce(new Error("Connection refused"));
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true, createIfGone: true });
+    const freshId = useSessionStore.getState().sessions[0].id;
+    expect(freshId).not.toBe("s1");
+    await useSessionStore.getState().retryConnect(freshId, {}, false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: freshId, attachOnly: false }));
+    expect(useSessionStore.getState().sessions[0]).toMatchObject({ id: freshId, status: "connected" });
+  });
+
+  test("the fresh restore dial stays in background mode under the new id", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    let backgroundDuringFresh = false;
+    vi.mocked(sshConnect)
+      .mockRejectedValueOnce(new Error("SESSION_ENDED"))
+      .mockImplementationOnce(async (params) => {
+        backgroundDuringFresh = isInBackground(params.sessionId);
+        return true;
+      });
+    await inBackground("s1", () => useSessionStore.getState().reconnect("s1", {
+      restore: true, joinShared: true, createIfGone: true,
+    }));
+    expect(backgroundDuringFresh).toBe(true);
+    expect(useSessionStore.getState().sessions[0].status).toBe("connected");
+  });
+
+  test("a manual reconnect opens a new shell under a new id when the multiplexer is gone", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    vi.mocked(sshConnect).mockRejectedValueOnce(new Error("SESSION_ENDED"));
+    const cds = await import("@/services/crossDeviceSessions");
+    const reasonSpy = vi.spyOn(cds, "tombstoneReasonFor").mockReturnValue("closed");
+    try {
+      await useSessionStore.getState().reconnect("s1");
+    } finally {
+      reasonSpy.mockRestore();
+    }
+    const [tab] = useSessionStore.getState().sessions;
+    expect(tab.id).not.toBe("s1");
+    expect(tab.status).toBe("connected");
+    expect(vi.mocked(sshConnect).mock.calls.map(([p]) => [p.sessionId, p.attachOnly])).toEqual([
+      ["s1", true],
+      [tab.id, false],
+    ]);
+    expect(sshDisconnect).toHaveBeenCalledExactlyOnceWith("s1");
+    const [signedOff] = vi.mocked(sshDisconnect).mock.invocationCallOrder;
+    const [attach, create] = vi.mocked(sshConnect).mock.invocationCallOrder;
+    expect(attach).toBeLessThan(signedOff);
+    expect(signedOff).toBeLessThan(create);
+  });
+
+  test("auto-reconnect tries to attach first", async () => {
+    seed({ status: "connected", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectAttempt("s1");
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("restoring or joining a shared session stays attach-only", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnect("s1", { restore: true, joinShared: true });
+    expect(sshConnect).toHaveBeenCalledWith(expect.objectContaining({ attachOnly: true }));
+  });
+
+  test("passphrase and overlay retries also recreate a dead persistent session", async () => {
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().reconnectWithPassphrase("s1", "pp", false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
+
+    seed({ status: "error", persist: true, everConnected: true });
+    await useSessionStore.getState().retryConnect("s1", { password: "pw" }, false);
+    expect(sshConnect).toHaveBeenLastCalledWith(expect.objectContaining({ attachOnly: false }));
   });
 
   test("markError records the message and the error status", () => {

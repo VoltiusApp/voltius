@@ -2,11 +2,14 @@ import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { ChipInput } from "@/components/shared/ChipInput";
+import { FieldError } from "@/components/shared/fieldValidation";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { Toggle } from "@/components/shared/Toggle";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useThemeStore } from "@/stores/themeStore";
-import { ANSI_SLOTS, MAX_KEYWORD_RULES, sanitizeKeywordRules, type AnsiSlot, type KeywordRule } from "@/utils/keywordMatcher";
+import { ANSI_SLOTS, MAX_KEYWORD_RULES, sanitizeKeywordRules, toggleRegex, type AnsiSlot, type KeywordRule } from "@/utils/keywordMatcher";
+import { compilePattern } from "@/utils/keywordPatterns";
+import { useSlowPatterns } from "@/services/patterns/patternRunner";
 import { ManagedNote } from "@/components/shared/ManagedNote";
 import { usePolicyLock } from "@/stores/policyStore";
 import { SETTINGS_SURFACE } from "./shared";
@@ -20,19 +23,37 @@ function Swatch({ slot, className }: { slot: AnsiSlot; className: string }) {
   return <span className={className} style={{ background: useSlotColor(slot) }} />;
 }
 
-function WordChip({ slot, children }: { slot: AnsiSlot; children: ReactNode }) {
+/** The i18n key of what keeps a pattern from being used. */
+function patternProblem(rule: KeywordRule, word: string, slow: ReadonlySet<string>): string | null {
+  if (!rule.regex) return null;
+  if (!compilePattern(word)) return "invalidPattern";
+  return slow.has(word) ? "slowPattern" : null;
+}
+
+function PatternProblems({ rule }: { rule: KeywordRule }) {
+  const { t } = useTranslation();
+  const slow = useSlowPatterns((s) => s.slow);
+  return rule.words.map((word) => {
+    const problem = patternProblem(rule, word, slow);
+    return problem && <FieldError key={word} show><span className="font-mono break-all">{word}</span>: {t(`${K}.${problem}`)}</FieldError>;
+  });
+}
+
+function WordChip({ rule, word, children }: { rule: KeywordRule; word: string; children: ReactNode }) {
+  const problem = useSlowPatterns((s) => patternProblem(rule, word, s.slow));
   return (
     <span
-      className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-(--t-border) bg-(--t-bg-terminal)"
-      style={{ color: useSlotColor(slot) }}
+      className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border bg-(--t-bg-terminal) ${problem ? "border-(--t-status-error) line-through" : "border-(--t-border)"}${rule.regex ? " font-mono break-all" : ""}`}
+      style={{ color: useSlotColor(rule.color) }}
     >
       {children}
     </span>
   );
 }
 
-function RuleRow({ rule, onChange, onDelete }: {
+function RuleRow({ rule, canSwitch, onChange, onDelete }: {
   rule: KeywordRule;
+  canSwitch: boolean;
   onChange: (next: KeywordRule) => void;
   onDelete: () => void;
 }) {
@@ -40,6 +61,8 @@ function RuleRow({ rule, onChange, onDelete }: {
   const [input, setInput] = useState("");
   const [picking, setPicking] = useState(false);
   const swatchRef = useRef<HTMLButtonElement>(null);
+
+  const placeholder = t(`${K}.${rule.regex ? "patternsPlaceholder" : "wordsPlaceholder"}`);
 
   return (
     <div data-testid="keyword-rule" className="flex items-start gap-2">
@@ -84,13 +107,26 @@ function RuleRow({ rule, onChange, onDelete }: {
             setInput("");
           }}
           onRemove={(word) => onChange({ ...rule, words: rule.words.filter((w) => w !== word) })}
-          renderChip={(word, children) => <WordChip key={word} slot={rule.color}>{children}</WordChip>}
+          renderChip={(word, children) => <WordChip key={word} rule={rule} word={word}>{children}</WordChip>}
+          addOnComma={!rule.regex}
           removeLabel={(word) => t(`${K}.removeWord`, { word })}
-          placeholder={t(`${K}.wordsPlaceholder`)}
-          ariaLabel={t(`${K}.wordsPlaceholder`)}
+          placeholder={placeholder}
+          ariaLabel={placeholder}
         />
+        <PatternProblems rule={rule} />
       </div>
       <div className="flex items-center gap-2 shrink-0 mt-2">
+        <button
+          type="button"
+          onClick={() => onChange(toggleRegex(rule))}
+          disabled={!canSwitch}
+          aria-pressed={!!rule.regex}
+          aria-label={t(`${K}.regex`)}
+          title={t(`${K}.regex`)}
+          className={`p-1 rounded-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${rule.regex ? "border-(--t-accent) text-(--t-accent)" : "border-transparent text-(--t-text-dim) hover:text-(--t-text-primary)"}`}
+        >
+          <Icon icon="lucide:regex" width={14} />
+        </button>
         <Toggle checked={rule.enabled} onChange={(enabled) => onChange({ ...rule, enabled })} aria-label={t(`${K}.ruleEnabled`)} />
         <button
           type="button"
@@ -115,8 +151,11 @@ function AdminRuleRow({ rule }: { rule: KeywordRule }) {
       <span className="mt-1.5 shrink-0 rounded-md p-1 border border-(--t-border)">
         <RuleSwatch slot={rule.color} />
       </span>
-      <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-lg min-h-[38px] border border-(--t-border) bg-(--t-bg-base)">
-        {rule.words.map((word) => <WordChip key={word} slot={rule.color}>{word}</WordChip>)}
+      <div className="flex-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-lg min-h-[38px] border border-(--t-border) bg-(--t-bg-base)">
+          {rule.words.map((word) => <WordChip key={word} rule={rule} word={word}>{word}</WordChip>)}
+        </div>
+        <PatternProblems rule={rule} />
       </div>
     </div>
   );
@@ -150,6 +189,7 @@ export function KeywordRulesEditor() {
         <RuleRow
           key={`user-${rule.id}`}
           rule={rule}
+          canSwitch={rules.filter((r) => !!r.regex !== !!rule.regex).length < MAX_KEYWORD_RULES}
           onChange={(next) => setRules(rules.map((r) => (r.id === next.id ? next : r)))}
           onDelete={() => setRules(rules.filter((r) => r.id !== rule.id))}
         />

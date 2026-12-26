@@ -18,7 +18,9 @@ import {
 import { useCurrentSessionTunnelCount } from "@/hooks/useCurrentSessionTunnelCount";
 import { useActiveHostConnection } from "@/hooks/useActiveHostConnection";
 import { SidePanelColumn, sidePanelWidthStyles } from "@/components/layout/SidePanelColumn";
+import { TerminalFontSizeRow } from "@/components/terminal/TerminalFontSizeRow";
 import { pluginSectionIdOf, useTerminalPanels } from "./terminalPanels";
+import { reasonTitle } from "@/components/shared/greyed";
 
 const PANEL_GUTTER = 16;
 
@@ -26,7 +28,7 @@ const PANEL_GUTTER = 16;
 
 function ThemesSection() {
   const { t } = useTranslation();
-  const { activeThemeId, setTheme, getActiveTheme } = useThemeStore();
+  const { activeThemeId, setTheme } = useThemeStore();
   const openThemeCreator = useUIStore((s) => s.openThemeCreator);
   const allThemes = useInstalledThemes();
   const marketplace = useMarketplaceThemes();
@@ -34,23 +36,7 @@ function ThemesSection() {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Font row */}
-      <div
-        className="flex items-center justify-between px-4 py-3 cursor-pointer transition-colors border-b border-b-(--t-border)"
-        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--t-bg-elevated)")}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-      >
-        <div className="flex items-center gap-3">
-          <Icon icon="lucide:type" width={15} className="text-(--t-text-muted)" />
-          <div>
-            <p className="text-sm font-medium text-(--t-text-primary)">{t("terminal.rightPanel.font")}</p>
-            <p className="text-xs text-(--t-text-muted)">
-              {getActiveTheme().terminalFontFamily.split(",")[0].replace(/'/g, "")} · {getActiveTheme().terminalFontSize}px
-            </p>
-          </div>
-        </div>
-        <Icon icon="lucide:chevron-right" width={14} className="text-(--t-text-dim)" />
-      </div>
+      <TerminalFontSizeRow />
 
       <div className="px-4 pt-4 pb-2 shrink-0">
         <p className="text-sm font-medium text-(--t-text-bright)">{t("terminal.rightPanel.themes")}</p>
@@ -101,7 +87,7 @@ function ThemesSection() {
                 {removal && (
                   <button
                     aria-label={removalLabel}
-                    title={removal.disabledReason ?? removalLabel}
+                    {...reasonTitle(removal.disabledReason, removalLabel)}
                     disabled={removal.disabledReason !== null}
                     onClick={(e) => { e.stopPropagation(); removal.remove(); }}
                     className="p-1.5 rounded-sm transition-colors text-(--t-text-muted) enabled:hover:text-(--t-status-error) disabled:opacity-40 disabled:cursor-not-allowed"
@@ -231,7 +217,7 @@ function PanelContent() {
                 {s.id === "ports" && tunnelCount > 0 && (
                   <span
                     className="absolute -top-0.5 -right-0.5 min-w-3.5 h-3.5 px-0.5 flex items-center justify-center
-                      rounded-full text-[9px] font-semibold leading-none"
+                      rounded-full text-3xs font-semibold leading-none"
                     style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
                   >
                     {tunnelCount}

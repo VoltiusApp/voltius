@@ -1,5 +1,25 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Recolher barra de abas",
+      "expand": "Expandir barra de abas",
+      "resize": "Redimensionar barra de abas"
+    },
+    "hostTree": {
+      "show": "Mostrar hosts",
+      "hide": "Ocultar hosts",
+      "expandAll": "Expandir todas as pastas",
+      "collapseAll": "Recolher todas as pastas",
+      "resize": "Redimensionar árvore de hosts"
+    },
+    "terminalWindows": {
+      "move": "Mover separador para outra janela",
+      "newWindow": "Nova janela",
+      "mainWindow": "Janela principal",
+      "windowName": "Janela {{number}} · {{title}}",
+      "openFailed": "Não foi possível abrir a janela.",
+      "unlockMain": "Desbloquear na janela principal"
+    },
     "nav": {
       "hosts": "Hosts",
       "keychain": "Keychain",
@@ -21,6 +41,7 @@
       "vaultSetAsideToast": "Cofre deixado de lado como {{file}}",
       "vaultUnreadableRetry": "Tente outra senha",
       "chooseHowToUse": "Escolha como você quer usar o Voltius",
+      "savedAccounts": "Contas salvas",
       "getStarted": "Começar",
       "getStartedSub": "Sem conta — pareie dispositivos da sua rede",
       "getStartedSub_ios": "Protegido pelo keychain do SO — sem senha necessária",
@@ -172,7 +193,8 @@
       "steps": {
         "init": "Inicializando aplicativo",
         "vault": "Verificando cofre",
-        "connections": "Carregando conexões"
+        "connections": "Carregando conexões",
+        "restore": "Restaurando seus dados"
       },
       "vaultLocked": "Cofre trancado",
       "firstLaunch": "Primeira inicialização",
@@ -437,7 +459,8 @@
       "keychainEmpty": "Sua chave de cofre não está mais no keychain do sistema. Digite sua senha mestre.",
       "promptReason": "Desbloquear Voltius",
       "sealReason": "Confirmar para manter sua chave de cofre neste dispositivo",
-      "bindingLost": "Seu login no dispositivo mudou. Digite sua senha mestre."
+      "bindingLost": "Seu login no dispositivo mudou. Digite sua senha mestre.",
+      "tpmRequired": "Sua equipe exige uma chave do Windows Hello protegida pelo TPM. Desbloqueie com sua senha mestra."
     },
     "deviceFiles": {
       "title": "{{name}} quer abrir os seus ficheiros",

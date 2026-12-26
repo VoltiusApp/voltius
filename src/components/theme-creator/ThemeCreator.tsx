@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { Icon } from "@iconify/react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "@/i18n";
@@ -28,6 +28,8 @@ import {
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 import { choiceHover } from "@/components/shared/selectableChip";
 import { searchMatcher } from "@/utils/search";
+import { matchShortcut } from "@/stores/shortcutStore";
+import { useWindowView, windowOf } from "@/stores/workspaceWindowScope";
 
 // ── CSS variable inspector ────────────────────────────────────────────────────
 
@@ -41,10 +43,10 @@ function scanElement(el: Element): Set<string> {
   for (const m of inline.matchAll(VAR_RE)) vars.add(m[1]);
 
   // Matched stylesheet rules
-  for (const sheet of document.styleSheets) {
+  for (const sheet of el.ownerDocument.styleSheets) {
     try {
       for (const rule of sheet.cssRules) {
-        if (!(rule instanceof CSSStyleRule)) continue;
+        if (!(rule instanceof windowOf(el).CSSStyleRule)) continue;
         try {
           if (!el.matches(rule.selectorText)) continue;
         } catch {
@@ -72,21 +74,21 @@ function fieldToVar(field: string): string {
   return "--t-" + field.replace(/([A-Z])/g, (_, c: string) => "-" + c.toLowerCase());
 }
 
-function findElementsUsingVar(varName: string): Element[] {
+function findElementsUsingVar(doc: Document, varName: string): Element[] {
   const selectors: string[] = [];
-  for (const sheet of document.styleSheets) {
+  for (const sheet of doc.styleSheets) {
     try {
       for (const rule of sheet.cssRules) {
-        if (!(rule instanceof CSSStyleRule)) continue;
+        if (!(rule instanceof windowOf(doc).CSSStyleRule)) continue;
         if (rule.cssText.includes(varName)) selectors.push(rule.selectorText);
       }
     } catch { /* cross-origin */ }
   }
   const matched = new Set<Element>();
   for (const sel of selectors) {
-    try { document.querySelectorAll(sel).forEach((el) => matched.add(el)); } catch { /* invalid */ }
+    try { doc.querySelectorAll(sel).forEach((el) => matched.add(el)); } catch { /* invalid */ }
   }
-  document.querySelectorAll("[style]").forEach((el) => {
+  doc.querySelectorAll("[style]").forEach((el) => {
     if ((el as HTMLElement).style.cssText.includes(varName)) matched.add(el);
   });
   return [...matched];
@@ -96,7 +98,7 @@ function findFields(el: Element): string[] {
   const found = new Set<string>();
   let node: Element | null = el;
   let depth = 0;
-  while (node && node !== document.body && depth < 5) {
+  while (node && node !== node.ownerDocument.body && depth < 5) {
     for (const v of scanElement(node)) found.add(varToField(v));
     node = node.parentElement;
     depth++;
@@ -175,7 +177,7 @@ function FontPicker({
       />
 
       {missing && (
-        <p className="text-[10px] mt-1 text-(--t-status-warning)">
+        <p className="text-3xs mt-1 text-(--t-status-warning)">
           {t("themeCreator.font.notInstalled", { family: selected })}
         </p>
       )}
@@ -253,7 +255,7 @@ function FontPicker({
                 if (e.key === "Escape") { setCustom(false); }
               }}
             />
-            <p className="text-[10px] text-(--t-text-dim) mt-1">{t("themeCreator.font.customHint")}</p>
+            <p className="text-3xs text-(--t-text-dim) mt-1">{t("themeCreator.font.customHint")}</p>
           </div>
         )}
       </PickerSurface>
@@ -268,19 +270,20 @@ const ESC_KBD = <kbd style={{ color: "var(--t-text-primary)" }} />;
 
 function VarSearchOverlay({ varName, onClose }: { varName: string; onClose: () => void }) {
   const [rects, setRects] = useState<DOMRect[]>([]);
+  const view = useWindowView();
 
   useEffect(() => {
-    const els = findElementsUsingVar(varName);
+    const els = findElementsUsingVar(view.document, varName);
     setRects(els.map((el) => el.getBoundingClientRect()));
-  }, [varName]);
+  }, [varName, view]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+    view.addEventListener("keydown", onKey, true);
+    return () => view.removeEventListener("keydown", onKey, true);
+  }, [onClose, view]);
 
-  return createPortal(
+  return createWindowPortal(
     <>
       <div style={{ position: "fixed", inset: 0, zIndex: 9990, background: "rgba(0,0,0,0.3)" }} onClick={onClose} />
       {rects.map((rect, i) => (
@@ -409,7 +412,7 @@ function ColorEditor({
     <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-5">
       {/* General */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.general")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.general")}</p>
         <label className="block">
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.name")}</span>
           <input
@@ -422,7 +425,7 @@ function ColorEditor({
 
       {/* App Font */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.appFont")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.appFont")}</p>
         <div>
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.family")}</span>
           <FontPicker
@@ -444,7 +447,7 @@ function ColorEditor({
 
       {uiGroups.map((group) => (
         <div key={group.label} className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{group.label}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{group.label}</p>
           {group.fields.map((field) => {
             const varName = fieldToVar(field);
             return (
@@ -471,7 +474,7 @@ function ColorEditor({
 
       {/* Terminal Font */}
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.terminalFont")}</p>
+        <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{t("themeCreator.editor.terminalFont")}</p>
         <div>
           <span className="text-xs text-(--t-text-muted)">{t("themeCreator.editor.family")}</span>
           <FontPicker
@@ -511,7 +514,7 @@ function ColorEditor({
 
       {terminalGroups.map((group) => (
         <div key={group.label} className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-widest text-(--t-text-dim)">{group.label}</p>
+          <p className="text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{group.label}</p>
           {group.fields.map((field) => {
             const value = draft.terminal[field];
             const hex = value?.startsWith("#") && value.length >= 7 ? value.slice(0, 7) : undefined;
@@ -547,7 +550,7 @@ function ColorEditor({
 
 function PickOverlay({ rect }: { rect: DOMRect | null }) {
   if (!rect) return null;
-  return createPortal(
+  return createWindowPortal(
     <>
       {/* Dim behind the highlight (cutout effect via box-shadow on the highlight div) */}
       {/* Cutout highlight over hovered element */}
@@ -596,6 +599,7 @@ export default function ThemeCreator() {
   const { t } = useTranslation();
   const { themeCreatorOpen, themeCreatorEditId, closeThemeCreator } = useUIStore();
   const { getActiveTheme, saveCustomTheme, setTheme, customThemes } = useThemeStore();
+  const view = useWindowView();
 
   const panelRef = useRef<HTMLDivElement>(null);
   const [restoreThemeId, setRestoreThemeId] = useState<string | null>(null);
@@ -676,7 +680,8 @@ export default function ThemeCreator() {
   // Pick mode: intercept hover + click on document
   useEffect(() => {
     if (!pickMode) return;
-    document.body.style.cursor = "crosshair";
+    const doc = view.document;
+    doc.body.style.cursor = "crosshair";
 
     const onOver = (e: MouseEvent) => {
       setHoverRect((e.target as Element).getBoundingClientRect());
@@ -701,18 +706,18 @@ export default function ThemeCreator() {
       if (e.key === "Escape") { setPickMode(false); setHoverRect(null); }
     };
 
-    document.addEventListener("mouseover", onOver, true);
-    document.addEventListener("mousedown", onMouseDown, true);
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("keydown", onKey, true);
+    doc.addEventListener("mouseover", onOver, true);
+    doc.addEventListener("mousedown", onMouseDown, true);
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("keydown", onKey, true);
     return () => {
-      document.body.style.cursor = "";
-      document.removeEventListener("mouseover", onOver, true);
-      document.removeEventListener("mousedown", onMouseDown, true);
-      document.removeEventListener("click", onClick, true);
-      document.removeEventListener("keydown", onKey, true);
+      doc.body.style.cursor = "";
+      doc.removeEventListener("mouseover", onOver, true);
+      doc.removeEventListener("mousedown", onMouseDown, true);
+      doc.removeEventListener("click", onClick, true);
+      doc.removeEventListener("keydown", onKey, true);
     };
-  }, [pickMode]);
+  }, [pickMode, view]);
 
   const handleSave = useCallback(() => {
     const themed = draft.name.trim() ? draft : { ...draft, name: defaultThemeName() };
@@ -734,12 +739,12 @@ export default function ThemeCreator() {
     if (!themeCreatorOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pickMode) { handleCancel(); return; }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "z") { e.preventDefault(); undo(); return; }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "y" || (e.shiftKey && e.key === "z"))) { e.preventDefault(); redo(); }
+      if (matchShortcut("undo", e)) { e.preventDefault(); undo(); return; }
+      if (matchShortcut("redo", e)) { e.preventDefault(); redo(); }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [themeCreatorOpen, handleCancel, pickMode, undo, redo]);
+    view.addEventListener("keydown", onKeyDown);
+    return () => view.removeEventListener("keydown", onKeyDown);
+  }, [themeCreatorOpen, handleCancel, pickMode, undo, redo, view]);
 
   if (!themeCreatorOpen) return null;
 

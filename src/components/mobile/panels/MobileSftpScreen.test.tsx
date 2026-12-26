@@ -55,6 +55,17 @@ describe("MobileSftpScreen", () => {
     useUIStore.setState({ mobileSftpTwoPanes: false });
   });
 
+  test("two panes offer to save a pair, greyed until both sides are connected", async () => {
+    const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
+    const { useUIStore } = await import("@/stores/uiStore");
+    useUIStore.setState({ mobileSftpTwoPanes: true });
+    const { container } = render(<MobileSftpScreen asTab />);
+    const save = container.querySelector("[data-sftp-save-pair]") as HTMLButtonElement;
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.title).toBe("fileTransfer.pairs.needsBothSides");
+    useUIStore.setState({ mobileSftpTwoPanes: false });
+  });
+
   test("a read-only device is marked and its create button is disabled", async () => {
     const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
     const { connectDevice } = await import("@/services/deviceFiles");

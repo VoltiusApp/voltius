@@ -5,11 +5,13 @@ import i18n from "@/i18n";
 import { discoveredHost, discoveryFooter, discoveryFootnote, discoveryRows, importable, importRows, isDuplicate, type DiscoveredDatabase } from "./discovery";
 
 const found = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => ({
-  containerId: "c1",
+  id: "c1",
+  kind: "container",
   container: "shop-db",
   image: "postgres:16",
   runtime: "docker",
   rootless: false,
+  process: null,
   engine: "postgres",
   tlsMode: "disable",
   label: null,
@@ -18,6 +20,24 @@ const found = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => ({
   username: "app",
   password: "s3cret",
   passwordFile: null,
+  uncertain: false,
+  ...over,
+});
+
+const at = (port: number, via: "published" | "native" = "published") => ({ target: { host: "127.0.0.1", port, via, network: null } });
+
+const installed = (over: Partial<DiscoveredDatabase> = {}): DiscoveredDatabase => found({
+  id: "native:mariadb:127.0.0.1:3306",
+  kind: "native",
+  container: null,
+  image: null,
+  runtime: null,
+  process: "mariadbd",
+  engine: "mariadb",
+  target: { host: "127.0.0.1", port: 3306, via: "native", network: null },
+  database: null,
+  username: null,
+  password: null,
   ...over,
 });
 
@@ -74,10 +94,12 @@ describe("database discovery", () => {
     expect(discoveredHost(found({ target: null }), { selected: true, name: "x", read_only: true }, { id: "ssh1", vault_id: "personal" })).toBeNull();
   });
 
-  it("calls a host a duplicate on the same jump host, address and database", () => {
+  it("calls a host a duplicate on the same jump host, engine and address, whatever its default database", () => {
     const existing = [dbHost()];
     expect(isDuplicate(found(), "ssh1", existing)).toBe(true);
-    expect(isDuplicate(found({ database: "other" }), "ssh1", existing)).toBe(false);
+    expect(isDuplicate(found({ database: "other" }), "ssh1", existing)).toBe(true);
+    expect(isDuplicate(found({ database: null }), "ssh1", existing)).toBe(true);
+    expect(isDuplicate(found({ engine: "mssql" }), "ssh1", existing)).toBe(false);
     expect(isDuplicate(found(), "ssh2", existing)).toBe(false);
     expect(isDuplicate(found({ target: { host: "127.0.0.1", port: 5432, via: "published", network: null } }), "ssh1", existing)).toBe(false);
     expect(isDuplicate(found(), "ssh1", [dbHost({ connection_type: "ssh" })])).toBe(false);
@@ -85,10 +107,12 @@ describe("database discovery", () => {
     expect(isDuplicate(found(), "ssh1", [dbHost({ jump_hosts: [{ id: "a", connection_id: "bastion" }, { id: "b", connection_id: "ssh1" }] })])).toBe(true);
   });
 
-  it("knows a container target by its jump host, container name and database, whatever its address now", () => {
+  it("knows a container target by its jump host, container name and port, whatever its address now", () => {
     const now = found({ runtime: "podman", target: { host: "10.0.1.9", port: 5432, via: "container", network: "coolify" } });
     const saved = dbHost({ host: "shop-db", port: 5432, database: { engine: "postgres", database: "shop", container: { name: "shop-db", runtime: "podman", port: 5432 } } });
     expect(isDuplicate(now, "ssh1", [saved])).toBe(true);
+    expect(isDuplicate({ ...now, database: "reports" }, "ssh1", [saved])).toBe(true);
+    expect(isDuplicate({ ...now, target: { ...now.target!, port: 5433 } }, "ssh1", [saved])).toBe(false);
     expect(isDuplicate(now, "ssh2", [saved])).toBe(false);
     expect(isDuplicate(found({ container: "other", target: now.target }), "ssh1", [saved])).toBe(false);
     expect(isDuplicate(found({ target: { host: "shop-db", port: 5432, via: "published", network: null } }), "ssh1", [saved])).toBe(false);
@@ -97,7 +121,7 @@ describe("database discovery", () => {
 
   it("offers container targets unchecked and published ports checked", () => {
     const rows = discoveryRows(
-      [found({ containerId: "a" }), found({ containerId: "b", target: { host: "10.0.1.9", port: 5432, via: "container", network: "x" } })],
+      [found({ id: "a" }), found({ id: "b", target: { host: "10.0.1.9", port: 5432, via: "container", network: "x" } })],
       "ssh1",
       [],
     );
@@ -107,7 +131,7 @@ describe("database discovery", () => {
 
   it("marks each saved row, keeps the failed ones chosen with their reason, and a retry saves only those", async () => {
     const rows = discoveryRows(
-      [found({ containerId: "a", database: "one" }), found({ containerId: "b", database: "two" }), found({ containerId: "c", database: "three" })],
+      [found({ id: "a", database: "one", ...at(1) }), found({ id: "b", database: "two", ...at(2) }), found({ id: "c", database: "three", ...at(3) })],
       "ssh1",
       [],
     );
@@ -132,7 +156,7 @@ describe("database discovery", () => {
   });
 
   it("a row saved during the import makes a later row with the same target a duplicate", async () => {
-    const rows = discoveryRows([found({ containerId: "a" }), found({ containerId: "b" })], "ssh1", []);
+    const rows = discoveryRows([found({ id: "a" }), found({ id: "b" })], "ssh1", []);
     const save = vi.fn(async () => {});
     const out = await importRows(rows, { id: "ssh1", vault_id: "personal" }, [], save);
     expect(save).toHaveBeenCalledTimes(1);
@@ -141,7 +165,7 @@ describe("database discovery", () => {
 
   it("preselects importable rows, read-only on, named after Coolify when it can", () => {
     const rows = discoveryRows(
-      [found(), found({ containerId: "c2", database: "blog" }), found({ containerId: "c3", target: null }), found({ containerId: "c4", label: "Shop / orders-db", database: "orders" })],
+      [found(), found({ id: "c2", database: "blog", ...at(2) }), found({ id: "c3", target: null }), found({ id: "c4", label: "Shop / orders-db", database: "orders", ...at(4) })],
       "ssh1",
       [dbHost()],
     );
@@ -167,9 +191,9 @@ describe("database discovery", () => {
 
   it("words the footnote from what the import did", async () => {
     const t = i18n.getFixedT("en");
-    const existing = [dbHost({ database: { engine: "postgres", database: "four" } })];
+    const existing = [dbHost({ port: 4, database: { engine: "postgres", database: "four" } })];
     const rows = discoveryRows(
-      [found({ containerId: "a", database: "one" }), found({ containerId: "b", database: "two" }), found({ containerId: "c", database: "three" }), found({ containerId: "d", database: "four" })],
+      [found({ id: "a", database: "one", ...at(1) }), found({ id: "b", database: "two", ...at(2) }), found({ id: "c", database: "three", ...at(3) }), found({ id: "d", database: "four", ...at(4) })],
       "ssh1",
       existing,
     );
@@ -188,5 +212,61 @@ describe("database discovery", () => {
     expect(discoveryFootnote(two, "bastion", t)).toBe(
       "Imported: 1. Not imported: 2. Each row says why; Import tries them again. Already imported, skipped: 1.",
     );
+  });
+
+  describe("installed on the host", () => {
+    const port = (p: number) => ({ id: `native:mariadb:127.0.0.1:${p}`, ...at(p, "native") });
+
+    it("a server row becomes one host on its address that shows every database", () => {
+      const row = discoveryRows([installed()], "ssh1", [])[0];
+      const host = discoveredHost(row.found, row.choice, { id: "ssh1", vault_id: "personal" })!;
+      expect(host.data).toMatchObject({ host: "127.0.0.1", port: 3306, name: "MariaDB 3306" });
+      expect(host.data.database).toMatchObject({ engine: "mariadb", database: undefined, container: undefined, show_all_databases: true });
+      expect(host.data.jump_hosts?.[0].connection_id).toBe("ssh1");
+    });
+
+    it("a server row is named after its engine and port, not its default database", () => {
+      const pg = installed({ engine: "postgres", database: "app", ...port(5433) });
+      expect(discoveryRows([pg], "ssh1", [])[0].choice.name).toBe("PostgreSQL 5433");
+    });
+
+    it("server rows are chosen unless already imported", () => {
+      const saved = dbHost({ port: 3306, database: { engine: "mariadb" } });
+      const rows = discoveryRows([installed(), installed(port(3307))], "ssh1", [saved]);
+      expect(rows.map((r) => [r.duplicate, r.choice.selected])).toEqual([[true, false], [false, true]]);
+    });
+
+    it("isDuplicate matches a saved server by engine, host and port, not by its default database", () => {
+      const saved = dbHost({ port: 3306, database: { engine: "mariadb", database: "shop" } });
+      expect(isDuplicate(installed(), "ssh1", [saved])).toBe(true);
+      expect(isDuplicate(installed({ database: "blog" }), "ssh1", [saved])).toBe(true);
+      expect(isDuplicate(installed({ engine: "mysql" }), "ssh1", [saved])).toBe(true);
+      expect(isDuplicate(installed({ engine: "postgres" }), "ssh1", [saved])).toBe(false);
+      expect(isDuplicate(installed(port(3307)), "ssh1", [saved])).toBe(false);
+      expect(isDuplicate(installed(), "ssh2", [saved])).toBe(false);
+      const pg = dbHost({ port: 5432, database: { engine: "postgres", database: "app" } });
+      expect(isDuplicate(installed({ engine: "postgres", database: "postgres", ...at(5432, "native") }), "ssh1", [pg])).toBe(true);
+    });
+
+    it("a server that may be a container's port is offered but not chosen", () => {
+      const rows = discoveryRows([installed(), installed({ ...port(5432), engine: "postgres", process: null, uncertain: true })], "ssh1", []);
+      expect(rows.map((r) => [r.duplicate, r.choice.selected])).toEqual([[false, true], [false, false]]);
+      expect(importable({ ...rows[1], choice: { ...rows[1].choice, selected: true } })).toBe(true);
+    });
+  });
+
+  it("the native route line does not repeat the row's subtitle, in any language", () => {
+    const files = import.meta.glob("../../../i18n/locales/*/database.json", { eager: true }) as Record<string, { default: Record<string, unknown> }>;
+    expect(Object.keys(files).length).toBeGreaterThanOrEqual(10);
+    for (const [lng, { default: text }] of Object.entries(files)) {
+      const find = (o: Record<string, unknown>): Record<string, unknown> | undefined =>
+        (o.discover as Record<string, unknown>) ?? Object.values(o).filter((v) => v && typeof v === "object").map((v) => find(v as Record<string, unknown>)).find(Boolean);
+      const discover = find(text)!;
+      const subtitle = String(discover.native).toLowerCase();
+      const route = String((discover.via as Record<string, string>).native).toLowerCase();
+      expect(route.includes(subtitle), `${lng}: ${route}`).toBe(false);
+      expect(discover.containersSkipped, lng).toBeTypeOf("string");
+      expect(discover.nativeUncertain, lng).toBeTypeOf("string");
+    }
   });
 });

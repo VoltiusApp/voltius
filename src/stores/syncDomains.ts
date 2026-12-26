@@ -29,4 +29,5 @@ export const SYNC_SETTING_DOMAINS: SyncSettingDomainDef[] = [
   { id: "shortcuts" },
   { id: "appSettings" },
   { id: "recentPeople" },
+  { id: "sftpPairs" },
 ];

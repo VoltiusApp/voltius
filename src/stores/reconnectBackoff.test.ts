@@ -5,6 +5,7 @@ import {
   cancelBackoff,
   handleSessionClosed,
   retryDelay,
+  stopsRetrying,
   runBackoff,
   strandedByNetwork,
   wakeBackoff,
@@ -45,7 +46,7 @@ function makeStore(opts: {
   exists?: () => boolean;
   online?: () => boolean;
   attempt?: Attempt;
-}): BackoffStore & { attempts: number; reconnecting: number; connected: number; errors: string[]; codes: (BackendErrorCode | undefined)[]; ended: string[]; waits: (ReconnectWait | undefined)[] } {
+}): BackoffStore & { attempts: number; reconnecting: number; connected: number; errors: string[]; codes: (BackendErrorCode | undefined)[]; waits: (ReconnectWait | undefined)[] } {
   const userAttempt = opts.attempt;
   const s = {
     attempts: 0,
@@ -53,7 +54,6 @@ function makeStore(opts: {
     connected: 0,
     errors: [] as string[],
     codes: [] as (BackendErrorCode | undefined)[],
-    ended: [] as string[],
     waits: [] as (ReconnectWait | undefined)[],
     status: opts.status,
     online: () => (opts.online ? opts.online() : true),
@@ -66,7 +66,6 @@ function makeStore(opts: {
       s.attempts++;
       return userAttempt ? userAttempt() : { ok: false };
     },
-    sessionEnded: (id: string) => { s.ended.push(id); },
   };
   return s;
 }
@@ -131,19 +130,6 @@ await (async () => {
   assertEqual(store.errors, ["Coffre illisible"], "surfaces the vault error so its panel renders");
   // Dropping the code sent the reconnect path to the generic panel.
   assertEqual(store.codes, ["vault-unreadable"], "carries the code, not just the message");
-})();
-
-await (async () => {
-  // The multiplexer session is gone on the host: terminal, tear down, no retry.
-  const store = makeStore({
-    status: () => "disconnected",
-    attempt: async () => ({ ok: false, errorMessage: "SESSION_ENDED" }),
-  });
-  const ok = await runBackoff("s-ended", store);
-  assertEqual(ok, false, "stops when the session ended on the host");
-  assertEqual(store.attempts, 1, "attempts exactly once before tearing down");
-  assertEqual(store.ended, ["s-ended"], "tears the session down");
-  assertEqual(store.errors, [], "no error overlay for an ended session");
 })();
 
 await (async () => {
@@ -227,6 +213,7 @@ await (async () => {
 
 for (const errorMessage of [
   "Password authentication rejected — check the username and password.",
+  "Jump host failed: The key is a FIDO2 security key (such as a YubiKey), which Voltius can't sign in with yet.",
   "The server requires a new password — sign in once from a terminal and change it there.",
 ]) {
   const store = makeStore({
@@ -367,6 +354,21 @@ await (async () => {
   calls.length = 0;
   handleSessionClosed("ssh", "s1", deps("connected"), false);
   assertEqual(calls, ["backoff"], "a drop with no exit-status still reconnects");
+
+  calls.length = 0;
+  handleSessionClosed("desktop", "s1", deps("connected"));
+  assertEqual(calls, ["backoff"], "a dropped remote desktop reconnects");
+
+  calls.length = 0;
+  handleSessionClosed("desktop", "s1", deps("connecting"));
+  assertEqual(calls, [], "a desktop close inside a reconnect attempt is ignored");
+
+  calls.length = 0;
+  handleSessionClosed("database", "s1", deps("connected"));
+  assertEqual(calls, ["disconnect"], "other pane sessions do not start the loop");
+
+  assertEqual(stopsRetrying("Authentication failed: x", "desktop-sign-in-refused"), true, "a refused desktop sign-in is never retried");
+  assertEqual(stopsRetrying("The remote desktop did not answer in time"), false, "a desktop timeout is retried");
 })();
 
 });

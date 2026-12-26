@@ -20,6 +20,8 @@ export function routeVaultSecret(
       return done(state());
     case "vault_secret_seal_available":
       return done(false);
+    case "vault_secret_key_protection":
+      return done(null);
     case "vault_secret_get": {
       const s = state();
       if (s === "none") return done({ outcome: "none", value: null });

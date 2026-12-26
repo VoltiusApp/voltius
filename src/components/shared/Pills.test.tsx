@@ -39,3 +39,10 @@ test("the highlight follows the active pill when the pills move inside a contain
   expect(indicator.style.left).toBe("120px");
   expect(indicator.style.width).toBe("90px");
 });
+
+test("the group exposes which pill is selected and names icon-only pills", () => {
+  render(<Pills value="ddl" onChange={() => {}} options={options} />);
+  expect(screen.getByRole("group")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "DDL" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Data" }).getAttribute("aria-pressed")).toBe("false");
+});

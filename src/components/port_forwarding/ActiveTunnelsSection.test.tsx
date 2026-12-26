@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({ session: null as unknown as TerminalSession, tunne
 const host = { id: "c1", name: "web-1", host: "web-01", port: 2222, username: "root", connection_type: "ssh" } as unknown as Connection;
 
 vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => [host] }));
+vi.mock("@/hooks/useAlwaysForward", () => ({ useAlwaysForward: () => () => undefined }));
+vi.mock("@/services/detectedPorts", () => ({ forwardOrNotify: vi.fn() }));
 vi.mock("@/hooks/usePfStates", () => ({
   useConnectedSshPfStates: () => ({ sessions: [h.session], pfStates: new Map([["s1", { tunnels: h.tunnels, suppressed_ports: [8080] }]]) }),
 }));

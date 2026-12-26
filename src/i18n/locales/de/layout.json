@@ -1,5 +1,25 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "Tableiste einklappen",
+      "expand": "Tableiste ausklappen",
+      "resize": "Breite der Tableiste ändern"
+    },
+    "hostTree": {
+      "show": "Hosts anzeigen",
+      "hide": "Hosts ausblenden",
+      "expandAll": "Alle Ordner ausklappen",
+      "collapseAll": "Alle Ordner einklappen",
+      "resize": "Breite des Host-Baums ändern"
+    },
+    "terminalWindows": {
+      "move": "Tab in anderes Fenster verschieben",
+      "newWindow": "Neues Fenster",
+      "mainWindow": "Hauptfenster",
+      "windowName": "Fenster {{number}} · {{title}}",
+      "openFailed": "Das Fenster konnte nicht geöffnet werden.",
+      "unlockMain": "Im Hauptfenster entsperren"
+    },
     "nav": {
       "hosts": "Hosts",
       "keychain": "Schlüsselbund",
@@ -21,6 +41,7 @@
       "vaultSetAsideToast": "Tresor als {{file}} beiseitegelegt",
       "vaultUnreadableRetry": "Anderes Passwort versuchen",
       "chooseHowToUse": "Wähle, wie du Voltius nutzen möchtest",
+      "savedAccounts": "Gespeicherte Konten",
       "getStarted": "Loslegen",
       "getStartedSub": "Kein Konto nötig: Kopple Geräte in deinem Netzwerk",
       "getStartedSub_ios": "Geschützt durch den Schlüsselbund des Systems, kein Passwort nötig",
@@ -172,7 +193,8 @@
       "steps": {
         "init": "App wird initialisiert",
         "vault": "Tresor wird geprüft",
-        "connections": "Verbindungen werden geladen"
+        "connections": "Verbindungen werden geladen",
+        "restore": "Daten werden wiederhergestellt"
       },
       "vaultLocked": "Tresor gesperrt",
       "firstLaunch": "Erster Start",
@@ -426,7 +448,8 @@
       "keychainEmpty": "Dein Tresorschlüssel ist nicht mehr im Schlüsselbund des Systems. Gib dein Masterpasswort ein.",
       "promptReason": "Voltius entsperren",
       "sealReason": "Bestätige, um deinen Tresorschlüssel auf diesem Gerät zu behalten",
-      "bindingLost": "Deine Geräteanmeldung hat sich geändert. Gib dein Masterpasswort ein."
+      "bindingLost": "Deine Geräteanmeldung hat sich geändert. Gib dein Masterpasswort ein.",
+      "tpmRequired": "Dein Team verlangt einen TPM-gestützten Windows-Hello-Schlüssel. Entsperre mit deinem Master-Passwort."
     },
     "deviceFiles": {
       "title": "{{name}} möchte deine Dateien öffnen",

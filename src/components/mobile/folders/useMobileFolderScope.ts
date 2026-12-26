@@ -13,7 +13,7 @@ export function useMobileFolderScope(allFolders: Folder[], objectType: Folder["o
     () => allFolders.filter((f) => f.object_type === objectType && inScope(f)),
     [allFolders, objectType, inScope],
   );
-  const open = useFolderNavigation(folders, objectType);
+  const open = useFolderNavigation(folders, objectType, "name-asc");
   const folderIds = useMemo(() => new Set(folders.map((f) => f.id)), [folders]);
   const targetVaultId = open.folderPath[open.folderPath.length - 1]?.vault_id ?? createVaultId;
 

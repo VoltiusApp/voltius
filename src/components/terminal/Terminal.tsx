@@ -5,10 +5,11 @@ import { TerminalMinimap } from "@/components/terminal/TerminalMinimap";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { terminalViewportClass } from "@/components/terminal/terminalLayout";
 import "@xterm/xterm/css/xterm.css";
+import type { TerminalTransport } from "@/types";
 
 interface Props {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   onClosed?: (remoteExit: boolean) => void;
   active?: boolean;
   /** False while the view is mounted but off screen (a background tab). */

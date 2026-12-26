@@ -10,6 +10,9 @@ import { decryptXChaCha20Poly1305, encryptXChaCha20Poly1305 } from "../crypto/xc
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64";
 import { isPuttyExport } from "./parsers/putty";
 import { isOpensshConfig } from "./parsers/openssh";
+import { isRdpFile } from "./parsers/rdpfile";
+import { isRemminaProfile } from "./parsers/remmina";
+import { compareVersions } from "@/plugins/version";
 
 // ─── Shared types ─────────────────────────────────────────────────────────────
 // _eid fields are export-scoped IDs used only within a bundle for cross-referencing.
@@ -66,14 +69,19 @@ export interface JumpHostExport {
   host: string;
   port: number;
   username: string;
-  identity_id?: string;     // kept for reading old exports that lack _identity_eid
+  identity_id?: string;     // raw source-vault id; no released build writes it, the import reports it as a lost link
   _identity_eid?: string;   // → IdentityExport._eid in the same bundle
   _connection_eid?: string; // → ConnectionExport._eid in the same bundle
 }
 
 // Local ids are replaced by _eid cross-refs; everything else passes through.
 type ConnectionPassthrough = Omit<ConnectionFormData,
-  "identity_id" | "key_id" | "folder_id" | "vault_id" | "jump_hosts" | "pre_snippet_id" | "post_snippet_id">;
+  "identity_id" | "key_id" | "folder_id" | "vault_id" | "jump_hosts" | "pre_snippet_id" | "post_snippet_id" | "rdp_gateway">;
+
+export interface RdpGatewayExport {
+  host: string;
+  _identity_eid?: string; // → IdentityExport._eid in the same bundle
+}
 
 export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecrets {
   _eid?: string;        // → referenced by PortForwardingRuleExport._connection_eids
@@ -83,6 +91,14 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   _pre_snippet_eid?: string;  // → SnippetExport._eid in the same bundle
   _post_snippet_eid?: string;
   jump_hosts?: JumpHostExport[];
+  rdp_gateway?: RdpGatewayExport;
+}
+
+// Raw source-vault ids pre-v0.43.0 builds wrote on connections; never written today.
+export interface LegacyConnectionIds {
+  key_id?: string;
+  pre_snippet_id?: string;
+  post_snippet_id?: string;
 }
 
 export function secretBearingTypes(bundle: ExportBundle): string[] {
@@ -123,13 +139,21 @@ export interface PortForwardingRuleExport {
 }
 
 export interface ImportNotice {
-  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand";
+  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "unreadable";
   text: string;
 }
 
+export const EXPORT_SCHEMA_VERSION = 1;
+
 export interface ExportBundle {
-  version: 1;
+  version: typeof EXPORT_SCHEMA_VERSION;
+  /** Set only by a change older readers would misread: builds below it refuse the file. */
+  min_reader_version?: number;
+  /** Set on import when the file has a newer schema: what that schema added may be missing. */
+  newer_schema?: number;
   exported_at: string;
+  /** The Voltius version that wrote the file; absent in files from before it was recorded. */
+  app_version?: string;
   folders: FolderExport[];
   connections: ConnectionExport[];
   identities: IdentityExport[];
@@ -151,8 +175,13 @@ export type ImportOutcome = ExportBundle | LockedImport;
 
 export const isLocked = (o: ImportOutcome): o is LockedImport => "unlock" in o;
 
+// A newer build may add fields without raising the schema version, so its app_version counts too.
+export function madeByNewerVoltius(bundle: ExportBundle, running: string | null): boolean {
+  return !!bundle.newer_schema || (!!bundle.app_version && !!running && compareVersions(bundle.app_version, running) > 0);
+}
+
 export function importedBundle(parts: Partial<Omit<ExportBundle, "version" | "exported_at">>): ExportBundle {
-  return { version: 1, exported_at: "", folders: [], connections: [], identities: [], keys: [], snippets: [], portForwardingRules: [], ...parts };
+  return { version: EXPORT_SCHEMA_VERSION, exported_at: "", folders: [], connections: [], identities: [], keys: [], snippets: [], portForwardingRules: [], ...parts };
 }
 
 // ─── JSON ─────────────────────────────────────────────────────────────────────
@@ -161,6 +190,8 @@ export function toJSON(bundle: ExportBundle): string {
   return JSON.stringify(bundle, null, 2);
 }
 
+const BUNDLE_COLLECTIONS = ["folders", "connections", "identities", "keys", "snippets", "portForwardingRules", "keyRefs", "identityRefs"] as const;
+
 export function fromJSON(text: string): ExportBundle {
   let parsed: unknown;
   try {
@@ -168,21 +199,37 @@ export function fromJSON(text: string): ExportBundle {
   } catch {
     throw new Error(i18n.t("common.error.invalidJson"));
   }
-  if (typeof parsed !== "object" || parsed === null || (parsed as ExportBundle).version !== 1) {
+  const b = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  const version = b?.version;
+  if (!b || typeof version !== "number" || !Number.isInteger(version) || version < 1) {
     throw new Error(i18n.t("common.error.notVoltiusExportBundle"));
   }
-  const b = parsed as ExportBundle;
+  if (typeof b.min_reader_version === "number" && b.min_reader_version > EXPORT_SCHEMA_VERSION) {
+    throw new Error(i18n.t("common.error.exportBundleTooNew"));
+  }
+  // A collection may be missing, but one that is there and is not a list means
+  // the file is damaged; reading it as empty would drop its records unnoticed.
+  const list = <T,>(key: (typeof BUNDLE_COLLECTIONS)[number]): T[] => {
+    const value = b[key];
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.some((v) => typeof v !== "object" || v === null)) {
+      throw new Error(i18n.t("common.error.malformedExportBundle", { collection: key }));
+    }
+    return value as T[];
+  };
   return {
-    version: 1,
-    exported_at: b.exported_at ?? new Date().toISOString(),
-    folders: Array.isArray(b.folders) ? b.folders : [],
-    connections: Array.isArray(b.connections) ? b.connections : [],
-    identities: Array.isArray(b.identities) ? b.identities : [],
-    keys: Array.isArray(b.keys) ? b.keys : [],
-    snippets: Array.isArray(b.snippets) ? b.snippets : [],
-    portForwardingRules: Array.isArray(b.portForwardingRules) ? b.portForwardingRules : [],
-    keyRefs: Array.isArray(b.keyRefs) ? b.keyRefs : [],
-    identityRefs: Array.isArray(b.identityRefs) ? b.identityRefs : [],
+    version: EXPORT_SCHEMA_VERSION,
+    ...(version > EXPORT_SCHEMA_VERSION ? { newer_schema: version } : {}),
+    exported_at: typeof b.exported_at === "string" ? b.exported_at : new Date().toISOString(),
+    ...(typeof b.app_version === "string" ? { app_version: b.app_version } : {}),
+    folders: list("folders"),
+    connections: list("connections"),
+    identities: list("identities"),
+    keys: list("keys"),
+    snippets: list("snippets"),
+    portForwardingRules: list("portForwardingRules"),
+    keyRefs: list("keyRefs"),
+    identityRefs: list("identityRefs"),
   };
 }
 
@@ -240,15 +287,27 @@ export async function decryptText(text: string, password: string): Promise<strin
 
 // ─── Format detection ──────────────────────────────────────────────────────────
 
+// The top-level `type` of a JSON object, wherever it sits in the file.
+function jsonType(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? (parsed as { type?: unknown }).type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const isSecureCrtXml = (text: string) => /^(<\?xml[^>]*>\s*)?<VanDyke\b/.test(text);
 
-export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "voltius-encrypted" | null {
+export function detectFormat(text: string): "json" | "csv" | "mobaxterm" | "termius" | "zoc" | "putty" | "securecrt" | "openssh" | "rdpfile" | "remmina" | "voltius-encrypted" | null {
   const t = text.trim();
   if (/^ZOC[\d.]+ \/\/ HOST DIRECTORY/.test(t)) return "zoc";
   if (isPuttyExport(t)) return "putty";
   if (isSecureCrtXml(t) || /^[SDZB]:"[^"]+"=/.test(t)) return "securecrt";
+  if (isRemminaProfile(t)) return "remmina";
+  if (isRdpFile(t)) return "rdpfile";
   if (t.startsWith("{")) {
-    if (/"type"\s*:\s*"voltius-encrypted"/.test(t.slice(0, 120))) return "voltius-encrypted";
+    if (jsonType(t) === "voltius-encrypted") return "voltius-encrypted";
     if (/"records"\s*:/.test(t.slice(0, 300)) && /"version"\s*:\s*[12]/.test(t.slice(0, 300))) return "termius";
     return "json";
   }

@@ -7,6 +7,7 @@ import { reportAuditMutation } from "@/services/auditMutations";
 import { isTeamVaultId, upsertById, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap } from "@/stores/teamVaultMap";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
 import { copyingRulesOf, rulesSourceOf } from "@/services/ruleSetIntent";
+import { recordRefile } from "@/services/sortKeys";
 
 function toFormData(rule: PortForwardingRule, vaultId = rule.vault_id): PortForwardingRuleFormData {
   return {
@@ -211,14 +212,16 @@ export const usePortForwardingStore = create<PortForwardingStore>((set, get) => 
   moveRuleFolder: async (id, folderId) => {
     assertNotPreviewing();
     const teamEntry = findTeamEntry(get().teamRules, id);
+    const prevFolderId = (teamEntry?.item ?? get().rules.find((r) => r.id === id))?.folder_id ?? null;
     if (teamEntry) {
       await get().updateRule(id, { ...toFormData(teamEntry.item), folder_id: folderId ?? undefined });
-      return;
+    } else {
+      await api.movePfRuleFolder(id, folderId);
+      const rules = await api.listPfRules();
+      set({ rules });
+      syncAfterEdit("port-forwarding-rule", id);
     }
-
-    await api.movePfRuleFolder(id, folderId);
-    const rules = await api.listPfRules();
-    set({ rules });
-    syncAfterEdit("port-forwarding-rule", id);
+    await recordRefile("port_forwarding_rule", new Map([[id, prevFolderId]]), folderId,
+      ([rid], to) => usePortForwardingStore.getState().moveRuleFolder(rid, to));
   },
 }));

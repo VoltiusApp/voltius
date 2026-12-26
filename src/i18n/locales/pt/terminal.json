@@ -59,6 +59,7 @@
       "stop": "Parar",
       "leave": "Sair",
       "waitingForKey": "Aguardando o anfitrião…",
+      "reconnecting": "Reconectando…",
       "keyFailed": "O anfitrião não compartilhou a chave",
       "typingNeedsControl": "Você está assistindo. Solicite o controle para digitar.",
       "typingEnded": "Esta sessão compartilhada foi encerrada."
@@ -99,6 +100,15 @@
       "sectionSaved": "SALVAS",
       "sectionActive": "ATIVAS",
       "sectionSuppressed": "SUPRIMIDAS",
+      "sectionDetected": "DETECTADAS",
+      "notForwarded": "não encaminhada",
+      "forward": "Encaminhar",
+      "alwaysForward": "Sempre encaminhar neste host",
+      "alwaysForwardUnavailable": "As configurações deste host não podem ser alteradas aqui",
+      "pauseAuto": "Pausar o encaminhamento automático",
+      "resumeAuto": "Retomar o encaminhamento automático",
+      "pauseUnavailable": "Este host não encaminha portas automaticamente",
+      "paused": "pausado",
       "header": {
         "title": "Portas",
         "activeCount": "{{count}} ativas",
@@ -113,6 +123,15 @@
       },
       "toast": {
         "viewPorts": "Ver portas →",
+        "always": "Sempre",
+        "detectedOne": "Porta {{port}} detectada",
+        "detectedOneOn": "Porta {{port}} detectada em {{host}}",
+        "detectedMany_one": "{{count}} porta detectada",
+        "detectedMany_many": "{{count}} portas detectadas",
+        "detectedMany_other": "{{count}} portas detectadas",
+        "detectedManyOn_one": "{{count}} porta detectada em {{host}}",
+        "detectedManyOn_many": "{{count}} portas detectadas em {{host}}",
+        "detectedManyOn_other": "{{count}} portas detectadas em {{host}}",
         "forwardedOne": "Porta {{port}} → localhost:{{localPort}} encaminhada",
         "forwardedMany_one": "{{count}} porta encaminhada",
         "forwardedMany_many": "{{count}} portas encaminhadas",
@@ -318,7 +337,13 @@
         "allowProxyCommandAndRetry": "Permitir este comando neste dispositivo e conectar",
         "proxyCommandNotAllowed": "Este host se conecta por meio de um comando neste dispositivo que ainda não foi permitido aqui:",
         "allowProxyCommandFailed": "Não foi possível salvar a permissão: {{error}}",
-        "dismiss": "Dispensar"
+        "dismiss": "Dispensar",
+        "allowLocalHostAndRetry": "Permitir estas configurações neste dispositivo e conectar",
+        "localHostTitle": "Permitir este terminal local?",
+        "localHostHomeDirectory": "diretório pessoal",
+        "localHostNone": "nenhum",
+        "localHostNotAllowed": "Este host local executa neste dispositivo comandos que ainda não foram permitidos aqui:",
+        "allowLocalHostFailed": "Não foi possível salvar a autorização: {{error}}"
       },
       "hostKeyConflict": {
         "title": "CHAVE DO HOST ALTERADA",
@@ -331,7 +356,14 @@
         "unknownTitle": "CHAVE DO HOST NÃO VERIFICADA",
         "unknownDescription": "<host>{{address}}</host> apresentou uma chave que este dispositivo não conhece.",
         "certificateExpected": "Uma autoridade certificadora confiável cobre este host, mas ele não apresentou nenhum certificado válido dela. Confie nesta chave somente se você verificou a impressão digital por outro meio.",
-        "trust": "Confiar nesta chave"
+        "trust": "Confiar nesta chave",
+        "certificate": {
+          "title": "CERTIFICADO ALTERADO",
+          "description": "O certificado de <host>{{address}}</host> mudou.",
+          "unknownTitle": "CERTIFICADO NÃO VERIFICADO",
+          "unknownDescription": "<host>{{address}}</host> apresentou um certificado que este dispositivo não conhece.",
+          "trust": "Confiar neste certificado"
+        }
       },
       "passphrasePrompt": {
         "title": "FRASE SECRETA DA CHAVE OBRIGATÓRIA",
@@ -379,6 +411,10 @@
         "ownNote": "Apenas você. Os colegas de equipe mantêm as configurações do próprio host.",
         "teamNote": "Todos atualizam {{host}} para toda a equipe. \"Apenas eu\" deixa o host como está."
       },
+      "agentWait": {
+        "title": "Aguardando o agente SSH",
+        "description": "Digite o PIN da sua chave de segurança, se solicitado, e toque na chave quando ela piscar. Ou aprove a solicitação no seu agente."
+      },
       "authQuestion": {
         "title": "O servidor pergunta",
         "host": "Login em {{host}}",
@@ -391,10 +427,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERIAL",
+        "telnet": "TELNET",
         "local": "LOCAL"
       },
       "localSystemFallback": "Sistema local",
       "serialFallback": "serial",
+      "telnetUnencrypted": "Não criptografado",
+      "telnetPlaintext": "O Telnet envia tudo em texto claro, inclusive senhas. Conecte por um jump host para manter esse tráfego fora do restante da rede.",
       "pingUp": "Ativo · {{ms}}ms",
       "pingDown": "Inativo",
       "pingUnknown": "Desconhecido",
@@ -410,6 +449,10 @@
       "serialRtsFlowControlled": "RTS é controlado pelo fluxo RTS/CTS",
       "serialBreak": "Enviar sinal de break",
       "systemMetricsTitle": "Métricas do sistema",
+      "detectedPorts_one": "{{count}} detectada",
+      "detectedPorts_many": "{{count}} detectadas",
+      "detectedPorts_other": "{{count}} detectadas",
+      "detectionOff": "desativado",
       "activeTunnels_one": "{{count}} túnel ativo",
       "activeTunnels_many": "{{count}} túneis ativos",
       "activeTunnels_other": "{{count}} túneis ativos",
@@ -423,7 +466,8 @@
     "xterm": {
       "linkTooltip": "Alt+clique para abrir",
       "sessionClosed": "Sessão encerrada",
-      "serialClosed": "Conexão serial encerrada"
+      "serialClosed": "Conexão serial encerrada",
+      "restoredNewShell": "A sessão anterior foi encerrada no servidor. Novo shell iniciado."
     },
     "pasteImage": {
       "uploading": "Enviando captura de tela",

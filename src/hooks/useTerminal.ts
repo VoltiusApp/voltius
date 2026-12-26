@@ -1,9 +1,9 @@
-import { activateTerminal, disposeClosedTerminals, fitOrDefer, holdTerminalFit, reattachTerminal, setTerminalVisible, useTerminalMount, type CachedTerminal } from "@/components/terminal/terminalContainer";
+import { activateTerminal, disposeClosedTerminals, fitOrDefer, holdTerminalFit, PaneFitAddon, reattachTerminal, setTerminalVisible, useTerminalMount, type CachedTerminal } from "@/components/terminal/terminalContainer";
 import { useEffect, useCallback } from "react";
 import { Terminal, type IBufferCell, type IBufferLine, type IDisposable } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
 import { claimWebglRenderer } from "@/utils/webglAddon";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
+import { SerializeAddon } from "@xterm/addon-serialize";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { onSshOutput, onSshClosed, onSshCwd, onSshMuxMode, sshSetOutputPaused, sshSetTerminalColors } from "@/services/ssh";
 import { createOutputFlow, type OutputFlow } from "@/components/terminal/outputFlow";
@@ -12,19 +12,21 @@ import { createWrappedLinkProvider } from "@/components/terminal/wrappedLinks";
 import { createCommandTracker, type CommandRegion, type CommandTracker } from "@/components/terminal/commandMarks";
 import { attachKeywordHighlighter, eraseRange, type KeywordHighlighter } from "@/components/terminal/keywordHighlighter";
 import { currentTerminalColors } from "@/utils/terminalColors";
-import { localReady, onLocalOutput, onLocalClosed } from "@/services/local";
+import { localReady, onLocalOutput, onLocalClosed, onLocalStartupSkipped } from "@/services/local";
 import { onSerialOutput, onSerialClosed } from "@/services/serial";
 import { sendSessionInput as sendSessionInputRaw, sendSessionResize } from "@/services/sessionInput";
 import { log } from "@/lib/logger";
 import { useThemeStore } from "@/stores/themeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
-import { matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
+import { matchOmniInTerminal, matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { isStrayEscape } from "@/utils/strayEscape";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalCwdStore } from "@/stores/terminalCwdStore";
-import { broadcastActiveForSession, findLeaf, getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { ownerOfSession, sessionWindowScope, useTerminalWindows } from "@/stores/terminalWindowStore";
+import { activeSplitForSession, broadcastActiveForSession, findLeaf } from "@/stores/layoutStore";
 import { broadcastTargets } from "@/services/broadcast";
 import { forgetSession, useCommandHistoryStore, type EchoProbe } from "@/stores/commandHistoryStore";
 import { terminalEchoProbe } from "@/components/terminal/inputEcho";
@@ -34,6 +36,8 @@ import { wheelToRows } from "@/components/terminal/terminalWheelCore";
 import { keyToBytes } from "@/services/terminalKeyCore";
 import { handleDuplicateShortcut } from "@/services/duplicateSession";
 import { handleLocalTerminalShortcut } from "@/services/launch";
+import { handleNewWindowShortcut } from "@/services/terminalWindows";
+import { handleTabHotkey } from "@/services/tabHotkeys";
 import type { TerminalTheme } from "@/themes/types";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { terminalFontStack } from "@/utils/fontStack";
@@ -42,11 +46,13 @@ import { getPlatform } from "@/utils/platform";
 import { createOutputDecoder, encodeTerminalInput, type OutputDecoder } from "@/utils/terminalEncoding";
 import i18n from "@/i18n";
 import { pasteClipboardImage } from "@/services/terminalImagePaste";
+import { appToast } from "@/services/appToast";
 import { isPlainSsh, tmuxOnConnect } from "@/services/tmuxOnConnect";
+import type { TerminalTransport } from "@/types";
 
 interface UseTerminalOptions {
   sessionId: string;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   onClosed?: (remoteExit: boolean) => void;
   /** If provided, input is only sent to the process when this returns true. */
   inputGate?: React.RefObject<() => boolean>;
@@ -57,7 +63,7 @@ interface UseTerminalOptions {
 /** The interactive terminal must never reject on a dropped keystroke; the
  *  shared helper rejects, so the swallow lives here at the call site — logged,
  *  not silent, since a rejected transport write is a real symptom. */
-function sendSessionInput(sessionId: string, sessionType: "ssh" | "local" | "serial", data: Uint8Array) {
+function sendSessionInput(sessionId: string, sessionType: TerminalTransport, data: Uint8Array) {
   void sendSessionInputRaw(sessionId, sessionType, data).catch((err) => {
     log.debug(`terminal input write failed for ${sessionType} session ${sessionId}`, err);
   });
@@ -66,7 +72,7 @@ function sendSessionInput(sessionId: string, sessionType: "ssh" | "local" | "ser
 /** Same contract as `sendSessionInput` for the resize path: a resize aimed at a
  *  session the backend hasn't registered yet (the terminal mounts while the
  *  transport is still connecting) must not surface as an unhandled rejection. */
-function sendResize(sessionId: string, sessionType: "ssh" | "local" | "serial", cols: number, rows: number) {
+function sendResize(sessionId: string, sessionType: TerminalTransport, cols: number, rows: number) {
   void sendSessionResize(sessionId, sessionType, cols, rows).catch((err) => {
     log.debug(`terminal resize failed for ${sessionType} session ${sessionId}`, err);
   });
@@ -94,14 +100,16 @@ function openTerminalLink(event: MouseEvent, uri: string) {
   openUrl(uri).catch(() => {});
 }
 
-function focusPaneInDirection(direction: "left" | "right" | "up" | "down") {
-  const layout = useLayoutStore.getState();
-  if (!layout.activePaneId) return;
-  const activeEl = document.querySelector<HTMLElement>(`[data-pane-id="${layout.activePaneId}"]`);
+function focusPaneInDirection(direction: "left" | "right" | "up" | "down", sessionId: string) {
+  const layout = activeSplitForSession(sessionId);
+  if (!layout?.activePaneId) return;
+  const owner = ownerOfSession(sessionId);
+  const doc = owner?.root.ownerDocument ?? document;
+  const activeEl = doc.querySelector<HTMLElement>(`[data-pane-id="${layout.activePaneId}"]`);
   if (!activeEl) return;
   const activeRect = activeEl.getBoundingClientRect();
   const activeCenter = { x: activeRect.left + activeRect.width / 2, y: activeRect.top + activeRect.height / 2 };
-  const candidates = Array.from(document.querySelectorAll<HTMLElement>("[data-pane-id]")).filter((el) => el.dataset.paneId !== layout.activePaneId);
+  const candidates = Array.from(doc.querySelectorAll<HTMLElement>("[data-pane-id]")).filter((el) => el.dataset.paneId !== layout.activePaneId && findLeaf(layout.root, el.dataset.paneId ?? null));
 
   let best: { paneId: string; distance: number } | null = null;
   for (const el of candidates) {
@@ -123,7 +131,8 @@ function focusPaneInDirection(direction: "left" | "right" | "up" | "down") {
   const leaf = findLeaf(layout.root, best.paneId);
   if (!leaf) return;
   layout.setActivePane(leaf.id);
-  useSessionStore.getState().setActive(leaf.sessionId);
+  if (owner) useTerminalWindows.getState().activate(owner.id, leaf.sessionId);
+  else useSessionStore.getState().setActive(leaf.sessionId);
 }
 
 // ─── Module-level terminal cache ──────────────────────────────────────────────
@@ -182,7 +191,7 @@ type CacheEntry = CachedTerminal & {
   commands: CommandTracker;
   highlighter: KeywordHighlighter | null;
   echoProbe: EchoProbe;
-  sessionType: "ssh" | "local" | "serial";
+  sessionType: TerminalTransport;
   connectedRef: { current: boolean };
   /** The session's terminal encoding (undefined = UTF-8), for input and output alike. */
   encoding: string | undefined;
@@ -540,7 +549,7 @@ export function writeToSession(sessionId: string, data: string): void {
   } else relayed?.send(data);
   const term = (entry ?? relayed)?.terminal;
   // Bypasses xterm's onData, so its scrollOnUserInput never fires; a live selection stays put.
-  if (term && !term.hasSelection() && document.getSelection()?.isCollapsed !== false) term.scrollToBottom();
+  if (term && !term.hasSelection() && term.element?.ownerDocument.getSelection()?.isCollapsed !== false) term.scrollToBottom();
 }
 
 /** Whether the session's xterm is in application-cursor-keys mode (DECCKM).
@@ -619,6 +628,25 @@ export function readTerminalSnapshot(sessionId: string, maxLines = 200): string 
   return lines.join("\n");
 }
 
+const serializers = new WeakMap<Terminal, SerializeAddon>();
+// Keeps one snapshot frame far below the server's 16 MiB WebSocket frame limit.
+export const SNAPSHOT_SCROLLBACK_LINES = 1_000;
+
+/** The session's screen, recent scrollback and modes as escape sequences that redraw it, or null when no terminal is cached. */
+export async function serializeTerminal(sessionId: string): Promise<string | null> {
+  const terminal = terminalCache.get(sessionId)?.terminal;
+  if (!terminal) return null;
+  // Output guests already received may still be queued in the parser.
+  await new Promise<void>((resolve) => terminal.write("", resolve));
+  let addon = serializers.get(terminal);
+  if (!addon) {
+    addon = new SerializeAddon();
+    terminal.loadAddon(addon);
+    serializers.set(terminal, addon);
+  }
+  return addon.serialize({ scrollback: SNAPSHOT_SCROLLBACK_LINES });
+}
+
 /**
  * The session's current selection as text, or "" when nothing is selected or
  * no terminal is cached. Backs the gated `terminal:read` plugin verb.
@@ -644,6 +672,11 @@ const TERMINAL_ACTION_SHORTCUTS: readonly SessionShortcut[] = [
 
 export function handleTerminalActionShortcut(e: KeyboardEvent, sessionId: string | null): boolean {
   return runSessionShortcut(TERMINAL_ACTION_SHORTCUTS, e, sessionId);
+}
+
+/** App chords honoured whether or not a terminal has focus; true when one matched. */
+export function handleAppShortcut(e: KeyboardEvent, sessionId: string | null, terminalId = sessionId): boolean {
+  return handleNewWindowShortcut(e) || handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, terminalId);
 }
 
 function selectionOf(entry: CacheEntry): string {
@@ -768,6 +801,11 @@ export function handleTerminalSearchNav(sessionId: string, e: KeyboardEvent): bo
   return true;
 }
 
+// Never reset the scroll region or origin mode here: both home the cursor on the normal buffer.
+export const DISCONNECT_MODE_RESET =
+  "\x1b[m\x1b(B\x1b[?7h\x1b[4l\x1b[?1l\x1b>\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l\x1b[?2026l\x1b[?25h";
+export const EXIT_ALTERNATE_SCREEN = "\x1b[?1049l";
+
 useSessionStore.subscribe((state, prev) => {
   disposeClosedTerminals(terminalCache, state.sessions);
 
@@ -778,8 +816,12 @@ useSessionStore.subscribe((state, prev) => {
   for (const [id, entry] of terminalCache) {
     const session = state.sessions.find((s) => s.id === id);
     const nowConnected = session?.status === "connected";
-    // A character cut off by the drop must not prefix the reconnect's output.
-    if (!nowConnected && prev.sessions.find((s) => s.id === id)?.status === "connected") entry.outputDecoder.reset();
+    // A cut-off character or a dead TUI's modes must not carry into the reconnected shell.
+    if (!nowConnected && prev.sessions.find((s) => s.id === id)?.status === "connected") {
+      entry.outputDecoder.reset();
+      const prefix = entry.terminal.buffer.active.type === "alternate" ? EXIT_ALTERNATE_SCREEN : "";
+      entry.terminal.write(prefix + DISCONNECT_MODE_RESET);
+    }
     if (entry.sessionType === "serial") continue;
     if (nowConnected && !entry.connectedRef.current) {
       entry.connectedRef.current = true;
@@ -829,7 +871,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         ignoreBracketedPasteMode: getToggle("ignore-bracketed-paste"),
       });
 
-      const fitAddon = new FitAddon();
+      const fitAddon = new PaneFitAddon();
       term.loadAddon(fitAddon);
 
       const searchAddon = new SearchAddon();
@@ -848,7 +890,8 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         if (!isHttpUrl(uri)) return;
         hoveredLink = uri;
         if (!linkTooltip) {
-          linkTooltip = document.createElement("div");
+          const doc = (event.target as Element | null)?.ownerDocument ?? document;
+          linkTooltip = doc.createElement("div");
           linkTooltip.className = "xterm-hover";
           Object.assign(linkTooltip.style, {
             position: "fixed",
@@ -858,7 +901,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
             borderRadius: "6px",
             background: "var(--t-bg-card)",
             border: "1px solid var(--t-border)",
-            color: "var(--t-text)",
+            color: "var(--t-text-primary)",
             fontFamily: terminalFontStack(activeTheme.terminalFontFamily),
             fontSize: "12px",
             boxShadow: "0 8px 24px rgba(0, 0, 0, 0.28)",
@@ -868,7 +911,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
             willChange: "opacity, transform",
             whiteSpace: "nowrap",
           });
-          document.body.appendChild(linkTooltip);
+          doc.body.appendChild(linkTooltip);
           const tooltip = linkTooltip;
           requestAnimationFrame(() => {
             if (linkTooltip !== tooltip) return;
@@ -949,23 +992,23 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
 
       // Intercept app shortcuts before xterm processes them
       term.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-        const layout = useLayoutStore.getState();
-        const isSplitPaneTerminal = layout.splitTabActive && getPaneSessionIds(layout.root).includes(sessionId);
-        if (isSplitPaneTerminal && primaryOnly(e) && e.shiftKey && e.key === "Enter") {
+        if (isStrayEscape(e)) return false;
+        const layout = activeSplitForSession(sessionId);
+        if (layout && primaryOnly(e) && e.shiftKey && e.key === "Enter") {
           if (e.type === "keydown") {
             const activePaneId = layout.activePaneId;
             if (activePaneId) layout.setMaximized(layout.maximizedPaneId === activePaneId ? null : activePaneId);
           }
           return false;
         }
-        if (isSplitPaneTerminal && primaryOnly(e) && e.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        if (layout && primaryOnly(e) && e.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
           if (e.type === "keydown") {
             const direction = e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : e.key === "ArrowUp" ? "up" : "down";
-            focusPaneInDirection(direction);
+            focusPaneInDirection(direction, sessionId);
           }
           return false;
         }
-        if (matchShortcut("omni", e)) {
+        if (matchOmniInTerminal(e)) {
           if (e.type === "keydown") useUIStore.getState().setOmniOpen(true);
           return claimChord(e);
         }
@@ -989,7 +1032,8 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           if (e.type === "keydown") useUIStore.getState().toggleRightPanel(panelSection);
           return false;
         }
-        if (handleLocalTerminalShortcut(e) || handleDuplicateShortcut(e, sessionId) || handleTerminalActionShortcut(e, sessionId)) return false;
+        if (handleTabHotkey(e, sessionWindowScope(sessionId) ?? null)) return claimChord(e);
+        if (handleAppShortcut(e, sessionId)) return false;
         return true;
       });
 
@@ -997,8 +1041,8 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
       // broadcast. Shared by typed input and synthesized alt-screen scroll arrows.
       const routeInput = (data: string) => {
         if (broadcastActiveForSession(sessionId)) {
-          for (const target of broadcastTargets()) {
-            sendSessionInput(target.id, target.type === "serial" ? "serial" : target.type as "ssh" | "local", encodeTerminalInput(data, target.encoding));
+          for (const target of broadcastTargets(sessionId)) {
+            sendSessionInput(target.id, target.type as TerminalTransport, encodeTerminalInput(data, target.encoding));
           }
           return;
         }
@@ -1159,19 +1203,27 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
         });
       };
 
-      if (sessionType === "local") {
-        const localListeners = [
+      // A telnet session's output is gated like a local shell's, on the same kind of stream.
+      if (sessionType === "local" || sessionType === "telnet") {
+        const gatedListeners = [
           onLocalOutput(sessionId, writeOutput),
           onLocalClosed(sessionId, (cleanExit) => {
             term.write(closedBanner("terminal.xterm.sessionClosed"));
             entry.onClosedRef.current?.(cleanExit);
           }),
         ];
-        unlistenPromises.push(...localListeners);
-        // The backend holds the shell's banner and first prompt until this ack.
-        void Promise.all(localListeners)
+        unlistenPromises.push(...gatedListeners);
+        if (sessionType === "local") {
+          unlistenPromises.push(
+            onLocalStartupSkipped(sessionId, () => {
+              appToast("info", i18n.t("common.toast.localStartupSkipped"));
+            }),
+          );
+        }
+        // The backend holds the shell's (or telnet server's) banner and first prompt until this ack.
+        void Promise.all(gatedListeners)
           .then(() => localReady(sessionId))
-          .catch((err) => log.debug(`local session ${sessionId} readiness ack failed`, err));
+          .catch((err) => log.debug(`${sessionType} session ${sessionId} readiness ack failed`, err));
       } else if (sessionType === "serial") {
         unlistenPromises.push(
           onSerialOutput(sessionId, writeOutput),
@@ -1267,7 +1319,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
   }, [sessionId]);
 
   useEffect(() => {
-    if (sessionType === "local" || sessionType === "serial") return;
+    if (sessionType !== "ssh") return;
     let last = JSON.stringify(currentTerminalColors());
     return useThemeStore.subscribe(() => {
       const colors = currentTerminalColors();

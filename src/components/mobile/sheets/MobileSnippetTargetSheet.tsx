@@ -131,5 +131,5 @@ export default function MobileSnippetTargetSheet(
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-widest text-(--t-text-dim)">{children}</p>;
+  return <p className="px-4 py-1 text-3xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">{children}</p>;
 }

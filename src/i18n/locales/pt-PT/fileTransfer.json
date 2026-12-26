@@ -5,7 +5,8 @@
       "remoteFallback": "remoto",
       "itemsCount_one": "{{count}} item",
       "itemsCount_other": "{{count}} itens",
-      "itemsCount_many": "{{count}} itens"
+      "itemsCount_many": "{{count}} itens",
+      "foldersLeftOut": "As pastas que não foi possível ler ou que estavam vazias foram excluídas"
     },
     "acceleratedBadge": {
       "title": "Aceleração Tar",
@@ -76,6 +77,7 @@
         "disconnect": "Desconectar",
         "hideHiddenFiles": "Ocultar ficheiros ocultos",
         "showHiddenFiles": "Mostrar ficheiros ocultos",
+        "treeView": "Vista em árvore",
         "sizeColumn": "Coluna de tamanho",
         "dateColumn": "Coluna de data",
         "permissionsColumn": "Coluna de permissões"
@@ -147,6 +149,20 @@
       "connectionLost": "Conexão perdida",
       "moveSourceNotDeleted": "Copiado, mas não foi possível remover o original de {{names}}: {{error}}"
     },
+    "pairs": {
+      "label": "Pares guardados",
+      "save": "Guardar os dois lados como um par",
+      "needsBothSides": "Ligue primeiro os dois lados",
+      "noTeamHosts": "Um par não pode incluir um host do cofre da equipe",
+      "hostUnavailable": "Um dos hosts deste par não está neste dispositivo",
+      "nameLabel": "Nome do par",
+      "update": "Atualizar para as pastas atuais",
+      "replace": "Substituir pelos painéis atuais",
+      "alreadySaved": "Estas pastas já estão guardadas como par",
+      "updateNeedsSameHosts": "Abra primeiro os hosts deste par nos dois painéis",
+      "noLocalPane": "Este par usa uma pasta local, indisponível neste dispositivo",
+      "otherOs": "A pasta local deste par foi guardada noutro sistema operativo"
+    },
     "queue": {
       "queued": "Em fila",
       "title": "Transferências",
@@ -212,6 +228,17 @@
         "download": "Baixar",
         "tooLarge": "Esta imagem tem {{size}}, acima do limite de pré-visualização {{limit}}.",
         "previewAnyway": "Pré-visualizar mesmo assim"
+      },
+      "conflict": {
+        "changed": "Este ficheiro mudou desde que o abriu. Nada foi guardado.",
+        "compare": "Comparar",
+        "reload": "Recarregar",
+        "overwrite": "Substituir",
+        "comparing": "Alterações feitas desde que abriu o ficheiro. Mantenha a sua ou use a deles em cada uma e depois guarde.",
+        "done": "Concluir",
+        "keepMine": "Manter a minha",
+        "useTheirs": "Usar a deles",
+        "readFailed": "Não foi possível ler o ficheiro novamente"
       },
       "tabStrip": {
         "filesTab": "Ficheiros",

@@ -22,6 +22,7 @@ export async function fetchAuth(
   opts: AuthFetchOptions = {},
 ): Promise<Response> {
   const send = opts.fetchImpl ?? appFetch;
+  // Not currentJwt(): dozens of tests mock authTokens wholesale and drive this path through getJwt.
   let jwt = await getJwt();
   if (!jwt || isJwtExpiredOrExpiring(jwt)) {
     assertNotAborted(init.signal);

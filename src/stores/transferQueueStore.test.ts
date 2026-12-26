@@ -274,6 +274,22 @@ describe("parallel transfers", () => {
     expect(store().transfers.every((row) => row.status === "done")).toBe(true);
   });
 
+  it("lets a detached transfer stay open without taking a slot or its label", async () => {
+    useSftpSettingsStore.setState({ parallelTransfers: 1 });
+    let release!: () => void;
+    const open = store().runTransfer("report.pdf", "→", () => new Promise<void>((resolve) => { release = resolve; }), undefined, undefined, undefined, { detached: true });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(store().transfers[0].queued).toBe(false);
+    const sftp = vi.fn();
+    await store().runTransfer("other.txt", "→", sftp);
+    expect(sftp).toHaveBeenCalledTimes(1);
+    const same = vi.fn();
+    await store().runTransfer("report.pdf", "→", same);
+    expect(same).toHaveBeenCalledTimes(1);
+    release();
+    await open;
+  });
+
   it("keeps a large waiting selection cancellable without starting its I/O", async () => {
     useSftpSettingsStore.setState({ parallelTransfers: 1 });
     let release!: () => void;
@@ -302,5 +318,42 @@ describe("parallel transfers", () => {
     fail();
     await Promise.all([first, second]);
     expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+describe("once rows", () => {
+  it("offer no retry whether they fail or are cancelled", async () => {
+    await store().runTransfer("a.pdf", "→", async () => { throw new Error("refused"); }, undefined, undefined, undefined, { detached: true, once: true });
+    let release!: () => void;
+    const open = store().runTransfer("b.pdf", "→", () => new Promise<void>((_, reject) => { release = () => reject(new Error("Transfer cancelled")); }), undefined, undefined, undefined, { once: true });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    store().cancelTransfer(store().transfers[0].id);
+    release();
+    await open;
+    expect(store().transfers.map((row) => row.status)).toEqual(["cancelled", "error"]);
+    for (const row of store().transfers) expect(store().canRetry(row.id)).toBe(false);
+    store().retryTransfer(store().transfers[1].id);
+    expect(store().transfers).toHaveLength(2);
+  });
+});
+
+describe("progress from the work itself", () => {
+  it("updates the row and restarts the speed when a later step counts from zero", async () => {
+    vi.useFakeTimers();
+    const seen: object[] = [];
+    try {
+      await store().runTransfer("a.pdf", "→", async (_tid, progress) => {
+        progress({ transferred: 0, total: 100 });
+        vi.advanceTimersByTime(1000);
+        progress({ transferred: 100, total: 100 });
+        seen.push({ ...store().transfers[0] });
+        progress({ transferred: 0, total: 0 });
+        seen.push({ ...store().transfers[0] });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(seen[0]).toMatchObject({ transferred: 100, total: 100, speed: 100 });
+    expect(seen[1]).toMatchObject({ transferred: 0, total: 0, speed: undefined });
   });
 });

@@ -288,23 +288,14 @@ async function stashUiStateForCurrentAccount(): Promise<string | null> {
   return account_id;
 }
 
-async function forgetPlainPasswords(except: string | null): Promise<void> {
-  const { ok, accounts } = await loadSavedAccounts();
-  if (!ok) return;
-  for (const { master_password, ...rest } of accounts) {
-    if (rest.account_id === except || !master_password) continue;
-    await keychainSet(entryKey(rest.account_id), JSON.stringify(rest));
-  }
-}
-
-/** Other accounts' passwords stay readable in plain form unless dropped; switching to one then asks for it. */
-export async function forgetOtherPlainPasswords(): Promise<void> {
-  await forgetPlainPasswords(await keychainGet("account_id"));
-}
-
-/** Every saved account's plain password, for a device that stops remembering them. */
+/** Every saved account's plain password, the current one's too; switching to one then asks for it. */
 export async function forgetSavedPlainPasswords(): Promise<void> {
-  await forgetPlainPasswords(null);
+  const errors: unknown[] = [];
+  for (const { master_password, ...rest } of await requireSavedAccounts()) {
+    if (!master_password) continue;
+    await keychainSet(entryKey(rest.account_id), JSON.stringify(rest)).catch((e) => errors.push(e));
+  }
+  if (errors.length) throw errors[0];
 }
 
 export async function removeSavedAccount(account_id: string): Promise<void> {

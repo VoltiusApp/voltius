@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDragSelection } from "@/hooks/useDragSelection";
 import { usePointerDrag } from "@/hooks/usePointerDrag";
+import { toLayoutPx } from "@/utils/layoutPx";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { DragSelectSurface } from "@/components/shared/DragSelectSurface";
 import { COLUMN_LABEL_STYLE, ColumnHeaderBar, LIST_ROW_CLASS, listRowSurface, useListViewport, useRowHover, type Viewport } from "@/components/shared/ListGrid";
@@ -22,7 +23,7 @@ import { canEditPermissions } from "./permissionsModel";
 import {
   type FileEntry, type SortCol, type SortDir, type VisibleCols, type ColumnWidths, type FileColumn,
   DEFAULT_VISIBLE_COLS, COLUMN_MIN_WIDTHS, columnGrid, visibleDataColumns,
-  formatSize, formatPermissions, formatModified, formatModifiedFull,
+  formatSize, formatExactSize, formatPermissions, formatModified, formatModifiedFull,
 } from "./SFTPTypes";
 import { autoRefreshIntervalSetting, useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { looksLikeImage } from "./editor/tabIcon";
@@ -33,14 +34,18 @@ import { resolveTypeAheadIndex, TYPE_AHEAD_RESET_MS } from "./typeAhead";
 import { useFileClipboardStore, sameHost, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { writeClipboard } from "@/utils/clipboard";
 import { copyPathText } from "./copyPathText";
-import { parentDir, joinPath, withDriveRootSep } from "./moveTargetCore";
+import { parentDir, joinPath, withDriveRootSep } from "@/lib/paths";
 import { useDirListing } from "./useDirListing";
+import { useTreeChildren } from "./fileTree";
+import { flattenTree } from "./fileTreeCore";
 import { compareStrings } from "@/utils/localeFormat";
 import { searchMatcher } from "@/utils/search";
 import { describeError } from "@/services/backendErrors";
 import { refuseReadOnly, useReadOnlyTip } from "@/services/deviceReadOnly";
 import { getShortcutHint, matchShortcut } from "@/stores/shortcutStore";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
+import { reasonTitle } from "@/components/shared/greyed";
+import { ICON_HOVER } from "@/components/shared/hoverClasses";
 
 // ── SelectionActionsCtx ───────────────────────────────────────────────────────
 
@@ -68,17 +73,16 @@ type SelectionActionsCtx = {
 
 // ── IconBtn ───────────────────────────────────────────────────────────────────
 
-export function IconBtn({ icon, title, onClick, disabled }: { icon: string; title: string; onClick: () => void; disabled?: boolean }) {
+export function IconBtn({ icon, title, onClick, reason, disabled = !!reason, width = 13, ref }: { icon: string; title: string; onClick: () => void; reason?: string | null; disabled?: boolean; width?: number; ref?: React.Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={ref}
       onClick={onClick}
-      title={title}
+      {...reasonTitle(reason, title)}
       disabled={disabled}
-      className="flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35"
-      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-elevated)"; e.currentTarget.style.color = "var(--t-text-primary)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+      className={`flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-colors text-(--t-text-dim) disabled:opacity-35 ${ICON_HOVER}`}
     >
-      <Icon icon={icon} width={13} />
+      <Icon icon={icon} width={width} />
     </button>
   );
 }
@@ -91,7 +95,7 @@ export function FilePane({
   onTransferToTarget, canTransferToTarget, onChangeHost,
   filter = "", onRegisterMenuOpener, onRegisterViewMenuOpener, onOpenInTerminal,
   initialVisibleCols, onPanelDownload, onPanelUpload, onEdit,
-  onPaste, onBack, onForward, readOnly, isDevice, lastDirKey,
+  onPaste, onBack, onForward, readOnly, isDevice, lastDirKey, tree, onTreeView,
 }: {
   sftpId: string | null;
   isLocal: boolean;
@@ -129,6 +133,10 @@ export function FilePane({
   canBack?: boolean;
   canForward?: boolean;
   readOnly?: boolean;
+  /** Lists folders as a tree: expanded folders show their contents indented below them. */
+  tree?: FileTree;
+  /** Offers the tree view in the view menu; called to switch it on or off. */
+  onTreeView?: () => void;
 }) {
   const { t } = useTranslation();
   const resolvedHostLabel = hostLabel ?? t("fileTransfer.common.remoteFallback");
@@ -181,7 +189,9 @@ export function FilePane({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [creating, setCreating] = useState<"folder" | "file" | null>(null);
   const [autoTick, setAutoTick] = useState(0);
-  const { entries, loading, error, refreshError } = useDirListing(isLocal, sftpId, cwd, `${refreshTick}:${autoTick}`, lastDirKey);
+  const reloadKey = `${refreshTick}:${autoTick}`;
+  const { entries, loading, error, refreshError } = useDirListing(isLocal, sftpId, cwd, reloadKey, lastDirKey);
+  const treeChildren = useTreeChildren(isLocal, sftpId, tree?.expanded ?? NO_PATHS, reloadKey);
   const withPermissions = !isLocal || entries.some((e) => e.permissions != null);
   const [canArchive, setCanArchive] = useState(isLocal);
   useEffect(() => {
@@ -215,18 +225,22 @@ export function FilePane({
   }, [autoRefreshEnabled, autoRefreshIntervalMs]);
 
   const matchesFilter = searchMatcher(filter);
-  const filteredEntries = entries
+  const arrange = (list: FileEntry[]) => list
     .filter((f) => showHidden || !f.name.startsWith("."))
-    .filter((f) => matchesFilter(f.name));
-  const visibleEntries = [...filteredEntries].sort((a, b) => {
-    const dir = sortDir === "asc" ? 1 : -1;
-    // dirs always float to top regardless of sort col
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-    if (sortCol === "size")        return dir * ((a.size ?? 0) - (b.size ?? 0));
-    if (sortCol === "modified")    return dir * ((a.modified ?? 0) - (b.modified ?? 0));
-    if (sortCol === "permissions") return dir * ((a.permissions ?? 0) - (b.permissions ?? 0));
-    return dir * compareStrings(a.name, b.name);
-  });
+    .filter((f) => matchesFilter(f.name))
+    .sort((a, b) => {
+      const dir = sortDir === "asc" ? 1 : -1;
+      // dirs always float to top regardless of sort col
+      if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+      if (sortCol === "size")        return dir * ((a.size ?? 0) - (b.size ?? 0));
+      if (sortCol === "modified")    return dir * ((a.modified ?? 0) - (b.modified ?? 0));
+      if (sortCol === "permissions") return dir * ((a.permissions ?? 0) - (b.permissions ?? 0));
+      return dir * compareStrings(a.name, b.name);
+    });
+  const { rows: visibleEntries, depthOf } = tree
+    ? flattenTree(arrange(entries), treeChildren, new Set(tree.expanded), arrange)
+    : { rows: arrange(entries), depthOf: undefined };
+  const knownEntries = useMemo(() => [...entries, ...Object.values(treeChildren).flat()], [entries, treeChildren]);
   const entryIds = visibleEntries.map((f) => f.path);
   const { selectedIdSet, selectionAreaRef, itemAreaRef, dragBox, handleItemSelect, handleSelectionAreaMouseDown, setSelection } =
     useDragSelection(entryIds);
@@ -235,8 +249,8 @@ export function FilePane({
   onSelectRef.current = onSelect;
 
   useEffect(() => {
-    onSelectRef.current(entries.filter((f) => selectedIdSet.has(f.path)));
-  }, [selectedIdSet, entries]);
+    onSelectRef.current(knownEntries.filter((f) => selectedIdSet.has(f.path)));
+  }, [selectedIdSet, knownEntries]);
 
   const parentPath = parentDir(cwd) || null;
   const goUp = () => { if (parentPath) onNavigate(parentPath); };
@@ -471,8 +485,8 @@ export function FilePane({
           <PathBreadcrumb cwd={cwd} isLocal={isLocal} onNavigate={onNavigate} dropFolderPath={dropFolderPath} />
           {isLocal && <IconBtn icon="lucide:folder-open" title={t("fileTransfer.pane.toolbar.browse")} onClick={handlePickLocal} />}
         </div>
-        <IconBtn icon="lucide:folder-plus" title={readOnlyTip ?? t("fileTransfer.pane.toolbar.newFolder")} onClick={handleMkdir} disabled={!!readOnlyTip} />
-        <IconBtn icon="lucide:file-plus" title={readOnlyTip ?? t("fileTransfer.pane.toolbar.newFile")} onClick={handleNewFile} disabled={!!readOnlyTip} />
+        <IconBtn icon="lucide:folder-plus" title={t("fileTransfer.pane.toolbar.newFolder")} onClick={handleMkdir} reason={readOnlyTip} />
+        <IconBtn icon="lucide:file-plus" title={t("fileTransfer.pane.toolbar.newFile")} onClick={handleNewFile} reason={readOnlyTip} />
         <IconBtn icon="lucide:refresh-cw" title={t("fileTransfer.pane.toolbar.refresh")} onClick={onRefresh} />
       </div>
 
@@ -492,7 +506,7 @@ export function FilePane({
       <DragSelectSurface selectionAreaRef={selectionAreaRef} onMouseDown={handleSelectionAreaMouseDown} dragBox={dragBox} className="flex-1 overflow-hidden"
         onContextMenu={(e) => { e.preventDefault(); setSelection([]); setMenuPos({ x: e.clientX, y: e.clientY }); }}>
         <VirtualFileList
-          entries={visibleEntries} loading={loading} error={error}
+          entries={visibleEntries} loading={loading} error={error} tree={tree} depthOf={depthOf}
           renaming={renaming} creating={creating}
           onCommitCreate={commitCreate}
           onCancelCreate={() => setCreating(null)}
@@ -521,10 +535,7 @@ export function FilePane({
             )}
           </span>
           <button
-            className="ml-auto text-xs text-(--t-text-dim) transition-colors px-1.5 py-0.5 rounded-sm"
-            style={{ background: "transparent" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; e.currentTarget.style.color = "var(--t-text-secondary)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--t-text-dim)"; }}
+            className="ml-auto text-xs text-(--t-text-dim) transition-colors px-1.5 py-0.5 rounded-sm hover:bg-(--t-bg-card-hover) hover:text-(--t-text-secondary) focus-visible:bg-(--t-bg-card-hover) focus-visible:text-(--t-text-secondary)"
             onClick={() => setSelection([])}
           >
             {t("fileTransfer.pane.selection.clear")}
@@ -548,7 +559,7 @@ export function FilePane({
         <ContextMenu
           pos={viewMenuPos}
           onClose={() => setViewMenuPos(null)}
-          items={buildViewMenuItems({ showHidden, setShowHidden, visibleCols, setVisibleCols, withPermissions, t })}
+          items={buildViewMenuItems({ showHidden, setShowHidden, visibleCols, setVisibleCols, withPermissions, t, tree: !!tree, onTreeView })}
         />
       )}
       {confirmDialog && (
@@ -671,9 +682,11 @@ function buildViewMenuItems(ctx: {
   visibleCols: VisibleCols; setVisibleCols: React.Dispatch<React.SetStateAction<VisibleCols>>;
   withPermissions: boolean;
   t: TFunction;
+  tree: boolean; onTreeView?: () => void;
 }): ContextMenuItem[] {
-  const { showHidden, setShowHidden, visibleCols, setVisibleCols, withPermissions, t } = ctx;
+  const { showHidden, setShowHidden, visibleCols, setVisibleCols, withPermissions, t, tree, onTreeView } = ctx;
   const items: ContextMenuItem[] = [];
+  if (onTreeView) items.push({ label: t("fileTransfer.pane.menu.treeView"), icon: tree ? "lucide:square-check-big" : "lucide:square", onClick: onTreeView });
   items.push({ label: showHidden ? t("fileTransfer.pane.menu.hideHiddenFiles") : t("fileTransfer.pane.menu.showHiddenFiles"), icon: showHidden ? "lucide:eye" : "lucide:eye-off", onClick: () => setShowHidden(!showHidden) });
   items.push({ label: t("fileTransfer.pane.menu.sizeColumn"),        icon: visibleCols.size        ? "lucide:square-check-big" : "lucide:square", onClick: () => setVisibleCols((v) => ({ ...v, size:        !v.size        })) });
   items.push({ label: t("fileTransfer.pane.menu.dateColumn"),        icon: visibleCols.modified    ? "lucide:square-check-big" : "lucide:square", onClick: () => setVisibleCols((v) => ({ ...v, modified:    !v.modified    })) });
@@ -840,8 +853,8 @@ function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: nu
   const { dragging, handlers } = usePointerDrag({
     cursor: "col-resize",
     // Seed from the on-screen width: the name column grows past its stored width to fill the pane.
-    begin: (e) => ({ x: e.clientX, width: e.currentTarget.parentElement!.getBoundingClientRect().width }),
-    move: (e, start) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], start.width + (e.clientX - start.x))),
+    begin: (e) => toLayoutPx(e.currentTarget.parentElement!.getBoundingClientRect().width),
+    move: (_e, startWidth, dx) => onWidth(Math.max(COLUMN_MIN_WIDTHS[column], startWidth + dx)),
   });
   const isActive = hovered || dragging;
 
@@ -874,7 +887,7 @@ function ResizeHandle({ column, onWidth }: { column: FileColumn; onWidth: (w: nu
   );
 }
 
-function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCols, viewport, onSort, onResize }: {
+export function ColumnHeaders({ sortCol, sortDir, withPermissions, colWidths, visibleCols, viewport, onSort, onResize }: {
   sortCol: SortCol; sortDir: SortDir; withPermissions: boolean;
   colWidths: ColumnWidths; visibleCols: VisibleCols;
   viewport: Viewport;
@@ -953,8 +966,9 @@ function VirtualFileList({
   onItemSelect, onNavigate, onSetSelection,
   onInternalDrop,
   onMoveWithin,
-  selectionActionsCtx,
+  selectionActionsCtx, tree, depthOf,
 }: {
+  tree?: FileTree; depthOf?: Map<string, number>;
   entries: FileEntry[]; loading: boolean; error: string | null;
   renaming: string | null; creating: "folder" | "file" | null;
   onCommitCreate: (name: string) => void; onCancelCreate: () => void;
@@ -1060,13 +1074,19 @@ function VirtualFileList({
               <FileRow
                 file={file}
                 isSelected={isSelected}
+                depth={depthOf?.get(file.path)}
+                expanded={tree?.expanded.includes(file.path)}
                 isCut={cutPathSet?.has(file.path) ?? false}
                 isDragHover={isDragHover}
                 withPermissions={withPermissions}
                 colWidths={colWidths}
                 visibleCols={visibleCols}
                 selectableId={file.path}
-                onClick={(e) => { focusIndex.current = virtualItem.index; onItemSelect(file.path, e as React.MouseEvent<HTMLDivElement>); }}
+                onClick={(e) => {
+                  focusIndex.current = virtualItem.index;
+                  onItemSelect(file.path, e as React.MouseEvent<HTMLDivElement>);
+                  if (tree && file.isDir && e.type === "click" && !e.shiftKey && !e.ctrlKey && !e.metaKey) tree.onToggle(file.path);
+                }}
                 onDoubleClick={() => { if (file.isDir) onNavigate(file.path); else openFileForEdit(file, selectionActionsCtx); }}
                 contextActions={contextActions.length > 0 ? contextActions : undefined}
                 onPointerDown={(e) => {
@@ -1097,7 +1117,12 @@ function VirtualFileList({
 
 // ── FileRow ───────────────────────────────────────────────────────────────────
 
-function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWidths, visibleCols, selectableId, onClick, onDoubleClick, contextActions, onPointerDown }: {
+export interface FileTree { expanded: readonly string[]; onToggle: (path: string) => void }
+const NO_PATHS: readonly string[] = [];
+const TREE_INDENT = 14;
+
+function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWidths, visibleCols, selectableId, onClick, onDoubleClick, contextActions, onPointerDown, depth, expanded }: {
+  depth?: number; expanded?: boolean;
   file: FileEntry; isSelected: boolean; isCut?: boolean; isDragHover?: boolean; withPermissions: boolean; colWidths: ColumnWidths; visibleCols: VisibleCols; selectableId?: string;
   onClick: (e: React.MouseEvent) => void; onDoubleClick: () => void;
   contextActions?: ContextMenuItem[];
@@ -1121,9 +1146,12 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
       onContextMenu={(e) => { e.stopPropagation(); if (contextActions?.length) { if (!isSelected) onClick(e); open(e); } else { e.preventDefault(); } }}
     >
       {/* Icon and name share the name track so the row's grid matches the header's. */}
-      <span className="flex items-center gap-2 min-w-0">
+      <span className="flex items-center gap-2 min-w-0" style={depth === undefined ? undefined : { paddingLeft: depth * TREE_INDENT }}>
+        {depth !== undefined && (file.isDir
+          ? <Icon icon={expanded ? "lucide:chevron-down" : "lucide:chevron-right"} width={13} className="shrink-0 -mr-1 text-(--t-text-dim)" />
+          : <span className="shrink-0 w-[9px]" />)}
         <Icon
-          icon={file.isSymlink ? "lucide:square-arrow-out-up-right" : file.isDir ? "lucide:folder" : looksLikeImage(file.name) ? "lucide:file-image" : "lucide:file"}
+          icon={file.isSymlink ? "lucide:square-arrow-out-up-right" : expanded ? "lucide:folder-open" : file.isDir ? "lucide:folder" : looksLikeImage(file.name) ? "lucide:file-image" : "lucide:file"}
           width={15} className="shrink-0"
           style={{ color: file.isDir ? FOLDER_ICON_COLOR : file.isSymlink ? "var(--t-accent)" : "var(--t-text-dim)" }}
         />
@@ -1132,7 +1160,7 @@ function FileRow({ file, isSelected, isCut, isDragHover, withPermissions, colWid
       {/* Size reads as a number (right-aligned); date and mode read as text and sit under their header label. */}
       {dataColumns.map((col) => (
         <span key={col} className={`text-xs truncate font-mono min-w-0 px-2 ${col === "size" ? "text-right" : "text-left"}`} style={{ color: dimColor }}
-          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : undefined}>
+          title={col === "modified" && file.modified != null ? formatModifiedFull(file.modified) : col === "size" && !file.isDir ? formatExactSize(file.size) : undefined}>
           {col === "size" ? (!file.isDir ? formatSize(file.size) : "") : col === "modified" ? (file.modified != null ? formatModified(file.modified) : "") : (file.permissions != null ? formatPermissions(file.permissions) : "")}
         </span>
       ))}

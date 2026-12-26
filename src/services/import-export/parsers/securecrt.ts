@@ -1,8 +1,8 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { importedBundle, isSecureCrtXml } from "../formats";
-import type { ConnectionExport, ExportBundle, FolderExport, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
-import { looksLikePrivateKey, pruneUnusedFolders, serialConnection } from "./common";
+import type { ConnectionExport, ExportBundle, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
+import { folderTree, looksLikePrivateKey, pruneUnusedFolders, serialConnection, telnetConnection } from "./common";
 import type { SerialSettings } from "./common";
 
 type Value = string | number | string[];
@@ -165,15 +165,20 @@ function toConnection(s: Session, cfg: Config, keyEid: (path: string) => string 
   const notes = Array.isArray(description) ? description.join("\n").trim() || undefined : undefined;
   const protocol = str(o, "Protocol Name");
   if (protocol === "Serial") return { connection: serialConnection(name, notes, serialSettings(o)), session: s };
-  if (protocol !== "SSH2" && protocol !== "SSH1") return undefined;
+  if (protocol !== "SSH2" && protocol !== "SSH1" && protocol !== "Telnet") return undefined;
   const host = str(o, "Hostname");
   if (!host) return undefined;
+  // SSH signs in with it, Telnet answers the server's password prompt with it.
+  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") || undefined : undefined;
+  if (protocol === "Telnet") {
+    const connection = telnetConnection({ name, host, port: num(o, "Port"), username: str(o, "Username"), notes });
+    return { session: s, password: encrypted, connection };
+  }
   const identity = identityOf(o, cfg.globalIdentity);
   const keyRef = identity && keyEid(identity);
-  const encrypted = num(o, "Session Password Saved") === 1 ? str(o, "Password V2") : undefined;
   return {
     session: s,
-    password: encrypted || undefined,
+    password: encrypted,
     connection: {
       name,
       host,
@@ -198,25 +203,6 @@ function buildKeys(cfg: Config) {
     keys.push({ _eid: eid, name: path.split(/[\\/]/).pop() || path, private_key: text, tags: [] });
   }
   return { keys, keyEid: (path: string) => eidByPath.get(path) };
-}
-
-function buildFolders(sessions: Session[]) {
-  const folders: FolderExport[] = [];
-  const eidByPath = new Map<string, string>();
-  const folderEid = (path: string[]): string | undefined => {
-    if (!path.length) return undefined;
-    const key = path.join("/");
-    let eid = eidByPath.get(key);
-    if (!eid) {
-      const parent = folderEid(path.slice(0, -1));
-      eid = `sf${folders.length}`;
-      eidByPath.set(key, eid);
-      folders.push({ _eid: eid, name: path[path.length - 1], object_type: "connection", ...(parent && { parent_folder_eid: parent }) });
-    }
-    return eid;
-  };
-  for (const s of sessions) folderEid(s.path.slice(0, -1));
-  return { folders, folderEidOf: (s: Session) => folderEid(s.path.slice(0, -1)) };
 }
 
 // "Session:<path>" names another session as the jump host; any other firewall is a proxy we do not import.
@@ -246,10 +232,10 @@ function parseConfig(cfg: Config): Parsed {
   const { keys, keyEid } = buildKeys(cfg);
   const built = sessions.flatMap((s) => toConnection(s, cfg, keyEid) ?? []);
   const eidOf = new Map(built.map((b, i) => [b, `sc${i}`]));
-  const { folders, folderEidOf } = buildFolders(built.map((b) => b.session));
+  const { folders, folderEid } = folderTree("sf");
   const connections = built.map((b) => {
     const jump = jumpHost(b.session, built, eidOf);
-    return { ...b.connection, _eid: eidOf.get(b), _folder_eid: folderEidOf(b.session), ...(jump && { jump_hosts: jump }) };
+    return { ...b.connection, _eid: eidOf.get(b), _folder_eid: folderEid(b.session.path.slice(0, -1)), ...(jump && { jump_hosts: jump }) };
   });
   const usedKeys = new Set(connections.map((c) => c._key_eid));
   return {

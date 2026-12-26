@@ -1,9 +1,11 @@
+import { useWindowView } from "@/stores/workspaceWindowScope";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { readEditorFile, writeEditorFile, type EditorReadError } from "@/services/sftp";
+import { changedSinceRead, readEditorFile, writeEditorFile, type EditorReadError, type FileStamp } from "@/services/sftp";
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { useEditorStore, type EditorDoc } from "@/stores/editorStore";
 import { shouldHandleSaveKey } from "./editorSaveKey";
+import { isShownTab } from "./shownTab";
 import { looksLikeImage } from "./tabIcon";
 
 export function createDebouncedSaver(
@@ -40,6 +42,7 @@ export function createDebouncedSaver(
 
 /** Loads one editor document and saves it (button, Ctrl+S, auto-save); shared by the desktop tab and the mobile screen. */
 export function useEditorDoc(doc: EditorDoc) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const maxBytes = useSftpSettingsStore((s) => s.editorMaxBytes);
   const setDirty = useEditorStore((s) => s.setDirty);
@@ -51,17 +54,28 @@ export function useEditorDoc(doc: EditorDoc) {
   const [saving, setSaving] = useState(false);
   const [asImage, setAsImage] = useState(() => doc.image === true || looksLikeImage(doc.path));
   const lastSaved = useRef<string>("");
+  const stamp = useRef<FileStamp | null>(null);
+  // "changed": the file moved on since it was read, so nothing saves until the user picks a way out.
+  // "comparing": the server's text is shown as changes against the buffer, and a save writes the buffer.
+  const [conflict, setConflictState] = useState<"changed" | "comparing" | null>(null);
+  const conflictRef = useRef(conflict);
+  const setConflict = (c: typeof conflict) => { conflictRef.current = c; setConflictState(c); };
+  const [theirs, setTheirs] = useState<string | null>(null);
 
-  const doSave = async (text: string): Promise<boolean> => {
+  const doSave = async (text: string, overwrite = false): Promise<boolean> => {
+    if (conflictRef.current === "changed" && !overwrite) return false;
     setSaving(true);
     try {
-      await writeEditorFile(doc.sftpId, doc.path, text);
+      stamp.current = await writeEditorFile(doc.sftpId, doc.path, text, overwrite ? null : stamp.current);
       lastSaved.current = text;
       setDirty(doc.id, false);
       setSaveError(null);
+      setConflict(null);
+      setTheirs(null);
       return true;
     } catch (e) {
-      setSaveError(typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
+      if (changedSinceRead(e)) setConflict("changed");
+      else setSaveError(typeof e === "string" ? e : t("fileTransfer.editor.common.saveFailed"));
       return false;
     } finally {
       setSaving(false);
@@ -81,6 +95,7 @@ export function useEditorDoc(doc: EditorDoc) {
         if (cancelled) return;
         setContent(f.content);
         lastSaved.current = f.content;
+        stamp.current = f.stamp;
         setLoading(false);
       })
       .catch((e: EditorReadError) => {
@@ -100,7 +115,7 @@ export function useEditorDoc(doc: EditorDoc) {
   const onChange = (next: string) => {
     setContent(next);
     setDirty(doc.id, next !== lastSaved.current);
-    if (doc.autoSave) saverRef.current.schedule(next);
+    if (doc.autoSave && !conflictRef.current) saverRef.current.schedule(next);
   };
 
   const save = () => {
@@ -108,24 +123,63 @@ export function useEditorDoc(doc: EditorDoc) {
     return doSave(content);
   };
 
+  const readServer = async () => {
+    saverRef.current.cancel();
+    try {
+      const f = await readEditorFile(doc.sftpId, doc.path, maxBytes);
+      stamp.current = f.stamp;
+      return f.content;
+    } catch {
+      setSaveError(t("fileTransfer.editor.conflict.readFailed"));
+      return null;
+    }
+  };
+
+  const compare = async () => {
+    const server = await readServer();
+    if (server === null) return;
+    setTheirs(server);
+    setConflict("comparing");
+  };
+
+  const reload = async () => {
+    const server = await readServer();
+    if (server === null) return;
+    lastSaved.current = server;
+    setContent(server);
+    setDirty(doc.id, false);
+    setTheirs(null);
+    setConflict(null);
+  };
+
+  const overwrite = () => {
+    saverRef.current.cancel();
+    return doSave(content, true);
+  };
+
+  const closeCompare = () => {
+    setTheirs(null);
+    setConflict(null);
+  };
+
   useEffect(() => {
     // Without loaded text the buffer is empty, and saving it would wipe the file.
     if (asImage || loading || error || doc.readOnly) return;
     const onKey = (e: KeyboardEvent) => {
-      // Every mounted editor shares the window; only the active one saves.
-      const isActive = useEditorStore.getState().activeTabId === doc.id;
+      const isActive = isShownTab(doc);
       if (shouldHandleSaveKey(e, isActive)) {
         e.preventDefault();
         void save();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, asImage, loading, error, doc.readOnly]);
 
   return {
     content, loading, error, saveError, saving, asImage, setAsImage, onChange, save,
     dismissSaveError: () => setSaveError(null),
+    conflict, theirs, compare, reload, overwrite, closeCompare,
   };
 }

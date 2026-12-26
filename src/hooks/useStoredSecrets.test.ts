@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach } from "vitest";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({ getSecret: vi.fn(), can: vi.fn(() => true) }));
 
@@ -10,6 +10,7 @@ vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 
 import { useStoredSecrets } from "./useStoredSecrets";
 import { VaultUnreadableError } from "@/services/vaultErrors";
+import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
 
 beforeEach(() => {
   cleanup();
@@ -29,6 +30,38 @@ test("applies the secrets it could read and reports the vault as available", asy
   await waitFor(() => expect(apply).toHaveBeenCalled());
   expect(apply).toHaveBeenCalledWith({ password: "hunter2" });
   expect(result.current).toBe("ok");
+});
+
+test("a sync clears a removed secret, brings a changed one, and stays quiet otherwise", async () => {
+  const stored: Record<string, string | null> = { "password:c1": "old", "passphrase:c1": "pp" };
+  h.getSecret.mockImplementation(async (k: string) => stored[k]);
+  const apply = vi.fn();
+  const sync = async (reads: number) => {
+    act(() => useSecretsRevisionStore.getState().bump());
+    await waitFor(() => expect(h.getSecret).toHaveBeenCalledTimes(reads));
+    await act(async () => {});
+  };
+  load({ password: "password:c1", passphrase: "passphrase:c1" }, apply);
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+
+  await sync(4);
+  expect(apply).toHaveBeenCalledTimes(1);
+
+  stored["password:c1"] = "new";
+  stored["passphrase:c1"] = null;
+  await sync(6);
+  expect(apply).toHaveBeenLastCalledWith({ password: "new", passphrase: "" });
+});
+
+test("a vault that cannot be read during a sync clears nothing", async () => {
+  h.getSecret.mockResolvedValueOnce("hunter2").mockRejectedValue(new VaultUnreadableError());
+  const apply = vi.fn();
+  const { result } = load({ password: "password:c1" }, apply);
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+
+  act(() => useSecretsRevisionStore.getState().bump());
+  await waitFor(() => expect(result.current).toBe("unavailable"));
+  expect(apply).toHaveBeenCalledTimes(1);
 });
 
 // A secret that was never stored is not a vault failure: the field is genuinely

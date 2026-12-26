@@ -3,6 +3,7 @@ import { routeLabel } from "@/services/myDevices";
 import { DEVICE_TILE_BASE, deviceIcon, getConnectionIcon, getConnectionIconColor } from "@/utils/icons";
 import { connectionIconKey } from "@/utils/iconOptions";
 import type { HostChoice } from "./SFTPTypes";
+import { hostAndPort } from "@/utils/connectionType";
 
 const AVATAR = "var(--t-bg-card-avatar)";
 
@@ -24,7 +25,7 @@ export function hostPresentation(h: HostChoice, t: TFunction): { icon: string; n
   return {
     icon: (brand ? getConnectionIcon(brand) : null) ?? "lucide:server",
     name: c.name?.trim() || `${c.username}@${c.host}`,
-    subtitle: `${c.username}@${c.host}:${c.port}`,
+    subtitle: `${c.username}@${hostAndPort(c)}`,
     base: (brand && getConnectionIconColor(brand)) || AVATAR,
   };
 }

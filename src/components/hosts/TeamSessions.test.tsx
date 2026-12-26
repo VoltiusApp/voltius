@@ -31,6 +31,7 @@ interface SessionState {
 }
 interface UIState {
   setActiveNav: ReturnType<typeof vi.fn>;
+  setSftpPanelOpen: ReturnType<typeof vi.fn>;
   homeView: boolean;
 }
 
@@ -52,9 +53,10 @@ const h = vi.hoisted(() => {
   useSessionStore.setState = (patch: any) =>
     Object.assign(sessionState, typeof patch === "function" ? patch(sessionState) : patch);
 
-  const uiState: UIState = { setActiveNav: vi.fn(), homeView: true };
+  const uiState: UIState = { setActiveNav: vi.fn(), setSftpPanelOpen: vi.fn(), homeView: true };
   const useUIStore: any = (sel?: (s: UIState) => unknown) => (sel ? sel(uiState) : uiState);
   useUIStore.getState = () => uiState;
+  useUIStore.forWindow = () => useUIStore;
   useUIStore.setState = (patch: any) => Object.assign(uiState, typeof patch === "function" ? patch(uiState) : patch);
 
   return {
@@ -72,7 +74,11 @@ const h = vi.hoisted(() => {
 vi.mock("@/services/teamService", () => ({ getMyUserId: () => h.getMyUserId() }));
 vi.mock("@/hooks/useAccessibleVaultIds", () => ({ useAccessibleVaultIds: () => h.accessibleVaultIds() }));
 vi.mock("@/stores/teamSessionStore", () => ({ useTeamSessionStore: h.useTeamSessionStore }));
-vi.mock("@/stores/sessionStore", () => ({ useSessionStore: h.useSessionStore }));
+vi.mock("@/stores/sessionStore", async (original) => ({
+  ...await original<typeof import("@/stores/sessionStore")>(),
+  useSessionStore: h.useSessionStore,
+  mainSessionStore: h.useSessionStore,
+}));
 vi.mock("@/stores/uiStore", () => ({ useUIStore: h.useUIStore }));
 
 const { teamState, sessionState, uiState, getMyUserId, accessibleVaultIds } = h;

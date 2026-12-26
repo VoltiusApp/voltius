@@ -38,6 +38,20 @@
         "searchPlaceholder": "Kod parçacıklarında ara…"
       }
     },
+    "loginScripts": {
+      "title": "Otomatik yanıtlar",
+      "purpose": "Oturum açıldıktan sonra menü gibi bir soru soran sunucular içindir. Yalnızca komut çalıştırmak için \"Oturum ön komutu\" kullanın.",
+      "hint": "Voltius metni bekler, yanıtınızı yazar ve Enter'a basar. Yalnızca yeni bir kabukta çalışır. \"Bekle\" büyük/küçük harfe duyarlı bir düzenli ifadedir: `$` için `\\$` yazın. Yanıtlar düz metin olarak saklanır ve eşitlenir, içine parola koymayın.",
+      "expectPlaceholder": "Boş: hemen yaz",
+      "sendPlaceholder": "Komut veya yanıt",
+      "expectLabel": "Bekle",
+      "sendLabel": "Sonra yaz",
+      "add": "Yanıt ekle",
+      "remove": "Yanıtı kaldır",
+      "invalidRegex": "Geçersiz düzenli ifade",
+      "notifyTimeout": "{{host}} için otomatik yanıtlar durduruldu: beklenen metin görünmedi",
+      "notifyInvalid": "{{host}} için otomatik yanıtlar durduruldu: bir \"Bekle\" ifadesi geçersiz"
+    },
     "form": {
       "titleEdit": "Sunucuyu düzenle",
       "titleNew": "Yeni sunucu",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (uzak masaüstü)",
+      "protocolRdp": "RDP (uzak masaüstü)",
+      "protocolTelnet": "Telnet (şifrelenmemiş)",
+      "protocolLocal": "Yerel Terminal",
+      "localShell": "Kabuk",
+      "localDefaultShell": "Varsayılan kabuk",
+      "localCwd": "Çalışma dizini",
+      "localCwdHint": "Ana dizinde başlamak için boş bırakın. ~ ve $HOME desteklenir.",
+      "localStartupCommand": "Başlangıç komutu",
+      "localStartupCommandHint": "Kabuk başladıktan sonra yazılır. Bittiğinde (örneğin tmux oturumundan ayrıldıktan sonra) kabuk istemine dönersiniz.",
       "webdavUrl": "Sunucu URL'si",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Kullanıcı adı, parola, ? veya # içermeyen bir http:// ya da https:// adresi girin",
       "webdavPlaintextWarning": "Şifrelenmemiş — parolanız açık metin olarak gönderilir. Sunucu destekliyorsa https:// kullanın.",
+      "telnetPlaintextWarning": "Şifrelenmemiş: kullanıcı adı, parola ve yazdığınız her şey açık metin olarak gönderilir. Telnet'i yalnızca güvenilir bir yönetim ağında kullanın veya sunucuya bir atlama sunucusu üzerinden bağlanın.",
       "hostIp": "Sunucu / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Eski algoritmalar",
@@ -70,6 +95,9 @@
       "shellIntegration": "Kabuk entegrasyonu",
       "keepalive": "Canlı tutma",
       "inheritKeepalive": "Devral ({{label}})",
+      "authTimeout": "Kimlik doğrulama zaman aşımı",
+      "authTimeoutHint": "Sunucunun oturum açmayı kabul etmesi için ne kadar bekleneceği. Boş bırakılırsa genel ayar kullanılır.",
+      "authTimeoutInherit": "Varsayılan ({{seconds}} sn)",
       "persistentSession": "Kalıcı oturum",
       "mux": {
         "unknown": "Henüz kontrol edilmedi. Neyi olduğunu görmek için önce bu ana makineye bağlanın.",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "Devral ({{state}})",
       "ftpsToggle": "Açık FTPS (AUTH TLS)",
       "httpsToggle": "HTTPS kullan",
+      "desktopViewOnly": "Yalnızca görüntüle",
+      "desktopViewOnlyHint": "Masaüstünü klavye, fare veya pano göndermeden açar; sekmenin araç çubuğundan kapatılabilir.",
+      "vncUsernameHint": "Mac'te oturum açtığınız hesap adını kullanın.",
+      "telnetLoginHint": "Sunucu oturum açma adını sorduğunda kullanıcı adı, parolayı sorduğunda parola gönderilir. Kendiniz yazmak için ikisini de boş bırakın.",
+      "rdpDomain": "Etki alanı",
+      "rdpDomainHint": "Etki alanı hesabı için, örneğin CORP veya corp.example.com. Yerel hesap için boş bırakın.",
+      "rdpKdc": "Etki alanı denetleyicisi (KDC)",
+      "rdpKdcHint": "Kerberos ile oturum açmak için, örneğin dc1.corp.example.com. Etki alanından bulunması için boş bırakın; hiçbiri yanıt vermezse NTLM kullanılır.",
+      "rdpGateway": "RD Ağ Geçidi",
+      "rdpGatewayHint": "Yalnızca Uzak Masaüstü Ağ Geçidi üzerinden erişilebilen bir bilgisayar için, örneğin gateway.corp.example.com (:port eklemezseniz port 443). Doğrudan bağlanmak için boş bırakın.",
+      "rdpGatewaySignIn": "Ağ geçidi oturum açma",
+      "rdpGatewaySameAsHost": "Bu sunucuyla aynı",
+      "rdpGatewayRouteOff": "Atlama sunucuları, proxy ve port knocking uygulanmaz: Voltius RD Ağ Geçidi'ne doğrudan bağlanır.",
       "anonymousLogin": "Anonim oturum açma",
       "keychainIdentity": "Anahtar zinciri kimliği",
       "passphrase": "Parola ifadesi",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Yerel yankı",
+      "options": {
+        "auto": "Yerel yankı: otomatik",
+        "on": "Yerel yankı: her zaman açık",
+        "off": "Yerel yankı: her zaman kapalı"
+      },
+      "hints": {
+        "auto": "Sunucu yankıyı üstlenene kadar yankılar",
+        "on": "Yankı yapacağını bildirip yapmayan cihazlar için. Yazdığınız parolalar da görünür",
+        "off": "Kendisi yankı yapan konsol portları için"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "Ortam değişkeni yok",
       "emptySubtitle": "Değişkenler bu sunucuya bağlanırken ayarlanır",
@@ -225,6 +279,15 @@
       "hint": "Yeniden sıralamak için basılı tutup sürükleyin · Son sunucuya ulaşmadan önce sırayla bağlanılır",
       "removeAriaLabel": "Atlama sunucusunu kaldır",
       "addButton": "Atlama sunucusu ekle"
+    },
+    "sshAgent": {
+      "option": "SSH ajanı",
+      "identityHint": "SSH ajanı kullanmak için “Kimlik yok” seçeneğini seçin.",
+      "anyKey": "Ajanın sunduğu herhangi bir anahtar",
+      "notHeld": "Şu anda ajanda değil",
+      "hint": "Anahtar, bağlanan cihazın ajanında kalır ve imzayı ajan atar. Donanım anahtarlarıyla çalışır.",
+      "reload": "Anahtarları yeniden yükle",
+      "desktopOnly": "SSH ajanıyla oturum açma yalnızca masaüstü uygulamasında çalışır."
     },
     "keySelector": {
       "inlinePrivateKey": "Satır içi özel anahtar",
@@ -314,6 +377,14 @@
       "autofillHint": "Voltius sunucunun doğrulama kodu sorusunu kendisi yanıtlar. Kasanız o zaman iki faktörü de tutar.",
       "autofillNeedsSecret": "Açmak için yukarıya geçerli bir TOTP gizli anahtarı girin.",
       "teamDisabled": "TOTP gizli anahtarları kişisel kasalarda kalır. Sunucu sorduğunda Voltius kodu size sorar."
+    },
+    "sudo": {
+      "password": "Sudo parolası",
+      "usesLogin": "Giriş parolasını kullanır",
+      "hint": "Yalnızca sadece <code>{{variable}}</code> içeren bir snippet çalıştırdığınızda terminale yazılır.",
+      "teamDisabled": "Sudo parolaları kişisel kasalarda kalır. Ekip ana bilgisayarında parolayı kendiniz yazın.",
+      "useLogin": "Sudo için giriş parolasını kullan",
+      "useLoginHint": "Voltius'un oturum açtığı parolayı gönderir."
     }
   }
 }

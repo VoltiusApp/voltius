@@ -1,3 +1,5 @@
+import { WorkspaceOverlay } from "@/components/shared/WindowPortal";
+import { WorkspaceDialogs } from "@/components/layout/WorkspaceDialogs";
 import { useEffect, useState } from "react";
 import { startSshLinks } from "@/services/hostLinks";
 import DesktopShell from "@/components/layout/DesktopShell";
@@ -5,10 +7,10 @@ import { lazyNamed } from "@/utils/lazyNamed";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import SplashScreen from "@/components/layout/SplashScreen";
 import AppLockOverlay from "@/components/layout/AppLockOverlay";
-import SettingsModal from "@/components/settings/SettingsModal";
-import { ImportExportModal } from "@/components/import-export/ImportExportModal";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { PendingSequenceModal } from "@/components/terminal/PendingSequenceModal";
+import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
+import { bindWindowDragRegions } from "@/services/windowDragRegion";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useInputUndo } from "@/hooks/useInputUndo";
 import { useSessionExpiration } from "@/hooks/useSessionExpiration";
@@ -35,19 +37,18 @@ import { startTeamVaultNames } from "@/services/teamVaultNames";
 import { startTeamDataScrub } from "@/services/teamDataScrub";
 import { startDeepLinks } from "@/services/deepLink";
 import { NotificationToastContainer } from "@/components/notifications/NotificationToastContainer";
-import ThemeCreator from "@/components/theme-creator/ThemeCreator";
 import { PromoHost } from "@/components/promos/PromoHost";
-import CloudAuthModal from "@/components/layout/CloudAuthModal";
-import EnrollModal from "@/components/enrollment/EnrollModal";
-import WhatsNewModal from "@/components/changelog/WhatsNewModal";
 import { EmailVerificationRequiredModal } from "@/components/notifications/EmailVerificationRequiredModal";
 import { SyncedPluginConsentHost } from "@/components/settings/SyncedPluginConsentHost";
 import { DeepLinkConfirmModal } from "@/components/terminal/DeepLinkConfirmModal";
 import { FileAccessRequestModal } from "@/components/shared/FileAccessRequestModal";
 import { DatabaseDiscoveryDialog } from "@/components/database/discovery/DatabaseDiscoveryDialog";
 import { TransactionCloseConfirm } from "@/components/database/TransactionCloseConfirm";
+import { UnsavedEditsCloseConfirm } from "@/components/panes/UnsavedEditsCloseConfirm";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
+import { VaultHistoryDialog } from "@/components/vaultHistory/VaultHistoryDialog";
+import { RecentlyDeletedDialog } from "@/components/recentlyDeleted/RecentlyDeletedDialog";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
 import { GlobalTransferQueue } from "@/components/filetransfer/GlobalTransferQueue";
 import { RuleSetPromptHost } from "@/components/permissions/RuleSetPromptHost";
@@ -98,6 +99,8 @@ function App() {
   useEffect(() => (ready ? startSshConfigOnboarding() : undefined), [ready]);
   const platform = usePlatform();
   useEffect(() => (platform && !isMobilePlatform(platform) ? holdQuitWhileTransactionsOpen() : undefined), [platform]);
+  // Tauri's own drag script always zooms on a double click, whatever System Settings says.
+  useEffect(() => (platform === "macos" ? bindWindowDragRegions(document, () => nativeWindowOf()) : undefined), [platform]);
   useEffect(() => watchSessionConnections(), []);
   const globalPendingInject = useSnippetStore((s) => s.globalPendingInject);
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
@@ -112,23 +115,21 @@ function App() {
   return (
     <div className="chrome-frame h-full w-full flex flex-col overflow-hidden animate-fadeIn">
       {isMobileShell ? <MobileShell /> : <DesktopShell />}
-      <SettingsModal />
-      <ImportExportModal />
 
+      <WorkspaceDialogs />
       <NotificationToastContainer />
       {!isMobileShell && <FileAccessRequestModal />}
-      <ThemeCreator />
       <PromoHost />
-      <CloudAuthModal />
-      <EnrollModal />
-      <WhatsNewModal />
       <EmailVerificationRequiredModal />
       <DeepLinkConfirmModal />
       <SyncedPluginConsentHost />
       <LanSyncIntroModal />
       <PairDeviceDialog />
+      <VaultHistoryDialog />
+      <RecentlyDeletedDialog />
       <DatabaseDiscoveryDialog />
       <TransactionCloseConfirm />
+      <UnsavedEditsCloseConfirm />
       <RuleSetPromptHost />
       <VaultIdentityDialogHost />
       <GlobalTransferQueue />
@@ -136,17 +137,19 @@ function App() {
       {/* Global snippet variable modal — triggered from OmniSearch, the
           snippets page and the mobile snippet list */}
       {globalPendingInject && (
-        <SnippetVariableModal
-          snippetName={globalPendingInject.snippet.name}
-          partialTemplate={globalPendingInject.partialTemplate}
-          userVars={globalPendingInject.userVars}
-          initialValues={globalPendingInject.initialValues}
-          onInject={(resolvedText, execute) => {
-            void injectPendingSnippet(globalPendingInject, resolvedText, execute);
-            setGlobalPendingInject(null);
-          }}
-          onClose={() => setGlobalPendingInject(null)}
-        />
+        <WorkspaceOverlay windowId={globalPendingInject.windowId}>
+          <SnippetVariableModal
+            snippetName={globalPendingInject.snippet.name}
+            partialTemplate={globalPendingInject.partialTemplate}
+            userVars={globalPendingInject.userVars}
+            initialValues={globalPendingInject.initialValues}
+            onInject={(values, execute) => {
+              void injectPendingSnippet(globalPendingInject, values, execute);
+              setGlobalPendingInject(null);
+            }}
+            onClose={() => setGlobalPendingInject(null)}
+          />
+        </WorkspaceOverlay>
       )}
 
       {/* Global snippet sequence variable modal */}

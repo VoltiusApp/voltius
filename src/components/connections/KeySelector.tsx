@@ -9,32 +9,37 @@ import {
   PickerTrigger,
 } from "@/components/shared/pickerParts";
 
+const AGENT_ICON = "lucide:shield-check";
+
 interface Props {
   value: string | null;
   keys: SshKey[];
   onChange: (id: string | null) => void;
   onGoToKeychain: () => void;
+  /** Offers the SSH agent beside the keys; `value` is null while it is chosen. */
+  agent?: { chosen: boolean; onChoose: () => void };
 }
 
-export default function KeySelector({ value, keys, onChange, onGoToKeychain }: Props) {
+export default function KeySelector({ value, keys, onChange, onGoToKeychain, agent }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const selected = keys.find((k) => k.id === value) ?? null;
-  const displayLabel = selected ? (selected.name ?? t("connections.keySelector.unnamedKey")) : t("connections.keySelector.inlinePrivateKey");
+  const displayLabel = agent?.chosen ? t("connections.sshAgent.option")
+    : selected ? (selected.name ?? t("connections.keySelector.unnamedKey")) : t("connections.keySelector.inlinePrivateKey");
 
   return (
     <div>
       <PickerTrigger
         buttonRef={buttonRef}
-        icon={selected ? "lucide:key" : "lucide:file-key"}
+        icon={agent?.chosen ? AGENT_ICON : selected ? "lucide:key" : "lucide:file-key"}
         label={displayLabel}
-        filled={!!selected}
+        filled={!!selected || !!agent?.chosen}
         open={open}
         onToggle={() => setOpen((o) => !o)}
         trailing={selected?.key_type ? (
-          <span className="text-[10px] text-(--t-text-dim) shrink-0">{selected.key_type}</span>
+          <span className="text-3xs text-(--t-text-dim) shrink-0">{selected.key_type}</span>
         ) : undefined}
       />
 
@@ -42,9 +47,17 @@ export default function KeySelector({ value, keys, onChange, onGoToKeychain }: P
         <PickerOption
           icon="lucide:file-key"
           label={t("connections.keySelector.inlinePrivateKey")}
-          active={value === null}
+          active={value === null && !agent?.chosen}
           onClick={() => { onChange(null); setOpen(false); }}
         />
+        {agent && (
+          <PickerOption
+            icon={AGENT_ICON}
+            label={t("connections.sshAgent.option")}
+            active={agent.chosen}
+            onClick={() => { agent.onChoose(); setOpen(false); }}
+          />
+        )}
 
         {keys.length > 0 && <PickerDivider />}
         {keys.map((key) => (
@@ -54,7 +67,7 @@ export default function KeySelector({ value, keys, onChange, onGoToKeychain }: P
             label={key.name ?? t("connections.keySelector.unnamedKey")}
             labelTone="primary"
             badge={key.key_type ? (
-              <span className="text-[10px] shrink-0 text-(--t-text-dim)">{key.key_type}</span>
+              <span className="text-3xs shrink-0 text-(--t-text-dim)">{key.key_type}</span>
             ) : undefined}
             active={value === key.id}
             onClick={() => { onChange(key.id); setOpen(false); }}

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface PillOption<T extends string> {
   value: T;
@@ -19,7 +20,6 @@ export function Pills<T extends string>({
   options: PillOption<T>[];
   value: T;
   onChange: (v: T) => void;
-  /** A tap on a disabled option lands here instead of changing the value. */
   onLocked?: (option: PillOption<T>) => void;
   labelled?: boolean;
 }) {
@@ -58,7 +58,8 @@ export function Pills<T extends string>({
   return (
     <div
       ref={containerRef}
-      className="relative flex gap-0.5 p-0.5 rounded-lg bg-(--t-bg-base) border border-(--t-border)"
+      role="group"
+      className="relative isolate flex gap-0.5 p-0.5 rounded-lg bg-(--t-bg-base) border border-(--t-border)"
     >
       <div
         className="absolute rounded-md pointer-events-none"
@@ -77,7 +78,9 @@ export function Pills<T extends string>({
           key={opt.value}
           type="button"
           aria-disabled={opt.disabled || undefined}
-          title={opt.title}
+          aria-pressed={value === opt.value}
+          aria-label={opt.icon && !labelled ? opt.label : undefined}
+          {...(opt.disabled ? reasonTitle(opt.title) : { title: opt.title })}
           onClick={() => (opt.disabled ? onLocked?.(opt) : onChange(opt.value))}
           className="relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
           style={{

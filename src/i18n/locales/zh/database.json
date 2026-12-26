@@ -57,7 +57,16 @@
       "test": "测试",
       "testTitle": "使用这些设置打开连接，然后关闭",
       "testSucceeded": "已连接到 {{name}}。",
-      "testFailed": "连接失败：{{error}}"
+      "testFailed": "连接失败：{{error}}",
+      "route": "连接方式",
+      "routeTcp": "TCP",
+      "routeSocket": "Unix 套接字",
+      "socketPath": "套接字路径",
+      "socketHint": "在最后一个跳板主机上打开。若数据库用户与该主机上的 SSH 用户同名，使用 unix_socket 的 MariaDB 和 MySQL 账户无需密码即可登录。",
+      "socketHintPostgres": "在最后一个跳板主机上打开。使用 peer 认证时，若数据库角色与该主机上的 SSH 用户同名，PostgreSQL 无需密码即可登录。也可以填写套接字所在目录，例如 /var/run/postgresql。",
+      "socketNeedsJumpHost": "请把数据库所在的主机添加为跳板主机，套接字在那里打开。",
+      "socketPathInvalid": "请输入绝对路径，例如 {{example}}。",
+      "socketStep": "正在打开套接字"
     },
     "card": {
       "openTitle": "打开数据库"
@@ -327,16 +336,20 @@
       "menu": "查找数据库…",
       "importFromHost": "从主机导入…",
       "title": "{{host}} 上的数据库",
-      "searching": "正在 {{host}} 上查找数据库容器…",
-      "emptyTitle": "没有正在运行的数据库容器",
-      "emptyBody": "通过 Docker 或 Podman 查找 PostgreSQL、MySQL、MariaDB 和 SQL Server 容器。",
+      "searching": "正在 {{host}} 上查找数据库…",
+      "emptyTitle": "未找到数据库",
+      "emptyBody": "查找 Docker 或 Podman 容器中以及直接安装在主机上的 PostgreSQL、MySQL、MariaDB 和 SQL Server。",
       "retry": "重试",
       "via": {
         "published": "已发布端口，经由 {{host}}",
         "container": "{{network}} 网络中的容器地址，每次连接时在 {{host}} 上查询",
-        "hostNetwork": "主机网络，经由 {{host}}"
+        "hostNetwork": "主机网络，经由 {{host}}",
+        "native": "经由 {{host}}"
       },
       "noAddress": "没有主机可访问的地址",
+      "native": "安装在主机上",
+      "nativeUncertain": "安装在主机上，或是容器发布的端口",
+      "containersSkipped": "未搜索容器：{{reason}}",
       "rootless": "无 root 的 Podman：主机无法访问容器地址。请发布端口后再导入，例如：",
       "duplicate": "已导入",
       "saved": "已导入",
@@ -737,7 +750,7 @@
         "reading": "正在读取表…",
         "progress": "正在读取表：{{done}} / {{total}}",
         "find": "查找表",
-        "notFound": "没有匹配的已显示表",
+        "notFound": "没有匹配的表",
         "keysOnly": "仅键",
         "tables": "表",
         "all": "全部",
@@ -757,7 +770,8 @@
         "desktopOnly": "ER 图仅在桌面端可用。",
         "show": "在 ER 图中显示",
         "layoutFailed": "无法加载图表布局。",
-        "addHidden": "按 Enter 添加 {{name}}"
+        "onlyMatches": "仅匹配项",
+        "showMore_other": "再显示 {{n}} 个"
       },
       "copyTable": {
         "title": "复制表",

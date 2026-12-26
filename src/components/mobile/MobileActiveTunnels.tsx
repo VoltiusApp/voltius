@@ -6,7 +6,10 @@ import { useActiveTunnelCards } from "@/hooks/useActiveTunnelCards";
 import { formatActiveTunnelLabel, getLocalTunnelHttpUrl } from "@/utils/tunnelFormat";
 import { sessionLabel } from "@/utils/sessionLabel";
 import { TunnelStatusDot } from "@/components/shared/TunnelStatusDot";
-import { TunnelTypeBadge } from "@/components/port_forwarding/ActiveTunnelsSection";
+import { TunnelOriginBadge, TunnelTypeBadge } from "@/components/port_forwarding/ActiveTunnelsSection";
+import { AlwaysForwardButton, HostPortsButton } from "@/components/port_forwarding/AlwaysForwardButton";
+import { forwardingPause } from "@/services/detectedPorts";
+import { TextActionButton } from "@/components/shared/TextActionButton";
 
 function RowButton({ icon, label, busy, onTap }: { icon: string; label: string; busy?: boolean; onTap: () => void }) {
   return (
@@ -25,7 +28,7 @@ function TunnelRow({ dot, title, badges, detail, error, children }: { dot: React
           <span className="text-sm font-medium text-(--t-text-primary) truncate">{title}</span>
           {badges}
         </div>
-        <div className={`text-[11px] font-mono truncate ${error ? "text-red-400" : "text-(--t-text-dim)"}`}>{detail}</div>
+        <div className={`text-2xs font-mono truncate ${error ? "text-red-400" : "text-(--t-text-dim)"}`}>{detail}</div>
       </div>
       {children}
     </div>
@@ -35,21 +38,17 @@ function TunnelRow({ dot, title, badges, detail, error, children }: { dot: React
 /** Auto-detected and ad-hoc forwards of every connected host, which mobile has no Ports panel for. */
 export default function MobileActiveTunnels() {
   const { t } = useTranslation();
-  const { sessionCards, totalTunnelCount, isKeyBusy, pause, resume, deletePaused } = useActiveTunnelCards();
-  if (totalTunnelCount === 0) return null;
-
-  const autoBadge = (auto: boolean) => (
-    <span className={`text-[10px] px-1 py-0.5 rounded-sm font-medium shrink-0 leading-none ${auto ? "bg-purple-500/20 text-purple-400" : "bg-(--t-bg-subtle) text-(--t-text-muted)"}`}>
-      {auto ? t("portForwarding.activeTunnels.auto") : t("portForwarding.activeTunnels.adHoc")}
-    </span>
-  );
+  const { sessionCards, sectionTitleKey, alwaysForward, isKeyBusy, pause, forward, deletePaused } = useActiveTunnelCards({ keepPaused: true });
+  if (sessionCards.length === 0) return null;
 
   return (
     <div data-pf-active-section className="pb-2">
-      <div className="px-4 pt-2 pb-1 text-xs font-medium text-(--t-text-dim)">{t("portForwarding.activeTunnels.sectionTitle")}</div>
-      {sessionCards.map(({ session, tunnels, suppressedPorts }) => (
+      <div className="px-4 pt-2 pb-1 text-xs font-medium text-(--t-text-dim)">{t(sectionTitleKey)}</div>
+      {sessionCards.map(({ session, state, tunnels, suppressedPorts, detectedPorts }) => {
+        const autoForward = forwardingPause(t, session.id, state);
+        return (
         <div key={session.id}>
-          <div className="px-4 pt-1 text-[11px] text-(--t-text-dim) truncate">{sessionLabel(session)}</div>
+          <div className="px-4 pt-1 text-2xs text-(--t-text-dim) truncate">{sessionLabel(session)}</div>
           {tunnels.map((tunnel) => {
             const isError = typeof tunnel.state === "object" && "error" in tunnel.state;
             const webUrl = isError ? null : getLocalTunnelHttpUrl(tunnel.tunnel_type ?? "local", tunnel.remote_port, tunnel.local_port, tunnel.bind_host);
@@ -60,7 +59,7 @@ export default function MobileActiveTunnels() {
                 title={tunnel.tunnel_type === "dynamic"
                   ? t("portForwarding.activeTunnels.socksPortLabel", { port: tunnel.local_port })
                   : t("portForwarding.activeTunnels.portLabel", { port: tunnel.remote_port })}
-                badges={<>{autoBadge(tunnel.origin.type === "auto")}<TunnelTypeBadge tunnelType={tunnel.tunnel_type} /></>}
+                badges={<><TunnelOriginBadge type={tunnel.origin.type} /><TunnelTypeBadge tunnelType={tunnel.tunnel_type} /></>}
                 detail={isError ? (tunnel.state as { error: string }).error : formatActiveTunnelLabel(tunnel)}
                 error={isError}
               >
@@ -74,15 +73,29 @@ export default function MobileActiveTunnels() {
               key={`suppressed-${port}`}
               dot={<TunnelStatusDot status="idle" />}
               title={t("portForwarding.activeTunnels.portLabel", { port })}
-              badges={autoBadge(true)}
+              badges={<TunnelOriginBadge type="auto" />}
               detail={`${port} → 127.0.0.1:${port}`}
             >
-              <RowButton icon="lucide:play" label={t("portForwarding.activeTunnels.resumeForwarding")} busy={isKeyBusy(`${session.id}-${port}`)} onTap={() => void resume(session.id, port)} />
+              <RowButton icon="lucide:play" label={t("portForwarding.activeTunnels.resumeForwarding")} busy={isKeyBusy(`${session.id}-${port}`)} onTap={() => void forward(session.id, port)} />
               <RowButton icon="lucide:trash-2" label={t("common.action.delete")} onTap={() => deletePaused(session.id, port)} />
             </TunnelRow>
           ))}
+          {detectedPorts.map((port) => (
+            <TunnelRow
+              key={`detected-${port}`}
+              dot={<TunnelStatusDot status="idle" />}
+              title={t("portForwarding.activeTunnels.portLabel", { port })}
+              badges={null}
+              detail={t("terminal.ports.notForwarded")}
+            >
+              <TextActionButton size="touch" label={t("terminal.ports.forward")} disabled={isKeyBusy(`${session.id}-${port}`)} onClick={() => void forward(session.id, port)} />
+            </TunnelRow>
+          ))}
+          <HostPortsButton touch icon={autoForward.icon} label={autoForward.label} disabledReason={autoForward.disabledReason} onClick={() => void autoForward.toggle()} />
+          {detectedPorts.length > 0 && <AlwaysForwardButton touch always={alwaysForward(session.id)} />}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

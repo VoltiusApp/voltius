@@ -1,6 +1,6 @@
 import { writeClipboard } from "../../utils/clipboard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { invoke } from "@/lib/invoke";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
@@ -17,13 +17,15 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useTeamSessionStore } from "@/stores/teamSessionStore";
 import { useConnection } from "@/hooks/useAllConnections";
 import { getConnectionIcon, getConnectionIconColor, getDistroColor, getDistroIcon, getDistroLabel } from "@/utils/icons";
-import { connectionIconKey } from "@/utils/iconOptions";
+import { sessionConnectionIconKey } from "@/utils/iconOptions";
 import { sshGetSystemInfo, type SystemInfo } from "@/services/ssh";
 import { closeSessionTabs } from "@/services/closeSession";
 import { TabCloseControl } from "@/components/shared/TabCloseControl";
 import { sessionMenuItems } from "@/utils/sessionMenuItems";
+import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { sessionLabel } from "@/utils/sessionLabel";
-import { sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { sessionAddress, sessionUserAtHost } from "@/components/terminal/sessionOverlay";
+import { HostPortLabel } from "@/components/terminal/HostPortLabel";
 import { focusSession } from "@/hooks/useTerminal";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { StatusDot } from "@/components/shared/StatusDot";
@@ -31,7 +33,10 @@ import { SessionTypeBadge } from "@/components/panes/SessionTypeBadge";
 import { latencyColor, sessionStatusTone } from "@/utils/statusTone";
 import type { TerminalSession } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { EDITOR_ICON } from "@/lib/conceptIcons";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
+import { useHoverPopover } from "@/hooks/useHoverPopover";
+import { hostAndPort } from "@/utils/connectionType";
 
 interface ConnectedSystemInfo {
   os_name: string;
@@ -112,35 +117,33 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     focusSession(session.id);
   };
 
-  // Distro popover
-  const [showDistroInfo, setShowDistroInfo] = useState(false);
+  const distroPopover = useHoverPopover<HTMLSpanElement>();
   const { copied: copiedDistro, flash: flashCopiedDistro } = useCopiedFlash(1200);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [localSystemInfo, setLocalSystemInfo] = useState<ConnectedSystemInfo | null>(null);
   const systemInfoFetchedRef = useRef(false);
-  const distroTriggerRef = useRef<HTMLSpanElement>(null);
-  const [distroRect, setDistroRect] = useState<DOMRect | null>(null);
 
   // Latency sparkline
   const latencyHistoryRef = useRef<number[]>([]);
-  const [showSparkline, setShowSparkline] = useState(false);
+  const latencyPopover = useHoverPopover<HTMLDivElement>();
   const [sparklineSnapshot, setSparklineSnapshot] = useState<number[]>([]);
-  const latencyTriggerRef = useRef<HTMLDivElement>(null);
-  const [latencyRect, setLatencyRect] = useState<DOMRect | null>(null);
 
   const isMaximized = maximizedPaneId === paneId;
   const excludedFromBroadcast = broadcastActive && (!acceptsTerminalInput(session) || (!!mpState && mpState.controlHolder !== "" && mpState.controlHolder !== mpState.myUserId));
-  const connectionIcon = session.type === "ssh" && connection ? connectionIconKey(connection) : null;
+  const connectionIcon = sessionConnectionIconKey(session, connection);
   const displayConnectionIcon = connectionIcon ? getConnectionIcon(connectionIcon) : null;
   const localOsName = localSystemInfo?.os_name ?? "linux";
   const showDistroPopover = !!connection?.distro || session.type === "local";
-  const icon = displayConnectionIcon ?? (session.type === "local" ? localSystemIcon(localOsName) : session.type === "serial" ? "lucide:ethernet-port" : "lucide:radio-tower");
+  const icon = displayConnectionIcon ?? (session.type === "local" ? localSystemIcon(localOsName) : session.type === "serial" ? "lucide:ethernet-port" : session.type === "editor" ? EDITOR_ICON : "lucide:radio-tower");
   const iconBg = connectionIcon ? getConnectionIconColor(connectionIcon) : session.type === "local" ? localSystemColor(localOsName) : undefined;
   const subtitle = session.type === "serial" && session.serialConfig
     ? `${session.serialConfig.port} · ${session.serialConfig.baud}`
     : session.type === "ssh" && connection
       ? sessionUserAtHost(session, connection)
-      : null;
+      : session.type === "telnet" && connection
+        ? hostAndPort(connection)
+        : null;
+  const sshAddress = session.type === "ssh" && connection ? sessionAddress(session, connection) : null;
 
   // ── Latency history buffer ────────────────────────────────────────────────
 
@@ -153,8 +156,8 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
   }, [latencyMs, pingStatus]);
 
   useEffect(() => {
-    if (showSparkline) setSparklineSnapshot([...latencyHistoryRef.current]);
-  }, [showSparkline]);
+    if (latencyPopover.open) setSparklineSnapshot([...latencyHistoryRef.current]);
+  }, [latencyPopover.open]);
 
   useEffect(() => {
     if (session.type !== "local" || session.status !== "connected") {
@@ -175,13 +178,12 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
   // ── Handlers ─────────────────────────────────────────────────────────────
 
   const handleDistroMouseEnter = useCallback(() => {
-    if (distroTriggerRef.current) setDistroRect(distroTriggerRef.current.getBoundingClientRect());
-    setShowDistroInfo(true);
+    distroPopover.show();
     if (!systemInfoFetchedRef.current && session.type === "ssh" && session.status === "connected") {
       systemInfoFetchedRef.current = true;
       sshGetSystemInfo(session.id).then(setSystemInfo).catch(() => {});
     }
-  }, [session.id, session.type, session.status]);
+  }, [distroPopover.show, session.id, session.type, session.status]);
 
   const handleDistroClick = () => {
     const text = session.type === "local"
@@ -196,11 +198,6 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     if (!text) return;
     writeClipboard(text).catch(() => {});
     flashCopiedDistro();
-  };
-
-  const handleLatencyMouseEnter = () => {
-    if (latencyTriggerRef.current) setLatencyRect(latencyTriggerRef.current.getBoundingClientRect());
-    setShowSparkline(true);
   };
 
   const handleLatencyClick = () => {
@@ -249,6 +246,7 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     onClose: handleClosePane,
     scope: "pane",
     onRename: () => setRenaming(true),
+    pluginItems: sessionPluginMenuItems(session, active),
     extras: [
       {
         label: t("panes.header.split"),
@@ -301,14 +299,14 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
     >
       <div onMouseDown={beginDrag} className="min-w-0 flex-1 flex items-center gap-2 cursor-grab active:cursor-grabbing self-stretch">
         <span
-          ref={distroTriggerRef}
+          ref={distroPopover.triggerRef}
           className={`size-5 rounded-md flex items-center justify-center shrink-0 transition-opacity${showDistroPopover ? " hover:opacity-75 cursor-pointer" : ""}`}
           style={{
             background: iconBg ?? "var(--t-bg-elevated)",
             color: iconBg ? "#fff" : "var(--t-text-secondary)",
           }}
           onMouseEnter={showDistroPopover ? handleDistroMouseEnter : undefined}
-          onMouseLeave={showDistroPopover ? () => setShowDistroInfo(false) : undefined}
+          onMouseLeave={distroPopover.close}
           onMouseDown={showDistroPopover ? (e) => e.stopPropagation() : undefined}
           onClick={showDistroPopover ? handleDistroClick : undefined}
         >
@@ -342,11 +340,11 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
         {subtitle && (
           <span
             className="hidden md:flex items-center truncate max-w-44 text-(--t-text-dim) px-1 -mx-1 hover:bg-(--t-bg-card-hover) transition-colors cursor-pointer self-stretch"
-            title={subtitle}
+            title={sshAddress ?? subtitle}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={handleCopySubtitle}
           >
-            {copied ? t("panes.header.copied") : subtitle}
+            {copied ? t("panes.header.copied") : sshAddress ? <HostPortLabel address={sshAddress} /> : subtitle}
           </span>
         )}
       </div>
@@ -368,10 +366,9 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
         <StatusDot tone={sessionStatusTone(session.status)} size="sm" />
         {pingEnabled && session.type === "ssh" && pingStatus === "up" && latencyMs !== undefined && (
           <div
-            ref={latencyTriggerRef}
+            ref={latencyPopover.triggerRef}
             className="flex items-center self-stretch px-1 hover:bg-(--t-bg-card-hover) transition-colors cursor-pointer"
-            onMouseEnter={handleLatencyMouseEnter}
-            onMouseLeave={() => setShowSparkline(false)}
+            {...latencyPopover.bind}
             onClick={handleLatencyClick}
             title={t("panes.header.latencyTooltip", { ms: latencyMs })}
           >
@@ -415,8 +412,8 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
       {pos && <ContextMenu items={menuItems} pos={pos} onClose={close} />}
 
       {/* System info popover — portal to escape overflow-hidden pane */}
-      {showDistroInfo && distroRect && showDistroPopover && createPortal(
-        <div style={{ ...tooltipStyle, top: distroRect.bottom + 6, left: distroRect.left, display: "flex", alignItems: "center", gap: 10, whiteSpace: "nowrap" }}>
+      {distroPopover.rect && showDistroPopover && createWindowPortal(
+        <div style={{ ...tooltipStyle, top: distroPopover.rect.bottom + 6, left: distroPopover.rect.left, display: "flex", alignItems: "center", gap: 10, whiteSpace: "nowrap" }}>
           <Icon
             icon={icon}
             width={22}
@@ -458,8 +455,8 @@ export function PaneHeader({ paneId, session, active }: { paneId: string; sessio
       )}
 
       {/* Latency sparkline popover — portal to escape overflow-hidden pane */}
-      {showSparkline && latencyRect && sparklineSnapshot.length >= 2 && createPortal(
-        <div style={{ ...tooltipStyle, top: latencyRect.bottom + 6, left: latencyRect.left }}>
+      {latencyPopover.rect && sparklineSnapshot.length >= 2 && createWindowPortal(
+        <div style={{ ...tooltipStyle, top: latencyPopover.rect.bottom + 6, left: latencyPopover.rect.left }}>
           <svg width={80} height={20} style={{ display: "block" }}>
             <polyline
               points={spPoints}

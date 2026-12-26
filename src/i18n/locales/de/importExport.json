@@ -97,16 +97,22 @@
       "resultError": "Fehler: {{error}}",
       "resultImportedWithErrors_one": "{{count}} Element{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
       "resultImportedWithErrors_other": "{{count}} Elemente{{vaultNote}} importiert, {{errors}} fehlgeschlagen.",
+      "resultUnresolvedLinks_one": "{{count}} Verknüpfung konnte nicht wiederhergestellt werden: {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} Verknüpfungen konnten nicht wiederhergestellt werden: {{items}}.",
+      "resultOriginalsKept_one": "{{count}} Original wurde behalten, weil seine Kopie unvollständig ist.",
+      "resultOriginalsKept_other": "{{count}} Originale wurden behalten, weil ihre Kopien unvollständig sind.",
       "groupNotImported": "Nicht importiert",
       "viaJump": "über {{hosts}}",
       "teamKeysWarning": "Diese privaten Schlüssel werden mit allen Mitgliedern von {{team}} geteilt.",
+      "newerBackup": "Diese Sicherung stammt aus einer neueren Version von Voltius. Was diese Version nicht kennt, wird ausgelassen. Aktualisiere Voltius, um alles zu importieren.",
       "notice": {
         "pattern": "Muster: wird auf passende Hosts angewendet, nicht einzeln importiert",
         "match": "Match-Block: nicht unterstützt, ignoriert",
         "include": "Include konnte nicht gelesen werden",
         "includeOutside": "Include außerhalb von ~/.ssh: nicht gelesen",
         "key": "IdentityFile-Pfad enthält Tokens, die nicht aufgelöst werden können",
-        "proxyCommand": "ProxyCommand wird noch nicht unterstützt"
+        "proxyCommand": "ProxyCommand wird noch nicht unterstützt",
+        "unreadable": "Nicht lesbar: Termius hat für diese Einträge keine ID gespeichert"
       }
     },
     "fileInput": {
@@ -136,6 +142,7 @@
         "shortcuts": { "label": "Tastenkürzel" },
         "appSettings": { "label": "App-Einstellungen" },
         "recentPeople": { "label": "Letzte Personen" },
+        "sftpPairs": { "label": "SFTP-Paare" },
         "vaults": { "label": "Tresore" }
       },
       "describe": {
@@ -149,6 +156,8 @@
         "appSettingsDefault": "Standardeinstellungen",
         "recentPeople_one": "{{count}} letzte Person",
         "recentPeople_other": "{{count}} letzte Personen",
+        "sftpPairs_one": "{{count}} gespeichertes Paar",
+        "sftpPairs_other": "{{count}} gespeicherte Paare",
         "vaults_one": "{{count}} Tresor",
         "vaults_other": "{{count}} Tresore"
       }
@@ -187,13 +196,23 @@
       },
       "putty": {
         "sub": ".reg oder Sitzung",
-        "hint": "Liest gespeicherte Sitzungen unter Windows aus der Registry, unter Linux und macOS aus ~/.putty/sessions. Du kannst auch einen .reg-Export ablegen oder Sitzungsdateien einfügen. SSH- und serielle Sitzungen, Proxys und Tunnel werden importiert, Schlüsseldateien nicht.",
+        "hint": "Liest gespeicherte Sitzungen unter Windows aus der Registry, unter Linux und macOS aus ~/.putty/sessions. Du kannst auch einen .reg-Export ablegen oder Sitzungsdateien einfügen. SSH-, serielle und Telnet-Sitzungen, Proxys und Tunnel werden importiert, Schlüsseldateien nicht.",
         "placeholder": "Lege hier einen PuTTY-.reg-Export ab oder füge Sitzungsdateien ein…"
       },
       "securecrt": {
         "sub": "Sitzungs-.ini · XML-Export",
-        "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH- und serielle Sitzungen werden mit ihren gespeicherten Passwörtern importiert; Telnet, RLogin, Raw und andere Protokolle werden übersprungen.",
+        "hint": "Das automatische Auslesen liest die lokale Konfiguration von SecureCRT. Du kannst auch eine Sitzungs-.ini aus Config/Sessions ablegen oder die XML-Datei aus File → Export Settings. SSH-, serielle und Telnet-Sitzungen werden importiert, SSH- und Telnet-Sitzungen mit ihren gespeicherten Passwörtern; RLogin, Raw und andere Protokolle werden übersprungen.",
         "placeholder": "Lege hier eine SecureCRT-Sitzungs-.ini oder eine Export-Settings-.xml ab oder füge ihren Inhalt ein…"
+      },
+      "remmina": {
+        "sub": "Profile · .remmina",
+        "hint": "Liest Remmina-Profile aus ~/.local/share/remmina (Linux). Du kannst auch eine .remmina-Datei ablegen. RDP-, VNC- und SSH-Profile werden mit ihren gespeicherten Passwörtern importiert, außer Passwörtern im Schlüsselbund des Systems; andere Protokolle werden übersprungen.",
+        "placeholder": "Lege hier ein .remmina-Profil ab oder füge seinen Inhalt ein…"
+      },
+      "rdpfile": {
+        "sub": "Remotedesktop .rdp",
+        "hint": "Öffne eine .rdp-Datei, die mit Remotedesktopverbindung gespeichert wurde. Das gespeicherte Passwort ist an das Windows-Konto gebunden, das sie geschrieben hat, und wird nicht importiert.",
+        "placeholder": "Lege hier eine .rdp-Datei ab oder füge ihren Inhalt ein…"
       }
     },
     "menu": {

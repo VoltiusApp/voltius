@@ -8,6 +8,7 @@ import { chevronRotateStyle } from "@/utils/icons";
 import { searchMatcher } from "@/utils/search";
 import { usePopoverFade } from "@/hooks/useDelayedUnmount";
 import { onDocumentMouseDown } from "@/lib/documentPress";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface DropdownOption<T extends string> {
   value: T;
@@ -187,7 +188,7 @@ export function ToolbarDropdown<T extends string>({
           aria-disabled={menuLocked ? true : undefined}
           aria-label={menuLocked}
           className={toolbarChevronClass(fill)}
-          title={menuLocked ?? t("common.action.moreOptions")}
+          {...reasonTitle(menuLocked, t("common.action.moreOptions"))}
         >
           <span className="[&_path]:stroke-3">
             <Icon icon="lucide:chevron-down" width={20} style={chevronRotateStyle(open)} />
@@ -201,14 +202,17 @@ export function ToolbarDropdown<T extends string>({
   return (
     <div className={`relative ${className}`} ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={label ?? options?.find((o) => "value" in o && o.value === value)?.label ?? t("common.action.moreOptions")}
         className="flex items-center gap-1 px-2 h-8 rounded-lg transition-colors text-(--t-text-primary) hover:text-(--t-tab-active-text)"
       >
         <div className="relative">
           <Icon icon={icon} width={24} />
           {selectionCount > 0 && (
             <span
-              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-[9px] font-bold px-0.5 leading-none"
+              className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-3xs font-bold px-0.5 leading-none"
               style={{ background: "var(--t-accent)", color: "var(--t-on-accent)" }}
             >
               {selectionCount}

@@ -20,7 +20,7 @@ export function RoleChip({ role }: { role: TeamRole }) {
   return (
     <span className="relative inline-flex items-center" style={{ verticalAlign: "middle" }}>
       <span
-        className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 cursor-default"
+        className="inline-flex items-center gap-1 text-3xs font-medium px-2 py-0.5 rounded-full shrink-0 cursor-default"
         style={{ color, background: bg }}
         onMouseEnter={() => setShowTip(true)}
         onMouseLeave={() => setShowTip(false)}
@@ -75,7 +75,7 @@ export function RoleBadges({
         <span className={INLINE_WRAPPER_CLASS}>
           <button
             onClick={(e) => { e.stopPropagation(); onAddRole(); }}
-            className="text-[10px] transition-colors"
+            className="text-3xs transition-colors"
             style={{ color: "var(--t-text-dim)" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-accent)"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-dim)"; }}
@@ -88,7 +88,7 @@ export function RoleBadges({
     }
     return (
       <span className={INLINE_WRAPPER_CLASS}>
-        <span className="text-[10px] text-(--t-text-dim)">{t("members.noRole")}</span>
+        <span className="text-3xs text-(--t-text-dim)">{t("members.noRole")}</span>
         {marker}
       </span>
     );

@@ -57,6 +57,7 @@
       "stop": "Durdur",
       "leave": "Ayrıl",
       "waitingForKey": "Ana bilgisayar bekleniyor…",
+      "reconnecting": "Yeniden bağlanıyor…",
       "keyFailed": "Ana bilgisayar anahtarı paylaşmadı",
       "typingNeedsControl": "İzliyorsunuz. Yazmak için kontrol isteyin.",
       "typingEnded": "Bu paylaşılan oturum sona erdi."
@@ -96,6 +97,15 @@
       "sectionSaved": "KAYITLI",
       "sectionActive": "ETKİN",
       "sectionSuppressed": "GİZLENEN",
+      "sectionDetected": "ALGILANAN",
+      "notForwarded": "yönlendirilmedi",
+      "forward": "Yönlendir",
+      "alwaysForward": "Bu sunucuda her zaman yönlendir",
+      "alwaysForwardUnavailable": "Bu sunucunun ayarları buradan değiştirilemez",
+      "pauseAuto": "Otomatik yönlendirmeyi duraklat",
+      "resumeAuto": "Otomatik yönlendirmeyi sürdür",
+      "pauseUnavailable": "Bu sunucu portları otomatik yönlendirmiyor",
+      "paused": "duraklatıldı",
       "header": {
         "title": "Portlar",
         "activeCount": "{{count}} etkin",
@@ -110,6 +120,13 @@
       },
       "toast": {
         "viewPorts": "Portları görüntüle →",
+        "always": "Her zaman",
+        "detectedOne": "{{port}} portu algılandı",
+        "detectedOneOn": "{{host}} üzerinde {{port}} portu algılandı",
+        "detectedMany_one": "{{count}} port algılandı",
+        "detectedMany_other": "{{count}} port algılandı",
+        "detectedManyOn_one": "{{host}} üzerinde {{count}} port algılandı",
+        "detectedManyOn_other": "{{host}} üzerinde {{count}} port algılandı",
         "forwardedOne": "{{port}} portu → localhost:{{localPort}} yönlendirildi",
         "forwardedMany_one": "{{count}} port yönlendirildi",
         "forwardedMany_other": "{{count}} port yönlendirildi",
@@ -309,7 +326,13 @@
         "allowProxyCommandAndRetry": "Bu komuta bu cihazda izin ver ve bağlan",
         "proxyCommandNotAllowed": "Bu sunucu, bu cihazda henüz izin verilmemiş bir komut üzerinden bağlanıyor:",
         "allowProxyCommandFailed": "İzin kaydedilemedi: {{error}}",
-        "dismiss": "Kapat"
+        "dismiss": "Kapat",
+        "allowLocalHostAndRetry": "Bu ayarları bu cihazda onayla ve bağlan",
+        "localHostTitle": "Bu yerel terminale izin verilsin mi?",
+        "localHostHomeDirectory": "ana dizin",
+        "localHostNone": "yok",
+        "localHostNotAllowed": "Bu yerel ana bilgisayar, bu cihazda henüz onaylanmamış komutlar çalıştırır:",
+        "allowLocalHostFailed": "Onay kaydedilemedi: {{error}}"
       },
       "hostKeyConflict": {
         "title": "SUNUCU ANAHTARI DEĞİŞTİ",
@@ -322,7 +345,14 @@
         "unknownTitle": "DOĞRULANMAMIŞ SUNUCU ANAHTARI",
         "unknownDescription": "<host>{{address}}</host> bu cihazın tanımadığı bir anahtar sundu.",
         "certificateExpected": "Güvenilen bir sertifika yetkilisi bu sunucuyu kapsıyor, ancak sunucu o yetkiliden geçerli bir sertifika sunmadı. Bu anahtara yalnızca parmak izini başka bir yoldan doğruladıysanız güvenin.",
-        "trust": "Bu anahtara güven"
+        "trust": "Bu anahtara güven",
+        "certificate": {
+          "title": "SERTİFİKA DEĞİŞTİ",
+          "description": "<host>{{address}}</host> sunucusunun sertifikası değişti.",
+          "unknownTitle": "DOĞRULANMAMIŞ SERTİFİKA",
+          "unknownDescription": "<host>{{address}}</host> bu cihazın tanımadığı bir sertifika sundu.",
+          "trust": "Bu sertifikaya güven"
+        }
       },
       "passphrasePrompt": {
         "title": "ANAHTAR PAROLA İFADESİ GEREKLİ",
@@ -370,6 +400,10 @@
         "ownNote": "Yalnızca siz. Ekip arkadaşlarınız sunucunun kendi ayarlarını kullanmaya devam eder.",
         "teamNote": "Herkes, {{host}} sunucusunu tüm ekip için günceller. Yalnızca ben, sunucuyu olduğu gibi bırakır."
       },
+      "agentWait": {
+        "title": "SSH ajanı bekleniyor",
+        "description": "İstenirse güvenlik anahtarınızın PIN'ini girin, ardından anahtar yanıp söndüğünde ona dokunun. Ya da isteği ajanınızda onaylayın."
+      },
       "authQuestion": {
         "title": "Sunucu soruyor",
         "host": "{{host}} oturumu",
@@ -382,10 +416,13 @@
       "badge": {
         "ssh": "SSH",
         "serial": "SERİ",
+        "telnet": "TELNET",
         "local": "YEREL"
       },
       "localSystemFallback": "Yerel sistem",
       "serialFallback": "seri",
+      "telnetUnencrypted": "Şifrelenmemiş",
+      "telnetPlaintext": "Telnet, parolalar dahil her şeyi açık metin olarak gönderir. Bu trafiği ağın geri kalanından uzak tutmak için bir atlama sunucusu üzerinden bağlanın.",
       "pingUp": "Erişilebilir · {{ms}} ms",
       "pingDown": "Erişilemiyor",
       "pingUnknown": "Bilinmiyor",
@@ -401,6 +438,9 @@
       "serialRtsFlowControlled": "RTS, RTS/CTS akış denetimi tarafından yönetiliyor",
       "serialBreak": "Break sinyali gönder",
       "systemMetricsTitle": "Sistem ölçümleri",
+      "detectedPorts_one": "{{count}} algılandı",
+      "detectedPorts_other": "{{count}} algılandı",
+      "detectionOff": "kapalı",
       "activeTunnels_one": "{{count}} etkin tünel",
       "activeTunnels_other": "{{count}} etkin tünel",
       "cpu": "CPU %{{pct}}",
@@ -413,7 +453,8 @@
     "xterm": {
       "linkTooltip": "Açmak için Alt+tıklayın",
       "sessionClosed": "Oturum kapandı",
-      "serialClosed": "Seri bağlantı kapandı"
+      "serialClosed": "Seri bağlantı kapandı",
+      "restoredNewShell": "Önceki oturum sunucuda sona erdi. Yeni kabuk başlatıldı."
     },
     "pasteImage": {
       "uploading": "Ekran görüntüsü yükleniyor",

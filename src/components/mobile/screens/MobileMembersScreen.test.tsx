@@ -198,7 +198,7 @@ describe("MobileMembersScreen", () => {
     }
     expect(document.querySelector("[data-role-pick]")).toBeNull();
     expect(q(container, "[data-test-offboarding]")).toBeNull();
-    expect(toastMessages()).toEqual(Array(3).fill("members.permissions.youLack"));
+    expect(toastMessages()).toEqual(["members.permissions.youLack"]);
   });
 
   test("long_press_on_an_out_of_reach_member_shows_the_reason_and_selects_nothing", () => {

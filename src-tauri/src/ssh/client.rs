@@ -1,9 +1,9 @@
 use crate::error::{AppError, ErrorCode};
 use crate::host_authorities::{self, verify_host_certificate};
 use crate::knock::{self, KnockError, KnockSpec};
-use crate::known_hosts::{ConflictPrompt, KnownHostsStore, PendingConflicts};
+use crate::known_hosts::{ConflictPrompt, FirstSight, KnownHostsStore, PendingConflicts};
 use crate::port_forward::{RemoteRoute, RemoteRouteMap};
-use crate::proxy::{self, ProxyError, ProxySpec};
+use crate::proxy::{self, authority, ProxyError, ProxySpec};
 use crate::ssh::auth_prompt::{AuthAsk, Hop, PendingPrompts, PromptItem, PromptKindTag};
 use russh::client::{self, AuthResult, KeyboardInteractiveAuthResponse, Prompt};
 use russh::keys::ssh_key::{Fingerprint, HashAlg};
@@ -12,6 +12,7 @@ use russh::{MethodKind, MethodSet};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::AppHandle;
 use tauri::Emitter;
 use tokio::net::TcpStream;
@@ -26,6 +27,8 @@ pub struct JumpHostConnect {
     pub password: Option<String>,
     pub private_key: Option<String>,
     pub passphrase: Option<String>,
+    #[serde(default)]
+    pub auth_timeout_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -37,6 +40,7 @@ pub enum SshStep {
     Authenticating,
     OpeningShell,
     ResolvingContainer,
+    OpeningSocket,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -262,7 +266,11 @@ impl client::Handler for SshClient {
                 self.port,
                 fp.to_string(),
                 self.conflict_prompt.as_ref(),
-                certificate_expected,
+                if certificate_expected {
+                    FirstSight::CaExpected
+                } else {
+                    FirstSight::Pin
+                },
             )
             .await
             .map_err(HopError::HostKey)?;
@@ -326,7 +334,7 @@ async fn open_agent_channel(
             .await;
         return;
     }
-    match connect_local_agent().await {
+    match super::agent::connect().await {
         Ok(agent) => {
             reply.accept().await;
             tokio::spawn(crate::port_forward::pipe::pump(
@@ -338,18 +346,6 @@ async fn open_agent_channel(
         }
         Err(_) => reply.reject(russh::ChannelOpenFailure::ConnectFailed).await,
     }
-}
-
-#[cfg(unix)]
-async fn connect_local_agent() -> std::io::Result<tokio::net::UnixStream> {
-    let path = std::env::var_os("SSH_AUTH_SOCK").ok_or(std::io::ErrorKind::NotFound)?;
-    tokio::net::UnixStream::connect(path).await
-}
-
-#[cfg(windows)]
-async fn connect_local_agent() -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient>
-{
-    tokio::net::windows::named_pipe::ClientOptions::new().open(r"\\.\pipe\openssh-ssh-agent")
 }
 
 pub struct ConnectedSession {
@@ -369,6 +365,9 @@ pub struct ConnectedSession {
     /// Set when the host shares one connection between its tabs: what a new tab
     /// must match (target, user, credentials, route) to open its shell on this one.
     pub share_key: Option<String>,
+    /// True when this dial created a new shell rather than attaching to an existing
+    /// multiplexer session (whose replayed scrollback must not trigger login scripts).
+    pub fresh_shell: bool,
 }
 
 pub(crate) fn spawn_exec(
@@ -394,18 +393,41 @@ pub(crate) async fn exec_collect(
     Some(crate::ssh::exec::collect_stdout(channel, limit).await)
 }
 
+/// Whether this dial creates a shell rather than attaching to an existing multiplexer
+/// session. An inconclusive probe counts as an attach: old scrollback must never run login scripts.
+fn fresh_shell_after_probe(
+    persist: bool,
+    attach_only: bool,
+    state: Option<PersistentSession>,
+) -> bool {
+    if !persist {
+        return true;
+    }
+    if attach_only {
+        return false;
+    }
+    matches!(
+        state,
+        Some(PersistentSession::Gone | PersistentSession::NoMultiplexer)
+    )
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum PersistentSession {
     Present,
     Gone,
     /// Neither tmux nor screen on the host: the session ran as a plain shell.
     NoMultiplexer,
+    /// Gone because the host is shutting down.
+    HostStopping,
 }
 
 impl PersistentSession {
     fn from_probe(out: &str) -> Self {
         if out.contains("VOLTIUS_PRESENT") {
             Self::Present
+        } else if out.contains("VOLTIUS_STOPPING") {
+            Self::HostStopping
         } else if out.contains("VOLTIUS_NOMUX") {
             Self::NoMultiplexer
         } else {
@@ -413,9 +435,14 @@ impl PersistentSession {
         }
     }
 
-    /// Nothing left on the host to attach back to.
-    pub(crate) fn ended(&self) -> bool {
-        *self != Self::Present
+    /// Whether the user's shell exited, rather than the multiplexer or host dying under it.
+    /// A multiplexer client exits non-zero when its server was killed.
+    pub(crate) fn ended(&self, clean_exit: bool) -> bool {
+        match self {
+            Self::Present | Self::HostStopping => false,
+            Self::Gone => clean_exit,
+            Self::NoMultiplexer => true,
+        }
     }
 }
 
@@ -472,9 +499,17 @@ pub(crate) fn emit_step(
 
 /// A server that never answers a userauth request would otherwise leave the UI on
 /// "Authenticating" forever — every other blocking step here is already bounded.
-const AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+pub const DEFAULT_AUTH_TIMEOUT: Duration = Duration::from_secs(30);
+const MIN_AUTH_TIMEOUT_SECS: u64 = 5;
+const MAX_AUTH_TIMEOUT_SECS: u64 = 600;
 
-const CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+const CHECK_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
+pub fn auth_timeout(secs: Option<u64>) -> Duration {
+    secs.map_or(DEFAULT_AUTH_TIMEOUT, |s| {
+        Duration::from_secs(s.clamp(MIN_AUTH_TIMEOUT_SECS, MAX_AUTH_TIMEOUT_SECS))
+    })
+}
 
 /// Forward only a complete, canonical Tailscale check link. Banners are server-controlled.
 fn tailscale_check_url(banner: &str) -> Option<&str> {
@@ -513,6 +548,8 @@ fn choose_rsa_hash(reported: Option<Option<HashAlg>>) -> Option<HashAlg> {
 }
 
 const KEY_REJECTED: &str = "Public key authentication rejected.";
+const SECURITY_KEY_UNSUPPORTED: &str =
+    "The key is a FIDO2 security key (such as a YubiKey), which can only sign in through an SSH agent.";
 const PASSWORD_REJECTED: &str =
     "Password authentication rejected — check the username and password.";
 const KBD_INT_REJECTED: &str =
@@ -711,6 +748,19 @@ pub(crate) fn split_certificate(material: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Whether `material` is a file like `id_ed25519_sk`: a handle to a FIDO2 key, which signs
+/// in hardware and can't be reached from here.
+fn is_security_key(material: &str) -> bool {
+    use russh::keys::Algorithm;
+    let (key, _) = split_certificate(material);
+    russh::keys::PrivateKey::from_openssh(key.trim()).is_ok_and(|key| {
+        matches!(
+            key.algorithm(),
+            Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256
+        )
+    })
+}
+
 /// Why a key's certificate did not sign in; reported only if the bare key fails too.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum CertificateIssue {
@@ -770,6 +820,21 @@ fn key_rejected(issue: Option<CertificateIssue>) -> AppError {
     }
 }
 
+/// Only RSA has a choice of signature hash. Ask the server which it accepts
+/// (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
+/// True when the server didn't say: too old for that, it may be too old for
+/// rsa-sha2-* as well, and ssh-rsa is worth a second try.
+pub(super) async fn rsa_hash<H: client::Handler>(
+    handle: &client::Handle<H>,
+    algorithm: &russh::keys::Algorithm,
+) -> (Option<HashAlg>, bool) {
+    if !matches!(algorithm, russh::keys::Algorithm::Rsa { .. }) {
+        return (None, false);
+    }
+    let reported = handle.best_supported_rsa_hash().await.ok().flatten();
+    (choose_rsa_hash(reported), reported.is_none())
+}
+
 async fn authenticate_key<H: client::Handler>(
     handle: &mut client::Handle<H>,
     username: &str,
@@ -781,14 +846,7 @@ async fn authenticate_key<H: client::Handler>(
         russh::keys::decode_secret_key(key_str, passphrase)
             .map_err(|e| format!("Invalid private key: {}", e))?,
     );
-    // Only RSA has a choice of signature hash. Ask the server which it accepts
-    // (`server-sig-algs`, RFC 8308): dropbear before 2020.79 only supports ssh-rsa.
-    let is_rsa = matches!(key_pair.algorithm(), russh::keys::Algorithm::Rsa { .. });
-    let hash = if is_rsa {
-        choose_rsa_hash(handle.best_supported_rsa_hash().await.ok().flatten())
-    } else {
-        None
-    };
+    let (hash, sha1_too) = rsa_hash(handle, &key_pair.algorithm()).await;
 
     let signing = PrivateKeyWithHashAlg::new(Arc::clone(&key_pair), hash);
 
@@ -813,9 +871,7 @@ async fn authenticate_key<H: client::Handler>(
         .await
         .map_err(auth_err)?;
 
-    // A server too old to advertise `server-sig-algs` is also too old to accept
-    // rsa-sha2-*. Retrying costs one round trip and only on an already-failed auth.
-    if !res.success() && is_rsa && hash.is_some() {
+    if !res.success() && sha1_too {
         res = handle
             .authenticate_publickey(username, PrivateKeyWithHashAlg::new(key_pair, None))
             .await
@@ -883,13 +939,28 @@ async fn authenticate_handle_inner<H: client::Handler>(
     }
     let mut key_failure = None;
     let mut first_factor = false;
+    let security_key = private_key.is_some_and(is_security_key);
 
-    if let Some(key) = private_key.filter(|_| remaining.contains(&MethodKind::PublicKey)) {
-        let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
-        let Some((m, partial)) = rejected(res) else {
-            return Ok(());
+    if let Some(key) =
+        private_key.filter(|_| !security_key && remaining.contains(&MethodKind::PublicKey))
+    {
+        let (res, failure) = match super::agent::Choice::parse(key) {
+            Some(choice) => {
+                let tried = super::agent::authenticate(handle, username, choice, ask).await?;
+                (tried.result, tried.failure)
+            }
+            None => {
+                let (res, issue) = authenticate_key(handle, username, key, passphrase).await?;
+                (Some(res), key_rejected(issue))
+            }
         };
-        (remaining, key_failure, first_factor) = (m, (!partial).then_some(issue), partial);
+        if let Some(res) = res {
+            match rejected(res) {
+                None => return Ok(()),
+                Some((m, partial)) => (remaining, first_factor) = (m, partial),
+            }
+        }
+        key_failure = (!first_factor).then_some(failure);
     }
     if let Some(pwd) = password.filter(|_| remaining.contains(&MethodKind::Password)) {
         // A password rejected here would fail keyboard-interactive too; trying both
@@ -916,8 +987,14 @@ async fn authenticate_handle_inner<H: client::Handler>(
         return authenticate_keyboard_interactive(handle, username, password, ask).await;
     }
 
-    if let Some(issue) = key_failure {
-        return Err(key_rejected(issue));
+    if security_key && remaining.contains(&MethodKind::PublicKey) {
+        return Err(AppError::coded(
+            ErrorCode::SshSecurityKeyUnsupported,
+            SECURITY_KEY_UNSUPPORTED,
+        ));
+    }
+    if let Some(failure) = key_failure {
+        return Err(failure);
     }
     let accepted = remaining
         .iter()
@@ -940,6 +1017,7 @@ pub async fn authenticate_handle<H: client::Handler>(
     link: CheckLink,
     sink: CheckSink<'_>,
     ask: Option<&AuthAsk>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let open = ask.map(AuthAsk::watch_open);
     let auth = authenticate_handle_inner(
@@ -951,7 +1029,7 @@ pub async fn authenticate_handle<H: client::Handler>(
         &link,
         ask,
     );
-    wait_for_auth(auth, link.clone(), sink, open).await
+    wait_for_auth(auth, link.clone(), sink, open, timeout).await
 }
 
 /// Resolves when `open` changes; never when there is nothing to watch.
@@ -970,9 +1048,11 @@ async fn wait_for_auth(
     link: CheckLink,
     sink: CheckSink<'_>,
     mut open: Option<watch::Receiver<bool>>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let mut updates = link.0;
-    let deadline = tokio::time::sleep(AUTH_TIMEOUT);
+    let patient = CHECK_TIMEOUT.max(timeout);
+    let deadline = tokio::time::sleep(timeout);
     tokio::pin!(auth, deadline);
     let mut notified = false;
     // A question open for the user gets the same patience as a Tailscale check.
@@ -980,7 +1060,7 @@ async fn wait_for_auth(
     if asking {
         deadline
             .as_mut()
-            .reset(tokio::time::Instant::now() + CHECK_TIMEOUT);
+            .reset(tokio::time::Instant::now() + patient);
     }
     let result = loop {
         let state = updates.borrow_and_update().clone();
@@ -989,7 +1069,7 @@ async fn wait_for_auth(
                 if !notified {
                     deadline
                         .as_mut()
-                        .reset(tokio::time::Instant::now() + CHECK_TIMEOUT);
+                        .reset(tokio::time::Instant::now() + patient);
                     notified = true;
                 }
                 let _ = sink.send(state);
@@ -1008,22 +1088,24 @@ async fn wait_for_auth(
             Ok(()) = updates.changed() => continue,
             now_open = prompt_toggled(&mut open) => {
                 asking = now_open;
-                let wait = if asking || notified { CHECK_TIMEOUT } else { AUTH_TIMEOUT };
+                let wait = if asking || notified { patient } else { timeout };
                 deadline.as_mut().reset(tokio::time::Instant::now() + wait);
                 continue;
             }
             () = &mut deadline => {
                 if notified {
-                    let minutes = CHECK_TIMEOUT.as_secs() / 60;
+                    let minutes = patient.as_secs() / 60;
                     break Err(AppError::coded(ErrorCode::SshTailscaleCheckTimeout,
                         format!("Tailscale SSH authentication did not finish within {minutes} minutes."))
                         .with_param("minutes", minutes));
                 }
-                let seconds = AUTH_TIMEOUT.as_secs();
+                let seconds = timeout.as_secs();
                 break Err(AppError::coded(ErrorCode::SshAuthTimeout,
                     format!("Authentication timed out after {seconds}s — the server accepted the connection \
                              but never answered the authentication request. Some older SSH servers stall \
-                             here; try the host's \"Legacy algorithms\" option, or another authentication method."))
+                             here; try the host's \"Legacy algorithms\" option, or another authentication method. \
+                             Slow sign-in backends such as TACACS+ or RADIUS may need a longer authentication \
+                             timeout in the host's Advanced settings."))
                     .with_param("seconds", seconds));
             }
         }
@@ -1165,16 +1247,26 @@ pub(crate) async fn knock_and_dial(
             .await
             .map_err(HopError::Knock)?;
     }
-    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
-    proxy::dial(proxy.as_ref(), host, port)
+    dial_through(route, host, port, user)
         .await
         .map_err(|e| after_knock(route, HopError::Proxy(e)))
 }
 
+pub(crate) async fn dial_through(
+    route: &HopRoute,
+    host: &str,
+    port: u16,
+    user: &str,
+) -> Result<proxy::Dialed, proxy::ProxyError> {
+    let proxy = route.proxy.as_ref().map(|p| p.signing_in_as(user));
+    proxy::dial(proxy.as_ref(), host, port).await
+}
+
 pub(crate) fn hop_detail(host: &str, port: u16, suffix: &str, via: Option<&str>) -> String {
+    let address = authority(host, port);
     match via {
-        Some(v) => format!("{host}:{port}{suffix} via {v}"),
-        None => format!("{host}:{port}{suffix}"),
+        Some(v) => format!("{address}{suffix} via {v}"),
+        None => format!("{address}{suffix}"),
     }
 }
 
@@ -1346,7 +1438,12 @@ async fn chain_jumps(
             .reach_through(&current, config, known_hosts, sink, hop_ask.as_ref())
             .await?;
         passed.push(Arc::new(std::mem::replace(&mut current, next)));
-        reached(format!("{}:{} (jump {})", jump.host, jump.port, i + 2));
+        reached(hop_detail(
+            &jump.host,
+            jump.port,
+            &format!(" (jump {})", i + 2),
+            None,
+        ));
     }
     Ok((current, passed))
 }
@@ -1438,6 +1535,7 @@ impl JumpHostConnect {
             link,
             sink,
             ask,
+            auth_timeout(self.auth_timeout_secs),
         )
         .await
         .map_err(|e| format!("Jump host {} auth failed: {e}", self.host))
@@ -1472,6 +1570,7 @@ async fn authenticate_terminal(
     link: CheckLink,
     sink: CheckSink<'_>,
     ask: Option<&AuthAsk>,
+    timeout: Duration,
 ) -> Result<(), AppError> {
     let jwt = sshid
         .lock()
@@ -1491,6 +1590,7 @@ async fn authenticate_terminal(
                 link,
                 sink,
                 ask,
+                timeout,
             )
             .await
         }
@@ -1508,6 +1608,7 @@ pub struct DialTarget {
     pub jump_hosts: Vec<JumpHostConnect>,
     pub route: HopRoute,
     pub legacy_algorithms: bool,
+    pub auth_timeout: Duration,
 }
 
 /// Tabs share a connection only when this digest matches: same host entry, target, credentials,
@@ -1603,8 +1704,16 @@ pub fn emit_shared_step(app: &AppHandle, session_id: &str, host: &str, port: u16
         app,
         session_id,
         SshStep::TcpConnected,
-        format!("{host}:{port} (shared connection)"),
+        hop_detail(host, port, " (shared connection)", None),
     );
+}
+
+/// Quotes a value for the persistent wrappers, which embed their inner command in a double-quoted
+/// assignment: one the outer shell would expand is dropped rather than mangled.
+fn embeddable_arg(value: Option<String>) -> Option<String> {
+    value
+        .filter(|v| !v.is_empty() && !v.contains(['"', '$', '`', '\\', '\n', '\r']))
+        .map(|v| crate::ssh::exec::shell_quote(&v))
 }
 
 /// How the terminal on a signed-in connection starts.
@@ -1613,6 +1722,9 @@ pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
     pub pre_command: Option<String>,
+    /// Login scripts are armed for this session, so a persistent dial needs to know
+    /// whether it creates a shell or attaches to an existing multiplexer session.
+    pub need_fresh_shell: bool,
     pub shell_integration: bool,
     pub persist: bool,
     pub restore: bool,
@@ -1620,6 +1732,7 @@ pub struct TerminalOptions {
     pub pty_cols: u32,
     pub pty_rows: u32,
     pub initial_cwd: Option<String>,
+    pub start_notice: Option<String>,
     pub terminal_colors: Option<crate::ssh::control_mode::TerminalColors>,
     pub detached_ttl_secs: Option<u64>,
 }
@@ -1648,6 +1761,7 @@ pub async fn connect(
         jump_hosts,
         route,
         legacy_algorithms,
+        auth_timeout,
     } = target;
     let (host, port, username, legacy_algorithms) =
         (host.as_str(), *port, username.as_str(), *legacy_algorithms);
@@ -1755,7 +1869,7 @@ pub async fn connect(
                     &app,
                     &session_id,
                     SshStep::TcpConnected,
-                    format!("{}:{}", host, port),
+                    authority(host, port),
                 );
                 (h, slots)
             };
@@ -1783,6 +1897,7 @@ pub async fn connect(
             final_link,
             sink,
             Some(&asker),
+            *auth_timeout,
         )
         .await;
         let sign_in = match (&auth, &netbird) {
@@ -1852,6 +1967,7 @@ pub async fn open_terminal(
         env_vars,
         agent_forwarding,
         pre_command,
+        need_fresh_shell,
         shell_integration,
         persist,
         restore,
@@ -1859,6 +1975,7 @@ pub async fn open_terminal(
         pty_cols,
         pty_rows,
         initial_cwd,
+        start_notice,
         terminal_colors,
         detached_ttl_secs,
     } = terminal;
@@ -1883,14 +2000,28 @@ pub async fn open_terminal(
     // inconclusive probe (timeout, channel failure) falls through to the attach,
     // whose own guard exits if the session is truly gone.
     let mut attach_only = attach_only;
-    if persist && attach_only {
+    let mut fresh_shell = !persist;
+    if persist {
         let key = crate::shell_integration::tmux_session_key(&session_id);
-        match persistent_session_state(final_handle, &key).await {
-            Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
-            // A host without tmux/screen never had anything to attach to: reconnect
-            // with a fresh shell, as a non-persistent session does.
-            Some(PersistentSession::NoMultiplexer) => attach_only = false,
-            _ => {}
+        if attach_only {
+            let state = persistent_session_state(final_handle, &key).await;
+            match &state {
+                Some(PersistentSession::Gone) => return Err(SESSION_ENDED.into()),
+                // A shell created now would die with the host.
+                Some(PersistentSession::HostStopping) => {
+                    return Err("The server is shutting down.".into())
+                }
+                // A host without tmux/screen never had anything to attach to: reconnect
+                // with a fresh shell, as a non-persistent session does.
+                Some(PersistentSession::NoMultiplexer) => attach_only = false,
+                _ => {}
+            }
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
+        } else if need_fresh_shell {
+            // `new-session -A` attaches when the multiplexer session exists, otherwise
+            // creates one. Skip the probe entirely for sessions with no login scripts.
+            let state = persistent_session_state(final_handle, &key).await;
+            fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         }
     }
 
@@ -1959,13 +2090,13 @@ pub async fn open_terminal(
     // `cd` into the starting directory from inside the exec'd command rather than
     // by writing to the shell's stdin: no line in the scrollback, no entry in the
     // shell's history, and no race with the shell (or the multiplexer) coming up.
-    // The persistent wrappers embed their inner command in a double-quoted
-    // assignment, so a path the outer shell would expand is dropped rather than
-    // mangled — the session then just starts in the default directory.
-    let cd_prefix = initial_cwd
-        .filter(|p| !p.is_empty() && !p.contains(['"', '$', '`', '\\', '\n', '\r']))
-        .map(|p| format!("cd {} 2>/dev/null; ", crate::ssh::exec::shell_quote(&p)))
+    let cd_prefix = embeddable_arg(initial_cwd)
+        .map(|p| format!("cd {p} 2>/dev/null; "))
         .unwrap_or_default();
+    // Printed by the new shell itself: a multiplexer's first redraw wipes anything shown earlier.
+    let start_prefix = embeddable_arg(start_notice.map(|n| format!("--- {n} ---")))
+        .map(|n| format!("{cd_prefix}echo {n}; "))
+        .unwrap_or_else(|| cd_prefix.clone());
 
     // When shell integration is enabled we replace the standard shell channel
     // request with an exec of our wrapper script. The wrapper detects the
@@ -1973,7 +2104,7 @@ pub async fn open_terminal(
     // (writes a temp rcfile under /tmp). Falling back to request_shell keeps
     // the historical behavior available via the setting.
     let exec_cmd = if shell_integration {
-        let inner = crate::shell_integration::ssh_exec_command(&cd_prefix);
+        let inner = crate::shell_integration::ssh_exec_command(&start_prefix);
         Some(if persist {
             let key = crate::shell_integration::tmux_session_key(&session_id);
             if attach_only {
@@ -1992,7 +2123,7 @@ pub async fn open_terminal(
         let key = crate::shell_integration::tmux_session_key(&session_id);
         let inner = format!(
             "{}{}; exec ${{SHELL:-/bin/sh}} -l",
-            cd_prefix,
+            start_prefix,
             crate::shell_integration::MOTD_PREAMBLE
         );
         Some(if attach_only {
@@ -2151,6 +2282,7 @@ pub async fn open_terminal(
         machine: None,
         platform,
         share_key: None,
+        fresh_shell,
     })
 }
 
@@ -2241,6 +2373,7 @@ pub async fn connect_authenticated(
     passphrase: Option<&str>,
     legacy_algorithms: bool,
     route: &HopRoute,
+    auth_timeout: Duration,
 ) -> Result<Authenticated, String> {
     let config = Arc::new(client_config(
         0,
@@ -2272,6 +2405,7 @@ pub async fn connect_authenticated(
         link,
         None,
         None,
+        auth_timeout,
     )
     .await?;
     Ok((handle, platform_of(&sshid).await))
@@ -2344,19 +2478,36 @@ pub(crate) fn offered_algorithms(theirs: &[String]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
-        connect_first_hop_retrying, legacy_algorithms_match, legacy_preferred, open_agent_channel,
-        platform_from_sshid, Arc, HopError, HopRoute, PersistentSession, SshClient, AUTH_TIMEOUT,
-        KBD_INT_REJECTED, KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED,
+        connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
+        legacy_preferred, open_agent_channel, platform_from_sshid, Arc, HopError, HopRoute,
+        PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED,
+        PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
     };
+
+    #[test]
+    fn embeddable_arg_quotes_text_and_drops_what_the_outer_shell_would_expand() {
+        let arg = |v: &str| super::embeddable_arg(Some(v.to_string()));
+        assert_eq!(
+            arg("--- New shell ---").as_deref(),
+            Some("'--- New shell ---'")
+        );
+        assert_eq!(arg("/srv/l'app").as_deref(), Some(r"'/srv/l'\''app'"));
+        for unsafe_value in ["", "$HOME", "`id`", "a\"b", r"a\b", "a\nb"] {
+            assert_eq!(arg(unsafe_value), None);
+        }
+    }
 
     fn ed25519(seed: u8) -> russh::keys::PrivateKey {
         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[seed; 32]).into()
     }
 
-    fn certificate(key: &russh::keys::PrivateKey, ca: &russh::keys::PrivateKey) -> String {
+    pub(crate) fn certificate(
+        key: &russh::keys::PrivateKey,
+        ca: &russh::keys::PrivateKey,
+    ) -> String {
         certificate_until(key, ca, u64::MAX)
     }
 
@@ -2753,6 +2904,7 @@ mod tests {
             jump_hosts: vec![],
             route: HopRoute::default(),
             legacy_algorithms: false,
+            auth_timeout: DEFAULT_AUTH_TIMEOUT,
         }
     }
 
@@ -2793,6 +2945,7 @@ mod tests {
                 password: Some(password.into()),
                 private_key: None,
                 passphrase: None,
+                auth_timeout_secs: None,
             }];
             key_of(&target)
         };
@@ -2842,9 +2995,40 @@ mod tests {
             PersistentSession::from_probe("VOLTIUS_NOMUX"),
             PersistentSession::NoMultiplexer
         );
-        assert!(!PersistentSession::Present.ended());
-        assert!(PersistentSession::Gone.ended());
-        assert!(PersistentSession::NoMultiplexer.ended());
+        for (probe, clean_exit, ended) in [
+            ("VOLTIUS_PRESENT", true, false),
+            ("", true, true),
+            ("", false, false),
+            ("VOLTIUS_STOPPING", true, false),
+            ("VOLTIUS_NOMUX", false, true),
+            ("VOLTIUS_NOMUXVOLTIUS_STOPPING", true, false),
+        ] {
+            let state = PersistentSession::from_probe(probe);
+            assert_eq!(state.ended(clean_exit), ended, "{probe} {clean_exit}");
+        }
+        assert!(fresh_shell_after_probe(false, false, None));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Gone)
+        ));
+        assert!(fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::NoMultiplexer)
+        ));
+        assert!(!fresh_shell_after_probe(
+            true,
+            false,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, false, None));
+        assert!(!fresh_shell_after_probe(
+            true,
+            true,
+            Some(PersistentSession::Present)
+        ));
+        assert!(!fresh_shell_after_probe(true, true, None));
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;
@@ -3029,6 +3213,7 @@ mod tests {
             no_link(),
             None,
             None,
+            DEFAULT_AUTH_TIMEOUT,
         )
         .await
     }
@@ -3137,6 +3322,81 @@ mod tests {
                 "case {i}"
             );
         }
+    }
+
+    /// What `ssh-keygen -t ed25519-sk` writes: a handle to the hardware key, no private key.
+    fn security_key_file() -> String {
+        use russh::keys::ssh_key::{private, public, LineEnding};
+        let public = public::SkEd25519::new(public::Ed25519PublicKey([7; 32]), "ssh:");
+        let keypair = private::SkEd25519::new(public, 1, [9; 64]).unwrap();
+        russh::keys::PrivateKey::new(keypair.into(), "")
+            .unwrap()
+            .to_openssh(LineEnding::LF)
+            .unwrap()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn an_agent_out_of_reach_is_named_but_leaves_the_password_usable() {
+        const KEY: &[MethodKind] = &[PublicKey];
+        const BOTH: &[MethodKind] = &[PublicKey, Password];
+        let cases = [
+            (KEY, None, Some(ErrorCode::SshAgentUnavailable)),
+            (KEY, Some(SECRET), Some(ErrorCode::SshAgentUnavailable)),
+            (BOTH, None, Some(ErrorCode::SshAgentUnavailable)),
+            (BOTH, Some(SECRET), None),
+        ];
+        for (methods, password, want) in cases {
+            let server = AuthServer {
+                methods,
+                kbd_prompt: "",
+                accept_key: true,
+            };
+            let result = auth(server, password, Some("voltius-ssh-agent")).await;
+            assert_eq!(result.is_ok(), want.is_none());
+            assert_eq!(result.err().and_then(|e| e.code()), want);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_security_key_file_is_named_as_the_reason_but_leaves_the_password_usable() {
+        const KEY: &[MethodKind] = &[PublicKey];
+        const BOTH: &[MethodKind] = &[PublicKey, Password];
+        const PWD: &[MethodKind] = &[Password];
+        // As pasted into a form: blank lines after the end are kept.
+        let key = security_key_file() + "\n\n";
+        let unsupported = || {
+            Err((
+                Some(ErrorCode::SshSecurityKeyUnsupported),
+                SECURITY_KEY_UNSUPPORTED.to_string(),
+            ))
+        };
+        let cases = [
+            (KEY, true, None, unsupported()),
+            (KEY, false, None, unsupported()),
+            (KEY, true, Some(SECRET), unsupported()),
+            (BOTH, true, None, unsupported()),
+            (BOTH, true, Some(SECRET), Ok(())),
+            (
+                PWD,
+                true,
+                None,
+                Err((
+                    Some(ErrorCode::SshNoUsableAuthMethod),
+                    "No usable authentication method — the server only accepts: password.".into(),
+                )),
+            ),
+        ];
+        let mut got = Vec::new();
+        for (methods, accept_key, password, _) in &cases {
+            let server = AuthServer {
+                methods,
+                kbd_prompt: "",
+                accept_key: *accept_key,
+            };
+            got.push(wire(auth(server, *password, Some(&key)).await));
+        }
+        assert_eq!(got, cases.map(|(.., want)| want));
     }
 
     #[test]
@@ -3260,6 +3520,7 @@ mod tests {
                         link,
                         None,
                         None,
+                        DEFAULT_AUTH_TIMEOUT,
                     )
                     .await
                 }
@@ -3299,6 +3560,7 @@ mod tests {
             link,
             None,
             None,
+            DEFAULT_AUTH_TIMEOUT,
         )
         .await
         .unwrap();
@@ -3352,11 +3614,17 @@ mod tests {
                 });
             }
             let start = Instant::now();
-            let err = super::wait_for_auth(pending(), super::CheckLink(rx), sink, None)
-                .await
-                .unwrap_err();
+            let err = super::wait_for_auth(
+                pending(),
+                super::CheckLink(rx),
+                sink,
+                None,
+                DEFAULT_AUTH_TIMEOUT,
+            )
+            .await
+            .unwrap_err();
             let (code, elapsed) = match (shown, sink) {
-                (false, _) => (ErrorCode::SshAuthTimeout, AUTH_TIMEOUT),
+                (false, _) => (ErrorCode::SshAuthTimeout, DEFAULT_AUTH_TIMEOUT),
                 (true, Some(_)) => (ErrorCode::SshTailscaleCheckTimeout, super::CHECK_TIMEOUT),
                 (true, None) => (ErrorCode::SshTailscaleCheckRequired, Duration::ZERO),
             };
@@ -3385,11 +3653,12 @@ mod tests {
                 super::CheckLink(rx),
                 Some(&sink),
                 None,
+                DEFAULT_AUTH_TIMEOUT,
             )
             .await
         });
         assert_eq!(sent.recv().await.unwrap(), r#"{"state":"authenticating"}"#);
-        tokio::time::advance(AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
+        tokio::time::advance(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
         tx.send_replace(TailscaleAuth::Verify {
             url: "https://login.tailscale.com/a/test".into(),
             banner: "Check".into(),
@@ -3463,6 +3732,7 @@ mod tests {
                 link,
                 Some(&sink),
                 None,
+                DEFAULT_AUTH_TIMEOUT,
             )
             .await;
 
@@ -3702,6 +3972,7 @@ mod tests {
             password: Some("p".into()),
             private_key: None,
             passphrase: None,
+            auth_timeout_secs: None,
         };
         let (mut via, _, link) = jump
             .connect_first(&config, &HopRoute::default(), &known_hosts, 1)
@@ -3859,7 +4130,9 @@ mod tests {
 /// Servers that ask more than a password: a verification code, a second factor after a key.
 #[cfg(test)]
 mod two_factor_tests {
-    use super::{authenticate_handle, classify_prompt, wait_for_auth, PromptKind, AUTH_TIMEOUT};
+    use super::{
+        authenticate_handle, classify_prompt, wait_for_auth, PromptKind, DEFAULT_AUTH_TIMEOUT,
+    };
     use crate::error::{AppError, ErrorCode};
     use crate::ssh::auth_prompt::{answering, AuthAsk, AuthPromptEvent, PromptKindTag};
     use russh::client::Prompt;
@@ -4006,7 +4279,18 @@ mod two_factor_tests {
                 .await
                 .unwrap();
         let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
-        authenticate_handle(&mut handle, "root", password, key, None, link, None, ask).await
+        authenticate_handle(
+            &mut handle,
+            "root",
+            password,
+            key,
+            None,
+            link,
+            None,
+            ask,
+            DEFAULT_AUTH_TIMEOUT,
+        )
+        .await
     }
 
     #[tokio::test]
@@ -4133,19 +4417,55 @@ mod two_factor_tests {
         let (tx, rx) = tokio::sync::watch::channel(true);
         let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
         let slow = async {
-            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            tokio::time::sleep(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
             Ok(())
         };
-        wait_for_auth(slow, link.clone(), None, Some(rx))
+        wait_for_auth(slow, link.clone(), None, Some(rx), DEFAULT_AUTH_TIMEOUT)
             .await
             .unwrap();
         drop(tx);
         let slow = async {
-            tokio::time::sleep(AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
+            tokio::time::sleep(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(5)).await;
             Ok(())
         };
-        let err = wait_for_auth(slow, link, None, None).await.unwrap_err();
+        let err = wait_for_auth(slow, link, None, None, DEFAULT_AUTH_TIMEOUT)
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some(ErrorCode::SshAuthTimeout));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_configured_auth_timeout_replaces_the_default() {
+        let link = super::CheckLink(tokio::sync::watch::channel(super::TailscaleAuth::Idle).1);
+        let timeout = std::time::Duration::from_secs(90);
+        let task = tokio::spawn(wait_for_auth(
+            std::future::pending(),
+            link,
+            None,
+            None,
+            timeout,
+        ));
+        tokio::task::yield_now().await;
+        tokio::time::advance(DEFAULT_AUTH_TIMEOUT + std::time::Duration::from_secs(1)).await;
+        tokio::task::yield_now().await;
+        assert!(!task.is_finished());
+        tokio::time::advance(timeout).await;
+        let err = task.await.unwrap().unwrap_err();
+        assert_eq!(err.code(), Some(ErrorCode::SshAuthTimeout));
+        let AppError::Coded { params, .. } = err else {
+            unreachable!()
+        };
+        assert_eq!(params["seconds"], "90");
+    }
+
+    #[test]
+    fn auth_timeout_defaults_and_clamps() {
+        use super::auth_timeout;
+        use std::time::Duration;
+        assert_eq!(auth_timeout(None), DEFAULT_AUTH_TIMEOUT);
+        assert_eq!(auth_timeout(Some(1)), Duration::from_secs(5));
+        assert_eq!(auth_timeout(Some(10_000)), Duration::from_secs(600));
+        assert_eq!(auth_timeout(Some(45)), Duration::from_secs(45));
     }
 
     #[test]

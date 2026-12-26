@@ -3,6 +3,7 @@ pub mod discover;
 pub mod engine;
 pub mod local;
 mod log_stream;
+pub mod native;
 pub mod recreate;
 pub mod registry;
 pub mod remote;

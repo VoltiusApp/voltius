@@ -5,7 +5,8 @@ import { migrateLegacyNetbird } from "@/services/netbirdSettings";
 import * as api from "@/services/connections";
 import { syncAfterEdit } from "@/stores/syncAfterEdit";
 import { useHistoryStore } from "@/stores/historyStore";
-import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory } from "@/stores/recreateHistory";
+import i18n from "@/i18n";
+import { pushCreateHistory, pushDeleteHistory, pushUpdateHistory, pushTeamDeleteHistory, historyLabel } from "@/stores/recreateHistory";
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, removeFromTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { reportAuditMutation } from "@/services/auditMutations";
 import { removeTeamVaultObject, saveTeamVaultObject } from "@/services/teamObjectPersistence";
@@ -17,6 +18,7 @@ import { managedOwnedOf } from "@/stores/sshConfigStore";
 import { keepOwned } from "@/services/sshConfig/hostFields";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
+import { newerConnectionFields } from "@/utils/newerConnectionFields";
 
 /** "linux" is detection's fallback for an unrecognised OS, so it never replaces a saved distro. */
 export function detectionChangesDistro(saved: string | undefined, detected: string): boolean {
@@ -41,16 +43,21 @@ export function connectionToFormData(c: Connection): ConnectionFormData {
     name: c.name, host: c.host, port: c.port, username: c.username,
     auth_type: c.auth_type, tags: c.tags, identity_id: c.identity_id, key_id: c.key_id,
     folder_id: c.folder_id, vault_id: c.vault_id, jump_hosts: c.jump_hosts, env_vars: c.env_vars,
-    agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
+    ssh_agent: c.ssh_agent, agent_forwarding: c.agent_forwarding, legacy_algorithms: c.legacy_algorithms, pre_command: c.pre_command, post_command: c.post_command,
     pre_snippet_id: c.pre_snippet_id, post_snippet_id: c.post_snippet_id, ask_vars_each_time: c.ask_vars_each_time,
+    login_scripts: c.login_scripts,
     terminal_encoding: c.terminal_encoding, distro: c.distro, icon: c.icon, pinned: c.pinned,
     ping_disabled: c.ping_disabled, share_connection: c.share_connection, shell_integration: c.shell_integration,
-    keepalive_preset: c.keepalive_preset, persist_session: c.persist_session, proxy: c.proxy,
+    keepalive_preset: c.keepalive_preset, auth_timeout_secs: c.auth_timeout_secs, detected_ports: c.detected_ports, forward_ports: c.forward_ports, persist_session: c.persist_session, proxy: c.proxy,
     connection_type: c.connection_type, serial_port: c.serial_port, serial_baud: c.serial_baud,
     serial_data_bits: c.serial_data_bits, serial_parity: c.serial_parity, serial_stop_bits: c.serial_stop_bits,
-    serial_flow_control: c.serial_flow_control, serial_auto_reconnect: c.serial_auto_reconnect, ftp_secure: c.ftp_secure, web_secure: c.web_secure,
+    serial_flow_control: c.serial_flow_control, serial_auto_reconnect: c.serial_auto_reconnect, telnet_local_echo: c.telnet_local_echo, ftp_secure: c.ftp_secure, web_secure: c.web_secure,
     webdav_url: c.webdav_url,
     database: c.database,
+    vnc: c.vnc,
+    rdp: c.rdp,
+    rdp_gateway: c.rdp_gateway,
+    local: c.local,
     notes: c.notes,
     port_knock: c.port_knock,
     netbird: c.netbird,
@@ -66,6 +73,7 @@ export function connectionFromForm(
 ): Connection {
   const { id, now, prev } = base;
   return {
+    ...newerConnectionFields(prev),
     ...data,
     id,
     name: data.name,
@@ -93,6 +101,7 @@ export function connectionFromForm(
     created_at: prev?.created_at ?? now,
     last_used_at: prev?.last_used_at ?? null,
     deleted_at: prev?.deleted_at,
+    sort_key: prev?.sort_key,
     updated_at: now,
     clocks: prev ? { ...prev.clocks, updated_at: now } : { created_at: now, updated_at: now },
   };
@@ -100,8 +109,10 @@ export function connectionFromForm(
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
-const saveMigratedNetbird = (c: Connection, netbird: NetbirdSettings) =>
-  useConnectionStore.getState().updateConnection(c.id, { ...connectionToFormData(c), netbird });
+export const patchConnection = (c: Connection, patch: Partial<ConnectionFormData>) =>
+  useConnectionStore.getState().updateConnection(c.id, { ...connectionToFormData(c), ...patch });
+
+const saveMigratedNetbird = (c: Connection, netbird: NetbirdSettings) => patchConnection(c, { netbird });
 
 interface ConnectionStore {
   connections: Connection[];
@@ -151,7 +162,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
       set((s) => ({ teamConnections: upsertInTeamMap(s.teamConnections, vaultId, conn) }));
       reportAuditMutation("connection", "created", { id: conn.id, name: conn.name ?? conn.host, vault_id: conn.vault_id });
       pushCreateHistory({
-        label: `Created connection "${data.name ?? data.host}"`,
+        label: historyLabel("connection", "Created", data.name ?? data.host),
         id: conn.id,
         data,
         create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -166,7 +177,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     syncAfterEdit("connection");
     reportAuditMutation("connection", "created", { id: conn.id, name: conn.name ?? conn.host, vault_id: conn.vault_id });
     pushCreateHistory({
-      label: `Created connection "${data.name ?? data.host}"`,
+      label: historyLabel("connection", "Created", data.name ?? data.host),
       id: conn.id,
       data,
       create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -247,7 +258,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
       set((s) => ({ teamConnections: removeFromTeamMap(s.teamConnections, teamId, id) }));
       reportAuditMutation("connection", "deleted", { id: prev.id, name: prev.name ?? prev.host, vault_id: prev.vault_id });
       pushTeamDeleteHistory({
-        label: `Deleted connection "${prev.name ?? prev.host}"`,
+        label: historyLabel("connection", "Deleted", prev.name ?? prev.host),
         teamId,
         type: "connection",
         item: prev,
@@ -269,7 +280,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     if (prev) {
       const prevData: ConnectionFormData = connectionToFormData(prev);
       pushDeleteHistory({
-        label: `Deleted connection "${prev.name ?? prev.host}"`,
+        label: historyLabel("connection", "Deleted", prev.name ?? prev.host),
         id,
         data: prevData,
         create: (d) => useConnectionStore.getState().saveConnection(d),
@@ -297,7 +308,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     if (prev) {
       const prevDistro = prev.distro ?? "";
       useHistoryStore.getState().push({
-        label: `Changed distro for "${prev.name ?? prev.host}"`,
+        label: i18n.t("common.history.distroChanged", { name: prev.name ?? prev.host }),
         undo: async () => { await useConnectionStore.getState().setDistro(id, prevDistro); },
         redo: async () => { await useConnectionStore.getState().setDistro(id, distro); },
       });
@@ -329,7 +340,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     await retagConnections(oldName, (tags) => tags.map((t) => (t === oldName ? newName : t)));
 
     useHistoryStore.getState().push({
-      label: `Renamed tag "${oldName}" to "${newName}"`,
+      label: i18n.t("common.history.tagRenamed", { from: oldName, to: newName }),
       undo: async () => { await useConnectionStore.getState().renameTag(newName, oldName); },
       redo: async () => { await useConnectionStore.getState().renameTag(oldName, newName); },
     });
@@ -341,7 +352,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     const prevTagsById = new Map(retagged.map((c) => [c.id, c.tags]));
 
     useHistoryStore.getState().push({
-      label: `Deleted tag "${name}"`,
+      label: i18n.t("common.history.tagDeleted", { name }),
       undo: async () => {
         const store = useConnectionStore.getState();
         await Promise.all(
@@ -425,7 +436,7 @@ async function retagTeamConnection(
 
 function recordConnectionUpdate(prev: Connection, data: ConnectionFormData): void {
   pushUpdateHistory({
-    label: `Updated connection "${prev.name ?? prev.host}"`,
+    label: historyLabel("connection", "Updated", prev.name ?? prev.host),
     kind: "connection",
     id: prev.id,
     before: connectionToFormData(prev),

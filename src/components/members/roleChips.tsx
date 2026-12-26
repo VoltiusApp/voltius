@@ -9,6 +9,7 @@ import type { TeamMember, TeamRole } from "@/services/teamService";
 // have to mock.
 import { PERM_BITS, PERM_META, type MemberReadOnlyReason, type Permission, type RuleSubject } from "@/services/permissions";
 import { memberLabel } from "@/services/memberLabel";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export const ROLE_META: Record<string, { color: string }> = {
   owner:          { color: "#a78bfa" },
@@ -76,7 +77,7 @@ export function RoleNamePill({ name }: { name: string }) {
   const { t } = useTranslation();
   const { color, bg } = roleChipColors(name);
   return (
-    <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full" style={{ color, background: bg }}>
+    <span className="shrink-0 text-3xs px-2 py-0.5 rounded-full" style={{ color, background: bg }}>
       {roleLabel(t, name)}
     </span>
   );
@@ -101,7 +102,7 @@ export function RolePermissionTooltip({ role, color }: { role: TeamRole; color: 
 
   return (
     <div
-      className="absolute bottom-full left-0 mb-1.5 z-50 rounded-lg p-2 text-[10px] min-w-[140px] max-w-[200px] pointer-events-none"
+      className="absolute bottom-full left-0 mb-1.5 z-50 rounded-lg p-2 text-3xs min-w-[140px] max-w-[200px] pointer-events-none"
       style={{
         background: "var(--t-bg-card)",
         boxShadow: "var(--t-ring), var(--t-elev-2)",
@@ -133,11 +134,11 @@ export function RoleBlurb({ name }: { name: string }) {
   const { t } = useTranslation();
   const text = t(`members.roleBlurb.${name}`, { defaultValue: "" });
   if (!text) return null;
-  return <p className="text-[11px]" style={{ color: "var(--t-text-secondary)" }}>{text}</p>;
+  return <p className="text-2xs" style={{ color: "var(--t-text-secondary)" }}>{text}</p>;
 }
 
 const VARIANT_CLASS = {
-  pill: "text-[10px] px-2 py-0.5 rounded-full font-medium transition-all",
+  pill: "text-3xs px-2 py-0.5 rounded-full font-medium transition-all",
   chip: "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
   "chip-sm": "flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all",
 } as const;
@@ -168,7 +169,7 @@ export function RoleToggleChip({
     <button
       onClick={onClick}
       disabled={disabled || !!disabledReason}
-      title={disabledReason}
+      {...reasonTitle(disabledReason)}
       className={`${VARIANT_CLASS[variant]} disabled:opacity-50 disabled:cursor-not-allowed${choiceHover(active)}`}
       aria-pressed={active}
       style={roleToggleStyle(name, active, override, fallbackColor)}

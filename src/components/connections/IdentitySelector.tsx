@@ -15,17 +15,21 @@ interface Props {
   identities: Identity[];
   ownIdentities?: Identity[];
   sharedLabel?: string;
+  /** What choosing no identity means here; inline credentials by default. */
+  none?: { label: string; icon: string };
   onChange: (id: string | null) => void;
   onGoToKeychain: () => void;
 }
 
-export default function IdentitySelector({ value, identities, ownIdentities, sharedLabel, onChange, onGoToKeychain }: Props) {
+export default function IdentitySelector({ value, identities, ownIdentities, sharedLabel, none, onChange, onGoToKeychain }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const selected = [...identities, ...(ownIdentities ?? [])].find((i) => i.id === value) ?? null;
-  const displayLabel = selected ? (selected.name ?? selected.username) : t("connections.identitySelector.noIdentityInline");
+  const noneLabel = none?.label ?? t("connections.identitySelector.noIdentityInline");
+  const noneIcon = none?.icon ?? "lucide:user-x";
+  const displayLabel = selected ? (selected.name ?? selected.username) : noneLabel;
 
   const option = (identity: Identity) => (
     <PickerOption
@@ -48,7 +52,7 @@ export default function IdentitySelector({ value, identities, ownIdentities, sha
     <div>
       <PickerTrigger
         buttonRef={buttonRef}
-        icon={selected ? "lucide:user-check" : "lucide:user-x"}
+        icon={selected ? "lucide:user-check" : noneIcon}
         label={displayLabel}
         filled={!!selected}
         open={open}
@@ -57,8 +61,8 @@ export default function IdentitySelector({ value, identities, ownIdentities, sha
 
       <PickerSurface open={open} onClose={() => setOpen(false)} anchorRef={buttonRef} title={t("connections.identitySelector.title")}>
         <PickerOption
-          icon="lucide:user-x"
-          label={t("connections.identitySelector.noIdentityInline")}
+          icon={noneIcon}
+          label={noneLabel}
           active={value === null}
           onClick={() => { onChange(null); setOpen(false); }}
         />

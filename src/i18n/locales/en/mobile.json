@@ -27,12 +27,14 @@
       "panelsAriaLabel": "Panels"
     },
     "keysDrawer": {
+      "editKeys": "Edit keys",
       "toggleAriaLabel": "More keys",
       "tabs": {
         "nav": "Nav",
         "edit": "Edit",
         "fn": "Fn",
-        "panels": "Panels"
+        "panels": "Panels",
+        "system": "System"
       },
       "captions": {
         "lineStart": "line start",
@@ -46,7 +48,25 @@
         "deleteToStart": "del to start",
         "deleteToEnd": "del to end",
         "interrupt": "interrupt",
-        "endInput": "end input"
+        "endInput": "end input",
+        "startMenu": "start menu",
+        "security": "security",
+        "taskManager": "task manager",
+        "switchWindow": "switch window",
+        "closeWindow": "close window",
+        "screenshot": "screenshot"
+      }
+    },
+    "extraKeysPicker": {
+      "addTitle": "Add a key",
+      "altTitle": "Swipe up on {{key}}",
+      "noAlt": "No swipe-up key",
+      "taken": "Greyed keys are already in the row.",
+      "groups": {
+        "keys": "Keys",
+        "symbols": "Symbols",
+        "fn": "Fn",
+        "chords": "Chords"
       }
     },
     "panelItems": {

@@ -1,5 +1,25 @@
 {
   "layout": {
+    "sideTabBar": {
+      "collapse": "收起标签栏",
+      "expand": "展开标签栏",
+      "resize": "调整标签栏宽度"
+    },
+    "hostTree": {
+      "show": "显示主机",
+      "hide": "隐藏主机",
+      "expandAll": "展开所有文件夹",
+      "collapseAll": "折叠所有文件夹",
+      "resize": "调整主机树宽度"
+    },
+    "terminalWindows": {
+      "move": "将标签页移到窗口",
+      "newWindow": "新建窗口",
+      "mainWindow": "主窗口",
+      "windowName": "窗口 {{number}} · {{title}}",
+      "openFailed": "无法打开窗口。",
+      "unlockMain": "在主窗口解锁"
+    },
     "nav": {
       "hosts": "主机",
       "keychain": "密钥链",
@@ -21,6 +41,7 @@
       "vaultSetAsideToast": "保险库已搁置为 {{file}}",
       "vaultUnreadableRetry": "尝试其他密码",
       "chooseHowToUse": "选择您想如何使用 Voltius",
+      "savedAccounts": "已保存的账户",
       "getStarted": "开始使用",
       "getStartedSub": "无需账户——可与同一网络中的设备配对",
       "getStartedSub_ios": "由操作系统密钥链保护——无需密码",
@@ -172,7 +193,8 @@
       "steps": {
         "init": "正在初始化应用",
         "vault": "正在检查保险库",
-        "connections": "正在加载连接"
+        "connections": "正在加载连接",
+        "restore": "正在恢复您的数据"
       },
       "vaultLocked": "保险库已锁定",
       "firstLaunch": "首次启动",
@@ -420,7 +442,8 @@
       "keychainEmpty": "系统钥匙串中已没有保险库密钥。请输入主密码。",
       "promptReason": "解锁 Voltius",
       "sealReason": "确认以将保险库密钥保存在此设备上",
-      "bindingLost": "设备登录方式已更改。请输入主密码。"
+      "bindingLost": "设备登录方式已更改。请输入主密码。",
+      "tpmRequired": "你的团队要求使用由 TPM 保护的 Windows Hello 密钥。请使用主密码解锁。"
     },
     "deviceFiles": {
       "title": "{{name}} 想要打开你的文件",

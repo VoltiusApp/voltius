@@ -102,7 +102,7 @@ function RuleCardBody({
     ? t("portForwarding.activeTunnels.remote")
     : t("portForwarding.activeTunnels.local");
   const typeBadge = (
-    <span className={`shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border ${typeBadgeClass}`}>
+    <span className={`shrink-0 px-1.5 py-0.5 rounded-md text-2xs font-semibold border ${typeBadgeClass}`}>
       {typeBadgeLabel.toUpperCase()}
     </span>
   );
@@ -155,7 +155,7 @@ function RuleCardBody({
           </p>
           {rule.connection_ids.length > 0 && (
             <span
-              className="text-[10px] px-1 py-0.5 rounded font-medium shrink-0 leading-none
+              className="text-3xs px-1 py-0.5 rounded font-medium shrink-0 leading-none
                 bg-amber-500/15 text-amber-400 hidden lg:inline"
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
             >
@@ -199,7 +199,7 @@ function RuleCardBody({
           )}
           {rule.connection_ids.length > 0 && (
             <span
-              className="text-[10px] px-1 py-0.5 rounded font-medium w-fit leading-none
+              className="text-3xs px-1 py-0.5 rounded font-medium w-fit leading-none
                 bg-amber-500/15 text-amber-400"
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
             >

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, cleanup } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { usePageClipboard } from "./usePageClipboard";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
 import { useUIStore } from "@/stores/uiStore";
+import { createWindowScope, disposeWindowScope, WorkspaceWindowContext } from "@/stores/workspaceWindowScope";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useHistoryStore } from "@/stores/historyStore";
 import { RuleSetMoveCancelled } from "@/services/teamObjectPersistence";
@@ -81,6 +83,30 @@ test("cut fills the clipboard from the selection", () => {
   const c = useVaultClipboardStore.getState().clipboard;
   expect(c?.mode).toBe("cut");
   expect(c?.items).toEqual([{ id: "c1", kind: "connection" }]);
+});
+
+test("clipboard commands use the visible Vault page in the window that received them", () => {
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  const view = frame.contentWindow!;
+  const scope = createWindowScope("clipboard", view.document);
+  const local = useUIStore.forWindow(scope);
+  try {
+    useUIStore.setState({ activeNav: "keychain" });
+    local.getState().setActiveNav("hosts");
+    renderHook(() => usePageClipboard(baseAdapter({ getSelection: () => ["secondary-host"] })), {
+      wrapper: ({ children }: { children: ReactNode }) => createElement(WorkspaceWindowContext.Provider, { value: scope }, children),
+    });
+    window.dispatchEvent(new CustomEvent("voltius:clipboard-copy"));
+    expect(useVaultClipboardStore.getState().clipboard).toBeNull();
+    view.dispatchEvent(new CustomEvent("voltius:clipboard-copy"));
+    expect(useVaultClipboardStore.getState().clipboard?.items).toEqual([{ id: "secondary-host", kind: "connection" }]);
+    local.getState().setSftpPanelOpen(true);
+    view.dispatchEvent(new CustomEvent("voltius:clipboard-cut"));
+    expect(useVaultClipboardStore.getState().clipboard?.mode).toBe("copy");
+  } finally {
+    disposeWindowScope(scope.id);
+    frame.remove();
+  }
 });
 
 test("copy falls back to the focused card when nothing is selected", () => {

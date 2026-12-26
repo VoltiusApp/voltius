@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
+import { formInputClass, formInputStyle, formLabelClass, formLabelStyle, OptionalLabel } from "@/components/shared/Panel";
 import { certificateStatus, isCertificateText, type CertificateStatus } from "@/services/credentialLogic";
 import { certificateInfo } from "@/services/keyCertificate";
 import { formatDateTime, formatList } from "@/utils/localeFormat";
@@ -61,10 +61,10 @@ export function CertificateField({
   return (
     <div>
       <label className={formLabelClass} style={formLabelStyle}>
-        {t("keychain.keyForm.certificate")} <span className="text-(--t-text-dim) font-normal">{t("keychain.common.optional")}</span>
+        <OptionalLabel label={t("keychain.keyForm.certificate")} optional={t("keychain.common.optional")} />
       </label>
       <textarea
-        className={`${formInputClass} h-20 font-mono text-[11px] resize-none`}
+        className={`${formInputClass} h-20 font-mono text-2xs resize-none`}
         style={formInputStyle}
         value={value}
         placeholder="ssh-ed25519-cert-v01@openssh.com AAAA…"
@@ -72,7 +72,7 @@ export function CertificateField({
         aria-invalid={invalid}
         onChange={(e) => onChange(e.target.value)}
       />
-      <p className={`mt-1 text-[10px] leading-relaxed ${tone === "error" ? "text-(--t-status-error)" : "text-(--t-text-dim)"}`}>
+      <p className={`mt-1 text-3xs leading-relaxed ${tone === "error" ? "text-(--t-status-error)" : "text-(--t-text-dim)"}`}>
         {message}
       </p>
     </div>

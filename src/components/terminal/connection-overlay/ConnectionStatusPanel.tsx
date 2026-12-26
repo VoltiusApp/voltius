@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { SLOW_RETRY_MS, type ReconnectWait } from "@/stores/reconnectBackoffCore";
 import { useDismissBlocked } from "./dismissBlocked";
+import { reasonTitle } from "@/components/shared/greyed";
 
 function PanelActions({
   retryLabel,
@@ -31,7 +32,7 @@ function PanelActions({
       <button
         onClick={onDismiss}
         disabled={!!dismissBlocked}
-        title={dismissBlocked}
+        {...reasonTitle(dismissBlocked)}
         className="text-xs text-text-muted hover:text-text-primary transition-colors underline disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {t("terminal.overlay.connectionError.dismiss")}
@@ -66,6 +67,7 @@ export function ReconnectWaitPanel({
 }
 
 export function ConnectionErrorPanel({
+  question,
   errorMessage,
   detail,
   retryLabel,
@@ -73,6 +75,8 @@ export function ConnectionErrorPanel({
   onRetry,
   onDismiss,
 }: {
+  /** Title of a refusal that only waits for the user's yes; it is not shown as a failure. */
+  question?: string;
   errorMessage?: string;
   detail?: ReactNode;
   retryLabel?: string;
@@ -82,10 +86,10 @@ export function ConnectionErrorPanel({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="w-full p-3 rounded-lg bg-red-600/10 border border-red-600/20">
-      <p className="text-status-error text-sm font-medium">{t("terminal.overlay.connectionError.title")}</p>
+    <div className={`w-full p-3 rounded-lg border ${question ? "bg-(--t-bg-elevated) border-(--t-border)" : "bg-red-600/10 border-red-600/20"}`}>
+      <p className={`${question ? "text-(--t-text-bright)" : "text-status-error"} text-sm font-medium`}>{question ?? t("terminal.overlay.connectionError.title")}</p>
       {errorMessage && (
-        <p className="text-status-error/80 text-xs mt-1 wrap-break-word">{errorMessage}</p>
+        <p className={`${question ? "text-(--t-text-secondary)" : "text-status-error/80"} text-xs mt-1 wrap-break-word`}>{errorMessage}</p>
       )}
       {detail}
       <PanelActions
@@ -135,7 +139,7 @@ export function ReconnectBanner({
             {t("terminal.overlay.reconnectWait.retryNow")}
           </button>
         )}
-        <button onClick={onDismiss} disabled={!!dismissBlocked} title={dismissBlocked}
+        <button onClick={onDismiss} disabled={!!dismissBlocked} {...reasonTitle(dismissBlocked)}
           className="vt-hit shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium text-(--t-text-primary) disabled:opacity-40"
           style={{ background: "var(--t-bg-card)", border: "1px solid var(--t-border)" }}>
           {t("terminal.overlay.reconnectBanner.closeTab")}

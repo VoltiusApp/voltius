@@ -38,6 +38,20 @@
         "searchPlaceholder": "Search snippets…"
       }
     },
+    "loginScripts": {
+      "title": "Automatic answers",
+      "purpose": "For servers that ask a question after login, like a menu. To just run a command, use \"Session pre-command\" instead.",
+      "hint": "Voltius waits for the text, types your answer and presses Enter. Only runs in a new shell. \"Wait for\" is a case-sensitive regular expression: write `\\$` for `$`. Answers are saved and synced as plain text, so don't put passwords in them.",
+      "expectPlaceholder": "Empty: type right away",
+      "sendPlaceholder": "Command or answer",
+      "expectLabel": "Wait for",
+      "sendLabel": "Then type",
+      "add": "Add answer",
+      "remove": "Remove answer",
+      "invalidRegex": "Invalid regular expression",
+      "notifyTimeout": "Automatic answers for {{host}} stopped: the text to wait for did not appear",
+      "notifyInvalid": "Automatic answers for {{host}} stopped: a \"Wait for\" pattern is invalid"
+    },
     "form": {
       "titleEdit": "Edit Host",
       "titleNew": "New Host",
@@ -54,10 +68,21 @@
       "protocolFtp": "FTP",
       "protocolWebdav": "WebDAV",
       "protocolWeb": "Web (HTTP/HTTPS)",
+      "protocolVnc": "VNC (remote desktop)",
+      "protocolRdp": "RDP (remote desktop)",
+      "protocolTelnet": "Telnet (unencrypted)",
+      "protocolLocal": "Local Terminal",
+      "localShell": "Shell",
+      "localDefaultShell": "Default shell",
+      "localCwd": "Working directory",
+      "localCwdHint": "Leave empty to start in your home directory. Supports ~ and $HOME.",
+      "localStartupCommand": "Startup command",
+      "localStartupCommandHint": "Typed into the shell once it starts. When it exits (for example after detaching tmux), you are back at the shell prompt.",
       "webdavUrl": "Server URL",
       "webdavUrlPlaceholder": "https://cloud.example.com/remote.php/dav/files/me/",
       "webdavUrlInvalid": "Enter an http:// or https:// address, without a username, password, ? or #",
       "webdavPlaintextWarning": "Not encrypted — your password is sent in the clear. Use https:// if the server supports it.",
+      "telnetPlaintextWarning": "Not encrypted: the user name, the password and everything you type are sent in the clear. Use Telnet only on a trusted management network, or reach the host through a jump host.",
       "hostIp": "Host / IP",
       "hostPlaceholder": "192.168.1.1",
       "legacyAlgorithms": "Legacy Algorithms",
@@ -70,6 +95,9 @@
       "shellIntegration": "Shell Integration",
       "keepalive": "Keepalive",
       "inheritKeepalive": "Inherit ({{label}})",
+      "authTimeout": "Authentication timeout",
+      "authTimeoutHint": "How long to wait for the server to accept the sign-in. Empty uses the global setting.",
+      "authTimeoutInherit": "Default ({{seconds}} s)",
       "persistentSession": "Persistent session",
       "mux": {
         "unknown": "Not checked yet. Connect to this host first to see what it has.",
@@ -92,6 +120,19 @@
       "inheritShellIntegration": "Inherit ({{state}})",
       "ftpsToggle": "Explicit FTPS (AUTH TLS)",
       "httpsToggle": "Use HTTPS",
+      "desktopViewOnly": "View only",
+      "desktopViewOnlyHint": "Opens the desktop without sending keyboard, mouse or clipboard; the tab's toolbar can turn it off.",
+      "vncUsernameHint": "On a Mac, use the account name you sign in with.",
+      "telnetLoginHint": "Sent when the server asks for a login, and the password when it asks for one. Leave both empty to type them yourself.",
+      "rdpDomain": "Domain",
+      "rdpDomainHint": "For a domain account, such as CORP or corp.example.com. Leave empty for a local account.",
+      "rdpKdc": "Domain controller (KDC)",
+      "rdpKdcHint": "For Kerberos sign-in, such as dc1.corp.example.com. Leave empty to look it up from the domain; NTLM is used when none answers.",
+      "rdpGateway": "RD Gateway",
+      "rdpGatewayHint": "For a computer reachable only through a Remote Desktop Gateway, such as gateway.corp.example.com (port 443 unless you add :port). Leave empty to connect directly.",
+      "rdpGatewaySignIn": "Gateway sign-in",
+      "rdpGatewaySameAsHost": "Same as this host",
+      "rdpGatewayRouteOff": "Jump hosts, proxy and port knocking don't apply: Voltius connects to the RD Gateway directly.",
       "anonymousLogin": "Anonymous login",
       "keychainIdentity": "Keychain Identity",
       "passphrase": "Passphrase",
@@ -189,6 +230,19 @@
         "euc-kr": "EUC-KR"
       }
     },
+    "localEcho": {
+      "title": "Local echo",
+      "options": {
+        "auto": "Local echo: automatic",
+        "on": "Local echo: always on",
+        "off": "Local echo: always off"
+      },
+      "hints": {
+        "auto": "Echoes until the server says it echoes",
+        "on": "For a device that claims to echo but doesn't. Passwords you type show too",
+        "off": "For a console port that echoes by itself"
+      }
+    },
     "envVarsPanel": {
       "emptyTitle": "No environment variables",
       "emptySubtitle": "Variables will be set when connecting to this host",
@@ -225,6 +279,15 @@
       "hint": "Hold and drag to reorder · Connected in order before reaching the final host",
       "removeAriaLabel": "Remove jump host",
       "addButton": "Add Jump Host"
+    },
+    "sshAgent": {
+      "option": "SSH agent",
+      "identityHint": "To use an SSH agent, choose “No identity”.",
+      "anyKey": "Any key the agent offers",
+      "notHeld": "Not in the agent right now",
+      "hint": "The key stays in the agent of the device that connects, which signs for it. Works with hardware keys.",
+      "reload": "Reload keys",
+      "desktopOnly": "Signing in through an SSH agent works only in the desktop app."
     },
     "keySelector": {
       "inlinePrivateKey": "Inline private key",
@@ -314,6 +377,14 @@
       "autofillHint": "Voltius answers the server's verification code itself. Your vault then holds both factors.",
       "autofillNeedsSecret": "Enter a valid TOTP secret above to turn this on.",
       "teamDisabled": "TOTP secrets stay in personal vaults. When the server asks, Voltius asks you for the code."
+    },
+    "sudo": {
+      "password": "Sudo password",
+      "usesLogin": "Uses the login password",
+      "hint": "Typed into a terminal only when you run a snippet that is just <code>{{variable}}</code>.",
+      "teamDisabled": "Sudo passwords stay in personal vaults. On a team host, type it yourself.",
+      "useLogin": "Use the login password for sudo",
+      "useLoginHint": "Sends the password Voltius logs in with."
     }
   }
 }

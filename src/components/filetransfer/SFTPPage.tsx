@@ -1,27 +1,36 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { invoke } from "@/lib/invoke";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { webviewOf } from "@/lib/windowWebview";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { translateSingleOrCount } from "@/i18n/translate";
 import {
   sftpClose,
   sftpUploadBatchTar, sftpDownloadBatchTar, sftpTransferBatchTar,
-  sftpExists, fsExists, fsHomeDir, fsCopy, wslHomeDir,
+  sftpExists, fsExists, fsCopy,
   sftpRename, sftpDelete, fsRename, fsDelete,
   pickLocalPath, pickLocalPaths,
 } from "@/services/sftp";
 import { transferItem } from "@/services/sftpTransferCore";
 import { runIntraPaneMove } from "./moveService";
 import { hitTestDropTarget, setExternalDragHover, clearExternalDragHover } from "./internalDrag";
-import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts } from "./osDropPipeline";
+import { triggerUpload, downloadToLocal, batchLabel, queueAfterConflicts, statOsPaths } from "./osDropPipeline";
 import { accelFor, tarModeForPair, type TarMode } from "./tarSupport";
-import { joinPath } from "./moveTargetCore";
+import { joinPath } from "@/lib/paths";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboardStore";
 import { buildPasteDeps, executePaste } from "./pasteService";
 import { connectTarget } from "@/services/useSftpDir";
-import { hostDirTarget, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
+import { hostDirTarget, openingLocalDir, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
+import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairHosts, type SavedPair } from "@/services/sftpPairs";
+import { usePlatform } from "@/utils/platform";
+import { tauriDropPoint } from "@/utils/tauriDropPoint";
+import { openPairOn } from "@/services/openPair";
+import { useSftpPairsStore } from "@/stores/sftpPairsStore";
+import { SavedPairsBar } from "./SavedPairsBar";
+import { unsavable } from "./pairGuard";
+import { savePair as savePairAs } from "./pairActions";
 import { readOnlyTip, refuseReadOnly, useReadOnlyFlips } from "@/services/deviceReadOnly";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import { hostPresentation } from "./hostPresentation";
@@ -42,17 +51,19 @@ import { triggerOsDrop as triggerOsDropPipeline } from "./osDropPipeline";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { useEditorStore } from "@/stores/editorStore";
+import { useEditorStore, usePaneActiveTab, usePaneTabs } from "@/stores/editorStore";
 import { EditorTabStrip } from "./editor/EditorTabStrip";
-import { lazyNamed } from "@/utils/lazyNamed";
+import { EditorTabBodies } from "./editor/EditorTabBodies";
 import { EditorDropOverlay } from "./editor/EditorDropOverlay";
 import { isFileOnlyProtocol } from "@/utils/connectionType";
 import { PANE_FRAME } from "@/components/shared/paneFrame";
+import { reasonTitle } from "@/components/shared/greyed";
 
-const EditorTab = lazyNamed(() => import("./editor/EditorTab"), "EditorTab");
-const DiffTab = lazyNamed(() => import("./editor/DiffTab"), "DiffTab");
 
 type Side = "left" | "right";
+
+const pairEnd = (host: HostChoice | null, phase: SidePhase, os: string | null): PairEndpoint | null =>
+  host && phase.tag === "connected" ? endpointOf(host, phase.cwd, os) : null;
 
 /** Turn a side's `sftp-closed` event into an error phase that remembers the lost
  *  session, so the reconnect relinks into it and its transfers resume. */
@@ -85,7 +96,10 @@ function useSideReadOnly(phase: SidePhase, setPhase: Dispatch<SetStateAction<Sid
 }
 
 export default function SFTPPage() {
+  const scope = useWorkspaceWindow();
+  const doc = scope?.document ?? document;
   const { t } = useTranslation();
+  const os = usePlatform();
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const pendingSftpConnectionId = useUIStore((s) => s.pendingSftpConnectionId);
   const clearPendingSftpConnection = useUIStore((s) => s.clearPendingSftpConnection);
@@ -128,7 +142,10 @@ export default function SFTPPage() {
 
   const setPhaseOf = useCallback((side: Side) => (side === "left" ? setLeftPhase : setRightPhase), []);
 
-  const connectSide = useCallback(async (host: HostChoice, side: Side, relink?: string, background = false) => {
+  const connectSide = useCallback(async (
+    host: HostChoice, side: Side,
+    { relink, background = false, startDir }: { relink?: string; background?: boolean; startDir?: string } = {},
+  ) => {
     releaseSide(side, relink);
     const setPhase = setPhaseOf(side);
     const connectId = genId();
@@ -141,18 +158,18 @@ export default function SFTPPage() {
       let cwd = "/";
       let home: string | undefined;
       if (host.kind === "local") {
-        cwd = host.wslDistro ? await wslHomeDir(host.wslDistro) : await fsHomeDir();
+        ({ cwd, home } = await openingLocalDir(host.wslDistro, startDir));
       } else {
         opening.current[side] = connectId;
         const target = hostDirTarget(host);
         try {
-          const opened = await connectTarget(target, connectId, { interactive: true, background, relink });
+          const opened = await connectTarget(target, connectId, { interactive: true, background, relink, scope });
           sftpId = opened.sftpId;
           if (host.kind === "device") link = { route: host.device.route ?? undefined, rttMs: opened.rttMs, readOnly: opened.readOnly };
         } finally {
           if (opening.current[side] === connectId) opening.current[side] = null;
         }
-        if (isCurrent()) ({ cwd, home } = await openingSftpDir(sftpId, sftpDirKey(target)));
+        if (isCurrent()) ({ cwd, home } = await openingSftpDir(sftpId, sftpDirKey(target), startDir));
       }
       if (!isCurrent()) {
         if (sftpId && sftpId !== relink) sftpClose(sftpId).catch(() => {});
@@ -167,26 +184,57 @@ export default function SFTPPage() {
     }
   }, [setPhaseOf, releaseSide]);
 
+  // Bumped by any hand-made move on a side, so a saved pair's pending folder jump there is dropped.
+  const pairJump = useRef<Record<Side, number>>({ left: 0, right: 0 });
+
+  const pickHost = useCallback((side: Side, host: HostChoice, startDir?: string) => {
+    pairJump.current[side]++;
+    (side === "left" ? setLeftHost : setRightHost)(host);
+    void connectSide(host, side, { startDir });
+  }, [connectSide]);
+
   useEffect(() => {
     if (!sftpPanelOpen || !pendingSftpConnectionId) return;
     const conn = findAnyConnection(pendingSftpConnectionId);
     if (!conn) return;
     clearPendingSftpConnection();
-    const host: HostChoice = { kind: "remote", connection: conn };
-    setLeftHost(host);
-    connectSide(host, "left");
-  }, [sftpPanelOpen, pendingSftpConnectionId, clearPendingSftpConnection, connectSide]);
+    pickHost("left", { kind: "remote", connection: conn });
+  }, [sftpPanelOpen, pendingSftpConnectionId, clearPendingSftpConnection, pickHost]);
 
   const disconnectSide = useCallback((side: Side) => {
     releaseSide(side);
     setPhaseOf(side)({ tag: "picking" });
   }, [setPhaseOf, releaseSide]);
 
+  const navigateSide = (side: Side, cwd: string) => {
+    pairJump.current[side]++;
+    setPhaseOf(side)((prev) => (prev.tag === "connected" ? { ...prev, cwd, selected: [] } : prev));
+  };
+
+  // ── Saved pairs ────────────────────────────────────────────────────────────
+
+  const [renamingPair, setRenamingPair] = useState<string | null>(null);
+
+  const pairRows = useSftpPairsStore((s) => s.rows);
+  const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
+
+  const openPair = useCallback((pair: SavedPair, hosts: PairHosts) => {
+    const now = (host: HostChoice | null, phase: SidePhase) => ({
+      ref: host && hostRefOf(host),
+      sftpId: phase.tag === "connected" ? phase.sftpId : null,
+      connected: phase.tag === "connected",
+    });
+    openPairOn(pair, { left: now(leftHost, leftPhase), right: now(rightHost, rightPhase) }, pairJump.current, {
+      connect: (side, path) => pickHost(side, hosts[side], path),
+      jump: (side, sftpId, path) => setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p)),
+    });
+  }, [leftHost, rightHost, leftPhase, rightPhase, pickHost, setPhaseOf]);
+
   // ── Auto-reconnect on error ────────────────────────────────────────────────
 
   const reconnectSide = (side: Side, phase: SidePhase) => () => {
     // Nobody asked for a retry: it may fill a code but never asks a sign-in question.
-    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, relinkOf(phase), true);
+    if (phase.tag === "error" && phase.host) void connectSide(phase.host, side, { relink: relinkOf(phase), background: true });
   };
   useConnectRetry(leftPhase, reconnectSide("left", leftPhase), leftHost);
   useConnectRetry(rightPhase, reconnectSide("right", rightPhase), rightHost);
@@ -358,26 +406,26 @@ export default function SFTPPage() {
     void executePaste(clip, dest, deps);
   }, [runTransfer, setPending, leftPhase, rightPhase, leftHost, rightHost, refuseWrite]);
 
-  // Tauri's drag-drop event delivers OS file paths once the user releases over
-  // the webview. Position is in physical pixels; elementFromPoint wants CSS
-  // pixels, so we scale by devicePixelRatio for hit-testing.
   useEffect(() => {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
     (async () => {
-      const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+      const webview = await webviewOf(scope);
+      if (!webview || cancelled) return;
+      const hitAt = (pos: { x: number; y: number }) => {
+        const { x, y } = tauriDropPoint(pos, doc);
+        return hitTestDropTarget(x, y, null, doc);
+      };
+      const unlisten = await webview.onDragDropEvent((event) => {
         const p = event.payload;
-        const dpr = window.devicePixelRatio || 1;
         if (p.type === "enter" || p.type === "over") {
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if (hit.side === "left" || hit.side === "right") {
             setExternalDragHover(hit.side, hit.folder);
           }
         } else if (p.type === "drop") {
           clearExternalDragHover();
-          const { x, y } = p.position;
-          const hit = hitTestDropTarget(x / dpr, y / dpr, null);
+          const hit = hitAt(p.position);
           if ((hit.side === "left" || hit.side === "right") && p.paths.length > 0) {
             void triggerOsDrop(p.paths, hit.side, hit.folder ?? undefined);
           }
@@ -389,7 +437,7 @@ export default function SFTPPage() {
       else unlistenFn = unlisten;
     })();
     return () => { cancelled = true; unlistenFn?.(); };
-  }, [triggerOsDrop]);
+  }, [triggerOsDrop, scope, doc]);
 
   // ── Local-disk upload / download (independent of the cross-pane transfer) ──
   // Mirrors the SFTP right-panel: "Upload" picks local files into this pane's
@@ -401,15 +449,7 @@ export default function SFTPPage() {
     if (phase.tag !== "connected") return;
     const paths = await pickLocalPaths({ title: t("fileTransfer.page.selectFilesToUpload") });
     if (paths.length === 0) return;
-    const items: FileEntry[] = [];
-    for (const path of paths) {
-      try {
-        const isDir = await invoke<boolean | null>("fs_stat", { path });
-        if (isDir === null) continue;
-        const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-        items.push({ name, path, size: 0, isDir });
-      } catch { /* skip */ }
-    }
+    const items = await statOsPaths(paths);
     const refresh = side === "left" ? () => setLeftRefresh((n) => n + 1) : () => setRightRefresh((n) => n + 1);
     await triggerUpload(items, { isLocal: host?.kind === "local", sftpId: phase.sftpId, cwd: phase.cwd, onRefresh: refresh });
   }, [leftPhase, rightPhase, leftHost, rightHost]);
@@ -442,14 +482,23 @@ export default function SFTPPage() {
   const canTransferLR = leftSelected.length  > 0 && rightPhase.tag === "connected";
   const canTransferRL = rightSelected.length > 0 && leftPhase.tag  === "connected";
   const transferLRTitle = canTransferLR
-    ? t("fileTransfer.page.transferLeftToRight", { count: leftSelected.length, name: leftSelected[0]?.name })
+    ? translateSingleOrCount(t, "fileTransfer.page.transferLeftToRight", leftSelected.length, leftSelected[0]?.name)
     : t("fileTransfer.page.selectFileLeft");
   const transferRLTitle = canTransferRL
-    ? t("fileTransfer.page.transferRightToLeft", { count: rightSelected.length, name: rightSelected[0]?.name })
+    ? translateSingleOrCount(t, "fileTransfer.page.transferRightToLeft", rightSelected.length, rightSelected[0]?.name)
     : t("fileTransfer.page.selectFileRight");
 
   const hostLabelFor = (host: HostChoice | null) =>
     host ? hostPresentation(host, t).name : t("fileTransfer.common.remoteFallback");
+
+  const leftEnd = pairEnd(leftHost, leftPhase, os);
+  const rightEnd = pairEnd(rightHost, rightPhase, os);
+  const shownPair = leftEnd && rightEnd ? { left: leftEnd, right: rightEnd } : null;
+  const pairBlock = unsavable(shownPair, pairs);
+  const savePair = () => {
+    if (!shownPair || pairBlock || !leftHost || !rightHost) return;
+    setRenamingPair(savePairAs({ left: leftHost, right: rightHost }, shownPair, t));
+  };
 
   const leftSingleFile  = leftSelected.length  === 1 && !leftSelected[0].isDir  ? leftSelected[0]  : null;
   const rightSingleFile = rightSelected.length === 1 && !rightSelected[0].isDir ? rightSelected[0] : null;
@@ -464,33 +513,24 @@ export default function SFTPPage() {
     );
   };
 
-  const editorTabs = useEditorStore((s) => s.tabs);
-  const activeTabId = useEditorStore((s) => s.activeTabId);
+  const editorTabs = usePaneTabs();
+  const activeTabId = usePaneActiveTab();
   const activeTab = editorTabs.find((t) => t.id === activeTabId) ?? null;
 
   return (
     <div className="flex flex-col h-full bg-(--t-bg-base)">
       <EditorTabStrip />
-      {/* Keep every open tab mounted; hide inactive ones so CodeMirror state
-          (unsaved edits, scroll, dirty) survives switching tabs. */}
       <div className="relative flex flex-1 min-h-0 flex-col" style={{ display: activeTab !== null ? undefined : "none" }}>
-        {editorTabs.map((tab) => (
-          <div
-            key={tab.id}
-            className="flex-1 min-h-0 overflow-hidden"
-            style={{ display: tab.id === activeTabId ? undefined : "none" }}
-          >
-            {tab.kind === "file" ? <EditorTab doc={tab} /> : <DiffTab doc={tab} />}
-          </div>
-        ))}
+        <EditorTabBodies />
         <EditorDropOverlay />
       </div>
+      {activeTab === null && <SavedPairsBar shown={shownPair} renaming={renamingPair} onRenaming={setRenamingPair} onOpen={openPair} />}
       <div className={`flex flex-1 min-h-0 gap-3 p-3${activeTab !== null ? " hidden" : ""}`}>
         <div className={`flex-1 min-w-0 ${PANE_FRAME}`}>
           <SidePane
             host={leftHost} phase={leftPhase} refreshTick={leftRefresh}
-            onPick={(h) => { setLeftHost(h); connectSide(h, "left"); }}
-            onNavigate={(p) => setLeftPhase((prev) => prev.tag === "connected" ? { ...prev, cwd: p, selected: [] } : prev)}
+            onPick={(h) => pickHost("left", h)}
+            onNavigate={(p) => navigateSide("left", p)}
             onSelect={(files) => setLeftPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setLeftRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("left"); setLeftHost(null); }}
@@ -510,17 +550,18 @@ export default function SFTPPage() {
 
         <div className="flex flex-col items-center justify-center shrink-0 w-10">
           <div className="flex flex-col gap-1.5 p-1.5 rounded-xl border border-(--t-border) bg-(--t-bg-elevated)">
-            <TransferBtn icon="lucide:arrow-right" title={transferLRTitle} disabled={!canTransferLR} onClick={() => transfer("LR")} />
-            <TransferBtn icon="lucide:arrow-left"  title={transferRLTitle} disabled={!canTransferRL} onClick={() => transfer("RL")} />
-            <TransferBtn icon="lucide:diff"        title={canCompare ? t("fileTransfer.page.compareTitle", { leftName: leftSingleFile!.name, rightName: rightSingleFile!.name }) : t("fileTransfer.page.compareHint")} disabled={!canCompare} onClick={handleCompare} />
+            <TransferBtn icon="lucide:arrow-right" title={transferLRTitle} reason={canTransferLR ? null : transferLRTitle} disabled={!canTransferLR} onClick={() => transfer("LR")} />
+            <TransferBtn icon="lucide:arrow-left"  title={transferRLTitle} reason={canTransferRL ? null : transferRLTitle} disabled={!canTransferRL} onClick={() => transfer("RL")} />
+            <TransferBtn icon="lucide:diff"        title={canCompare ? t("fileTransfer.page.compareTitle", { leftName: leftSingleFile!.name, rightName: rightSingleFile!.name }) : t("fileTransfer.page.compareHint")} reason={canCompare ? null : t("fileTransfer.page.compareHint")} disabled={!canCompare} onClick={handleCompare} />
+            <TransferBtn icon="lucide:bookmark-plus" title={t("fileTransfer.pairs.save")} reason={pairBlock && t(`fileTransfer.pairs.${pairBlock}`)} onClick={savePair} />
           </div>
         </div>
 
         <div className={`flex-1 min-w-0 ${PANE_FRAME}`}>
           <SidePane
             host={rightHost} phase={rightPhase} refreshTick={rightRefresh}
-            onPick={(h) => { setRightHost(h); connectSide(h, "right"); }}
-            onNavigate={(p) => setRightPhase((prev) => prev.tag === "connected" ? { ...prev, cwd: p, selected: [] } : prev)}
+            onPick={(h) => pickHost("right", h)}
+            onNavigate={(p) => navigateSide("right", p)}
             onSelect={(files) => setRightPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setRightRefresh((n) => n + 1)}
             onChangeHost={() => { disconnectSide("right"); setRightHost(null); }}
@@ -547,12 +588,12 @@ export default function SFTPPage() {
   );
 }
 
-function TransferBtn({ icon, title, disabled, onClick }: { icon: string; title: string; disabled: boolean; onClick: () => void }) {
+function TransferBtn({ icon, title, reason, disabled = !!reason, onClick }: { icon: string; title: string; reason?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      {...reasonTitle(reason, title)}
       className="flex items-center justify-center w-6 h-6 rounded-md transition-all"
       style={{
         background: disabled ? "transparent" : "var(--t-bg-elevated)",

@@ -19,15 +19,17 @@ import { PortForwardingPage } from "@/components/port_forwarding/PortForwardingP
 import MembersPage from "@/components/members/MembersPage";
 import AuditLogsPage from "@/components/logs/AuditLogsPage";
 import { Icon } from "@iconify/react";
-import { useHostPingPolling } from "@/hooks/useHostPingPolling";
 import { EmptySplitPane } from "@/components/panes/PaneTerminal";
 import { WebPane } from "@/components/panes/WebPane";
 import { DatabasePane } from "@/components/panes/DatabasePane";
+import { RemoteDesktopPane } from "@/components/panes/RemoteDesktopPane";
+import { EditorPane } from "@/components/panes/EditorPane";
 import { PaneView } from "@/components/panes/PaneView";
 import { usePaneDragController } from "@/components/panes/usePaneDragController";
 import { DropZones } from "@/components/panes/DropZones";
 import { DragGhost } from "@/components/panes/DragGhost";
-import { getPaneSessionIds, useLayoutStore } from "@/stores/layoutStore";
+import { getPaneSessionIds, windowSplitTabs, useLayoutStore } from "@/stores/layoutStore";
+import { useWindowSessions } from "@/stores/terminalWindowStore";
 import { isStatusBarVisible } from "@/utils/sessionVisibility";
 import type { TerminalSession } from "@/types";
 
@@ -94,6 +96,10 @@ const SessionTab = memo(function SessionTab({
         <WebPane session={session} visible={visible && !covered && !sftpPanelOpen} />
       ) : session.type === "database" ? (
         <DatabasePane sessionId={session.id} connectionId={session.connectionId} statusBarVisible={statusBarVisible} />
+      ) : session.type === "editor" ? (
+        <EditorPane sessionId={session.id} />
+      ) : session.type === "desktop" ? (
+        <RemoteDesktopPane sessionId={session.id} visible={visible && !sftpPanelOpen} active={shown} />
       ) : (
         <HostAwareTerminalView
           session={session}
@@ -109,26 +115,29 @@ const SessionTab = memo(function SessionTab({
 });
 
 export default function MainPanel() {
-  const sessions = useSessionStore((s) => s.sessions);
+  const sessions = useWindowSessions(useSessionStore((s) => s.sessions));
   const activeSessionId = useSessionStore((s) => s.activeSessionId);
   const homeView = useUIStore((s) => s.homeView);
   const activeNav = useUIStore((s) => s.activeNav);
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const selectedVaultIds = useVaultStore((s) => s.selectedVaultIds);
-  const splitRoot = useLayoutStore((s) => s.root);
+  const root = useLayoutStore((s) => s.root);
+  const splitDetached = !!root && !getPaneSessionIds(root).some((id) => sessions.some((s) => s.id === id));
+  const splitRoot = splitDetached ? null : root;
   const splitTabs = useLayoutStore((s) => s.splitTabs);
+  const activeSplitTabId = useLayoutStore((s) => s.activeSplitTabId);
+  const ownedSplits = windowSplitTabs(splitTabs, sessions);
   const splitTabActive = useLayoutStore((s) => s.splitTabActive);
   const splitSessionIds = splitTabs.flatMap((tab) => getPaneSessionIds(tab.root));
 
   usePaneDragController();
 
   const noVaultSelected = selectedVaultIds.length === 0;
-  useHostPingPolling();
 
   // Check if selected vault is a team vault in a non-loaded state
   const blockedTeamVault = useBlockedTeamVault();
   const showTeamVaultState = blockedTeamVault !== null && !homeView;
-  const showSplitWorkspace = activeNav === "terminal" && splitTabActive && !sftpPanelOpen;
+  const showSplitWorkspace = activeNav === "terminal" && splitTabActive && !splitDetached && !sftpPanelOpen;
 
   // Determine vault/home overlay to show on top of terminals
   let overlayContent: React.ReactNode = null;
@@ -173,7 +182,13 @@ export default function MainPanel() {
         <>
           <div className="absolute inset-0 flex overflow-hidden">
             <div className="flex-1 relative">
-              {splitRoot && (
+              {ownedSplits.map((tab) => {
+                const shown = showSplitWorkspace && tab.id === activeSplitTabId;
+                return <div key={tab.id} className={`absolute inset-0 flex overflow-hidden${shown ? "" : " invisible pointer-events-none"}`}>
+                  <PaneView node={tab.root} visible={shown} />
+                </div>;
+              })}
+              {splitRoot && !ownedSplits.length && (
                 <div className={`absolute inset-0 flex overflow-hidden${showSplitWorkspace ? "" : " invisible pointer-events-none"}`}>
                   <PaneView node={splitRoot} visible={showSplitWorkspace} />
                 </div>

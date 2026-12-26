@@ -97,16 +97,22 @@
       "resultError": "Hata: {{error}}",
       "resultImportedWithErrors_one": "{{count}} öğe içe aktarıldı{{vaultNote}}, {{errors}} öğe başarısız oldu.",
       "resultImportedWithErrors_other": "{{count}} öğe içe aktarıldı{{vaultNote}}, {{errors}} öğe başarısız oldu.",
+      "resultUnresolvedLinks_one": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} bağlantı geri yüklenemedi: {{items}}.",
+      "resultOriginalsKept_one": "Kopyası eksik olduğu için {{count}} orijinal korundu.",
+      "resultOriginalsKept_other": "Kopyaları eksik olduğu için {{count}} orijinal korundu.",
       "groupNotImported": "İçe aktarılmadı",
       "viaJump": "{{hosts}} üzerinden",
       "teamKeysWarning": "Bu özel anahtarlar {{team}} ekibinin tüm üyeleriyle paylaşılacak.",
+      "newerBackup": "Bu yedek Voltius'un daha yeni bir sürümüyle oluşturuldu. Bu sürümün tanımadığı veriler atlanır. Tümünü içe aktarmak için Voltius'u güncelleyin.",
       "notice": {
         "pattern": "Desen: eşleşen sunuculara uygulanır, tek başına içe aktarılmaz",
         "match": "Match bloğu: desteklenmiyor, yok sayıldı",
         "include": "Include okunamadı",
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
-        "proxyCommand": "ProxyCommand henüz desteklenmiyor"
+        "proxyCommand": "ProxyCommand henüz desteklenmiyor",
+        "unreadable": "Okunamadı: Termius bu kayıtlar için bir kimlik kaydetmemiş"
       }
     },
     "fileInput": {
@@ -146,6 +152,9 @@
         "recentPeople": {
           "label": "Son kişiler"
         },
+        "sftpPairs": {
+          "label": "SFTP çiftleri"
+        },
         "vaults": {
           "label": "Kasalar"
         }
@@ -161,6 +170,8 @@
         "appSettingsDefault": "Varsayılan ayarlar",
         "recentPeople_one": "{{count}} son kişi",
         "recentPeople_other": "{{count}} son kişi",
+        "sftpPairs_one": "{{count}} kayıtlı çift",
+        "sftpPairs_other": "{{count}} kayıtlı çift",
         "vaults_one": "{{count}} kasa",
         "vaults_other": "{{count}} kasa"
       }
@@ -199,13 +210,23 @@
       },
       "putty": {
         "sub": ".reg veya oturum",
-        "hint": "Kayıtlı oturumları Windows'ta kayıt defterinden, Linux ve macOS'ta ~/.putty/sessions konumundan okur. Bir .reg dışa aktarımını bırakabilir veya oturum dosyalarını yapıştırabilirsiniz. SSH ve seri oturumlar, proxy'ler ve tüneller içe aktarılır; anahtar dosyaları aktarılmaz.",
+        "hint": "Kayıtlı oturumları Windows'ta kayıt defterinden, Linux ve macOS'ta ~/.putty/sessions konumundan okur. Bir .reg dışa aktarımını bırakabilir veya oturum dosyalarını yapıştırabilirsiniz. SSH, seri ve Telnet oturumları, proxy'ler ve tüneller içe aktarılır; anahtar dosyaları aktarılmaz.",
         "placeholder": "PuTTY .reg dışa aktarımını buraya bırakın veya oturum dosyalarını yapıştırın…"
       },
       "securecrt": {
         "sub": "Oturum .ini · XML dışa aktarımı",
-        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH ve seri oturumlar kayıtlı parolalarıyla içe aktarılır; Telnet, RLogin, Raw ve diğer protokoller atlanır.",
+        "hint": "Otomatik ayıklama, SecureCRT'nin yerel yapılandırmasını okur. Bir oturumun .ini dosyasını (Config/Sessions) ya da File → Export Settings ile oluşturulan XML dosyasını da bırakabilirsiniz. SSH, seri ve Telnet oturumları içe aktarılır, SSH ve Telnet oturumları kayıtlı parolalarıyla birlikte; RLogin, Raw ve diğer protokoller atlanır.",
         "placeholder": "Bir SecureCRT oturum .ini dosyasını ya da .xml dışa aktarımını buraya bırakın veya içeriğini yapıştırın…"
+      },
+      "remmina": {
+        "sub": "Profiller · .remmina",
+        "hint": "Remmina profillerini ~/.local/share/remmina konumundan okur (Linux). Bir .remmina dosyasını da bırakabilirsiniz. RDP, VNC ve SSH profilleri kayıtlı parolalarıyla içe aktarılır; sistem anahtarlığında tutulan parolalar hariçtir. Diğer protokoller atlanır.",
+        "placeholder": "Bir .remmina profilini buraya bırakın veya içeriğini yapıştırın…"
+      },
+      "rdpfile": {
+        "sub": "Uzak Masaüstü .rdp",
+        "hint": "Uzak Masaüstü Bağlantısı ile kaydedilmiş bir .rdp dosyası açın. Kayıtlı parola, onu yazan Windows hesabına bağlıdır ve içe aktarılmaz.",
+        "placeholder": "Bir .rdp dosyasını buraya bırakın veya içeriğini yapıştırın…"
       }
     },
     "menu": {

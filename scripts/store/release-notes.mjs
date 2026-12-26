@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export function changelogSection(changelog, version) {
-  const lines = changelog.split("\n");
+  const lines = changelog.split(/\r?\n/);
   const start = lines.findIndex((l) => l.startsWith(`## [${version}]`));
   if (start < 0) return null;
   const rest = lines.slice(start + 1);

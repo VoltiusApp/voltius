@@ -224,6 +224,37 @@ describe("outputSpans", () => {
     expect(tracker.outputSpans(0, 100, 50)).toEqual([{ start: 0, end: 9, open: false }]);
   });
 
+  it("treats a session that never marked a prompt as one running command", () => {
+    const { tracker } = harness();
+    expect(tracker.outputSpans(10, 30, 50)).toEqual([{ start: 0, end: 50, open: true }]);
+  });
+
+  it("counts the text above the first prompt as output", () => {
+    const { tracker, at } = harness();
+    at(3, "A");
+    at(4, "C");
+    at(8, "D;0");
+    at(8, "A");
+    expect(tracker.outputSpans(0, 100, 50)).toEqual([
+      { start: 0, end: 3, open: false },
+      { start: 4, end: 8, open: false },
+    ]);
+    expect(tracker.outputSpans(3, 100, 50)).toEqual([{ start: 4, end: 8, open: false }]);
+  });
+
+  it("drops the text above the first prompt once that prompt is trimmed or erased", () => {
+    const trimmed = harness();
+    trimmed.at(3, "A");
+    trimmed.trim(4);
+    trimmed.at(2, "A");
+    expect(trimmed.tracker.outputSpans(0, 100, 50)).toEqual([]);
+
+    const erased = harness();
+    erased.at(3, "A");
+    erased.erase(0);
+    expect(erased.tracker.outputSpans(0, 100, 50)).toEqual([]);
+  });
+
   it("keeps a trimmed command's tail when the screen below it is cleared", () => {
     const { tracker, at, trim, erase } = harness();
     at(0, "A");

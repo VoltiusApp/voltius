@@ -80,7 +80,7 @@ export function DistroIconPicker({
                 >
                   <Icon icon={getConnectionIcon(option.id)} width={16} />
                 </span>
-                <span className="text-[10px] text-(--t-text-dim) truncate max-w-full">
+                <span className="text-3xs text-(--t-text-dim) truncate max-w-full">
                   {getConnectionIconLabel(option.id)}
                 </span>
               </button>
@@ -103,7 +103,7 @@ export function DistroIconPicker({
         {distroRefusedCommand ? (
           <ProxyCommandApproval prompt={{ command: distroRefusedCommand, retry: onDetectDistro }} />
         ) : distroError && (
-          <p className="text-[11px] text-red-400 leading-snug">{distroError}</p>
+          <p className="text-2xs text-red-400 leading-snug">{distroError}</p>
         )}
       </div>
     </PickerSurface>

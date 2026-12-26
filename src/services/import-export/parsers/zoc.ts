@@ -2,7 +2,7 @@ import { invoke } from "@/lib/invoke";
 import { decodeLegacyText } from "@/utils/decodeLegacyText";
 import { importedBundle } from "../formats";
 import type { ConnectionExport, ExportBundle, FolderExport } from "../formats";
-import { pruneUnusedFolders, serialConnection } from "./common";
+import { pruneUnusedFolders, serialConnection, splitHostPort } from "./common";
 import type { SerialSettings } from "./common";
 
 const DEVICE_SERIAL = 1;
@@ -20,13 +20,6 @@ function unquote(raw: string): string {
 function keyValue(line: string): [string, string] | undefined {
   const eq = line.indexOf("=");
   return eq > 0 ? [line.slice(0, eq), unquote(line.slice(eq + 1))] : undefined;
-}
-
-function splitHostPort(connectTo: string): { host: string; port?: number } {
-  const v6 = connectTo.match(/^\[([^\]]+)\](?::(\d+))?$/);
-  if (v6) return { host: v6[1], port: v6[2] ? Number(v6[2]) : undefined };
-  const m = connectTo.match(/^([^:]+):(\d+)$/);
-  return m ? { host: m[1], port: Number(m[2]) } : { host: connectTo };
 }
 
 const PARITY: Record<string, SerialSettings["parity"]> = { N: "none", E: "even", O: "odd" };

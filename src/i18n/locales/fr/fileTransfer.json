@@ -5,7 +5,8 @@
       "remoteFallback": "distant",
       "itemsCount_one": "{{count}} élément",
       "itemsCount_many": "{{count}} éléments",
-      "itemsCount_other": "{{count}} éléments"
+      "itemsCount_other": "{{count}} éléments",
+      "foldersLeftOut": "Les dossiers illisibles ou vides ont été ignorés"
     },
     "acceleratedBadge": {
       "title": "Accélération tar",
@@ -74,6 +75,7 @@
         "disconnect": "Déconnecter",
         "hideHiddenFiles": "Masquer les fichiers cachés",
         "showHiddenFiles": "Afficher les fichiers cachés",
+        "treeView": "Vue arborescente",
         "sizeColumn": "Colonne Taille",
         "dateColumn": "Colonne Date",
         "permissionsColumn": "Colonne Permissions"
@@ -145,6 +147,20 @@
       "connectionLost": "Connexion perdue",
       "moveSourceNotDeleted": "Copié, mais impossible de supprimer l’original de {{names}} : {{error}}"
     },
+    "pairs": {
+      "label": "Paires enregistrées",
+      "save": "Enregistrer les deux côtés comme paire",
+      "needsBothSides": "Connectez d'abord les deux côtés",
+      "noTeamHosts": "Une paire ne peut pas inclure un hôte d'un coffre d'équipe",
+      "hostUnavailable": "L'un des hôtes de cette paire n'est pas sur cet appareil",
+      "nameLabel": "Nom de la paire",
+      "update": "Mettre à jour avec les dossiers actuels",
+      "replace": "Remplacer par les volets actuels",
+      "alreadySaved": "Ces dossiers sont déjà enregistrés comme paire",
+      "updateNeedsSameHosts": "Ouvrez d'abord les hôtes de cette paire dans les deux volets",
+      "noLocalPane": "Cette paire utilise un dossier local, indisponible sur cet appareil",
+      "otherOs": "Le dossier local de cette paire a été enregistré sur un autre système d'exploitation"
+    },
     "queue": {
       "queued": "En attente",
       "title": "Transferts",
@@ -210,6 +226,17 @@
         "download": "Télécharger",
         "tooLarge": "Cette image fait {{size}}, au-delà de la limite d'aperçu de {{limit}}.",
         "previewAnyway": "Afficher quand même"
+      },
+      "conflict": {
+        "changed": "Ce fichier a changé depuis que vous l'avez ouvert. Rien n'a été enregistré.",
+        "compare": "Comparer",
+        "reload": "Recharger",
+        "overwrite": "Écraser",
+        "comparing": "Modifications faites depuis l'ouverture du fichier. Gardez la vôtre ou prenez la leur pour chacune, puis enregistrez.",
+        "done": "Terminé",
+        "keepMine": "Garder la mienne",
+        "useTheirs": "Prendre la leur",
+        "readFailed": "Impossible de relire le fichier"
       },
       "tabStrip": {
         "filesTab": "Fichiers",

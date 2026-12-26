@@ -67,6 +67,10 @@
         "folderCascade_few": "Smazány budou také {{count}} položky zařazené ve vybraných složkách.",
         "folderCascade_many": "Smazáno bude také {{count}} položky zařazené ve vybraných složkách.",
         "folderCascade_other": "Smazáno bude také {{count}} položek zařazených ve vybraných složkách."
+      },
+      "emptyState": {
+        "title": "Klíčenka je prázdná",
+        "body": "Uložte SSH klíče a identity jednou a znovu je používejte pro více hostitelů."
       }
     },
     "cards": {
@@ -169,6 +173,9 @@
     "dropZone": {
       "loaded": "Soubor klíče načten",
       "error": "Soubor nelze přečíst",
+      "errorNamed": "Nelze přečíst {{name}}",
+      "tooLarge": "Soubor {{name}} je příliš velký (max. {{limit}})",
+      "multiplePerField": "Přetáhněte nejvýše jeden soukromý klíč, veřejný klíč a certifikát",
       "dropToLoad": "Puštěním načtete soubor klíče",
       "dropHere": "Přetáhněte sem soubor klíče",
       "hint": ".pem, .key, .pub nebo jakýkoli soubor SSH klíče"

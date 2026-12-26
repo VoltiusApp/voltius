@@ -1,9 +1,15 @@
-// Only the Android backend seals; elsewhere the stub never builds an outcome.
-#![cfg_attr(not(target_os = "android"), allow(dead_code))]
+// Only the Android and Windows backends seal; elsewhere the stub never builds an outcome.
+#![cfg_attr(
+    not(any(target_os = "android", target_os = "windows")),
+    allow(dead_code)
+)]
 
 use serde::Serialize;
 
+#[cfg(any(target_os = "android", test))]
 pub const ANDROID: u8 = 1;
+#[cfg(any(target_os = "windows", test))]
+pub const WINDOWS: u8 = 2;
 const MAGIC: &[u8; 3] = b"VS1";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,6 +30,16 @@ pub enum SealStatus {
     Failed,
     Invalidated,
     Unavailable,
+    NotHardware,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub enum KeyProtection {
+    Hardware,
+    Software,
+    Unknown,
 }
 
 impl From<&SealOutcome> for SealStatus {
@@ -54,11 +70,15 @@ pub trait Sealer {
     fn available(&self) -> bool;
     async fn seal(&self, reason: &str, plaintext: &[u8]) -> SealOutcome;
     async fn unseal(&self, reason: &str, blob: &[u8]) -> SealOutcome;
+    /// None when the platform cannot tell or holds no key.
+    fn key_protection(&self) -> Option<KeyProtection> {
+        None
+    }
 }
 
 pub struct PlatformSealer;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "windows")))]
 impl Sealer for PlatformSealer {
     fn available(&self) -> bool {
         false
@@ -90,6 +110,10 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&SealStatus::from(&SealOutcome::Invalidated)).unwrap(),
             "\"invalidated\""
+        );
+        assert_eq!(
+            serde_json::to_string(&KeyProtection::Software).unwrap(),
+            "\"software\""
         );
     }
 }

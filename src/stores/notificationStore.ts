@@ -1,3 +1,4 @@
+import { focusedWorkspaceWindow } from "./workspaceWindowScope";
 import { create } from "zustand";
 import type { ToastSeverity } from "@/plugins/api";
 
@@ -18,13 +19,18 @@ export function sourceKey(source: NotificationSource): string {
 }
 
 export interface ToastEntry {
+  windowId?: string | null;
   id: string;
   source: NotificationSource;
   type: "toast" | "progress";
   message: string;
   severity: ToastSeverity;
   duration: number;
+  /** When an update last restarted the countdown. */
+  renewedAt?: number;
   action?: { label: string; onClick: () => void };
+  /** Desktop only: a phone snackbar has room for one action. */
+  secondaryAction?: { label: string; onClick: () => void };
   host?: ToastHost;
   // Progress fields
   progress?: number;
@@ -43,6 +49,7 @@ export interface ToastEntry {
    * is the one that reads like Join and Decline were lost.
    */
   inboxId?: string;
+  archive?: boolean;
   // Meta
   createdAt: number;
 }
@@ -142,7 +149,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
 
   addToast(entry) {
     const id = `${sourceKey(entry.source)}:${crypto.randomUUID()}`;
-    const toast: ToastEntry = { ...entry, id, createdAt: Date.now() };
+    const toast: ToastEntry = { windowId: focusedWorkspaceWindow()?.id, ...entry, id, createdAt: Date.now() };
 
     set((s) => {
       let toasts = [...s.toasts, toast];
@@ -167,7 +174,8 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
   updateToast(id, patch) {
     set((s) => {
       if (!s.toasts.find((t) => t.id === id)) return s;
-      return { toasts: updateById(s.toasts, id, patch) };
+      const renewed = patch.duration === undefined ? patch : { ...patch, renewedAt: Date.now() };
+      return { toasts: updateById(s.toasts, id, renewed) };
     });
   },
 
@@ -175,7 +183,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
     set((s) => {
       const toast = s.toasts.find((t) => t.id === id);
       if (!toast) return s;
-      if (toast.inboxId) return { toasts: removeById(s.toasts, id) };
+      if (toast.inboxId || toast.archive === false) return { toasts: removeById(s.toasts, id) };
       const historyEntry: HistoryEntry = {
         id: toast.id,
         source: toast.source,

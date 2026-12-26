@@ -7,6 +7,7 @@ import { RoleBlurb, roleLabel, roleToggleStyle } from "@/components/members/role
 import { choiceHover } from "@/components/shared/selectableChip";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { isOwnerRole } from "@/components/vault-share/vaultShareModel";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface MemberRoleChipsProps {
   teamId: string;
@@ -54,7 +55,7 @@ export function MemberRoleChips({
               <button
                 onClick={() => onToggle(role)}
                 disabled={busy || blockReason !== null}
-                title={blockReason ?? undefined}
+                {...reasonTitle(blockReason)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all${touch ? " min-h-12" : ""}${choiceHover(hasRole || flashed)}`}
                 aria-pressed={hasRole}
                 style={{

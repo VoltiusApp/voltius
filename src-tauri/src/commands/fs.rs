@@ -445,8 +445,18 @@ fn copy_recursive(
     }
     let mut reader = std::fs::File::open(src)?;
     let mut writer = std::fs::File::create(dst)?;
-    // Deliberately not `commands::sftp::pump`: this runs
-    // blocking std::io inside spawn_blocking, not AsyncRead/Write.
+    copy_counted(&mut reader, &mut writer, transferred, token, emit)
+}
+
+// Deliberately not `commands::sftp::pump`: this runs
+// blocking std::io inside spawn_blocking, not AsyncRead/Write.
+pub(crate) fn copy_counted(
+    reader: &mut impl Read,
+    writer: &mut impl Write,
+    transferred: &mut u64,
+    token: &CancellationToken,
+    emit: &dyn Fn(u64),
+) -> std::io::Result<()> {
     let mut buf = vec![0u8; COPY_CHUNK_SIZE];
     loop {
         if token.is_cancelled() {
@@ -454,13 +464,12 @@ fn copy_recursive(
         }
         let n = reader.read(&mut buf)?;
         if n == 0 {
-            break;
+            return Ok(());
         }
         writer.write_all(&buf[..n])?;
         *transferred += n as u64;
         emit(*transferred);
     }
-    Ok(())
 }
 
 /// Recursively copy a file or directory on the local filesystem.
@@ -533,8 +542,9 @@ pub async fn fs_extract(archive_path: String, dest_dir: String) -> Result<(), St
 
 // ── Editor (local) ─────────────────────────────────────────────────────────────
 use crate::commands::sftp::editor::{
-    read_capped, read_for_editor, read_image, EditorFile, ReadError,
+    read_capped, read_for_editor, read_image, stamp_of, write_checked, EditorFile, ReadError, Stamp,
 };
+use crate::commands::sftp::resume::endpoint::LocalFs;
 use tauri::ipc::Response;
 
 async fn read_local(path: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
@@ -553,12 +563,39 @@ async fn local_size(path: &str) -> Result<u64, ReadError> {
         .len())
 }
 
+async fn read_local_bytes(path: &str, max_bytes: u64) -> Result<Vec<u8>, ReadError> {
+    let ensure_within = |size: u64| {
+        (size <= max_bytes)
+            .then_some(())
+            .ok_or(ReadError::TooLarge {
+                size,
+                limit: max_bytes,
+            })
+    };
+    let meta = tokio::fs::metadata(path).await.map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("Not a regular file".to_string().into());
+    }
+    ensure_within(meta.len())?;
+    let bytes = read_local(path, max_bytes).await?;
+    ensure_within(bytes.len() as u64)?;
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub async fn fs_read_bytes(path: String, max_bytes: u64) -> Result<Response, ReadError> {
+    Ok(Response::new(read_local_bytes(&path, max_bytes).await?))
+}
+
 #[tauri::command]
 pub async fn fs_read_file(path: String, max_bytes: u64) -> Result<EditorFile, ReadError> {
-    read_for_editor(local_size(&path).await?, max_bytes, |limit| {
+    let stamp = stamp_of(&LocalFs, &path).await.ok().flatten();
+    let mut file = read_for_editor(local_size(&path).await?, max_bytes, |limit| {
         read_local(&path, limit)
     })
-    .await
+    .await?;
+    file.stamp = stamp;
+    Ok(file)
 }
 
 #[tauri::command]
@@ -570,10 +607,24 @@ pub async fn fs_read_image(path: String, max_bytes: u64) -> Result<Response, Rea
 }
 
 #[tauri::command]
-pub async fn fs_write_file(path: String, content: String) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || std::fs::write(&path, content).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn fs_write_file(
+    path: String,
+    content: String,
+    expected: Option<Stamp>,
+) -> Result<Option<Stamp>, AppError> {
+    let target = path.clone();
+    write_checked(
+        expected,
+        || stamp_of(&LocalFs, &path),
+        || async move {
+            tokio::task::spawn_blocking(move || {
+                std::fs::write(&target, content).map_err(|e| e.to_string())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        },
+    )
+    .await
 }
 
 #[tauri::command]
@@ -748,5 +799,42 @@ mod tests {
 
         let owners = fs_owners(vec![path]).await.unwrap();
         assert_eq!((owners[0].uid, owners[0].gid), (meta.uid(), meta.gid()));
+    }
+
+    #[tokio::test]
+    async fn read_local_bytes_reads_regular_files_and_symlinks_within_cap() {
+        use super::{read_local_bytes, ReadError};
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("reg.dat");
+        let raw = vec![0xff, 0xfe, b'k', 0x00, b'e', 0x00, b'y', 0x00];
+        fs::write(&file, &raw).unwrap();
+
+        let got = read_local_bytes(&file.to_string_lossy(), 64)
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(got, raw);
+
+        assert!(matches!(
+            read_local_bytes(&file.to_string_lossy(), 4).await,
+            Err(ReadError::TooLarge { size: 8, limit: 4 })
+        ));
+        assert!(matches!(
+            read_local_bytes(&tmp.path().to_string_lossy(), 64).await,
+            Err(ReadError::Io { .. })
+        ));
+
+        #[cfg(unix)]
+        {
+            let link = tmp.path().join("key_link");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            assert_eq!(
+                read_local_bytes(&link.to_string_lossy(), 64)
+                    .await
+                    .ok()
+                    .unwrap(),
+                raw
+            );
+        }
     }
 }

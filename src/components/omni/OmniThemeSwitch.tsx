@@ -10,8 +10,10 @@ import { getSystemPrefersDark } from "@/services/systemAppearance";
 import type { AppTheme } from "@/themes/types";
 import { formatTime, HOUR_MINUTE } from "@/utils/localeFormat";
 import { searchMatcher } from "@/utils/search";
+import { useWindowView } from "@/stores/workspaceWindowScope";
 
 export default function OmniThemeSwitch({ query, onBack, onClose }: { query: string; onBack: () => void; onClose: () => void }) {
+  const view = useWindowView();
   const { t } = useTranslation();
   const { customThemes, lightThemeId, darkThemeId, mode,
     setTheme, setLightThemeId, setDarkThemeId, toggleLightDark, getActiveTheme, getEffectiveThemeId } = useThemeStore();
@@ -68,9 +70,9 @@ export default function OmniThemeSwitch({ query, onBack, onClose }: { query: str
         const th = themes[sel - 1]; if (th) setDarkThemeId(th.id);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sel, rows, themes]);
+    view.addEventListener("keydown", onKey);
+    return () => view.removeEventListener("keydown", onKey);
+  }, [sel, rows, themes, view]);
 
   const byId = (id: string) => allThemes.find((th) => th.id === id);
   const light = byId(lightThemeId);

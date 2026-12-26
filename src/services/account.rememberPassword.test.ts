@@ -191,29 +191,34 @@ describe("Remember master password off: no plain copy on any path", () => {
     expect(plainCopies("pw")).toEqual([]);
   });
 
-  test("changing the master password", async () => {
-    Object.assign(h.store, { account_id: "acc", mode: "server", jwt: "OLD", server_url: S, wrapped_user_secrets: "W" });
+  const changeFrom = (stored: Record<string, string>) => {
+    Object.assign(h.store, { account_id: "acc", mode: "server", jwt: "OLD", server_url: S, wrapped_user_secrets: "W", ...stored });
     h.dek = [1, 1, 1];
     h.x25519 = [2, 2, 2];
     h.sessionKey = [1, 1, 1];
     h.http["/auth/password"] = ok(TOKENS);
-    await changeMasterPassword("pw", "new");
+    return changeMasterPassword("pw", "new");
+  };
+
+  test("changing the master password", async () => {
+    await changeFrom({});
     expect(h.store.jwt).toBe("JWT");
     expect(plainCopies("new")).toEqual([]);
     expect(plainCopies("pw")).toEqual([]);
   });
 
   test("changing it reseals a sealed copy rather than dropping it", async () => {
-    Object.assign(h.store, {
-      account_id: "acc", mode: "server", jwt: "OLD", server_url: S, wrapped_user_secrets: "W", master_password_sealed: "S:pw",
-    });
-    h.dek = [1, 1, 1];
-    h.x25519 = [2, 2, 2];
-    h.sessionKey = [1, 1, 1];
-    h.http["/auth/password"] = ok(TOKENS);
-    await changeMasterPassword("pw", "new");
+    expect(await changeFrom({ master_password_sealed: "S:pw" })).toBe(true);
     expect(h.store.master_password_sealed).toBe("S:new");
     expect(h.store.master_password).toBeUndefined();
+  });
+
+  test("a reseal the device refuses is reported to the caller", async () => {
+    const route = h.invoke.getMockImplementation()!;
+    h.invoke.mockImplementation(async (cmd: string, args?: Record<string, unknown>) =>
+      cmd === "vault_secret_set" ? "cancelled" : route(cmd, args));
+    expect(await changeFrom({ master_password_sealed: "S:pw" })).toBe(false);
+    expect(h.store.jwt).toBe("JWT");
   });
 
   test("the next launch asks for the password", async () => {

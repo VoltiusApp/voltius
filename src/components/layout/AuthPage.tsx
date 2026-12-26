@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ActionButton, SwitchModeLink, ErrorMsg, INPUT_CLASS, Input, Layout, MasterPasswordNote, SubmitBtn, SystemAuthButton, emailError, newPasswordProblem } from "./authParts";
+import { ActionButton, SwitchModeLink, ErrorMsg, INPUT_CLASS, Input, Layout, MasterPasswordNote, OrDivider, SubmitBtn, SystemAuthButton, emailError, newPasswordProblem } from "./authParts";
 import {
   authenticateServerAccount,
   createLocalAccountNoPassword,
@@ -14,7 +14,8 @@ import { VaultUnreadableError } from "@/services/vaultErrors";
 import { VaultBackups } from "@/components/shared/VaultBackups";
 import { ServerUrlField } from "@/components/shared/ServerUrlField";
 import { TwoFactorStep, useTwoFactorChallenge } from "@/components/shared/TwoFactorStep";
-import { addAccount } from "@/services/savedAccounts";
+import { addAccount, getSavedAccounts, switchToAccount, type SavedAccount } from "@/services/savedAccounts";
+import { SavedAccountItem, useSavedAccountRemoval } from "./SavedAccountItem";
 import { resolveServerUrl, startingServerUrl } from "@/services/policy/serverPolicy";
 import { ServerBlockedError, accountErrorText } from "@/services/accountErrors";
 import { lockedString, onPolicyLoaded, usePolicyLock } from "@/stores/policyStore";
@@ -84,6 +85,31 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
   };
 
   const twoFactor = useTwoFactorChallenge();
+
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const offersHome = view === "home" && !isLocked;
+  useEffect(() => {
+    if (!offersHome) return;
+    let alive = true;
+    void getSavedAccounts().then((accounts) => { if (alive) setSavedAccounts(accounts); });
+    return () => { alive = false; };
+  }, [offersHome]);
+  const { requestRemove, removeModal } = useSavedAccountRemoval((account_id) =>
+    setSavedAccounts((prev) => prev.filter((a) => a.account_id !== account_id)));
+
+  const continueAs = async (account: SavedAccount) => {
+    if (switchingTo) return;
+    setSwitchingTo(account.account_id);
+    setError("");
+    try {
+      await switchToAccount(account);
+    } catch (e) {
+      setSwitchingTo(null);
+      setError(t("layout.sidebarAccount.switchFailed", { error: accountErrorText(e, t) }));
+    }
+  };
+
   const [enrollBusy, setEnrollBusy] = useState(false);
 
   // The splash took what was queued when it chose this screen; a link landing later is taken here, or left for the modal.
@@ -159,6 +185,11 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
     if (r === "invalidated") setBindingLost(true);
     return r;
   }, onReady);
+  // The Hello button is disabled after a TPM refusal, so the master password takes the focus.
+  const passwordInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (auth.outcome === "not-hardware") passwordInput.current?.focus();
+  }, [auth.outcome]);
 
   // ── Vault present but unreadable ─────────────────────────────────────────
 
@@ -247,7 +278,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         <SystemAuthButton auth={auth} loading={loading} />
         <form onSubmit={submit} className="w-full space-y-2">
           <Input type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password}
-            onChange={setPassword} autoFocus={!systemAuth} />
+            onChange={setPassword} autoFocus={!systemAuth} inputRef={passwordInput} />
           <ErrorMsg msg={error} />
           <SubmitBtn loading={loading} label={t("layout.auth.unlock")} />
         </form>
@@ -290,20 +321,39 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
           {t("layout.auth.chooseHowToUse")}
         </p>
 
+        {savedAccounts.length > 0 && (
+          <>
+            <p className="px-1 pb-1.5 text-3xs font-semibold uppercase section-label tracking-wide text-(--t-text-dim)">
+              {t("layout.auth.savedAccounts")}
+            </p>
+            <div className="p-1 rounded-xl bg-(--t-bg-elevated) border border-(--t-border)">
+              {savedAccounts.map((account) => (
+                <SavedAccountItem
+                  key={account.account_id}
+                  account={account}
+                  loading={switchingTo === account.account_id}
+                  onSelect={() => void continueAs(account)}
+                  onRemove={() => requestRemove(account)}
+                />
+              ))}
+            </div>
+            <ErrorMsg msg={error} />
+            <OrDivider />
+            {removeModal}
+          </>
+        )}
+
         <ActionButton
           icon="lucide:zap"
           label={t("layout.auth.getStarted")}
           sub={t("layout.auth.getStartedSub", { context: lanContext })}
-          primary
+          primary={savedAccounts.length === 0}
           loading={loading}
           onClick={() => wrap(createLocalAccountNoPassword)}
         />
+        {savedAccounts.length === 0 && <ErrorMsg msg={error} />}
 
-        <div className="flex items-center gap-2 my-4">
-          <div className="flex-1 h-px bg-(--t-border)" />
-          <span className="text-xs text-(--t-text-dim)">{t("layout.auth.or")}</span>
-          <div className="flex-1 h-px bg-(--t-border)" />
-        </div>
+        <OrDivider />
 
         <ActionButton
           icon="lucide:cloud"

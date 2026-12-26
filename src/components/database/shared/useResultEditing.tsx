@@ -15,6 +15,7 @@ import { sqlScript } from "@/lib/database/sql";
 import { SqlPreview } from "./SqlEditor";
 import { hostLabels, useProductionConfirm } from "./useProductionConfirm";
 import type { CellEditing } from "./ResultCell";
+import { reasonTitle } from "@/components/shared/greyed";
 
 export interface ResultEditing {
   plan: EditPlan | null;
@@ -110,7 +111,7 @@ function RiskDetails({ prompt }: { prompt: RiskPrompt }) {
       </ul>
       <pre
         data-db-risky-sql
-        className="max-h-40 overflow-auto m-0 p-2 rounded-md font-mono text-[11px] leading-4 whitespace-pre-wrap wrap-break-word text-(--t-text-secondary) bg-(--t-bg-input)"
+        className="max-h-40 overflow-auto m-0 p-2 rounded-md font-mono text-2xs leading-4 whitespace-pre-wrap wrap-break-word text-(--t-text-secondary) bg-(--t-bg-input)"
         style={{ boxShadow: "var(--t-ring)" }}
       >
         {preview.join(";\n\n")}
@@ -220,7 +221,7 @@ export function GuardedButton({ block = null, onClick, title, ...rest }: Guarded
   return (
     <ToolbarButton
       aria-disabled={!!block || undefined}
-      title={block ?? title}
+      {...reasonTitle(block, title)}
       onClick={(e) => { if (!block) onClick(e); }}
       {...rest}
     />

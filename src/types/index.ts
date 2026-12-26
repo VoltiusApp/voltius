@@ -1,4 +1,5 @@
 import type { KeepalivePreset } from "@/utils/keepalive";
+import type { DetectedPortsMode } from "@/utils/detectedPorts";
 import type { BackendErrorCode } from "@/services/backendErrors";
 import type { IdentityPickIssue } from "@/services/credentialPlan";
 
@@ -22,6 +23,7 @@ export interface Folder {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -48,6 +50,7 @@ export interface SshKey {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -73,6 +76,7 @@ export interface Identity {
   pinned?: boolean;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -150,7 +154,13 @@ export interface ProxyOverride {
   command?: string;
 }
 
-export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database";
+export type ConnectionType = "ssh" | "serial" | "ftp" | "webdav" | "web" | "database" | "vnc" | "rdp" | "telnet" | "local";
+
+/** A Telnet host's local echo override; unset follows the server. */
+export type TelnetLocalEcho = "on" | "off";
+
+/** The session types whose terminal talks to a transport of its own. */
+export type TerminalTransport = "ssh" | "local" | "serial" | "telnet";
 
 export type DatabaseEngine = "postgres" | "mysql" | "mariadb" | "mssql" | "sqlite";
 export type DatabaseTlsMode = "verify" | "no_verify" | "disable";
@@ -173,10 +183,51 @@ export interface DatabaseSettings {
   shown_databases?: string[];
 }
 
+export interface VncSettings {
+  view_only?: boolean;
+}
+
+/** A local terminal: shell to start, working directory, and a command typed after startup. */
+export interface LocalSettings {
+  /** Shell path; unset uses the app's preferred shell. */
+  shell?: string;
+  /** Working directory; unset starts in the home directory. Supports `~` and `$HOME`. */
+  cwd?: string;
+  /** Typed into the shell once it starts, e.g. a tmux attach command. */
+  startup_command?: string;
+}
+
+export interface RdpSettings {
+  domain?: string;
+  kdc?: string;
+  view_only?: boolean;
+}
+
+export interface RdpGateway {
+  /** host[:port], 443 when no port is given. */
+  host: string;
+  /** Signs in to the gateway instead of the host's own credentials. */
+  identity_id?: string;
+}
+
+/** Signs in with the SSH agent of the device that connects, not with a stored key. */
+export interface SshAgentLogin {
+  /** `algorithm base64` of the key to use; unset offers what the agent holds. */
+  key?: string;
+}
+
 export interface DatabaseContainer {
   name: string;
   runtime: ContainerEngine;
   port: number;
+}
+
+/** One Tabby-style SSH login script: wait for output matching `expect`, then send `send`. */
+export interface LoginScript {
+  id: string;
+  /** Case-sensitive regular expression; empty sends right after the connection opens. */
+  expect: string;
+  send: string;
 }
 
 export interface Connection {
@@ -197,6 +248,7 @@ export interface Connection {
   vault_id: string;
   jump_hosts?: JumpHost[];
   env_vars?: EnvVar[];
+  ssh_agent?: SshAgentLogin;
   agent_forwarding?: boolean;
   legacy_algorithms?: boolean;
   pre_command?: string;
@@ -204,6 +256,7 @@ export interface Connection {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
@@ -211,6 +264,9 @@ export interface Connection {
   share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
+  auth_timeout_secs?: number;
+  detected_ports?: DetectedPortsMode;
+  forward_ports?: string;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;
@@ -218,6 +274,11 @@ export interface Connection {
   webdav_url?: string;
   web_secure?: boolean;
   database?: DatabaseSettings;
+  vnc?: VncSettings;
+  rdp?: RdpSettings;
+  rdp_gateway?: RdpGateway;
+  /** Local terminal settings. */
+  local?: LocalSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -229,8 +290,11 @@ export interface Connection {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -247,6 +311,7 @@ export interface ConnectionFormData {
   vault_id?: string;
   jump_hosts?: JumpHost[];
   env_vars?: EnvVar[];
+  ssh_agent?: SshAgentLogin;
   agent_forwarding?: boolean;
   legacy_algorithms?: boolean;
   pre_command?: string;
@@ -254,6 +319,7 @@ export interface ConnectionFormData {
   pre_snippet_id?: string;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
+  login_scripts?: LoginScript[];
   terminal_encoding?: string;
   distro?: string;
   icon?: string;
@@ -263,6 +329,9 @@ export interface ConnectionFormData {
   share_connection?: boolean;
   shell_integration?: boolean;
   keepalive_preset?: KeepalivePreset;
+  auth_timeout_secs?: number;
+  detected_ports?: DetectedPortsMode;
+  forward_ports?: string;
   persist_session?: boolean;
   proxy?: ProxyOverride;
   connection_type?: ConnectionType;
@@ -270,6 +339,10 @@ export interface ConnectionFormData {
   webdav_url?: string;
   web_secure?: boolean;
   database?: DatabaseSettings;
+  vnc?: VncSettings;
+  rdp?: RdpSettings;
+  rdp_gateway?: RdpGateway;
+  local?: LocalSettings;
   port_knock?: PortKnockSettings;
   netbird?: NetbirdSettings;
   wake_on_lan?: WakeOnLanSettings;
@@ -281,6 +354,8 @@ export interface ConnectionFormData {
   serial_stop_bits?: number;
   serial_flow_control?: string;
   serial_auto_reconnect?: boolean;
+  /** Telnet only: overrides the negotiated local echo; unset follows the server. */
+  telnet_local_echo?: TelnetLocalEcho;
 }
 
 export interface KnownHost {
@@ -347,7 +422,9 @@ export interface TerminalSession {
    * session came from restore/join). Reconnects then attach-only — they must
    * never recreate a dead session; only a fresh initial connect creates. */
   everConnected?: boolean;
-  type: "ssh" | "local" | "multiplayer" | "serial" | "web" | "database";
+  type: "ssh" | "local" | "multiplayer" | "serial" | "telnet" | "web" | "database" | "desktop" | "editor";
+  /** Editor only: the terminal whose files it edits; it closes with that terminal. */
+  editorFor?: string;
   errorMessage?: string;
   /** Set when the failure was the vault itself, so the overlay can offer to unlock
    * rather than ask for credentials. The message is translated and cannot be matched. */
@@ -363,6 +440,11 @@ export interface TerminalSession {
   reconnectWait?: "offline" | "slow";
   encoding?: string;
   localShell?: string;
+  /** Local saved host only: tracked directory used when the host sets no cwd. Not part of trust. */
+  localFallbackCwd?: string;
+  /** Local only: a non-shell command tab (e.g. the local sftp client). Never snapshot-restored. */
+  localCommand?: string;
+  localArgs?: string[];
   serialConfig?: SerialConnectParams;
   /** Serial only: DTR/RTS as last set on the currently open port. */
   serialLines?: SerialLines;
@@ -440,6 +522,7 @@ export interface Snippet {
   updated_at: string;
   deleted_at?: string;
   vault_id: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -474,6 +557,7 @@ export interface PortForwardingRule {
   created_at: string;
   updated_at: string;
   deleted_at?: string;
+  sort_key?: string;
   clocks: Record<string, string>;
 }
 
@@ -493,6 +577,7 @@ export interface PortForwardingRuleFormData {
 
 export type TunnelOrigin =
   | { type: "auto" }
+  | { type: "detected" }
   | { type: "ad_hoc" }
   | { type: "rule"; rule_id: string; rule_name: string };
 

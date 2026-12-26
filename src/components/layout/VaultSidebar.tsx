@@ -463,6 +463,8 @@ function AppIconButton({ isActive, onClick }: { isActive: boolean; onClick: () =
         onClick={onClick}
         onPointerDown={createRipple}
         title={t("layout.vaultSidebar.home")}
+        aria-label={t("layout.vaultSidebar.home")}
+        aria-current={isActive ? "true" : undefined}
         className="relative overflow-hidden"
         style={{ background: "none", border: "none", padding: 0 }}
       >
@@ -500,6 +502,8 @@ function VaultButton({
         onClick={onClick}
         onPointerDown={createRipple}
         title={label}
+        aria-label={label}
+        aria-current={isActive ? "true" : undefined}
         className="flex items-center justify-center text-base font-bold relative overflow-hidden transition-all"
         style={{
           width: 44,
@@ -569,6 +573,7 @@ function WhatsNewButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       onPointerDown={createRipple}
       title={title}
+      aria-label={title}
       className="flex items-center justify-center mb-3 relative overflow-hidden transition-all shrink-0"
       style={{
         width: 44,

@@ -22,8 +22,9 @@ describe("lastWriteWins", () => {
 });
 
 describe("registered handlers", () => {
-  // `vaults` merges row by row and `appSettings` setting by setting; every other section is taken whole.
-  const CUSTOM_MERGE = ["vaults", "appSettings"];
+  // These merge row by row and `appSettings` setting by setting; every other section is taken whole.
+  const ROW_MERGED = ["vaults", "sftpPairs"];
+  const CUSTOM_MERGE = [...ROW_MERGED, "appSettings"];
 
   test("every handler merges last-write-wins, bar the documented exceptions", () => {
     expect(USER_DATA_HANDLERS.length).toBeGreaterThan(0);
@@ -39,10 +40,10 @@ describe("registered handlers", () => {
     }
   });
 
-  test("touch advances the timestamp of every toggleable domain", () => {
-    // `vaults` derives its timestamp from row clocks and is never toggleable,
-    // so it has nothing to advance.
-    for (const h of USER_DATA_HANDLERS.filter((x) => x.key !== "vaults")) {
+  test("touch advances the timestamp of every section taken whole", () => {
+    // A row-merged section derives its timestamp from row clocks, and its rows
+    // merge whatever that timestamp says, so it has nothing to advance.
+    for (const h of USER_DATA_HANDLERS.filter((x) => !ROW_MERGED.includes(x.key))) {
       const before = h.getTimestamp();
       h.touch();
       expect(h.getTimestamp() > before, h.key).toBe(true);

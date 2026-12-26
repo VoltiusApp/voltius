@@ -1,0 +1,119 @@
+# Advisories that do not apply to this build. Read by osv-scanner and OpenSSF Scorecard.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0118"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0504"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0505"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0511"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0512"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0514"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0530"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0531"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0532"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0549"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0550"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0551"
+reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0490"
+reason = "hickory zone file lexer. The resolver used by sspi parses DNS wire messages only and never reads zone files."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0574"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0575"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0576"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0577"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0578"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0579"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0580"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0581"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0582"
+reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0089"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for atomic-polyfill, not a vulnerability. Pulled in by iso7816 through heapless 0.7 (sspi smart-card path). Revisit by the expiry date."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for pin-utils, not a vulnerability. Pulled in by async-dnssd (sspi). Revisit by the expiry date."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for zvariant, not a vulnerability. Pulled in by zbus, used by the Tauri notification, opener and single-instance plugins on Linux. Revisit by the expiry date."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for zbus_names, not a vulnerability. Pulled in by zbus, used by the Tauri notification, opener and single-instance plugins on Linux. Revisit by the expiry date."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for zvariant_derive, not a vulnerability. Pulled in by zbus, used by the Tauri notification, opener and single-instance plugins on Linux. Revisit by the expiry date."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-06-30
+reason = "Unmaintained notice for chrono, not a vulnerability. Pulled in by Voltius, voltius-db and tiberius. Revisit by the expiry date."

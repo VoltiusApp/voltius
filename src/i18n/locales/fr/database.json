@@ -57,7 +57,16 @@
       "test": "Tester",
       "testTitle": "Ouvrir une connexion avec ces réglages, puis la fermer",
       "testSucceeded": "Connecté à {{name}}.",
-      "testFailed": "Échec de la connexion : {{error}}"
+      "testFailed": "Échec de la connexion : {{error}}",
+      "route": "Se connecter via",
+      "routeTcp": "TCP",
+      "routeSocket": "Socket Unix",
+      "socketPath": "Chemin du socket",
+      "socketHint": "Ouvert sur le dernier hôte de rebond. Les comptes MariaDB et MySQL qui utilisent unix_socket se connectent sans mot de passe si l'utilisateur de la base porte le même nom que l'utilisateur SSH sur cet hôte.",
+      "socketHintPostgres": "Ouvert sur le dernier hôte de rebond. Avec l'authentification peer, PostgreSQL vous connecte sans mot de passe si le rôle de la base porte le même nom que l'utilisateur SSH sur cet hôte. Le dossier du socket, comme /var/run/postgresql, fonctionne aussi.",
+      "socketNeedsJumpHost": "Ajoutez l'hôte sur lequel tourne la base de données comme hôte de rebond, le socket y est ouvert.",
+      "socketPathInvalid": "Saisissez un chemin absolu, par exemple {{example}}.",
+      "socketStep": "Ouverture du socket"
     },
     "card": {
       "openTitle": "Ouvrir la base de données"
@@ -365,16 +374,20 @@
       "menu": "Trouver des bases de données…",
       "importFromHost": "Importer depuis un hôte…",
       "title": "Bases de données sur {{host}}",
-      "searching": "Recherche de conteneurs de bases de données sur {{host}}…",
-      "emptyTitle": "Aucun conteneur de base de données en cours d'exécution",
-      "emptyBody": "Recherche les conteneurs PostgreSQL, MySQL, MariaDB et SQL Server avec Docker ou Podman.",
+      "searching": "Recherche de bases de données sur {{host}}…",
+      "emptyTitle": "Aucune base de données trouvée",
+      "emptyBody": "Recherche PostgreSQL, MySQL, MariaDB et SQL Server, dans des conteneurs Docker ou Podman et installés sur l'hôte.",
       "retry": "Réessayer",
       "via": {
         "published": "port publié, via {{host}}",
         "container": "adresse du conteneur sur {{network}}, recherchée sur {{host}} à chaque connexion",
-        "hostNetwork": "réseau de l'hôte, via {{host}}"
+        "hostNetwork": "réseau de l'hôte, via {{host}}",
+        "native": "via {{host}}"
       },
       "noAddress": "Aucune adresse joignable depuis l'hôte",
+      "native": "Installée sur l'hôte",
+      "nativeUncertain": "Installée sur l'hôte, ou port publié d'un conteneur",
+      "containersSkipped": "Les conteneurs n'ont pas été recherchés : {{reason}}",
       "rootless": "Podman sans root : l'hôte ne peut pas joindre les adresses des conteneurs. Publiez le port pour l'importer, par exemple :",
       "duplicate": "Déjà importée",
       "saved": "Importée",
@@ -841,7 +854,7 @@
         "reading": "Lecture des tables…",
         "progress": "Lecture des tables : {{done}} sur {{total}}",
         "find": "Chercher une table",
-        "notFound": "Aucune table affichée ne correspond",
+        "notFound": "Aucune table ne correspond",
         "keysOnly": "Clés seulement",
         "tables": "Tables",
         "all": "Toutes",
@@ -863,7 +876,10 @@
         "desktopOnly": "Le diagramme ER est disponible sur ordinateur.",
         "show": "Voir dans le diagramme ER",
         "layoutFailed": "Impossible de charger la mise en page du diagramme.",
-        "addHidden": "Appuyez sur Entrée pour ajouter {{name}}"
+        "onlyMatches": "Seulement les résultats",
+        "showMore_one": "Afficher {{n}} de plus",
+        "showMore_many": "Afficher {{n}} de plus",
+        "showMore_other": "Afficher {{n}} de plus"
       },
       "copyTable": {
         "title": "Copier la table",

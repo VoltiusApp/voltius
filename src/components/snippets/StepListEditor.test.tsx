@@ -23,9 +23,9 @@ test("dragging the first step after the second swaps them", () => {
   const onChange = vi.fn();
   renderEditor(onChange);
   const handles = screen.getAllByLabelText("snippets.step.dragToReorder");
-  fireEvent.mouseDown(handles[0]);
-  fireEvent.mouseMove(handles[1].closest("[class*='rounded-lg']")!, { clientY: 10 });
-  fireEvent.mouseUp(handles[0]);
+  fireEvent.pointerDown(handles[0], { pointerId: 1 });
+  fireEvent.pointerMove(handles[1].closest("[class*='rounded-lg']")!, { pointerId: 1, clientY: 10 });
+  fireEvent.pointerUp(handles[0], { pointerId: 1 });
   expect(onChange).toHaveBeenCalledWith([steps[1], steps[0]]);
 });
 

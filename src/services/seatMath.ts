@@ -15,13 +15,11 @@ export function seatAvailability(usedSeats: number | null, totalSeats: number | 
 }
 
 export function seatCost(
-  totalSeats: number | null,
+  totalSeats: number,
   additionalSeats: number,
   pricePerSeat: number,
-  defaultTotal = 3,
 ): { newTotal: number; monthlyCost: number } {
-  const currentTotal = totalSeats ?? defaultTotal;
-  const newTotal = currentTotal + additionalSeats;
+  const newTotal = totalSeats + additionalSeats;
   return { newTotal, monthlyCost: newTotal * pricePerSeat };
 }
 

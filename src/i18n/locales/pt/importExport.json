@@ -108,16 +108,24 @@
       "resultImportedWithErrors_one": "Importado {{count}} item{{vaultNote}}, {{errors}} falhou.",
       "resultImportedWithErrors_other": "Importados {{count}} itens{{vaultNote}}, {{errors}} falhou.",
       "resultImportedWithErrors_many": "Importados {{count}} itens{{vaultNote}}, {{errors}} falhou.",
+      "resultUnresolvedLinks_one": "{{count}} vínculo não pôde ser restaurado: {{items}}.",
+      "resultUnresolvedLinks_other": "{{count}} vínculos não puderam ser restaurados: {{items}}.",
+      "resultUnresolvedLinks_many": "{{count}} vínculos não puderam ser restaurados: {{items}}.",
+      "resultOriginalsKept_one": "{{count}} original foi mantido porque sua cópia está incompleta.",
+      "resultOriginalsKept_other": "{{count}} originais foram mantidos porque suas cópias estão incompletas.",
+      "resultOriginalsKept_many": "{{count}} originais foram mantidos porque suas cópias estão incompletas.",
       "groupNotImported": "Não importado",
       "viaJump": "via {{hosts}}",
       "teamKeysWarning": "Estas chaves privadas serão compartilhadas com todos os membros de {{team}}.",
+      "newerBackup": "Este backup foi criado por uma versão mais recente do Voltius. O que esta versão não reconhece fica de fora. Atualize o Voltius para importar tudo.",
       "notice": {
         "pattern": "Padrão: aplicado a hosts correspondentes, não importado por conta própria",
         "match": "Bloco de correspondência: não suportado, ignorado",
         "include": "Incluir não pôde ser lido",
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
-        "proxyCommand": "ProxyCommand não suportado ainda"
+        "proxyCommand": "ProxyCommand não suportado ainda",
+        "unreadable": "Não foi possível ler: o Termius não salvou um ID para esses registros"
       }
     },
     "fileInput": {
@@ -150,6 +158,7 @@
         "shortcuts": { "label": "Atalhos" },
         "appSettings": { "label": "Configurações do App" },
         "recentPeople": { "label": "Pessoas Recentes" },
+        "sftpPairs": { "label": "Pares SFTP" },
         "vaults": { "label": "Cofres" }
       },
       "describe": {
@@ -166,6 +175,9 @@
         "recentPeople_one": "{{count}} pessoa recente",
         "recentPeople_other": "{{count}} pessoas recentes",
         "recentPeople_many": "{{count}} pessoas recentes",
+        "sftpPairs_one": "{{count}} par salvo",
+        "sftpPairs_other": "{{count}} pares salvos",
+        "sftpPairs_many": "{{count}} pares salvos",
         "vaults_one": "{{count}} cofre",
         "vaults_other": "{{count}} cofres",
         "vaults_many": "{{count}} cofres"
@@ -205,13 +217,23 @@
       },
       "putty": {
         "sub": ".reg ou sessão",
-        "hint": "Lê sessões salvas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar arquivos de sessão. Sessões SSH e serial, proxies e túneis são importados; arquivos de chave não são.",
+        "hint": "Lê sessões salvas do registro no Windows, ou de ~/.putty/sessions no Linux e macOS. Você também pode soltar uma exportação .reg ou colar arquivos de sessão. Sessões SSH, serial e Telnet, proxies e túneis são importados; arquivos de chave não são.",
         "placeholder": "Solte uma exportação .reg do PuTTY aqui, ou cole arquivos de sessão…"
       },
       "securecrt": {
         "sub": "Sessão .ini · exportação XML",
-        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH e serial são importadas com suas senhas salvas; Telnet, RLogin, Raw e outros protocolos são ignorados.",
+        "hint": "A extração automática lê a configuração local do SecureCRT. Você também pode soltar um arquivo .ini de sessão de Config/Sessions, ou o arquivo XML de Arquivo → Exportar Configurações. Sessões SSH, serial e Telnet são importadas, as SSH e Telnet com suas senhas salvas; RLogin, Raw e outros protocolos são ignorados.",
         "placeholder": "Solte um arquivo .ini de sessão do SecureCRT ou um arquivo .xml de Exportar Configurações aqui, ou cole seu conteúdo…"
+      },
+      "remmina": {
+        "sub": "Perfis · .remmina",
+        "hint": "Lê os perfis do Remmina em ~/.local/share/remmina (Linux). Você também pode soltar um arquivo .remmina. Perfis RDP, VNC e SSH são importados com as senhas salvas, exceto senhas guardadas no chaveiro do sistema; outros protocolos são ignorados.",
+        "placeholder": "Solte um perfil .remmina aqui, ou cole seu conteúdo…"
+      },
+      "rdpfile": {
+        "sub": "Área de Trabalho Remota .rdp",
+        "hint": "Abra um arquivo .rdp salvo pela Conexão de Área de Trabalho Remota. A senha salva fica vinculada à conta do Windows que a gravou e não é importada.",
+        "placeholder": "Solte um arquivo .rdp aqui, ou cole seu conteúdo…"
       }
     },
     "menu": {

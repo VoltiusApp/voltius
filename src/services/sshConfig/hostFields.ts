@@ -4,6 +4,7 @@ import type { OpensshFiles } from "@/services/import-export/parsers/openssh";
 import { looksLikePrivateKey } from "@/services/import-export/parsers/common";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
 import type { ParsedSshConfig, SshConfigHost } from "./parse";
+import { hostAndPort } from "@/utils/connectionType";
 
 export const OWNED_FIELDS = ["connection_type", "host", "port", "username", "auth_type", "identity_id", "key_id", "jump_hosts"] as const;
 export type OwnedField = (typeof OWNED_FIELDS)[number];
@@ -107,7 +108,7 @@ export function keyExportsOf(paths: string[], files: OpensshFiles | undefined, c
 
 export const identityPaths = (hosts: SshConfigHost[]) => [...new Set(hosts.flatMap((h) => h.identityFile ?? []))];
 
-export const targetOf = (h: SshConfigHost) => `${h.user ? `${h.user}@` : ""}${h.hostname}:${h.port}`;
+export const targetOf = (h: SshConfigHost) => `${h.user ? `${h.user}@` : ""}${hostAndPort({ host: h.hostname, port: h.port })}`;
 
 export interface SkippedAlias { alias: string; reason: ImportNotice["kind"] | "keyNotCopied" | "pending"; target: string }
 

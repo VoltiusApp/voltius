@@ -87,3 +87,16 @@ describe("store setter clamping", () => {
     expect(useHostPingStore.getState().activePollIntervalMs).toBe(MIN_ACTIVE_POLL_INTERVAL_MS);
   });
 });
+
+describe("clearStatuses", () => {
+  test("drops only the given connections, or every one without a list", () => {
+    const { setStatus, clearStatuses } = useHostPingStore.getState();
+    setStatus("a", "up", 10);
+    setStatus("b", "down");
+    clearStatuses(["a"]);
+    expect(useHostPingStore.getState().statuses).toEqual({ b: "down" });
+    expect(useHostPingStore.getState().latencies).not.toHaveProperty("a");
+    clearStatuses();
+    expect(useHostPingStore.getState().statuses).toEqual({});
+  });
+});

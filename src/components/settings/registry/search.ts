@@ -66,15 +66,22 @@ function sectionWords(section: SettingsSection): string[] {
   return [i18n.t(`settings.nav.${section}.label`), en(`settings.nav.${section}.label`)];
 }
 
-function texts(keys: (string | undefined)[]): string[] {
+function texts(keys: (string | undefined)[], params?: Record<string, string | number>): string[] {
   const en = i18n.getFixedT("en");
-  return keys.filter((k): k is string => !!k).flatMap((k) => [i18n.t(k), en(k)]);
+  return keys.filter((k): k is string => !!k).flatMap((k) =>
+    params ? [i18n.t(k, params), en(k, params)] : [i18n.t(k), en(k)]);
 }
 
-const fieldsOf = (titleKeys: (string | undefined)[], descKey: string | undefined, keywords: readonly string[], section: SettingsSection): SearchFields => ({
-  titles: texts(titleKeys),
+const fieldsOf = (
+  titleKeys: (string | undefined)[],
+  descKey: string | undefined,
+  keywords: readonly string[],
+  section: SettingsSection,
+  params?: Record<string, string | number>,
+): SearchFields => ({
+  titles: texts(titleKeys, params),
   keywords,
-  descs: texts([descKey]),
+  descs: texts([descKey], params),
   sections: sectionWords(section),
 });
 
@@ -89,7 +96,7 @@ export function searchSettings(query: string, env: PlatformEnv): SearchHit[] {
   const scored: { hit: SearchHit; section: SettingsSection; score: number; order: number }[] = [];
   settingDefs().forEach((def, order) => {
     if (!availableOn(def, env)) return;
-    const score = matchScore(query, fieldsOf([def.titleKey, def.labelKey], def.descKey, def.keywords ?? [], def.section));
+    const score = matchScore(query, fieldsOf([def.titleKey, def.labelKey], def.descKey, def.keywords ?? [], def.section, def.params));
     if (score !== null) scored.push({ hit: { kind: "setting", def }, section: def.section, score, order });
   });
   SETTINGS_PANELS.forEach((panel, i) => {

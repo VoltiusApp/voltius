@@ -1,11 +1,11 @@
 import { invoke } from "@/lib/invoke";
 import i18n from "@/i18n";
 import { logFailure } from "@/lib/logger";
-import { serialMerge } from "@/services/serialMerge";
+import { createSerialQueue } from "@/lib/serialQueue";
 import { forgetMergedRemoteBlobs, settledBlobs } from "@/services/settledBlobs";
 import { remoteSources, type RemoteSourceFailure } from "@/services/remoteSources";
 import { useSubscriptionStore, type LoadSource } from "@/stores/subscriptionStore";
-import { getJwt, getServerUrl, isJwtExpiredOrExpiring, refreshAccessToken } from "@/services/authTokens";
+import { currentJwt, getServerUrl, refreshAccessToken } from "@/services/authTokens";
 import { fetchAuthRateLimited } from "@/services/authFetch";
 import { getVaultKey, unlockVaultIfNeeded } from "@/services/vault";
 import { isServerMode } from "@/services/account";
@@ -25,7 +25,8 @@ import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useFavoriteCommandStore } from "@/stores/favoriteCommandStore";
 import { usePortForwardingStore } from "@/stores/portForwardingStore";
 import { useSyncedPluginStore } from "@/stores/syncedPluginStore";
-import { entitiesDiffer, mergeEntities, mergeSecrets, secretsDiffer, type TimestampedEntity } from "@/services/crdt";
+import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
+import { entitiesDiffer, mergeEntities, mergeSecrets, secretsDiffer, type MergeOptions, type TimestampedEntity } from "@/services/crdt";
 import { filterRemoteExcluded, filterSecrets, collectExcludedIds, type SecretMaps } from "./syncExclusion";
 import { deviceScopedSecretIds } from "@/services/deviceScopedSecrets";
 import { LAN_GROUP_FILE, LAN_GROUP_SECRET_PREFIX } from "@/services/lanGroupFiles";
@@ -102,6 +103,9 @@ let _pushOwed = false;
 let _loginSyncOwed = false;
 // Asked for while a sync ran; runs once that sync succeeds. A failed sync is retried instead.
 let _syncOwed = false;
+/** A `snapshot_before` push that failed: the next push carries the marker. */
+let _snapshotBeforeOwed = false;
+const syncIdle = createListeners<[]>();
 let _retryTimer: ReturnType<typeof setTimeout> | null = null;
 let _failedSyncs = 0;
 const _listeners = new Set<() => void>();
@@ -261,6 +265,14 @@ function isPaymentRequired(error: unknown): boolean {
   return error instanceof Error && (error.message.includes("402") || error.message.includes("Payment Required"));
 }
 
+// Free-tier accounts have no personal blob: a login only sets up the teams they belong to.
+async function setUpTeamsOnly(): Promise<boolean> {
+  if (!(await loadTeamsForCurrentUser())) return false;
+  await completeTeamLoginSetup();
+  setState("success");
+  return true;
+}
+
 async function loadTeamsForCurrentUser(): Promise<boolean> {
   await useTeamStore.getState().loadTeams().catch(logFailure("loadTeams"));
   return useTeamStore.getState().teams.length > 0;
@@ -305,7 +317,7 @@ async function getEncKey(): Promise<number[]> {
 }
 
 /** Thrown when a sync blob can't be decrypted with any of the keys tried. */
-class BlobDecryptError extends Error {
+export class BlobDecryptError extends Error {
   constructor() {
     super("Sync blob could not be decrypted with any available key");
     this.name = "BlobDecryptError";
@@ -347,7 +359,7 @@ export function sessionBlobKeys(): number[][] {
  * decrypt) is re-thrown immediately — that is real corruption, not a key mismatch,
  * and trying other keys would only mask it.
  */
-async function decryptBlob(candidates: number[][], blobBytes: number[]): Promise<BlobPayload> {
+export async function decryptBlob(candidates: number[][], blobBytes: number[]): Promise<BlobPayload> {
   for (const encKey of candidates) {
     try {
       return await invoke<BlobPayload>("backup_decrypt", { encKey, blob: blobBytes });
@@ -500,12 +512,14 @@ export async function exportLocalBlob({ lanGroup = false }: { lanGroup?: boolean
 }
 
 /** Export local data and upload to server. */
-export async function push({ signal }: { signal?: AbortSignal } = {}): Promise<void> {
+export async function push({ signal, snapshotBefore }: { signal?: AbortSignal; snapshotBefore?: boolean } = {}): Promise<void> {
   assertNotHalted();
+  _snapshotBeforeOwed ||= !!snapshotBefore;
   const [serverUrl, deviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) throw new Error(i18n.t("common.error.notConnectedToServer"));
 
   const blob = await exportLocalBlob();
+  const snapshot = _snapshotBeforeOwed;
 
   const res = await fetchWithAuth(`${serverUrl}/v1/sync/blob`, {
     method: "PUT",
@@ -514,12 +528,14 @@ export async function push({ signal }: { signal?: AbortSignal } = {}): Promise<v
       device_id: deviceId,
       blob: bytesToBase64(blob),
       metadata: { device_id: deviceId, synced_at: new Date().toISOString() },
+      ...(snapshot ? { snapshot_before: true } : {}),
     }),
     signal,
   });
 
   if (!res.ok) throw new Error(i18n.t("common.error.serverError", { status: res.status }));
 
+  if (snapshot) _snapshotBeforeOwed = false;
   _blobSizeBytes = blob.length;
 }
 
@@ -555,6 +571,7 @@ export async function reloadAllStores(): Promise<void> {
     useFavoriteCommandStore.getState().load(),
     useSyncedPluginStore.getState().load(),
   ]);
+  useSecretsRevisionStore.getState().bump();
   reconcilePluginsAfterMerge();
 }
 
@@ -616,8 +633,6 @@ async function completeTeamLoginSetup(): Promise<void> {
 
 type MergedPayload = Required<BlobPayload>;
 
-export { serialMerge };
-
 export function parseEntities(json: string | undefined): TimestampedEntity[] {
   try {
     const parsed: unknown = JSON.parse(json ?? "[]");
@@ -628,29 +643,77 @@ export function parseEntities(json: string | undefined): TimestampedEntity[] {
 }
 
 /** Merge one remote payload into `base`; `changed` is whether the result differs from `base`. */
-export function mergeBlobPayload(base: BlobPayload, remote: BlobPayload): { payload: MergedPayload; changed: boolean } {
+export function mergeBlobPayload(
+  base: BlobPayload,
+  remote: BlobPayload,
+  options: MergeOptions = {},
+): { payload: MergedPayload; changed: boolean } {
   const files: Record<string, string> = {};
   let changed = false;
   for (const file of ENTITY_FILES) {
     const local = parseEntities(base.files[file]);
-    const merged = mergeEntities(local, parseEntities(remote.files[file]));
+    const merged = mergeEntities(local, parseEntities(remote.files[file]), options);
     changed ||= entitiesDiffer(local, merged);
     files[file] = JSON.stringify(merged);
   }
   const baseSecrets = base.secrets ?? {};
+  const baseClocks = base.secret_clocks ?? {};
   const { secrets, clocks } = mergeSecrets(
     baseSecrets,
-    base.secret_clocks ?? {},
+    baseClocks,
     remote.secrets ?? {},
     remote.secret_clocks ?? {},
   );
-  changed ||= secretsDiffer(baseSecrets, secrets);
+  // A tombstone for a secret `base` doesn't hold shows only in the clocks.
+  changed ||= secretsDiffer(baseSecrets, secrets) || secretsDiffer(baseClocks, clocks);
   return { payload: { files, secrets, secret_clocks: clocks }, changed };
 }
 
-export async function importMergedPayload(merged: BlobPayload): Promise<void> {
+/** `revision` names the entity files as they were read; `state_import` refuses to write over any other. */
+type LocalState = BlobPayload & { revision: string };
+
+const exportLocalState = (): Promise<LocalState> => invoke<LocalState>("state_export_raw");
+
+export const readLocalState: () => Promise<BlobPayload> = exportLocalState;
+
+/** False, with nothing written, if an edit landed since `basedOn` was read. Without it, everything local is replaced. */
+async function importState(payload: BlobPayload, basedOn?: LocalState): Promise<boolean> {
   assertNotHalted();
-  await invoke("state_import", { files: merged.files, secrets: merged.secrets, secretClocks: merged.secret_clocks ?? {} });
+  return invoke<boolean>("state_import", {
+    files: payload.files,
+    secrets: payload.secrets,
+    secretClocks: payload.secret_clocks ?? {},
+    replaceSecrets: !basedOn,
+    expectedRevision: basedOn?.revision ?? null,
+  });
+}
+
+// `state_import` rewrites whole files, so merges run one at a time.
+const serialMerge = createSerialQueue();
+
+// Long enough for a bulk import, which saves its objects one by one, to finish.
+const MERGE_DEADLINE_MS = 30_000;
+const MERGE_RETRY_STEP_MS = 50;
+const MERGE_RETRY_MAX_MS = 1_000;
+
+/**
+ * The read-merge-write of local state. Edits are saved without waiting for it, so when one
+ * lands in between, `merge` runs again on the new state: it must not have side effects.
+ */
+export function updateLocalState(
+  merge: (local: BlobPayload) => { payload: BlobPayload; changed: boolean },
+  { onlyIfChanged = false } = {},
+): Promise<{ before: BlobPayload; after: BlobPayload; changed: boolean }> {
+  return serialMerge(async () => {
+    const deadline = Date.now() + MERGE_DEADLINE_MS;
+    for (let wait = 0; Date.now() < deadline; wait = Math.min(wait + MERGE_RETRY_STEP_MS, MERGE_RETRY_MAX_MS)) {
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const before = await exportLocalState();
+      const { payload: after, changed } = merge(before);
+      if ((onlyIfChanged && !changed) || (await importState(after, before))) return { before, after, changed };
+    }
+    throw new Error(i18n.t("common.error.localDataKeptChanging"));
+  });
 }
 
 // Drops this device's sync-excluded objects, mirroring what backup_export strips on the way out.
@@ -741,35 +804,39 @@ async function pullRemotePayloads(devices: DeviceInfo[]): Promise<Array<[DeviceI
   return devices.flatMap((device, i) => (pulled[i] ? [[device, pulled[i]] as [DeviceInfo, BlobPayload]] : []));
 }
 
-/** Merge every payload into `base` in one read-merge-write of local state. Returns true if the merge changed `base`. */
-async function mergePayloadsInto(
-  readBase: () => Promise<BlobPayload>,
+/**
+ * Merge `remotes` into `base`; `changed` is whether the result differs from `base`.
+ * The remotes are merged with each other first, from nothing: between two blobs a missing
+ * field means that blob's device hasn't seen it (an older build drops fields it can't read),
+ * so a value fills the gap and the order of `remotes` can't decide what survives (#1080).
+ * Against `base` the usual rule holds, so a device that can't store a field leaves it alone.
+ */
+export function mergeRemotesInto(base: BlobPayload, remotes: BlobPayload[]): { payload: MergedPayload; changed: boolean } {
+  const none: BlobPayload = { files: {}, secrets: {} };
+  const folded = remotes.reduce<BlobPayload>((acc, remote) => mergeBlobPayload(acc, remote, { fillGaps: true }).payload, none);
+  return mergeBlobPayload(base, folded);
+}
+
+/** Hand every payload to `write`, with the settings and notifications around it that a pulled blob needs. */
+async function applyPulled<T>(
   pulled: Array<[string, BlobPayload]>,
-  { alwaysWrite = false } = {},
-): Promise<boolean> {
+  write: (remotes: BlobPayload[]) => Promise<T>,
+): Promise<T> {
   for (const [deviceId, payload] of pulled) await applyRemoteExtras(deviceId, payload);
-  const changed = await serialMerge(async () => {
-    let merged = await readBase();
-    let anyChanged = false;
-    for (const [, payload] of pulled) {
-      const step = mergeBlobPayload(merged, payload);
-      merged = step.payload;
-      anyChanged ||= step.changed;
-    }
-    if (anyChanged || alwaysWrite) await importMergedPayload(merged);
-    return anyChanged;
-  });
+  const result = await write(pulled.map(([, payload]) => payload));
   for (const [deviceId, payload] of pulled) {
     await applyRemoteSshConfig(payload);
     notifyRemotePayloadMerged(deviceId, payload);
   }
-  return changed;
+  return result;
 }
 
 /** CRDT-merge decrypted remote payloads into local state. Returns true if local state changed. */
-export function mergeRemotePayloads(pulled: Array<[string, BlobPayload]>): Promise<boolean> {
-  if (pulled.length === 0) return Promise.resolve(false);
-  return mergePayloadsInto(() => invoke<BlobPayload>("state_export_raw"), pulled);
+export async function mergeRemotePayloads(pulled: Array<[string, BlobPayload]>): Promise<boolean> {
+  if (pulled.length === 0) return false;
+  const { changed } = await applyPulled(pulled, (remotes) =>
+    updateLocalState((local) => mergeRemotesInto(local, remotes), { onlyIfChanged: true }));
+  return changed;
 }
 
 export const mergeRemotePayload = (remoteDeviceId: string, remotePayload: BlobPayload): Promise<boolean> =>
@@ -793,6 +860,28 @@ async function pullAndMerge(devices: DeviceInfo[]): Promise<boolean> {
   for (const [device] of pulled) {
     settledBlobs.add(device);
     remoteSources.succeeded(device);
+  }
+  return changed;
+}
+
+/** The pull half of a sync: merge the other devices' new blobs into local state. Returns true if it changed. */
+export async function pullOtherDevices(): Promise<boolean> {
+  await unlockVaultIfNeeded();
+
+  // Refresh team membership first so getSyncableTeamIds() sees current state
+  // and the sidebar immediately reflects joins/removals (no blob change needed).
+  await loadTeamsForCurrentUser();
+
+  const { devices, localDeviceId } = await listTrackedDevices();
+
+  // A blob that fails to download or decrypt is skipped and shown per device; the sync ends partial.
+  const settled = settledBlobsForCurrentInputs();
+  const changed = await pullAndMerge(
+    devices.filter((d) => d.device_id !== localDeviceId && !settled.has(d)),
+  );
+
+  if (changed) {
+    await reloadAllStores();
   }
   return changed;
 }
@@ -826,23 +915,7 @@ export async function syncNow(forcePush = false): Promise<void> {
   setState("syncing");
 
   try {
-    await unlockVaultIfNeeded();
-
-    // Refresh team membership first so getSyncableTeamIds() sees current state
-    // and the sidebar immediately reflects joins/removals (no blob change needed).
-    await loadTeamsForCurrentUser();
-
-    const { devices, localDeviceId } = await listTrackedDevices();
-
-    // A blob that fails to download or decrypt is skipped and shown per device; the sync ends partial.
-    const settled = settledBlobsForCurrentInputs();
-    const anyPersonalChanged = await pullAndMerge(
-      devices.filter((d) => d.device_id !== localDeviceId && !settled.has(d)),
-    );
-
-    if (anyPersonalChanged) {
-      await reloadAllStores();
-    }
+    const anyPersonalChanged = await pullOtherDevices();
 
     // Only push personal blob if forced (local mutation) or remote had new data.
     // Skipping push when nothing changed breaks the push→SSE→pull→push→… loop.
@@ -867,12 +940,28 @@ export async function syncNow(forcePush = false): Promise<void> {
   } finally {
     const wait = holdUntil - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    _syncInFlight = false;
-    const owed = _syncOwed && succeeded;
-    _syncOwed = false;
     _failedSyncs = succeeded ? 0 : _failedSyncs + 1;
-    if (owed) syncInBackground().catch(logFailure("sync asked for during the previous one"));
+    releaseSync(succeeded);
     if (!succeeded) scheduleSyncRetry();
+  }
+}
+
+function releaseSync(runOwed: boolean): void {
+  _syncInFlight = false;
+  const owed = _syncOwed && runOwed;
+  _syncOwed = false;
+  syncIdle.emit();
+  if (owed) syncInBackground().catch(logFailure("sync asked for during the previous one"));
+}
+
+/** Runs `fn` as a sync of its own: syncs asked for meanwhile wait, then run once it ends. */
+export async function runExclusiveSync<T>(fn: () => Promise<T>): Promise<T> {
+  while (_syncInFlight) await new Promise<void>((resolve) => { const off = syncIdle.subscribe(() => { off(); resolve(); }); });
+  _syncInFlight = true;
+  try {
+    return await fn();
+  } finally {
+    releaseSync(true);
   }
 }
 
@@ -881,7 +970,7 @@ const noSecrets = (): SecretMaps => ({ secrets: {}, secret_clocks: {} });
 async function readDeviceSecrets(): Promise<SecretMaps> {
   const ids = new Set(deviceScopedSecretIds());
   if (ids.size === 0) return noSecrets();
-  const local = await invoke<BlobPayload>("state_export_raw");
+  const local = await readLocalState();
   return filterSecrets(local, (id) => id != null && ids.has(id));
 }
 
@@ -895,7 +984,7 @@ export async function replaceWithPayloads(pulled: Array<[string, BlobPayload]>):
     files: Object.fromEntries(ENTITY_FILES.map((f) => [f, "[]"])),
     ...(await readDeviceSecrets()),
   };
-  await mergePayloadsInto(async () => empty, pulled, { alwaysWrite: true });
+  await applyPulled(pulled, (remotes) => serialMerge(() => importState(mergeRemotesInto(empty, remotes).payload)));
   await reloadAllStores();
 }
 
@@ -915,9 +1004,8 @@ export async function syncOnLoginReplace(): Promise<void> {
   try {
     await unlockVaultIfNeeded();
 
-    if (!useSubscriptionStore.getState().isPro && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
+    if (!useSubscriptionStore.getState().isPro) {
+      await setUpTeamsOnly();
       return;
     }
 
@@ -931,11 +1019,7 @@ export async function syncOnLoginReplace(): Promise<void> {
 
     setSynced();
   } catch (e) {
-    if (isPaymentRequired(e) && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
-      return;
-    }
+    if (isPaymentRequired(e) && await setUpTeamsOnly()) return;
     reportFailure(e);
   }
 }
@@ -947,9 +1031,8 @@ export async function syncOnLogin(): Promise<void> {
   try {
     await unlockVaultIfNeeded();
 
-    if (!useSubscriptionStore.getState().isPro && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
+    if (!useSubscriptionStore.getState().isPro) {
+      await setUpTeamsOnly();
       return;
     }
 
@@ -967,11 +1050,7 @@ export async function syncOnLogin(): Promise<void> {
 
     setSynced();
   } catch (e) {
-    if (isPaymentRequired(e) && await loadTeamsForCurrentUser()) {
-      await completeTeamLoginSetup();
-      setState("success");
-      return;
-    }
+    if (isPaymentRequired(e) && await setUpTeamsOnly()) return;
     _loginSyncOwed = isUnreachable(e);
     reportFailure(e);
   }
@@ -1167,6 +1246,7 @@ export function haltSync(): void {
   remoteSources.clear();
   forgetTeamDataSeen();
   _syncOwed = false;
+  _snapshotBeforeOwed = false;
   stopRealtimeSync();
   if (_syncTimer) clearTimeout(_syncTimer);
   _syncTimer = null;
@@ -1492,15 +1572,10 @@ export async function handleRealtimeEvent(eventData: string, myDeviceId: string)
 }
 
 async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onData: () => void }): Promise<void> {
-  const [serverUrl, storedJwt, myDeviceId] = await Promise.all([
-    getServerUrl(),
-    getJwt(),
-    getDeviceId(),
-  ]);
+  const [serverUrl, myDeviceId] = await Promise.all([getServerUrl(), getDeviceId()]);
   if (!serverUrl) return;
 
-  let jwt = storedJwt;
-  if (!jwt || isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
+  const jwt = await currentJwt(tryRefreshJwt);
   if (!jwt) return;
 
   _cloudActive = true;
@@ -1528,6 +1603,7 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
       const entries = await fetchCurrentConnectionUsage();
       useConnectionPresenceStore.getState().setSnapshot(entries);
     })().catch(logFailure("connection presence snapshot"));
+    seedMemberPresence(serverUrl).catch(logFailure("member presence snapshot"));
   };
 
   const parser = new SseDataLineParser();
@@ -1566,6 +1642,16 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
     _listeners.forEach((fn) => fn());
     setMyPresence(false);
   }
+}
+
+/** Presence events only say who changed; this sets every loaded teammate row once per stream. An old server answers 404. */
+async function seedMemberPresence(serverUrl: string): Promise<void> {
+  const res = await fetchWithAuth(`${serverUrl}/v1/presence`, { method: "GET" });
+  if (!res.ok) return;
+  const { online } = (await res.json()) as { online: string[] };
+  const { getMyUserId } = await import("@/services/teamService");
+  const myUserId = await getMyUserId();
+  if (myUserId) useTeamStore.getState().setTeammatesOnline(new Set(online), myUserId);
 }
 
 /** Presence events only carry other members — the server never tells us about

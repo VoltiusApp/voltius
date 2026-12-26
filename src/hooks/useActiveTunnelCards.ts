@@ -1,14 +1,19 @@
 import { useMemo, useState } from "react";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useConnectedSshPfStates } from "@/hooks/usePfStates";
-import { closePfTunnel, resumeAutoPort } from "@/services/portForwardingTunnels";
+import { useAlwaysForward } from "@/hooks/useAlwaysForward";
+import { forwardOrNotify } from "@/services/detectedPorts";
+import { closePfTunnel } from "@/services/portForwardingTunnels";
 import type { ActiveTunnel } from "@/types";
 
-/** Non-rule tunnels and paused auto ports per connected host, with their pause/resume actions. */
-export function useActiveTunnelCards() {
+/** Non-rule tunnels, paused and undecided ports per connected host, with their actions. */
+export function useActiveTunnelCards({ keepPaused = false }: {
+  /** Also list a paused host with no ports, so it can be resumed from its card. */
+  keepPaused?: boolean;
+} = {}) {
   const connections = useAllConnections();
   const { sessions: relevantSessions, pfStates: pfStateMap } = useConnectedSshPfStates();
-
+  const alwaysForward = useAlwaysForward();
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [hiddenPorts, setHiddenPorts] = useState<Set<string>>(new Set());
 
@@ -31,11 +36,13 @@ export function useActiveTunnelCards() {
         const tunnels = (state?.tunnels ?? []).filter((tunnel) => tunnel.origin.type !== "rule" && !hiddenPorts.has(`${session.id}:${tunnel.remote_port}`));
         const activePorts = new Set(tunnels.map((tunnel) => tunnel.remote_port));
         const suppressedPorts = (state?.suppressed_ports ?? []).filter((port) => !activePorts.has(port) && !hiddenPorts.has(`${session.id}:${port}`));
+        const detectedPorts = (state?.detected_ports ?? []).filter((port) => !hiddenPorts.has(`${session.id}:${port}`));
         const errorCount = tunnels.filter((tunnel) => typeof tunnel.state === "object" && "error" in tunnel.state).length;
-        return { session, connection, tunnels, suppressedPorts, errorCount };
+        return { session, connection, state, tunnels, suppressedPorts, detectedPorts, errorCount };
       })
-      .filter(({ tunnels, suppressedPorts }) => tunnels.length > 0 || suppressedPorts.length > 0);
-  }, [hostSessions, connections, pfStateMap, hiddenPorts]);
+      .filter(({ state, tunnels, suppressedPorts, detectedPorts }) =>
+        tunnels.length + suppressedPorts.length + detectedPorts.length > 0 || (keepPaused && !!state?.paused));
+  }, [hostSessions, connections, pfStateMap, hiddenPorts, keepPaused]);
 
   const totalTunnelCount = sessionCards.reduce((sum, card) => sum + card.tunnels.length + card.suppressedPorts.length, 0);
   const totalErrorCount = sessionCards.reduce((sum, card) => sum + card.errorCount, 0);
@@ -59,15 +66,18 @@ export function useActiveTunnelCards() {
     sessionCards,
     totalTunnelCount,
     totalErrorCount,
+    sectionTitleKey: totalTunnelCount > 0 ? "portForwarding.activeTunnels.sectionTitle" : "settings.portForwarding.detectedPorts.title",
+    alwaysForward,
     isKeyBusy: (key: string) => busy.has(key),
     pause: (sessionId: string, tunnelId: string) =>
       withBusy(`${sessionId}-${tunnelId}`, "pf_tunnel_close", () => closePfTunnel(sessionId, tunnelId)),
-    resume: (sessionId: string, port: number) =>
-      withBusy(`${sessionId}-${port}`, "pf_tunnel_resume_auto", () => resumeAutoPort(sessionId, port)),
+    forward: (sessionId: string, port: number) =>
+      withBusy(`${sessionId}-${port}`, "pf_forward_detected", () => forwardOrNotify(sessionId, port)),
     deleteActive: (sessionId: string, tunnel: ActiveTunnel) =>
       withBusy(`del-${sessionId}-${tunnel.id}`, "pf_tunnel_close", async () => {
         await closePfTunnel(sessionId, tunnel.id);
-        hide(sessionId, tunnel.remote_port);
+        // A detected port goes back to the detected list instead.
+        if (tunnel.origin.type !== "detected") hide(sessionId, tunnel.remote_port);
       }),
     deletePaused: hide,
   };

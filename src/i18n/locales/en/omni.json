@@ -45,7 +45,9 @@
       "portSsh": "Port {{port}} — SSH",
       "openWeb": "Open {{host}}:{{port}}",
       "portWeb": "{{protocol}} — web page",
+      "remoteDesktop": "{{protocol}} — remote desktop",
       "serialConnection": "Serial connection",
+      "telnetConnection": "Telnet, not encrypted",
       "configurePortAndBaud": "Configure port & baud",
       "localShellNamed": "Local shell ({{shell}})",
       "localShell": "Local shell",
@@ -141,7 +143,10 @@
       "copyTerminalOutput": "Copy Terminal Output",
       "saveTerminalOutput": "Save Terminal Output…",
       "terminalOutputCopied": "Terminal output copied",
-      "databaseTool": "Database: {{tool}}"
+      "databaseTool": "Database: {{tool}}",
+      "vaultHistory": "Vault History",
+      "vaultHistoryNeedsCloud": "Vault history needs a Voltius Cloud account",
+      "recentlyDeleted": "Recently deleted"
     },
     "dialogLabel": "Command palette",
     "resultCount_one": "{{count}} result",

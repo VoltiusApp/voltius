@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { Toggle } from "@/components/shared/Toggle";
 import { FormSelect } from "@/components/shared/FormSelect";
+import { PortListInput } from "@/components/shared/PortListInput";
 import { clampToRange, inPolicyRange, usePolicyRange } from "@/stores/policyStore";
 import { useUIStore } from "@/stores/uiStore";
 import { SETTINGS_ROW_BUTTON } from "@/components/settings/sections/shared";
@@ -119,6 +120,8 @@ export function SettingControl({ state, label }: { state: SettingState; label: s
           className="form-input px-2 py-1 rounded-lg text-sm outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
         />
       );
+    case "portList":
+      return <PortListInput label={label} className="w-56" value={String(state.value)} onChange={state.set} disabled={!state.active} />;
     case "value":
       return (
         <span className="text-xs text-(--t-text-dim) truncate max-w-56">

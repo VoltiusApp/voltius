@@ -1,0 +1,27 @@
+name: sbom
+description: CycloneDX SBOMs of the desktop app crate and of the frontend, written to sbom/.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/rust-env
+
+    - uses: ./.github/actions/node-env
+
+    - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      with:
+        tool: cargo-cyclonedx@0.5.10
+
+    - shell: bash
+      run: |
+        v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+        cargo cyclonedx --format json --spec-version 1.5 --target all
+        mkdir -p sbom
+        mv src-tauri/voltius.cdx.json "sbom/Voltius_${v}_rust.cdx.json"
+        pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.5 --sbom-type application > "sbom/Voltius_${v}_frontend.cdx.json"
+        ls -l sbom
+        for f in sbom/*.cdx.json; do
+          n=$(jq '.components | length' "$f")
+          echo "$f: $n components"
+          [ "$n" -gt 0 ]
+        done

@@ -7,6 +7,7 @@ import { StatusDot } from "@/components/shared/StatusDot";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { sessionMenuItems } from "@/utils/sessionMenuItems";
+import { sessionPluginMenuItems } from "@/plugins/sessionMenu";
 import { sessionStatusTone } from "@/utils/statusTone";
 import { sessionStatusLine } from "@/utils/sessionStatusLine";
 import { useConnectedSince } from "@/services/sessionUptime";
@@ -82,6 +83,7 @@ export function HostSessionRows({ rows, members, labels, shownId, activeSessionI
             closeLabel: t("layout.titleBar.closeTab"),
             onClose: () => closeSessionTabs([menuSession.id]),
             onRename: () => setRenamingId(menuSession.id),
+            pluginItems: sessionPluginMenuItems(menuSession, menuSession.id === activeSessionId),
           })}
           pos={pos}
           onClose={closeMenu}
