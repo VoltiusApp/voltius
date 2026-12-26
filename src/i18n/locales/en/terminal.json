@@ -11,7 +11,7 @@
       "insertOnly": "Insert only",
       "empty": "No saved passwords. Save one on the host or in the Keychain.",
       "unavailable": "The saved passwords could not be read.",
-      "denied": "Your role can't view and copy this password.",
+      "denied": "Not allowed by your role",
       "missing": "This password is no longer saved, or could not be read.",
       "unknown": "{{targets}}: Voltius can't tell whether a password is being asked for. Send only if it is.",
       "notSent": "{{targets}}: the password was not sent.",

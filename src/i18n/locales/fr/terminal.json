@@ -11,7 +11,7 @@
       "insertOnly": "Insérer seulement",
       "empty": "Aucun mot de passe enregistré. Ajoutez-en un sur l'hôte ou dans le trousseau.",
       "unavailable": "Impossible de lire les mots de passe enregistrés.",
-      "denied": "Votre rôle ne permet pas de voir et de copier ce mot de passe.",
+      "denied": "Non autorisé par votre rôle",
       "missing": "Ce mot de passe n'est plus enregistré ou n'a pas pu être lu.",
       "unknown": "{{targets}} : Voltius ne peut pas savoir si un mot de passe est demandé. N'envoyez que si c'est le cas.",
       "notSent": "{{targets}} : le mot de passe n'a pas été envoyé.",
