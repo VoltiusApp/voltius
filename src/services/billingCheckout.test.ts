@@ -48,3 +48,16 @@ test("opens the checkout url the server returns", async () => {
   await expect(openBillingCheckout("pro")).resolves.toBe(true);
   expect(openUrl).toHaveBeenCalledWith("https://ls.test/c");
 });
+
+test("a 409 ALREADY_SUBSCRIBED on a plan upgrade hands off to the account page", async () => {
+  appFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: "ALREADY_SUBSCRIBED" }), { status: 409 }));
+  await expect(openBillingCheckout("teams")).resolves.toBe(true);
+  expect(openUrl).toHaveBeenCalledTimes(1);
+  expect(openUrl.mock.calls[0][0]).toContain("upgrade=teams");
+});
+
+test("a 409 ALREADY_SUBSCRIBED for pro is not an upgrade and opens nothing", async () => {
+  appFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: "ALREADY_SUBSCRIBED" }), { status: 409 }));
+  await expect(openBillingCheckout("pro")).resolves.toBe(false);
+  expect(openUrl).not.toHaveBeenCalled();
+});
