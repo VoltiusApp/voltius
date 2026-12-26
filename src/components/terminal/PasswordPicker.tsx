@@ -9,6 +9,7 @@ import { focusSession } from "@/hooks/useTerminal";
 import { insertPassword } from "@/services/passwordPicker";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { isRunnableSession } from "@/utils/sessionType";
 
 const rowId = (idx: number) => `password-row-${idx}`;
@@ -16,11 +17,13 @@ const rowId = (idx: number) => `password-row-${idx}`;
 export default function PasswordPicker({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [cursor, setCursor] = useState(0);
+  // The row's key, not its position: a sync can add or remove rows while the list is open.
+  const [picked, setPicked] = useState<string | null>(null);
   const { groups, rows, emptyText, showVault } = usePasswordEntries(sessionId, query);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const selected = Math.min(cursor, Math.max(rows.length - 1, 0));
+  if (picked === null && rows.length > 0) setPicked(rows[0].key);
+  const selected = rows.findIndex((r) => r.key === picked);
   const title = t("terminal.passwordPicker.title");
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -30,6 +33,7 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
 
   const active = useSessionStore((s) => s.activeSessionId);
   const [openedOn] = useState(active);
+  const sessionStore = useSessionStore.forWindow(useWorkspaceWindow());
   const running = useSessionStore((s) => s.sessions.some((x) => x.id === sessionId && isRunnableSession(x)));
   const inTerminal = useUIStore((s) => s.activeNav === "terminal");
   const outOfSight = active !== openedOn || !running || !inTerminal;
@@ -41,10 +45,16 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
   };
   const pick = (row: PasswordRow | undefined, execute: boolean) => {
     if (!row || row.entry.denied) return;
-    close();
-    void insertPassword(sessionId, row.entry.ref, execute);
+    onClose();
+    // Not before the password is typed: a held or second Enter would answer the prompt with an empty line.
+    void insertPassword(sessionId, row.entry.ref, execute).finally(() => {
+      if (sessionStore.getState().activeSessionId === openedOn) focusSession(sessionId);
+    });
   };
-  const move = (step: number) => { if (rows.length) setCursor((selected + step + rows.length) % rows.length); };
+  const move = (step: number) => {
+    const from = selected < 0 && step < 0 ? 0 : selected;
+    if (rows.length) setPicked(rows[(from + step + rows.length) % rows.length].key);
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
@@ -62,14 +72,14 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
+          onChange={(e) => { setQuery(e.target.value); setPicked(null); }}
           onKeyDown={onKeyDown}
           role="combobox"
           aria-label={title}
           aria-expanded
           aria-controls="password-listbox"
           aria-autocomplete="list"
-          aria-activedescendant={rows.length ? rowId(selected) : undefined}
+          aria-activedescendant={selected >= 0 ? rowId(selected) : undefined}
           placeholder={t("terminal.passwordPicker.search")}
           className="flex-1 bg-transparent text-sm outline-hidden text-(--t-text-primary)"
         />
@@ -92,7 +102,7 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
                   detail={row.entry.denied ? t("terminal.passwordPicker.denied") : row.detail}
                   trailing={showVault && <VaultBadge vaultId={row.entry.vaultId} />}
                   onPick={() => pick(row, true)}
-                  onHover={setCursor}
+                  onHover={() => setPicked(row.key)}
                 />
               );
             })}

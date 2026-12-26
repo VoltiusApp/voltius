@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import type { Connection, Identity, TerminalSession } from "@/types";
-import { cursorAtColon, getCommandRegions } from "@/hooks/useTerminal";
+import { cursorAtPasswordPrompt, getCommandRegions } from "@/hooks/useTerminal";
 import { appToast } from "@/services/appToast";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportAuditClientEvent } from "@/services/auditReporter";
@@ -14,7 +14,9 @@ import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
 import { typePassword } from "@/services/typePassword";
 import { getSecret } from "@/services/vault";
 import { findAnyConnection } from "@/stores/connectionStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { sessionWindowScope } from "@/stores/terminalWindowStore";
 import { isRunnableSession } from "@/utils/sessionType";
 
 export type PasswordRef = { kind: "sudo" } | { kind: "login" } | { kind: "identity"; id: string };
@@ -88,7 +90,8 @@ async function findPassword(session: TerminalSession, ref: PasswordRef, can: Can
   return session.type === "ssh" ? findSudo(connection, can) : null;
 }
 
-const runnableSession = (id: string) => useSessionStore.getState().sessions.find((s) => s.id === id && isRunnableSession(s));
+const findRunnable = (sessions: TerminalSession[], id: string) => sessions.find((s) => s.id === id && isRunnableSession(s));
+const runnableSession = (id: string) => findRunnable(useSessionStore.getState().sessions, id);
 
 /** What the picker lists, without the passwords themselves: they are read again when one is picked.
  *  Rejects when the vault could not be read and nothing was found. */
@@ -113,6 +116,21 @@ export async function listPasswords(sessionId: string, identities: Identity[]): 
 
 const say = (key: string, options: Record<string, string> = {}) => i18n.t(`terminal.passwordPicker.${key}`, options);
 
+/** Asks whether to send anyway, for as long as the terminal stays in front and connected: after a reconnect
+ *  the same tab may show a shell prompt. */
+function askToSend(sessionId: string, message: string, send: () => void): void {
+  const store = useSessionStore.forWindow(sessionWindowScope(sessionId));
+  const front = store.getState().activeSessionId;
+  const toast = appToast("warning", message, { duration: 15000, action: { label: i18n.t("snippets.sudo.sendAnyway"), onClick: send } });
+  const stop = store.subscribe(({ sessions, activeSessionId }) => {
+    const { toasts, dismissToast } = useNotificationStore.getState();
+    const asking = toasts.some((t) => t.id === toast);
+    if (asking && activeSessionId === front && findRunnable(sessions, sessionId)) return;
+    stop();
+    if (asking) dismissToast(toast);
+  });
+}
+
 /** Types the picked password into the terminal: refused at a shell prompt, where it would land in the
  *  history, and asked about unless a running command shows what looks like a password prompt. */
 export async function insertPassword(sessionId: string, ref: PasswordRef, execute: boolean, confirmed = false): Promise<void> {
@@ -126,12 +144,8 @@ export async function insertPassword(sessionId: string, ref: PasswordRef, execut
   const state = shellState(getCommandRegions(sessionId));
   if (state === "prompt") return void appToast("warning", i18n.t("snippets.sudo.skipped.atPrompt", { targets }), { duration: 8000 });
   // A shell started inside this one (sudo -i, ssh) also counts as a running command.
-  if (!confirmed && !(state === "running" && cursorAtColon(sessionId))) {
-    appToast("warning", say("unknown", { targets }), {
-      duration: 15000,
-      action: { label: i18n.t("snippets.sudo.sendAnyway"), onClick: () => void insertPassword(sessionId, ref, execute, true) },
-    });
-    return;
+  if (!confirmed && !(state === "running" && cursorAtPasswordPrompt(sessionId))) {
+    return askToSend(sessionId, say("unknown", { targets }), () => void insertPassword(sessionId, ref, execute, true));
   }
 
   const sent = await typePassword(session, found.password, execute).catch(() => false);

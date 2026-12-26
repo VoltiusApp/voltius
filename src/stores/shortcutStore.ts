@@ -293,7 +293,7 @@ export const useShortcutStore = create<ShortcutStore>()(
     {
       name: "voltius-shortcuts",
       // Bump on every DEFAULTS addition: migrate is what merges new entries into a persisted set.
-      version: 14,
+      version: 15,
       partialize: (s) => ({
         shortcuts: s.shortcuts,
         shortcutsUpdatedAt: s.shortcutsUpdatedAt,
@@ -327,7 +327,7 @@ export const useShortcutStore = create<ShortcutStore>()(
             const next = toShortcut(def);
             // A new default never takes a chord the user already gave to
             // another shortcut (including an explicit plugin binding).
-            if (isTabShortcutId(def.id) && def.defaultKey && chordHeld(state.shortcuts, state.pluginBindings, chordOfDefault(def), def.id)) {
+            if ((isTabShortcutId(def.id) || def.id === "insert-password") && def.defaultKey && chordHeld(state.shortcuts, state.pluginBindings, chordOfDefault(def), def.id)) {
               next.key = "";
               next.ctrl = false;
               next.shift = false;
