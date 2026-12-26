@@ -46,7 +46,7 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
   };
 
   return (
-    <OmniShell label={title} onClose={close}>
+    <OmniShell label={title} onClose={close} seeThrough>
       <div className="flex items-center gap-3 px-4 py-3 border-b border-b-(--t-border)">
         <Icon icon="lucide:search" width={16} className="text-(--t-accent) shrink-0" />
         <input

@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 
-/** The dimmed backdrop and floating panel of a keyboard-driven search list. */
-export function OmniShell({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+const BLUR = "blur(10px) saturate(1.2)";
+
+/** The dimmed backdrop and floating panel of a keyboard-driven search list. `seeThrough` keeps what is behind readable. */
+export function OmniShell({ label, onClose, seeThrough, children }: {
+  label: string; onClose: () => void; seeThrough?: boolean; children: ReactNode;
+}) {
   return createWindowPortal(
     <div
       role="presentation"
       className="fixed inset-0 z-60 flex items-start justify-center pt-[20vh]"
       style={{
         background: "rgba(0,0,0,0.5)",
-        backdropFilter: "blur(10px) saturate(1.2)",
-        WebkitBackdropFilter: "blur(10px) saturate(1.2)",
+        ...(!seeThrough && { backdropFilter: BLUR, WebkitBackdropFilter: BLUR }),
       }}
       onClick={onClose}
     >
