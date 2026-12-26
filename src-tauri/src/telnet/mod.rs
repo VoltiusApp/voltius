@@ -43,8 +43,9 @@ pub struct TelnetOpenOptions {
     pub password: Option<String>,
     pub cols: u16,
     pub rows: u16,
+    /// The app sends null while the host follows the server.
     #[serde(default)]
-    pub local_echo: LocalEcho,
+    pub local_echo: Option<LocalEcho>,
 }
 
 /// Whether the client shows what the user types itself.
@@ -284,6 +285,7 @@ pub async fn telnet_connect(
         )))
         .await?;
     let stream = stream.ok_or("Could not reach the Telnet server")?;
+    let local_echo = local_echo.unwrap_or_default();
     let mut shared = Shared::new((cols, rows), username, password, local_echo);
     let (sender, receiver) = mpsc::unbounded_channel();
     if port == TELNET_PORT {
@@ -508,10 +510,12 @@ mod tests {
             serde_json::from_str::<TelnetOpenOptions>(&json)
                 .unwrap()
                 .local_echo
+                .unwrap_or_default()
         };
         assert_eq!(read(r#","localEcho":"on""#), LocalEcho::On);
         assert_eq!(read(r#","localEcho":"off""#), LocalEcho::Off);
         assert_eq!(read(""), LocalEcho::Auto);
+        assert_eq!(read(r#","localEcho":null"#), LocalEcho::Auto);
         assert_eq!(read(r#","localEcho":"sideways""#), LocalEcho::Auto);
     }
 
