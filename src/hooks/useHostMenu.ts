@@ -35,8 +35,8 @@ interface HostMenuInput {
   /** Other vaults this host can be moved or copied to. */
   vaults?: VaultOption[];
   renameItems?: ContextMenuItem[];
-  /** Cut and Copy act on the page's selection, so only a page offers them. */
-  clipboard?: boolean;
+  /** Off the Hosts page there is no selection to cut or copy, and no key shortcut to hint at. */
+  onPage?: boolean;
   onConnect: (conn: Connection) => void;
   onEdit: (conn: Connection) => void;
   onDuplicate: (conn: Connection) => void;
@@ -47,7 +47,7 @@ interface HostMenuInput {
 }
 
 export function useHostMenu({
-  connection, canEdit, vaults, renameItems = [], clipboard = true,
+  connection, canEdit, vaults, renameItems = [], onPage = true,
   onConnect, onEdit, onDuplicate, onExecuteSnippet, onDelete, onMoveToVault, onCopyToVault,
 }: HostMenuInput) {
   const { t } = useTranslation();
@@ -101,7 +101,7 @@ export function useHostMenu({
       vaults,
       isSynced,
       pingDisabled: connection.ping_disabled ?? false,
-      clipboard,
+      clipboard: onPage,
       connectShortcut: "↩",
       duplicateShortcut: "D",
       onConnect: canConnect ? () => onConnect(connection) : undefined,
@@ -141,5 +141,5 @@ export function useHostMenu({
     }),
   ];
 
-  return { items, canConnect, newerVersionReason, credential, isSynced, effectivePinned, pinSource, isTeamVault, togglePin };
+  return { items: onPage ? items : items.map((item) => ({ ...item, shortcut: undefined })), canConnect, newerVersionReason, credential, isSynced, effectivePinned, pinSource, isTeamVault, togglePin };
 }

@@ -160,7 +160,7 @@ function HostTreeMenu({ connection, pos, onClose, onConnect }: {
   const { items } = useHostMenu({
     connection,
     canEdit: can("EDIT_CONNECTIONS", vaultIdOf(connection), connection.id),
-    clipboard: false,
+    onPage: false,
     onConnect,
     onEdit: (c) => editHostOnPage(c.id),
     onDuplicate: (c) => void duplicateHost(c).catch(notifyError),
