@@ -77,7 +77,8 @@ describe("key row and drawer on a remote desktop", () => {
   test("the row carries Shift and Win, and Win taps the Super key", () => {
     const { container } = render(<DesktopKeys />);
     expect(rowKey(container, "shift")).toBeTruthy();
-    expect(rowKey(container, "-")).toBeNull();
+    expect(rowKey(container, "/")).toBeNull();
+    expect(rowKey(container, "Passwords")).toBeNull();
     tap(rowKey(container, "Win"));
     expect(sent()).toEqual([SUPER_TAP]);
   });

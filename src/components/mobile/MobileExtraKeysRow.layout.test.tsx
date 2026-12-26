@@ -1,5 +1,6 @@
 import { describe, test, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
+import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useTeamSessionStore, type MultiplayerSessionState } from "@/stores/teamSessionStore";
@@ -45,6 +46,16 @@ describe("MobileExtraKeysRow saved layout", () => {
     tap(rowKey(container, "Backspace")!);
     expect(h.key).toHaveBeenCalledWith("s1", "Backspace", expect.anything());
     expect(h.write).not.toHaveBeenCalled();
+  });
+
+  test("the passwords key opens the sheet for this terminal and types nothing", () => {
+    useTerminalSettingsStore.setState({ extraKeys: [{ key: "Passwords" }] });
+    const { container } = render(<MobileExtraKeysRow />);
+    tap(rowKey(container, "Passwords")!);
+    expect(useMobileNavStore.getState().sheet).toEqual({ kind: "passwords", sessionId: "s1" });
+    expect(h.key).not.toHaveBeenCalled();
+    expect(h.write).not.toHaveBeenCalled();
+    useMobileNavStore.getState().closeSheet();
   });
 
   test("a chord key types its bytes, never a special key", () => {

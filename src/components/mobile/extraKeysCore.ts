@@ -6,7 +6,7 @@ import type { KeysDrawerTab } from "@/stores/uiStore";
 import type { LatchValue } from "@/stores/modifierLatchCore";
 
 export type ChordId = "^A" | "^E" | "⌥B" | "⌥F" | "^R" | "^L" | "^W" | "⌥D" | "^U" | "^K" | "^C" | "^D";
-export type KeyId = SpecialKey | ChordId;
+export type KeyId = SpecialKey | ChordId | "Passwords";
 
 export interface ExtraKey {
   key: KeyId;
@@ -23,20 +23,23 @@ export interface ExtraKeyEntry {
 }
 
 /**
- * The default row, left to right (symbols before the arrow cluster, like Termux). Alternates follow Termux's defaults where it has one (`-`→`|`,
- * `/`→`\`, arrows→Home/End/PgUp/PgDn) so the rarer keys stay one swipe away instead of
- * pushing the row past the screen edge.
+ * The default row, left to right (symbols before the arrow cluster, like Termux). Alternates keep the rarer
+ * keys one swipe away instead of pushing the row past the screen edge.
  */
 export const DEFAULT_EXTRA_KEYS: readonly ExtraKeyEntry[] = [
   { key: "Esc", alt: "~" },
   { key: "Tab", alt: "ShiftTab" },
-  { key: "-", alt: "|" },
-  { key: "/", alt: "\\" },
+  { key: "Passwords" },
+  { key: "/", alt: "|" },
   { key: "Up", alt: "PgUp" },
   { key: "Down", alt: "PgDn" },
   { key: "Left", alt: "Home" },
   { key: "Right", alt: "End" },
 ];
+
+/** The default up to 0.99, which older devices still sync. */
+const OLD_DEFAULT_EXTRA_KEYS: readonly ExtraKeyEntry[] = DEFAULT_EXTRA_KEYS.map((e) =>
+  e.key === "Passwords" ? { key: "-", alt: "|" } : e.key === "/" ? { key: "/", alt: "\\" } : e);
 
 /** A finger that moved less than this is a tap. */
 export const KEY_TAP_SLOP_PX = 10;
@@ -69,11 +72,13 @@ export function modTapAction(value: LatchValue, lastTapAt: number | null, now: n
   return value === "armed" && lastTapAt !== null && now - lastTapAt <= MOD_DOUBLE_TAP_MS ? "lock" : "tap";
 }
 
-/** A drawer key: a SpecialKey (takes the latched modifiers), a fixed readline chord or a fixed remote-desktop key combo. */
+/** A drawer key: a SpecialKey (takes the latched modifiers), a fixed readline chord, a fixed remote-desktop key combo
+ *  or the button that opens the saved passwords. */
 export type DrawerKey =
   | { kind: "key"; key: SpecialKey; label: string; icon?: string }
   | { kind: "chord"; label: string; caption: string; bytes: string }
-  | { kind: "combo"; label: string; caption?: string; keys: KeyCombo };
+  | { kind: "combo"; label: string; caption?: string; keys: KeyCombo }
+  | { kind: "passwords"; label: string; icon: string };
 
 const chord = (label: string, caption: string, ch: string, mod: "ctrl" | "alt"): DrawerKey => ({
   kind: "chord", label, caption, bytes: applyLatchToChar(ch, { ctrl: mod === "ctrl", alt: mod === "alt" }) ?? ch,
@@ -85,7 +90,7 @@ export const WIN_KEY = combo("Win", SUPER);
 
 export type PaletteGroup = "keys" | "symbols" | "fn" | "chords";
 export const PALETTE_GROUPS: readonly PaletteGroup[] = ["keys", "symbols", "fn", "chords"];
-export type PaletteKey = Extract<DrawerKey, { kind: "key" | "chord" }> & { id: KeyId; group: PaletteGroup };
+export type PaletteKey = Extract<DrawerKey, { kind: "key" | "chord" | "passwords" }> & { id: KeyId; group: PaletteGroup };
 
 const CHORDS = [
   chord("^A", "lineStart", "a", "ctrl"), chord("^E", "lineEnd", "e", "ctrl"),
@@ -114,6 +119,7 @@ export const PALETTE: Readonly<Record<KeyId, PaletteKey>> = Object.fromEntries([
   ...Object.entries(PALETTE_KEYS).flatMap(([group, keys]) =>
     keys.flatMap((k) => (k.kind === "key" ? [[k.key, { ...k, id: k.key, group }]] : []))),
   ...CHORDS.map((k) => [k.label, { ...k, id: k.label as ChordId, group: "chords" }]),
+  ["Passwords", { kind: "passwords", label: "•••", icon: "lucide:key-round", id: "Passwords", group: "keys" }],
 ]) as Record<KeyId, PaletteKey>;
 
 const isKeyId = (v: unknown): v is KeyId => typeof v === "string" && Object.prototype.hasOwnProperty.call(PALETTE, v);
@@ -134,13 +140,24 @@ export function sanitizeExtraKeys(v: unknown): ExtraKeyEntry[] {
 export const sameExtraKeys = (a: readonly ExtraKeyEntry[], b: readonly ExtraKeyEntry[]): boolean =>
   a.length === b.length && a.every((e, i) => e.key === b[i].key && e.alt === b[i].alt);
 
-function face(id: KeyId): Pick<ExtraKey, "label" | "icon"> {
+/** A row equal to the old default becomes the new one; anything else was arranged by hand. */
+export const upgradeExtraKeys = (keys: ExtraKeyEntry[]): ExtraKeyEntry[] =>
+  sameExtraKeys(keys, OLD_DEFAULT_EXTRA_KEYS) ? sanitizeExtraKeys(DEFAULT_EXTRA_KEYS) : keys;
+
+/** A row saved up to 0.99: there, a new default synced from another device lost its unknown passwords key. */
+export function upgradeStoredExtraKeys(keys: ExtraKeyEntry[]): ExtraKeyEntry[] {
+  const stripped = DEFAULT_EXTRA_KEYS.filter((e) => e.key !== "Passwords");
+  return upgradeExtraKeys(sameExtraKeys(keys, stripped) ? [...OLD_DEFAULT_EXTRA_KEYS] : keys);
+}
+
+/** What a key shows: its icon, else its label. */
+export function keyFace(id: KeyId): Pick<ExtraKey, "label" | "icon"> {
   const p = PALETTE[id];
-  return p.kind === "key" && p.icon ? { icon: p.icon } : { label: p.label };
+  return p.kind !== "chord" && p.icon ? { icon: p.icon } : { label: p.label };
 }
 
 export function resolveExtraKeys(entries: readonly ExtraKeyEntry[]): ExtraKey[] {
-  return entries.map(({ key, alt }) => ({ key, ...face(key), ...(alt && { alt, altLabel: PALETTE[alt].label }) }));
+  return entries.map(({ key, alt }) => ({ key, ...keyFace(key), ...(alt && { alt, altLabel: PALETTE[alt].label }) }));
 }
 
 export const EXTRA_KEYS: readonly ExtraKey[] = resolveExtraKeys(DEFAULT_EXTRA_KEYS);
@@ -162,5 +179,5 @@ export const DRAWER_TABS: readonly KeysDrawerTab[] = ["nav", "edit", "fn", "pane
 
 export const DESKTOP_DRAWER_TABS: readonly KeysDrawerTab[] = ["nav", "fn", "system"];
 
-/** "-" and "/" are on every soft keyboard; dropping them leaves room for Shift and Win at 412 dp. */
-export const DESKTOP_EXTRA_KEYS: readonly ExtraKey[] = EXTRA_KEYS.filter((k) => k.key !== "-" && k.key !== "/");
+/** "/" is on every soft keyboard; dropping it leaves room for Shift and Win at 412 dp. Passwords go to terminals only. */
+export const DESKTOP_EXTRA_KEYS: readonly ExtraKey[] = EXTRA_KEYS.filter((k) => k.key !== "Passwords" && k.key !== "/");

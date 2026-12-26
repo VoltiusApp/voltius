@@ -38,6 +38,7 @@ import MobileHeader from "./MobileHeader";
 import TeamVaultStatePanel from "@/components/team/TeamVaultStatePanel";
 import MobileSnippetTargetSheet from "./sheets/MobileSnippetTargetSheet";
 import MobileSnippetActionsSheet from "./sheets/MobileSnippetActionsSheet";
+import MobilePasswordsSheet from "./sheets/MobilePasswordsSheet";
 import MobileSnippetsSheet from "./sheets/MobileSnippetsSheet";
 import type { MobileScreen } from "@/stores/mobileNavCore";
 import { useTranslation } from "react-i18next";
@@ -260,6 +261,7 @@ export default function MobileShell() {
       <BottomTabBar visible={tabBarVisible} />
       {sheet?.kind === "vault-switcher" && <VaultSwitcherSheet />}
       {sheet?.kind === "sync" && <SyncSheet />}
+      {sheet?.kind === "passwords" && <MobilePasswordsSheet sessionId={sheet.sessionId} />}
       <MobileViewAsSheets />
       <PreviewContentScope>
         {sheet?.kind === "host-actions" && <HostActionsSheet hostId={sheet.hostId} fromEditor={sheet.fromEditor} />}

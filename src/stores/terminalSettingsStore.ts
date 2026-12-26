@@ -4,7 +4,7 @@ import { touchAppSetting, writeAndTouch, writeAndTouchUnlessLocked } from "./app
 import { clampScrollbackLines, DEFAULT_SCROLLBACK_LINES } from "./terminalSettingsUtils";
 import { storeSetting } from "@/services/policy/effectiveCore";
 import { DEFAULT_KEYWORD_RULES, sameKeywordRules, sanitizeKeywordRules, splitKeywordRules, type KeywordRule } from "@/utils/keywordMatcher";
-import { DEFAULT_EXTRA_KEYS, sanitizeExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
+import { DEFAULT_EXTRA_KEYS, sanitizeExtraKeys, upgradeStoredExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 
 export const CURSOR_STYLES = ["bar", "block", "underline"] as const;
 export type TerminalCursorStyle = (typeof CURSOR_STYLES)[number];
@@ -39,6 +39,7 @@ const OLD_DEFAULT_SCROLLBACK_LINES = 50_000;
 export function migrateTerminalSettings(persisted: unknown, version: number): Partial<TerminalSettingsStore> {
   const state = { ...(persisted as Partial<TerminalSettingsStore>) };
   if (version < 1 && state.scrollbackLines === OLD_DEFAULT_SCROLLBACK_LINES) state.scrollbackLines = DEFAULT_SCROLLBACK_LINES;
+  if (version < 2 && Array.isArray(state.extraKeys)) state.extraKeys = upgradeStoredExtraKeys(state.extraKeys);
   return state;
 }
 
@@ -63,7 +64,7 @@ export const useTerminalSettingsStore = create<TerminalSettingsStore>()(
     }),
     {
       name: "voltius-terminal-settings",
-      version: 1,
+      version: 2,
       migrate: (persisted, version) => migrateTerminalSettings(persisted, version) as TerminalSettingsStore,
       merge: (persisted, current) => {
         const state = { ...current, ...(persisted as Partial<TerminalSettingsStore>) };

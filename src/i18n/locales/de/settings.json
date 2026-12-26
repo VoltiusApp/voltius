@@ -1710,6 +1710,10 @@
           "label": "Terminal leeren",
           "desc": "Ausgabe und Scrollback leeren, ohne das laufende Programm zu beenden"
         },
+        "insertPassword": {
+          "label": "Passwort einfügen",
+          "desc": "Ein gespeichertes Passwort auswählen und ins Terminal eingeben"
+        },
         "terminalSelectAll": {
           "label": "Alles im Terminal auswählen",
           "desc": "Die gesamte Terminalausgabe zum Kopieren auswählen"

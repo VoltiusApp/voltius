@@ -22,7 +22,7 @@ import { useLocaleStore, SUPPORTED_LOCALES, TIME_FORMATS, type Locale, type Time
 import { AUTO_FORWARD_TOGGLE, isDetectedPortsMode, modeFromAutoForward, normalizePortList, type DetectedPortsMode } from "@/utils/detectedPorts";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { joinKeywordRules, splitKeywordRules, type KeywordRule, type SyncedPatternRule } from "@/utils/keywordMatcher";
-import type { ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
+import { upgradeExtraKeys, type ExtraKeyEntry } from "@/components/mobile/extraKeysCore";
 import { lastWriteWins, type UserDataHandler } from "../handler";
 import { keysForDomain, relPaths } from "../settingKeys";
 
@@ -155,7 +155,7 @@ export const appSettingsHandler: UserDataHandler = {
       const { keywordRules, keywordPatterns } = d.terminal;
       if (Array.isArray(keywordPatterns)) s.setKeywordRules(joinKeywordRules(s.keywordRules, keywordRules, keywordPatterns));
       else if (Array.isArray(keywordRules)) s.setKeywordRules(keywordRules);
-      if (Array.isArray(d.terminal.extraKeys)) s.setExtraKeys(d.terminal.extraKeys);
+      if (Array.isArray(d.terminal.extraKeys)) s.setExtraKeys(upgradeExtraKeys(d.terminal.extraKeys));
     }
     const overrides = d.plugins?.overrides;
     if (overrides) usePluginRegistryStore.setState({ overrides });

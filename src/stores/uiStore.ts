@@ -138,6 +138,9 @@ interface UIStore {
   lastPageNav: PageNavItem;
   omniOpen: boolean;
   omniSeed: string;
+  /** Session the password picker types into, or null while it is closed. */
+  passwordPickerFor: string | null;
+  setPasswordPickerFor: (sessionId: string | null) => void;
   globalPanelOpen: Record<string, boolean>;
   setGlobalPanelOpen: (id: string, open: boolean) => void;
   toggleGlobalPanel: (id: string) => void;
@@ -310,6 +313,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         lastPageNav: "hosts" as PageNavItem,
         omniOpen: false,
         omniSeed: "",
+        passwordPickerFor: null as string | null,
         globalPanelOpen: {},
         dockedPanelWidth: 0,
         settingsOpen: false,
@@ -382,6 +386,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         openPage: (nav) => set(pageTo(nav)),
         leaveTerminal: () => set((s) => (s.activeNav === "terminal" ? { activeNav: s.lastPageNav } : {})),
         setOmniOpen: (open) => set({ omniOpen: open, ...(open ? {} : { omniSeed: "" }) }),
+        setPasswordPickerFor: (sessionId) => set({ passwordPickerFor: sessionId }),
         openOmniWith: (query) => set({ omniOpen: true, omniSeed: query }),
         setGlobalPanelOpen: (id, open) => set((s) => ({ globalPanelOpen: { ...s.globalPanelOpen, [id]: open } })),
         toggleGlobalPanel: (id) => set((s) => ({ globalPanelOpen: { ...s.globalPanelOpen, [id]: !s.globalPanelOpen[id] } })),

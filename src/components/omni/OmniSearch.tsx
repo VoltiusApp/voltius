@@ -1,7 +1,6 @@
 import { useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { revealSession } from "@/services/tabActivation";
-import { Fragment, useEffect, useRef, useState, useCallback, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createWindowPortal } from "@/components/shared/WindowPortal";
+import { useEffect, useRef, useState, useCallback, useMemo, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useAllConnections } from "@/hooks/useAllConnections";
@@ -61,6 +60,7 @@ import { useThemeStore } from "@/stores/themeStore";
 import OmniThemeSwitch from "@/components/omni/OmniThemeSwitch";
 import OmniThemeAutomation from "@/components/omni/OmniThemeAutomation";
 import { OmniRow, OmniTile, type RowNotice } from "@/components/omni/OmniRow";
+import { KeyHint, OmniSection, OmniShell } from "@/components/omni/OmniShell";
 import { SCOPES, detectScope, type Category } from "@/components/omni/omniScope";
 import { suggestPlugins } from "@/components/omni/omniPlugins";
 import { useInstallablePlugins } from "@/hooks/useInstallablePlugins";
@@ -152,15 +152,6 @@ function sectionOf(item: OmniItem): string {
 }
 
 const rowId = (idx: number) => `omni-opt-${idx}`;
-
-function KeyHint({ keys, label }: { keys: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5 whitespace-nowrap">
-      <kbd className="font-mono text-(--t-text-secondary)">{keys}</kbd>
-      {label}
-    </span>
-  );
-}
 
 const OPEN_SETTING = "open-setting:";
 const MAX_IDLE_PAIRS = 5;
@@ -928,107 +919,85 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     }
   }
 
-  return createWindowPortal(
-    <div
-      role="presentation"
-      className="fixed inset-0 z-60 flex items-start justify-center pt-[20vh]"
-      style={{
-        background: "rgba(0,0,0,0.5)",
-        backdropFilter: "blur(10px) saturate(1.2)",
-        WebkitBackdropFilter: "blur(10px) saturate(1.2)",
-      }}
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("omni.dialogLabel")}
-        className="surface-glass-solid w-full max-w-xl rounded-[var(--r-lg)] overflow-hidden animate-fadeIn mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-b-(--t-border)">
-          <Icon icon="lucide:search" width={16} className="text-(--t-accent) shrink-0" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => onInputChange(e.target.value)}
-            onKeyDown={onInputKeyDown}
-            role="combobox"
-            aria-label={t("omni.dialogLabel")}
-            aria-expanded={omniView === "root"}
-            aria-controls={omniView === "root" ? "omni-listbox" : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={omniView === "root" && selectedItem ? rowId(selected) : undefined}
-            placeholder={omniView === "theme-switch" ? t("omni.theme.searchThemes") : t("omni.searchPlaceholder")}
-            className="flex-1 bg-transparent text-sm outline-hidden text-(--t-text-primary)"
-          />
-        </div>
-
-        {omniView === "root" && (
-          <div className="flex items-center gap-1.5 px-4 py-2 border-b border-b-(--t-border)">
-            {SCOPES.map((s) => {
-              const isActive = scope === s.category;
-              return (
-                <button
-                  key={s.category}
-                  type="button"
-                  tabIndex={-1}
-                  aria-pressed={isActive}
-                  onClick={() => { setScope(s.category); inputRef.current?.focus(); }}
-                  className={`flex items-center gap-1.5 whitespace-nowrap px-2 py-0.5 rounded-sm text-xs transition-colors border${choiceHover(isActive)}`}
-                  style={{
-                    background: isActive ? "var(--t-accent)" : "var(--t-bg-base)",
-                    color: isActive ? "var(--t-bg-terminal)" : "var(--t-text-dim)",
-                    borderColor: isActive ? "var(--t-accent)" : "var(--t-border)",
-                  }}
-                >
-                  {t(`omni.categoryBadges.${s.category}`)}
-                  {s.prefix && <span className="font-mono opacity-75">{s.prefix}</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {omniView === "theme-switch" ? (
-          <OmniThemeSwitch query={q} onBack={() => { setOmniView("root"); setQuery(""); }} onClose={onClose} />
-        ) : omniView === "theme-automation" ? (
-          <OmniThemeAutomation onBack={() => { setOmniView("root"); setQuery(""); }} onClose={onClose} />
-        ) : (
-          <>
-            <div
-              ref={listRef}
-              id="omni-listbox"
-              role="listbox"
-              aria-label={t("omni.dialogLabel")}
-              className="overflow-y-auto py-1.5"
-              style={{ maxHeight: "420px" }}
-            >
-              {groups.map((g, gi) => (
-                <Fragment key={`${g.section}-${g.start}`}>
-                  {gi > 0 && <div role="presentation" className="border-t border-t-(--t-border) my-1.5" />}
-                  <p role="presentation" aria-hidden="true" className="px-4 pt-1 pb-1.5 text-xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
-                    {t(`omni.sections.${g.section}`)}
-                  </p>
-                  {g.items.map((item, j) => renderItem(item, g.start + j))}
-                </Fragment>
-              ))}
-              {items.length === 0 && (
-                <p className="px-4 py-6 text-sm text-center text-(--t-text-dim)">{emptyText}</p>
-              )}
-            </div>
-            <div className="border-t border-t-(--t-border) px-4 py-2 flex items-center gap-4 text-xs text-(--t-text-dim)">
-              <KeyHint keys="↑↓" label={t("omni.hints.move")} />
-              <KeyHint keys="↵" label={t("omni.hints.open")} />
-              {selectedItem?.kind === "host" && <KeyHint keys="⇧↵" label={t("omni.hints.edit")} />}
-              <KeyHint keys="Tab" label={t("omni.hints.scope")} />
-              <span className="ml-auto"><KeyHint keys="Esc" label={t("omni.hints.close")} /></span>
-            </div>
-          </>
-        )}
-        <div className="sr-only" aria-live="polite">{omniView === "root" ? liveText : ""}</div>
+  return (
+    <OmniShell label={t("omni.dialogLabel")} onClose={onClose}>
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-b-(--t-border)">
+        <Icon icon="lucide:search" width={16} className="text-(--t-accent) shrink-0" />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={onInputKeyDown}
+          role="combobox"
+          aria-label={t("omni.dialogLabel")}
+          aria-expanded={omniView === "root"}
+          aria-controls={omniView === "root" ? "omni-listbox" : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={omniView === "root" && selectedItem ? rowId(selected) : undefined}
+          placeholder={omniView === "theme-switch" ? t("omni.theme.searchThemes") : t("omni.searchPlaceholder")}
+          className="flex-1 bg-transparent text-sm outline-hidden text-(--t-text-primary)"
+        />
       </div>
-    </div>,
-    document.body,
+
+      {omniView === "root" && (
+        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-b-(--t-border)">
+          {SCOPES.map((s) => {
+            const isActive = scope === s.category;
+            return (
+              <button
+                key={s.category}
+                type="button"
+                tabIndex={-1}
+                aria-pressed={isActive}
+                onClick={() => { setScope(s.category); inputRef.current?.focus(); }}
+                className={`flex items-center gap-1.5 whitespace-nowrap px-2 py-0.5 rounded-sm text-xs transition-colors border${choiceHover(isActive)}`}
+                style={{
+                  background: isActive ? "var(--t-accent)" : "var(--t-bg-base)",
+                  color: isActive ? "var(--t-bg-terminal)" : "var(--t-text-dim)",
+                  borderColor: isActive ? "var(--t-accent)" : "var(--t-border)",
+                }}
+              >
+                {t(`omni.categoryBadges.${s.category}`)}
+                {s.prefix && <span className="font-mono opacity-75">{s.prefix}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {omniView === "theme-switch" ? (
+        <OmniThemeSwitch query={q} onBack={() => { setOmniView("root"); setQuery(""); }} onClose={onClose} />
+      ) : omniView === "theme-automation" ? (
+        <OmniThemeAutomation onBack={() => { setOmniView("root"); setQuery(""); }} onClose={onClose} />
+      ) : (
+        <>
+          <div
+            ref={listRef}
+            id="omni-listbox"
+            role="listbox"
+            aria-label={t("omni.dialogLabel")}
+            className="overflow-y-auto py-1.5"
+            style={{ maxHeight: "420px" }}
+          >
+            {groups.map((g, gi) => (
+              <OmniSection key={`${g.section}-${g.start}`} title={t(`omni.sections.${g.section}`)} first={gi === 0}>
+                {g.items.map((item, j) => renderItem(item, g.start + j))}
+              </OmniSection>
+            ))}
+            {items.length === 0 && (
+              <p className="px-4 py-6 text-sm text-center text-(--t-text-dim)">{emptyText}</p>
+            )}
+          </div>
+          <div className="border-t border-t-(--t-border) px-4 py-2 flex items-center gap-4 text-xs text-(--t-text-dim)">
+            <KeyHint keys="↑↓" label={t("omni.hints.move")} />
+            <KeyHint keys="↵" label={t("omni.hints.open")} />
+            {selectedItem?.kind === "host" && <KeyHint keys="⇧↵" label={t("omni.hints.edit")} />}
+            <KeyHint keys="Tab" label={t("omni.hints.scope")} />
+            <span className="ml-auto"><KeyHint keys="Esc" label={t("omni.hints.close")} /></span>
+          </div>
+        </>
+      )}
+      <div className="sr-only" aria-live="polite">{omniView === "root" ? liveText : ""}</div>
+    </OmniShell>
   );
 }

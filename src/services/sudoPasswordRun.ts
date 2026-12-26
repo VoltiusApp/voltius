@@ -1,9 +1,7 @@
 import i18n from "@/i18n";
 import type { Snippet } from "@/types";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { encodeSessionText } from "@/stores/sessionStore";
-import { sendSessionInput } from "@/services/sessionInput";
-import { hasInputControl } from "@/services/broadcast";
+import { typePassword } from "@/services/typePassword";
 import { injectTargets, type InjectTarget } from "@/services/snippetInject";
 import { notifySnippets } from "@/services/snippetSequence";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
@@ -24,13 +22,6 @@ async function liveDeps(): Promise<SudoDeps> {
   };
 }
 
-/** Typed as keystrokes, never pasted: bracketed-paste markers would become part of the password. */
-function typePassword(plan: Extract<SudoPlan, { kind: "send" | "ask" }>, execute: boolean): Promise<void> {
-  if (!hasInputControl(plan.target.id)) return Promise.resolve();
-  const keys = execute ? `${plan.password}\r` : plan.password;
-  return sendSessionInput(plan.target.id, plan.target.type, encodeSessionText(plan.target.id, keys));
-}
-
 /** Runs a snippet that uses {{connection.sudo_password}}: each terminal gets its own host's password. */
 export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTarget[], execute: boolean): Promise<void> {
   if (sudoPasswordUse(snippet) === "mixed") {
@@ -39,7 +30,7 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
   }
   const live = await liveDeps();
   const plans = await Promise.all(injectTargets(targets, true).map((t) => planSudoPassword(t, live)));
-  await Promise.all(plans.map((p) => (p.kind === "send" ? typePassword(p, execute) : undefined)));
+  await Promise.all(plans.map((p) => (p.kind === "send" ? typePassword(p.target, p.password, execute) : undefined)));
 
   const { message, severity, ask } = summarizeSudoPlans(plans);
   const sendAnyway = ask.length === 0 ? undefined : {
@@ -53,5 +44,5 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
 async function sendAfterConfirm(targets: SudoPlan["target"][], execute: boolean): Promise<void> {
   const live = await liveDeps();
   const plans = await Promise.all(targets.map((t) => planSudoPassword(t, live)));
-  await Promise.all(plans.map((p) => (p.kind === "skip" ? undefined : typePassword(p, execute))));
+  await Promise.all(plans.map((p) => (p.kind === "skip" ? undefined : typePassword(p.target, p.password, execute))));
 }

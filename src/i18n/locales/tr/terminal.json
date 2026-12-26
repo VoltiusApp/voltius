@@ -1,5 +1,21 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Parola ekle",
+      "search": "Kayıtlı parolalarda ara…",
+      "thisHost": "Bu sunucu",
+      "sudo": "Sudo parolası",
+      "login": "Oturum açma parolası",
+      "loginDetail": "{{host}} üzerinde {{user}}",
+      "insertEnter": "Ekle ve Enter'a bas",
+      "insertOnly": "Yalnızca ekle",
+      "empty": "Kayıtlı parola yok. Sunucuya veya anahtar zincirine bir parola kaydedin.",
+      "unavailable": "Kayıtlı parolalar okunamadı.",
+      "denied": "Rolünüz bu parolayı görüntüleyip kopyalayamaz.",
+      "missing": "Bu parola artık kayıtlı değil veya okunamadı.",
+      "unknown": "{{targets}}: Voltius parola istenip istenmediğini anlayamıyor. Yalnızca isteniyorsa gönderin.",
+      "notSent": "{{targets}}: parola gönderilmedi."
+    },
     "shared": {
       "copied": "Kopyalandı",
       "insert": "Ekle",

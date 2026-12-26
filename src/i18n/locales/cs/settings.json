@@ -1978,6 +1978,10 @@
           "label": "Vymazat terminál",
           "desc": "Vymazat výstup a historii bez zastavení běžícího programu"
         },
+        "insertPassword": {
+          "label": "Vložit heslo",
+          "desc": "Vybrat uložené heslo a napsat ho do terminálu"
+        },
         "terminalSelectAll": {
           "label": "Vybrat vše v terminálu",
           "desc": "Vybrat celý výstup terminálu ke zkopírování"

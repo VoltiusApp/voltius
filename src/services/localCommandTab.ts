@@ -6,6 +6,7 @@ import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { resolveConnectionCredentials, type ResolvedCredentials } from "@/services/credentials";
 import { agentKeyOf } from "@/services/credentialLogic";
+import { canCopySecrets } from "@/services/permissions";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
 import { findAnyKey } from "@/stores/keyStore";
@@ -36,21 +37,19 @@ function stripKeyPlaceholder(args: readonly string[]): string[] {
  * connection itself only when its key is stored inline on the connection. */
 async function assertMayUseKey(connection: { id: string; vault_id?: string }, creds: ResolvedCredentials): Promise<void> {
   const can = await canFromStoresAsync();
-  const mayUse = (vaultId: string | undefined, id: string) =>
-    can("VIEW_SECRETS", vaultId ?? "personal", id) && can("COPY_SECRETS", vaultId ?? "personal", id);
   if (creds.identityId) {
     const identity = findLoadedIdentity(creds.identityId);
-    if (!identity || !mayUse(identity.vault_id, identity.id)) {
+    if (!identity || !canCopySecrets(can, identity)) {
       throw new Error("Not allowed to read or copy this connection's secrets");
     }
   }
   if (creds.keyId) {
     const key = findAnyKey(creds.keyId);
-    if (!key || !mayUse(key.vault_id, key.id)) {
+    if (!key || !canCopySecrets(can, key)) {
       throw new Error("Not allowed to read or copy this connection's secrets");
     }
   }
-  if (!creds.identityId && !creds.keyId && !mayUse(connection.vault_id, connection.id)) {
+  if (!creds.identityId && !creds.keyId && !canCopySecrets(can, connection)) {
     throw new Error("Not allowed to read or copy this connection's secrets");
   }
 }

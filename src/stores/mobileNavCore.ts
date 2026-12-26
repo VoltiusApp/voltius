@@ -37,6 +37,7 @@ export type MobileSheet =
   | { kind: "snippet-target"; snippetId: string; mode: "insert" | "execute"; preselectSessionId?: string }
   | { kind: "snippet-actions"; snippetId: string }
   | { kind: "snippets"; sessionId?: string }
+  | { kind: "passwords"; sessionId: string }
   | null;
 
 export interface MobileNavState {

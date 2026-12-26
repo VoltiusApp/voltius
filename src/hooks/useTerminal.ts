@@ -21,6 +21,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { matchOmniInTerminal, matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
+import { isRunnableSession } from "@/utils/sessionType";
 import { isStrayEscape } from "@/utils/strayEscape";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -666,9 +667,15 @@ export function selectAllTerminal(sessionId: string): void {
   anyTerminal(sessionId)?.terminal.selectAll();
 }
 
+function openPasswordPicker(sessionId: string): void {
+  const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
+  if (session && isRunnableSession(session)) useUIStore.getState().setPasswordPickerFor(sessionId);
+}
+
 const TERMINAL_ACTION_SHORTCUTS: readonly SessionShortcut[] = [
   ["terminal-clear", clearTerminal],
   ["terminal-select-all", selectAllTerminal],
+  ["insert-password", openPasswordPicker],
 ];
 
 export function handleTerminalActionShortcut(e: KeyboardEvent, sessionId: string | null): boolean {

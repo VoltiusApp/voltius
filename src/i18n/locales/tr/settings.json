@@ -1552,6 +1552,10 @@
           "label": "Terminali Temizle",
           "desc": "Çalışan programı durdurmadan çıktıyı ve geri kaydırma geçmişini temizle"
         },
+        "insertPassword": {
+          "label": "Parola Ekle",
+          "desc": "Kayıtlı bir parola seçip terminale yazar"
+        },
         "terminalSelectAll": {
           "label": "Terminalde Tümünü Seç",
           "desc": "Kopyalamak için tüm terminal çıktısını seç"

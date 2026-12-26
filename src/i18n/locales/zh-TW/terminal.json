@@ -1,5 +1,21 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "插入密碼",
+      "search": "搜尋已儲存的密碼…",
+      "thisHost": "此主機",
+      "sudo": "Sudo 密碼",
+      "login": "登入密碼",
+      "loginDetail": "{{host}} 上的 {{user}}",
+      "insertEnter": "插入並按 Enter",
+      "insertOnly": "僅插入",
+      "empty": "沒有已儲存的密碼。請在主機或鑰匙圈中儲存一個。",
+      "unavailable": "無法讀取已儲存的密碼。",
+      "denied": "你的角色無法檢視和複製此密碼。",
+      "missing": "此密碼已不再儲存，或無法讀取。",
+      "unknown": "{{targets}}：Voltius 無法判斷是否正在詢問密碼。請僅在確認詢問時傳送。",
+      "notSent": "{{targets}}：密碼未傳送。"
+    },
     "shared": {
       "copied": "已複製",
       "insert": "插入",

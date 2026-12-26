@@ -1,5 +1,21 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "Inserir uma senha",
+      "search": "Buscar senhas salvas…",
+      "thisHost": "Este host",
+      "sudo": "Senha do sudo",
+      "login": "Senha de login",
+      "loginDetail": "{{user}} em {{host}}",
+      "insertEnter": "Inserir e pressionar Enter",
+      "insertOnly": "Só inserir",
+      "empty": "Nenhuma senha salva. Salve uma no host ou no Keychain.",
+      "unavailable": "Não foi possível ler as senhas salvas.",
+      "denied": "Sua função não pode ver e copiar esta senha.",
+      "missing": "Esta senha não está mais salva ou não pôde ser lida.",
+      "unknown": "{{targets}}: o Voltius não sabe se uma senha está sendo pedida. Envie só se estiver.",
+      "notSent": "{{targets}}: a senha não foi enviada."
+    },
     "shared": {
       "copied": "Copiado",
       "insert": "Inserir",

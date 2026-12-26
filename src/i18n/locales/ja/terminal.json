@@ -1,5 +1,21 @@
 {
   "terminal": {
+    "passwordPicker": {
+      "title": "パスワードを挿入",
+      "search": "保存済みパスワードを検索…",
+      "thisHost": "このホスト",
+      "sudo": "sudo パスワード",
+      "login": "ログインパスワード",
+      "loginDetail": "{{host}} の {{user}}",
+      "insertEnter": "挿入して Enter を押す",
+      "insertOnly": "挿入のみ",
+      "empty": "保存済みパスワードはありません。ホストまたはキーチェーンに保存してください。",
+      "unavailable": "保存済みパスワードを読み取れませんでした。",
+      "denied": "あなたのロールではこのパスワードを表示・コピーできません。",
+      "missing": "このパスワードはもう保存されていないか、読み取れませんでした。",
+      "unknown": "{{targets}}：パスワードが要求されているかどうかを Voltius で判別できません。要求されている場合のみ送信してください。",
+      "notSent": "{{targets}}：パスワードは送信されませんでした。"
+    },
     "shared": {
       "copied": "コピーしました",
       "insert": "挿入",

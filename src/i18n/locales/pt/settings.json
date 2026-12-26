@@ -1724,6 +1724,10 @@
           "label": "Limpar terminal",
           "desc": "Limpar a saída e o histórico sem parar o programa em execução"
         },
+        "insertPassword": {
+          "label": "Inserir senha",
+          "desc": "Escolher uma senha salva e digitá-la no terminal"
+        },
         "terminalSelectAll": {
           "label": "Selecionar tudo no terminal",
           "desc": "Selecionar toda a saída do terminal, pronta para copiar"
