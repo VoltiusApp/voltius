@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RecentHostsSection } from "./RecentHostsSection";
+import { SftpPairsSection } from "./SftpPairsSection";
 import { VaultsOverview } from "./VaultsOverview";
 import { TeamSessions } from "@/components/hosts/TeamSessions";
 import { AllHostsView } from "./AllHostsView";
@@ -66,6 +67,7 @@ export default function HomePage() {
         {firstRun ? <FirstRunPanel /> : <LauncherBar />}
         {(inTeam || hasLiveSessions) && <TeamSessions />}
         <RecentHostsSection onSeeAll={() => setSubView("all-hosts")} />
+        <SftpPairsSection />
         {(!firstRun || inTeam) && <VaultsOverview />}
       </div>
     </div>

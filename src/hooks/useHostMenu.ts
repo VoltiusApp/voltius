@@ -27,6 +27,7 @@ import {
   nextPersonalPinValue,
 } from "@/hooks/useEffectivePinned";
 import { SFTP_ICON } from "@/lib/conceptIcons";
+import { useSftpPartners } from "@/hooks/useSftpPartners";
 import { openDatabaseDiscovery } from "@/stores/databaseDiscoveryStore";
 
 interface HostMenuInput {
@@ -72,11 +73,22 @@ export function useHostMenu({
     pinConnection(connection.id, isTeamVault ? nextPersonalPinValue(pinSource) : !effectivePinned).catch(() => {});
   });
 
+  const sftpPartners = useSftpPartners(connection, true);
+
   const items: ContextMenuItem[] = [
     ...(canEdit ? [{ label: t("common.action.edit"), icon: "lucide:pencil", onClick: () => onEdit(connection), shortcut: "E", disabledReason: newerVersionReason }] : []),
     ...renameItems,
     ...(isWeb ? [{ label: t("hosts.card.openWebWindow"), icon: "lucide:app-window", onClick: () => void openWebHost(connection).catch(notifyError) }] : []),
-    ...(!isSerial && hasFileBrowser(connection) ? [{ label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) }] : []),
+    ...(!isSerial && hasFileBrowser(connection) ? [
+      { label: t("hosts.card.openInSftp"), icon: SFTP_ICON, onClick: () => useUIStore.getState().openSftpWith(connection.id) },
+      {
+        label: t("hosts.card.openInSftpWith"),
+        icon: "lucide:arrow-left-right",
+        children: sftpPartners.map(({ id, icon, label, hint, disabledReason, open }): ContextMenuItem => ({
+          label, icon, hint, disabledReason, divider: id === "other", onClick: () => { if (open) useUIStore.getState().openSftpPair(open); },
+        })),
+      },
+    ] : []),
     ...(connection.host ? [{
       label: t("hosts.card.copyHostnameIp"),
       icon: "lucide:clipboard-copy",

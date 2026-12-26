@@ -36,6 +36,8 @@
       "unpinForTeam": "Ekip için sabitlemeyi kaldır",
       "pinForTeam": "Ekip için sabitle",
       "openInSftp": "SFTP'de aç",
+      "openInSftpWith": "SFTP'de şununla aç…",
+      "sftpOtherHost": "Başka sunucu…",
       "copyHostnameIp": "Ana bilgisayar adını/IP'yi kopyala",
       "copiedHost": "{{host}} kopyalandı",
       "executeSnippet": "Kod parçacığı çalıştır",

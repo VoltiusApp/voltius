@@ -18,6 +18,7 @@ vi.mock("@/services/teamConnectionIds", () => ({ isTeamConnection: () => false }
 
 import MobileSftpPairs from "./MobileSftpPairs";
 import { savedPairs, type PairBody, type PairEnds } from "@/services/sftpPairs";
+import { useRecentPairsStore } from "@/stores/recentPairsStore";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 
 const dev: PairBody = {
@@ -40,6 +41,7 @@ beforeEach(() => {
   onOpen.mockClear();
   onRenaming.mockClear();
   useSftpPairsStore.setState({ rows: {} });
+  useRecentPairsStore.setState({ rows: [] });
 });
 afterEach(cleanup);
 
@@ -96,4 +98,15 @@ test("rename from the sheet keeps the typed name", () => {
 
   expect(savedPairs(useSftpPairsStore.getState().rows)[0].name).toBe("Alt-AI");
   expect(onRenaming).toHaveBeenCalledWith(null);
+});
+
+test("recent pairs follow the saved ones and open the same way", () => {
+  useRecentPairsStore.getState().note({ left: dev.left, right: dev.right });
+  const { container } = screen();
+  const recent = container.querySelector("[data-mobile-pair]") as HTMLButtonElement;
+
+  expect(container.querySelector("[data-mobile-recent-pairs]")).not.toBeNull();
+  expect(recent.textContent).toBe("dev ↔ deploy");
+  fireEvent.click(recent);
+  expect(onOpen.mock.calls[0][1]).toEqual({ left: { kind: "connection", id: "c-dev" }, right: { kind: "connection", id: "c-deploy" } });
 });

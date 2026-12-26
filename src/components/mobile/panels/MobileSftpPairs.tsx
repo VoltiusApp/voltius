@@ -1,14 +1,16 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
 import type { HostChoice } from "@/components/filetransfer/SFTPTypes";
 import { pairActions } from "@/components/filetransfer/pairActions";
 import { useAllConnections } from "@/hooks/useAllConnections";
+import { usePairEntries } from "@/hooks/usePairEntries";
 import { useMyDevices } from "@/services/myDevices";
+import type { PairEntry } from "@/services/pairEntries";
 import {
-  PAIR_SIDES, pairHosts, sameEnds, savedPairs,
-  type HostSources, type PairEnds, type PairSide, type PairUnavailable, type SavedPair,
+  namesLocal, sameEnds,
+  type PairEnds, type PairHosts, type PairSide, type PairUnavailable, type SavedPair,
 } from "@/services/sftpPairs";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import BottomSheet from "../sheets/BottomSheet";
@@ -26,9 +28,8 @@ export const paneTargetOf = (host: HostChoice): SftpPaneTarget | null =>
   host.kind === "remote" ? { kind: "connection", id: host.connection.id } : host.kind === "device" ? { kind: "device", device: host.device } : null;
 
 /** Where each pane goes for a pair, or why this device cannot open it: mobile has no local pane, whatever OS saved it. */
-export function pairTargets(pair: PairEnds, sources: HostSources): PairTargets | PairUnavailable | "noLocalPane" {
-  if (PAIR_SIDES.some((side) => pair[side].kind === "local")) return "noLocalPane";
-  const hosts = pairHosts(pair, sources);
+export function pairTargets(pair: PairEnds, hosts: PairHosts | PairUnavailable): PairTargets | PairUnavailable | "noLocalPane" {
+  if (namesLocal(pair)) return "noLocalPane";
   if (typeof hosts === "string") return hosts;
   const left = paneTargetOf(hosts.left);
   const right = paneTargetOf(hosts.right);
@@ -53,7 +54,7 @@ function PairChip({ pair, active, reason, onOpen, onActions }: {
   );
 }
 
-/** The saved pairs above the panes: a tap opens both, a long-press offers rename, update, replace and delete. */
+/** The saved and recent pairs above the panes: a tap opens both, a long-press offers what can be done with one. */
 export default function MobileSftpPairs({ shown, renaming, onRenaming, onOpen }: {
   shown: PairEnds | null;
   renaming: string | null;
@@ -61,31 +62,40 @@ export default function MobileSftpPairs({ shown, renaming, onRenaming, onOpen }:
   onOpen: (pair: SavedPair, targets: PairTargets) => void;
 }) {
   const { t } = useTranslation();
-  const rows = useSftpPairsStore((s) => s.rows);
   const change = useSftpPairsStore((s) => s.change);
   const connections = useAllConnections();
   const devices = useMyDevices();
-  const pairs = useMemo(() => savedPairs(rows), [rows]);
-  const [sheetFor, setSheetFor] = useState<SavedPair | null>(null);
-  const renamingPair = pairs.find((p) => p.id === renaming);
+  const entries = usePairEntries(useMemo(() => ({ connections, devices, wslDistros: [], os: null }), [connections, devices]));
+  const [sheetFor, setSheetFor] = useState<PairEntry | null>(null);
+  const renamingPair = entries.find(({ pair }) => pair.id === renaming)?.pair;
 
-  if (pairs.length === 0) return null;
+  if (entries.length === 0) return null;
+
+  const firstRecent = entries.find((entry) => !entry.saved);
 
   return (
     <>
-      <div role="toolbar" aria-label={t("fileTransfer.pairs.label")} data-mobile-pairs
+      <div role="toolbar" aria-label={t("fileTransfer.pairs.title")} data-mobile-pairs
         className="shrink-0 flex items-center gap-2 px-3 py-2 overflow-x-auto scrollbar-none">
-        {pairs.map((pair) => {
-          const targets = pairTargets(pair, { connections, devices, wslDistros: [], os: null });
+        {entries.map((entry) => {
+          const { pair, hosts } = entry;
+          const targets = pairTargets(pair, hosts);
           return (
-            <PairChip key={pair.id} pair={pair} active={!!shown && sameEnds(shown, pair)}
-              reason={typeof targets === "string" ? t(`fileTransfer.pairs.${targets}`) : undefined}
-              onOpen={() => { if (typeof targets !== "string") onOpen(pair, targets); }} onActions={() => setSheetFor(pair)} />
+            <Fragment key={pair.id}>
+              {entry === firstRecent && (
+                <span role="img" aria-label={t("fileTransfer.pairs.recentLabel")} data-mobile-recent-pairs className="shrink-0 text-(--t-text-dim)">
+                  <Icon icon="lucide:history" width={15} />
+                </span>
+              )}
+              <PairChip pair={pair} active={!!shown && sameEnds(shown, pair)}
+                reason={typeof targets === "string" ? t(`fileTransfer.pairs.${targets}`) : undefined}
+                onOpen={() => { if (typeof targets !== "string") onOpen(pair, targets); }} onActions={() => setSheetFor(entry)} />
+            </Fragment>
           );
         })}
       </div>
       {sheetFor && (
-        <BottomSheet title={sheetFor.name} onClose={() => setSheetFor(null)}>
+        <BottomSheet title={sheetFor.pair.name} onClose={() => setSheetFor(null)}>
           {pairActions(sheetFor, shown, t, onRenaming).map((a) => (
             <SheetActionRow key={a.id} attr="pair-action" it={{
               icon: a.icon, label: a.label, slug: a.id, danger: a.danger, disabledReason: a.disabledReason,

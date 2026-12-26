@@ -36,6 +36,8 @@
       "unpinForTeam": "Unpin for team",
       "pinForTeam": "Pin for team",
       "openInSftp": "Open in SFTP",
+      "openInSftpWith": "Open in SFTP with…",
+      "sftpOtherHost": "Other host…",
       "copyHostnameIp": "Copy Hostname/IP",
       "copiedHost": "Copied {{host}}",
       "executeSnippet": "Execute Snippet",

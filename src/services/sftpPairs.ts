@@ -53,14 +53,19 @@ function parseEndpoint(value: unknown): PairEndpoint | null {
   return host.kind === "local" && typeof e.os === "string" ? { ...host, path: e.path, os: e.os } : { ...host, path: e.path };
 }
 
+export function parseEnds(r: Record<string, unknown>): PairEnds | null {
+  const left = parseEndpoint(r.left);
+  const right = parseEndpoint(r.right);
+  return left && right ? { left, right } : null;
+}
+
 function parsePair(r: Record<string, unknown>): SyncedPair | null {
   if (typeof r.updatedAt !== "string") return null;
   const clock: RowClock = { updatedAt: r.updatedAt };
   if (typeof r.deletedAt === "string" && r.deletedAt) clock.deletedAt = r.deletedAt;
   if (!isAliveRow(clock)) return clock;
-  const left = parseEndpoint(r.left);
-  const right = parseEndpoint(r.right);
-  return typeof r.name === "string" && r.name && left && right ? { name: r.name, left, right, ...clock } : null;
+  const ends = parseEnds(r);
+  return typeof r.name === "string" && r.name && ends ? { name: r.name, ...ends, ...clock } : null;
 }
 
 export const parsePairsSection = (value: unknown): PairsSection => parseRows(value, parsePair);
@@ -119,6 +124,9 @@ export const sameEnds = (a: PairEnds, b: PairEnds): boolean => PAIR_SIDES.every(
 
 export const sameHosts = (a: PairEnds, b: PairEnds): boolean => PAIR_SIDES.every((side) => sameHostRef(a[side], b[side]));
 
+/** The couple of hosts a pair names, the same whichever side each one is on. */
+export const hostsKey = (pair: PairEnds): string => PAIR_SIDES.map((side) => refKey(pair[side])).sort().join("|");
+
 export interface HostSources {
   connections: Connection[];
   devices: MyDevice[];
@@ -142,6 +150,9 @@ export type PairHosts = Record<PairSide, HostChoice>;
 
 export type PairUnavailable = "hostUnavailable" | "otherOs";
 
+/** What another screen asks the SFTP page to show: a pair, or a first host whose other side is still to be picked. */
+export type PendingPair = { pair: PairEnds; hosts: PairHosts } | { first: Connection };
+
 /** Both hosts of a pair, or why this device cannot open it. */
 export function pairHosts(pair: PairEnds, sources: HostSources): PairHosts | PairUnavailable {
   const left = resolveHost(pair.left, sources);
@@ -149,6 +160,17 @@ export function pairHosts(pair: PairEnds, sources: HostSources): PairHosts | Pai
   if (!left || !right) return "hostUnavailable";
   return PAIR_SIDES.some((side) => savedOnOtherOs(pair[side], sources.os)) ? "otherOs" : { left, right };
 }
+
+/** The first saved host a pending pair opens, or undefined between this machine and a device. */
+export function pendingConnectionId(pending: PendingPair): string | undefined {
+  if ("first" in pending) return pending.first.id;
+  return PAIR_SIDES.flatMap((side) => {
+    const end = pending.pair[side];
+    return end.kind === "remote" ? [end.connectionId] : [];
+  })[0];
+}
+
+export const namesLocal = (pair: PairEnds): boolean => PAIR_SIDES.some((side) => pair[side].kind === "local");
 
 export function namesTeamHost(pair: PairEnds, isTeamConnection: (connectionId: string) => boolean): boolean {
   return PAIR_SIDES.some((side) => {

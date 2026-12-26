@@ -14,6 +14,7 @@
       "teamSessions": "共享会话",
       "recent": "最近",
       "hosts": "主机",
+      "sftpPairs": "SFTP 配对",
       "local": "本地",
       "keychain": "密钥链",
       "snippets": "代码片段",

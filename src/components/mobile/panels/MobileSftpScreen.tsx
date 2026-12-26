@@ -20,12 +20,13 @@ import { useIsAndroid, useIsIOS } from "@/utils/platform";
 import SftpHostPickerSheet from "../sheets/SftpHostPickerSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { NO_SELECTION, paneItems, setPaneSelection, type SftpPaneId, type SftpPaneTarget, type SftpSelection } from "./sftpSelectionCore";
-import MobileSftpPairs, { type PairTargets } from "./MobileSftpPairs";
+import MobileSftpPairs, { pairTargets, type PairTargets } from "./MobileSftpPairs";
 import type { HostChoice } from "@/components/filetransfer/SFTPTypes";
 import { unsavable } from "@/components/filetransfer/pairGuard";
 import { savePair } from "@/components/filetransfer/pairActions";
-import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairSide, type SavedPair } from "@/services/sftpPairs";
+import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairEnds, type PairSide } from "@/services/sftpPairs";
 import { openPairOn } from "@/services/openPair";
+import { useRecordPair } from "@/hooks/useRecordPair";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { greyedTapProps } from "../tapOrExplain";
 
@@ -137,6 +138,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const endA = endOf(hostA, ctrlA);
   const endB = endOf(hostB, ctrlB);
   const shown = twoPanes && endA && endB ? { left: endA, right: endB } : null;
+  useRecordPair(shown);
   const pairRows = useSftpPairsStore((s) => s.rows);
   const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
   const pairBlock = unsavable(shown, pairs);
@@ -146,7 +148,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
     left: { id: "a" as const, host: hostA, ctrl: ctrlA, target: targetA, setTarget: setTargetA, setStart: setStartA },
     right: { id: "b" as const, host: hostB, ctrl: ctrlB, target: targetB, setTarget: setTargetB, setStart: setStartB },
   };
-  const openPair = (pair: SavedPair, targets: PairTargets) => {
+  const openPair = (pair: PairEnds, targets: PairTargets) => {
     if (!twoPanes) toggleTwoPanes();
     const now = ({ host, ctrl }: { host: HostChoice | null; ctrl: typeof ctrlA }) => ({ ref: host && hostRefOf(host), sftpId: ctrl.sftpId, connected: ctrl.phase.tag === "connected" });
     openPairOn(pair, { left: now(panes.left), right: now(panes.right) }, pairJump.current, {
@@ -164,6 +166,24 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
       },
     });
   };
+  const pendingPair = useUIStore((s) => s.pendingSftpPair);
+  useEffect(() => {
+    if (!asTab || !visible || !pendingPair) return;
+    useUIStore.getState().clearPendingSftpPair();
+    if ("first" in pendingPair) {
+      if (!twoPanes) toggleTwoPanes();
+      pairJump.current.left++;
+      pairJump.current.right++;
+      setTargetA({ kind: "connection", id: pendingPair.first.id });
+      setTargetB(undefined);
+      setSel(NO_SELECTION);
+      setPicking("b");
+      return;
+    }
+    const targets = pairTargets(pendingPair.pair, pendingPair.hosts);
+    if (typeof targets !== "string") openPair(pendingPair.pair, targets);
+  }, [asTab, visible, pendingPair]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const savePairNow = () => {
     if (shown && hostA && hostB) setRenamingPair(savePair({ left: hostA, right: hostB }, shown, t));
   };

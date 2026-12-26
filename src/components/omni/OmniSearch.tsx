@@ -46,6 +46,9 @@ import { appToast } from "@/services/appToast";
 import { commandBadge, commandGuard } from "@/commands/defineCommand";
 import { PlanBadge } from "@/components/shared/ProBadge";
 import { recentlyUsed } from "@/utils/recentHosts";
+import { shortPairList, usePairEntries, usePairSources } from "@/hooks/usePairEntries";
+import { pairFolders, type PairEntry } from "@/services/pairEntries";
+import { PairAvatars } from "@/components/shared/PairAvatars";
 import {
   selectLocalShellItems,
   localShellNeedsPath,
@@ -84,6 +87,7 @@ type OmniView = "root" | "theme-switch" | "theme-automation";
 type OmniItem =
   | { kind: "host"; connection: Connection; recent?: boolean }
   | { kind: "session"; session: TerminalSession; connection: Connection | undefined }
+  | { kind: "sftp-pair"; entry: PairEntry }
   | { kind: "key"; key: SshKey }
   | { kind: "identity"; identity: Identity }
   | { kind: "action"; id: string; label: string; icon: string; description?: string; keybinding?: string; badge?: string }
@@ -107,6 +111,7 @@ function itemKey(item: OmniItem): string {
   switch (item.kind) {
     case "host": return `h-${item.connection.id}${item.recent ? "-r" : ""}`;
     case "session": return `s-${item.session.id}`;
+    case "sftp-pair": return `sp-${item.entry.pair.id}`;
     case "key": return `k-${item.key.id}`;
     case "identity": return `i-${item.identity.id}`;
     case "action": return `a-${item.id}`;
@@ -135,6 +140,7 @@ function sectionOf(item: OmniItem): string {
     case "team-session":
     case "join-code-prompt": return "teamSessions";
     case "host": return item.recent ? "recent" : "hosts";
+    case "sftp-pair": return "sftpPairs";
     case "local-shell": return "local";
     case "key":
     case "identity": return "keychain";
@@ -157,6 +163,7 @@ function KeyHint({ keys, label }: { keys: string; label: string }) {
 }
 
 const OPEN_SETTING = "open-setting:";
+const MAX_IDLE_PAIRS = 5;
 
 export default function OmniSearch({ onClose }: OmniSearchProps) {
   const view = useWindowView();
@@ -173,6 +180,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const connections = useAllConnections();
+  const pairs = usePairEntries(usePairSources());
   const shells = useLocalShells();
   const { sessions, activeSessionId } = useSessionStore();
   const databaseSessionId = sessions.find((s) => s.id === activeSessionId && s.type === "database")?.id ?? "";
@@ -340,6 +348,9 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     if (!q) result.push(...recentConnections.map((c): OmniItem => ({ kind: "host", connection: c, recent: true })));
     result.push(...hostMatches.map((c): OmniItem => ({ kind: "host", connection: c })));
 
+    const pairMatches = pairs.filter(({ pair }) => match(pair.name, "SFTP", pair.left.path, pair.right.path));
+    result.push(...shortPairList(pairMatches, q ? pairMatches.length : MAX_IDLE_PAIRS).map((entry): OmniItem => ({ kind: "sftp-pair", entry })));
+
     result.push(
       ...selectLocalShellItems(shells, q).map((it): OmniItem => ({ kind: "local-shell", shell: it.shell })),
     );
@@ -395,7 +406,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     result.push(...pluginItems(false));
 
     return result;
-  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, enrollToken, database.items, t]);
+  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, enrollToken, database.items, pairs, t]);
 
   const shellNeedsPath = useMemo(() => {
     const shown = items
@@ -434,6 +445,11 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         }
       } else if (item.kind === "host") {
         launchHost(item.connection.id);
+        onClose();
+      } else if (item.kind === "sftp-pair") {
+        const { pair, hosts } = item.entry;
+        if (typeof hosts === "string") return;
+        useUIStore.getState().openSftpPair({ pair, hosts });
         onClose();
       } else if (item.kind === "session") {
         reveal(item.session.id);
@@ -669,6 +685,22 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
                   <Icon icon="lucide:pencil" width={13} />
                 </button>
               )}
+            </>}
+          />
+        );
+      }
+      case "sftp-pair": {
+        const { pair, hosts, saved } = item.entry;
+        return (
+          <OmniRow
+            {...row}
+            leading={<PairAvatars hosts={hosts} size={28} />}
+            label={pair.name}
+            detail={typeof hosts === "string" ? t(`fileTransfer.pairs.${hosts}`) : undefined}
+            disabled={typeof hosts === "string"}
+            trailing={<>
+              <span className="text-xs shrink-0 max-w-[18rem] truncate text-(--t-text-dim)">{pairFolders(pair)}</span>
+              {saved && <Icon icon="lucide:bookmark" width={13} className="shrink-0 text-(--t-text-dim)" />}
             </>}
           />
         );

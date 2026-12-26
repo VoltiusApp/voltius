@@ -48,9 +48,12 @@ vi.mock("@/hooks/useVaultTransfer", () => ({
   useVaultTransfer: () => ({ pending: null, accept: vi.fn(), cancel: vi.fn(), transfer: h.transfer }),
 }));
 vi.mock("@/components/shared/VaultCascadeModal", () => ({ VaultCascadeModal: () => null }));
+vi.mock("@/hooks/useSftpPartners", () => ({ useSftpPartners: () => [{ id: "other", icon: "", label: "other", open: { first: h.conn } }] }));
 vi.mock("./MoveToFolderSheet", () => ({ default: () => null }));
 
 import HostActionsSheet from "./HostActionsSheet";
+import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { useUIStore } from "@/stores/uiStore";
 
 afterEach(() => {
   cleanup();
@@ -79,4 +82,13 @@ test("a team host offers no per-device cloud sync toggle", () => {
   h.conn.vault_id = "team-1";
   render(<HostActionsSheet hostId="c1" />);
   expect(document.querySelector("[data-host-action='disable-cloud-sync']")).toBeNull();
+});
+
+test("opening with another host goes to the SFTP tab with the request", () => {
+  render(<HostActionsSheet hostId="c1" />);
+  fireEvent.click(document.querySelector("[data-host-action='sftp-with']")!);
+  fireEvent.click(document.querySelector("[data-host-action='sftp-with-other']")!);
+
+  expect(useMobileNavStore.getState().tab).toBe("sftp");
+  expect(useUIStore.getState().pendingSftpPair).toEqual({ first: h.conn });
 });

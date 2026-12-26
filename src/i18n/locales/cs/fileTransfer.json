@@ -161,6 +161,10 @@
       "moveSourceNotDeleted": "Zkopírováno, ale původní položky se nepodařilo odstranit: {{names}}. Chyba: {{error}}"
     },
     "pairs": {
+      "title": "Páry SFTP",
+      "recentLabel": "Nedávné páry",
+      "saveRecent": "Uložit tento pár",
+      "removeRecent": "Odebrat z nedávných párů",
       "label": "Uložené páry",
       "save": "Uložit obě strany jako pár",
       "needsBothSides": "Nejprve připojte obě strany",

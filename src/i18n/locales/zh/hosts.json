@@ -36,6 +36,8 @@
       "unpinForTeam": "为团队取消置顶",
       "pinForTeam": "为团队置顶",
       "openInSftp": "在 SFTP 中打开",
+      "openInSftpWith": "在 SFTP 中与其他主机一起打开…",
+      "sftpOtherHost": "其他主机…",
       "copyHostnameIp": "复制主机名/IP",
       "copiedHost": "已复制 {{host}}",
       "executeSnippet": "执行代码片段",

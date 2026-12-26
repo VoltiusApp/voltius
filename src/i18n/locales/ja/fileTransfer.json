@@ -137,6 +137,10 @@
       "moveSourceNotDeleted": "コピーしましたが、{{names}} の元ファイルを削除できませんでした：{{error}}"
     },
     "pairs": {
+      "title": "SFTP ペア",
+      "recentLabel": "最近のペア",
+      "saveRecent": "このペアを保存",
+      "removeRecent": "最近のペアから削除",
       "label": "保存済みのペア",
       "save": "両側をペアとして保存",
       "needsBothSides": "先に両側を接続してください",

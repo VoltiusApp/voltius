@@ -1,18 +1,13 @@
-import { useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import type { TFunction } from "i18next";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu, menuTriggers, type ContextMenuItem, type MenuPos } from "@/components/shared/ContextMenu";
 import { InlineNameEditor } from "@/components/shared/InlineNameEditor";
 import { selectableChipStyle } from "@/components/shared/selectableChip";
-import { useAllConnections } from "@/hooks/useAllConnections";
-import { useMyDevices } from "@/services/myDevices";
-import { useWslDistros } from "@/hooks/useWslDistros";
-import { usePlatform } from "@/utils/platform";
-import {
-  PAIR_SIDES, pairHosts, sameEnds, savedPairs,
-  type PairEnds, type PairHosts, type SavedPair,
-} from "@/services/sftpPairs";
+import { usePairEntries, usePairSources } from "@/hooks/usePairEntries";
+import type { PairEntry } from "@/services/pairEntries";
+import { PAIR_SIDES, sameEnds, type PairEnds, type PairHosts, type SavedPair } from "@/services/sftpPairs";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { hostPresentation } from "./hostPresentation";
 import { pairActions } from "./pairActions";
@@ -22,9 +17,22 @@ const whereTo = (pair: SavedPair, hosts: PairHosts, t: TFunction): string =>
   PAIR_SIDES.map((side) => `${hostPresentation(hosts[side], t).name}: ${pair[side].path}`).join("\n");
 
 const CHIP = "flex items-center gap-1.5 shrink-0 px-2 h-6 rounded-md text-xs transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--t-accent)";
+
+function PairsHeading({ saved, divider }: { saved: boolean; divider: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {divider && <span className="shrink-0 w-px h-4 mx-1 bg-(--t-border)" />}
+      <span className="shrink-0 text-(--t-text-dim)" title={t(saved ? "fileTransfer.pairs.label" : "fileTransfer.pairs.recentLabel")}>
+        <Icon icon={saved ? "lucide:bookmark" : "lucide:history"} width={13} />
+      </span>
+    </>
+  );
+}
+
 const PAIR_ICON = <Icon icon="lucide:arrow-left-right" width={12} className="shrink-0" />;
 
-/** The saved pairs above the two panes: a click reopens both sides where the pair points. */
+/** The saved and recent pairs above the two panes: a click reopens both sides where the pair points. */
 export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
   /** What the panes show now, once both sides are connected. */
   shown: PairEnds | null;
@@ -34,71 +42,66 @@ export function SavedPairsBar({ shown, renaming, onRenaming, onOpen }: {
   onOpen: (pair: SavedPair, hosts: PairHosts) => void;
 }) {
   const { t } = useTranslation();
-  const rows = useSftpPairsStore((s) => s.rows);
   const change = useSftpPairsStore((s) => s.change);
-  const connections = useAllConnections();
-  const devices = useMyDevices();
-  const wslDistros = useWslDistros();
-  const os = usePlatform();
-  const pairs = useMemo(() => savedPairs(rows), [rows]);
-  const [menu, setMenu] = useState<{ pair: SavedPair; pos: MenuPos } | null>(null);
+  const entries = usePairEntries(usePairSources());
+  const [menu, setMenu] = useState<{ entry: PairEntry; pos: MenuPos } | null>(null);
 
-  if (pairs.length === 0) return null;
+  if (entries.length === 0) return null;
 
-  const menuItems = (pair: SavedPair): ContextMenuItem[] =>
-    pairActions(pair, shown, t, onRenaming).map(({ id, icon, label, disabledReason, danger, run }) => (
+  const savedCount = entries.filter((entry) => entry.saved).length;
+  const menuItems = (entry: PairEntry): ContextMenuItem[] =>
+    pairActions(entry, shown, t, onRenaming).map(({ id, icon, label, disabledReason, danger, run }) => (
       { label, icon, disabledReason, danger, divider: id === "delete", onClick: run }
     ));
 
   return (
     <div
       role="toolbar"
-      aria-label={t("fileTransfer.pairs.label")}
+      aria-label={t("fileTransfer.pairs.title")}
       className="flex items-center gap-1.5 px-3 pt-3 min-w-0 shrink-0 overflow-x-auto scrollbar-none"
     >
-      <span className="shrink-0 text-(--t-text-dim)" title={t("fileTransfer.pairs.label")}>
-        <Icon icon="lucide:bookmark" width={13} />
-      </span>
-      {pairs.map((pair) => {
+      {entries.map((entry, i) => {
+        const { pair, hosts } = entry;
         const active = !!shown && sameEnds(shown, pair);
-        if (renaming === pair.id) {
-          return (
-            <span key={pair.id} className={`${CHIP} max-w-96`} style={selectableChipStyle(active)}>
-              {PAIR_ICON}
-              <InlineNameEditor
-                value={pair.name}
-                ariaLabel={t("fileTransfer.pairs.nameLabel")}
-                className="min-w-24 bg-transparent outline-hidden [field-sizing:content]"
-                onCommit={(name) => {
-                  const next = name.trim();
-                  if (next && next !== pair.name) change(pair.id, { name: next });
-                  onRenaming(null);
-                }}
-                onCancel={() => onRenaming(null)}
-              />
-            </span>
-          );
-        }
-        const hosts = pairHosts(pair, { connections, devices, wslDistros, os });
+        const heading = i === 0 || i === savedCount ? <PairsHeading saved={entry.saved} divider={i > 0} /> : null;
         const unavailable = typeof hosts === "string";
         return (
-          <button
-            key={pair.id}
-            type="button"
-            aria-pressed={active}
-            aria-disabled={unavailable}
-            {...(typeof hosts === "string" ? reasonTitle(t(`fileTransfer.pairs.${hosts}`)) : { title: whereTo(pair, hosts, t) })}
-            className={`${CHIP} max-w-56 ${unavailable ? "cursor-not-allowed opacity-50" : "cursor-pointer hover-edge"}`}
-            style={selectableChipStyle(active)}
-            onClick={() => { if (!unavailable) onOpen(pair, hosts); }}
-            {...menuTriggers((pos) => setMenu({ pair, pos }))}
-          >
-            {PAIR_ICON}
-            <span className="truncate">{pair.name}</span>
-          </button>
+          <Fragment key={pair.id}>
+            {heading}
+            {renaming === pair.id ? (
+              <span className={`${CHIP} max-w-96`} style={selectableChipStyle(active)}>
+                {PAIR_ICON}
+                <InlineNameEditor
+                  value={pair.name}
+                  ariaLabel={t("fileTransfer.pairs.nameLabel")}
+                  className="min-w-24 bg-transparent outline-hidden [field-sizing:content]"
+                  onCommit={(name) => {
+                    const next = name.trim();
+                    if (next && next !== pair.name) change(pair.id, { name: next });
+                    onRenaming(null);
+                  }}
+                  onCancel={() => onRenaming(null)}
+                />
+              </span>
+            ) : (
+              <button
+                type="button"
+                aria-pressed={active}
+                aria-disabled={unavailable}
+                {...(typeof hosts === "string" ? reasonTitle(t(`fileTransfer.pairs.${hosts}`)) : { title: whereTo(pair, hosts, t) })}
+                className={`${CHIP} max-w-56 ${unavailable ? "cursor-not-allowed opacity-50" : "cursor-pointer hover-edge"}`}
+                style={selectableChipStyle(active)}
+                onClick={() => { if (!unavailable) onOpen(pair, hosts); }}
+                {...menuTriggers((pos) => setMenu({ entry, pos }))}
+              >
+                {PAIR_ICON}
+                <span className="truncate">{pair.name}</span>
+              </button>
+            )}
+          </Fragment>
         );
       })}
-      {menu && <ContextMenu items={menuItems(menu.pair)} pos={menu.pos} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu items={menuItems(menu.entry)} pos={menu.pos} onClose={() => setMenu(null)} />}
     </div>
   );
 }

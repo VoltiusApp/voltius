@@ -241,6 +241,7 @@ const rows: Row[] = [
   { name: "sessionStore.connectSerialEphemeral", run: () => useSessionStore.getState().connectSerialEphemeral(), effect: sessionsOpened },
 
   { name: "uiStore.openSftpWith", run: () => useUIStore.getState().openSftpWith("c1"), effect: () => useUIStore.getState().pendingSftpConnectionId === "c1", target: { type: "connection", objectId: "c1" } },
+  { name: "uiStore.openSftpPair", run: () => useUIStore.getState().openSftpPair({ first: conn("c1") }), effect: () => useUIStore.getState().pendingSftpPair !== null, target: { type: "connection", objectId: "c1" } },
   { name: "uiStore.setHomePendingAction create", run: () => useUIStore.getState().setHomePendingAction({ action: "create" }), effect: () => useUIStore.getState().homePendingAction !== null },
   { name: "uiStore.setHomePendingAction edit", run: () => useUIStore.getState().setHomePendingAction({ action: "edit", id: "c1" }), effect: () => useUIStore.getState().homePendingAction !== null, target: { type: "connection", objectId: "c1" } },
   { name: "uiStore.setKeychainPendingAction", run: () => useUIStore.getState().setKeychainPendingAction({ action: "edit-identity", id: "i1" }), effect: () => useUIStore.getState().keychainPendingAction !== null, target: { type: "identity", objectId: "i1" } },
@@ -323,7 +324,7 @@ beforeEach(() => {
   useSessionStore.setState({ sessions: [], activeSessionId: null });
   useConnectionStore.setState({ connections: [conn("c1"), conn("serial1", { connection_type: "serial", serial_port: "/dev/ttyS0" })], teamConnections: {} });
   useUIStore.setState({
-    activeNav: "hosts", sftpPanelOpen: false, pendingSftpConnectionId: null,
+    activeNav: "hosts", sftpPanelOpen: false, pendingSftpConnectionId: null, pendingSftpPair: null,
     homePendingAction: null, keychainPendingAction: null, snippetsPendingAction: null, portForwardingPendingAction: null,
   });
   useVaultClipboardStore.setState({ clipboard: null });

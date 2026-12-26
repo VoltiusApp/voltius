@@ -36,6 +36,8 @@
       "unpinForTeam": "Odepnout pro tým",
       "pinForTeam": "Připnout pro tým",
       "openInSftp": "Otevřít v SFTP",
+      "openInSftpWith": "Otevřít v SFTP s…",
+      "sftpOtherHost": "Jiný host…",
       "copyHostnameIp": "Kopírovat název hostu/IP",
       "copiedHost": "Zkopírováno: {{host}}",
       "executeSnippet": "Spustit úryvek",

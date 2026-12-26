@@ -14,6 +14,7 @@
       "teamSessions": "共用工作階段",
       "recent": "最近使用",
       "hosts": "主機",
+      "sftpPairs": "SFTP 配對",
       "local": "本機",
       "keychain": "鑰匙圈",
       "snippets": "指令片段",

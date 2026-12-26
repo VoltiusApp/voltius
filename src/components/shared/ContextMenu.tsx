@@ -101,7 +101,7 @@ export function MenuItemList({
               <span className="flex-1 text-left text-sm font-medium whitespace-nowrap" style={{ color: item.danger ? "var(--t-status-error)" : "var(--t-text-primary)" }}>
                 {item.label}
               </span>
-              {item.hint && <span className="text-xs shrink-0 whitespace-nowrap text-(--t-text-dim)">{item.hint}</span>}
+              {item.hint && <span className="text-xs shrink-0 max-w-64 overflow-hidden text-ellipsis whitespace-nowrap text-(--t-text-dim)">{item.hint}</span>}
               {item.shortcut && !item.children && <MenuShortcut>{item.shortcut}</MenuShortcut>}
               {item.children && (
                 <Icon icon="lucide:chevron-right" width={14} className="shrink-0 text-(--t-text-dim)" />

@@ -31,6 +31,7 @@ vi.mock("@/services/sftp", async (importOriginal) => ({
 
 import MobileSftpScreen from "./MobileSftpScreen";
 import { useUIStore } from "@/stores/uiStore";
+import { useRecentPairsStore } from "@/stores/recentPairsStore";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 
 type View = ReturnType<typeof render>;
@@ -71,6 +72,7 @@ beforeEach(() => {
   localStorage.clear();
   useUIStore.setState({ mobileSftpTwoPanes: true });
   useSftpPairsStore.setState({ rows: {} });
+  useRecentPairsStore.setState({ rows: [] });
 });
 afterEach(() => {
   cleanup();
@@ -106,4 +108,24 @@ test("a folder opened by hand while a pair's folder check is out stays open", as
   await settle();
 
   expect(folder(view, "a")).toBe("/home");
+});
+
+test("a pair asked for from another screen opens in two panes", async () => {
+  const device = (deviceId: string, name: string) => ({
+    kind: "device" as const,
+    device: { deviceId, deviceKey: "k", name, platform: "linux", state: "ready" as const, route: "lan" as const, lastSeen: null },
+  });
+  useUIStore.setState({ mobileSftpTwoPanes: false });
+  const view = render(<MobileSftpScreen asTab />);
+
+  await act(async () => {
+    useUIStore.getState().openSftpPair({
+      pair: { left: { kind: "device", deviceId: "d1", path: "/srv" }, right: { kind: "device", deviceId: "d2", path: "/opt" } },
+      hosts: { left: device("d1", "Work PC"), right: device("d2", "Laptop") },
+    });
+  });
+
+  await vi.waitFor(() => expect(folder(view, "b")).toBe("/opt"));
+  expect(folder(view, "a")).toBe("/srv");
+  expect(useUIStore.getState().pendingSftpPair).toBeNull();
 });

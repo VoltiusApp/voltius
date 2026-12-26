@@ -1,11 +1,13 @@
 import type { TFunction } from "i18next";
-import { PAIR_SIDES, sameHosts, type PairEnds, type PairHosts, type SavedPair } from "@/services/sftpPairs";
+import { sameHosts, type PairEnds, type PairHosts, type SavedPair } from "@/services/sftpPairs";
+import type { PairEntry } from "@/services/pairEntries";
+import { useRecentPairsStore } from "@/stores/recentPairsStore";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
-import { hostPresentation } from "./hostPresentation";
+import { pairName } from "./hostPresentation";
 import { unsavable } from "./pairGuard";
 
 export interface PairAction {
-  id: "rename" | "update" | "replace" | "delete";
+  id: "rename" | "update" | "replace" | "delete" | "save" | "remove";
   icon: string;
   label: string;
   disabledReason?: string;
@@ -13,7 +15,7 @@ export interface PairAction {
   run: () => void;
 }
 
-export function pairActions(pair: SavedPair, shown: PairEnds | null, t: TFunction, onRename: (id: string) => void): PairAction[] {
+function savedActions(pair: SavedPair, shown: PairEnds | null, t: TFunction, onRename: (id: string) => void): PairAction[] {
   const { change, remove } = useSftpPairsStore.getState();
   const blocked = unsavable(shown);
   const reason = blocked ? t(`fileTransfer.pairs.${blocked}`) : undefined;
@@ -27,4 +29,19 @@ export function pairActions(pair: SavedPair, shown: PairEnds | null, t: TFunctio
 }
 
 export const savePair = (hosts: PairHosts, ends: PairEnds, t: TFunction): string =>
-  useSftpPairsStore.getState().save({ name: PAIR_SIDES.map((side) => hostPresentation(hosts[side], t).name).join(" ↔ "), ...ends });
+  useSftpPairsStore.getState().save({ name: pairName(hosts, t), left: ends.left, right: ends.right });
+
+function recentActions({ pair, hosts }: PairEntry, t: TFunction, onRename: (id: string) => void): PairAction[] {
+  const blocked = unsavable(pair);
+  return [
+    {
+      id: "save", icon: "lucide:bookmark-plus", label: t("fileTransfer.pairs.saveRecent"),
+      disabledReason: blocked ? t(`fileTransfer.pairs.${blocked}`) : undefined,
+      run: () => { if (typeof hosts !== "string") onRename(savePair(hosts, pair, t)); },
+    },
+    { id: "remove", icon: "lucide:x", label: t("fileTransfer.pairs.removeRecent"), run: () => useRecentPairsStore.getState().remove(pair) },
+  ];
+}
+
+export const pairActions = (entry: PairEntry, shown: PairEnds | null, t: TFunction, onRename: (id: string) => void): PairAction[] =>
+  entry.saved ? savedActions(entry.pair, shown, t, onRename) : recentActions(entry, t, onRename);

@@ -23,10 +23,11 @@ import { useFileClipboardStore, type FileEndpoint } from "@/stores/fileClipboard
 import { buildPasteDeps, executePaste } from "./pasteService";
 import { connectTarget } from "@/services/useSftpDir";
 import { hostDirTarget, openingLocalDir, openingSftpDir, sftpDirKey } from "@/services/sftpLastDir";
-import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairHosts, type SavedPair } from "@/services/sftpPairs";
+import { endpointOf, hostRefOf, savedPairs, type PairEndpoint, type PairEnds, type PairHosts } from "@/services/sftpPairs";
 import { usePlatform } from "@/utils/platform";
 import { tauriDropPoint } from "@/utils/tauriDropPoint";
 import { openPairOn } from "@/services/openPair";
+import { useRecordPair } from "@/hooks/useRecordPair";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
 import { SavedPairsBar } from "./SavedPairsBar";
 import { unsavable } from "./pairGuard";
@@ -103,6 +104,8 @@ export default function SFTPPage() {
   const sftpPanelOpen = useUIStore((s) => s.sftpPanelOpen);
   const pendingSftpConnectionId = useUIStore((s) => s.pendingSftpConnectionId);
   const clearPendingSftpConnection = useUIStore((s) => s.clearPendingSftpConnection);
+  const pendingSftpPair = useUIStore((s) => s.pendingSftpPair);
+  const clearPendingSftpPair = useUIStore((s) => s.clearPendingSftpPair);
   const runTransfer = useTransferQueueStore((s) => s.runTransfer);
   const setPending = useTransferQueueStore((s) => s.setPending);
 
@@ -206,6 +209,11 @@ export default function SFTPPage() {
     setPhaseOf(side)({ tag: "picking" });
   }, [setPhaseOf, releaseSide]);
 
+  const freeSide = useCallback((side: Side) => {
+    disconnectSide(side);
+    (side === "left" ? setLeftHost : setRightHost)(null);
+  }, [disconnectSide]);
+
   const navigateSide = (side: Side, cwd: string) => {
     pairJump.current[side]++;
     setPhaseOf(side)((prev) => (prev.tag === "connected" ? { ...prev, cwd, selected: [] } : prev));
@@ -218,7 +226,7 @@ export default function SFTPPage() {
   const pairRows = useSftpPairsStore((s) => s.rows);
   const pairs = useMemo(() => savedPairs(pairRows), [pairRows]);
 
-  const openPair = useCallback((pair: SavedPair, hosts: PairHosts) => {
+  const openPair = useCallback((pair: PairEnds, hosts: PairHosts) => {
     const now = (host: HostChoice | null, phase: SidePhase) => ({
       ref: host && hostRefOf(host),
       sftpId: phase.tag === "connected" ? phase.sftpId : null,
@@ -229,6 +237,16 @@ export default function SFTPPage() {
       jump: (side, sftpId, path) => setPhaseOf(side)((p) => (p.tag === "connected" && p.sftpId === sftpId ? { ...p, cwd: path, selected: [] } : p)),
     });
   }, [leftHost, rightHost, leftPhase, rightPhase, pickHost, setPhaseOf]);
+
+  useEffect(() => {
+    if (!sftpPanelOpen || !pendingSftpPair) return;
+    clearPendingSftpPair();
+    useEditorStore.getState().setActiveTab(null);
+    if ("first" in pendingSftpPair) {
+      pickHost("left", { kind: "remote", connection: pendingSftpPair.first });
+      freeSide("right");
+    } else openPair(pendingSftpPair.pair, pendingSftpPair.hosts);
+  }, [sftpPanelOpen, pendingSftpPair, clearPendingSftpPair, pickHost, freeSide, openPair]);
 
   // ── Auto-reconnect on error ────────────────────────────────────────────────
 
@@ -494,6 +512,7 @@ export default function SFTPPage() {
   const leftEnd = pairEnd(leftHost, leftPhase, os);
   const rightEnd = pairEnd(rightHost, rightPhase, os);
   const shownPair = leftEnd && rightEnd ? { left: leftEnd, right: rightEnd } : null;
+  useRecordPair(shownPair);
   const pairBlock = unsavable(shownPair, pairs);
   const savePair = () => {
     if (!shownPair || pairBlock || !leftHost || !rightHost) return;
@@ -533,7 +552,7 @@ export default function SFTPPage() {
             onNavigate={(p) => navigateSide("left", p)}
             onSelect={(files) => setLeftPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setLeftRefresh((n) => n + 1)}
-            onChangeHost={() => { disconnectSide("left"); setLeftHost(null); }}
+            onChangeHost={() => freeSide("left")}
             onReconnect={reconnectSide("left", leftPhase)}
             side="left"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}
@@ -564,7 +583,7 @@ export default function SFTPPage() {
             onNavigate={(p) => navigateSide("right", p)}
             onSelect={(files) => setRightPhase((prev) => prev.tag === "connected" ? { ...prev, selected: files } : prev)}
             onRefresh={() => setRightRefresh((n) => n + 1)}
-            onChangeHost={() => { disconnectSide("right"); setRightHost(null); }}
+            onChangeHost={() => freeSide("right")}
             onReconnect={reconnectSide("right", rightPhase)}
             side="right"
             onDropFiles={(files, fromSide, targetFolder) => { if (fromSide !== "panel") void triggerTransfer(files, fromSide, targetFolder); }}

@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import type { EnrollmentTokenParts } from "@/services/enrollment/enrollmentToken";
 import { pushSettingsChange, settingsStamp } from "./remoteApplyGuard";
 import { connectionTarget, refuseWhilePreviewing, targetOf } from "@/services/previewGuard";
+import { pendingConnectionId, type PendingPair } from "@/services/sftpPairs";
 import type { TeamObjectType } from "@/services/teamObjects";
 import type { NavItem, PageNavItem } from "./navItems";
 
@@ -172,6 +173,7 @@ interface UIStore {
   databaseLayout: DatabaseLayout;
   sftpPanelOpen: boolean;
   pendingSftpConnectionId: string | null;
+  pendingSftpPair: PendingPair | null;
   uiScale: number;
   /**
    * Overrides the active theme's `terminalFontSize` when set. Null follows the
@@ -243,7 +245,9 @@ interface UIStore {
   toggleRightPanel: (section?: RightPanelSection) => void;
   setSftpPanelOpen: (open: boolean) => void;
   openSftpWith: (connectionId: string) => void;
+  openSftpPair: (pending: PendingPair) => void;
   clearPendingSftpConnection: () => void;
+  clearPendingSftpPair: () => void;
   setUiScale: (value: number) => void;
   setTerminalFontSize: (value: number | null) => void;
   setHomeLayoutMode: (v: LayoutMode) => void;
@@ -332,6 +336,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         databaseLayout: DATABASE_LAYOUT_DEFAULT,
         sftpPanelOpen: false,
         pendingSftpConnectionId: null as string | null,
+        pendingSftpPair: null as PendingPair | null,
         uiScale: 1,
         terminalFontSize: null as number | null,
         homeLayoutMode: "grid" as LayoutMode,
@@ -419,6 +424,8 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setSftpPanelOpen: (open) => set({ sftpPanelOpen: open }),
         openSftpWith: (connectionId) => refuseWhilePreviewing(connectionTarget(connectionId)) || set({ sftpPanelOpen: true, pendingSftpConnectionId: connectionId }),
         clearPendingSftpConnection: () => set({ pendingSftpConnectionId: null }),
+        openSftpPair: (pending) => refuseWhilePreviewing(connectionTarget(pendingConnectionId(pending))) || set({ sftpPanelOpen: true, pendingSftpPair: pending }),
+        clearPendingSftpPair: () => set({ pendingSftpPair: null }),
         setUiScale: (value) => setPref({ uiScale: clampUiScale(value) }),
         setTerminalFontSize: (value) => setPref({ terminalFontSize: value === null ? null : clampTerminalFontSize(value) }),
         setHomeLayoutMode: (v) => setPref({ homeLayoutMode: v }),

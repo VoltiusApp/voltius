@@ -137,6 +137,10 @@
       "moveSourceNotDeleted": "Kopiert, aber das Original von {{names}} konnte nicht entfernt werden: {{error}}"
     },
     "pairs": {
+      "title": "SFTP-Paare",
+      "recentLabel": "Letzte Paare",
+      "saveRecent": "Dieses Paar speichern",
+      "removeRecent": "Aus den letzten Paaren entfernen",
       "label": "Gespeicherte Paare",
       "save": "Beide Seiten als Paar speichern",
       "needsBothSides": "Verbinde zuerst beide Seiten",

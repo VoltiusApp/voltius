@@ -66,7 +66,9 @@ vi.mock("./editor/TabDragGhost", () => ({ TabDragGhost: () => null }));
 import SFTPPage from "./SFTPPage";
 import { WorkspaceWindowContext, createWindowScope, disposeWindowScope, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { savedPairs } from "@/services/sftpPairs";
+import { useRecentPairsStore } from "@/stores/recentPairsStore";
 import { useSftpPairsStore } from "@/stores/sftpPairsStore";
+import { useUIStore } from "@/stores/uiStore";
 
 const remote = (id: string) => ({
   kind: "remote",
@@ -99,6 +101,8 @@ beforeEach(() => {
   h.connectFileBackend.mockReset();
   h.sftpClose.mockReset().mockResolvedValue(undefined);
   useSftpPairsStore.setState({ rows: {} });
+  useRecentPairsStore.setState({ rows: [] });
+  useUIStore.setState({ sftpPanelOpen: true, pendingSftpPair: null });
 });
 afterEach(cleanup);
 
@@ -247,4 +251,59 @@ test("a pair opened in a secondary window connects that window's panes, not the 
     cleanup();
     disposeWindowScope("w2");
   }
+});
+
+const { left, right } = devToDeploy;
+
+test("a pair asked for from another screen opens in both panes, once", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+
+  await act(async () => { useUIStore.getState().openSftpPair({ pair: { left, right }, hosts: { left: remote("dev"), right: remote("deploy") } }); });
+
+  expect(phase("left")).toMatchObject({ tag: "connected", sftpId: "s1", cwd: "/srv/app" });
+  expect(phase("right")).toMatchObject({ tag: "connected", sftpId: "s2", cwd: "/opt/app" });
+  expect(h.connectFileBackend).toHaveBeenCalledTimes(2);
+  expect(useUIStore.getState().pendingSftpPair).toBeNull();
+});
+
+test("a first host asked for alone opens on the left and frees the right for a pick", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.right.onPick(remote("deploy")); });
+  const first = remote("dev");
+  if (first.kind !== "remote") throw new Error("unreachable");
+
+  await act(async () => { useUIStore.getState().openSftpPair({ first: first.connection }); });
+
+  expect(h.panes.left.host).toEqual(first);
+  expect(phase("left")).toMatchObject({ tag: "connected", sftpId: "s2" });
+  expect(h.panes.right.host).toBeNull();
+  expect(phase("right")).toEqual({ tag: "picking" });
+});
+
+test("a pair without folders keeps the folder of a side already on its host", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  await act(async () => { h.panes.left.onNavigate("/etc"); });
+
+  await act(async () => {
+    useUIStore.getState().openSftpPair({ pair: { left: { ...left, path: "" }, right: { kind: "local", path: "" } }, hosts: { left: remote("dev"), right: local } });
+  });
+
+  expect(phase("left")).toMatchObject({ sftpId: "s1", cwd: "/etc" });
+  expect(phase("right")).toMatchObject({ tag: "connected", cwd: "/Users/me" });
+});
+
+test("two connected sides become the latest recent pair, which follows their folders", async () => {
+  h.connectFileBackend.mockResolvedValueOnce("s1").mockResolvedValueOnce("s2");
+  render(<SFTPPage />);
+  await act(async () => { h.panes.left.onPick(remote("dev")); });
+  expect(useRecentPairsStore.getState().rows).toEqual([]);
+
+  await act(async () => { h.panes.right.onPick(remote("deploy")); });
+  await act(async () => { h.panes.right.onNavigate("/opt/next"); });
+
+  expect(useRecentPairsStore.getState().rows).toEqual([{ left: { ...left, path: "/home/u" }, right: { ...right, path: "/opt/next" } }]);
 });
