@@ -8,7 +8,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
-vi.mock("@/services/sync", () => ({ scheduleSync: vi.fn(), getDeviceId: async () => "self" }));
+vi.mock("@/services/sync", () => ({ scheduleSync: vi.fn(), getDeviceId: async () => "self", onRemotePayloadMerged: vi.fn() }));
 vi.mock("@/stores/connectionStore", () => ({
   findAnyConnection: (id: string) => (h.known.includes(id) ? { id, name: id } : undefined),
   useConnectionStore: { getState: () => ({ teamConnections: {} }) },
