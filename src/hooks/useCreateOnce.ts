@@ -36,7 +36,7 @@ export const createOrUpdate = <T extends { id: string }, D>(
   data: D,
   create: (data: D) => Promise<T>,
   update: (id: string, data: D) => Promise<unknown>,
-): SaveItem<T> => async (target, onCreated) => {
+) => async (target: { id: string } | null, onCreated: (created: T) => void): Promise<void> => {
   if (target) await update(target.id, data);
   else onCreated(await create(data));
 };
