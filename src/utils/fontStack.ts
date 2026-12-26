@@ -9,9 +9,10 @@ const QUOTED = String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'`;
 /** A comma inside quotes belongs to the name, but the apostrophe in `Bob's Mono` opens no quotes. */
 const LIST_ENTRY = new RegExp(String.raw`\s*(?:(?:${QUOTED})\s*(?=,|$)|(?:\\.|[^,])+)`, "g");
 const IDENTIFIER = String.raw`(?:--|-?[a-z_\x80-\uffff])[\w\x80-\uffff-]*`;
-/** CSS-wide keywords are never a font name unless quoted. */
+/** CSS-wide keywords are never a font name unless quoted. The gaps list CSS's own whitespace: `\s`
+ *  also matches U+00A0, a letter to CSS and to IDENTIFIER, and backtracking would double with each one. */
 const VALID_NAME = new RegExp(
-  `^(?:${QUOTED}|(?!(?:inherit|initial|unset|revert|revert-layer|default)$)${IDENTIFIER}(?:\\s+${IDENTIFIER})*)$`,
+  `^(?:${QUOTED}|(?!(?:inherit|initial|unset|revert|revert-layer|default)$)${IDENTIFIER}(?:[ \\t\\r\\n\\f]+${IDENTIFIER})*)$`,
   "i",
 );
 

@@ -93,7 +93,7 @@ describe("terminalFontStack", () => {
     expect(withFlagEmojiFallback(undefined)).toBe('"Twemoji Country Flags", system-ui');
   });
 
-  it.each(["\\aaaaaa", "\\a ", "a ", "a-", "\"a", "'\\"])("is quick on many repeats of %j", (part) => {
+  it.each(["\\aaaaaa", "\\a ", "a ", "a-", "\"a", "'\\", "a\u00a0", "a\u3000"])("is quick on many repeats of %j", (part) => {
     const start = performance.now();
     family(`${part.repeat(5000)}!`);
     expect(performance.now() - start).toBeLessThan(1000);
