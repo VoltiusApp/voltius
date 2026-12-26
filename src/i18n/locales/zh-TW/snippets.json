@@ -232,8 +232,8 @@
       "failed": "無法安裝這些指令片段"
     },
     "variable": {
-      "unknown": "未傳送至 {{targets}}：{{variables}} 在該目標上沒有值。",
-      "unknownHere": "{{variables}} 在此主機上沒有值，因此未執行任何操作。",
+      "unknown": "未傳送至 {{targets}}：{{variables}} 在該目標上沒有值，或其值可能被 Shell 執行。",
+      "unknownHere": "{{variables}} 在此主機上沒有值，或其值可能被 Shell 執行，因此未執行任何操作。",
       "button": "變數",
       "title": "插入變數",
       "search": "搜尋變數",

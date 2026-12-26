@@ -243,8 +243,8 @@
       "failed": "これらのスニペットをインストールできませんでした"
     },
     "variable": {
-      "unknown": "{{targets}} には送信されません：{{variables}} に値がありません。",
-      "unknownHere": "このホストには {{variables}} の値がないため、何も実行されませんでした。",
+      "unknown": "{{targets}} には送信されません：{{variables}} に値がないか、シェルが実行しうる値です。",
+      "unknownHere": "このホストでは {{variables}} に値がないか、シェルが実行しうる値のため、何も実行されませんでした。",
       "button": "変数",
       "title": "変数を挿入",
       "search": "変数を検索",

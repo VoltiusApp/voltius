@@ -33,6 +33,9 @@ export const BUILT_IN_VARIABLES: BuiltInVariable[] = [
 
 export const VARIABLE_GROUPS: VariableGroup[] = ["host", "terminal", "time", "clipboard", "sudo"];
 
+/** The variable's name in the text between `{{` and `}}`. */
+export const variableName = (inner: string): string => inner.split("|")[0].split(":")[0].trim();
+
 const SCOPE = new Map(BUILT_IN_VARIABLES.map((v) => [v.value, v.scope]));
 
 export const builtInScope = (name: string): VariableScope | undefined => SCOPE.get(name);

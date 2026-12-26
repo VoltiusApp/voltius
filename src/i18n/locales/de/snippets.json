@@ -243,8 +243,8 @@
       "failed": "Diese Snippets konnten nicht installiert werden"
     },
     "variable": {
-      "unknown": "Nicht an {{targets}} gesendet: {{variables}} hat dort keinen Wert.",
-      "unknownHere": "{{variables}} hat auf diesem Host keinen Wert, daher wurde nichts ausgeführt.",
+      "unknown": "Nicht an {{targets}} gesendet: {{variables}} hat dort keinen Wert oder einen, den eine Shell ausführen könnte.",
+      "unknownHere": "{{variables}} hat auf diesem Host keinen Wert oder einen, den eine Shell ausführen könnte, daher wurde nichts ausgeführt.",
       "button": "Variable",
       "title": "Variable einfügen",
       "search": "Variablen suchen",

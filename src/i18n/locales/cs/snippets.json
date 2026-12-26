@@ -265,8 +265,8 @@
       "failed": "Tyto úryvky se nepodařilo nainstalovat"
     },
     "variable": {
-      "unknown": "Neodesláno na {{targets}}: {{variables}} tam nemá hodnotu.",
-      "unknownHere": "{{variables}} na tomto hostiteli nemá hodnotu, proto se nic nespustilo.",
+      "unknown": "Neodesláno na {{targets}}: {{variables}} tam nemá hodnotu, nebo má takovou, kterou by shell mohl spustit.",
+      "unknownHere": "{{variables}} na tomto hostiteli nemá hodnotu, nebo má takovou, kterou by shell mohl spustit, proto se nic nespustilo.",
       "button": "Proměnná",
       "title": "Vložit proměnnou",
       "search": "Hledat proměnné",

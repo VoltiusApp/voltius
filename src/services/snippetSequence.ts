@@ -9,6 +9,7 @@ import { flattenSnippetSteps, type LeafStep } from "./snippetFlatten";
 import { collectSequenceVars, resolveLeafSteps, leafTemplateText } from "./snippetSequenceCore";
 import { buildDynamicContext, sharedInputsFor } from "./snippetRunCore";
 import { buildSharedValues, parseVariables, unknownValues, type SharedInputs } from "./snippetParser";
+import { unsafeValues } from "./snippetShellSafety";
 import { SUDO_PASSWORD_TOKEN, SUDO_PASSWORD_VAR } from "./sudoPassword";
 import { resolveSftpIdForTarget, type RunTarget } from "./sftpTarget";
 import { snippetInject } from "./snippetInject";
@@ -345,7 +346,11 @@ function stepsForTarget(
   shared: Record<string, string>,
 ): { steps: LeafStep[]; unknown: string[] } {
   const dyn = { ...collectSequenceVars(steps, buildTargetContext(target)).dynValues, ...shared };
-  return { steps: resolveLeafSteps(steps, { ...dyn, ...userValues }), unknown: unknownValues(leafTemplateText(steps), dyn) };
+  const unsafe = steps.flatMap((s) => (s.kind === "script" ? unsafeValues(s.content, dyn) : []));
+  return {
+    steps: resolveLeafSteps(steps, { ...dyn, ...userValues }),
+    unknown: [...new Set([...unknownValues(leafTemplateText(steps), dyn), ...unsafe])],
+  };
 }
 
 export interface SequencePreview {

@@ -243,8 +243,8 @@
       "failed": "Could not install these snippets"
     },
     "variable": {
-      "unknown": "Not sent to {{targets}}: {{variables}} has no value there.",
-      "unknownHere": "{{variables}} has no value on this host, so nothing was run.",
+      "unknown": "Not sent to {{targets}}: {{variables}} has no value there, or one that a shell could run.",
+      "unknownHere": "{{variables}} has no value on this host, or one that a shell could run, so nothing was run.",
       "button": "Variable",
       "title": "Insert variable",
       "search": "Search variables",
