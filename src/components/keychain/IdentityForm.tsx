@@ -198,7 +198,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
     vaultId,
     { password: initial ? `identity:${initial.id}:password` : null, totp: initial ? identityTotpKey(initial.id) : null },
     (v) => {
-      if (v.password && !passwordDirty.current) setPassword(v.password);
+      if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
       totp.load(v.totp);
     },
   );

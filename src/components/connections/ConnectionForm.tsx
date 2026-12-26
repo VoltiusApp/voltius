@@ -332,17 +332,17 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
     },
     (v) => {
-      if (v.password && !passwordDirty.current) setPassword(v.password);
-      if (v.privateKey && !privateKeyDirty.current) {
+      if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
+      if (v.privateKey !== undefined && !privateKeyDirty.current) {
         if (storedKeyFits) setPrivateKey(v.privateKey);
         else privateKeyDirty.current = true;
       }
-      if (v.passphrase && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
       totp.load(v.totp);
       sudo.load(v.sudo);
-      if (v.knockSequence && !knockDirty.current) {
+      if (v.knockSequence !== undefined && !knockDirty.current) {
         try {
-          setKnockSteps(parseKnockSequence(v.knockSequence).map((step) => ({ ...step, id: crypto.randomUUID() })));
+          setKnockSteps((v.knockSequence ? parseKnockSequence(v.knockSequence) : []).map((step) => ({ ...step, id: crypto.randomUUID() })));
         } catch { /* an unparseable stored sequence loads as empty */ }
       }
     },

@@ -6,7 +6,7 @@ afterEach(cleanup);
 
 type Item = { id: string };
 
-test("a create in flight is not gone; a shown item that disappears is, and closes the screen", () => {
+test("a create in flight is not gone; a shown item that disappears is, and closes the screen", async () => {
   const close = vi.fn();
   const { result, rerender } = renderHook(({ items }: { items: Item[] }) => useEditedItem(items, undefined, close), {
     initialProps: { items: [] as Item[] },
@@ -14,7 +14,7 @@ test("a create in flight is not gone; a shown item that disappears is, and close
   expect(result.current.editing).toBeNull();
   expect(result.current.gone).toBe(false);
 
-  act(() => result.current.onCreated({ id: "n1" }));
+  await act(async () => { await result.current.save((_, onCreated) => onCreated({ id: "n1" })); });
   // Created, not in the list yet.
   expect(result.current.gone).toBe(false);
 
@@ -23,5 +23,8 @@ test("a create in flight is not gone; a shown item that disappears is, and close
 
   rerender({ items: [] });
   expect(result.current.gone).toBe(true);
+  const save = vi.fn();
+  void result.current.save(save);
+  expect(save).not.toHaveBeenCalled();
   expect(close).toHaveBeenCalledTimes(1);
 });

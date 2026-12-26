@@ -44,6 +44,7 @@ import { saveIdentityFromForm, saveKeyFromForm } from "@/services/keychainForm";
 import type { Folder, Identity, IdentityFormData, SshKey, SshKeyFormData } from "@/types";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { useCreateOnce } from "@/hooks/useCreateOnce";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
@@ -80,7 +81,9 @@ export default function KeychainPage() {
   const editingKey = editingKeyId ? (keys.find((k) => k.id === editingKeyId) ?? null) : null;
   const [editingIdentityId, setEditingIdentityId] = useState<string | null>(null);
   const editingIdentity = editingIdentityId ? (identities.find((i) => i.id === editingIdentityId) ?? null) : null;
-  const inlineKeyIdRef = useRef<string | null>(null);
+  // One holder per open form: a save still waiting after a close keeps its own.
+  const inlineKeyIdRef = useRef<{ current: string | null }>({ current: null });
+  const inlineKeyId = inlineKeyIdRef.current;
   const keyFormFlushRef = useRef<(() => void) | null>(null);
   const identityFormFlushRef = useRef<(() => void) | null>(null);
   const keyFormIsDirtyRef = useRef(false);
@@ -92,6 +95,8 @@ export default function KeychainPage() {
   const [showIdentityForm, setShowIdentityForm] = useState(false);
   const keyFormVersion = useSyncedFormKey(editingKey?.updated_at, showKeyForm, () => keyFormIsDirtyRef.current);
   const identityFormVersion = useSyncedFormKey(editingIdentity?.updated_at, showIdentityForm, () => identityFormIsDirtyRef.current);
+  const saveKeyOnce = useCreateOnce<SshKey>(showKeyForm ? keyFormSessionKeyRef.current : "", (created) => setEditingKeyId(created.id));
+  const saveIdentityOnce = useCreateOnce<Identity>(showIdentityForm ? identityFormSessionKeyRef.current : "", (created) => setEditingIdentityId(created.id));
   const [exportingKey, setExportingKey] = useState<SshKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportSaveError = reportSaveFailure(setError);
@@ -424,9 +429,8 @@ export default function KeychainPage() {
 
   const handleKeySubmit = async (data: SshKeyFormData, privateKey: string | null, publicKey: string | null, passphrase: string | null) => {
     try {
-      await saveKeyFromForm(
-        editingKey, data, privateKey, publicKey, passphrase, selectedVaultIds[0] ?? "personal", (created) => setEditingKeyId(created.id),
-      );
+      await saveKeyOnce(editingKey, (target, onCreated) =>
+        saveKeyFromForm(target, data, privateKey, publicKey, passphrase, selectedVaultIds[0] ?? "personal", onCreated));
     } catch (err) {
       reportSaveError(err);
     }
@@ -439,11 +443,8 @@ export default function KeychainPage() {
     totp?: string | null,
   ) => {
     try {
-      await saveIdentityFromForm(
-        editingIdentity, data, password, inlineKeyMaterial, inlineKeyIdRef, selectedVaultIds[0] ?? "personal",
-        (created) => setEditingIdentityId(created.id),
-        totp ?? null,
-      );
+      await saveIdentityOnce(editingIdentity, (target, onCreated) =>
+        saveIdentityFromForm(target, data, password, inlineKeyMaterial, inlineKeyId, selectedVaultIds[0] ?? "personal", onCreated, totp ?? null));
     } catch (err) {
       reportSaveError(err);
     }
@@ -510,7 +511,7 @@ export default function KeychainPage() {
     setShowIdentityForm(false);
     setExportingKey(null);
     setEditingKeyId(null);
-    inlineKeyIdRef.current = null;
+    inlineKeyIdRef.current = { current: null };
     setEditingIdentityId(null);
   };
 

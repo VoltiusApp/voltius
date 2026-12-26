@@ -49,6 +49,7 @@ import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useEditPanel } from "@/hooks/useEditPanel";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { SnippetsToolbar } from "./SnippetsToolbar";
 import { CommunityBrowser } from "./community/CommunityBrowser";
@@ -312,6 +313,7 @@ export function SnippetsPage() {
     ep.panelOpen && ep.editing !== "new",
     () => snippetIsDirtyRef.current,
   );
+  const saveSnippetOnce = useCreateOnce<Snippet>(ep.editing === null ? "" : formSessionKeyRef.current, ep.transitionToExisting);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(null);
 
@@ -607,14 +609,8 @@ export function SnippetsPage() {
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
 
-  async function handleSaveSnippet(data: SnippetFormData) {
-    if (ep.editing === "new") {
-      const created = await createSnippet(data);
-      ep.transitionToExisting(created);
-    } else if (ep.editing) {
-      await updateSnippet(ep.editing.id, data);
-    }
-  }
+  const handleSaveSnippet = (data: SnippetFormData) =>
+    saveSnippetOnce(ep.editing === "new" ? null : ep.editing, createOrUpdate(data, createSnippet, updateSnippet));
 
   async function handleDuplicate(snippet: Snippet) {
     await createSnippet(copyingRulesOf({ ...snippetToForm(snippet), name: `${snippet.name} (copy)`, favorite: false }, snippet.id));

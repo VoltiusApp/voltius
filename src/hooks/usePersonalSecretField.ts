@@ -25,7 +25,7 @@ export function usePersonalSecretField(vaultId: string, codec: PersonalSecretCod
     flag,
     teamVault,
     load: (stored: string | null | undefined) => {
-      const decoded = codec.decode(stored);
+      const decoded = stored === "" ? { secret: "", flag: false } : codec.decode(stored);
       if (!decoded || dirty.current) return;
       setSecret(decoded.secret);
       setFlag(decoded.flag);

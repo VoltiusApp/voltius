@@ -14,7 +14,7 @@ export default function MobileKeyEditScreen({ keyId, mode }: { keyId?: string; m
   const { t } = useTranslation();
   const pop = useMobileNavStore((s) => s.pop);
   const { createVaultId } = useVaultScope();
-  const { editing, gone, onCreated } = useEditedItem(useAllKeys(), keyId, pop);
+  const { editing, save } = useEditedItem(useAllKeys(), keyId, pop);
   const flushRef = useRef<(() => void) | null>(null);
   const [actions, setActions] = useState(false);
   const exit = useAutosaveExit();
@@ -35,9 +35,8 @@ export default function MobileKeyEditScreen({ keyId, mode }: { keyId?: string; m
         initial={editing ?? undefined}
         initialMode={mode}
         flushRef={flushRef}
-        onSubmit={(data, privateKey, publicKey, passphrase) => (gone
-          ? undefined
-          : saveKeyFromForm(editing, data, privateKey, publicKey, passphrase, createVaultId, onCreated))}
+        onSubmit={(data, privateKey, publicKey, passphrase) => save((target, onCreated) =>
+          saveKeyFromForm(target, data, privateKey, publicKey, passphrase, createVaultId, onCreated))}
         onClose={pop}
       />
     </MobileEditScreen>

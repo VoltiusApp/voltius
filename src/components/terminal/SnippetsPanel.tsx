@@ -19,6 +19,7 @@ import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { useCloseWhenGone } from "@/hooks/useCloseWhenGone";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { itemsInFolderSubtree } from "@/utils/folderTree";
@@ -247,8 +248,7 @@ export function SnippetsPanel() {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [editingSnippetId, setEditingSnippetId] = useState<string | null | "new">(null);
-  // Tracks the id of a snippet created during a "new" session, so subsequent
-  // autosaves update rather than re-create.
+  // The snippet a "new" session created, so the editor closes if it is deleted.
   const [createdSnippetId, setCreatedSnippetId] = useState<string | null>(null);
   const liveEditingSnippet = editingSnippetId && editingSnippetId !== "new"
     ? (snippets.find((s) => s.id === editingSnippetId) ?? null)
@@ -260,6 +260,7 @@ export function SnippetsPanel() {
     editingSnippetId !== null && editingSnippetId !== "new",
     () => snippetIsDirtyRef.current,
   );
+  const saveSnippetOnce = useCreateOnce<{ id: string }>(editingSnippetId === null ? "" : formSessionKeyRef.current, (created) => setCreatedSnippetId(created.id));
   const [editingFolder, setEditingFolder] = useState<Folder | null | "new">(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
   const [pendingInject, setPendingInject] = useState<SnippetPendingInject | null>(null);
@@ -294,18 +295,8 @@ export function SnippetsPanel() {
   const shownFolderId = editingFolder && editingFolder !== "new" ? editingFolder.id : null;
   useCloseWhenGone(shownFolderId, folders.some((f) => f.id === shownFolderId), () => setEditingFolder(null));
 
-  const handleSnippetFormSubmit = useCallback(async (data: SnippetFormData) => {
-    if (editingSnippetId === "new") {
-      if (createdSnippetId) {
-        await updateSnippet(createdSnippetId, data);
-      } else {
-        const created = await createSnippet(data);
-        setCreatedSnippetId(created.id);
-      }
-    } else if (editingSnippetId) {
-      await updateSnippet(editingSnippetId, data);
-    }
-  }, [editingSnippetId, createdSnippetId, createSnippet, updateSnippet]);
+  const handleSnippetFormSubmit = (data: SnippetFormData) =>
+    saveSnippetOnce(shownSnippetId ? { id: shownSnippetId } : null, createOrUpdate(data, createSnippet, updateSnippet));
 
   useEffect(() => {
     loadSnippets();

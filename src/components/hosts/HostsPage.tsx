@@ -57,6 +57,7 @@ import { TeamSessions } from "./TeamSessions";
 import { RemoteDeviceSessions } from "./RemoteDeviceSessions";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
+import { useCreateOnce } from "@/hooks/useCreateOnce";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { SnippetPickerPanel } from "./SnippetPickerPanel";
@@ -114,6 +115,7 @@ export default function HostsPage() {
   const serialFormRef = useRef<ConnectionFormHandle>(null);
   const hostFormSessionKeyRef = useRef<string>("new");
   const formVersion = useSyncedFormKey(editing?.updated_at, showForm || showSerialForm, () => (formRef.current?.isDirty() ?? serialFormRef.current?.isDirty() ?? false));
+  const saveHostOnce = useCreateOnce<Connection>(showForm || showSerialForm ? hostFormSessionKeyRef.current : "", (created) => setEditingId(created.id));
   const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [showSnippetPicker, setShowSnippetPicker] = useState(false);
@@ -526,7 +528,8 @@ export default function HostsPage() {
 
   const handleSubmit = async (data: ConnectionFormData, secrets: HostFormSecrets) => {
     try {
-      await saveHostFromForm(editing, data, secrets, selectedVaultIds[0] ?? "personal", (created) => setEditingId(created.id));
+      await saveHostOnce(editing, (target, onCreated) =>
+        saveHostFromForm(target, data, secrets, selectedVaultIds[0] ?? "personal", onCreated));
     } catch (err) {
       reportSaveError(err);
     }

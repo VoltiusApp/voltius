@@ -5,6 +5,7 @@ import { useSnippetStore } from "@/stores/snippetStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
+import { createOrUpdate, useCreateOnce } from "@/hooks/useCreateOnce";
 import { injectEach } from "@/services/snippetInject";
 import { surfaceSessions } from "@/services/tabActivation";
 import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
@@ -56,22 +57,10 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
   // ── Inline create (reuses full SnippetForm) ───────────────────────────────
   const [isCreating, setIsCreating] = useState(false);
-  // Track the created snippet's id so autosave updates rather than re-creates
-  const [createdSnippetId, setCreatedSnippetId] = useState<string | null>(null);
-
-  const handleFormSubmit = useCallback(async (data: SnippetFormData) => {
-    if (createdSnippetId) {
-      await updateSnippet(createdSnippetId, data);
-    } else {
-      const s = await createSnippet(data);
-      setCreatedSnippetId(s.id);
-    }
-  }, [createdSnippetId, createSnippet, updateSnippet]);
-
-  const handleFormClose = useCallback(() => {
-    setIsCreating(false);
-    setCreatedSnippetId(null);
-  }, []);
+  const saveSnippetOnce = useCreateOnce<Snippet>(isCreating ? "new" : "", () => {});
+  const handleFormSubmit = (data: SnippetFormData) =>
+    saveSnippetOnce(null, createOrUpdate(data, createSnippet, updateSnippet));
+  const handleFormClose = () => setIsCreating(false);
 
   // ── Inject logic ──────────────────────────────────────────────────────────
 
