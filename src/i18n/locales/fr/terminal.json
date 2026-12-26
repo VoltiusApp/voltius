@@ -14,7 +14,8 @@
       "denied": "Votre rôle ne permet pas de voir et de copier ce mot de passe.",
       "missing": "Ce mot de passe n'est plus enregistré ou n'a pas pu être lu.",
       "unknown": "{{targets}} : Voltius ne peut pas savoir si un mot de passe est demandé. N'envoyez que si c'est le cas.",
-      "notSent": "{{targets}} : le mot de passe n'a pas été envoyé."
+      "notSent": "{{targets}} : le mot de passe n'a pas été envoyé.",
+      "notConnected": "Un mot de passe ne peut être inséré que dans vos propres terminaux connectés."
     },
     "shared": {
       "copied": "Copié",

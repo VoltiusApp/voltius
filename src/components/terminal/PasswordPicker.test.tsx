@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { PasswordEntry } from "@/services/passwordPicker";
 
 const h = vi.hoisted(() => ({ list: vi.fn(), insert: vi.fn(async () => {}), focus: vi.fn(), identities: [] as never[] }));
@@ -13,7 +13,11 @@ vi.mock("react-i18next", () => {
   return { useTranslation: () => ({ t }), initReactI18next: { type: "3rdParty", init: () => {} } };
 });
 
+import { useSessionStore } from "@/stores/sessionStore";
+import { useUIStore } from "@/stores/uiStore";
 import PasswordPicker from "./PasswordPicker";
+
+const session = (id: string, status = "connected") => ({ id, type: "ssh", status, connectionId: "c1", connectionName: id }) as never;
 
 const entry = (ref: PasswordEntry["ref"], name: string, denied = false): PasswordEntry => ({ ref, name, username: "u", vaultId: undefined, denied });
 const onClose = vi.fn();
@@ -22,6 +26,8 @@ const input = () => screen.getByRole("combobox");
 beforeEach(() => {
   vi.clearAllMocks();
   Element.prototype.scrollIntoView = () => {};
+  useSessionStore.setState({ sessions: [session("s1"), session("s2")], activeSessionId: "s1" });
+  useUIStore.setState({ activeNav: "terminal" });
   h.list.mockResolvedValue([entry({ kind: "sudo" }, "web-01"), entry({ kind: "identity", id: "i1" }, "Router"), entry({ kind: "identity", id: "i2" }, "Company", true)]);
 });
 afterEach(cleanup);
@@ -56,6 +62,24 @@ test("a denied password shows why and cannot be picked by key or click", async (
   fireEvent.keyDown(input(), { key: "Enter" });
   expect(h.insert).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test("closes, without taking the focus back, once its terminal is out of sight or gone", async () => {
+  for (const leave of [
+    () => useSessionStore.setState({ activeSessionId: "s2" }),
+    () => useSessionStore.setState({ sessions: [session("s1", "disconnected")] }),
+    () => useUIStore.setState({ activeNav: "hosts" }),
+  ]) {
+    useSessionStore.setState({ sessions: [session("s1"), session("s2")], activeSessionId: "s1" });
+    useUIStore.setState({ activeNav: "terminal" });
+    onClose.mockClear();
+    await open();
+    expect(onClose).not.toHaveBeenCalled();
+    act(leave);
+    expect(onClose).toHaveBeenCalled();
+    expect(h.focus).not.toHaveBeenCalled();
+    cleanup();
+  }
 });
 
 test("searching narrows the list", async () => {

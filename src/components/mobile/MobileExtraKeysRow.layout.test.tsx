@@ -1,12 +1,12 @@
 import { describe, test, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
-import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useTeamSessionStore, type MultiplayerSessionState } from "@/stores/teamSessionStore";
 import { DEFAULT_EXTRA_KEYS } from "./extraKeysCore";
 
-const h = vi.hoisted(() => ({ key: vi.fn(), write: vi.fn(), toast: vi.fn() }));
+const h = vi.hoisted(() => ({ key: vi.fn(), write: vi.fn(), toast: vi.fn(), passwords: vi.fn() }));
+vi.mock("@/services/openPasswordPicker", () => ({ openPasswordPicker: h.passwords }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
 vi.mock("@/services/terminalInput", () => ({ sendSpecialKey: h.key }));
 vi.mock("@/hooks/useTerminal", () => ({ writeToSession: h.write }));
@@ -48,14 +48,13 @@ describe("MobileExtraKeysRow saved layout", () => {
     expect(h.write).not.toHaveBeenCalled();
   });
 
-  test("the passwords key opens the sheet for this terminal and types nothing", () => {
+  test("the passwords key opens the list for this terminal and types nothing", () => {
     useTerminalSettingsStore.setState({ extraKeys: [{ key: "Passwords" }] });
     const { container } = render(<MobileExtraKeysRow />);
     tap(rowKey(container, "Passwords")!);
-    expect(useMobileNavStore.getState().sheet).toEqual({ kind: "passwords", sessionId: "s1" });
+    expect(h.passwords).toHaveBeenCalledWith("s1");
     expect(h.key).not.toHaveBeenCalled();
     expect(h.write).not.toHaveBeenCalled();
-    useMobileNavStore.getState().closeSheet();
   });
 
   test("a chord key types its bytes, never a special key", () => {

@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import type { Connection, Identity, TerminalSession } from "@/types";
-import { getCommandRegions } from "@/hooks/useTerminal";
+import { cursorAtColon, getCommandRegions } from "@/hooks/useTerminal";
 import { appToast } from "@/services/appToast";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportAuditClientEvent } from "@/services/auditReporter";
@@ -69,8 +69,9 @@ async function findSudo(connection: Connection, can: Can): Promise<Found | null>
   if (!stored) return null;
   if (stored.useLogin) return { ...(await findLogin(connection, can)), ref: { kind: "sudo" } };
   return {
-    ref: { kind: "sudo" }, name: connection.name?.trim() || connection.host, username: connection.username, vaultId: connection.vault_id,
-    denied: false,
+    ref: { kind: "sudo" }, name: connection.name?.trim() || connection.host, username: connection.username,
+    // Never shared with a team, whatever vault the host is in.
+    vaultId: undefined, denied: false,
     password: stored.password,
     owner: { type: "connection", id: connection.id, name: connectionLabel(connection) },
   };
@@ -110,21 +111,22 @@ export async function listPasswords(sessionId: string, identities: Identity[]): 
   return entries;
 }
 
-const say = (key: string, options?: Record<string, string>) => i18n.t(`terminal.passwordPicker.${key}`, options);
+const say = (key: string, options: Record<string, string> = {}) => i18n.t(`terminal.passwordPicker.${key}`, options);
 
 /** Types the picked password into the terminal: refused at a shell prompt, where it would land in the
- *  history, and asked about when the shell does not say what it is doing. */
+ *  history, and asked about unless a running command shows what looks like a password prompt. */
 export async function insertPassword(sessionId: string, ref: PasswordRef, execute: boolean, confirmed = false): Promise<void> {
   const session = runnableSession(sessionId);
-  if (!session) return;
+  if (!session) return void appToast("error", i18n.t("terminal.passwordPicker.notConnected"));
   const found = await canFromStoresAsync().then((can) => findPassword(session, ref, can)).catch(() => null);
+  if (found?.denied) return void appToast("error", say("denied"));
   if (!found?.password) return void appToast("error", say("missing"));
-  if (found.denied) return void appToast("error", say("denied"));
 
   const targets = session.connectionName;
   const state = shellState(getCommandRegions(sessionId));
   if (state === "prompt") return void appToast("warning", i18n.t("snippets.sudo.skipped.atPrompt", { targets }), { duration: 8000 });
-  if (state === "unknown" && !confirmed) {
+  // A shell started inside this one (sudo -i, ssh) also counts as a running command.
+  if (!confirmed && !(state === "running" && cursorAtColon(sessionId))) {
     appToast("warning", say("unknown", { targets }), {
       duration: 15000,
       action: { label: i18n.t("snippets.sudo.sendAnyway"), onClick: () => void insertPassword(sessionId, ref, execute, true) },

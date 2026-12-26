@@ -13,7 +13,7 @@ import { guestTypingBlockedKey } from "@/utils/multiplayerControl";
 import i18n from "@/i18n";
 import type { SpecialKey } from "@/services/terminalKeyCore";
 import { haptic } from "@/lib/haptics";
-import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { openPasswordPicker } from "@/services/openPasswordPicker";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { DRAWER_TABS, KEY_HOLD_MS, KEY_TAP_SLOP_PX, PALETTE, keyFace, modTapAction, resolveExtraKeys, type DrawerKey, type ExtraKey, type KeyId } from "./extraKeysCore";
 
@@ -87,7 +87,7 @@ function useTerminalKeys(): KeysTarget {
     press: (key) => pressKey(sessionId, key),
     send: (k) => {
       if (k.kind === "chord") typeFromKeys(sessionId, k.bytes);
-      if (k.kind === "passwords") sendToSession(sessionId, (id) => useMobileNavStore.getState().openSheet({ kind: "passwords", sessionId: id }));
+      if (k.kind === "passwords") sendToSession(sessionId, openPasswordPicker);
     },
   };
 }

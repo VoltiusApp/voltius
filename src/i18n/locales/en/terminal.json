@@ -14,7 +14,8 @@
       "denied": "Your role can't view and copy this password.",
       "missing": "This password is no longer saved, or could not be read.",
       "unknown": "{{targets}}: Voltius can't tell whether a password is being asked for. Send only if it is.",
-      "notSent": "{{targets}}: the password was not sent."
+      "notSent": "{{targets}}: the password was not sent.",
+      "notConnected": "Passwords can only be inserted into your own connected terminals."
     },
     "shared": {
       "copied": "Copied",

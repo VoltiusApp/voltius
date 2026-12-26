@@ -14,7 +14,8 @@
       "denied": "Deine Rolle darf dieses Passwort nicht ansehen und kopieren.",
       "missing": "Dieses Passwort ist nicht mehr gespeichert oder konnte nicht gelesen werden.",
       "unknown": "{{targets}}: Voltius kann nicht erkennen, ob nach einem Passwort gefragt wird. Nur senden, wenn das so ist.",
-      "notSent": "{{targets}}: Das Passwort wurde nicht gesendet."
+      "notSent": "{{targets}}: Das Passwort wurde nicht gesendet.",
+      "notConnected": "Passwörter können nur in eigene, verbundene Terminals eingefügt werden."
     },
     "shared": {
       "copied": "Kopiert",

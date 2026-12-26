@@ -39,6 +39,25 @@ describe("extra-keys layout setting", () => {
     expect(useTerminalSettingsStore.getState().extraKeys).toEqual(custom);
   });
 
+  const oldDefault: ExtraKeyEntry[] = DEFAULT_EXTRA_KEYS.map((e) =>
+    e.key === "Passwords" ? { key: "-", alt: "|" } : e.key === "/" ? { key: "/", alt: "\\" } : { ...e });
+
+  test("an older version's untouched row gains the passwords key", async () => {
+    await appSettingsHandler.import({ terminal: { extraKeys: oldDefault } });
+    expect(useTerminalSettingsStore.getState().extraKeys).toEqual(DEFAULT_EXTRA_KEYS);
+  });
+
+  test("the old row, put back by hand, survives a sync that changes another setting", async () => {
+    useTerminalSettingsStore.setState({ extraKeys: oldDefault });
+    const local = appSettingsHandler.export();
+    const remote = { terminal: { cursorStyle: "block" }, clocks: { "terminal.cursorStyle": "2999-01-01T00:00:00.000Z" } };
+    const merged = appSettingsHandler.merge!(local, remote, "", "2999-01-01T00:00:00.000Z");
+    expect(merged.updated).toBe(true);
+    await appSettingsHandler.import(merged.value);
+    expect(useTerminalSettingsStore.getState().extraKeys).toEqual(oldDefault);
+    expect(useTerminalSettingsStore.getState().cursorStyle).toBe("block");
+  });
+
   test("an absent or malformed leaf leaves the local layout alone", async () => {
     useTerminalSettingsStore.setState({ extraKeys: custom });
     await appSettingsHandler.import({ terminal: { cursorStyle: "bar" } });

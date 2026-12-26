@@ -14,7 +14,8 @@
       "denied": "Vaše role nemůže toto heslo zobrazit a kopírovat.",
       "missing": "Toto heslo už není uložené nebo je nelze načíst.",
       "unknown": "{{targets}}: Voltius nepozná, jestli se něco ptá na heslo. Odešlete jen tehdy, když ano.",
-      "notSent": "{{targets}}: heslo nebylo odesláno."
+      "notSent": "{{targets}}: heslo nebylo odesláno.",
+      "notConnected": "Hesla lze vložit jen do vlastních připojených terminálů."
     },
     "shared": {
       "copied": "Zkopírováno",

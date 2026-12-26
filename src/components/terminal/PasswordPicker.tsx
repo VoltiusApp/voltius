@@ -7,6 +7,9 @@ import { VaultBadge } from "@/components/shared/VaultBadge";
 import { usePasswordEntries, type PasswordRow } from "@/hooks/usePasswordEntries";
 import { focusSession } from "@/hooks/useTerminal";
 import { insertPassword } from "@/services/passwordPicker";
+import { useSessionStore } from "@/stores/sessionStore";
+import { useUIStore } from "@/stores/uiStore";
+import { isRunnableSession } from "@/utils/sessionType";
 
 const rowId = (idx: number) => `password-row-${idx}`;
 
@@ -24,6 +27,13 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${selected}"]`)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+
+  const active = useSessionStore((s) => s.activeSessionId);
+  const [openedOn] = useState(active);
+  const running = useSessionStore((s) => s.sessions.some((x) => x.id === sessionId && isRunnableSession(x)));
+  const inTerminal = useUIStore((s) => s.activeNav === "terminal");
+  const outOfSight = active !== openedOn || !running || !inTerminal;
+  useEffect(() => { if (outOfSight) onClose(); }, [outOfSight, onClose]);
 
   const close = () => {
     onClose();

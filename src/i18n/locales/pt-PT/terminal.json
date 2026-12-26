@@ -14,7 +14,8 @@
       "denied": "A sua função não pode ver e copiar esta palavra-passe.",
       "missing": "Esta palavra-passe já não está guardada ou não pôde ser lida.",
       "unknown": "{{targets}}: o Voltius não sabe se está a ser pedida uma palavra-passe. Envie só se estiver.",
-      "notSent": "{{targets}}: a palavra-passe não foi enviada."
+      "notSent": "{{targets}}: a palavra-passe não foi enviada.",
+      "notConnected": "As palavras-passe só podem ser inseridas nos seus próprios terminais ligados."
     },
     "shared": {
       "copied": "Copiado",

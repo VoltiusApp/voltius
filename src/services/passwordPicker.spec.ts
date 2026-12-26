@@ -8,15 +8,17 @@ const h = vi.hoisted(() => ({
   secrets: {} as Record<string, string>,
   locked: false,
   regions: [] as unknown[],
+  atColon: true,
   granted: new Set<string>(),
   controlled: true,
+  connectionVault: undefined as string | undefined,
   identities: {} as Record<string, unknown>,
   login: { username: "deploy", password: "login-pw" } as { username: string; password?: string; identityId?: string },
   session: { id: "s1", type: "ssh", status: "connected", connectionId: "c1", connectionName: "web-01" },
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions }));
+vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: () => h.regions, cursorAtColon: () => h.atColon }));
 vi.mock("@/services/appToast", () => ({ appToast: h.toast }));
 vi.mock("@/services/auditContextResolver", () => ({ auditContextForVaultId: (id?: string) => ({ kind: "team", teamId: id ?? "personal" }) }));
 vi.mock("@/services/auditReporter", () => ({ reportAuditClientEvent: h.audit }));
@@ -34,7 +36,7 @@ vi.mock("@/services/vault", () => ({
 vi.mock("@/services/sessionInput", () => ({ sendSessionInput: h.send }));
 vi.mock("@/services/broadcast", () => ({ hasInputControl: () => h.controlled }));
 vi.mock("@/stores/connectionStore", () => ({
-  findAnyConnection: (id: string) => (id === "c1" ? { id, name: "web-01", host: "10.0.0.1", username: "deploy" } : undefined),
+  findAnyConnection: (id: string) => (id === "c1" ? { id, name: "web-01", host: "10.0.0.1", username: "deploy", vault_id: h.connectionVault } : undefined),
 }));
 vi.mock("@/stores/sessionStore", () => ({
   encodeSessionText: (_id: string, text: string) => new TextEncoder().encode(text),
@@ -59,8 +61,10 @@ beforeEach(() => {
   };
   h.locked = false;
   h.regions = running;
+  h.atColon = true;
   h.granted = new Set(["VIEW_SECRETS", "COPY_SECRETS"]);
   h.controlled = true;
+  h.connectionVault = undefined;
   h.identities = { i1: mine, i2: shared };
   h.login = { username: "deploy", password: "login-pw" };
   h.session = { ...h.session, type: "ssh", status: "connected" };
@@ -126,6 +130,28 @@ describe("insertPassword", () => {
     await insertPassword("s1", { kind: "login" }, true);
     expect(h.send).not.toHaveBeenCalled();
     expect(toastKeys()).toEqual(["snippets.sudo.skipped.atPrompt"]);
+  });
+
+  it("asks first in a shell started inside this one, which shows its own prompt", async () => {
+    h.atColon = false;
+    await insertPassword("s1", { kind: "sudo" }, true);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(toastKeys()).toEqual(["terminal.passwordPicker.unknown"]);
+  });
+
+  it("says so when the terminal closed or disconnected meanwhile", async () => {
+    h.session = { ...h.session, status: "disconnected" };
+    await insertPassword("s1", { kind: "sudo" }, true);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(toastKeys()).toEqual(["terminal.passwordPicker.notConnected"]);
+  });
+
+  it("keeps the use of my own sudo password on a team host out of the team's log", async () => {
+    h.connectionVault = "team-1";
+    h.granted = new Set();
+    await insertPassword("s1", { kind: "sudo" }, true);
+    expect(typed()).toEqual(["sudo-pw\r"]);
+    expect(h.audit).toHaveBeenCalledWith({ kind: "team", teamId: "personal" }, "secret.viewed", expect.anything());
   });
 
   it("asks first when the shell reports nothing, and a prompt seen since then still wins", async () => {

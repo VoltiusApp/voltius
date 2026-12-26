@@ -21,7 +21,6 @@ import { useUIStore } from "@/stores/uiStore";
 import { getToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { matchOmniInTerminal, matchShortcut, runSessionShortcut, type SessionShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
-import { isRunnableSession } from "@/utils/sessionType";
 import { isStrayEscape } from "@/utils/strayEscape";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -48,6 +47,7 @@ import { createOutputDecoder, encodeTerminalInput, type OutputDecoder } from "@/
 import i18n from "@/i18n";
 import { pasteClipboardImage } from "@/services/terminalImagePaste";
 import { appToast } from "@/services/appToast";
+import { openPasswordPicker } from "@/services/openPasswordPicker";
 import { isPlainSsh, tmuxOnConnect } from "@/services/tmuxOnConnect";
 import type { TerminalTransport } from "@/types";
 
@@ -663,13 +663,16 @@ export function clearTerminal(sessionId: string): void {
   anyTerminal(sessionId)?.terminal.clear();
 }
 
-export function selectAllTerminal(sessionId: string): void {
-  anyTerminal(sessionId)?.terminal.selectAll();
+/** Whether the cursor follows a colon, as password prompts do in every language. False in full-screen programs. */
+export function cursorAtColon(sessionId: string): boolean {
+  const buffer = terminalCache.get(sessionId)?.terminal.buffer.active;
+  if (buffer?.type !== "normal") return false;
+  const line = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(false, 0, buffer.cursorX) ?? "";
+  return /[:：]\s*$/.test(line);
 }
 
-function openPasswordPicker(sessionId: string): void {
-  const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
-  if (session && isRunnableSession(session)) useUIStore.getState().setPasswordPickerFor(sessionId);
+export function selectAllTerminal(sessionId: string): void {
+  anyTerminal(sessionId)?.terminal.selectAll();
 }
 
 const TERMINAL_ACTION_SHORTCUTS: readonly SessionShortcut[] = [

@@ -14,7 +14,8 @@
       "denied": "Sua função não pode ver e copiar esta senha.",
       "missing": "Esta senha não está mais salva ou não pôde ser lida.",
       "unknown": "{{targets}}: o Voltius não sabe se uma senha está sendo pedida. Envie só se estiver.",
-      "notSent": "{{targets}}: a senha não foi enviada."
+      "notSent": "{{targets}}: a senha não foi enviada.",
+      "notConnected": "As senhas só podem ser inseridas nos seus próprios terminais conectados."
     },
     "shared": {
       "copied": "Copiado",
