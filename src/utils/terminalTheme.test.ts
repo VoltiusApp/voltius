@@ -80,6 +80,16 @@ describe("loadTerminalFont", () => {
     expect(load).toHaveBeenCalledWith("14px 'JetBrains Mono', monospace");
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
   });
+
+  test("a family that isn't valid CSS is skipped instead of throwing", () => {
+    const load = vi.fn(async () => []);
+    const check = vi.fn(() => {
+      throw new SyntaxError("Could not resolve as a font");
+    });
+    const doc = { fonts: { load, check } } as unknown as Document;
+    expect(() => loadTerminalFont(doc, "3270 Nerd Font, monospace", 14)).not.toThrow();
+    expect(load).not.toHaveBeenCalled();
+  });
 });
 
 describe("scheduleTerminalFontRefresh", () => {

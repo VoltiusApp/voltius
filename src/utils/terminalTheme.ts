@@ -49,6 +49,15 @@ export function setTerminalRefit(term: Terminal, refit: () => void): () => void 
   };
 }
 
+function isFontPending(fonts: FontFaceSet, spec: string): boolean {
+  try {
+    return !fonts.check?.(spec);
+  } catch {
+    // check() throws on a family that isn't valid CSS, such as an unquoted "3270 Nerd Font".
+    return false;
+  }
+}
+
 // Canvas/WebGL draws do not trigger lazy @font-face downloads on WebKit, and
 // FontFaceSet.load() resolves without firing loadingdone in WebKitGTK (default text loads the latin subset).
 export function loadTerminalFont(
@@ -62,7 +71,7 @@ export function loadTerminalFont(
   const size = fontSize ?? 14;
   const pending = ["", "bold "]
     .map((prefix) => `${prefix}${size}px ${fontFamily}`)
-    .filter((spec) => !fonts.check?.(spec));
+    .filter((spec) => isFontPending(fonts, spec));
   if (pending.length === 0) return;
   void Promise.all(pending.map((spec) => fonts.load(spec).catch(() => []))).then((results) => {
     if (results.some((faces) => faces.length > 0)) onLoaded?.();
