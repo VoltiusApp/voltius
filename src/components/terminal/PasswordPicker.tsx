@@ -9,18 +9,24 @@ import { focusSession } from "@/hooks/useTerminal";
 import { insertPassword } from "@/services/passwordPicker";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
-import { useWindowDocument, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
+import { useWindowDocument, useWorkspaceWindow, windowOf } from "@/stores/workspaceWindowScope";
 import { isRunnableSession } from "@/utils/sessionType";
 
-/** Resolves once Enter is let go in `doc`. */
+/** Resolves once Enter is let go in `doc`. macOS reports no release of a key while Cmd is held, and a window that
+ *  loses the focus sees none at all. */
 const enterReleased = (doc: Document) => new Promise<void>((resolve) => {
-  const onKeyUp = (e: globalThis.KeyboardEvent) => {
-    if (e.key !== "Enter") return;
-    doc.removeEventListener("keyup", onKeyUp, true);
+  const listening = new AbortController();
+  const options = { capture: true, signal: listening.signal };
+  const done = () => {
+    listening.abort();
     resolve();
   };
-  doc.addEventListener("keyup", onKeyUp, true);
+  doc.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === "Meta") done(); }, options);
+  windowOf(doc).addEventListener("blur", (e) => { if (e.target === e.currentTarget) done(); }, options);
 });
+
+/** Long enough for the second press of a double Enter to miss the terminal. */
+const DOUBLE_ENTER_MS = 500;
 
 const rowId = (idx: number) => `password-row-${idx}`;
 
@@ -58,9 +64,10 @@ export default function PasswordPicker({ sessionId, onClose }: { sessionId: stri
     if (!row || row.entry.denied) return;
     onClose();
     // Not before the password is typed: a held or second Enter would answer the prompt with an empty line.
-    void Promise.all([insertPassword(sessionId, row.entry.ref, execute), released?.()]).then(([asking]) => {
+    void Promise.all([insertPassword(sessionId, row.entry.ref, execute), released?.()]).then(async ([asking]) => {
+      if (asking) await new Promise((resolve) => setTimeout(resolve, DOUBLE_ENTER_MS));
       const untouched = sessionStore.getState().activeSessionId === openedOn && doc.activeElement === doc.body;
-      if (!asking && untouched) focusSession(sessionId);
+      if (untouched) focusSession(sessionId);
     });
   };
   const move = (step: number) => {

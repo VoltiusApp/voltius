@@ -46,34 +46,59 @@ test("Enter inserts the first password with Enter", async () => {
   fireEvent.keyDown(input(), { key: "Enter" });
   expect(h.insert).toHaveBeenCalledWith("s1", { kind: "sudo" }, true);
   expect(onClose).toHaveBeenCalled();
-
 });
 
 test("the terminal gets the keyboard back only once the password was typed and Enter let go", async () => {
   onClose.mockImplementation(cleanup);
   const field = document.body.appendChild(document.createElement("input"));
   const cases = [
-    { asking: false, meanwhile: () => {}, focused: 1 },
-    { asking: true, meanwhile: () => {}, focused: 0 },
-    { asking: false, meanwhile: () => useSessionStore.setState({ activeSessionId: "s2" }), focused: 0 },
-    { asking: false, meanwhile: () => field.focus(), focused: 0 },
+    { meanwhile: () => {}, focused: 1 },
+    { meanwhile: () => useSessionStore.setState({ activeSessionId: "s2" }), focused: 0 },
+    { meanwhile: () => field.focus(), focused: 0 },
   ];
-  for (const { asking, meanwhile, focused } of cases) {
+  for (const { meanwhile, focused } of cases) {
     useSessionStore.setState({ activeSessionId: "s1" });
     field.blur();
     h.focus.mockClear();
-    let settle!: (asking: boolean) => void;
-    h.insert.mockReturnValueOnce(new Promise<boolean>((resolve) => { settle = resolve; }));
+    let typed!: (asking: boolean) => void;
+    h.insert.mockReturnValueOnce(new Promise<boolean>((resolve) => { typed = resolve; }));
     await open();
     fireEvent.keyDown(input(), { key: "Enter" });
     fireEvent.keyUp(document.body, { key: "Shift" });
     meanwhile();
-    await act(async () => settle(asking));
+    await act(async () => typed(false));
     expect(h.focus).not.toHaveBeenCalled();
     await act(async () => { fireEvent.keyUp(document.body, { key: "Enter" }); });
     expect(h.focus).toHaveBeenCalledTimes(focused);
   }
   field.remove();
+  onClose.mockReset();
+});
+
+test("while it asks first, a double Enter misses the terminal, which then gets the keyboard back", async () => {
+  onClose.mockImplementation(cleanup);
+  h.insert.mockResolvedValueOnce(true);
+  await open();
+  vi.useFakeTimers();
+  fireEvent.keyDown(input(), { key: "Enter" });
+  await act(async () => { fireEvent.keyUp(document.body, { key: "Enter" }); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  expect(h.focus).not.toHaveBeenCalled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  expect(h.focus).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+  onClose.mockReset();
+});
+
+test("a release the window never sees does not keep the keyboard from the terminal", async () => {
+  onClose.mockImplementation(cleanup);
+  for (const leave of [() => fireEvent.keyUp(document.body, { key: "Meta" }), () => fireEvent.blur(window)]) {
+    h.focus.mockClear();
+    await open();
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await act(async () => { leave(); });
+    expect(h.focus).toHaveBeenCalledTimes(1);
+  }
   onClose.mockReset();
 });
 

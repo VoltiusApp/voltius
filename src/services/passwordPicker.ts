@@ -117,7 +117,7 @@ export async function listPasswords(sessionId: string, identities: Identity[]): 
 
 const say = (key: string, options: Record<string, string> = {}) => i18n.t(`terminal.passwordPicker.${key}`, options);
 
-/** Tells whether the terminal is still connected and the one in front of its window, and when that ends: after a
+/** Tells whether the terminal is still connected and its tab the selected one, and when that ends: after a
  *  reconnect the same tab may show a shell prompt. */
 function watchTerminal(sessionId: string) {
   const scope = sessionWindowScope(sessionId);
