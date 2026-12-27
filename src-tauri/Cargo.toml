@@ -125,6 +125,8 @@ windows = { version = "0.101", features = ["Security_Credentials_UI", "Security_
 windows-future = "0.101"
 # Same major as wry's, so the controller tauri hands out has matching types.
 webview2-com = "0.39"
+# The version webview2-com is built on, for casting its interfaces.
+windows-core = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The same WebKit settings used by Tauri; allow the saved terminal windows to reopen at launch.
