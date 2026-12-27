@@ -289,7 +289,6 @@
         "noPassword": "{{targets}}: no sudo password saved.",
         "atPrompt": "{{targets}}: no command is running, so nothing is asking for a password."
       },
-      "unknown": "{{targets}}: shell integration is off, so Voltius can't tell whether sudo is asking. Send only if it is.",
       "sendAnyway": "Send anyway",
       "mixed": "\"{{name}}\" was not run: {{variable}} only works as the whole snippet, run from a terminal."
     }

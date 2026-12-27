@@ -289,7 +289,6 @@
         "noPassword": "{{targets}}: kein Sudo-Passwort gespeichert.",
         "atPrompt": "{{targets}}: Es läuft kein Befehl, also fragt nichts nach einem Passwort."
       },
-      "unknown": "{{targets}}: Die Shell-Integration ist aus, daher kann Voltius nicht erkennen, ob sudo fragt. Nur senden, wenn es fragt.",
       "sendAnyway": "Trotzdem senden",
       "mixed": "„{{name}}“ wurde nicht ausgeführt: {{variable}} funktioniert nur als ganzes Snippet, aus einem Terminal gestartet."
     }

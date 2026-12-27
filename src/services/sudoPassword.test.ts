@@ -54,10 +54,13 @@ describe("shellState", () => {
     promptLine: 0, input: null, outputLine: null, endLine: null, exitCode: null, startedAt: null, endedAt: null, ...over,
   });
 
-  it("is unknown without OSC 133 marks", () => expect(shellState([])).toBe("unknown"));
-  it("is running between C and D", () => expect(shellState([region({ outputLine: 1, startedAt: 1 })])).toBe("running"));
+  it("is unknown without OSC 133 marks", () => expect(shellState([], true)).toBe("unknown"));
+  it("is asking when a running command shows a password prompt", () => expect(shellState([region({ outputLine: 1, startedAt: 1 })], true)).toBe("asking"));
+  it("is unknown while a command runs without one, as in the shell sudo su opened", () => {
+    expect(shellState([region({ outputLine: 1, startedAt: 1 })], false)).toBe("unknown");
+  });
   it("is at the prompt once the command ended", () => {
-    expect(shellState([region({ outputLine: 1, startedAt: 1, endedAt: 2 }), region({ promptLine: 3 })])).toBe("prompt");
+    expect(shellState([region({ outputLine: 1, startedAt: 1, endedAt: 2 }), region({ promptLine: 3 })], true)).toBe("prompt");
   });
 });
 
@@ -68,11 +71,11 @@ describe("planSudoPassword", () => {
     connectionOf: (id) => (id === "c1" ? web : undefined),
     readStored: async () => encodeSudoPassword({ password: "pw", useLogin: false }),
     loginPassword: async () => "login-pw",
-    shellStateOf: () => "running",
+    shellStateOf: () => "asking",
     ...over,
   });
 
-  it("sends the host's own password while a command runs", async () => {
+  it("sends the host's own password when it is asked for", async () => {
     expect(await planSudoPassword(target(), deps())).toMatchObject({ kind: "send", password: "pw" });
   });
 
@@ -87,7 +90,7 @@ describe("planSudoPassword", () => {
     expect(readStored).not.toHaveBeenCalled();
   });
 
-  it("asks first when the shell reports nothing", async () => {
+  it("asks first when nothing shows a password prompt", async () => {
     expect(await planSudoPassword(target(), deps({ shellStateOf: () => "unknown" }))).toMatchObject({ kind: "ask", password: "pw" });
   });
 

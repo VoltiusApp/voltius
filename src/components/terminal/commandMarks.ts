@@ -101,14 +101,20 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
     tracked = kept.reverse();
   };
 
+  const openRegion = (prompt: LineMark) => {
+    firstPrompt ??= prompt;
+    const region: Tracked = { prompt, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, clipped: false };
+    tracked.push(region);
+    return region;
+  };
+
   const handlers = new Map<string, (current: Tracked | undefined, args: string[]) => void>(Object.entries({
     A: (current) => {
       const mark = source.mark();
       if (!mark) return;
       // Two emitters (ours and the user's prompt) mark the same prompt twice.
       if (current && !current.output && current.prompt.line === mark.line) return mark.dispose();
-      firstPrompt ??= mark;
-      tracked.push({ prompt: mark, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, clipped: false });
+      openRegion(mark);
     },
     B: (current) => {
       if (!current || current.output) return;
@@ -118,9 +124,13 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       current.input = { mark, col: source.col() };
     },
     C: (current) => {
-      if (!current || current.output) return;
-      current.output = source.mark();
-      if (current.output) current.startedAt = source.now();
+      if (current?.output) return;
+      const mark = source.mark();
+      if (!mark) return;
+      // tmux's first screen is a snapshot, which carries no prompt mark.
+      const region = current ?? openRegion(mark);
+      region.output = mark;
+      region.startedAt = source.now();
     },
     // Shells report the last status at every prompt, so a D with no command before it means nothing.
     D: (current, args) => {

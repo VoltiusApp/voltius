@@ -277,7 +277,6 @@
         "noPassword": "{{targets}}：没有保存 sudo 密码。",
         "atPrompt": "{{targets}}：没有正在运行的命令，因此没有程序在询问密码。"
       },
-      "unknown": "{{targets}}：Shell 集成已关闭，Voltius 无法判断 sudo 是否在询问密码。仅在它询问时发送。",
       "sendAnyway": "仍然发送",
       "mixed": "“{{name}}”未运行：{{variable}} 只能作为整个代码片段，从终端运行。"
     }

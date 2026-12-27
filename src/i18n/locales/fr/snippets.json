@@ -289,7 +289,6 @@
         "noPassword": "{{targets}} : aucun mot de passe sudo enregistré.",
         "atPrompt": "{{targets}} : aucune commande en cours, donc rien ne demande de mot de passe."
       },
-      "unknown": "{{targets}} : l'intégration du shell est désactivée, Voltius ne peut pas savoir si sudo demande le mot de passe. N'envoyez que si c'est le cas.",
       "sendAnyway": "Envoyer quand même",
       "mixed": "« {{name}} » n'a pas été lancé : {{variable}} ne fonctionne que comme snippet entier, lancé depuis un terminal."
     }

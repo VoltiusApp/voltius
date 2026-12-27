@@ -11,14 +11,14 @@ import {
 
 // Lazy: these modules import the session store, which imports the snippet runners.
 async function liveDeps(): Promise<SudoDeps> {
-  const [{ getSecret }, { resolveConnectionCredentials }, { getCommandRegions }] = await Promise.all([
+  const [{ getSecret }, { resolveConnectionCredentials }, { cursorAtPasswordPrompt, getCommandRegions }] = await Promise.all([
     import("@/services/vault"), import("@/services/credentials"), import("@/hooks/useTerminal"),
   ]);
   return {
     connectionOf: findAnyConnection,
     readStored: (id) => getSecret(sudoPasswordKey(id)),
     loginPassword: async (connection) => (await resolveConnectionCredentials(connection, { skipPick: true })).password ?? null,
-    shellStateOf: (id) => shellState(getCommandRegions(id)),
+    shellStateOf: (id) => shellState(getCommandRegions(id), cursorAtPasswordPrompt(id)),
   };
 }
 
