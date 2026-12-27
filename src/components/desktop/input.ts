@@ -221,7 +221,7 @@ export class InputBatcher {
 
 export interface Box { left: number; top: number; width: number; height: number }
 
-function fitted(box: Box, width: number, height: number) {
+export function fitted(box: Box, width: number, height: number) {
   const scale = Math.min(box.width / width, box.height / height);
   if (!(scale > 0) || !Number.isFinite(scale)) return null;
   return { scale, left: box.left + (box.width - width * scale) / 2, top: box.top + (box.height - height * scale) / 2 };

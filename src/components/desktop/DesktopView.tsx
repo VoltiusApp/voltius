@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   desktopClose, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
@@ -14,7 +14,8 @@ import { DesktopToolbar } from "./DesktopToolbar";
 import { DesktopDropOverlay } from "./DesktopDropOverlay";
 import { FilesTray } from "./FilesTray";
 import { filesDisabledReason, type RemoteList } from "@/lib/desktop/remoteFiles";
-import { CTRL_ALT_DEL, SUPER_TAP } from "./input";
+import { pointerCss, pointerScale } from "@/lib/desktop/pointer";
+import { CTRL_ALT_DEL, fitted, SUPER_TAP } from "./input";
 import { desktopDropSource, sendLocalFiles, useDesktopDrop } from "./useDesktopDrop";
 import { useDesktopInput } from "./useDesktopInput";
 import { useDesktopTouch } from "./useDesktopTouch";
@@ -58,6 +59,22 @@ function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: Deskto
       clearTimeout(timer);
     };
   }, [areaRef, desk, enabled]);
+}
+
+/** CSS pixels per remote pixel as drawn. The bounding box includes the UI scale, whose changes resize the area. */
+function usePictureScale(
+  areaRef: RefObject<HTMLDivElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, width: number, height: number, mode: DesktopScale,
+): number {
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const area = areaRef.current;
+    const canvas = canvasRef.current;
+    if (!area || !canvas) return;
+    const observer = new (windowOf(area).ResizeObserver)(() => setScale(fitted(canvas.getBoundingClientRect(), width, height)?.scale ?? 1));
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [areaRef, canvasRef, width, height, mode]);
+  return scale;
 }
 
 function DesktopScreen({ desk, state, info, visible, active, compact = false }: Omit<ViewProps, "sessionId"> & {
@@ -125,6 +142,8 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const filesReason = filesDisabledReason(state.protocol, state.fileCopy, state.viewOnly, t);
   const copied = state.remoteFiles ?? NO_FILES;
   const dpr = windowOf(doc).devicePixelRatio || 1;
+  const cursorScale = pointerScale(usePictureScale(areaRef, canvasRef, state.width, state.height, scale), dpr);
+  const cursor = useMemo(() => pointerCss(state.cursor, cursorScale, platform !== "linux"), [state.cursor, cursorScale, platform]);
   const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible ? desktopDropSource(platform, compact) : null, filesReason);
 
   return (
@@ -180,7 +199,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
             aria-label={info.name}
             className={`block outline-hidden touch-none ${native ? "m-auto shrink-0" : "absolute inset-0 w-full h-full object-contain"}`}
             style={{
-              cursor: state.cursor,
+              cursor,
               ...(native && { width: state.width / dpr, height: state.height / dpr }),
             }}
           />
