@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@/lib/invoke";
+import { quoteFamily, stripQuotes } from "@/utils/fontStack";
 
 export interface SystemFont {
   family: string;
@@ -32,13 +33,13 @@ export function useSystemFonts(): SystemFont[] | null {
 
 /** The first family in a CSS font stack, unquoted — what the picker shows as the
  *  current selection and what it matches against the installed list. */
-export function primaryFamily(fontFamily: string): string {
-  return (fontFamily.split(",")[0] ?? "").trim().replace(/^['"]|['"]$/g, "");
+export function primaryFamily(fontFamily: string | undefined): string {
+  return stripQuotes((fontFamily?.split(",")[0] ?? "").trim()).replace(/\\(['\\])/g, "$1");
 }
 
 /** Always quotes the family, matching the preset stacks (`'JetBrains Mono', monospace`)
  *  so a system pick and its preset twin compare equal. The generic tail is what keeps
  *  an unresolvable family from falling through to a proportional default (#196). */
 export function toFontStack(family: string, generic: string): string {
-  return `'${family.replace(/'/g, "\\'")}', ${generic}`;
+  return `${quoteFamily(family)}, ${generic}`;
 }

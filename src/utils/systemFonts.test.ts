@@ -14,8 +14,9 @@ describe("primaryFamily", () => {
     expect(primaryFamily('"Fira Code", monospace')).toBe("Fira Code");
   });
 
-  it("returns an empty string for an empty stack", () => {
+  it("returns an empty string for an empty or missing stack", () => {
     expect(primaryFamily("")).toBe("");
+    expect(primaryFamily(undefined)).toBe("");
   });
 });
 
@@ -30,8 +31,13 @@ describe("toFontStack", () => {
     expect(toFontStack("Bob's Mono", "monospace")).toBe("'Bob\\'s Mono', monospace");
   });
 
+  it("escapes a backslash, which would swallow the closing quote", () => {
+    expect(toFontStack("Mono\\", "monospace")).toBe("'Mono\\\\', monospace");
+  });
+
   it("round-trips through primaryFamily", () => {
-    const family = "MesloLGS NF";
-    expect(primaryFamily(toFontStack(family, "monospace"))).toBe(family);
+    for (const family of ["MesloLGS NF", "Bob's Mono", "Mono\\"]) {
+      expect(primaryFamily(toFontStack(family, "monospace"))).toBe(family);
+    }
   });
 });
