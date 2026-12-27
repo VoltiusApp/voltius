@@ -61,19 +61,19 @@ function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: Deskto
   }, [areaRef, desk, enabled]);
 }
 
-/** CSS pixels per remote pixel while the picture is fitted into the area. */
-function useFitScale(areaRef: RefObject<HTMLDivElement | null>, width: number, height: number, enabled: boolean): number {
+/** CSS pixels per remote pixel as drawn. The bounding box includes the UI scale, whose changes resize the area. */
+function usePictureScale(
+  areaRef: RefObject<HTMLDivElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, width: number, height: number, mode: DesktopScale,
+): number {
   const [scale, setScale] = useState(1);
   useEffect(() => {
     const area = areaRef.current;
-    if (!area || !enabled) return;
-    const observer = new (windowOf(area).ResizeObserver)(() => {
-      const box = { left: 0, top: 0, width: area.clientWidth, height: area.clientHeight };
-      setScale(fitted(box, width, height)?.scale ?? 1);
-    });
+    const canvas = canvasRef.current;
+    if (!area || !canvas) return;
+    const observer = new (windowOf(area).ResizeObserver)(() => setScale(fitted(canvas.getBoundingClientRect(), width, height)?.scale ?? 1));
     observer.observe(area);
     return () => observer.disconnect();
-  }, [areaRef, width, height, enabled]);
+  }, [areaRef, canvasRef, width, height, mode]);
   return scale;
 }
 
@@ -142,9 +142,8 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const filesReason = filesDisabledReason(state.protocol, state.fileCopy, state.viewOnly, t);
   const copied = state.remoteFiles ?? NO_FILES;
   const dpr = windowOf(doc).devicePixelRatio || 1;
-  const fitScale = useFitScale(areaRef, state.width, state.height, !native);
-  const cursorScale = pointerScale(native ? 1 / dpr : fitScale, dpr);
-  const cursor = useMemo(() => pointerCss(state.cursor, cursorScale), [state.cursor, cursorScale]);
+  const cursorScale = pointerScale(usePictureScale(areaRef, canvasRef, state.width, state.height, scale), dpr);
+  const cursor = useMemo(() => pointerCss(state.cursor, cursorScale, platform !== "linux"), [state.cursor, cursorScale, platform]);
   const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible ? desktopDropSource(platform, compact) : null, filesReason);
 
   return (

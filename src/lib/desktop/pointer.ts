@@ -1,9 +1,6 @@
 export interface PointerImage { canvas: HTMLCanvasElement; hotX: number; hotY: number }
 export type Pointer = "none" | "default" | PointerImage;
 
-/** WebKitGTK ignores the resolution of an image-set cursor: it stays full size and its hotspot moves. */
-const honoursImageSet = () => !navigator.userAgent.includes("X11");
-
 function shrink(image: HTMLCanvasElement, scale: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -16,12 +13,14 @@ function shrink(image: HTMLCanvasElement, scale: number): HTMLCanvasElement {
  *  pixel, where the pointer would be hard to see, and never grows. */
 export const pointerScale = (pictureScale: number, dpr: number) => Math.min(Math.max(pictureScale, 1 / dpr), 1);
 
-export function pointerCss(pointer: Pointer, scale: number): string {
+/** `imageSet` false for WebKitGTK, which ignores an image-set cursor's resolution but still moves its hotspot. */
+export function pointerCss(pointer: Pointer, scale: number, imageSet: boolean): string {
   if (typeof pointer === "string") return pointer;
   const { canvas, hotX, hotY } = pointer;
-  const hot = (at: number, size: number) => Math.floor(Math.min(at, size - 1) * scale);
-  const tail = `${hot(hotX, canvas.width)} ${hot(hotY, canvas.height)}, default`;
-  if (scale === 1) return `url(${canvas.toDataURL()}) ${tail}`;
-  if (honoursImageSet()) return `image-set(url("${canvas.toDataURL()}") ${1 / scale}x) ${tail}`;
-  return `url(${shrink(canvas, scale).toDataURL()}) ${tail}`;
+  const image = imageSet || scale === 1 ? canvas : shrink(canvas, scale);
+  const drawn = image === canvas ? scale : 1;
+  const hot = (at: number, size: number) => Math.floor(Math.min(at * scale, (size - 1) * drawn));
+  const url = `url("${image.toDataURL()}")`;
+  const source = drawn === 1 ? url : `image-set(${url} ${1 / scale}x)`;
+  return `${source} ${hot(hotX, image.width)} ${hot(hotY, image.height)}, default`;
 }
