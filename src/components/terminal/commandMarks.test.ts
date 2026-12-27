@@ -96,9 +96,17 @@ describe("createCommandTracker", () => {
     expect(tracker.regions().map((r) => [r.exitCode, r.endedAt])).toEqual([[null, 1000], [null, 1000]]);
   });
 
+  it("records a command whose prompt was never marked", () => {
+    const { tracker, at } = harness();
+    at(4, "C");
+    expect(tracker.regions()).toEqual([{ promptLine: 4, ...idle, outputLine: 4, startedAt: 1000 }]);
+    at(6, "D;1");
+    at(6, "A");
+    expect(tracker.regions()).toMatchObject([{ outputLine: 4, endLine: 6, exitCode: 1, endedAt: 1000 }, { promptLine: 6 }]);
+  });
+
   it("ignores marks with no prompt before them and unknown kinds", () => {
     const { tracker, at } = harness();
-    at(0, "C");
     at(0, "D;0");
     at(0, "B");
     at(0, "P;k=s");
@@ -240,6 +248,15 @@ describe("outputSpans", () => {
       { start: 4, end: 8, open: false },
     ]);
     expect(tracker.outputSpans(3, 100, 50)).toEqual([{ start: 4, end: 8, open: false }]);
+  });
+
+  it("counts the text above a first command without a prompt mark as output of its own", () => {
+    const { tracker, at } = harness();
+    at(3, "C");
+    expect(tracker.outputSpans(0, 100, 50)).toEqual([
+      { start: 0, end: 3, open: false },
+      { start: 3, end: 50, open: true },
+    ]);
   });
 
   it("drops the text above the first prompt once that prompt is trimmed or erased", () => {

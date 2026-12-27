@@ -289,7 +289,6 @@
         "noPassword": "{{targets}}: Kayıtlı sudo parolası yok.",
         "atPrompt": "{{targets}}: Çalışan bir komut yok, yani parola isteyen bir şey yok."
       },
-      "unknown": "{{targets}}: Kabuk entegrasyonu kapalı, Voltius sudo'nun parola isteyip istemediğini anlayamıyor. Yalnızca istiyorsa gönderin.",
       "sendAnyway": "Yine de gönder",
       "mixed": "\"{{name}}\" çalıştırılmadı: {{variable}} yalnızca snippet'in tamamı olarak, bir terminalden çalıştırıldığında işe yarar."
     }

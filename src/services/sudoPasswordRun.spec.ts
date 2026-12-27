@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   notify: vi.fn(),
   secrets: {} as Record<string, string>,
   regions: {} as Record<string, unknown[]>,
+  asked: true,
   controlledElsewhere: new Set<string>(),
 }));
 
@@ -20,7 +21,7 @@ vi.mock("@/services/snippetInject", () => ({ injectTargets: <T>(targets: T[]) =>
 vi.mock("@/services/snippetSequence", () => ({ notifySnippets: h.notify }));
 vi.mock("@/services/vault", () => ({ getSecret: async (key: string) => h.secrets[key] ?? null }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => ({ password: "login-pw" }) }));
-vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: (id: string) => h.regions[id] ?? [] }));
+vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: (id: string) => h.regions[id] ?? [], cursorAtPasswordPrompt: () => h.asked }));
 
 import { runSudoPasswordSnippet } from "./sudoPasswordRun";
 import { encodeSudoPassword } from "./sudoPassword";
@@ -36,6 +37,7 @@ describe("runSudoPasswordSnippet", () => {
   beforeEach(() => {
     h.send.mockClear();
     h.notify.mockClear();
+    h.asked = true;
     h.controlledElsewhere = new Set();
     h.secrets = {
       "sudo_password:c1": encodeSudoPassword({ password: "pw-1", useLogin: false }),
@@ -61,8 +63,11 @@ describe("runSudoPasswordSnippet", () => {
     expect(h.notify).toHaveBeenCalledWith(expect.any(String), "warning", 8000, undefined);
   });
 
-  it("sends to a shell without marks only after Send anyway", async () => {
-    h.regions = {};
+  it.each([
+    ["a shell without marks", () => { h.regions = {}; }],
+    ["a shell another command opened", () => { h.asked = false; }],
+  ])("sends to %s only after Send anyway", async (_name, arrange) => {
+    arrange();
     await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1")], true);
     expect(h.send).not.toHaveBeenCalled();
     const action = h.notify.mock.calls[0][3] as { onClick: () => void };

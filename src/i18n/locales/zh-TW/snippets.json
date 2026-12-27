@@ -278,7 +278,6 @@
         "noPassword": "{{targets}}：尚未儲存 sudo 密碼。",
         "atPrompt": "{{targets}}：目前沒有執行中的指令，因此沒有程式在詢問密碼。"
       },
-      "unknown": "{{targets}}：Shell 整合已關閉，Voltius 無法判斷 sudo 是否正在詢問密碼。請僅在確認詢問時傳送。",
       "sendAnyway": "仍然傳送",
       "mixed": "未執行「{{name}}」：{{variable}} 僅能單獨作為整份指令片段並從終端機執行。"
     }

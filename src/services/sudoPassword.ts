@@ -45,13 +45,15 @@ export function sudoPasswordUse(snippet: Pick<Snippet, "steps">): "alone" | "mix
   return rest.length === 0 && only?.kind === "script" && only.content.trim() === SUDO_PASSWORD_TOKEN ? "alone" : "mixed";
 }
 
-export type ShellState = "running" | "prompt" | "unknown";
+export type ShellState = "asking" | "prompt" | "unknown";
 
-/** From the shell's OSC 133 marks: a command started and not yet finished, the shell back at its prompt, or no marks at all. */
-export function shellState(regions: CommandRegion[]): ShellState {
+/** "asking" takes both a command running by the shell's OSC 133 marks and a password prompt under the cursor:
+ *  a shell started by that command, such as `sudo su`, keeps it running at a prompt of its own. */
+export function shellState(regions: CommandRegion[], atPasswordPrompt: boolean): ShellState {
   const last = regions[regions.length - 1];
   if (!last) return "unknown";
-  return last.outputLine !== null && last.endedAt === null ? "running" : "prompt";
+  if (last.outputLine === null || last.endedAt !== null) return "prompt";
+  return atPasswordPrompt ? "asking" : "unknown";
 }
 
 export type SudoTarget = Pick<TerminalSession, "id" | "type" | "connectionId" | "connectionName">;
@@ -76,7 +78,7 @@ export async function planSudoPassword(target: SudoTarget, deps: SudoDeps): Prom
   const stored = decodeSudoPassword(await deps.readStored(connection.id).catch(() => null));
   const password = stored?.useLogin ? await deps.loginPassword(connection).catch(() => null) : stored?.password;
   if (!password) return { kind: "skip", target, reason: "noPassword" };
-  return { kind: state === "running" ? "send" : "ask", target, password };
+  return { kind: state === "asking" ? "send" : "ask", target, password };
 }
 
 export interface SudoSummary {
@@ -97,7 +99,7 @@ export function summarizeSudoPlans(plans: SudoPlan[]): SudoSummary {
     const skipped = plans.filter((p) => p.kind === "skip" && p.reason === reason);
     if (skipped.length > 0) parts.push(i18n.t(`snippets.sudo.skipped.${reason}`, { targets: names(skipped) }));
   }
-  if (ask.length > 0) parts.push(i18n.t("snippets.sudo.unknown", { targets: names(ask) }));
+  if (ask.length > 0) parts.push(i18n.t("terminal.passwordPicker.unknown", { targets: names(ask) }));
   const severity = sent.length === plans.length ? "success" : sent.length > 0 || ask.length > 0 ? "warning" : "error";
   return { message: parts.join(" "), severity, ask };
 }
