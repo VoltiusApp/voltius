@@ -12,6 +12,7 @@ import { describeError } from "@/services/backendErrors";
 import { onTransferProgress, type TransferProgress } from "@/services/sftp";
 import { clearStaged, stageContentFiles, type ContentFile } from "@/services/uploads";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
+import type { Pointer } from "@/lib/desktop/pointer";
 import { autoFetch, localPathsFor, remoteList, type FileItem, type RemoteFile, type RemoteList, type TrayItem, type WrittenPath } from "@/lib/desktop/remoteFiles";
 import i18n from "@/i18n";
 import { baseName } from "@/lib/paths";
@@ -62,7 +63,7 @@ export type DesktopScale = "fit" | "actual" | "remote";
 
 export interface DesktopState extends DesktopSize {
   info: DesktopOpened | null;
-  cursor: string;
+  cursor: Pointer;
   scale: DesktopScale;
   canResize: boolean;
   viewOnly: boolean;
@@ -119,7 +120,7 @@ export function frameBytes(message: unknown): Uint8Array<ArrayBuffer> | null {
 const imageOf = (data: Uint8Array<ArrayBuffer>, w: number, h: number) =>
   new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), w, h);
 
-function cursorCss({ width, height, hotX, hotY, rgba }: DesktopCursor): string {
+function pointerOf({ width, height, hotX, hotY, rgba }: DesktopCursor): Pointer {
   if (!width || !height) return "none";
   const pixels = base64ToBytes(rgba);
   const canvas = document.createElement("canvas");
@@ -128,7 +129,7 @@ function cursorCss({ width, height, hotX, hotY, rgba }: DesktopCursor): string {
   const ctx = canvas.getContext("2d");
   if (!ctx || pixels.length !== width * height * 4) return "default";
   ctx.putImageData(imageOf(pixels, width, height), 0, 0);
-  return `url(${canvas.toDataURL()}) ${Math.min(hotX, width - 1)} ${Math.min(hotY, height - 1)}, default`;
+  return { canvas, hotX, hotY };
 }
 
 
@@ -466,7 +467,7 @@ export class DesktopSession {
         this.resize(event.width, event.height);
         break;
       case "cursor":
-        this.setState({ cursor: cursorCss(event) });
+        this.setState({ cursor: pointerOf(event) });
         break;
       case "cursorDefault":
         this.setState({ cursor: "default" });
