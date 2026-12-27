@@ -171,10 +171,9 @@ export async function insertPassword(sessionId: string, ref: PasswordRef, execut
   if (!found?.password) return refuse("error", say("missing"));
 
   const targets = session.connectionName;
-  const state = shellState(getCommandRegions(sessionId));
+  const state = shellState(getCommandRegions(sessionId), cursorAtPasswordPrompt(sessionId));
   if (state === "prompt") return refuse("warning", i18n.t("snippets.sudo.skipped.atPrompt", { targets }), { duration: 8000 });
-  // A shell started inside this one (sudo -i, ssh) also counts as a running command.
-  if (!confirmed && !(state === "running" && cursorAtPasswordPrompt(sessionId))) {
+  if (!confirmed && state !== "asking") {
     if (!terminal.stays()) return refuse("error", say("notSent", { targets }));
     askToSend(say("unknown", { targets }), terminal, () => void insertPassword(sessionId, ref, execute, true).then(() => {
       if (!isMobileShell()) focusSession(sessionId);

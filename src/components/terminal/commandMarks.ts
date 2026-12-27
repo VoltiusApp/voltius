@@ -101,7 +101,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
     tracked = kept.reverse();
   };
 
-  const open = (prompt: LineMark) => {
+  const openRegion = (prompt: LineMark) => {
     firstPrompt ??= prompt;
     const region: Tracked = { prompt, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, clipped: false };
     tracked.push(region);
@@ -114,7 +114,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       if (!mark) return;
       // Two emitters (ours and the user's prompt) mark the same prompt twice.
       if (current && !current.output && current.prompt.line === mark.line) return mark.dispose();
-      open(mark);
+      openRegion(mark);
     },
     B: (current) => {
       if (!current || current.output) return;
@@ -128,7 +128,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       const mark = source.mark();
       if (!mark) return;
       // tmux's first screen is a snapshot, which carries no prompt mark.
-      const region = current ?? open(mark);
+      const region = current ?? openRegion(mark);
       region.output = mark;
       region.startedAt = source.now();
     },
