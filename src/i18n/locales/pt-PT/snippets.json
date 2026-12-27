@@ -300,7 +300,6 @@
         "noPassword": "{{targets}}: não há palavra-passe do sudo guardada.",
         "atPrompt": "{{targets}}: nenhum comando em execução, por isso nada está a pedir palavra-passe."
       },
-      "unknown": "{{targets}}: a integração com a shell está desligada, por isso o Voltius não sabe se o sudo está a pedir a palavra-passe. Envie só se estiver.",
       "sendAnyway": "Enviar mesmo assim",
       "mixed": "\"{{name}}\" não foi executado: {{variable}} só funciona como snippet inteiro, executado a partir de um terminal."
     }

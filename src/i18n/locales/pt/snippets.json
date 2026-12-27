@@ -300,7 +300,6 @@
         "noPassword": "{{targets}}: nenhuma senha do sudo salva.",
         "atPrompt": "{{targets}}: nenhum comando em execução, então nada está pedindo senha."
       },
-      "unknown": "{{targets}}: a integração com o shell está desligada, então o Voltius não sabe se o sudo está pedindo a senha. Envie só se estiver.",
       "sendAnyway": "Enviar mesmo assim",
       "mixed": "\"{{name}}\" não foi executado: {{variable}} só funciona como snippet inteiro, executado a partir de um terminal."
     }

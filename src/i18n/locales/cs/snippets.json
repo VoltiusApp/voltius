@@ -311,7 +311,6 @@
         "noPassword": "{{targets}}: není uložené heslo pro sudo.",
         "atPrompt": "{{targets}}: neběží žádný příkaz, takže se nic neptá na heslo."
       },
-      "unknown": "{{targets}}: integrace shellu je vypnutá, takže Voltius nepozná, jestli se sudo ptá. Odešlete jen tehdy, když se ptá.",
       "sendAnyway": "Přesto odeslat",
       "mixed": "„{{name}}“ se nespustil: {{variable}} funguje jen jako celý snippet spuštěný z terminálu."
     }
