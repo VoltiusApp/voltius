@@ -58,13 +58,18 @@ describe("formatResults", () => {
     expect(mysql).toContain("VALUES (1.5, 'it''s é|ü\\\\ 🙂', TRUE);");
   });
 
-  it("writes a Markdown table with pipes escaped, newlines as <br> and NULL spelled out", () => {
+  it("writes a Markdown table with pipes and backslashes escaped, newlines as <br> and NULL spelled out", () => {
     expect(format("markdown")).toBe(
       "| id | note | raw |\n| --- | --- | --- |\n"
       + '| 1 | a,b<br>"c" | 0xbeef |\n'
       + "| NULL |  | NULL |\n"
-      + "| 1.5 | it's é\\|ü\\ 🙂 | true |\n",
+      + "| 1.5 | it's é\\|ü\\\\ 🙂 | true |\n",
     );
+  });
+
+  it("keeps a backslash before a pipe from ending the Markdown cell", () => {
+    const row = formatResults("markdown", { engine: "sqlite", table: '"t"', columns: [col("a")], rows: [[text("a\\|b")]] });
+    expect(row.split("\n")[2]).toBe("| a\\\\\\|b |");
   });
 
   it("writes only the header for an empty result", () => {
