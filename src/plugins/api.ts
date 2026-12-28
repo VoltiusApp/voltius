@@ -82,8 +82,9 @@ export interface PluginConnection extends PluginObjectPlacement {
   team?: boolean;
   /** `~/.ssh/config` alias when the connection is managed by ssh-config sync. */
   sshConfigAlias?: string;
-  /** True when the connection routes through jump hosts or a non-direct proxy,
-   *  which a local CLI can only follow through its own ssh-config entry. */
+  /** True when Voltius reaches the host through jump hosts or a proxy, its own
+   *  or the global one. A local CLI connects directly instead: an ssh-config
+   *  entry can give it the jump hosts, but not a proxy set in Voltius. */
   customRoute?: boolean;
 }
 
