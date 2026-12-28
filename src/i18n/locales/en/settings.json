@@ -115,6 +115,10 @@
         "title": "Side tab bar",
         "desc": "Show tabs in a vertical rail on the left, across terminal, vault and SFTP views."
       },
+      "tabNumber": {
+        "title": "Show tab numbers",
+        "desc": "Number each tab so you can read its position at a glance. Matches the Tab 1–20 shortcuts. Pinned and collapsed-sidebar tabs show no number."
+      },
       "hostTree": {
         "title": "Host tree",
         "desc": "Show your hosts and folders in a panel on the left of the terminal."
@@ -1528,6 +1532,9 @@
       },
       "sideTabs": {
         "label": "Side tab bar"
+      },
+      "tabNumber": {
+        "label": "Tab numbers"
       },
       "hostTree": {
         "label": "Host tree"

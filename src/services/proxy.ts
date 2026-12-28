@@ -3,7 +3,7 @@ import type { Connection, CustomProxyMode, ProxyMode, ProxyOverride } from "@/ty
 import i18n from "@/i18n";
 import { getSecret } from "@/services/vault";
 import { firstHopConnection, resolveKnock, type KnockOverride, type KnockSpec } from "@/services/portKnock";
-import { getGlobalProxy } from "@/stores/connectivitySettingsStore";
+import { getGlobalProxy, type GlobalProxy } from "@/stores/connectivitySettingsStore";
 import { isEnforcedLock } from "@/stores/policyStore";
 import { GLOBAL_PROXY_PASSWORD_KEY, proxyPasswordKey } from "@/services/teamVaultSecretKeys";
 import { BackendError } from "@/services/backendErrors";
@@ -50,14 +50,20 @@ export function proxyCommandWithJumpHosts(proxy: ProxyOverride | null | undefine
   return proxy?.command !== undefined && jumpHostCount > 0;
 }
 
+const proxyLocked = () => isEnforcedLock("appSettings.proxy");
+
+/** The proxy setting that applies to a host: its own, or the global one if it has none or a policy enforces that. */
+export function effectiveProxy(own: ProxyOverride | null | undefined): ProxyOverride | GlobalProxy {
+  return (proxyLocked() ? undefined : own) ?? getGlobalProxy();
+}
+
 export async function resolveProxy(
   conn: Pick<Connection, "id" | "proxy"> & Partial<Pick<Connection, "connection_type" | "jump_hosts">>,
   overrides?: { proxy?: ProxyOverride | null; password?: string },
 ): Promise<ProxySpec | null> {
   const requested = overrides?.proxy !== undefined ? overrides.proxy : conn.proxy;
-  const locked = isEnforcedLock("appSettings.proxy");
-  const perHost = locked ? undefined : requested;
-  const source = perHost ?? getGlobalProxy();
+  const source = effectiveProxy(requested);
+  const perHost = source === requested ? requested : undefined;
   const secretKey = perHost ? proxyPasswordKey(conn.id) : GLOBAL_PROXY_PASSWORD_KEY;
   // Only SSH dials its first hop through a program; any other host falls back to `mode`.
   if (perHost?.command !== undefined && (conn.connection_type ?? "ssh") === "ssh") {
@@ -80,7 +86,7 @@ export async function resolveProxy(
       if (!host) {
         throw new Error(i18n.t("connections.form.proxy.hostMissing", { kind: i18n.t(`connections.form.proxy.modes.${source.mode}`) }));
       }
-      const password = (locked ? undefined : overrides?.password) ?? (await getSecret(secretKey).catch(() => null)) ?? undefined;
+      const password = (proxyLocked() ? undefined : overrides?.password) ?? (await getSecret(secretKey).catch(() => null)) ?? undefined;
       return {
         kind: source.mode,
         host,

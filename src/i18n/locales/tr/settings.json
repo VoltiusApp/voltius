@@ -115,6 +115,10 @@
         "title": "Yan sekme çubuğu",
         "desc": "Sekmeleri terminal, kasa ve SFTP görünümlerinde soldaki dikey çubukta göster."
       },
+      "tabNumber": {
+        "title": "Sekmeleri numaralandır",
+        "desc": "Her sekmenin önünde konum numarasını gösterir. Numaralar Tab 1–20 kısayollarıyla eşleşir. Sabitlenmiş sekmeler numara göstermez."
+      },
       "hostTree": {
         "title": "Host ağacı",
         "desc": "Host'larınızı ve klasörlerinizi terminalin solundaki bir panelde gösterir."
@@ -1361,6 +1365,9 @@
       },
       "sideTabs": {
         "label": "Yan sekme çubuğu"
+      },
+      "tabNumber": {
+        "label": "Sekme numaraları"
       },
       "hostTree": {
         "label": "Host ağacı"

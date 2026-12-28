@@ -6,6 +6,7 @@ import {
 } from "@/services/remoteDesktop";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
+import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
 import { useHardwareKeyboard, usePlatform } from "@/utils/platform";
 import { useWindowDocument, windowOf } from "@/stores/workspaceWindowScope";
 import { WarningNote } from "@/components/shared/VaultUnavailableNote";
@@ -42,14 +43,13 @@ function usePageVisible(doc: Document): boolean {
 
 const RESIZE_DEBOUNCE_MS = 300;
 
-function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: DesktopSession, enabled: boolean) {
+function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: DesktopSession, dpr: number, enabled: boolean) {
   useEffect(() => {
     const area = areaRef.current;
     if (!area || !enabled) return;
-    const view = windowOf(area);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const send = () => desk.requestSize(remoteSize(area.clientWidth, area.clientHeight, view.devicePixelRatio || 1));
-    const observer = new view.ResizeObserver(() => {
+    const send = () => desk.requestSize(remoteSize(area.clientWidth, area.clientHeight, dpr));
+    const observer = new (windowOf(area).ResizeObserver)(() => {
       clearTimeout(timer);
       timer = setTimeout(send, RESIZE_DEBOUNCE_MS);
     });
@@ -58,12 +58,12 @@ function useRemoteResize(areaRef: RefObject<HTMLDivElement | null>, desk: Deskto
       observer.disconnect();
       clearTimeout(timer);
     };
-  }, [areaRef, desk, enabled]);
+  }, [areaRef, desk, dpr, enabled]);
 }
 
 /** CSS pixels per remote pixel as drawn. The bounding box includes the UI scale, whose changes resize the area. */
 function usePictureScale(
-  areaRef: RefObject<HTMLDivElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, width: number, height: number, mode: DesktopScale,
+  areaRef: RefObject<HTMLDivElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, width: number, height: number, dpr: number, mode: DesktopScale,
 ): number {
   const [scale, setScale] = useState(1);
   useEffect(() => {
@@ -73,7 +73,7 @@ function usePictureScale(
     const observer = new (windowOf(area).ResizeObserver)(() => setScale(fitted(canvas.getBoundingClientRect(), width, height)?.scale ?? 1));
     observer.observe(area);
     return () => observer.disconnect();
-  }, [areaRef, canvasRef, width, height, mode]);
+  }, [areaRef, canvasRef, width, height, dpr, mode]);
   return scale;
 }
 
@@ -98,7 +98,8 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const batcher = useDesktopInput(canvasRef, keyboardRef, desk);
   useDesktopTouch(canvasRef, areaRef, keyboardRef, desk, batcher, scale === "fit", state.width, state.height);
   const softKeyboard = useSoftKeyboard(keyboardRef, batcher, desk);
-  useRemoteResize(areaRef, desk, scale === "remote");
+  const dpr = useDevicePixelRatio(windowOf(doc));
+  useRemoteResize(areaRef, desk, dpr, scale === "remote");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -141,8 +142,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
   const closeFiles = useCallback(() => setFilesOpen(false), []);
   const filesReason = filesDisabledReason(state.protocol, state.fileCopy, state.viewOnly, t);
   const copied = state.remoteFiles ?? NO_FILES;
-  const dpr = windowOf(doc).devicePixelRatio || 1;
-  const cursorScale = pointerScale(usePictureScale(areaRef, canvasRef, state.width, state.height, scale), dpr);
+  const cursorScale = pointerScale(usePictureScale(areaRef, canvasRef, state.width, state.height, dpr, scale), dpr);
   const cursor = useMemo(() => pointerCss(state.cursor, cursorScale, platform !== "linux"), [state.cursor, cursorScale, platform]);
   const dropHover = useDesktopDrop(canvasRef, areaRef, desk, active && visible ? desktopDropSource(platform, compact) : null, filesReason);
 

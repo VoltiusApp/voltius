@@ -1,13 +1,19 @@
-import type { Connection, TerminalSession } from "@/types";
+import type { Connection, ConnectionType, TerminalSession } from "@/types";
 import type { PluginConnection, PluginSession } from "@/plugins/api";
 import { managedAliasOf } from "@/stores/sshConfigStore";
+import { effectiveProxy } from "@/services/proxy";
 
-/** Whether the connection routes through jump hosts or a non-direct proxy —
- *  something a local CLI can only follow via its own ssh-config entry. */
-export function hasCustomRoute(c: Pick<Connection, "jump_hosts" | "proxy">): boolean {
+/** Hosts Voltius opens without its proxy setting. */
+const NEVER_PROXIED: ReadonlySet<ConnectionType | undefined> = new Set(["ftp", "web", "serial", "local"]);
+
+/** Whether Voltius reaches the host through jump hosts or a proxy, its own or
+ *  the global one, which a local CLI doesn't do by itself. */
+export function hasCustomRoute(c: Pick<Connection, "connection_type" | "jump_hosts" | "proxy">): boolean {
   if (c.jump_hosts?.length) return true;
-  const proxy = c.proxy;
-  return !!proxy && (proxy.mode !== "direct" || !!proxy.command?.trim());
+  if (NEVER_PROXIED.has(c.connection_type)) return false;
+  const proxy = effectiveProxy(c.proxy);
+  if ("command" in proxy && proxy.command !== undefined) return true;
+  return proxy.mode !== "none" && proxy.mode !== "direct";
 }
 
 /** The session shape plugins see; `sessions.list` and `getActive` must not drift apart. */

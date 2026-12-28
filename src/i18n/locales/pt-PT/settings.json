@@ -116,6 +116,10 @@
         "title": "Barra lateral de separadores",
         "desc": "Mostra os separadores numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
       },
+      "tabNumber": {
+        "title": "Numerar separadores",
+        "desc": "Mostra o número de posição antes de cada separador. Os números correspondem aos atalhos Tab 1–20. Separadores fixos não mostram número."
+      },
       "hostTree": {
         "title": "Árvore de hosts",
         "desc": "Mostra os seus hosts e pastas num painel à esquerda do terminal."
@@ -1772,6 +1776,9 @@
       },
       "sideTabs": {
         "label": "Barra lateral de separadores"
+      },
+      "tabNumber": {
+        "label": "Números dos separadores"
       },
       "hostTree": {
         "label": "Árvore de hosts"

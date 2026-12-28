@@ -116,6 +116,10 @@
         "title": "Barre d'onglets latérale",
         "desc": "Afficher les onglets dans une barre verticale à gauche, dans les vues terminal, coffre et SFTP."
       },
+      "tabNumber": {
+        "title": "Numéroter les onglets",
+        "desc": "Affiche le numéro de position devant chaque onglet. Les numéros correspondent aux raccourcis Tab 1–20. Les onglets épinglés n'affichent pas de numéro."
+      },
       "hostTree": {
         "title": "Arborescence des hôtes",
         "desc": "Afficher vos hôtes et dossiers dans un panneau à gauche du terminal."
@@ -1541,6 +1545,9 @@
       },
       "sideTabs": {
         "label": "Barre d'onglets latérale"
+      },
+      "tabNumber": {
+        "label": "Numéros d'onglets"
       },
       "hostTree": {
         "label": "Arborescence des hôtes"
