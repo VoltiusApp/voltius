@@ -212,6 +212,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
                     }
                     #[cfg(target_os = "macos")]
                     crate::traffic_lights::attach(&window);
+                    #[cfg(windows)]
+                    crate::webview2_pinch::attach(&window);
                     NewWindowResponse::Create { window }
                 }
                 Err(e) => {
@@ -234,6 +236,8 @@ pub fn create_main(app: &tauri::App) -> tauri::Result<()> {
     crate::undecorated_resize::attach(&main)?;
     #[cfg(windows)]
     crate::webview2_recovery::attach(&main)?;
+    #[cfg(windows)]
+    crate::webview2_pinch::attach(&main);
     #[cfg(target_os = "macos")]
     crate::traffic_lights::attach(&main);
     #[cfg(target_os = "macos")]

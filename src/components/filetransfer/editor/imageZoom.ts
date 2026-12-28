@@ -1,3 +1,5 @@
+import { pinchRatio } from "@/utils/pinchZoom";
+
 export type Zoom = "fit" | number;
 
 export const MIN_ZOOM = 0.1;
@@ -8,6 +10,8 @@ export interface Size {
   w: number;
   h: number;
 }
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** The scale that fits `image` inside `box`, never above 1 so small images stay sharp. */
 export function fitScale(image: Size, box: Size): number {
@@ -20,8 +24,12 @@ export function effectiveScale(zoom: Zoom, image: Size, box: Size): number {
 }
 
 export function stepZoom(scale: number, dir: 1 | -1): number {
-  const next = dir > 0 ? scale * STEP : scale / STEP;
-  return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next)) * 100) / 100;
+  return Math.round(clamp(dir > 0 ? scale * STEP : scale / STEP, MIN_ZOOM, MAX_ZOOM) * 100) / 100;
+}
+
+/** A mouse wheel notch is one step, the many small events of a trackpad pinch add up to its size. */
+export function wheelZoom(scale: number, wheel: Pick<WheelEvent, "deltaY" | "deltaMode">): number {
+  return clamp(scale * clamp(pinchRatio(wheel), 1 / STEP, STEP), MIN_ZOOM, MAX_ZOOM);
 }
 
 /** Where to scroll after a zoom so the point under the cursor stays put. */

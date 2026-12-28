@@ -9,9 +9,10 @@ import { formatSize } from "@/components/filetransfer/SFTPTypes";
 import { downloadToPickedFolder } from "@/components/filetransfer/osDropPipeline";
 import { notify } from "@/services/saveFile";
 import { writeClipboardImage } from "@/utils/clipboard";
-import { anchoredScroll, effectiveScale, stepZoom, type Size, type Zoom } from "./imageZoom";
+import { anchoredScroll, effectiveScale, stepZoom, wheelZoom, type Size, type Zoom } from "./imageZoom";
 import { baseName } from "@/lib/paths";
 import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
+import { pinchTarget } from "@/utils/pinchZoom";
 
 const LABELS: Record<string, string> = {
   "image/png": "PNG",
@@ -117,7 +118,7 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      zoomTo(stepZoom(scaleRef.current, e.deltaY < 0 ? 1 : -1), toLayoutPoint(el, e));
+      zoomTo(wheelZoom(scaleRef.current, e), toLayoutPoint(el, e));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -248,6 +249,7 @@ export function ImageView({ doc, onNotImage }: { doc: EditorDoc; onNotImage: () 
       {load.kind === "ready" && (
         <div
           ref={viewport}
+          {...pinchTarget}
           tabIndex={0}
           className="min-h-0 flex-1 overflow-auto outline-none"
           style={{ background: "var(--t-bg-base)", cursor: pannable ? (dragging ? "grabbing" : "grab") : "default" }}

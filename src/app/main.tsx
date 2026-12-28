@@ -10,6 +10,7 @@ import { registerMcpConsumer } from "@/mcp/register";
 import { answerCloseAfterReload } from "@/services/appQuit";
 import { installGreyedTapReasons } from "@/services/greyedReason";
 import { inEveryWindow } from "@/stores/workspaceWindowScope";
+import { blockPageZoom, PINCH_ZOOMS_PAGE } from "@/utils/pinchZoom";
 import { migrateAutoForwardToggle } from "@/stores/autoForwardMigration";
 
 // Chromium/WebView2 on Windows can't render country flag emoji natively
@@ -28,6 +29,8 @@ registerMcpConsumer();
 answerCloseAfterReload();
 
 inEveryWindow(installGreyedTapReasons);
+
+if (PINCH_ZOOMS_PAGE) inEveryWindow(blockPageZoom);
 
 // App Store screenshot build only (scripts/ios-e2e/store.mjs): the harness
 // calls window.__voltiusDemoSeed() to fill the vault with demo hosts.

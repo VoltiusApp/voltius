@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { ER_GEOMETRY, boxTitle, edgePath, erNeighbours, type ErEdge, type ErLayout, type ErNode } from "@/lib/database/erLayout";
 import { FOLDER_ICON_COLOR } from "@/lib/conceptIcons";
 import { toLayoutPoint, toLayoutPx } from "@/utils/layoutPx";
+import { pinchRatio, pinchTarget } from "@/utils/pinchZoom";
 import { ER_ARROW, ER_BOX, erBounds, rowIcon, rowLabels, rowMid, titleText, type ErTone } from "./erSvg";
 
 const G = ER_GEOMETRY;
@@ -201,7 +202,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!(e.ctrlKey || e.metaKey)) pan(-e.deltaX, -e.deltaY);
-      else if (pinched === null) zoom((k) => k * Math.exp(-e.deltaY * 0.01), toLayoutPoint(el, e));
+      else if (pinched === null) zoom((k) => k * pinchRatio(e), toLayoutPoint(el, e));
     };
     // WKWebView reports a trackpad pinch as gesture events with a running scale, not as ctrl+wheel.
     const onGesture = (e: Event) => {
@@ -255,6 +256,7 @@ export function ErCanvas({ layout, focused, matches, viewport, label, texts, onF
     <div
       ref={ref}
       data-er-canvas
+      {...pinchTarget}
       role="application"
       aria-label={label}
       tabIndex={0}

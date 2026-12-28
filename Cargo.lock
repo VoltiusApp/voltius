@@ -9008,6 +9008,7 @@ dependencies = [
  "webpki-roots",
  "webview2-com",
  "windows 0.101.0",
+ "windows-core 0.62.2",
  "windows-future 0.101.0",
  "windows-native-keyring-store",
  "windows-registry 0.101.0",
