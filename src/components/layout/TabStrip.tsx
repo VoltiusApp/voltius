@@ -60,6 +60,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
   const hostPanelPinned = useUIStore((s) => s.hostPanelPinned);
   const setHostPanelPinned = useUIStore((s) => s.setHostPanelPinned);
   const [grouped] = useToggle("group-tabs-by-host");
+  const [showTabNumbers] = useToggle("tab-number");
   const { sessions: allSessions, activeSessionId } = useSessionStore();
   const sessions = useWindowSessions(allSessions);
   const connections = useAllConnections();
@@ -250,7 +251,8 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
           }
           style={fadeMask(tabStrip.overflow, orientation)}
         >
-          {titlebarItems.map((item) => {
+          {titlebarItems.map((item, idx) => {
+            const tabIndex = showTabNumbers ? idx + 1 : undefined;
             if (item.type === "split") {
               const tab = item.tab;
               const tabSessionIds = getPaneSessionIds(tab.root);
@@ -266,6 +268,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                   {renderTitlebarDropCue(item.key, "before")}
                   <TitlebarTab
                     itemKey={item.key}
+                    index={tabIndex}
                     active={isActiveSplitTab}
                     icon={<Icon icon="lucide:layout-dashboard" width={18} />}
                     label={splitTitle(t, splitLabel, tabSessionIds.length - 1)}
@@ -302,6 +305,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                   {renderTitlebarDropCue(item.key, "before")}
                   <StackTab
                     itemKey={item.key}
+                    index={tabIndex}
                     groupKey={item.groupKey}
                     members={item.members}
                     mcpBar={renderMcpBar(item.key, item.members.map((m) => m.id))}
@@ -327,6 +331,7 @@ export function TabStrip({ orientation = "horizontal", dense = false }: TabStrip
                 {renderTitlebarDropCue(item.key, "before")}
                 <TitlebarTab
                   itemKey={item.key}
+                  index={tabIndex}
                   active={isActive}
                   icon={tabIcon}
                   label={sessionLabel(session)}
