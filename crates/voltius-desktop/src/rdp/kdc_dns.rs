@@ -1,5 +1,6 @@
 //! Finds a realm's KDCs through DNS SRV records. sspi asks Windows and Apple for them; elsewhere
 //! its own lookup is tied to hickory 0.25, which has open advisories.
+//! Not built for Android, see Cargo.toml.
 
 use std::time::Duration;
 

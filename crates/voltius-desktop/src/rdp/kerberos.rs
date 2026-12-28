@@ -80,7 +80,7 @@ fn url(host: &str, port: u16) -> String {
 
 async fn discover(realm: String) -> Vec<(String, u16)> {
     let found = detect(realm.clone()).await;
-    #[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "ios", target_os = "android")))]
     let found = match found.is_empty() {
         true => super::kdc_dns::find(&realm).await,
         false => found,
