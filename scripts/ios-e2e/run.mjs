@@ -658,7 +658,7 @@ if (STORE) {
 if (VIDEO) {
   const account = {
     email: `review-${Date.now().toString(36)}@example.com`,
-    password: `Review-${Math.random().toString(36).slice(2, 10)}-Pass1`,
+    password: `Review-${crypto.randomUUID().slice(0, 8)}-Pass1`,
     server: process.env.VOLTIUS_SERVER_URL,
   };
   const present = (selector) => web(page.rectOf, selector).then(Boolean);
@@ -830,7 +830,7 @@ const lines = [
   "",
   "| Step | Result | Time | Detail |",
   "| --- | --- | --- | --- |",
-  ...results.map((r) => `| ${r.id} | ${r.status} | ${r.secs}s | ${r.detail.replace(/\|/g, "\\|")} |`),
+  ...results.map((r) => `| ${r.id} | ${r.status} | ${r.secs}s | ${r.detail.replace(/[\\|]/g, "\\$&")} |`),
   "",
 ];
 fs.writeFileSync(path.join(OUT, "summary.md"), lines.join("\n"));
