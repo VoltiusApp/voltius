@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Reopen the last pairs of hosts used in SFTP, on the folders you left. Saved and recent pairs are on the SFTP page, in Omni Search, on Home, in the new session menu and under "Open in SFTP with…" on a host. Recent pairs stay on the device, and one with a team host is forgotten when Voltius closes.
 - Insert a saved password into the terminal with Ctrl+Shift+Y (Cmd+Shift+Y on macOS), or with the key button in the phone's key row. The host's sudo and login passwords come first, then the Keychain. Nothing is typed at a shell prompt, and Voltius asks first unless the terminal shows a password prompt. In the default phone row the button replaces `-`, and swiping up on `/` now types `|` instead of `\` (#1296).
+- System metrics show every disk and ZFS pool of an SSH host, not only `/`. `/boot` is left out (#1292).
 
 ### Fixed
 

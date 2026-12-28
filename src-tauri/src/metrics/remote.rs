@@ -163,6 +163,23 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_boot_pool_is_left_out_like_any_other_boot_disk() {
+        let pools = "bpool\\t1024\\t1024\\t/boot\\ntank\\t2048\\t2048\\t/tank\\nbackup\\t0\\t1024\\tnone\\n";
+        let script = format!("zfs() {{ printf '{pools}'; }}\n{SAMPLE_SCRIPT}");
+        let out = std::process::Command::new("sh")
+            .args(["-c", &script])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        let disks: Vec<_> = text.lines().filter(|l| l.starts_with("DISK ")).collect();
+        assert!(disks.contains(&"DISK 4 2 /tank"), "{disks:?}");
+        assert!(disks.contains(&"DISK 1 0 backup"), "{disks:?}");
+        assert!(disks.iter().any(|l| l.ends_with(" /")), "{disks:?}");
+        assert!(!disks.contains(&"DISK 2 1 /boot"), "{disks:?}");
+    }
+
     #[test]
     fn net_rates_scale_to_the_time_between_samples() {
         let mut state = RemoteMetricsState::new();
