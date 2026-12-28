@@ -613,48 +613,6 @@ impl LocalSessionManager {
         let cleanup_files = tempfiles.clone();
         let generations_r = Arc::clone(&self.generations);
         let marker_expected = startup_marker.is_some();
-        std::thread::spawn(move || {
-            let mut buf = vec![0u8; 8192];
-            let mut probe = Vec::new();
-            loop {
-                if !is_current(&generations_r, &id_r, generation) {
-                    break;
-                }
-                match reader.read(&mut buf) {
-                    Ok(0) | Err(_) => {
-                        cancel_startup(&startup_gate_r);
-                        // A stale reader shares temp paths with its replacement and
-                        // must not remove them.
-                        if is_current(&generations_r, &id_r, generation) {
-                            emit_closed(&app_r, &id_r, exited_cleanly(&child_r, EXIT_REAP_WAIT));
-                            // The child is gone: remove its key file even if the tab stays open.
-                            shell_integration::cleanup(&cleanup_files);
-                        }
-                        break;
-                    }
-                    Ok(n) => {
-                        if !is_current(&generations_r, &id_r, generation) {
-                            break;
-                        }
-                        emit_output(&app_r, &id_r, &buf[..n]);
-                        let (lock, wake) = &*startup_gate_r;
-                        let mut state = lock.lock().unwrap();
-                        if !state.ready {
-                            let ready = match startup_marker.as_deref() {
-                                Some(marker) => saw_marker(&mut probe, &buf[..n], marker),
-                                // Shells without a prompt hook use their first output.
-                                None => true,
-                            };
-                            if ready {
-                                state.ready = true;
-                                wake.notify_all();
-                            }
-                        }
-                    }
-                }
-            }
-        });
-
         // Writer thread — channel input → PTY
         std::thread::spawn(move || {
             while let Ok(data) = input_rx.recv() {
@@ -698,6 +656,49 @@ impl LocalSessionManager {
             startup_done,
         };
         self.sessions.lock().await.insert(session_id, session);
+
+        // Last: an answer to the first output needs the session registered.
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 8192];
+            let mut probe = Vec::new();
+            loop {
+                if !is_current(&generations_r, &id_r, generation) {
+                    break;
+                }
+                match reader.read(&mut buf) {
+                    Ok(0) | Err(_) => {
+                        cancel_startup(&startup_gate_r);
+                        // A stale reader shares temp paths with its replacement and
+                        // must not remove them.
+                        if is_current(&generations_r, &id_r, generation) {
+                            emit_closed(&app_r, &id_r, exited_cleanly(&child_r, EXIT_REAP_WAIT));
+                            // The child is gone: remove its key file even if the tab stays open.
+                            shell_integration::cleanup(&cleanup_files);
+                        }
+                        break;
+                    }
+                    Ok(n) => {
+                        if !is_current(&generations_r, &id_r, generation) {
+                            break;
+                        }
+                        emit_output(&app_r, &id_r, &buf[..n]);
+                        let (lock, wake) = &*startup_gate_r;
+                        let mut state = lock.lock().unwrap();
+                        if !state.ready {
+                            let ready = match startup_marker.as_deref() {
+                                Some(marker) => saw_marker(&mut probe, &buf[..n], marker),
+                                // Shells without a prompt hook use their first output.
+                                None => true,
+                            };
+                            if ready {
+                                state.ready = true;
+                                wake.notify_all();
+                            }
+                        }
+                    }
+                }
+            }
+        });
         Ok(())
     }
 

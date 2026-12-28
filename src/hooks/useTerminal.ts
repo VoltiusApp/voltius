@@ -79,6 +79,9 @@ function sendResize(sessionId: string, sessionType: TerminalTransport, cols: num
   });
 }
 
+/** What xterm answers to a cursor position or device attributes query. */
+const QUERY_ANSWER = /^\x1b\[[?>]?[\d;]*[Rc]$/;
+
 /** Dim marker line written into the buffer when a session ends. */
 function closedBanner(key: string): string {
   return `\r\n\x1b[90m--- ${i18n.t(key)} ---\x1b[0m\r\n`;
@@ -1205,6 +1208,11 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
       });
 
       const onDataDispose = term.onData((data) => {
+        // ConPTY keeps a new shell blank until its queries are answered, often before the tab counts as connected.
+        if (!entry.connectedRef.current && sessionType === "local" && QUERY_ANSWER.test(data)) {
+          sendSessionInput(sessionId, sessionType, encodeTerminalInput(data, encoding));
+          return;
+        }
         if (inputGate && !inputGate.current?.()) return;
         if (!entry.connectedRef.current) return;
 
