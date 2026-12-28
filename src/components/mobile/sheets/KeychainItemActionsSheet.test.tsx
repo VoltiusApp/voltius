@@ -14,6 +14,8 @@ vi.mock("@/stores/identityStore", () => ({ useIdentityStore: Object.assign(() =>
 vi.mock("@/stores/folderStore", () => ({ useFolderStore: () => vi.fn() }));
 vi.mock("@/stores/notificationStore", () => ({ APP_SOURCE: { kind: "app" }, useNotificationStore: { getState: () => ({ addToast: vi.fn() }) } }));
 vi.mock("@/hooks/useAllFolders", () => ({ useAllFolders: () => [] }));
+const usage = vi.hoisted(() => ({ note: null as string | null, asked: [] as string[][] }));
+vi.mock("@/hooks/useKeyInUseNote", () => ({ useKeyInUseNote: () => (ids: string[]) => { usage.asked.push(ids); return usage.note; } }));
 vi.mock("@/services/publicKeyStore", () => ({ ensurePublicKey: vi.fn() }));
 vi.mock("@/utils/clipboard", () => ({ writeClipboard: vi.fn() }));
 // The share row must never read the private half itself: only ensurePublicKey (mocked) is used.
@@ -45,6 +47,15 @@ describe("KeychainItemActionsSheet edit row", () => {
     fireEvent.click(document.querySelector("[data-keychain-action='edit']")!);
     expect(useMobileNavStore.getState().stack).toEqual([{ kind: "identity-edit", identityId: "i1" }]);
   });
+});
+
+test("the delete confirmation says what still uses the key", () => {
+  usage.note = "used by admin";
+  render(<KeychainItemActionsSheet kind="key" item={key} onClose={() => {}} />);
+  fireEvent.click(document.querySelector("[data-keychain-action='delete']")!);
+  expect(document.body.textContent).toContain("used by admin");
+  expect(usage.asked).toContainEqual(["k1"]);
+  usage.note = null;
 });
 
 describe("KeychainItemActionsSheet share public key", () => {

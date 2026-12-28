@@ -14,12 +14,14 @@ type Mode = "menu" | "edit" | "confirm-delete";
 const Row = (it: SheetAction) => <SheetActionRow attr="folder-action" it={it} />;
 
 export default function FolderActionsSheet({
-  folder, onSave, onDelete, onClose,
+  folder, onSave, onDelete, onClose, deleteNote,
 }: {
   folder: Folder;
   onSave: (edit: FolderEdit) => void;
   onDelete: () => void;
   onClose: () => void;
+  /** Added to the delete confirmation. */
+  deleteNote?: string | null;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>("menu");
@@ -42,7 +44,7 @@ export default function FolderActionsSheet({
     return (
       <BottomSheet title={t("mobile.sheets.folderActions.deleteTitle")} onClose={onClose}>
         <div className="px-3 pt-1 pb-2 text-sm text-(--t-text-dim)">
-          {t("mobile.sheets.folderActions.deleteBody", { name: folder.name })}
+          {t("mobile.sheets.folderActions.deleteBody", { name: folder.name })} {deleteNote}
         </div>
         <Row slug="delete-confirm" icon="lucide:trash-2" label={t("common.action.delete")} danger onTap={() => { onDelete(); onClose(); }} />
         <Row slug="cancel" icon="lucide:x" label={t("common.action.cancel")} onTap={() => setMode("menu")} />

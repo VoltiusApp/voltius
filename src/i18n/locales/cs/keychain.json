@@ -11,7 +11,9 @@
       "privateKey": "Soukromý klíč",
       "publicKey": "Veřejný klíč",
       "passphrase": "Heslo ke klíči",
-      "addToHost": "Přidat k hostu"
+      "addToHost": "Přidat k hostu",
+      "keyInUse": "Klíč se stále používá: {{names}}. Přihlášení tam pak může selhat.",
+      "moreNames": "+{{count}} navíc"
     },
     "toolbar": {
       "filterPlaceholder": "Filtrovat…",

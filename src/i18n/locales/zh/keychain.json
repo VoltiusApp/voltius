@@ -11,7 +11,9 @@
       "privateKey": "私钥",
       "publicKey": "公钥",
       "passphrase": "口令",
-      "addToHost": "添加到主机"
+      "addToHost": "添加到主机",
+      "keyInUse": "密钥仍被以下项目使用：{{names}}。删除后可能无法登录。",
+      "moreNames": "+{{count}} 更多"
     },
     "toolbar": {
       "filterPlaceholder": "筛选...",

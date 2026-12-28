@@ -17,6 +17,7 @@ function identity(id: string, over: Partial<Identity> = {}): Identity {
 const h = vi.hoisted(() => ({
   keys: [] as unknown[],
   identities: [] as unknown[],
+  connections: [] as unknown[],
   folders: [] as unknown[],
   vaults: [] as unknown[],
   teams: [] as unknown[],
@@ -160,6 +161,7 @@ vi.mock("@/hooks/usePermission", () => ({ usePermissions: () => h.can }));
 vi.mock("@/hooks/useAllKeys", () => ({ useAllKeys: () => h.keys }));
 vi.mock("@/hooks/useAllIdentities", () => ({ useAllIdentities: () => h.identities }));
 vi.mock("@/hooks/useAllFolders", () => ({ useAllFolders: () => h.folders }));
+vi.mock("@/hooks/useAllConnections", () => ({ useAllConnections: () => h.connections }));
 
 function selectorStore<T extends object>(state: T) {
   return Object.assign(<R,>(sel?: (s: T) => R) => (sel ? sel(state) : state), {
@@ -246,6 +248,7 @@ beforeEach(() => {
   h.bulkOnDelete = null;
   h.keys = [];
   h.identities = [];
+  h.connections = [];
   h.folders = [];
   h.vaults = [];
   h.teams = [];
@@ -373,6 +376,45 @@ test("a bulk delete over a folder warns about the keys that go down with it", ()
   );
 });
 
+const IN_USE = 'keychain.common.keyInUse:{"names":"admin"}';
+const lastProps = (list: Record<string, unknown>[]) => list[list.length - 1];
+
+test("deleting a key that is still used asks first and names what uses it", async () => {
+  h.keys = [key("k1"), key("k-free")];
+  h.identities = [identity("admin", { key_id: "k1" })];
+  render(<KeychainPage />);
+
+  await act(async () => { (lastProps(h.keySectionProps).onDelete as (id: string) => void)("k1"); });
+  expect(h.deleteKey).not.toHaveBeenCalled();
+  expect(lastModal().message).toBe(`keychain.page.confirmDelete.message:{"count":1} ${IN_USE}`);
+
+  await act(async () => { (lastModal().onConfirm as () => void)(); });
+  expect(h.deleteKey.mock.calls).toEqual([["k1"]]);
+});
+
+test("a key nothing uses is still deleted right away", async () => {
+  h.keys = [key("k1")];
+  render(<KeychainPage />);
+  await act(async () => { (lastProps(h.keySectionProps).onDelete as (id: string) => void)("k1"); });
+  expect(h.deleteKey.mock.calls).toEqual([["k1"]]);
+  expect(h.confirmModals).toEqual([]);
+});
+
+test("deleting a folder or a selection names what uses the keys in it", () => {
+  h.folders = [folder("root")];
+  h.visibleFolders = [folder("root")];
+  h.keys = [key("k-in", { folder_id: "root" })];
+  h.identities = [identity("admin", { key_id: "k-in" })];
+  render(<KeychainPage />);
+
+  const root = h.folderCardProps.find((p) => (p.folder as Folder).id === "root")!;
+  act(() => { (root.onDelete as (f: Folder) => void)(folder("root")); });
+  expect(lastModal().message).toBe(`keychain.page.confirmDeleteFolder.message:{"count":1} ${IN_USE}`);
+
+  act(() => { h.bulkOnDelete!(["root"]); });
+  expect(lastModal().message).toContain(IN_USE);
+});
+
 test("copying a folder to a vault recreates the subtree and files the copies under it", async () => {
   h.vaults = [{ id: "v-team", teamId: "team-1", name: "Team One" }];
   h.folders = [folder("root"), folder("mid", { parent_folder_id: "root" })];
@@ -449,8 +491,8 @@ test("at the root the per-type sections keep their own empty states once the vau
 
 test("key, identity and folder actions refuse while previewing a member and open why for the item", async () => {
   h.vaults = [{ id: "v-team", teamId: "team-1", name: "Team One" }];
-  h.keys = [key("k1")];
-  h.identities = [identity("i1")];
+  h.keys = [key("k1"), key("k-used")];
+  h.identities = [identity("i1", { key_id: "k-used" })];
   h.folders = [folder("root")];
   h.visibleFolders = [folder("root")];
   render(<KeychainPage />);
@@ -467,6 +509,7 @@ test("key, identity and folder actions refuse while previewing a member and open
   await expectEachRefused([
     ["edit key", callProp(keys, "onEdit", k1), keyTarget],
     ["delete key", callProp(keys, "onDelete", "k1"), keyTarget],
+    ["delete key in use", callProp(keys, "onDelete", "k-used"), { ...keyTarget, objectId: "k-used" }],
     ["export key", callProp(keys, "onExport", k1), keyTarget],
     ["move key to vault", callProp(keys, "onMoveToVault", k1, "team-1"), keyTarget],
     ["copy key to vault", callProp(keys, "onCopyToVault", k1, "team-1"), keyTarget],
@@ -486,6 +529,7 @@ test("key, identity and folder actions refuse while previewing a member and open
   await settle();
   expect(h.panels).toEqual([]);
   expect(h.cascades).toEqual([]);
+  expect(h.confirmModals).toEqual([]);
   for (const write of [h.saveKey, h.saveIdentity, h.saveFolder, h.updateFolder, h.updateKey, h.updateIdentity, h.deleteKey, h.deleteIdentity]) {
     expect(write).not.toHaveBeenCalled();
   }

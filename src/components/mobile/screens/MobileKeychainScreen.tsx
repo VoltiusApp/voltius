@@ -18,11 +18,12 @@ import { AvatarTile } from "@/components/shared/AvatarTile";
 import { useAllKeys } from "@/hooks/useAllKeys";
 import { useAllIdentities } from "@/hooks/useAllIdentities";
 import { useAllFolders } from "@/hooks/useAllFolders";
+import { useKeyInUseNote } from "@/hooks/useKeyInUseNote";
 import { useFolderStore } from "@/stores/folderStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useMobileFolderScope } from "../folders/useMobileFolderScope";
 import { scopeItems } from "../folders/mobileFolderCore";
-import { folderItemCounter } from "@/utils/folderTree";
+import { folderItemCounter, itemsInFolderSubtree } from "@/utils/folderTree";
 import type { SshKey, Identity, Folder } from "@/types";
 import { compareStrings, formatDate } from "@/utils/localeFormat";
 import { useSearchMatcher } from "@/utils/search";
@@ -51,6 +52,7 @@ export default function MobileKeychainScreen() {
   const { inScope, can, nav, axisRef, openPath, folders: kcFolders, folderIds: kcFolderIds, targetVaultId, canCreateFolder, canEditFolder } = useMobileFolderScope(allFolders, "keychain");
   const allKeys = useAllKeys();
   const allIdentities = useAllIdentities();
+  const keyInUseNote = useKeyInUseNote();
   const keys = useMemo(() => allKeys.filter(inScope), [allKeys, inScope]);
   const identities = useMemo(() => allIdentities.filter(inScope), [allIdentities, inScope]);
   const push = useMobileNavStore((s) => s.push);
@@ -197,6 +199,7 @@ export default function MobileKeychainScreen() {
           onSave={(edit) => void updateFolder(folderSheet.id, { ...edit, object_type: "keychain" })}
           onDelete={() => { nav.onFolderDeleted(folderSheet.id); void deleteFolder(folderSheet.id); }}
           onClose={() => setFolderSheet(null)}
+          deleteNote={keyInUseNote(itemsInFolderSubtree([...allKeys, ...allIdentities], kcFolders, folderSheet.id).map((o) => o.id))}
         />
       )}
     </div>

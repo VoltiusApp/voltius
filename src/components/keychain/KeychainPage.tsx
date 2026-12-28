@@ -29,6 +29,7 @@ import { useNewFolder } from "@/hooks/useNewFolder";
 import { useFolderStore } from "@/stores/folderStore";
 import { useAllIdentities } from "@/hooks/useAllIdentities";
 import { useAllKeys } from "@/hooks/useAllKeys";
+import { useKeyInUseNote } from "@/hooks/useKeyInUseNote";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { FolderCard } from "@/components/folders/FolderCard";
 import { FolderEditPanel } from "@/components/folders/FolderEditPanel";
@@ -71,6 +72,7 @@ export default function KeychainPage() {
   const identities = useAllIdentities();
   const { loadKeys, deleteKey } = useKeyStore();
   const keys = useAllKeys();
+  const keyInUseNote = useKeyInUseNote();
   const crossVaultPaste = useCrossVaultPasteConfirm();
   const setOmniOpen = useUIStore((s) => s.setOmniOpen);
   const bgContributions = useUIContributions("keychain.bgContextMenu");
@@ -452,10 +454,17 @@ export default function KeychainPage() {
 
   const handleDeleteKey = async (id: string) => {
     if (refuseWhilePreviewing(keyTarget(id))) return;
+    // First, or the open form's autosave could write the key back.
+    if (editingKey?.id === id) closePanel();
     try {
       await deleteKey(id);
-      if (editingKey?.id === id) { setEditingKeyId(null); setShowKeyForm(false); }
     } catch (err) { setError(describeError(err, t)); }
+  };
+
+  /** One key goes without a question, unless something still signs in with it. */
+  const requestDeleteKey = (id: string) => {
+    if (!keyInUseNote([id])) void handleDeleteKey(id);
+    else if (!refuseWhilePreviewing(keyTarget(id))) setConfirmDeleteIds([id]);
   };
 
   const handleDeleteIdentity = async (id: string) => {
@@ -538,6 +547,7 @@ export default function KeychainPage() {
     prefix: "keychain.page",
     folders: scopedFolders,
     itemIdsInFolderTree: getItemsInFolderTree,
+    noteFor: keyInUseNote,
   });
 
   const openKeyFormRef = useRef(openKeyForm);
@@ -617,7 +627,7 @@ export default function KeychainPage() {
               onSubmit={handleKeySubmit}
               onClose={closePanel}
               onExport={openExportPanel}
-              onDelete={editingKey ? handleDeleteKey : undefined}
+              onDelete={editingKey ? requestDeleteKey : undefined}
               flushRef={keyFormFlushRef}
               isDirtyRef={keyFormIsDirtyRef}
               vaults={editingKey ? vaultOptions.filter((v) => v.id !== (editingKey.vault_id ?? "personal")) : []}
@@ -758,7 +768,7 @@ export default function KeychainPage() {
                     focusedId={focusedId}
                     dimmedIds={cutIds}
                     onEdit={openKeyForm}
-                    onDelete={handleDeleteKey}
+                    onDelete={requestDeleteKey}
                     onSelect={handleKeySelect}
                     onExport={openExportPanel}
                     bulkContextMenuItems={bulkContextMenuItems}
@@ -815,7 +825,7 @@ export default function KeychainPage() {
               dimmedIds={cutIds}
               onAdd={canEditKeys ? () => openKeyForm(null) : undefined}
               onEdit={openKeyForm}
-              onDelete={handleDeleteKey}
+              onDelete={requestDeleteKey}
               onSelect={handleKeySelect}
               onExport={openExportPanel}
               bulkContextMenuItems={bulkContextMenuItems}
@@ -890,11 +900,11 @@ export default function KeychainPage() {
           confirmLabel={t("common.action.delete")}
           onConfirm={whenWritable(async () => {
             for (const id of confirmDeleteIds) {
-              if (selectedKeyIds.includes(id)) await handleDeleteKey(id);
+              if (keyIdSet.has(id)) await handleDeleteKey(id);
               else if (selectedIdentityIds.includes(id)) await handleDeleteIdentity(id);
               else if (scopedFolders.some((f) => f.id === id)) await deleteFolder(id);
             }
-            setSelection([]);
+            setSelection([...selectedIdSet].filter((id) => !confirmDeleteIds.includes(id)));
             setConfirmDeleteIds(null);
           })}
           onCancel={() => setConfirmDeleteIds(null)}

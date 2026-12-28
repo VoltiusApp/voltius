@@ -211,7 +211,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             onMoveToVault,
             onCopyToVault,
             onToggleSync: () => toggleExcluded(initial.id),
-            onDelete: onDelete ? () => { onDelete(initial.id); onClose(); } : undefined,
+            onDelete: onDelete ? () => onDelete(initial.id) : undefined,
             leading: onExport ? [{ label: t("keychain.common.addToHost"), icon: "lucide:square-arrow-right", onClick: () => onExport(initial) }] : [],
           });
           return (

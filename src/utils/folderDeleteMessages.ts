@@ -9,6 +9,8 @@ interface FolderDeleteMessagesInput {
   folders: Folder[];
   /** Ids of every item nested anywhere under `folderId`. */
   itemIdsInFolderTree: (folderId: string) => string[];
+  /** A sentence to add for the items that would go, if there is something to say about them. */
+  noteFor?: (itemIds: string[]) => string | null;
 }
 
 /**
@@ -21,27 +23,30 @@ export function folderDeleteMessages({
   prefix,
   folders,
   itemIdsInFolderTree,
+  noteFor = () => null,
 }: FolderDeleteMessagesInput): {
   folderDeleteMessage: (folderId: string) => string;
   bulkDeleteMessage: (ids: string[]) => string;
 } {
+  const sentences = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
   return {
     folderDeleteMessage: (folderId) => {
-      const count = itemIdsInFolderTree(folderId).length;
-      return count === 0
+      const nested = itemIdsInFolderTree(folderId);
+      return nested.length === 0
         ? t(`${prefix}.confirmDeleteFolder.messageEmpty`)
-        : t(`${prefix}.confirmDeleteFolder.message`, { count });
+        : sentences(t(`${prefix}.confirmDeleteFolder.message`, { count: nested.length }), noteFor(nested));
     },
     bulkDeleteMessage: (ids) => {
-      const base = t(`${prefix}.confirmDelete.message`, { count: ids.length });
       const nested = new Set(
         ids.filter((id) => folders.some((f) => f.id === id)).flatMap(itemIdsInFolderTree),
       );
-      // An item selected in its own right is already counted by `base`.
+      // An item selected in its own right is already in the first count.
       for (const id of ids) nested.delete(id);
-      return nested.size === 0
-        ? base
-        : `${base} ${t(`${prefix}.confirmDelete.folderCascade`, { count: nested.size })}`;
+      return sentences(
+        t(`${prefix}.confirmDelete.message`, { count: ids.length }),
+        nested.size === 0 ? null : t(`${prefix}.confirmDelete.folderCascade`, { count: nested.size }),
+        noteFor([...ids, ...nested]),
+      );
     },
   };
 }
