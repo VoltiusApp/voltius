@@ -1208,12 +1208,13 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
       });
 
       const onDataDispose = term.onData((data) => {
-        if (inputGate && !inputGate.current?.()) return;
-        if (!entry.connectedRef.current) {
-          // ConPTY keeps a new shell blank until its queries are answered, often before the tab counts as connected.
-          if (sessionType === "local" && QUERY_ANSWER.test(data)) sendSessionInput(sessionId, sessionType, encodeTerminalInput(data, encoding));
+        // ConPTY keeps a new shell blank until its queries are answered, often before the tab counts as connected.
+        if (!entry.connectedRef.current && sessionType === "local" && QUERY_ANSWER.test(data)) {
+          sendSessionInput(sessionId, sessionType, encodeTerminalInput(data, encoding));
           return;
         }
+        if (inputGate && !inputGate.current?.()) return;
+        if (!entry.connectedRef.current) return;
 
         // Mobile extra-keys row: apply a latched virtual Ctrl/Alt to this typed char
         // (e.g. latch Ctrl, type "c" → Ctrl-C). Inert on desktop (latch never armed).

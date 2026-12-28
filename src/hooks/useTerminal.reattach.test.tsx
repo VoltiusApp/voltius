@@ -39,8 +39,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
-function Harness({ sessionId, sessionType = "local" }: { sessionId: string; sessionType?: "local" | "ssh" | "serial" }) {
-  const { attach } = useTerminal({ sessionId, sessionType });
+function Harness({ sessionId, sessionType = "local", inputGate }: { sessionId: string; sessionType?: "local" | "ssh" | "serial"; inputGate?: { current: () => boolean } }) {
+  const { attach } = useTerminal({ sessionId, sessionType, inputGate });
   return <div data-testid="host" ref={attach} />;
 }
 
@@ -77,11 +77,11 @@ describe("local startup gate", () => {
 
 describe("a shell that asks the terminal before it shows anything", () => {
   const onData = vi.spyOn(FakeTerminal.prototype, "onData");
-  const mount = (sessionId: string, sessionType: "local" | "ssh") => {
+  const mount = (sessionId: string, sessionType: "local" | "ssh", inputGate?: { current: () => boolean }) => {
     onData.mockClear();
     vi.mocked(localSendInput).mockClear();
     vi.mocked(sshSendInput).mockClear();
-    render(<Harness sessionId={sessionId} sessionType={sessionType} />);
+    render(<Harness sessionId={sessionId} sessionType={sessionType} inputGate={inputGate} />);
     return (onData.mock.calls as unknown as [(data: string) => void][])[0][0];
   };
 
@@ -94,8 +94,14 @@ describe("a shell that asks the terminal before it shows anything", () => {
     expect(vi.mocked(localSendInput).mock.calls.map(([, data]) => new TextDecoder().decode(data))).toEqual(["\x1b[1;1R", "\x1b[?1;2c"]);
   });
 
-  it("is not answered over SSH while the tab is connecting", () => {
+  it("gets its answers while a guest has control", async () => {
+    mount("asking-shared-session", "local", { current: () => false })("\x1b[1;1R");
+    await vi.waitFor(() => expect(localSendInput).toHaveBeenCalledTimes(1));
+  });
+
+  it("is not answered over SSH while the tab is connecting", async () => {
     mount("asking-ssh-session", "ssh")("\x1b[1;1R");
+    await new Promise((done) => setTimeout(done));
     expect(sshSendInput).not.toHaveBeenCalled();
   });
 });
