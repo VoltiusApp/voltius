@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sudo password snippet no longer says shell integration is off when sudo is the first command in a persistent session (#1299). It now sends only when the terminal shows a password prompt, and asks first otherwise.
 - The mouse cursor in a remote desktop is no longer too big on high-resolution screens (#1298).
+- Local terminals reopened at launch no longer stay blank on Windows, most often right after a reboot.
 - Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 
 ## [0.99.0] - 2026-12-26

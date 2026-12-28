@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import {
   DISCONNECT_MODE_RESET, EXIT_ALTERNATE_SCREEN, FOCUS_AND_PASTE_RESET, TMUX_DISCONNECT_MODE_RESET, useTerminal, writeToSession,
 } from "@/hooks/useTerminal";
-import { onSshMuxMode, type MuxModeEvent } from "@/services/ssh";
+import { onSshMuxMode, sshSendInput, type MuxModeEvent } from "@/services/ssh";
 import { localReady, localSendInput, onLocalClosed, onLocalOutput } from "@/services/local";
 import { useSessionStore } from "@/stores/sessionStore";
 import { FakeTerminal } from "@/hooks/__fixtures__/fakeXterm";
@@ -72,6 +72,31 @@ describe("local startup gate", () => {
 
     releaseOutput!(() => {});
     await vi.waitFor(() => expect(localReady).toHaveBeenCalledWith("gated-session"));
+  });
+});
+
+describe("a shell that asks the terminal before it shows anything", () => {
+  const onData = vi.spyOn(FakeTerminal.prototype, "onData");
+  const mount = (sessionId: string, sessionType: "local" | "ssh") => {
+    onData.mockClear();
+    vi.mocked(localSendInput).mockClear();
+    vi.mocked(sshSendInput).mockClear();
+    render(<Harness sessionId={sessionId} sessionType={sessionType} />);
+    return (onData.mock.calls as unknown as [(data: string) => void][])[0][0];
+  };
+
+  it("gets its answers while the tab is still connecting, but no typed input", async () => {
+    const send = mount("asking-session", "local");
+    send("a");
+    send("\x1b[1;1R");
+    send("\x1b[?1;2c");
+    await vi.waitFor(() => expect(localSendInput).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(localSendInput).mock.calls.map(([, data]) => new TextDecoder().decode(data))).toEqual(["\x1b[1;1R", "\x1b[?1;2c"]);
+  });
+
+  it("is not answered over SSH while the tab is connecting", () => {
+    mount("asking-ssh-session", "ssh")("\x1b[1;1R");
+    expect(sshSendInput).not.toHaveBeenCalled();
   });
 });
 
