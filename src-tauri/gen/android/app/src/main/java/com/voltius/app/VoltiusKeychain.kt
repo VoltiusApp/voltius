@@ -27,9 +27,9 @@ object VoltiusKeychain {
     private val QUARANTINED = Regex("""^${FILE}\.xml\.(\d+)\.bak$""")
 
     /**
-     * Hands the Rust keyring store the JavaVM + application Context. Must be called once at
-     * startup (MainActivity.onCreate) after the native library is loaded — tao 0.35 doesn't
-     * populate `ndk_context`, so Rust can't obtain the Context on its own.
+     * Hands Rust the JavaVM, the application Context and its class loader. Must be called once
+     * at startup (MainActivity.onCreate) after the native library is loaded: `with_env` in
+     * `android_ctx.rs` returns an error until then.
      */
     @JvmStatic
     external fun nativeInit(context: Context)

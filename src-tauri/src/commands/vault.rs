@@ -117,8 +117,8 @@ fn raw_machine_id() -> Option<String> {
 fn android_id() -> Option<String> {
     use jni::objects::{JString, JValue};
 
-    // Use the captured app Context (NOT ndk_context — tao 0.35 doesn't populate it, and a
-    // panic across the JNI boundary aborts the process). See `crate::android_ctx`.
+    // Use the captured app Context, NOT ndk_context: that panics when it is empty, and a
+    // panic across the JNI boundary aborts the process. See `crate::android_ctx`.
     crate::android_ctx::with_env("android_id", |env, context| {
         let resolver = env
             .call_method(
