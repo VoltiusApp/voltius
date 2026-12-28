@@ -10,7 +10,8 @@ const inside = document.createElement("span");
 Object.entries(pinchTarget).forEach(([name, value]) => diagram.setAttribute(name, value));
 diagram.append(inside);
 document.body.append(terminal, diagram);
-terminal.addEventListener("wheel", () => seen.push("terminal"));
+// xterm ignores a wheel event that is already prevented when it arrives.
+terminal.addEventListener("wheel", (e) => { if (!e.defaultPrevented) seen.push("terminal"); });
 diagram.addEventListener("wheel", () => seen.push("diagram"));
 
 beforeEach(() => {
@@ -36,20 +37,23 @@ test("a view that zooms gets the pinch", () => {
   expect(seen).toEqual(["diagram"]);
 });
 
-test("scrolling and Ctrl+wheel with the key held are left alone", () => {
+test("scrolling is left alone, and views get Ctrl+wheel with the key held before the page zoom is stopped", () => {
   expect(wheel(terminal, { deltaY: -100 })).toBe(false);
   key("keydown", true);
-  expect(wheel(terminal, { ctrlKey: true, deltaY: -100 })).toBe(false);
+  expect(wheel(terminal, { ctrlKey: true, deltaY: -100 })).toBe(true);
   expect(seen).toEqual(["terminal", "terminal"]);
   key("keyup", false);
   expect(wheel(terminal, { ctrlKey: true, deltaY: -3 })).toBe(true);
+  expect(seen).toHaveLength(2);
 });
 
 test("Ctrl pressed or released in another window is noticed", () => {
   document.body.dispatchEvent(new MouseEvent("pointermove", { ctrlKey: true, bubbles: true }));
-  expect(wheel(terminal, { ctrlKey: true, deltaY: -100 })).toBe(false);
+  wheel(terminal, { ctrlKey: true, deltaY: -100 });
+  expect(seen).toEqual(["terminal"]);
   window.dispatchEvent(new Event("blur"));
-  expect(wheel(terminal, { ctrlKey: true, deltaY: -3 })).toBe(true);
+  wheel(terminal, { ctrlKey: true, deltaY: -3 });
+  expect(seen).toEqual(["terminal"]);
 });
 
 test("a touch pinch, which sends no wheel events, is refused by CSS", () => {
