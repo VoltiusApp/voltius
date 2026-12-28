@@ -115,6 +115,10 @@
         "title": "Seitenleiste für Tabs",
         "desc": "Tabs in einer vertikalen Leiste links anzeigen – in Terminal-, Tresor- und SFTP-Ansichten."
       },
+      "tabNumber": {
+        "title": "Tabs nummerieren",
+        "desc": "Zeigt die Positionsnummer vor jedem Tab an. Die Nummern entsprechen den Tab 1–20 Tastenkürzeln. Angeheftete Tabs zeigen keine Nummer."
+      },
       "hostTree": {
         "title": "Host-Baum",
         "desc": "Hosts und Ordner in einem Bereich links neben dem Terminal anzeigen."
@@ -1528,6 +1532,9 @@
       },
       "sideTabs": {
         "label": "Seitenleiste für Tabs"
+      },
+      "tabNumber": {
+        "label": "Tab-Nummern"
       },
       "hostTree": {
         "label": "Host-Baum"

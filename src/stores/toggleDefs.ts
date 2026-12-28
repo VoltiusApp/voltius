@@ -71,6 +71,13 @@ export const TOGGLE_DEFS = {
     keywords: ["tabs", "side", "vertical", "left", "sidebar", "titlebar", "layout"],
     default: false,
   },
+  "tab-number": {
+    labelKey: "settings.toggleDefs.tabNumber.label",
+    icon: "lucide:list-ordered",
+    section: "appearance",
+    keywords: ["tabs", "number", "index", "titlebar", "position"],
+    default: false,
+  },
   "host-tree": {
     labelKey: "settings.toggleDefs.hostTree.label",
     icon: "lucide:folder-tree",

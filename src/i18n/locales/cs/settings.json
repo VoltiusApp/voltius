@@ -117,6 +117,10 @@
         "title": "Postranní lišta karet",
         "desc": "Zobrazit karty jako svislou lištu vlevo napříč terminálem, trezory a SFTP."
       },
+      "tabNumber": {
+        "title": "Číslování karet",
+        "desc": "Zobrazí číslo pozice u každé karty. Čísla odpovídají klávesovým zkratkám Tab 1–20. Připnuté karty číslo nezobrazují."
+      },
       "hostTree": {
         "title": "Strom hostitelů",
         "desc": "Zobrazit hostitele a složky v panelu vlevo od terminálu."
@@ -1785,6 +1789,9 @@
       },
       "sideTabs": {
         "label": "Postranní lišta karet"
+      },
+      "tabNumber": {
+        "label": "Číslování karet"
       },
       "hostTree": {
         "label": "Strom hostitelů"

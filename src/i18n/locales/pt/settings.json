@@ -116,6 +116,10 @@
         "title": "Barra lateral de abas",
         "desc": "Mostra as abas numa barra vertical à esquerda, nas vistas de terminal, cofre e SFTP."
       },
+      "tabNumber": {
+        "title": "Numerar abas",
+        "desc": "Mostra o número de posição antes de cada aba. Os números correspondem aos atalhos Tab 1–20. Abas fixadas não mostram número."
+      },
       "hostTree": {
         "title": "Árvore de hosts",
         "desc": "Mostra os seus hosts e pastas num painel à esquerda do terminal."
@@ -1541,6 +1545,9 @@
       },
       "sideTabs": {
         "label": "Barra lateral de abas"
+      },
+      "tabNumber": {
+        "label": "Números das abas"
       },
       "hostTree": {
         "label": "Árvore de hosts"

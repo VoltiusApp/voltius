@@ -19,6 +19,7 @@ import type { TabStripOrientation } from "@/hooks/useTabStripScroll";
 
 interface StackTabProps {
   itemKey: string;
+  index?: number;
   groupKey: string;
   members: TerminalSession[];
   sessions: TerminalSession[];
@@ -38,7 +39,7 @@ interface StackTabProps {
 }
 
 export function StackTab({
-  itemKey, groupKey, members, sessions, connections, activeSessionId, activeNav, sftpPanelOpen, splitTabActive,
+  itemKey, index, groupKey, members, sessions, connections, activeSessionId, activeNav, sftpPanelOpen, splitTabActive,
   setHostPanelPinned, panelShowsThisHost, lastActiveByHost, mcpBar, title, buildHandlers, orientation = "horizontal", compact = false,
 }: StackTabProps) {
   const { t } = useTranslation();
@@ -148,6 +149,7 @@ export function StackTab({
       <TitlebarTab
         buttonRef={hover.anchorRef}
         itemKey={itemKey}
+        index={index}
         active={active}
         icon={icon}
         label={label}
