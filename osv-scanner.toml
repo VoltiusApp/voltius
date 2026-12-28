@@ -1,58 +1,6 @@
 # Advisories that do not apply to this build. Read by osv-scanner and OpenSSF Scorecard.
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0118"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0504"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0505"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0511"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0512"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0514"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0530"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0531"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0532"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0549"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0550"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0551"
-reason = "DNSSEC validation in hickory 0.25. hickory comes only from sspi (Kerberos KDC lookup) with no dnssec feature enabled, so this code is not compiled."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0490"
-reason = "hickory zone file lexer. The resolver used by sspi parses DNS wire messages only and never reads zone files."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0574"
 reason = "heapless 0.7 comes only from iso7816, which uses heapless::Vec<u8, N> and none of the affected types (Deque, IndexMap, SortedLinkedList, Spsc, pool). u8 has no Drop to panic."
 
