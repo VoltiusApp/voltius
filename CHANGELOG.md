@@ -15,8 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The sudo password snippet no longer says shell integration is off when sudo is the first command in a persistent session (#1299). It now sends only when the terminal shows a password prompt, and asks first otherwise.
-- The mouse cursor in a remote desktop is no longer too big on high-resolution screens (#1298).
 - Pinching on a trackpad zooms the database ER diagram on Windows (#1078). It also zooms pictures in the SFTP preview.
+- The mouse cursor in a remote desktop is no longer too big on high-resolution screens (#1298).
+- Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 
 ## [0.99.0] - 2026-12-26
 
