@@ -32,6 +32,12 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Publish to npm
-        run: cd crates/voltius-crypto-wasm/pkg && pnpm publish --access public --no-git-checks
+        working-directory: crates/voltius-crypto-wasm/pkg
+        run: |
+          spec="$(jq -r '"\(.name)@\(.version)"' package.json)"
+          if npm view "$spec" version >/dev/null 2>&1; then
+            echo "$spec is already published, nothing to do."; exit 0
+          fi
+          pnpm publish --access public --no-git-checks
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
