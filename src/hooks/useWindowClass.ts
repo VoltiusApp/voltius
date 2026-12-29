@@ -5,19 +5,26 @@ import { windowClass, type WindowClass } from "@/components/mobile/windowClassCo
 
 export type { WindowClass };
 
-export function useWindowClass(): { windowClass: WindowClass; width: number } {
+const layoutWidth = () => (typeof window === "undefined" ? 0 : toLayoutPx(window.innerWidth));
+
+const classOf = (width: number): WindowClass =>
+  typeof window === "undefined" ? "compact" : windowClass(width, Math.min(window.screen.width, window.screen.height));
+
+/** The class of the window right now, for callers outside React. */
+export const currentWindowClass = (): WindowClass => classOf(layoutWidth());
+
+/** `wide`: not a phone, so the rail and centered dialogs stand in for the bottom bar and sheets. */
+export function useWindowClass(): { windowClass: WindowClass; wide: boolean; width: number } {
   // UI scale is a transform on #root, so re-read the width when it changes too.
   const uiScale = useUIStore((s) => s.uiScale);
-  const [width, setWidth] = useState(() =>
-    typeof window === "undefined" ? 0 : toLayoutPx(window.innerWidth),
-  );
+  const [width, setWidth] = useState(layoutWidth);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     let frame: number | null = null;
     const read = () => {
       frame = null;
-      setWidth(toLayoutPx(window.innerWidth));
+      setWidth(layoutWidth());
     };
     const schedule = () => {
       if (frame === null) frame = requestAnimationFrame(read);
@@ -30,5 +37,6 @@ export function useWindowClass(): { windowClass: WindowClass; width: number } {
     };
   }, [uiScale]);
 
-  return { windowClass: windowClass(width), width };
+  const current = classOf(width);
+  return { windowClass: current, wide: current !== "compact", width };
 }

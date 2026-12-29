@@ -1,5 +1,6 @@
 import { describe, test, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
+import { pinWindow } from "@/test/windowSize";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
@@ -17,7 +18,7 @@ vi.mock("@/services/myDevices", async (orig) => ({
 
 beforeEach(() => {
   // Phone-sized unless a test says otherwise: the wide default is covered below.
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+  pinWindow(390);
 });
 afterEach(cleanup);
 
@@ -60,7 +61,7 @@ describe("MobileSftpScreen", () => {
   });
 
   test("wide screens default to two panes until the user chooses", async () => {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    pinWindow(1024);
     const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
     const { useUIStore } = await import("@/stores/uiStore");
     useUIStore.setState({ mobileSftpTwoPanes: false, mobileSftpTwoPanesTouched: false });
@@ -69,7 +70,7 @@ describe("MobileSftpScreen", () => {
     fireEvent.click(container.querySelector("[data-sftp-two-panes]")!);
     expect(container.querySelectorAll("[data-sftp-pane]").length).toBe(1);
     expect(useUIStore.getState().mobileSftpTwoPanesTouched).toBe(true);
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    pinWindow(390);
   });
 
   test("compact width stacks the two panes vertically", async () => {
@@ -84,7 +85,7 @@ describe("MobileSftpScreen", () => {
   });
 
   test("expanded width puts the two panes side by side with a vertical copy bar", async () => {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    pinWindow(1024);
     const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
     const { useUIStore } = await import("@/stores/uiStore");
     useUIStore.setState({ mobileSftpTwoPanes: true });
@@ -96,7 +97,7 @@ describe("MobileSftpScreen", () => {
     expect(bar?.className).toContain("flex-col");
     expect(bar?.className).toContain("border-x");
     useUIStore.setState({ mobileSftpTwoPanes: false });
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    pinWindow(390);
   });
 
   test("two panes offer to save a pair, greyed until both sides are connected", async () => {

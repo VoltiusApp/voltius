@@ -178,7 +178,7 @@ jobs:
           # The iPad pass checks the wide shell (rail, no bottom bar, dialogs).
           want_max=False
           want_ipad="$([ "$DEVICE" = ipad ] && echo True || echo False)"
-          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ipad=$want_ipad; m=$want_max; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if (x['name'].startswith('iPad Pro') if ipad else (x['name'].startswith('iPhone') and 'Pro' in x['name'] and ('Max' in x['name']) == m))))")
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ipad=$want_ipad; m=$want_max; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if (x['name'].startswith('iPad Pro 13-inch') if ipad else (x['name'].startswith('iPhone') and 'Pro' in x['name'] and ('Max' in x['name']) == m))))")
           echo "UDID=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device"

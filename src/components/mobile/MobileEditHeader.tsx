@@ -7,7 +7,7 @@ export interface EditPrimaryAction {
   /** Data attribute suffix of the button, e.g. `mobile-snippet-save`. */
   attr: string;
   disabled?: boolean;
-  onClick: () => void;
+  onClick: () => void | Promise<void>;
 }
 
 /**

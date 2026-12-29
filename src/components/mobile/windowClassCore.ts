@@ -4,8 +4,11 @@ export type WindowClass = "compact" | "medium" | "expanded";
 export const MEDIUM_MIN = 600;
 export const EXPANDED_MIN = 840;
 
-export function windowClass(layoutWidth: number): WindowClass {
-  if (layoutWidth >= EXPANDED_MIN) return "expanded";
-  if (layoutWidth >= MEDIUM_MIN) return "medium";
-  return "compact";
+/**
+ * `screenShortSide` is the shorter side of the whole screen in viewport px: a phone stays compact when
+ * it is turned sideways. The screen and not the window, whose height shrinks when a keyboard opens.
+ */
+export function windowClass(layoutWidth: number, screenShortSide: number): WindowClass {
+  if (layoutWidth < MEDIUM_MIN || screenShortSide < MEDIUM_MIN) return "compact";
+  return layoutWidth >= EXPANDED_MIN ? "expanded" : "medium";
 }

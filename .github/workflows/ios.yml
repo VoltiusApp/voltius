@@ -81,8 +81,14 @@ jobs:
       - name: Use the Voltius app icons
         run: bash scripts/ios/use-app-icons.sh
 
-      - name: Show the targeted device family
-        run: grep -n "TARGETED_DEVICE_FAMILY" src-tauri/gen/apple/voltius.xcodeproj/project.pbxproj
+      # The store package stays iPhone only until the iPad release is decided:
+      # a tag submits it for review on its own, the store then needs 13-inch
+      # iPad screenshots (docs/ipad-release-checklist.md), and iPad support
+      # cannot be taken back in a later update. The simulator job builds for both.
+      - name: Target iPhone only
+        run: |
+          perl -pi -e 's/TARGETED_DEVICE_FAMILY = "?1,2"?;/TARGETED_DEVICE_FAMILY = 1;/' src-tauri/gen/apple/voltius.xcodeproj/project.pbxproj
+          grep -n "TARGETED_DEVICE_FAMILY" src-tauri/gen/apple/voltius.xcodeproj/project.pbxproj
 
       # The Tauri CLI installs the profile in ~/Library/MobileDevice, but Xcode 16+
       # reads ~/Library/Developer/Xcode/UserData. Install it in both places.
@@ -234,7 +240,7 @@ jobs:
         run: |
           app=$(find src-tauri/gen/apple/build -name "*.app" -maxdepth 3 | head -1)
           echo "app: $app"
-          device=$(xcrun simctl list devices available -j | python3 -c "import json,os,sys; d=json.load(sys.stdin)['devices']; f=os.environ['DEVICE']; w=(lambda n: n.startswith('iPad Pro')) if f == 'ipad' else (lambda n: n.startswith('iPhone') and 'Pro' in n and 'Max' not in n); print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if w(x['name'])))")
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,os,sys; d=json.load(sys.stdin)['devices']; f=os.environ['DEVICE']; w=(lambda n: n.startswith('iPad Pro 13-inch')) if f == 'ipad' else (lambda n: n.startswith('iPhone') and 'Pro' in n and 'Max' not in n); print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if w(x['name'])))")
           echo "device: $device"
           if [ "$DEVICE" = ipad ]; then out=sim-ipad; else out=sim; fi
           xcrun simctl boot "$device"

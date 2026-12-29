@@ -1,48 +1,23 @@
-import { useTranslation } from "react-i18next";
-import { useMobileNavStore } from "@/stores/mobileNavStore";
-import { useMobileSessionCount } from "./useMobileSessions";
-import { getTabs, selectTab } from "./mobileTabs";
-import { MobileTabIcon } from "./MobileTabIcon";
+import { MobileTabButtons } from "./MobileTabButtons";
 
 /**
- * Wide (iPad) navigation: the bottom tab bar stood up as a Material 3 rail, always
- * visible — the terminal does not hide it the way it hides the bottom bar. Tab buttons
- * keep `data-mobile-tab` so the existing tests and e2e selectors work on both bars.
+ * Wide navigation (iPad, Android tablet): the bottom tab bar stood up as a Material 3 rail,
+ * always visible, so the terminal does not hide it the way it hides the bottom bar. It
+ * scrolls when the window is lower than its tabs (a keyboard is up, or a split screen).
  */
 export default function NavigationRail() {
-  const { t } = useTranslation();
-  const TABS = getTabs(t);
-  const tab = useMobileNavStore((s) => s.tab);
-  const setTab = useMobileNavStore((s) => s.setTab);
-  const sessionCount = useMobileSessionCount();
-
   return (
     <nav
       data-mobile-rail
-      className="shrink-0 flex flex-col py-3 gap-1"
+      className="shrink-0 flex flex-col pt-3 gap-1 overflow-y-auto scrollbar-none"
       style={{
         width: 88,
+        paddingBottom: "calc(0.75rem + var(--vt-safe-bottom))",
         background: "var(--t-bg-chrome)",
         borderRight: "1px solid var(--t-border)",
       }}
     >
-      {TABS.map((item) => {
-        const active = tab === item.id;
-        return (
-          <button
-            key={item.id}
-            data-mobile-tab={item.id}
-            data-active={active || undefined}
-            aria-current={active ? "page" : undefined}
-            onClick={() => selectTab(item.id, active, setTab)}
-            className="w-full flex flex-col items-center gap-1 py-2"
-            style={{ color: active ? "var(--t-text-bright)" : "var(--t-text-dim)" }}
-          >
-            <MobileTabIcon icon={item.icon} active={active} badge={item.id === "terminal" ? sessionCount : undefined} />
-            <span className={`text-[12px] leading-4 truncate max-w-full px-1 ${active ? "font-semibold" : "font-medium"}`}>{item.label}</span>
-          </button>
-        );
-      })}
+      <MobileTabButtons className="shrink-0 w-full py-2" />
     </nav>
   );
 }

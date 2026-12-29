@@ -1,8 +1,4 @@
-import { useTranslation } from "react-i18next";
-import { useMobileNavStore } from "@/stores/mobileNavStore";
-import { useMobileSessionCount } from "./useMobileSessions";
-import { getTabs, selectTab } from "./mobileTabs";
-import { MobileTabIcon } from "./MobileTabIcon";
+import { MobileTabButtons } from "./MobileTabButtons";
 import { useSlideAway } from "@/hooks/pageTransition";
 
 /**
@@ -11,11 +7,6 @@ import { useSlideAway } from "@/hooks/pageTransition";
  * (pushed page, immersive terminal) instead of dropping it in one frame.
  */
 export default function BottomTabBar({ visible = true }: { visible?: boolean }) {
-  const { t } = useTranslation();
-  const TABS = getTabs(t);
-  const tab = useMobileNavStore((s) => s.tab);
-  const setTab = useMobileNavStore((s) => s.setTab);
-  const sessionCount = useMobileSessionCount();
   const { phase, ref } = useSlideAway<HTMLElement>(visible);
   if (phase === "hidden") return null;
   // While it slides it floats over the shell's bottom edge (above pushed pages, under
@@ -35,24 +26,7 @@ export default function BottomTabBar({ visible = true }: { visible?: boolean }) 
         ...(phase === "hiding" && { pointerEvents: "none" }),
       }}
     >
-      {TABS.map((t) => {
-        const active = tab === t.id;
-        return (
-          <button
-            key={t.id}
-            data-mobile-tab={t.id}
-            data-active={active || undefined}
-            aria-current={active ? "page" : undefined}
-            onClick={() => selectTab(t.id, active, setTab)}
-            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 relative"
-            style={{ color: active ? "var(--t-text-bright)" : "var(--t-text-dim)" }}
-          >
-            {/* M3: the press ripple and state layer live in the pill, the whole item takes the tap. */}
-            <MobileTabIcon icon={t.icon} active={active} badge={t.id === "terminal" ? sessionCount : undefined} />
-            <span className={`text-[12px] leading-4 truncate max-w-full px-1 ${active ? "font-semibold" : "font-medium"}`}>{t.label}</span>
-          </button>
-        );
-      })}
+      <MobileTabButtons className="flex-1 min-w-0 justify-center relative" />
     </nav>
   );
 }

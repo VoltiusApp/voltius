@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { create } from "zustand";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -42,12 +42,14 @@ export function currentBackDepth(): number {
  * Register `close` as a hardware-back dismiss handler while `active` is true.
  * The latest `close` closure is always used, even if it changes between renders.
  * `preview` (optional) names the element a predictive-back gesture animates.
+ * Returns whether this is the topmost registered overlay right now.
  */
 export function useBackInterceptor(
   active: boolean,
   close: () => void,
   preview?: () => BackPreviewTarget | null,
-) {
+): () => boolean {
+  const idRef = useRef<number | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
   const previewRef = useRef(preview);
@@ -58,6 +60,7 @@ export function useBackInterceptor(
   useLayoutEffect(() => {
     if (!active) return;
     const id = nextId++;
+    idRef.current = id;
     useBackStackStore.getState().push({
       id,
       depth: currentBackDepth(),
@@ -66,4 +69,6 @@ export function useBackInterceptor(
     });
     return () => useBackStackStore.getState().remove(id);
   }, [active]);
+
+  return useCallback(() => useBackStackStore.getState().stack.slice(-1)[0]?.id === idRef.current, []);
 }

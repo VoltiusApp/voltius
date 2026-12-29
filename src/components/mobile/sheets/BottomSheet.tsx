@@ -43,7 +43,7 @@ export default function BottomSheet({ onClose, children, title, footer }: {
 }) {
   const { usableHeight, offsetTop } = useVisualViewport();
   // Not a phone: the sheet becomes a centered dialog (no drag handle, no swipe-to-dismiss).
-  const wide = useWindowClass().windowClass !== "compact";
+  const { wide } = useWindowClass();
   const panelRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
@@ -88,19 +88,21 @@ export default function BottomSheet({ onClose, children, title, footer }: {
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
 
-  // A dialog also dismisses on Escape; a phone bottom sheet does not (Back covers that).
+  // Hardware-back routes through the exit animation too; a predictive-back gesture shrinks the panel first.
+  const isTopmost = useBackInterceptor(true, () => requestClose(), () =>
+    panelRef.current && !closing ? { el: panelRef.current, kind: "sheet" } : null);
+
+  // A dialog also dismisses on Escape, one per press; a phone bottom sheet does not (Back covers that).
   useEffect(() => {
     if (!wide || closing) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") requestCloseRef.current();
+      if (e.key !== "Escape" || e.defaultPrevented || !isTopmost()) return;
+      e.preventDefault();
+      requestCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [wide, closing]);
-
-  // Hardware-back routes through the exit animation too; a predictive-back gesture shrinks the panel first.
-  useBackInterceptor(true, () => requestClose(), () =>
-    panelRef.current && !closing ? { el: panelRef.current, kind: "sheet" } : null);
+  }, [wide, closing, isTopmost]);
 
   const translateY = closing ? exitY : entered ? 0 : 400;
   const phase = closing ? SHEET_MOTION.exit : SHEET_MOTION.enter;

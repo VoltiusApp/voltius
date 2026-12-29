@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { pinWindow } from "@/test/windowSize";
 import { useUIStore } from "@/stores/uiStore";
 import BottomSheet from "./BottomSheet";
 
-/** `useWindowClass` reads `window.innerWidth`; jsdom lets us pin it per test. */
-function pinWidth(value: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, value });
-}
-
 beforeEach(() => {
   // The phone sheet by default, whatever the test runner's jsdom width is.
-  pinWidth(390);
+  pinWindow(390);
   useUIStore.setState({ uiScale: 1 });
 });
 
@@ -53,7 +49,7 @@ test("a compact window renders the phone sheet", () => {
 });
 
 test("a wide window renders a dialog with no drag handle", () => {
-  pinWidth(900);
+  pinWindow(900);
   render(<BottomSheet onClose={() => {}} title="web-01" footer={<div data-testid="foot" />}><div data-testid="body" /></BottomSheet>);
   const root = document.querySelector("[data-mobile-sheet]")!;
   expect(root.getAttribute("data-mobile-sheet-mode")).toBe("dialog");
@@ -66,7 +62,7 @@ test("a wide window renders a dialog with no drag handle", () => {
 });
 
 test("a wide dialog closes when the scrim is clicked", async () => {
-  pinWidth(900);
+  pinWindow(900);
   const onClose = vi.fn();
   render(<BottomSheet onClose={onClose}><div /></BottomSheet>);
   fireEvent.click(document.querySelector("[data-mobile-sheet-scrim]")!);
@@ -75,9 +71,29 @@ test("a wide dialog closes when the scrim is clicked", async () => {
 });
 
 test("a wide dialog closes on Escape", async () => {
-  pinWidth(900);
+  pinWindow(900);
   const onClose = vi.fn();
   render(<BottomSheet onClose={onClose}><div /></BottomSheet>);
   fireEvent.keyDown(window, { key: "Escape" });
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: 2000 });
+});
+
+test("Escape closes only the topmost of two dialogs", async () => {
+  pinWindow(900);
+  const onLower = vi.fn();
+  const onUpper = vi.fn();
+  const { rerender } = render(<BottomSheet onClose={onLower}><div /></BottomSheet>);
+  rerender(<><BottomSheet onClose={onLower}><div /></BottomSheet><BottomSheet onClose={onUpper}><div /></BottomSheet></>);
+  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(onUpper).toHaveBeenCalledTimes(1), { timeout: 2000 });
+  expect(onLower).not.toHaveBeenCalled();
+});
+
+test("a dialog leaves an Escape alone that something inside it already handled", async () => {
+  pinWindow(900);
+  render(<BottomSheet onClose={() => {}}><input onKeyDown={(e) => e.preventDefault()} /></BottomSheet>);
+  const scale = () => document.querySelector<HTMLElement>("[data-mobile-sheet-panel]")!.style.transform;
+  await waitFor(() => expect(scale()).toBe("scale(1)"));
+  fireEvent.keyDown(document.querySelector("input")!, { key: "Escape" });
+  expect(scale()).toBe("scale(1)");
 });

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { PreviewContentScope } from "@/hooks/previewScope";
 import BottomTabBar from "./BottomTabBar";
 import NavigationRail from "./NavigationRail";
-import { detailScreen, isSplitTab } from "./splitCore";
+import { detailScreen, isSplitTab, pageKey } from "./splitCore";
 import { useWindowClass } from "@/hooks/useWindowClass";
 import VaultSwitcherSheet from "./sheets/VaultSwitcherSheet";
 import SyncSheet from "./sheets/SyncSheet";
@@ -90,12 +90,16 @@ export default function MobileShell() {
   const top = detailScreen(stack);
   // A predictive-back preview of the top page reveals what's under it (previous page or tab screen).
   const peek = useBackPeekStore((s) => s.peek === "stack") && stack.length > 0;
+  // Wide (iPad, Android tablet): a rail stands in for the bottom bar and always stays
+  // visible, so the terminal neither goes immersive nor hides the navigation.
+  const { windowClass, wide } = useWindowClass();
   // Push / pop transition: the covered or leaving page stays mounted while it animates.
   const transition = useLayerTransition(stack, stack.length, (t) =>
     pickLayers(
       t.dir,
       (role) => document.querySelector(`[data-mobile-stack-page="${role}"]`)?.firstElementChild as HTMLElement | null,
-      () => document.querySelector<HTMLElement>("[data-mobile-tab-screen]"),
+      // The split's list sits beside the pages, not under them, so it holds still.
+      () => (isSplitTab(navTab, windowClass) ? null : document.querySelector<HTMLElement>("[data-mobile-tab-screen]")),
     ));
   const pages = stackLayers(stack, transition, peek);
   // The tab screen (and terminal / SFTP) under the stack: shown at root and while a page over it moves.
@@ -128,11 +132,7 @@ export default function MobileShell() {
   // the explanatory panel, the way MainPanel does on desktop (issue #70).
   const blockedTeamVault = useBlockedTeamVault();
 
-  // Wide (iPad, Android tablet): a rail stands in for the bottom bar and always stays
-  // visible, so the terminal neither goes immersive nor hides the navigation.
-  const { windowClass } = useWindowClass();
-  const wide = windowClass !== "compact";
-  // D1: on an expanded screen the hosts/snippets list keeps its tab while the terminal
+  // On an expanded screen the hosts/snippets list keeps its tab while the terminal
   // lives in a detail column beside it.
   const split = isSplitTab(tab, windowClass);
   const terminalVisible = tab === "terminal" && tabScreen;
@@ -219,7 +219,7 @@ export default function MobileShell() {
             className={split
               ? "flex-1 min-h-0 relative flex flex-row"
               : wide
-                ? `flex-1 relative flex flex-col ${tab === "sftp" ? "" : "mx-auto w-full max-w-[840px]"}`
+                ? `flex-1 relative flex flex-col ${tab === "sftp" || tab === "terminal" ? "" : "mx-auto w-full max-w-[840px]"}`
                 : "flex-1 relative flex flex-col"}
             style={{ overflow: "clip" }}
             data-mobile-tab-content
@@ -234,7 +234,8 @@ export default function MobileShell() {
                 {!terminalVisible && tab !== "sftp" && !blockedTeamVault && (
                   <div
                     className={split ? "flex-1 relative flex flex-col bg-(--t-bg-base)" : "absolute inset-0 z-10 flex flex-col bg-(--t-bg-base)"}
-                    style={{ overflow: "clip" }}
+                    // The bottom bar covers this inset on a phone; the rail does not.
+                    style={{ overflow: "clip", paddingBottom: wide && !draftDocked ? "var(--vt-safe-bottom)" : undefined }}
                     data-mobile-tab-screen
                   >
                     {tab === "hosts" && showTabScreen && <MobileHostsScreen />}
@@ -269,19 +270,13 @@ export default function MobileShell() {
                 {terminalShown && hasSessions && (hwKeyboard
                   ? <div className="shrink-0" style={{ height: "var(--vt-safe-bottom)", background: "var(--t-bg-chrome)" }} />
                   : <MobileExtraKeysRow keyboardOpen={keyboardVisible} />)}
-                {/* Pushed pages. In the split the top page covers only the detail column; on a
-                    phone every layer overlays everything (transitions animate its first child). */}
-                {split
-                  ? top && (
-                    <div key={top.kind} className="contents" data-mobile-stack-page="top">
-                      {renderPage(top)}
-                    </div>
-                  )
-                  : pages.map(({ item, index, role }) => (
-                    <div key={`${index}:${item.kind}`} className="contents" data-mobile-stack-page={role}>
-                      {renderPage(item)}
-                    </div>
-                  ))}
+                {/* Pushed pages: over everything on a phone, over the detail column in the split. Same
+                    elements either way, so a page keeps what was typed when the window changes class. */}
+                {pages.map(({ item, role }) => (
+                  <div key={pageKey(item)} className="contents" data-mobile-stack-page={role}>
+                    {renderPage(item)}
+                  </div>
+                ))}
               </div>
               {/* Above every screen and pushed page — all of them read vault objects this
                   member cannot see yet. MobileHeader rides along because it owns the vault
@@ -296,10 +291,9 @@ export default function MobileShell() {
             </PreviewContentScope>
           </div>
           {draftDocked && <MobileViewAsDraftBar safeBottom={!tabBarVisible && !keyboardVisible} />}
-          {/* Hide the tab bar while a full-screen page is pushed — it would otherwise sit
-              visible-but-covered under the overlay, and tapping a tab silently clears the stack.
-              It slides away / back rather than vanishing (useSlideAway). Wide screens use the
-              rail instead, so the bar is not mounted at all. */}
+          {/* Hidden while a full-screen page is pushed: it would sit visible but covered under it.
+              It slides away / back rather than vanishing (useSlideAway). Wide screens use the rail
+              instead, so the bar is not mounted at all. */}
           {!wide && <BottomTabBar visible={tabBarVisible} />}
         </div>
       </div>

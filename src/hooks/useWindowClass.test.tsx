@@ -1,16 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useWindowClass } from "./useWindowClass";
+import { pinWindow } from "@/test/windowSize";
 import { useUIStore } from "@/stores/uiStore";
 
-const originalInnerWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
-
-function setInnerWidth(value: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, value });
-}
-
 afterEach(() => {
-  if (originalInnerWidth) Object.defineProperty(window, "innerWidth", originalInnerWidth);
   useUIStore.setState({ uiScale: 1 });
   vi.restoreAllMocks();
 });
@@ -24,7 +18,7 @@ describe("useWindowClass", () => {
       [840, "expanded"],
     ] as const;
     for (const [width, expected] of cases) {
-      setInnerWidth(width);
+      pinWindow(width);
       const { result, unmount } = renderHook(() => useWindowClass());
       expect(result.current.width).toBe(width);
       expect(result.current.windowClass).toBe(expected);
@@ -33,7 +27,7 @@ describe("useWindowClass", () => {
   });
 
   it("divides by uiScale so the breakpoint does not drift with UI scale", () => {
-    setInnerWidth(1200);
+    pinWindow(1200);
     useUIStore.setState({ uiScale: 1.5 });
     const { result } = renderHook(() => useWindowClass());
     expect(result.current.width).toBe(800);
@@ -41,12 +35,12 @@ describe("useWindowClass", () => {
   });
 
   it("updates when the window resizes", async () => {
-    setInnerWidth(599);
+    pinWindow(599);
     const { result } = renderHook(() => useWindowClass());
     expect(result.current.windowClass).toBe("compact");
 
     act(() => {
-      setInnerWidth(840);
+      pinWindow(840);
       window.dispatchEvent(new Event("resize"));
     });
 
@@ -55,7 +49,7 @@ describe("useWindowClass", () => {
   });
 
   it("removes the resize listener on unmount", () => {
-    setInnerWidth(800);
+    pinWindow(800);
     const add = vi.spyOn(window, "addEventListener");
     const remove = vi.spyOn(window, "removeEventListener");
 

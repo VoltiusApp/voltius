@@ -53,9 +53,9 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const retryTransfer = useTransferQueueStore((s) => s.retryTransfer);
   const twoPanesPref = useUIStore((s) => s.mobileSftpTwoPanes);
   const twoPanesTouched = useUIStore((s) => s.mobileSftpTwoPanesTouched);
-  const { windowClass } = useWindowClass();
+  const { windowClass, wide } = useWindowClass();
   // Wide screens (iPad) get the two-pane layout until the user picks one themselves.
-  const twoPanes = windowClass !== "compact" && !twoPanesTouched ? true : twoPanesPref;
+  const twoPanes = wide && !twoPanesTouched ? true : twoPanesPref;
   // Expanded width (iPad): the two panes go side by side with the copy bar as a vertical strip.
   const sideBySide = windowClass === "expanded";
   const editing = useEditorStore((s) => s.tabs.find((x): x is EditorDoc => x.kind === "file" && x.id === s.activeTabId));
@@ -198,7 +198,10 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const paneToggleLabel = twoPanes ? t("mobile.sftp.onePane") : t("mobile.sftp.twoPanes");
 
   return (
-    <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)" data-mobile-sftp={twoPanes ? "two" : "one"}>
+    <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)"
+      // The bottom bar covers this inset under the tab on a phone; the rail does not.
+      style={{ paddingBottom: asTab && wide ? "var(--vt-safe-bottom)" : undefined }}
+      data-mobile-sftp={twoPanes ? "two" : "one"}>
       {/* Selection mode: the owning pane portals its contextual bar here, in place of the top bar. */}
       <div ref={setHeaderSlot} className="contents" data-sftp-header-slot />
       {sel.pane == null && (
