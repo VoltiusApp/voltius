@@ -5,6 +5,9 @@ runs:
   using: composite
   steps:
     - uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+      with:
+        # "latest" asks the GitHub API and installs v0.9.1 when the answer has no version. Bumped by hand.
+        version: v0.15.2
 
     - name: Build WASM package
       shell: bash

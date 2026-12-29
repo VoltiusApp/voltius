@@ -1,13 +1,14 @@
 //! Android JavaVM + application `Context`, captured once at startup.
 //!
-//! tao 0.35 stores the Android context in its own statics and no longer populates the
-//! `ndk_context` global, so `ndk_context::android_context()` panics here — and a panic
-//! across the `Java_..._ipc` JNI boundary (no-unwind) aborts the whole process (SIGABRT).
-//! Instead `VoltiusKeychain.nativeInit(context)` (called from `MainActivity.onCreate`,
-//! after the native lib is loaded) hands us the Context, from which we derive the VM.
+//! `VoltiusKeychain.nativeInit(context)` (called from `MainActivity.onCreate`, after the
+//! native lib is loaded) hands us the Context, from which we get the VM and the app's class
+//! loader.
 //!
 //! Any JNI consumer (keychain store, ANDROID_ID machine fingerprint) goes through
-//! [`with_env`] rather than touching `ndk_context`.
+//! [`with_env`] rather than touching `ndk_context`. tao fills that global in `onCreate`
+//! since 0.36, but `ndk_context::android_context()` panics whenever it is empty, and a
+//! panic across the `Java_..._ipc` JNI boundary (no-unwind) aborts the whole process
+//! (SIGABRT). `with_env` returns an error instead.
 
 use std::sync::{Mutex, OnceLock};
 

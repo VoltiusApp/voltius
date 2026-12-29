@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local terminals reopened at launch no longer stay blank on Windows, most often right after a reboot.
 - Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 - Plugins are now told when a host uses the global proxy, not only when it has its own.
+- Ctrl+Shift+R, Ctrl+R and F5 no longer reload the whole app on Windows, and Ctrl+P no longer opens a print dialog.
 - Deleting an SSH key that hosts or identities still use now asks first and names them.
 
 ## [0.99.0] - 2026-12-26
