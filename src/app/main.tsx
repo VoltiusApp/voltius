@@ -11,6 +11,7 @@ import { answerCloseAfterReload } from "@/services/appQuit";
 import { installGreyedTapReasons } from "@/services/greyedReason";
 import { inEveryWindow } from "@/stores/workspaceWindowScope";
 import { blockPageZoom, PINCH_ZOOMS_PAGE } from "@/utils/pinchZoom";
+import { blockBrowserKeys, IN_WEBVIEW2 } from "@/utils/webview2";
 import { migrateAutoForwardToggle } from "@/stores/autoForwardMigration";
 
 // Chromium/WebView2 on Windows can't render country flag emoji natively
@@ -31,6 +32,7 @@ answerCloseAfterReload();
 inEveryWindow(installGreyedTapReasons);
 
 if (PINCH_ZOOMS_PAGE) inEveryWindow(blockPageZoom);
+if (IN_WEBVIEW2) inEveryWindow(blockBrowserKeys);
 
 // App Store screenshot build only (scripts/ios-e2e/store.mjs): the harness
 // calls window.__voltiusDemoSeed() to fill the vault with demo hosts.

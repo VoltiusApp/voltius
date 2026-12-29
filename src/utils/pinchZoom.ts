@@ -1,5 +1,7 @@
+import { IN_WEBVIEW2 } from "@/utils/webview2";
+
 /** WebView2 only delivers a trackpad pinch while it may zoom the page, see webview2_pinch.rs. */
-export const PINCH_ZOOMS_PAGE = typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent);
+export const PINCH_ZOOMS_PAGE = IN_WEBVIEW2;
 
 /** Spread on a view that zooms its content with a pinch. */
 export const pinchTarget = { "data-pinch-zoom": "" };
