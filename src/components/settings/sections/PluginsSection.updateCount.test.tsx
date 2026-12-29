@@ -79,6 +79,7 @@ afterEach(() => {
   androidFlag.value = false;
   marketplaceState.installedMeta = [];
   marketplaceState.catalog = [];
+  marketplaceState.appVersion = null;
   loaded.list = [];
   seeded.entries = new Map();
   usePluginRegistryStore.setState({ overrides: {} });
@@ -103,6 +104,19 @@ test("a desktopOnly seeded plugin's update is NOT counted or shown on Android (n
   marketplaceState.catalog = [
     catalogEntry("plugin-gist-sync", "GitHub Gist Sync", "2.0.0"),
   ];
+  render(<PluginsSection />);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(screen.queryByText(/updateCount/)).toBeNull();
+});
+
+test.each([
+  ["a desktop-only plugin on a phone", { desktopOnly: true }, true],
+  ["a plugin that needs a newer app", { minAppVersion: "9.0.0" }, false],
+])("an update that can't be installed is not counted: %s", async (_name, extra, mobile) => {
+  androidFlag.value = mobile;
+  marketplaceState.appVersion = "1.0.0";
+  marketplaceState.installedMeta = [{ id: "ext", version: "1.0.0", sourceId: "voltius", hash: null }];
+  marketplaceState.catalog = [{ ...catalogEntry("ext", "Ext", "2.0.0"), ...extra }];
   render(<PluginsSection />);
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
   expect(screen.queryByText(/updateCount/)).toBeNull();

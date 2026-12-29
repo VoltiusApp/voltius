@@ -5,7 +5,7 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { Icon } from "@iconify/react";
 import { usePluginStore } from "@/stores/pluginStore";
 import { installsBlocked, pluginLock, policyInstallList, useInstallPolicy, usePluginRegistryStore } from "@/stores/pluginRegistryStore";
-import { useMarketplaceStore } from "@/stores/marketplaceStore";
+import { useMarketplaceStore, type MarketplacePlugin } from "@/stores/marketplaceStore";
 import { usePluginSyncGlobalReason, usePluginSyncSwitch } from "@/hooks/usePluginSyncSwitch";
 import { objectSyncItem } from "@/utils/objectSyncItem";
 import { useUIStore } from "@/stores/uiStore";
@@ -1025,8 +1025,9 @@ export default function PluginsSection() {
   // Same hasSeededArtifact guard as the Update button itself (InstalledTab) — a
   // manifest with no real seeded artifact must never count toward "N updates"
   // either, or the badge promises an update the UI has nowhere to act on.
-  const updateCount = installedMeta.filter((m) => availableUpdate(m, catalog)).length
-    + visibleBundledManifests.filter((m) => seededEntries.has(m.id) && availableSeededUpdate(m, catalog, appVersion)).length;
+  const installable = (update: MarketplacePlugin | null) => !!update && !installBlock(update, appVersion, isMobile);
+  const updateCount = installedMeta.filter((m) => installable(availableUpdate(m, catalog))).length
+    + visibleBundledManifests.filter((m) => seededEntries.has(m.id) && installable(availableSeededUpdate(m, catalog, appVersion))).length;
 
   const tabLabel = (tabKey: Tab) => {
     if (tabKey === "browse") return t("settings.plugins.tabs.browse");

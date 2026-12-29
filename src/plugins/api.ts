@@ -1589,7 +1589,7 @@ export interface PluginManifest {
   icon?: string;
   permissions: string[];
   defaultEnabled?: boolean;
-  /** Not offered for install and hidden in the plugin list on mobile (uses host-only resources, e.g. local fs). */
+  /** Uses host-only resources, e.g. local fs: can't be installed on mobile, and a bundled one is hidden in the plugin list there. */
   desktopOnly?: boolean;
   contributes?: {
     configuration?: Record<string, PluginConfigField>;

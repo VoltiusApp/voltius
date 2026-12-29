@@ -3,6 +3,7 @@ import type { PluginManifest } from "@/plugins/api";
 import { uninstallPlugin } from "@/plugins/domains/plugins";
 import { errorOf } from "@/plugins/domains/result";
 import { mergeBrowseCatalog, recordedPlugin } from "@/plugins/floor";
+import { installBlock } from "@/plugins/installBlock";
 import { isRetiredPlugin } from "@/plugins/retired";
 import { getLoadedPlugins } from "@/plugins/runtime";
 import i18n from "@/i18n";
@@ -20,6 +21,7 @@ import { loadSeededEntries, useSeededTombstoneStore, type SeededEntry } from "@/
 import { useSyncedPluginStore, type SyncedPlugin, type SyncedPluginFields } from "@/stores/syncedPluginStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { toggleKey } from "@/stores/toggleSettingsStore";
+import { getPlatform, isMobilePlatform } from "@/utils/platform";
 import { singleFlight } from "@/utils/singleFlight";
 
 export function syncEligible(id: string, sourceId: string): boolean {
@@ -276,8 +278,11 @@ async function reconcile(): Promise<void> {
   if (unseeded.length > 0) await useSyncedPluginStore.getState().seed(unseeded.map((m) => seedItem(m, seeded)));
 
   const installed: string[] = [];
+  const isMobile = isMobilePlatform(await getPlatform());
   for (const entry of missing) {
     const candidate = installCandidate(entry, rows);
+    // Skipped without a warning: the plugin stays synced for the user's desktops.
+    if (candidate && installBlock(candidate, null, isMobile)) continue;
     if (candidate && (await installSynced(entry, candidate, false))) installed.push(entry.id);
   }
 
