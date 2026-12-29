@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { renderHook, act, render, cleanup } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
-  android: false,
+  mobile: false,
   installsBlocked: false,
   loaded: [] as { id: string; name: string; permissions: string[] }[],
 }));
@@ -14,7 +14,7 @@ vi.mock("@/stores/seededTombstoneStore", async (orig) => ({
 }));
 vi.mock("@/utils/platform", async (orig) => ({
   ...(await orig<typeof import("@/utils/platform")>()),
-  useIsAndroid: () => h.android,
+  useIsMobile: () => h.mobile,
 }));
 vi.mock("@/stores/pluginRegistryStore", async (orig) => ({
   ...(await orig<typeof import("@/stores/pluginRegistryStore")>()),
@@ -72,7 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   usePolicyStore.setState({ machine: { policy: {}, defaults: {} } });
-  h.android = false;
+  h.mobile = false;
   h.installsBlocked = false;
   h.loaded = [];
   usePluginStore.setState({ pluginThemes: new Map() });
@@ -146,10 +146,10 @@ test("greys every entry with the policy reason when installs are blocked", async
   expect(installPlugin).not.toHaveBeenCalled();
 });
 
-test("greys desktop-only entries on Android only", () => {
+test("greys desktop-only entries on phones only", () => {
   useMarketplaceStore.setState({ catalog: [entry({ desktopOnly: true })] });
   expect(renderHook(() => useMarketplaceThemes()).result.current.available[0].disabledReason).toBeNull();
-  h.android = true;
+  h.mobile = true;
   expect(renderHook(() => useMarketplaceThemes()).result.current.available[0].disabledReason)
     .toBe("settings.appearance.marketplace.desktopOnly");
 });

@@ -10,7 +10,8 @@ import { usePluginSyncGlobalReason, usePluginSyncSwitch } from "@/hooks/usePlugi
 import { objectSyncItem } from "@/utils/objectSyncItem";
 import { useUIStore } from "@/stores/uiStore";
 import { catalogIcon, catalogEntryIcon } from "@/plugins/catalogIcon";
-import { satisfiesMinAppVersion } from "@/plugins/version";
+import { translateWith } from "@/i18n/translate";
+import { installBlock } from "@/plugins/installBlock";
 import { availableUpdate, availableSeededUpdate } from "@/plugins/updates";
 import { loadSeededEntries, type SeededEntry } from "@/stores/seededTombstoneStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
@@ -547,7 +548,7 @@ export function InstalledTab() {
           const catalogEntry = catalog.find((p) => p.id === meta.id && p.sourceId === meta.sourceId);
           const update = availableUpdate(meta, catalog);
           const isUpdating = updateBusy.has(meta.id);
-          const updateVersionUnsatisfied = !!update && appVersion !== null && !satisfiesMinAppVersion(update, appVersion);
+          const updateBlock = update && installBlock(update, appVersion, isMobile);
 
           return (
             <div
@@ -590,11 +591,11 @@ export function InstalledTab() {
                 {update && (
                   <button
                     onClick={() => startUpdate(update, getLoadedPlugins().find((m) => m.id === meta.id)?.permissions ?? [])}
-                    disabled={isUpdating || updateVersionUnsatisfied}
+                    disabled={isUpdating || !!updateBlock}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
-                    style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isUpdating || updateVersionUnsatisfied ? 0.6 : 1 }}
+                    style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isUpdating || updateBlock ? 0.6 : 1 }}
                     {...reasonTitle(
-                      updateVersionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion }),
+                      updateBlock && translateWith(t, updateBlock.key, updateBlock.params),
                       t("settings.plugins.installed.updateTitle", { version: update.version }),
                     )}
                   >
@@ -675,7 +676,7 @@ export function InstalledTab() {
 
 // ─── Browse tab ────────────────────────────────────────────────────────────
 
-function BrowseTab() {
+export function BrowseTab() {
   const { t } = useTranslation();
   const {
     catalog, catalogLoading, catalogError, fetchCatalog,
@@ -684,6 +685,7 @@ function BrowseTab() {
   } = useMarketplaceStore();
   const { busy, startInstall, startUpdate, modal } = usePluginInstaller();
   const { merged, installedIds, seededActive, seededEntries, appVersion } = useBrowseCatalog();
+  const isMobile = useIsMobile();
   const [reviewInstalls, setReviewInstalls] = useToggle("plugin-install-review");
   const installAllowed = useInstallPolicy();
 
@@ -898,8 +900,8 @@ function BrowseTab() {
               : seededManifest
                 ? availableSeededUpdate(seededManifest, catalog, appVersion)
                 : null;
-            const versionUnsatisfied = appVersion !== null && !satisfiesMinAppVersion(plugin, appVersion);
-            const updateVersionUnsatisfied = !!update && appVersion !== null && !satisfiesMinAppVersion(update, appVersion);
+            const block = installBlock(plugin, appVersion, isMobile);
+            const updateBlock = update && installBlock(update, appVersion, isMobile);
 
             return (
               <div key={plugin.id} className="rounded-xl bg-(--t-bg-card) border border-(--t-border) px-4 py-3">
@@ -937,10 +939,10 @@ function BrowseTab() {
                     <ManagedWhen locked={!installAllowed(plugin.id)} note={false}>
                       <button
                         onClick={() => startInstall(plugin)}
-                        disabled={isBusy || versionUnsatisfied}
-                        {...reasonTitle(versionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: plugin.minAppVersion }))}
+                        disabled={isBusy || !!block}
+                        {...reasonTitle(block && translateWith(t, block.key, block.params))}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
-                        style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || versionUnsatisfied ? 0.6 : undefined }}
+                        style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || block ? 0.6 : undefined }}
                       >
                         {isBusy
                           ? <><Icon icon="lucide:loader" width={12} className="animate-spin" /> {t("settings.plugins.browse.installing")}</>
@@ -951,10 +953,10 @@ function BrowseTab() {
                   ) : update ? (
                     <button
                       onClick={() => startUpdate(update, getLoadedPlugins().find((m) => m.id === plugin.id)?.permissions ?? [])}
-                      disabled={isBusy || updateVersionUnsatisfied}
-                      {...reasonTitle(updateVersionUnsatisfied && t("settings.plugins.browse.requiresVersion", { version: update.minAppVersion }), t("settings.plugins.installed.updateTitle", { version: update.version }))}
+                      disabled={isBusy || !!updateBlock}
+                      {...reasonTitle(updateBlock && translateWith(t, updateBlock.key, updateBlock.params), t("settings.plugins.installed.updateTitle", { version: update.version }))}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors"
-                      style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || updateVersionUnsatisfied ? 0.6 : 1 }}
+                      style={{ background: "var(--t-accent)", color: "var(--t-on-accent)", opacity: isBusy || updateBlock ? 0.6 : 1 }}
                     >
                       {isBusy
                         ? <><Icon icon="lucide:loader" width={12} className="animate-spin" /> {t("settings.plugins.installed.updating")}</>
