@@ -517,11 +517,16 @@ export interface LocalCommandTabSpec {
   afterSessionId?: string;
   /** Resolve the connection's vault key material into a private (0600) temp
    *  file, replace `{keyFile}` placeholders in `args` with its path, and delete
-   *  it when the session ends. Without key material the placeholder args are
-   *  dropped so the CLI can fall back to its own config or a prompt. Requires
+   *  it when the session ends. For a host set to one key of the SSH agent the
+   *  file holds that public key, so OpenSSH asks the agent for it. Without a key
+   *  the placeholder args are dropped so the CLI can fall back to its own config,
+   *  the agent or a prompt. For a host that takes any key of the agent, an
+   *  `-oIdentitiesOnly=yes` (one argument) right after `-i {keyFile}` goes with
+   *  them. OpenSSH uses its own agent, not one set in Voltius' settings, and with
+   *  IdentitiesOnly it skips a key the agent holds only as a certificate. Requires
    *  the gated "local:key" permission, and View + Copy Secrets on the identity
    *  and key that supply the key material (each in its own vault), or on the
-   *  connection when its key is stored inline. */
+   *  connection when its key is stored inline. A public key needs no such rights. */
   keyFromConnectionId?: string;
 }
 

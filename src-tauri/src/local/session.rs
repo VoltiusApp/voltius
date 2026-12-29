@@ -268,7 +268,7 @@ async fn startup_not_dropped(
 }
 
 /// Replaced with the path of the temporary key file when a local command tab
-/// (e.g. a local sftp client) needs a vault-held key passed to an external executable.
+/// (e.g. a local sftp client) needs a key passed to an external executable.
 const KEY_FILE_PLACEHOLDER: &str = "{keyFile}";
 const KEY_FILE_PREFIX: &str = "voltius-local-key-";
 
@@ -280,7 +280,8 @@ fn replace_key_placeholder(args: &mut [String], key_path: &str) {
     }
 }
 
-/// Writes vault-held key material to a private temp file passed to the local command.
+/// Writes the key a local command is given to a private temp file: vault-held key material,
+/// or the public key of one the SSH agent holds.
 fn write_key_file(
     dir: &std::path::Path,
     session_id: &str,

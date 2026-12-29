@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 - Plugins are now told when a host uses the global proxy, not only when it has its own.
 - Ctrl+Shift+R, Ctrl+R and F5 no longer reload the whole app on Windows, and Ctrl+P no longer opens a print dialog.
+- Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
 
 ## [0.99.0] - 2026-12-26
 
