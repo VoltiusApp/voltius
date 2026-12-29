@@ -7,6 +7,7 @@ import { useAllSnippetFolders } from "@/hooks/useAllSnippetFolders";
 import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useMobileFolderScope } from "@/components/mobile/folders/useMobileFolderScope";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { revealTerminal } from "./revealTerminal";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
 import { scopeItems } from "@/components/mobile/folders/mobileFolderCore";
 import { folderItemCounter } from "@/utils/folderTree";
@@ -52,7 +53,6 @@ function SnippetList({
   const snippets = useRunnableSnippets();
   const { inScope, nav, axisRef, openPath, folders: snFolders, folderIds: snFolderIds, targetVaultId, canEditFolder } = scope;
   const openSheet = useMobileNavStore((s) => s.openSheet);
-  const setTab = useMobileNavStore((s) => s.setTab);
   const closeSheet = useMobileNavStore((s) => s.closeSheet);
   const saveFolder = useSnippetFolderStore((s) => s.saveFolder);
   const updateFolder = useSnippetFolderStore((s) => s.updateFolder);
@@ -87,7 +87,7 @@ function SnippetList({
     void runSnippetIntoSessions(sn, [currentSessionId], execute, {
       onNeedVars: (pi) => useSnippetStore.getState().setGlobalPendingInject(pi),
     });
-    setTab("terminal");
+    revealTerminal();
     closeSheet();
   }
   function openPicker(snippetId: string, mode: "insert" | "execute") {

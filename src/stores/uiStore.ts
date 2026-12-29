@@ -292,9 +292,11 @@ interface UIStore {
   setTerminalKeysDrawerTab: (tab: KeysDrawerTab) => void;
   hostPanelPinned: boolean;
   setHostPanelPinned: (pinned: boolean) => void;
-  /** Mobile SFTP shows two panes (else one). Device-local, like terminalKeysDrawerOpen. */
+  /** Mobile SFTP shows two panes (else one). Device-local, like terminalKeysDrawerOpen.
+   *  Wide screens default to two panes until the user picks a layout themselves. */
   mobileSftpTwoPanes: boolean;
-  toggleMobileSftpTwoPanes: () => void;
+  mobileSftpTwoPanesTouched: boolean;
+  setMobileSftpTwoPanes: (value: boolean) => void;
   /** Mobile database results as cards or a table, for every session. Device-local. */
   mobileDbResultsLayout: DbResultsLayout;
   setMobileDbResultsLayout: (layout: DbResultsLayout) => void;
@@ -368,6 +370,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         terminalKeysDrawerTab: "nav" as KeysDrawerTab,
         hostPanelPinned: false,
         mobileSftpTwoPanes: false,
+        mobileSftpTwoPanesTouched: false,
         mobileDbResultsLayout: "cards" as DbResultsLayout,
         prefsUpdatedAt: new Date(0).toISOString(),
         keychainPendingAction: null as KeychainPendingAction,
@@ -463,7 +466,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setExtraKeysEditorOpen: (open) => set({ extraKeysEditorOpen: open }),
         setTerminalKeysDrawerTab: (tab) => set({ terminalKeysDrawerTab: tab }),
         setHostPanelPinned: (pinned) => set({ hostPanelPinned: pinned }),
-        toggleMobileSftpTwoPanes: () => set((s) => ({ mobileSftpTwoPanes: !s.mobileSftpTwoPanes })),
+        setMobileSftpTwoPanes: (value) => set({ mobileSftpTwoPanes: value, mobileSftpTwoPanesTouched: true }),
         setMobileDbResultsLayout: (layout) => set({ mobileDbResultsLayout: layout }),
       };
 };
@@ -494,6 +497,7 @@ function sharedPreferences(state: UIStore) {
     terminalKeysDrawerOpen: state.terminalKeysDrawerOpen,
     terminalKeysDrawerTab: state.terminalKeysDrawerTab,
     mobileSftpTwoPanes: state.mobileSftpTwoPanes,
+    mobileSftpTwoPanesTouched: state.mobileSftpTwoPanesTouched,
     mobileDbResultsLayout: state.mobileDbResultsLayout,
   };
 }

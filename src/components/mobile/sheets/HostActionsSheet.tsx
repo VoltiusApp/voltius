@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import BottomSheet from "./BottomSheet";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { revealTerminal } from "../revealTerminal";
 import { useConnectionStore, connectionToFormData } from "@/stores/connectionStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
@@ -57,7 +58,6 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   const { t } = useTranslation();
   const closeSheet = useMobileNavStore((s) => s.closeSheet);
   const push = useMobileNavStore((s) => s.push);
-  const setTab = useMobileNavStore((s) => s.setTab);
   const connections = useAllConnections();
   const conn = connections.find((c) => c.id === hostId);
   const saveConnection = useConnectionStore((s) => s.saveConnection);
@@ -124,7 +124,7 @@ export default function HostActionsSheet({ hostId, fromEditor = false }: { hostI
   }
 
   const items: SheetAction[] = previewGuarded([
-    ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: openIcon(conn), label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn) && !isLocalProtocol(conn)) setTab("terminal"); } }] : []),
+    ...((canConnect || newerVersionReason) && !isSerial && !fileOnly ? [{ icon: openIcon(conn), label: t("common.action.connect"), slug: "connect", disabledReason: newerVersionReason, onTap: () => { closeSheet(); void connect(hostId).catch(console.error); if (opensTerminal(conn) && !isLocalProtocol(conn)) revealTerminal(); } }] : []),
     ...(isDatabaseProtocol(conn) ? [{ icon: testing ? "lucide:loader-circle" : "lucide:plug-zap", label: t("database.form.test"), slug: "test-database", disabled: testing || !canConnect, onTap: () => void test(conn) }] : []),
     ...(canEdit ? [{ icon: "lucide:pencil", label: t("common.action.edit"), slug: "edit", disabledReason: newerVersionReason, onTap: () => { closeSheet(); push({ kind: "host-edit", hostId }); } }] : []),
     ...(canConnect && !isSerial && hasFileBrowser(conn) ? [{ icon: SFTP_ICON, label: fileOnly ? t("mobile.sheets.hostActions.openFiles") : t("mobile.panelItems.sftp"), slug: fileOnly ? "open-files" : "sftp", onTap: () => { closeSheet(); push({ kind: "panel-sftp", connectionId: hostId }); } },

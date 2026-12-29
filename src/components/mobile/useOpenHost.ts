@@ -3,13 +3,13 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { isFileOnlyProtocol, opensTerminal } from "@/utils/connectionType";
 import { connectionTarget, refuseWhilePreviewing } from "@/services/previewGuard";
+import { revealTerminal } from "./revealTerminal";
 
 /** Open a host the way tapping it on Hosts does: a new terminal session (and the terminal tab),
  *  or the file browser for file-only protocols (FTP, WebDAV) that have no terminal. */
 export function useOpenHost(): (id: string) => void {
   const connections = useAllConnections();
   const connect = useSessionStore((s) => s.connect);
-  const setTab = useMobileNavStore((s) => s.setTab);
   const push = useMobileNavStore((s) => s.push);
   return (id) => {
     if (refuseWhilePreviewing(connectionTarget(id))) return;
@@ -19,6 +19,6 @@ export function useOpenHost(): (id: string) => void {
       return;
     }
     void connect(id).catch(console.error);
-    if (!c || opensTerminal(c)) setTab("terminal");
+    if (!c || opensTerminal(c)) revealTerminal();
   };
 }

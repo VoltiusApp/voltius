@@ -24,7 +24,7 @@ on:
         required: true
         type: string
       store:
-        description: "App Store screenshots (iPhone 6.9-inch, demo data) instead of the test report"
+        description: "Store screenshots (demo data) instead of the test report — iPhone 6.9-inch, or iPad 13-inch with device=ipad"
         required: false
         default: false
         type: boolean
@@ -33,6 +33,14 @@ on:
         required: false
         default: false
         type: boolean
+      device:
+        description: "ipad runs the wide-layout pass (TABS=1) on an iPad Pro instead of the phone flow"
+        required: false
+        default: iphone
+        type: choice
+        options:
+          - iphone
+          - ipad
 
 permissions:
   contents: read
@@ -47,6 +55,8 @@ jobs:
       SSH_USER: ${{ (inputs.store || inputs.video) && 'deploy' || 'e2e' }}
       STORE: ${{ inputs.store && '1' || '0' }}
       VIDEO: ${{ inputs.video && '1' || '0' }}
+      DEVICE: ${{ inputs.device || 'iphone' }}
+      TABS: ${{ inputs.device == 'ipad' && '1' || '0' }}
       VOLTIUS_SERVER_URL: http://127.0.0.1:8080
     steps:
       - name: Checkout repository
@@ -88,9 +98,6 @@ jobs:
 
       - name: Use the Voltius app icons
         run: bash scripts/ios/use-app-icons.sh
-
-      - name: Target iPhone only
-        run: perl -pi -e 's/TARGETED_DEVICE_FAMILY = "?1,2"?;/TARGETED_DEVICE_FAMILY = 1;/' src-tauri/gen/apple/voltius.xcodeproj/project.pbxproj
 
       - name: Build for the simulator (inspectable WebView)
         env:
@@ -168,8 +175,10 @@ jobs:
         run: |
           # App Store Connect takes its iPhone screenshots at 1206x2622 (the
           # medium Dynamic Island iPhone, i.e. the Pro): use the Pro either way.
+          # The iPad pass checks the wide shell (rail, no bottom bar, dialogs).
           want_max=False
-          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; m=$want_max; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and ('Max' in x['name']) == m))")
+          want_ipad="$([ "$DEVICE" = ipad ] && echo True || echo False)"
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ipad=$want_ipad; m=$want_max; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if (x['name'].startswith('iPad Pro') if ipad else (x['name'].startswith('iPhone') and 'Pro' in x['name'] and ('Max' in x['name']) == m))))")
           echo "UDID=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device"
@@ -206,7 +215,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: voltius-ios-e2e
+          name: voltius-ios-e2e${{ inputs.device == 'ipad' && '-ipad' || '' }}
           path: e2e-out/
           retention-days: 14
 
@@ -223,7 +232,7 @@ jobs:
         if: always() && inputs.store
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: voltius-ios-store-screenshots
+          name: voltius-ios-store-screenshots${{ inputs.device == 'ipad' && '-ipad' || '' }}
           path: e2e-out/store/
           if-no-files-found: ignore
           retention-days: 30

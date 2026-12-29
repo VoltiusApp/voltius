@@ -174,7 +174,7 @@ first, taking its local data.
 [<img src=".github/media/badge_app_store.svg" alt="Download on the App Store" height="54">](https://apps.apple.com/app/voltius-ssh/id6826655375)
 [<img src="https://img.shields.io/badge/Beta-TestFlight-0D96F6?style=for-the-badge&logo=apple&logoColor=white" alt="Join the beta on TestFlight" height="54">](https://testflight.apple.com/join/fmM14xtc)
 
-iPhone, iOS 16+. The TestFlight beta gets each version as soon as it is released, before App Store review.
+iPhone and iPad, iOS 16+. The TestFlight beta gets each version as soon as it is released, before App Store review.
 
 ### Other downloads
 

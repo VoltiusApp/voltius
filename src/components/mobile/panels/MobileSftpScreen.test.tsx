@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach, vi } from "vitest";
+import { describe, test, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -15,6 +15,10 @@ vi.mock("@/services/myDevices", async (orig) => ({
   useMyDevices: () => [{ deviceId: "d1", deviceKey: "k", name: "Work PC", platform: "windows", state: "ready", route: "lan", lastSeen: null }],
 }));
 
+beforeEach(() => {
+  // Phone-sized unless a test says otherwise: the wide default is covered below.
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+});
 afterEach(cleanup);
 
 describe("MobileSftpScreen", () => {
@@ -53,6 +57,46 @@ describe("MobileSftpScreen", () => {
     expect(container.querySelector("[data-sftp-copy]")).not.toBeNull();
     expect(useUIStore.getState().mobileSftpTwoPanes).toBe(true);
     useUIStore.setState({ mobileSftpTwoPanes: false });
+  });
+
+  test("wide screens default to two panes until the user chooses", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
+    const { useUIStore } = await import("@/stores/uiStore");
+    useUIStore.setState({ mobileSftpTwoPanes: false, mobileSftpTwoPanesTouched: false });
+    const { container } = render(<MobileSftpScreen asTab />);
+    expect(container.querySelectorAll("[data-sftp-pane]").length).toBe(2);
+    fireEvent.click(container.querySelector("[data-sftp-two-panes]")!);
+    expect(container.querySelectorAll("[data-sftp-pane]").length).toBe(1);
+    expect(useUIStore.getState().mobileSftpTwoPanesTouched).toBe(true);
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+  });
+
+  test("compact width stacks the two panes vertically", async () => {
+    const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
+    const { useUIStore } = await import("@/stores/uiStore");
+    useUIStore.setState({ mobileSftpTwoPanes: true });
+    const { container } = render(<MobileSftpScreen asTab />);
+    const panes = container.querySelector("[data-sftp-panes]");
+    expect(panes?.className).toContain("flex-col");
+    expect(panes?.className).not.toContain("flex-row");
+    useUIStore.setState({ mobileSftpTwoPanes: false });
+  });
+
+  test("expanded width puts the two panes side by side with a vertical copy bar", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    const { default: MobileSftpScreen } = await import("./MobileSftpScreen");
+    const { useUIStore } = await import("@/stores/uiStore");
+    useUIStore.setState({ mobileSftpTwoPanes: true });
+    const { container } = render(<MobileSftpScreen asTab />);
+    const panes = container.querySelector("[data-sftp-panes]");
+    expect(panes?.className).toContain("flex-row");
+    expect(panes?.className).not.toContain("flex-col");
+    const bar = container.querySelector("[data-sftp-copy]")?.parentElement;
+    expect(bar?.className).toContain("flex-col");
+    expect(bar?.className).toContain("border-x");
+    useUIStore.setState({ mobileSftpTwoPanes: false });
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
   });
 
   test("two panes offer to save a pair, greyed until both sides are connected", async () => {

@@ -30,6 +30,8 @@ function Probe({ id }: { id: string }) {
 }
 
 beforeEach(() => {
+  // Phone-sized by default: the wide rail has its own tests below.
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
   useMobileNavStore.setState({ tab: "hosts", stack: [], sheet: null });
   useSessionStore.setState({ sessions: [] });
   startPreview();
@@ -96,4 +98,51 @@ test("draft_bar_in_the_column_only_while_the_sheet_is_closed", () => {
   rerender(<MobileShell />);
   expect(bars().length).toBe(1);
   expect(bars()[0].closest("[data-mobile-sheet-footer]")).not.toBeNull();
+});
+
+test("wide_shell_replaces_the_bottom_bar_with_the_rail", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 900 });
+  render(<MobileShell />);
+  const rail = document.querySelector("[data-mobile-rail]");
+  expect(rail).not.toBeNull();
+  expect(rail!.querySelectorAll("[data-mobile-tab]").length).toBe(5);
+  expect(document.querySelector("[data-mobile-tab-bar]")).toBeNull();
+  // 900 is expanded: the hosts list splits from the terminal detail column.
+  expect(document.querySelector("[data-mobile-list-column]")!.className).toContain("w-[360px]");
+  expect(document.querySelector("[data-mobile-detail-column]")!.className).toContain("flex-1");
+  expect(screen.getByTestId("hosts")).toBeTruthy();
+});
+
+test("medium_window_is_one_column_without_the_split", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 700 });
+  render(<MobileShell />);
+  expect(document.querySelector("[data-mobile-rail]")).not.toBeNull();
+  expect(document.querySelector("[data-mobile-tab-content]")!.className).toContain("max-w-[840px]");
+  expect(document.querySelector("[data-mobile-list-column]")!.className).toBe("contents");
+});
+
+test("a_pushed_page_leaves_the_split_list_visible", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1032 });
+  useMobileNavStore.setState({ stack: [{ kind: "more-page", page: "keychain" }] });
+  render(<MobileShell />);
+  expect(document.querySelector("[data-mobile-tab-screen]")).not.toBeNull();
+  expect(screen.getByTestId("hosts")).toBeTruthy();
+  const page = screen.getByTestId("keychain");
+  expect(page.closest("[data-mobile-detail-column]")).not.toBeNull();
+  expect(page.closest("[data-mobile-stack-page]")).not.toBeNull();
+});
+
+test("expanded_snippets_tab_also_splits", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1032 });
+  useMobileNavStore.setState({ tab: "snippets" });
+  render(<MobileShell />);
+  expect(document.querySelector("[data-mobile-tab-content]")!.className).toContain("flex-row");
+});
+
+test("wide_terminal_keeps_the_rail_visible", () => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 900 });
+  useMobileNavStore.setState({ tab: "terminal" });
+  useSessionStore.setState({ sessions: [{ id: "s1", type: "ssh", status: "connected" }] as never });
+  render(<MobileShell />);
+  expect(document.querySelector("[data-mobile-rail]")).not.toBeNull();
 });

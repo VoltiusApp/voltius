@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { PreviewContentScope } from "@/hooks/previewScope";
 import BottomTabBar from "./BottomTabBar";
+import NavigationRail from "./NavigationRail";
+import { detailScreen, isSplitTab } from "./splitCore";
+import { useWindowClass } from "@/hooks/useWindowClass";
 import VaultSwitcherSheet from "./sheets/VaultSwitcherSheet";
 import SyncSheet from "./sheets/SyncSheet";
 import MobileViewAsSheets from "./viewAs/MobileViewAsSheets";
@@ -84,7 +87,7 @@ export default function MobileShell() {
   const navTab = useMobileNavStore((s) => s.tab);
   const stack = useMobileNavStore((s) => s.stack);
   const sheet = useMobileNavStore((s) => s.sheet);
-  const top = stack[stack.length - 1];
+  const top = detailScreen(stack);
   // A predictive-back preview of the top page reveals what's under it (previous page or tab screen).
   const peek = useBackPeekStore((s) => s.peek === "stack") && stack.length > 0;
   // Push / pop transition: the covered or leaving page stays mounted while it animates.
@@ -125,12 +128,24 @@ export default function MobileShell() {
   // the explanatory panel, the way MainPanel does on desktop (issue #70).
   const blockedTeamVault = useBlockedTeamVault();
 
+  // Wide (iPad, Android tablet): a rail stands in for the bottom bar and always stays
+  // visible, so the terminal neither goes immersive nor hides the navigation.
+  const { windowClass } = useWindowClass();
+  const wide = windowClass !== "compact";
+  // D1: on an expanded screen the hosts/snippets list keeps its tab while the terminal
+  // lives in a detail column beside it.
+  const split = isSplitTab(tab, windowClass);
+  const terminalVisible = tab === "terminal" && tabScreen;
+  // In the split the terminal is foreground beside the list too, not only on its own tab.
+  const terminalShown = terminalVisible || split;
   // Terminal tab with sessions = immersive: hide the tab bar, give xterm every pixel.
   // Never while the blocked panel is up — it covers the screens, so dropping the tab
   // bar as well would leave the member no way off the vault at all.
-  const immersive = tab === "terminal" && hasSessions && !top && !blockedTeamVault;
-  const tabBarVisible = !immersive && !top;
-  const terminalVisible = tab === "terminal" && tabScreen;
+  const terminalForeground = terminalShown && hasSessions && !top && !blockedTeamVault;
+  const immersive = !wide && terminalForeground;
+  const tabBarVisible = !wide && !immersive && !top;
+  // The split keeps the list visible under a pushed page: the page only covers the detail column.
+  const showTabScreen = tabScreen || split;
   // SFTP tab is always-mounted (below) so its connections/cwd survive tab switches; this only gates visibility.
   const sftpVisible = !terminalVisible && tab === "sftp" && tabScreen;
 
@@ -142,14 +157,16 @@ export default function MobileShell() {
   // Not on Android: SystemInsets.kt already resizes the WebView, and a pin that lags it by a
   // React render refits xterm after the frame started, which blanks the WebGL canvas for a frame.
   const { usableHeight, keyboardVisible } = useVisualViewport();
-  const shellHeight = immersive && !isAndroid && usableHeight > 0 ? usableHeight : undefined;
+  // Wide screens keep the rail (not immersive) but a terminal still needs the pin while
+  // the soft keyboard is up, or it grows behind the keyboard and hides the extra keys.
+  const shellHeight = terminalForeground && !isAndroid && usableHeight > 0 ? usableHeight : undefined;
   useEffect(() => {
-    if (terminalVisible && activeSessionId) {
+    if (terminalShown && activeSessionId) {
       const id = requestAnimationFrame(() => refitSession(activeSessionId));
       return () => cancelAnimationFrame(id);
     }
     // usableHeight (== visual viewport height) captures every keyboard inset change.
-  }, [usableHeight, terminalVisible, activeSessionId]);
+  }, [usableHeight, terminalShown, activeSessionId]);
 
   // One pushed page. Rendered per stack layer: the top one, plus the one under it or the
   // leaving one during a push / pop transition or a predictive-back peek.
@@ -193,72 +210,99 @@ export default function MobileShell() {
         height: shellHeight,
       }}
     >
-      <MobileViewAsBar />
-      <PreviewContentScope><MobileViewAsAreas /></PreviewContentScope>
-      <div
-        className="flex-1 relative flex flex-col"
-        style={{ overflow: "clip" }}
-        data-mobile-tab-content
-      >
-        <PreviewContentScope>
-          {/* Terminal chrome: chips row (sessions) or empty-state — only when terminal tab is foreground */}
-          {terminalVisible && <MobileTerminalScreen />}
-          <div className="flex-1 relative" style={{ overflow: "clip", overscrollBehavior: "contain" }}>
-            {/* Always-mounted sessions; visibility toggled so xterm survives tab switches */}
-            <MobileSessionLayer visible={terminalVisible && hasSessions} />
-            {terminalVisible && hasSessions && hwKeyboard && (
-              <DrawerToggle keyboardOpen={keyboardVisible} className="absolute right-3 bottom-3 z-30 w-11 h-11 rounded-full flex items-center justify-center"
-                style={{ boxShadow: "var(--t-elev-2)" }} />
-            )}
-            {/* Non-terminal tab content layers above the session layer when terminal isn't foreground */}
-            {/* Not while the vault is blocked: these screens list vault objects, and the
-                panel covers them anyway. The session and SFTP layers below stay mounted —
-                unmounting them would drop a live terminal or an SFTP connection. */}
-            {!terminalVisible && tab !== "sftp" && !blockedTeamVault && (
-              <div className="absolute inset-0 flex flex-col bg-(--t-bg-base)" style={{ overflow: "clip" }} data-mobile-tab-screen>
-                {tab === "hosts" && tabScreen && <MobileHostsScreen />}
-                {tab === "snippets" && tabScreen && <MobileSnippetsScreen />}
-                {tab === "more" && tabScreen && <MobileMoreScreen />}
+      <div className={wide ? "flex-1 min-h-0 flex flex-row" : "contents"}>
+        {wide && <NavigationRail />}
+        <div className={wide ? "flex-1 min-w-0 min-h-0 flex flex-col" : "contents"} data-mobile-content>
+          <MobileViewAsBar />
+          <PreviewContentScope><MobileViewAsAreas /></PreviewContentScope>
+          <div
+            className={split
+              ? "flex-1 min-h-0 relative flex flex-row"
+              : wide
+                ? `flex-1 relative flex flex-col ${tab === "sftp" ? "" : "mx-auto w-full max-w-[840px]"}`
+                : "flex-1 relative flex flex-col"}
+            style={{ overflow: "clip" }}
+            data-mobile-tab-content
+          >
+            <PreviewContentScope>
+              {/* List column: the tab's own screen. On a phone it overlays the terminal below
+                  (absolute), on the split it is the left column and the terminal has its own. */}
+              <div className={split ? "w-[360px] shrink-0 min-h-0 flex flex-col z-10 border-r border-(--t-border)" : "contents"} data-mobile-list-column>
+                {/* Not while the vault is blocked: these screens list vault objects, and the
+                    panel covers them anyway. The session and SFTP layers stay mounted —
+                    unmounting them would drop a live terminal or an SFTP connection. */}
+                {!terminalVisible && tab !== "sftp" && !blockedTeamVault && (
+                  <div
+                    className={split ? "flex-1 relative flex flex-col bg-(--t-bg-base)" : "absolute inset-0 z-10 flex flex-col bg-(--t-bg-base)"}
+                    style={{ overflow: "clip" }}
+                    data-mobile-tab-screen
+                  >
+                    {tab === "hosts" && showTabScreen && <MobileHostsScreen />}
+                    {tab === "snippets" && showTabScreen && <MobileSnippetsScreen />}
+                    {tab === "more" && showTabScreen && <MobileMoreScreen />}
+                  </div>
+                )}
               </div>
-            )}
-            {/* Always-mounted SFTP tab; visibility toggled so connections + cwd survive tab switches.
-                MobileSftpScreen's own root is absolute inset-0 z-30 — it stacks above the overlay above. */}
-            <div className={sftpVisible ? "contents" : "invisible pointer-events-none"}>
-              <MobileSftpScreen asTab visible={sftpVisible} />
-            </div>
-            <PendingConflictDialog />
+              {/* Detail column: terminal plus pushed pages. `contents` on a phone keeps the
+                  old stacking of chrome, session layer and overlays. */}
+              <div className={split ? "flex-1 min-w-0 min-h-0 relative flex flex-col" : "contents"} data-mobile-detail-column>
+                {/* Terminal chrome: chips row (sessions) or empty-state — while the terminal shows */}
+                {terminalShown && <MobileTerminalScreen />}
+                <div className="flex-1 relative" style={{ overflow: "clip", overscrollBehavior: "contain" }}>
+                  {/* Always-mounted sessions; visibility toggled so xterm survives tab switches */}
+                  <MobileSessionLayer visible={terminalShown && hasSessions} />
+                  {terminalShown && hasSessions && hwKeyboard && (
+                    <DrawerToggle keyboardOpen={keyboardVisible} className="absolute right-3 bottom-3 z-30 w-11 h-11 rounded-full flex items-center justify-center"
+                      style={{ boxShadow: "var(--t-elev-2)" }} />
+                  )}
+                  {/* Always-mounted SFTP tab; visibility toggled so connections + cwd survive tab switches.
+                      MobileSftpScreen's own root is absolute inset-0 z-30 — it stacks above the overlay above. */}
+                  <div className={sftpVisible ? "contents" : "invisible pointer-events-none"}>
+                    <MobileSftpScreen asTab visible={sftpVisible} />
+                  </div>
+                  <PendingConflictDialog />
+                </div>
+                {/* Extra-keys row: always present while the terminal is foreground with a session — usable
+                    even when the keyboard is closed (keys write to the PTY without needing input focus).
+                    When the keyboard opens, the shell shrinks to usableHeight so the row sits above it. */}
+                {terminalShown && hasSessions && keysDrawerOpen && <MobileKeysDrawer keyboardOpen={keyboardVisible} />}
+                {terminalShown && hasSessions && (hwKeyboard
+                  ? <div className="shrink-0" style={{ height: "var(--vt-safe-bottom)", background: "var(--t-bg-chrome)" }} />
+                  : <MobileExtraKeysRow keyboardOpen={keyboardVisible} />)}
+                {/* Pushed pages. In the split the top page covers only the detail column; on a
+                    phone every layer overlays everything (transitions animate its first child). */}
+                {split
+                  ? top && (
+                    <div key={top.kind} className="contents" data-mobile-stack-page="top">
+                      {renderPage(top)}
+                    </div>
+                  )
+                  : pages.map(({ item, index, role }) => (
+                    <div key={`${index}:${item.kind}`} className="contents" data-mobile-stack-page={role}>
+                      {renderPage(item)}
+                    </div>
+                  ))}
+              </div>
+              {/* Above every screen and pushed page — all of them read vault objects this
+                  member cannot see yet. MobileHeader rides along because it owns the vault
+                  switcher: desktop leaves its sidebar uncovered, and this is the mobile
+                  equivalent of that escape route. */}
+              {blockedTeamVault && (
+                <div className="absolute inset-0 z-40 flex flex-col bg-(--t-bg-base)">
+                  <MobileHeader />
+                  <TeamVaultStatePanel status={blockedTeamVault.status} teamId={blockedTeamVault.teamId} />
+                </div>
+              )}
+            </PreviewContentScope>
           </div>
-          {/* Extra-keys row: always present while the terminal is foreground with a session — usable
-              even when the keyboard is closed (keys write to the PTY without needing input focus).
-              When the keyboard opens, the shell shrinks to usableHeight so the row sits above it. */}
-          {terminalVisible && hasSessions && keysDrawerOpen && <MobileKeysDrawer keyboardOpen={keyboardVisible} />}
-          {terminalVisible && hasSessions && (hwKeyboard
-            ? <div className="shrink-0" style={{ height: "var(--vt-safe-bottom)", background: "var(--t-bg-chrome)" }} />
-            : <MobileExtraKeysRow keyboardOpen={keyboardVisible} />)}
-          {/* Pushed full-screen pages overlay everything. Each layer's wrapper is layout-neutral
-              (display: contents); transitions and predictive back animate its first child. */}
-          {pages.map(({ item, index, role }) => (
-            <div key={`${index}:${item.kind}`} className="contents" data-mobile-stack-page={role}>
-              {renderPage(item)}
-            </div>
-          ))}
-          {/* Above every screen and pushed page — all of them read vault objects this
-              member cannot see yet. MobileHeader rides along because it owns the vault
-              switcher: desktop leaves its sidebar uncovered, and this is the mobile
-              equivalent of that escape route. */}
-          {blockedTeamVault && (
-            <div className="absolute inset-0 z-40 flex flex-col bg-(--t-bg-base)">
-              <MobileHeader />
-              <TeamVaultStatePanel status={blockedTeamVault.status} teamId={blockedTeamVault.teamId} />
-            </div>
-          )}
-        </PreviewContentScope>
+          {draftDocked && <MobileViewAsDraftBar safeBottom={!tabBarVisible && !keyboardVisible} />}
+          {/* Hide the tab bar while a full-screen page is pushed — it would otherwise sit
+              visible-but-covered under the overlay, and tapping a tab silently clears the stack.
+              It slides away / back rather than vanishing (useSlideAway). Wide screens use the
+              rail instead, so the bar is not mounted at all. */}
+          {!wide && <BottomTabBar visible={tabBarVisible} />}
+        </div>
       </div>
-      {draftDocked && <MobileViewAsDraftBar safeBottom={!tabBarVisible && !keyboardVisible} />}
-      {/* Hide the tab bar while a full-screen page is pushed — it would otherwise sit
-          visible-but-covered under the overlay, and tapping a tab silently clears the stack.
-          It slides away / back rather than vanishing (useSlideAway). */}
-      <BottomTabBar visible={tabBarVisible} />
       {sheet?.kind === "vault-switcher" && <VaultSwitcherSheet />}
       {sheet?.kind === "sync" && <SyncSheet />}
       {sheet?.kind === "passwords" && <MobilePasswordsSheet sessionId={sheet.sessionId} />}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@/lib/invoke";
+import { isHardwareKey, KEYBOARD_INSET_PX } from "@/utils/hardwareKeyboardCore";
 
 /**
  * Host OS reported by the Rust backend (`get_platform`): "android" | "ios" |
@@ -92,7 +93,39 @@ export function platformName(platform: string): string {
 
 const HW_KEYBOARD_ATTR = "data-hw-keyboard";
 
-/** True while Android reports a hardware keyboard (TerminalKeyboard.kt sets `data-hw-keyboard` on <html>). */
+/** The soft keyboard's height above the bottom of the layout viewport, in px. */
+function keyboardInset(): number {
+  const vv = typeof window === "undefined" ? undefined : window.visualViewport;
+  return vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+}
+
+/** iOS has no hardware-keyboard flag: a key press with no soft keyboard up can only
+ *  come from a physical keyboard (Magic Keyboard, a Mac's keyboard in the simulator).
+ *  Cleared once the soft keyboard's inset shows up. */
+export function useIOSHardwareKeyboard(enabled: boolean): boolean {
+  const [attached, setAttached] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (isHardwareKey(e.key, keyboardInset())) setAttached(true);
+    };
+    const onResize = () => {
+      if (keyboardInset() >= KEYBOARD_INSET_PX) setAttached(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+  }, [enabled]);
+  return attached;
+}
+
+/** True while the device has a hardware keyboard: Android's TerminalKeyboard.kt sets
+ *  `data-hw-keyboard` on <html>; iOS uses the key-press heuristic above. */
 export function useHardwareKeyboard(): boolean {
   const root = typeof document === "undefined" ? null : document.documentElement;
   const [attached, setAttached] = useState(() => !!root?.hasAttribute(HW_KEYBOARD_ATTR));
@@ -104,5 +137,6 @@ export function useHardwareKeyboard(): boolean {
     observer.observe(root, { attributes: true, attributeFilter: [HW_KEYBOARD_ATTR] });
     return () => observer.disconnect();
   }, [root]);
-  return attached;
+  const iosHardware = useIOSHardwareKeyboard(useIsIOS());
+  return attached || iosHardware;
 }

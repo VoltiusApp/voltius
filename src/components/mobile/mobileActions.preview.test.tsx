@@ -76,6 +76,8 @@ const knownHost = { id: "kh1", host: "h", port: 22, fingerprint: "SHA256:x", vau
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // A phone: connecting opens the terminal tab (the wide split keeps its list instead).
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
   useVaultStore.setState({ vaults: [{ id: "personal", name: "Personal" }, { id: "v2", name: "Vault 2" }] as never, selectedVaultIds: ["personal"] });
   useConnectionStore.setState({ connections: [conn] as never, teamConnections: {}, saveConnection: store.saveConnection, updateConnection: store.updateConnection, deleteConnection: store.deleteConnection, pinConnection: store.pinConnection } as never);
   useSessionStore.setState({ connect: store.connect } as never);
