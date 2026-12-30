@@ -2355,8 +2355,15 @@ pub fn client_config(
         } else {
             Default::default()
         },
+        gex: group_exchange_sizes(),
         ..Default::default()
     }
+}
+
+/// OpenSSH's minimum and maximum. russh asks for at least 3072 bits by default and drops a server that
+/// answers with 2048, as many switches do, although it takes the fixed 2048-bit group 14.
+fn group_exchange_sizes() -> client::GexParams {
+    client::GexParams::new(2048, 8192, 8192).expect("a valid range")
 }
 
 /// A one-shot connection and the platform its banner names.
@@ -2424,7 +2431,9 @@ fn legacy_preferred() -> russh::Preferred {
     // None of these are present in russh's safe defaults, so plain appends keep
     // the secure-first ordering without duplicates.
     let mut kex_algos = base.kex.to_vec();
-    kex_algos.extend([kex::DH_GEX_SHA1, kex::DH_G14_SHA1, kex::DH_G1_SHA1]);
+    // Group 14 goes before the group exchange: in that one, an old device may answer with
+    // 1024 bits, which ends the connection, while it can do the fixed 2048-bit group.
+    kex_algos.extend([kex::DH_G14_SHA1, kex::DH_GEX_SHA1, kex::DH_G1_SHA1]);
 
     let mut ciphers = base.cipher.to_vec();
     ciphers.extend([
@@ -3816,6 +3825,41 @@ pub(super) mod tests {
             })
         ));
         assert!(connect(true).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_switch_with_a_small_exchange_group_connects() {
+        use crate::port_forward::test_ssh::connect_to_group_exchange;
+        use russh::kex::{self, dh::groups};
+
+        let modern = &[kex::DH_GEX_SHA256];
+        let old = &[kex::DH_GEX_SHA1, kex::DH_G14_SHA1, kex::DH_G1_SHA1];
+        for (name, legacy, offered, group) in [
+            ("2048 bits", false, &modern[..], groups::DH_GROUP14),
+            ("2048 bits, legacy", true, &old[..1], groups::DH_GROUP14),
+            ("1024 bits, legacy", true, &old[..], groups::DH_GROUP1),
+        ] {
+            let result =
+                connect_to_group_exchange(client_config(0, 3, legacy), offered, group).await;
+            assert!(result.is_ok(), "{name}: {:?}", result.err());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_group_below_the_minimum_is_refused_and_named() {
+        use crate::error::{Classify, ErrorCode};
+        use crate::port_forward::test_ssh::connect_to_group_exchange;
+        use russh::kex::{self, dh::groups};
+
+        let err = connect_to_group_exchange(
+            client_config(0, 3, false),
+            &[kex::DH_GEX_SHA256],
+            groups::DH_GROUP1,
+        )
+        .await
+        .err()
+        .expect("1024 bits must be refused");
+        assert_eq!(err.error_code(), Some(ErrorCode::SshKeyExchangeFailed));
     }
 
     #[tokio::test]

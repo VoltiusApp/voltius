@@ -18,6 +18,7 @@
     "remote-forward-denied": "Der Server hat die Remote-Weiterleitung abgelehnt. Der Port ist dort eventuell schon belegt oder Weiterleitungen sind nicht erlaubt",
     "ssh-legacy-algorithms-required": "Der Server bietet nur ältere Algorithmen an, die standardmäßig aus sind ({{offered}}). Schalte für diesen Host „Legacy-Algorithmen“ ein, um zu verbinden.",
     "ssh-no-common-algorithm": "Der Server bietet nur Algorithmen an, die Voltius nicht unterstützt: {{offered}}.",
+    "ssh-key-exchange-failed": "Der Schlüsselaustausch mit dem Server ist fehlgeschlagen. Bei älteren Geräten liegt das oft an einer Diffie-Hellman-Gruppe unter 2048 Bit, die Voltius ablehnt. Eine neuere Firmware oder ein anderes Schlüsselaustausch-Verfahren auf dem Gerät kann helfen.",
     "ssh-key-rejected": "Anmeldung mit öffentlichem Schlüssel abgelehnt",
     "ssh-key-certificate-mismatch": "Anmeldung mit öffentlichem Schlüssel abgelehnt: Das Zertifikat des Schlüssels gehört zu einem anderen Schlüssel oder ist nicht lesbar",
     "ssh-key-certificate-expired": "Anmeldung mit öffentlichem Schlüssel abgelehnt: Das Zertifikat des Schlüssels ist am {{expired}} abgelaufen",

@@ -63,6 +63,8 @@ error_codes! {
     // SSH key exchange. Params: `offered`, the server's list for the failed kind.
     SshLegacyAlgorithmsRequired,
     SshNoCommonAlgorithm,
+    // The server's answer broke the key exchange, most often a Diffie-Hellman group below the minimum.
+    SshKeyExchangeFailed,
     // SSH authentication. Params: `prompt` / `methods` / `seconds` / `minutes`,
     // `expired` for SshKeyCertificateExpired, `error` for SshAgentUnavailable,
     // `count` for SshAgentTooManyKeys, `path` for SshAgentPathInvalid.
@@ -273,6 +275,7 @@ impl Classify for russh::Error {
                     ErrorCode::SshNoCommonAlgorithm
                 },
             ),
+            russh::Error::KexInit => Some(ErrorCode::SshKeyExchangeFailed),
             _ => None,
         }
     }

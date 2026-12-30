@@ -18,6 +18,7 @@
     "remote-forward-denied": "伺服器拒絕遠端轉送，該連接埠可能已遭到使用或不允許轉送",
     "ssh-legacy-algorithms-required": "伺服器僅提供預設停用的較舊演算法（{{offered}}）。請為此主機啟用「舊版演算法」以進行連線。",
     "ssh-no-common-algorithm": "伺服器僅提供 Voltius 不支援的演算法：{{offered}}。",
+    "ssh-key-exchange-failed": "與伺服器的金鑰交換失敗。較舊的裝置通常是因為使用小於 2048 位元的 Diffie-Hellman 群組，而 Voltius 會拒絕這類群組。更新裝置韌體或改用其他金鑰交換方式可能有幫助。",
     "ssh-key-rejected": "公鑰驗證遭拒",
     "ssh-key-certificate-mismatch": "公鑰驗證遭拒：金鑰的憑證屬於另一組金鑰或無法讀取",
     "ssh-key-certificate-expired": "公鑰驗證遭拒：金鑰的憑證已於 {{expired}} 過期",
