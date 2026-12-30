@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
 - Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
 - Automatic answers can send the host's saved user name or password, or a secret of their own such as an enable password, which is stored encrypted. An answer can also press Enter alone (#1331).
+- The command palette can open Home, Hosts, Keychain and Snippets, like the other pages.
 - The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Opening a page from the command palette now works from the SFTP page too, instead of staying behind it.
 - In a dialog, pressing Enter with Cancel focused now cancels, instead of confirming the action.
 - In the sign-in and user name prompts, pressing Enter on a button now does what the button says. Enter on Cancel used to connect and save the password.
 - Confirming a dialog with Enter no longer opens the same dialog again.
