@@ -14,6 +14,7 @@ export type RunTarget =
       kind: "session";
       sessionId: string;
       sessionType: TerminalSession["type"];
+      connectionId?: string;
       /** Pre-captured `{{connection.*}}` values, for callers whose session row may
        *  be gone by the time the sequence resolves them (e.g. post-commands). */
       context?: Omit<DynamicContext, "clipboard">;

@@ -129,6 +129,26 @@
       "moveDown": "Schritt nach unten",
       "remove": "Schritt entfernen"
     },
+    "targets": {
+      "section": "Ausführen auf",
+      "ask": "Jedes Mal fragen",
+      "saved": "Gespeicherte Hosts",
+      "askHint": "Du wählst die Hosts bei jeder Ausführung dieses Snippets.",
+      "savedHint": "Läuft mit einem Klick auf {{hosts}} und nirgends sonst.",
+      "pickHint": "Wähle mindestens einen Host oder Tag.",
+      "hostsLabel": "Hosts",
+      "tagsLabel": "Jeder Host mit einem dieser Tags",
+      "andMore_one": "{{names}} und {{count}} weiterer",
+      "andMore_other": "{{names}} und {{count}} weitere",
+      "count_one": "{{count}} Host",
+      "count_other": "{{count}} Hosts",
+      "executeOn": "Auf {{hosts}} ausführen",
+      "insertOn": "Auf {{hosts}} einfügen",
+      "onlyOn": "Läuft nur auf {{hosts}}",
+      "noneLeft": "Keiner der gespeicherten Hosts dieses Snippets ist für dich verfügbar",
+      "manyTabs_one": "Dieses Snippet öffnet {{count}} neuen Tab.",
+      "manyTabs_other": "Dieses Snippet öffnet {{count}} neue Tabs."
+    },
     "page": {
       "emptyState": {
         "title": "Noch keine Snippets",

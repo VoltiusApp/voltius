@@ -1077,6 +1077,15 @@ pub struct SnippetDatabaseScope {
     pub database: Option<String>,
 }
 
+/// The hosts a snippet runs on in one click; absent means it asks each time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnippetTargets {
+    #[serde(default)]
+    pub connection_ids: Vec<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snippet {
     pub id: String,
@@ -1089,6 +1098,8 @@ pub struct Snippet {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<SnippetDatabaseScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub targets: Option<SnippetTargets>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -1118,6 +1129,8 @@ pub struct SnippetFormData {
     pub description: Option<String>,
     #[serde(default)]
     pub database: Option<SnippetDatabaseScope>,
+    #[serde(default)]
+    pub targets: Option<SnippetTargets>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]

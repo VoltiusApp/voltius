@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
+import { reasonTitle } from "./greyed";
 import { HOST_PICKER_DENSITY, type HostPickerDensity } from "./HostPickerTree";
 
-export function HostRow({ avatar, name, sub, isSelected, onClick, disabled = false, trailing, density = "compact" }: {
+export function HostRow({ avatar, name, sub, isSelected, onClick, reason, disabled = !!reason, trailing, density = "compact" }: {
   avatar: ReactNode;
   name: string;
   sub: string;
   isSelected: boolean;
   onClick: () => void;
+  reason?: string | null;
   disabled?: boolean;
   trailing?: ReactNode;
   density?: HostPickerDensity;
@@ -17,6 +19,7 @@ export function HostRow({ avatar, name, sub, isSelected, onClick, disabled = fal
     <button
       onClick={onClick}
       disabled={disabled}
+      {...reasonTitle(reason)}
       className={`w-full flex items-center ${HOST_PICKER_DENSITY[density].row} transition-colors text-left disabled:opacity-60 disabled:cursor-default`}
       style={{ background: isSelected ? "var(--t-bg-card-hover)" : "transparent" }}
       onMouseEnter={(e) => { if (!still) e.currentTarget.style.background = "var(--t-bg-elevated)"; }}

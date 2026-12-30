@@ -25,6 +25,10 @@ export const snippetsHandler: DataTypeHandler = {
       steps: stepsToExport(s.steps, ctx.snippetEidMap, s.name),
       description: s.description,
       database: portableScope(s),
+      targets: s.targets && {
+        _connection_eids: s.targets.connection_ids.map(id => ctx.connectionEidMap.get(id) ?? id),
+        tags: [...s.targets.tags],
+      },
       tags: [...s.tags],
       favorite: s.favorite,
       only_for_connection_tags: [...s.only_for_connection_tags],
@@ -60,11 +64,13 @@ export const snippetsHandler: DataTypeHandler = {
 
     // Resolved in pass 1 and reused by pass 2, so a lost folder is reported once.
     const folderOf = new Map<(typeof resolvable)[number], string | undefined>();
-    const formData = (s: (typeof resolvable)[number], steps: SnippetStep[]): SnippetFormData => ({
+    // An unknown host stays listed, so the snippet is blocked rather than free to run anywhere.
+    const formData = (s: (typeof resolvable)[number], steps: SnippetStep[], hostIds = s.targets?._connection_eids): SnippetFormData => ({
       name: s.name,
       steps,
       description: s.description,
       database: s.database,
+      targets: s.targets && { connection_ids: hostIds ?? [], tags: s.targets.tags ?? [] },
       tags: ctx.tag ? [...s.tags, ctx.tag] : s.tags,
       favorite: s.favorite,
       only_for_connection_tags: s.only_for_connection_tags,
@@ -93,11 +99,19 @@ export const snippetsHandler: DataTypeHandler = {
 
     // Pass 2 — patch the placeholders now that every id is known.
     for (const { snippet, id, intact } of created) {
+      const save = (hostIds?: string[]) =>
+        ctx.stores.updateSnippet(id, formData(snippet, stepsFromExport(snippet.steps, eidToId, snippet.name), hostIds));
+      const markSaved = () => ctx.saved.add(rawOf.get(snippet) ?? snippet);
+      const hostEids = snippet.targets?._connection_eids ?? [];
       try {
-        if (refEids(snippet.steps).length > 0) {
-          await ctx.stores.updateSnippet(id, formData(snippet, stepsFromExport(snippet.steps, eidToId, snippet.name)));
-        }
-        if (intact) ctx.saved.add(rawOf.get(snippet) ?? snippet);
+        if (refEids(snippet.steps).length > 0) await save();
+        if (hostEids.length > 0) {
+          ctx.deferred.push(async () => {
+            const before = ctx.unresolved.length;
+            await save(hostEids.map(eid => linkTo(ctx, ctx.connectionEidMap, eid, snippet.name, "connection") ?? eid));
+            if (intact && ctx.unresolved.length === before) markSaved();
+          });
+        } else if (intact) markSaved();
       } catch { errors++; }
     }
     return { imported, errors };

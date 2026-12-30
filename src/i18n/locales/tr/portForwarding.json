@@ -149,9 +149,7 @@
       },
       "applyTo": "Uygulama kapsamı",
       "allConnections": "Tüm bağlantılar",
-      "specificConnections": "Belirli",
-      "noSavedConnections": "Kayıtlı bağlantı yok.",
-      "removeHost": "{{name}} öğesini kaldır"
+      "specificConnections": "Belirli"
     }
   }
 }

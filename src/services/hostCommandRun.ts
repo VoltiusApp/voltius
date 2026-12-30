@@ -101,6 +101,7 @@ export async function runHostCommand(
       kind: "session",
       sessionId,
       sessionType,
+      connectionId: conn.id,
       context: {
         connectionHost: conn.host,
         connectionUsername: conn.username,

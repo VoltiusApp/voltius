@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import { useConnectionStore } from "@/stores/connectionStore";
+import { useAllConnections } from "@/hooks/useAllConnections";
 import { TagBadge } from "@/components/shared/TagBadge";
 import { getTagColorStyle } from "@/utils/tagColors";
 import { ChipInput } from "./ChipInput";
@@ -21,7 +21,7 @@ export default function TagSelector({ value, onChange, vaultId }: Props) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const connections = useConnectionStore((s) => s.connections);
+  const connections = useAllConnections();
   const allTags = useMemo(() => {
     const set = new Set<string>();
     const scoped = vaultId ? connections.filter((c) => c.vault_id === vaultId) : connections;

@@ -198,6 +198,9 @@
       "noHostsFound": "Nenalezeny žádné hosty"
     },
     "hostPicker": {
+      "noSavedConnections": "Žádná uložená připojení.",
+      "removeHost": "Odebrat {{name}}",
+      "unavailableHost": "Nedostupný host",
       "selectHostTitle": "Vybrat host",
       "filterPlaceholder": "Filtrovat hosty...",
       "localMachineName": "Lokální počítač",

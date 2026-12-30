@@ -26,6 +26,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "steps",
     "description",
     "database",
+    "targets",
     "tags",
     "folder_id",
     "favorite",
@@ -65,6 +66,7 @@ fn build_snippet(
         steps: data.steps,
         description: data.description,
         database: data.database,
+        targets: data.targets,
         tags: data.tags,
         folder_id: data.folder_id,
         favorite: data.favorite,
@@ -100,6 +102,7 @@ pub fn snippet_update(id: String, data: SnippetFormData) -> Result<Snippet, AppE
         name,
         description,
         database,
+        targets,
         tags,
         folder_id,
         favorite,
@@ -214,7 +217,7 @@ pub fn snippet_folder_delete(id: String) -> Result<(), AppError> {
 mod tests {
     use super::*;
 
-    use crate::storage::config::SnippetStep;
+    use crate::storage::config::{SnippetStep, SnippetTargets};
 
     fn snippet_form() -> SnippetFormData {
         SnippetFormData {
@@ -224,6 +227,10 @@ mod tests {
             }],
             description: Some("d".into()),
             database: None,
+            targets: Some(SnippetTargets {
+                connection_ids: vec!["c-1".into()],
+                tags: vec!["prod".into()],
+            }),
             tags: vec!["a".into()],
             folder_id: Some("folder-1".into()),
             favorite: true,
@@ -261,6 +268,7 @@ mod tests {
                 "sort_key",
                 "steps",
                 "tags",
+                "targets",
                 "vault_id",
             ]
         );

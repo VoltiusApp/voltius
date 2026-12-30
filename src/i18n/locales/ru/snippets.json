@@ -185,6 +185,32 @@
       "moveDown": "Переместить шаг вниз",
       "remove": "Удалить шаг"
     },
+    "targets": {
+      "section": "Где выполнять",
+      "ask": "Спрашивать каждый раз",
+      "saved": "Сохранённые хосты",
+      "askHint": "Вы выбираете хосты при каждом запуске этого сниппета.",
+      "savedHint": "Выполняется в один клик на: {{hosts}}. Больше нигде.",
+      "pickHint": "Выберите хотя бы один хост или тег.",
+      "hostsLabel": "Хосты",
+      "tagsLabel": "Все хосты с одним из этих тегов",
+      "andMore_one": "{{names}} и ещё {{count}}",
+      "andMore_few": "{{names}} и ещё {{count}}",
+      "andMore_many": "{{names}} и ещё {{count}}",
+      "andMore_other": "{{names}} и ещё {{count}}",
+      "count_one": "{{count}} хост",
+      "count_few": "{{count}} хоста",
+      "count_many": "{{count}} хостов",
+      "count_other": "{{count}} хоста",
+      "executeOn": "Выполнить на: {{hosts}}",
+      "insertOn": "Вставить на: {{hosts}}",
+      "onlyOn": "Выполняется только на: {{hosts}}",
+      "noneLeft": "Сохранённые хосты этого сниппета вам недоступны",
+      "manyTabs_one": "Этот сниппет откроет {{count}} новую вкладку.",
+      "manyTabs_few": "Этот сниппет откроет {{count}} новые вкладки.",
+      "manyTabs_many": "Этот сниппет откроет {{count}} новых вкладок.",
+      "manyTabs_other": "Этот сниппет откроет {{count}} новой вкладки."
+    },
     "page": {
       "emptyState": {
         "title": "Пока нет сниппетов",

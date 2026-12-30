@@ -143,9 +143,7 @@
       },
       "applyTo": "套用至",
       "allConnections": "所有連線",
-      "specificConnections": "指定連線",
-      "noSavedConnections": "沒有已儲存的連線。",
-      "removeHost": "移除 {{name}}"
+      "specificConnections": "指定連線"
     }
   }
 }

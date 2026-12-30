@@ -16,6 +16,8 @@ import { usePluginStore } from "@/stores/pluginStore";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { runSnippetSequence, reportSequenceResult } from "@/services/snippetSequence";
 import { getActiveRunnableSession, runSnippetIntoSessions } from "@/services/snippetRun";
+import { hasSavedTargets } from "@/services/snippetTargets";
+import { runOnSavedTargets } from "@/services/snippetTargetRun";
 import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { useRunnableSnippets } from "@/hooks/useAllSnippets";
@@ -481,6 +483,11 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
         onClose();
       } else if (item.kind === "snippet") {
         if (refuseWhilePreviewing(snippetTarget(item.snippet.id))) return;
+        if (hasSavedTargets(item.snippet)) {
+          onClose();
+          void runOnSavedTargets(item.snippet, true);
+          return;
+        }
         const activeSession = getActiveRunnableSession();
         if (!activeSession) {
           setNotice({ key: itemKey(item), text: t("omni.snippetNeedsSession"), tone: "info", armed: false });

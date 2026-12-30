@@ -131,6 +131,32 @@
       "moveDown": "Posunout krok dolů",
       "remove": "Odebrat krok"
     },
+    "targets": {
+      "section": "Spustit na",
+      "ask": "Pokaždé se zeptat",
+      "saved": "Uložené hosty",
+      "askHint": "Hosty vybíráte při každém spuštění tohoto snippetu.",
+      "savedHint": "Jedním kliknutím se spustí na: {{hosts}}. Nikde jinde.",
+      "pickHint": "Vyberte alespoň jeden host nebo štítek.",
+      "hostsLabel": "Hosty",
+      "tagsLabel": "Každý host s některým z těchto štítků",
+      "andMore_one": "{{names}} a {{count}} další",
+      "andMore_few": "{{names}} a {{count}} další",
+      "andMore_many": "{{names}} a {{count}} dalšího",
+      "andMore_other": "{{names}} a {{count}} dalších",
+      "count_one": "{{count}} host",
+      "count_few": "{{count}} hosty",
+      "count_many": "{{count}} hostu",
+      "count_other": "{{count}} hostů",
+      "executeOn": "Spustit na: {{hosts}}",
+      "insertOn": "Vložit na: {{hosts}}",
+      "onlyOn": "Spouští se jen na: {{hosts}}",
+      "noneLeft": "Žádný z uložených hostů tohoto snippetu pro vás není dostupný",
+      "manyTabs_one": "Tento snippet otevře {{count}} novou kartu.",
+      "manyTabs_few": "Tento snippet otevře {{count}} nové karty.",
+      "manyTabs_many": "Tento snippet otevře {{count}} nové karty.",
+      "manyTabs_other": "Tento snippet otevře {{count}} nových karet."
+    },
     "page": {
       "emptyState": {
         "title": "Zatím žádné úryvky",

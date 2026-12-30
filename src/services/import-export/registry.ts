@@ -10,7 +10,7 @@ import { dupeItems, dupesOf, hasSelection, namedList } from "./context";
 import type { DataTypeHandler } from "./handler";
 import { keysHandler } from "./handlers/keys";
 import { identitiesHandler } from "./handlers/identities";
-import { connectionsHandler } from "./handlers/connections";
+import { assignConnectionEids, connectionsHandler } from "./handlers/connections";
 import { snippetsHandler } from "./handlers/snippets";
 import { portForwardingHandler } from "./handlers/portForwarding";
 
@@ -200,6 +200,8 @@ export async function buildBundle(
     portForwardingRules: [],
   };
 
+  // Snippets name the hosts they run on, which are written after them.
+  assignConnectionEids(selectedByKey["connections"] as Connection[], ctx);
   for (const h of HANDLERS) {
     await h.buildExports(selectedByKey[h.key], ctx, bundle);
   }
@@ -302,6 +304,7 @@ export async function runImport(
     imported += result.imported;
     errors += result.errors;
   }
+  for (const link of ctx.deferred) await link().catch(() => { errors++; });
 
   return { imported, errors };
 }

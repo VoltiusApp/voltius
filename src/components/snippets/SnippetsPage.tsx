@@ -38,6 +38,8 @@ import {
 } from "@/services/snippetParser";
 import { snippetMatcher, snippetScriptText } from "@/services/snippetSteps";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
+import { hasSavedTargets } from "@/services/snippetTargets";
+import { runOnSavedTargets } from "@/services/snippetTargetRun";
 import { snippetToForm } from "@/utils/snippetForm";
 import { useVaultObjectsClipboard } from "@/hooks/useVaultObjectsClipboard";
 import { useCrossVaultPasteConfirm } from "@/hooks/useCrossVaultPasteConfirm";
@@ -625,6 +627,7 @@ export function SnippetsPage() {
     if (refuseWhilePreviewing(snippetTarget(entry.snippetId))) return;
     const snippet = snippets.find((s) => s.id === entry.snippetId);
     if (!snippet) return;
+    if (hasSavedTargets(snippet)) return runOnSavedTargets(snippet, entry.execute);
 
     const scope = interactionWindow();
     const { sessions } = useSessionStore.getState();

@@ -192,6 +192,9 @@
       "noHostsFound": "Keine Hosts gefunden"
     },
     "hostPicker": {
+      "noSavedConnections": "Keine gespeicherten Verbindungen.",
+      "removeHost": "{{name}} entfernen",
+      "unavailableHost": "Nicht verfügbarer Host",
       "selectHostTitle": "Host auswählen",
       "filterPlaceholder": "Hosts filtern...",
       "localMachineName": "Lokaler Rechner",

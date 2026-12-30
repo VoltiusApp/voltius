@@ -141,6 +141,8 @@ export interface ImportCtx {
   unresolved: UnresolvedLink[];
   // Bundle items saved in full; an overwrite deletes the original only for these.
   saved: Set<object>;
+  // Links to objects a later handler creates, run once every handler is done.
+  deferred: (() => Promise<void>)[];
 }
 
 export type LinkKind = "key" | "identity" | "folder" | "snippet" | "connection";
@@ -150,7 +152,7 @@ export interface UnresolvedLink {
   kind: LinkKind;
 }
 
-type FreshKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap" | "unresolved" | "saved";
+type FreshKey = "folderEidMap" | "snippetFolderEidMap" | "keyEidMap" | "identityEidMap" | "connectionEidMap" | "snippetEidMap" | "unresolved" | "saved" | "deferred";
 
 export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
   return {
@@ -163,6 +165,7 @@ export function newImportCtx(base: Omit<ImportCtx, FreshKey>): ImportCtx {
     snippetEidMap: new Map(),
     unresolved: [],
     saved: new Set(),
+    deferred: [],
   };
 }
 

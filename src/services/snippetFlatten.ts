@@ -6,6 +6,8 @@ export type LeafStep = Extract<SnippetStep, { kind: "script" | "transfer" }>;
 export interface FlattenResult {
   steps: LeafStep[];
   errors: string[];
+  /** The root and every snippet it runs. */
+  snippets: Snippet[];
 }
 
 const MAX_DEPTH = 50;
@@ -14,6 +16,7 @@ const MAX_STEPS = 1000;
 export function flattenSnippetSteps(root: Snippet, byId: Map<string, Snippet>): FlattenResult {
   const steps: LeafStep[] = [];
   const errors: string[] = [];
+  const snippets = new Set<Snippet>();
   let capped = false;
 
   function walk(snippet: Snippet, stack: string[], depth: number) {
@@ -21,6 +24,7 @@ export function flattenSnippetSteps(root: Snippet, byId: Map<string, Snippet>): 
       errors.push(i18n.t("snippets.sequence.flatten.tooDeep", { name: snippet.name }));
       return;
     }
+    snippets.add(snippet);
     for (const step of snippet.steps) {
       if (capped) return;
       if (step.kind === "script" || step.kind === "transfer") {
@@ -46,5 +50,5 @@ export function flattenSnippetSteps(root: Snippet, byId: Map<string, Snippet>): 
   }
 
   walk(root, [root.id], 0);
-  return { steps, errors };
+  return { steps, errors, snippets: [...snippets] };
 }

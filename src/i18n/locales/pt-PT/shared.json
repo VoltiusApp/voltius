@@ -179,6 +179,9 @@
       "noHostsFound": "Nenhum host encontrado"
     },
     "hostPicker": {
+      "noSavedConnections": "Nenhuma conexão guardada.",
+      "removeHost": "Remover {{name}}",
+      "unavailableHost": "Host indisponível",
       "selectHostTitle": "Selecionar host",
       "filterPlaceholder": "Filtrar hosts...",
       "localMachineName": "Máquina local",

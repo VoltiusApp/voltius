@@ -181,6 +181,29 @@
       "moveDown": "Déplacer l'étape vers le bas",
       "remove": "Supprimer l'étape"
     },
+    "targets": {
+      "section": "Exécuter sur",
+      "ask": "Demander à chaque fois",
+      "saved": "Hôtes enregistrés",
+      "askHint": "Vous choisissez les hôtes à chaque exécution de ce snippet.",
+      "savedHint": "S'exécute sur {{hosts}} en un clic, et nulle part ailleurs.",
+      "pickHint": "Choisissez au moins un hôte ou une étiquette.",
+      "hostsLabel": "Hôtes",
+      "tagsLabel": "Tous les hôtes portant une de ces étiquettes",
+      "andMore_one": "{{names}} et {{count}} autre",
+      "andMore_many": "{{names}} et {{count}} autres",
+      "andMore_other": "{{names}} et {{count}} autres",
+      "count_one": "{{count}} hôte",
+      "count_many": "{{count}} hôtes",
+      "count_other": "{{count}} hôtes",
+      "executeOn": "Exécuter sur {{hosts}}",
+      "insertOn": "Insérer sur {{hosts}}",
+      "onlyOn": "S'exécute seulement sur {{hosts}}",
+      "noneLeft": "Aucun des hôtes enregistrés de ce snippet ne vous est accessible",
+      "manyTabs_one": "Ce snippet ouvre {{count}} nouvel onglet.",
+      "manyTabs_many": "Ce snippet ouvre {{count}} nouveaux onglets.",
+      "manyTabs_other": "Ce snippet ouvre {{count}} nouveaux onglets."
+    },
     "page": {
       "emptyState": {
         "title": "Aucun snippet pour l'instant",

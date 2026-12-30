@@ -17,7 +17,8 @@ import { RemotePathPickerPanel } from "@/components/snippets/RemotePathPickerPan
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { FieldError, useRequiredField } from "@/components/shared/fieldValidation";
-import { formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
+import { SnippetTargetsField } from "@/components/snippets/SnippetTargetsField";
+import { FormSection, formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
 import type { NewObjectPlacement, Snippet, SnippetFormData, SnippetStep } from "@/types";
 
 export default function MobileSnippetEditScreen({ snippetId, placement, draft }: { snippetId?: string; placement?: NewObjectPlacement; draft?: SnippetDraft }) {
@@ -56,6 +57,7 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
   const initialSteps = editing?.steps ?? draft?.steps ?? NEW_STEPS;
   const [name, setName] = useState(editing?.name ?? draft?.name ?? "");
   const [steps, setSteps] = useState<SnippetStep[]>(initialSteps);
+  const [targets, setTargets] = useState(editing?.targets);
   const [remotePick, setRemotePick] = useState<{ index: number; field: "from_path" | "to_path"; isDir: boolean } | null>(null);
   const [revealErrors, setRevealErrors] = useState(false);
   useBackInterceptor(!!remotePick, () => setRemotePick(null));
@@ -69,7 +71,8 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
 
   const hasContent = steps.some((s) => s.kind !== "script" || s.content.trim());
   const canSave = !readOnly && name.trim().length > 0 && hasContent;
-  const dirty = !readOnly && (name !== (editing?.name ?? "") || JSON.stringify(steps) !== JSON.stringify(initialSteps));
+  const dirty = !readOnly && (name !== (editing?.name ?? "") || JSON.stringify(steps) !== JSON.stringify(initialSteps)
+    || JSON.stringify(targets) !== JSON.stringify(editing?.targets));
   const nameField = useRequiredField(name, { enabled: true, reveal: revealErrors });
   const contentField = useRequiredField(hasContent ? "x" : "", { enabled: !showStepList, reveal: revealErrors });
 
@@ -80,12 +83,12 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
       return;
     }
     if (editing) {
-      await updateSnippet(editing.id, { ...snippetToForm(editing), name: name.trim(), steps });
+      await updateSnippet(editing.id, { ...snippetToForm(editing), name: name.trim(), steps, targets });
     } else {
       const data: SnippetFormData = {
         name: name.trim(), steps,
         tags: [], favorite: false,
-        only_for_connection_tags: [], only_for_distros: [],
+        only_for_connection_tags: [], only_for_distros: [], targets,
         folder_id: placement?.folderId,
         vault_id: placement?.vaultId ?? createVaultId,
       };
@@ -169,6 +172,9 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
             </div>
           </div>
         )}
+        <FormSection label={t("snippets.targets.section")} className="shrink-0">
+          <SnippetTargetsField value={targets} vaultId={editing?.vault_id ?? placement?.vaultId ?? createVaultId ?? "personal"} onChange={setTargets} />
+        </FormSection>
         {editing && !readOnly && (
           <button
             data-mobile-snippet-delete

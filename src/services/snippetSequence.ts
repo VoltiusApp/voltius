@@ -22,6 +22,7 @@ import type { Snippet, Connection, TerminalSession } from "@/types";
 import type { ParsedVariable, DynamicContext } from "./snippetParser";
 import { opensTerminal } from "@/utils/connectionType";
 import { notifySnippets } from "./snippetNotify";
+import { targetBlock } from "./snippetTargets";
 
 type TransferStep = Extract<LeafStep, { kind: "transfer" }>;
 
@@ -172,6 +173,11 @@ export interface SequencePrompt {
   onDismissed?: () => void;
 }
 
+function connectionIdOf(target: RunTarget): string | undefined {
+  if (target.kind === "connection") return target.connection.id;
+  return target.connectionId ?? useSessionStore.getState().sessions.find((s) => s.id === target.sessionId)?.connectionId;
+}
+
 function targetLabel(target: RunTarget): string {
   if (target.kind === "connection") return target.connection.name ?? target.connection.host;
   if (target.label) return target.label;
@@ -270,7 +276,7 @@ export function buildTargetContext(target: RunTarget, inputs: SharedInputs = {})
   return buildDynamicContext(sess, allConnections(), inputs);
 }
 
-async function prepareTarget(target: RunTarget, steps: LeafStep[]): Promise<PreparedTarget> {
+async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: boolean): Promise<PreparedTarget> {
   const { needsRemote, needsSecond } = transferRemoteNeeds(steps);
   let remoteSftpId: string | null = null;
   let remoteSftpId2: string | null = null;
@@ -291,7 +297,7 @@ async function prepareTarget(target: RunTarget, steps: LeafStep[]): Promise<Prep
   const exec: TargetExec = {
     async runScript(content) {
       if (!sessionId) throw new Error(i18n.t("snippets.sequence.error.needsTerminal"));
-      await snippetInject(sessionId, sessionType, content, true);
+      await snippetInject(sessionId, sessionType, content, execute);
     },
     async runTransfer(step) {
       await runTransferStep(step, channels);
@@ -397,10 +403,19 @@ export async function runSnippetSequence(
   targets: RunTarget[],
   onPrompt: (p: SequencePrompt) => void,
   initialValues?: Record<string, string>,
+  execute = true,
 ): Promise<SequenceRunResult | "prompting"> {
   const origin = focusedWorkspaceWindow();
   const windowId = origin?.id ?? null;
   const flat = flattenFromStore(snippet);
+  const refused: TargetRunResult[] = [];
+  const connections = allConnections();
+  const accepted = targets.filter((t) => {
+    const error = flat.snippets.map((s) => targetBlock(s, connectionIdOf(t), connections)).find(Boolean);
+    if (error) refused.push({ label: targetLabel(t), ok: false, error });
+    return !error;
+  });
+  if (refused.length > 0 && accepted.length === 0) return { targets: refused, flattenErrors: flat.errors };
   if (parseVariables(leafTemplateText(flat.steps)).some((v) => v.name === SUDO_PASSWORD_VAR)) {
     return { targets: [], flattenErrors: [i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN })] };
   }
@@ -408,7 +423,7 @@ export async function runSnippetSequence(
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
   // vars never prompt and user vars are target-independent. Context here is only
   // used for the modal's partial-template preview, so the first target is fine.
-  const firstTarget = targets[0];
+  const firstTarget = accepted[0];
   const inputs = await sharedInputsFor(leafTemplateText(flat.steps), firstTarget?.kind === "session" ? firstTarget.sessionId : undefined);
   const shared = sharedOf(flat.steps, inputs);
 
@@ -420,11 +435,11 @@ export async function runSnippetSequence(
   const runWith = async (userValues: Record<string, string>): Promise<SequenceRunResult> => {
     // Script steps need a live terminal: connect saved-host targets on the fly.
     // Transfer-only sequences skip this and connect SFTP directly per target.
-    let effectiveTargets = targets;
+    let effectiveTargets = accepted;
     let opened: string[] = [];
-    const preFailures: TargetRunResult[] = [];
+    const preFailures = [...refused];
     if (needsTerminal(flat.steps)) {
-      const { resolutions, openedSessionIds } = await resolveTerminalTargets(targets, {
+      const { resolutions, openedSessionIds } = await resolveTerminalTargets(accepted, {
         connectMany: (ids) => runInWindow(origin, () => useSessionStore.getState().connectMany(ids)),
         getSessions: () => useSessionStore.getState().sessions,
         subscribe: (listener) => useSessionStore.subscribe(listener),
@@ -459,7 +474,7 @@ export async function runSnippetSequence(
           return failed(new Error(i18n.t("snippets.variable.unknownHere", { variables: unknown.map((v) => `{{${v}}}`).join(", ") })));
         }
         try {
-          return await prepareTarget(t, resolved);
+          return await prepareTarget(t, resolved, execute);
         } catch (e) {
           return failed(e);
         }

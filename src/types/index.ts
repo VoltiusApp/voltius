@@ -517,12 +517,19 @@ export interface SnippetDatabaseScope {
   database?: string;
 }
 
+/** Saved hosts of a snippet: those listed plus those carrying one of the tags. Absent means it asks each time. */
+export interface SnippetTargets {
+  connection_ids: string[];
+  tags: string[];
+}
+
 export interface Snippet {
   id: string;
   name: string;
   steps: SnippetStep[];
   description?: string;
   database?: SnippetDatabaseScope;
+  targets?: SnippetTargets;
   tags: string[];
   folder_id?: string;
   favorite: boolean;
@@ -541,6 +548,7 @@ export interface SnippetFormData {
   steps: SnippetStep[];
   description?: string;
   database?: SnippetDatabaseScope;
+  targets?: SnippetTargets;
   tags: string[];
   folder_id?: string;
   favorite: boolean;

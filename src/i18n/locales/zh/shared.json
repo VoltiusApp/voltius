@@ -192,6 +192,9 @@
       "noHostsFound": "未找到主机"
     },
     "hostPicker": {
+      "noSavedConnections": "没有保存的连接。",
+      "removeHost": "移除 {{name}}",
+      "unavailableHost": "不可用的主机",
       "selectHostTitle": "选择主机",
       "filterPlaceholder": "筛选主机...",
       "localMachineName": "本地计算机",

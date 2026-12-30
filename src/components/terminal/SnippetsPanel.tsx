@@ -6,7 +6,7 @@ import { FolderGlyph } from "@/components/folders/folderAppearance";
 import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { useConnectionStore } from "@/stores/connectionStore";
+import { useAllConnections } from "@/hooks/useAllConnections";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import type { SnippetPendingInject } from "@/services/snippetRunCore";
@@ -33,6 +33,7 @@ import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
 import { acceptsTerminalInput } from "@/utils/sessionType";
+import { targetBlock } from "@/services/snippetTargets";
 import { reasonTitle } from "@/components/shared/greyed";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ function FolderModal({
 
 interface SnippetRowProps {
   snippet: Snippet;
-  canInject: boolean;
+  blocked: string | null;
   dimmed: boolean;
   folders: Folder[];
   onInsert: () => void;
@@ -125,7 +126,7 @@ interface SnippetRowProps {
 }
 
 function SnippetRow({
-  snippet, canInject, dimmed, folders,
+  snippet, blocked, dimmed, folders,
   onInsert, onExecute, onEdit, onDuplicate, onDelete, onToggleFavorite, onMoveToFolder,
 }: SnippetRowProps) {
   const { t } = useTranslation();
@@ -192,17 +193,17 @@ function SnippetRow({
             <Icon icon="lucide:pin" width={12} />
           </button>
 
-          <button onClick={onInsert} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insert"))}
+          <button onClick={onInsert} disabled={!!blocked} {...reasonTitle(blocked, t("terminal.shared.insert"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
-            onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)"; }}
+            onMouseEnter={(e) => { if (!blocked) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-primary)"; }}
             onMouseLeave={(e) => (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"}>
             <Icon icon="lucide:arrow-down-to-line" width={13} />
           </button>
-          <button onClick={onExecute} disabled={!canInject} {...reasonTitle(!canInject && t("terminal.shared.noActiveSession"), t("terminal.shared.insertAndExecute"))}
+          <button onClick={onExecute} disabled={!!blocked} {...reasonTitle(blocked, t("terminal.shared.insertAndExecute"))}
             className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
             style={{ color: "var(--t-text-muted)" }}
-            onMouseEnter={(e) => { if (canInject) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-accent)"; }}
+            onMouseEnter={(e) => { if (!blocked) (e.currentTarget as HTMLButtonElement).style.color = "var(--t-accent)"; }}
             onMouseLeave={(e) => (e.currentTarget as HTMLButtonElement).style.color = "var(--t-text-muted)"}>
             <Icon icon="lucide:play" width={13} />
           </button>
@@ -274,7 +275,7 @@ export function SnippetsPanel() {
   const snippets = useRunnableSnippets("personal");
   const { folders, loadFolders, saveFolder, updateFolder, deleteFolder } = useSnippetFolderStore();
   const { sessions, activeSessionId } = useSessionStore();
-  const { connections } = useConnectionStore();
+  const connections = useAllConnections();
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const activeConn = connections.find((c) => c.id === activeSession?.connectionId);
 
@@ -384,7 +385,7 @@ export function SnippetsPanel() {
       <SnippetRow
         key={snippet.id}
         snippet={snippet}
-        canInject={canInject}
+        blocked={canInject ? targetBlock(snippet, activeSession.connectionId, connections) : t("terminal.shared.noActiveSession")}
         dimmed={dimmed}
         folders={folders}
         onInsert={() => handleTrigger(snippet, false)}

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Save the hosts a snippet runs on, by host, by tag or both, then run it on all of them in one click. It is refused everywhere else, with the reason. Snippets without saved hosts work as before. Editing such a snippet on a device with an older version removes its saved hosts, so update your devices first.
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
 - Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
 - Automatic answers can send the host's saved user name or password, or a secret of their own such as an enable password, which is stored encrypted. An answer can also press Enter alone (#1331).

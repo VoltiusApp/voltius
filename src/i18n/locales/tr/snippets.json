@@ -129,6 +129,26 @@
       "moveDown": "Adımı aşağı taşı",
       "remove": "Adımı kaldır"
     },
+    "targets": {
+      "section": "Çalıştırılacak yer",
+      "ask": "Her seferinde sor",
+      "saved": "Kayıtlı sunucular",
+      "askHint": "Bu snippet'i her çalıştırdığınızda sunucuları seçersiniz.",
+      "savedHint": "Tek tıkla yalnızca şu sunucularda çalışır: {{hosts}}.",
+      "pickHint": "En az bir sunucu veya etiket seçin.",
+      "hostsLabel": "Sunucular",
+      "tagsLabel": "Bu etiketlerden birine sahip tüm sunucular",
+      "andMore_one": "{{names}} ve {{count}} tane daha",
+      "andMore_other": "{{names}} ve {{count}} tane daha",
+      "count_one": "{{count}} sunucu",
+      "count_other": "{{count}} sunucu",
+      "executeOn": "Şurada çalıştır: {{hosts}}",
+      "insertOn": "Şuraya ekle: {{hosts}}",
+      "onlyOn": "Yalnızca şurada çalışır: {{hosts}}",
+      "noneLeft": "Bu snippet'in kayıtlı sunucularından hiçbiri sizin için kullanılabilir değil",
+      "manyTabs_one": "Bu snippet {{count}} yeni sekme açar.",
+      "manyTabs_other": "Bu snippet {{count}} yeni sekme açar."
+    },
     "page": {
       "emptyState": {
         "title": "Henüz kod parçacığı yok",

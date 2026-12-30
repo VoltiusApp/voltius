@@ -39,6 +39,7 @@ import { snippetScriptText } from "@/services/snippetSteps";
 import { StepListEditor } from "@/components/snippets/StepListEditor";
 import { RemotePathPickerPanel } from "@/components/snippets/RemotePathPickerPanel";
 import { SlideOver } from "@/components/shared/slideOver";
+import { SnippetTargetsField } from "@/components/snippets/SnippetTargetsField";
 import { ScriptEditor } from "@/components/snippets/ScriptEditor";
 import { VariableButton, VariableChip, useEditorInsert } from "@/components/snippets/VariablePicker";
 import { SUDO_PASSWORD_TOKEN, sudoPasswordUse } from "@/services/sudoPassword";
@@ -86,6 +87,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
   const [connTagInput, setConnTagInput] = useState("");
   const [distros, setDistros]   = useState<string[]>(initial?.only_for_distros ?? []);
   const [distroInput, setDistroInput] = useState("");
+  const [targets, setTargets]   = useState(initial?.targets);
   const [favorite, setFavorite] = useState(initial?.favorite ?? false);
   const [vaultId, setVaultId]   = useState(initial?.vault_id ?? defaultVaultId);
   const [remotePick, setRemotePick] = useState<{ index: number; field: "from_path" | "to_path"; isDir: boolean } | null>(null);
@@ -120,6 +122,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
     favorite,
     only_for_connection_tags: connTags,
     only_for_distros: distros,
+    targets,
     vault_id: resolveVaultIdForSave(vaultId),
   });
 
@@ -134,7 +137,7 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
   }, [_markDirty, isDirtyRef]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, steps, description, folderId, tags, connTags, distros, favorite, vaultId]);
+  useEffect(() => schedule(), [name, steps, description, folderId, tags, connTags, distros, targets, favorite, vaultId]);
 
   const handleClose = () => flushAndClose(onClose);
 
@@ -324,6 +327,10 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
               {favorite ? t("snippets.form.starred") : t("snippets.form.starThisSnippet")}
             </button>
           </div>
+        </FormSection>
+
+        <FormSection label={t("snippets.targets.section")}>
+          <SnippetTargetsField value={targets} vaultId={vaultId} onChange={(next) => { markDirty(); setTargets(next); }} />
         </FormSection>
 
         {/* ── Contextual filters ── */}
