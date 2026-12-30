@@ -30,9 +30,9 @@ export function reducer(state: ProxmoxState, action: Action): ProxmoxState {
     case "SET_SNAPSHOTS":
       return { ...state, snapshots: action.snapshots, loading: false, error: null };
     case "OPEN_SNAPSHOTS":
-      return { ...state, view: "snapshots", selectedVmid: action.vmid, selectedVmName: action.vmName, snapshots: [], error: null };
+      return { ...state, view: "snapshots", selectedVmid: action.vmid, selectedVmName: action.vmName, snapshots: [], error: null, loading: false, snapshotInput: "", snapshotInputDesc: "" };
     case "CLOSE_SNAPSHOTS":
-      return { ...state, view: "containers", selectedVmid: null, selectedVmName: "", snapshots: [] };
+      return { ...state, view: "containers", selectedVmid: null, selectedVmName: "", snapshots: [], error: null, loading: false, snapshotInput: "", snapshotInputDesc: "" };
     case "SET_LOADING":
       return { ...state, loading: action.loading };
     case "SET_ERROR":

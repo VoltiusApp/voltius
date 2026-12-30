@@ -6,14 +6,12 @@ interface FolderRecord {
   object_type: string;
   vault_id?: string;
   parent_folder_id?: string;
+  color?: string;
+  icon?: string;
+  pinned?: boolean;
 }
 
-export interface FolderWrite {
-  name: string;
-  object_type: string;
-  vault_id?: string;
-  parent_folder_id?: string;
-}
+export type FolderWrite = Omit<FolderRecord, "id">;
 
 export interface FolderPorts {
   /** connection, keychain and port_forwarding folders. */
@@ -79,6 +77,26 @@ export function createFoldersAPI(ports: FolderPorts) {
     return trimmed;
   };
 
+  /** The store replaces the record, so everything not patched is carried over. */
+  const update = async (
+    id: string,
+    patch: { name?: string; color?: string | null; icon?: string | null; pinned?: boolean },
+  ): Promise<void> => {
+    const record = findRecord(id);
+    refuseTeam(record.vault_id ?? "personal", "changed");
+    const data: FolderWrite = {
+      name: patch.name === undefined ? record.name : requireName(patch.name),
+      object_type: record.object_type,
+      vault_id: record.vault_id,
+      parent_folder_id: record.parent_folder_id,
+      color: patch.color === undefined ? record.color : patch.color ?? undefined,
+      icon: patch.icon === undefined ? record.icon : patch.icon ?? undefined,
+      pinned: patch.pinned ?? record.pinned,
+    };
+    if (record.object_type === "snippet") await ports.snippet.update(id, data);
+    else await ports.general.update(id, data);
+  };
+
   return {
     list: (kind?: PluginFolderKind): PluginFolder[] => {
       if (kind === undefined) return all().map(project);
@@ -124,19 +142,10 @@ export function createFoldersAPI(ports: FolderPorts) {
       return project(await store.save(data));
     },
 
+    update,
+
     /** Name only: kind, vault and parent are carried over so a rename cannot reparent. */
-    rename: async (id: string, name: string): Promise<void> => {
-      const record = findRecord(id);
-      refuseTeam(record.vault_id ?? "personal", "renamed");
-      const data: FolderWrite = {
-        name: requireName(name),
-        object_type: record.object_type,
-        vault_id: record.vault_id,
-        parent_folder_id: record.parent_folder_id,
-      };
-      if (record.object_type === "snippet") await ports.snippet.update(id, data);
-      else await ports.general.update(id, data);
-    },
+    rename: (id: string, name: string): Promise<void> => update(id, { name }),
 
     delete: async (id: string, opts?: { cascade?: boolean }): Promise<void> => {
       const record = findRecord(id);

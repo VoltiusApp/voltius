@@ -141,6 +141,7 @@ export async function importIntoVault(bundle: ExportBundle, vaultId: string, rel
     imported,
     errors,
     unresolved: ctx.unresolved,
+    skipped: [...(ctx.skipped ?? [])].map((o) => (o as { name?: string }).name ?? "unnamed"),
     keyIds: ctx.keyEidMap,
     connectionIds: ctx.connectionEidMap,
     created: { key: made(ctx.keyEidMap), connection: made(ctx.connectionEidMap), identity: made(ctx.identityEidMap) },

@@ -24,6 +24,7 @@ export const BACKEND_ERROR_CODES = [
   "remote-forward-denied",
   "ssh-legacy-algorithms-required",
   "ssh-no-common-algorithm",
+  "ssh-key-exchange-failed",
   "ssh-key-rejected",
   "ssh-key-certificate-mismatch",
   "ssh-key-certificate-expired",

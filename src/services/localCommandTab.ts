@@ -11,6 +11,7 @@ import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
 import { findAnyKey } from "@/stores/keyStore";
 import { localProgramExists } from "@/services/local";
+import { sshAgentSocket } from "@/services/sshAgent";
 import type { LocalCommandTabSpec } from "@/plugins/api";
 
 /** Replaced in args with the path of the temporary key file the backend writes. */
@@ -18,16 +19,23 @@ export const KEY_FILE_PLACEHOLDER = "{keyFile}";
 
 const looksLikePath = (program: string) => program.includes("/") || program.includes("\\");
 
-/** Drop any argument using `{keyFile}` when no key material was resolved, so the
- * CLI can fall back to its own defaults. `-i {keyFile}` drops the `-i` too. */
-function stripKeyPlaceholder(args: readonly string[]): string[] {
+const IDENTITIES_ONLY = /^-oIdentitiesOnly[= ]yes$/i;
+
+/** Drop any argument using `{keyFile}` when there is no key to name, so the
+ * CLI can fall back to its own defaults. `-i {keyFile}` drops the `-i` too. With
+ * `anyAgentKey` an `-oIdentitiesOnly=yes` right after it goes as well: it would hide the
+ * agent's keys. A password host keeps it, or a full agent uses up the server's tries. */
+function stripKeyPlaceholder(args: readonly string[], anyAgentKey: boolean): string[] {
   const out: string[] = [];
+  let dropped = false;
   for (const arg of args) {
     if (arg.includes(KEY_FILE_PLACEHOLDER)) {
       if (arg === KEY_FILE_PLACEHOLDER && out[out.length - 1] === "-i") out.pop();
+      dropped = true;
       continue;
     }
-    out.push(arg);
+    if (!(anyAgentKey && dropped && IDENTITIES_ONLY.test(arg))) out.push(arg);
+    dropped = false;
   }
   return out;
 }
@@ -96,16 +104,27 @@ export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<st
     throw new Error(`Executable not found: ${program}`);
   }
 
-  let privateKey: string | undefined;
+  let keyContent: string | undefined;
+  let anyAgentKey = false;
   if (keyFromConnectionId) {
     const connection = findAnyConnection(keyFromConnectionId);
     if (!connection) throw new Error(`Connection ${keyFromConnectionId} not found`);
     const creds = await resolveConnectionCredentials(connection);
-    // A key in the SSH agent has no file to hand over; the program finds the agent itself.
-    if (agentKeyOf(creds.privateKey) === undefined) privateKey = creds.privateKey;
-    if (privateKey) await assertMayUseKey(connection, creds);
+    const agentKey = agentKeyOf(creds.privateKey);
+    if (agentKey === undefined) {
+      keyContent = creds.privateKey;
+      if (keyContent) await assertMayUseKey(connection, creds);
+    } else if (agentKey === null) {
+      anyAgentKey = true;
+    } else {
+      // The public key names the one to use; OpenSSH has the agent sign with it.
+      keyContent = agentKey;
+    }
+    // OpenSSH should ask the agent Voltius asks, unless the caller names another.
+    const agentSocket = await sshAgentSocket();
+    if (agentSocket) env.SSH_AUTH_SOCK ??= agentSocket;
   }
-  const finalArgs = privateKey ? args : stripKeyPlaceholder(args);
+  const finalArgs = keyContent ? args : stripKeyPlaceholder(args, anyAgentKey);
   const hasPlaceholder = args.some((arg) => arg.includes(KEY_FILE_PLACEHOLDER));
   const finalTitle = title || program.split(/[\\/]/).pop() || i18n.t("panes.badge.local");
 
@@ -119,7 +138,7 @@ export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<st
       env,
       cwd,
       title: finalTitle,
-      keyContent: hasPlaceholder ? privateKey : undefined,
+      keyContent: hasPlaceholder ? keyContent : undefined,
     });
     const layout = useLayoutStore.getState();
     if (after) {

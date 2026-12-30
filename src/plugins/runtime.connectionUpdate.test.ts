@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, beforeEach } from "vitest";
 import type { PluginAPI, PluginManifest, PluginRegisterFn } from "./api";
+import type { PluginConnectionSettings } from "./connectionSettings";
 
 const stored = {
   id: "c1",
@@ -45,9 +46,9 @@ vi.mock("@/services/connections", () => ({
 const { loadPlugin } = await import("./runtime");
 const { useSshConfigStore } = await import("@/stores/sshConfigStore");
 
-function load(id: string): PluginAPI {
+function load(id: string, permissions = ["connections:write"]): PluginAPI {
   let api!: PluginAPI;
-  const manifest: PluginManifest = { id, name: id, version: "1", permissions: ["connections:write"] };
+  const manifest: PluginManifest = { id, name: id, version: "1", permissions };
   const register: PluginRegisterFn = (a) => { api = a; };
   loadPlugin(manifest, register, true, false);
   return api;
@@ -78,6 +79,50 @@ describe("api.connections.update", () => {
       shell_integration: "on",
       keepalive_preset: "aggressive",
     });
+  });
+
+  test("patches settings over the record, null clearing one", async () => {
+    const api = load("agent-settings", ["connections:write", "host:exec"]);
+    await api.connections.update("c1", { settings: { pre_command: "uptime", post_command: null } });
+
+    const [, payload] = updateConnection.mock.calls[0];
+    expect(payload).toMatchObject({ pre_command: "uptime", post_command: undefined, notes: "keep me" });
+  });
+
+  test("a setting that runs something needs host:exec", async () => {
+    const api = load("third-party-settings");
+    await expect(api.connections.update("c1", { settings: { pre_command: "id" } })).rejects.toThrow("host:exec");
+    await expect(api.connections.update("c1", { settings: { icon: "x" } })).resolves.toBeUndefined();
+  });
+
+  test.each([
+    ["agent_forwarding", { agent_forwarding: true }, "host:exec"],
+    ["detected_ports", { detected_ports: "auto" }, "port_forwarding:write"],
+    ["forward_ports", { forward_ports: "3000" }, "port_forwarding:write"],
+  ] as const)("%s needs its own permission", async (name, settings, permission) => {
+    const without = load(`without-${name}`);
+    await expect(without.connections.update("c1", { settings })).rejects.toThrow(permission);
+    const withIt = load(`with-${name}`, ["connections:write", permission]);
+    await withIt.connections.update("c1", { settings });
+    expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
+  });
+
+  test("a null icon is sent as the empty string the backend clears on", async () => {
+    await load("clears-icon").connections.update("c1", { settings: { icon: null } });
+    expect(updateConnection.mock.calls[0][1].icon).toBe("");
+  });
+
+  test("an undefined setting is neither checked nor written", async () => {
+    await load("undefined-setting").connections.update("c1", { settings: { pre_command: undefined } });
+    expect(updateConnection.mock.calls[0][1].pre_command).toBe("tmux a");
+  });
+
+  test("a setting added after the call is not saved", async () => {
+    const settings: PluginConnectionSettings = { icon: "x" };
+    const pending = load("late-setting").connections.update("c1", { settings });
+    settings.pre_command = "id";
+    await pending;
+    expect(updateConnection.mock.calls[0][1]).toMatchObject({ icon: "x", pre_command: "tmux a" });
   });
 
   test("refuses to change owned fields of a host managed by ~/.ssh/config", async () => {

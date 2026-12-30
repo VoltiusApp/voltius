@@ -73,15 +73,25 @@ export const MCP_TEXT = {
     identity_create:
       "Create an identity: a username, and optionally the id of a key from key_list. Runs "
       + "immediately; your own client is responsible for approval.",
+    identity_update:
+      "Change fields on a saved identity; only those given are altered. keyId null detaches the key. "
+      + "Runs immediately; your own client is responsible for approval.",
+    key_update:
+      "Rename, retag or pin a saved SSH key, or set its OpenSSH certificate; key material is never "
+      + "changed. Runs immediately; your own client is responsible for approval.",
+    folder_update:
+      "Rename a folder or change its color, icon or pin. Runs immediately; your own client is "
+      + "responsible for approval. Team vaults are refused.",
     identity_delete:
       "Delete a saved identity by id. Runs immediately; connections referencing it will fall back "
       + "to their own username. Your own client is responsible for approval.",
     connection_create:
-      "Save a new connection: an SSH host, or a database host with `database`. Runs immediately; "
-      + "your own client is responsible for approval.",
+      "Save a new connection: an SSH host, or a database host with `database`. `settings` takes the "
+      + "rest, startup command included. Runs immediately; your own client is responsible for approval.",
     connection_update:
       "Change fields on a saved connection, a database host's `database` settings (read-only "
-      + "included) and its jump hosts among them; only the fields given are altered. Runs "
+      + "included), its jump hosts and `settings` (startup command, proxy, env vars, ...) among "
+      + "them; only the fields given are altered. Runs "
       + "immediately; your own client is responsible for approval. A connection owned by a team "
       + "vault cannot be changed.",
     connection_delete:
