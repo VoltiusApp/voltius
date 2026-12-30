@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@/lib/invoke";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useTeamStore } from "@/stores/teamStore";
@@ -28,6 +29,8 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
   const [buyingFrom, setBuyingFrom] = useState<number | null>(null);
   const [checking, setChecking] = useState(totalSeats == null);
   const [error, setError] = useState("");
+  // Set while the seats wait for a payment: buying again would replace that invoice with another one.
+  const [invoiceUrl, setInvoiceUrl] = useState<string | null>(null);
 
   const loading = buyingFrom != null;
   const currentTotal = buyingFrom ?? totalSeats;
@@ -65,6 +68,15 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           const failure = await res.json().catch(() => null) as { error?: string; used?: number } | null;
           if (failure?.error === "SEATS_BELOW_MEMBERS") {
             throw new Error(t("settings.account.buySeats.errorSeatsBelowMembers", { used: failure.used ?? usedSeats ?? 0 }));
+          }
+        }
+        if (res.status === 402) {
+          const failure = await res.json().catch(() => null) as { error?: string; invoice_url?: string } | null;
+          if (failure?.error === "PAYMENT_REQUIRED" && failure.invoice_url?.startsWith("https://")) {
+            setInvoiceUrl(failure.invoice_url);
+            // The button stays, for when no browser opens.
+            void openUrl(failure.invoice_url).catch(() => {});
+            return;
           }
         }
         if (res.status === 404) throw new Error(t("settings.account.buySeats.errorNoSubscription"));
@@ -119,6 +131,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           <div className="flex items-center gap-3">
             <button
               onClick={() => setAdditionalSeats((n) => Math.max(1, n - 1))}
+              disabled={!!invoiceUrl}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
@@ -129,6 +142,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             </span>
             <button
               onClick={() => setAdditionalSeats((n) => n + 1)}
+              disabled={!!invoiceUrl}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
@@ -175,6 +189,10 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>
         )}
 
+        {invoiceUrl && (
+          <p role="status" className="text-xs px-1" style={{ color: "var(--t-text-secondary)" }}>{t("settings.account.buySeats.paymentOpen")}</p>
+        )}
+
         <div className="flex gap-2">
           <button
             onClick={onClose}
@@ -183,7 +201,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             {t("settings.shared.cancel")}
           </button>
           <button
-            onClick={() => void handleConfirm()}
+            onClick={() => (invoiceUrl ? void openUrl(invoiceUrl).catch(() => {}) : void handleConfirm())}
             disabled={loading || !cost}
             className="btn btn-primary flex-1 px-3 py-2 rounded-lg text-sm font-medium"
             style={{ opacity: loading || !cost ? 0.6 : 1 }}
@@ -193,7 +211,9 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
                   <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />
                   {t("settings.account.buySeats.processing")}
                 </span>
-              : t("settings.account.buySeats.buyAndInvite", { count: additionalSeats })
+              : invoiceUrl
+                ? t("settings.account.buySeats.openInvoice")
+                : t("settings.account.buySeats.buyAndInvite", { count: additionalSeats })
             }
           </button>
         </div>

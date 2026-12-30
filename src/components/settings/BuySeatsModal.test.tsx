@@ -6,9 +6,11 @@ const h = vi.hoisted(() => ({
   appFetch: vi.fn(),
   load: vi.fn(async () => undefined),
   addMemberById: vi.fn(async () => {}),
+  openUrl: vi.fn(async (_url: string) => {}),
   seats: { usedSeats: 2, totalSeats: 3 } as { usedSeats: number | null; totalSeats: number | null },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: h.openUrl }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -47,6 +49,7 @@ beforeEach(() => {
   h.seats = { usedSeats: 2, totalSeats: 3 };
   h.load.mockResolvedValue(undefined);
   h.addMemberById.mockResolvedValue(undefined);
+  h.openUrl.mockReset().mockResolvedValue(undefined);
   props.onClose = vi.fn();
   props.onSuccess = vi.fn();
 });
@@ -132,6 +135,32 @@ test("422 with another code keeps the generic errorUpdateSeats", async () => {
   render(<BuySeatsModal {...props} />);
   fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
   expect(await screen.findByText("settings.account.buySeats.errorUpdateSeats")).toBeTruthy();
+});
+
+test("402 with an invoice opens it, and the button opens it again instead of buying twice", async () => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: false, status: 402, json: async () => ({ error: "PAYMENT_REQUIRED", invoice_url: "https://invoice.stripe.com/i/1" }) });
+  h.openUrl.mockRejectedValueOnce(new Error("no browser"));
+  render(<BuySeatsModal {...props} pendingUser={{ user_id: "u9", handle: "nimble-quail-9009" }} />);
+  fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
+  fireEvent.click(await screen.findByText("settings.account.buySeats.openInvoice"));
+  expect(screen.getByText("settings.account.buySeats.paymentOpen")).toBeTruthy();
+  expect(h.openUrl.mock.calls).toEqual([["https://invoice.stripe.com/i/1"], ["https://invoice.stripe.com/i/1"]]);
+  expect(h.appFetch).toHaveBeenCalledTimes(1);
+  expect(h.addMemberById).not.toHaveBeenCalled();
+  expect(props.onSuccess).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["no invoice", {}],
+  ["an address that isn't https", { error: "PAYMENT_REQUIRED", invoice_url: "file:///etc/passwd" }],
+])("402 with %s keeps the generic errorUpdateSeats", async (_what, body) => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: false, status: 402, json: async () => body });
+  render(<BuySeatsModal {...props} />);
+  fireEvent.click(screen.getByText("settings.account.buySeats.buyAndInvite"));
+  expect(await screen.findByText("settings.account.buySeats.errorUpdateSeats")).toBeTruthy();
+  expect(h.openUrl).not.toHaveBeenCalled();
 });
 
 test("unknown seat count: reloads it, and buying stays off with a reason until it is known", async () => {

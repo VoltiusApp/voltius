@@ -679,6 +679,8 @@
         "buyAndInvite_one": "Comprar {{count}} assento e convidar",
         "buyAndInvite_many": "Comprar {{count}} assentos e convidar",
         "buyAndInvite_other": "Comprar {{count}} assentos e convidar",
+        "paymentOpen": "O pagamento ainda não foi concluído. Pague a fatura no navegador e convide novamente. Os assentos são adicionados assim que forem pagos.",
+        "openInvoice": "Abrir fatura",
         "errorNotConnected": "Não conectado ao servidor",
         "errorNoSubscription": "Nenhuma assinatura ativa encontrada",
         "errorSeatsBelowMembers": "Você tem {{used}} membros. Remova membros antes de ficar abaixo de {{used}} assentos.",

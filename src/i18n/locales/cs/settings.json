@@ -684,6 +684,8 @@
         "buyAndInvite_few": "Koupit {{count}} místa a pozvat",
         "buyAndInvite_many": "Koupit {{count}} místa a pozvat",
         "buyAndInvite_other": "Koupit {{count}} míst a pozvat",
+        "paymentOpen": "Platba ještě není dokončená. Zaplaťte fakturu v prohlížeči a pak pozvánku odešlete znovu. Místa se přidají, jakmile budou zaplacena.",
+        "openInvoice": "Otevřít fakturu",
         "errorNotConnected": "Nepřipojeno k serveru",
         "errorNoSubscription": "Nebylo nalezeno aktivní předplatné",
         "errorSeatsBelowMembers": "Máte {{used}} členů. Odeberte členy, než klesnete pod {{used}} míst.",

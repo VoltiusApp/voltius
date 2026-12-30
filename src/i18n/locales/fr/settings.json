@@ -679,6 +679,8 @@
         "buyAndInvite_one": "Acheter {{count}} poste et inviter",
         "buyAndInvite_many": "Acheter {{count}} postes et inviter",
         "buyAndInvite_other": "Acheter {{count}} postes et inviter",
+        "paymentOpen": "Le paiement n'est pas encore terminé. Payez la facture dans votre navigateur, puis renvoyez l'invitation. Les sièges sont ajoutés une fois payés.",
+        "openInvoice": "Ouvrir la facture",
         "errorNotConnected": "Non connecté au serveur",
         "errorNoSubscription": "Aucun abonnement actif trouvé",
         "errorSeatsBelowMembers": "Vous avez {{used}} membres. Retirez des membres avant de descendre sous {{used}} postes.",

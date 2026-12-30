@@ -674,6 +674,8 @@
         "processing": "Processing…",
         "buyAndInvite_one": "Buy {{count}} seat & Invite",
         "buyAndInvite_other": "Buy {{count}} seats & Invite",
+        "paymentOpen": "The payment isn't complete yet. Pay the invoice in your browser, then invite again. The seats are added once it's paid.",
+        "openInvoice": "Open invoice",
         "errorNotConnected": "Not connected to server",
         "errorNoSubscription": "No active subscription found",
         "errorSeatsBelowMembers": "You have {{used}} members. Remove members before going below {{used}} seats.",
