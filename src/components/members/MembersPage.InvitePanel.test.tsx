@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   inviteUserWithRoles: vi.fn(),
   inviteByEmailAddress: vi.fn(),
   assign: vi.fn(),
+  loadTeams: vi.fn(async () => {}),
   reload: vi.fn(),
   getMyHandle: vi.fn(async () => "merry-quartz-2597"),
   t: vi.fn((k: string) => k),
@@ -63,7 +64,7 @@ vi.mock("@/services/teamActionFeedback", () => ({
 vi.mock("@/stores/teamStore", () => {
   const state = {
     assignMemberRole: h.assign,
-    loadTeams: async () => {},
+    loadTeams: h.loadTeams,
     get teams() { return h.teams; },
     get membersByTeam() { return { t1: [{ user_id: "me", role_ids: h.myRoleIds }] }; },
   };
@@ -266,6 +267,26 @@ test("seats paid in the browser since the panel opened: the invite goes out, not
 
   await waitFor(() => expect(h.inviteUserWithRoles).toHaveBeenCalled());
   expect(screen.queryByTestId("buy-seats-modal")).toBeNull();
+});
+
+test("the team's own seat count is refreshed too before seats are offered", async () => {
+  const team = h.teams[0] as { ownerSeats?: { used: number; total: number } };
+  team.ownerSeats = { used: 3, total: 3 };
+  h.loadTeams.mockImplementationOnce(async () => { team.ownerSeats = { used: 3, total: 4 }; });
+  try {
+    vi.useFakeTimers();
+    h.searchUsers.mockResolvedValue([inA]);
+    render(<InvitePanel {...baseProps} />);
+    await typeAndDebounce("in");
+    vi.useRealTimers();
+
+    fireEvent.click(screen.getByText("included-alpha-3140"));
+
+    await waitFor(() => expect(h.inviteUserWithRoles).toHaveBeenCalled());
+    expect(screen.queryByTestId("buy-seats-modal")).toBeNull();
+  } finally {
+    delete team.ownerSeats;
+  }
 });
 
 test("add at seat limit on a server without billing: an admin hint, never BuySeatsModal", async () => {

@@ -188,6 +188,19 @@ test("back from paying: the new seats are found and the invite goes out without 
   expect(h.appFetch).toHaveBeenCalledTimes(1);
 });
 
+test("seats bought but the invite failed: trying again only sends the invite", async () => {
+  connected();
+  h.appFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+  h.addMemberById.mockRejectedValueOnce(new Error("offline"));
+  render(<BuySeatsModal {...props} pendingUser={{ user_id: "u9", handle: "nimble-quail-9009" }} />);
+  await buy();
+  expect(await screen.findByText("offline")).toBeTruthy();
+  fireEvent.click(await screen.findByText("settings.account.buySeats.continue"));
+  await waitFor(() => expect(props.onSuccess).toHaveBeenCalled());
+  expect(h.addMemberById).toHaveBeenCalledTimes(2);
+  expect(h.appFetch).toHaveBeenCalledTimes(1);
+});
+
 test("a known but outdated seat count is refreshed before buying", async () => {
   connected();
   h.appFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });

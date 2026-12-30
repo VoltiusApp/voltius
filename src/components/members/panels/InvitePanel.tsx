@@ -54,10 +54,11 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
   const isAtSeatLimit = ownerSeats
     ? seatAvailability(ownerSeats.used, ownerSeats.total).atLimit
     : seatAvailability(usedSeats, effectiveSeats).atLimit;
+  const reloadSeats = () => Promise.all([reloadSubscription(), loadTeams()]);
   // Seats paid in the browser may have arrived since: look again before offering to buy more.
   const seatLimitReached = async () => {
     if (!isAtSeatLimit) return false;
-    await Promise.all([reloadSubscription(), loadTeams()]);
+    await reloadSeats();
     const seats = useTeamStore.getState().teams.find((tm) => tm.id === teamId)?.ownerSeats;
     if (seats) return seatAvailability(seats.used, seats.total).atLimit;
     const own = useSubscriptionStore.getState();
@@ -193,7 +194,7 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
           onSuccess={async () => {
             setBuySeatsFor(undefined);
             setMemberName("");
-            await reloadSubscription();
+            await reloadSeats();
             onMemberAdded();
           }}
         />
