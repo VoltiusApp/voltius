@@ -18,6 +18,7 @@
     "remote-forward-denied": "O servidor recusou o encaminhamento remoto — a porta pode já estar em uso lá, ou o encaminhamento não é permitido",
     "ssh-legacy-algorithms-required": "O servidor só oferece algoritmos antigos, desativados por padrão ({{offered}}). Ative \"Algoritmos Legados\" neste host para conectar.",
     "ssh-no-common-algorithm": "O servidor só oferece algoritmos que o Voltius não suporta: {{offered}}.",
+    "ssh-key-exchange-failed": "A troca de chaves com o servidor falhou. Em dispositivos mais antigos, a causa costuma ser um grupo Diffie-Hellman menor que 2048 bits, que o Voltius recusa. Um firmware mais recente ou outro método de troca de chaves no dispositivo pode ajudar.",
     "ssh-key-rejected": "Autenticação por chave pública rejeitada",
     "ssh-key-certificate-mismatch": "Autenticação por chave pública rejeitada — o certificado da chave é de outra chave ou não pode ser lido",
     "ssh-key-certificate-expired": "Autenticação por chave pública rejeitada — o certificado da chave expirou em {{expired}}",
