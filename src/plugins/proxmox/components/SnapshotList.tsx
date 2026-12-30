@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { reasonTitle } from "@/components/shared/greyed";
 import { getProxmoxApi, useProxmoxT } from "../runtime";
+import { SnapshotConfirm, type SnapshotAction } from "./SnapshotConfirm";
 import type { LxcSnapshot } from "../types";
 
 interface Props {
@@ -34,6 +35,7 @@ export function SnapshotList({
   const t = useProxmoxT();
   const [creating, setCreating] = useState(false);
   const [busySnap, setBusySnap] = useState<string | null>(null);
+  const [asking, setAsking] = useState<SnapshotAction | null>(null);
 
   const create = async () => {
     const name = snapshotInput.trim();
@@ -48,23 +50,14 @@ export function SnapshotList({
     }
   };
 
-  const rollback = async (snapname: string) => {
-    setBusySnap(snapname);
+  const run = async ({ mode, snap }: SnapshotAction) => {
+    setAsking(null);
+    setBusySnap(snap);
     try {
-      await onRollback(vmid, snapname);
+      await (mode === "rollback" ? onRollback : onDelete)(vmid, snap);
     } catch (e) {
-      getProxmoxApi()?.notifications.toast(t("rollbackFailed", { error: String(e) }), { severity: "error" });
-    } finally {
-      setBusySnap(null);
-    }
-  };
-
-  const del = async (snapname: string) => {
-    setBusySnap(snapname);
-    try {
-      await onDelete(vmid, snapname);
-    } catch (e) {
-      getProxmoxApi()?.notifications.toast(t("deleteFailed", { error: String(e) }), { severity: "error" });
+      const failed = mode === "rollback" ? "rollbackFailed" : "deleteFailed";
+      getProxmoxApi()?.notifications.toast(t(failed, { error: String(e) }), { severity: "error" });
     } finally {
       setBusySnap(null);
     }
@@ -147,7 +140,7 @@ export function SnapshotList({
               {!snap.is_current && (
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
-                    onClick={() => rollback(snap.name)}
+                    onClick={() => setAsking({ mode: "rollback", snap: snap.name })}
                     disabled={busySnap !== null}
                     title={t("rollbackToSnapshot")}
                     className="p-1 rounded-sm hover:bg-(--t-bg-card-hover) text-(--t-text-muted) hover:text-(--t-text-primary) disabled:opacity-40"
@@ -155,7 +148,7 @@ export function SnapshotList({
                     <Icon icon="lucide:history" width={11} />
                   </button>
                   <button
-                    onClick={() => del(snap.name)}
+                    onClick={() => setAsking({ mode: "delete", snap: snap.name })}
                     disabled={busySnap !== null}
                     title={t("deleteSnapshot")}
                     className="p-1 rounded-sm hover:bg-(--t-bg-card-hover) text-(--t-status-error) opacity-60 hover:opacity-100 disabled:opacity-40"
@@ -168,6 +161,10 @@ export function SnapshotList({
           ))
         )}
       </div>
+
+      {asking && (
+        <SnapshotConfirm t={t} vmName={vmName} action={asking} onConfirm={() => void run(asking)} onCancel={() => setAsking(null)} />
+      )}
     </div>
   );
 }

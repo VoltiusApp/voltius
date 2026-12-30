@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
+import { Icon, BottomSheet, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
 import type { FC } from "react";
 import { reasonTitle } from "@/components/shared/greyed";
 import type { PluginAPI, MobileScreenProps, PluginSession } from "@/plugins/api";
 import { useIsProxmoxHost } from "../useIsProxmoxHost";
 import { createProxmoxService } from "../services";
+import { SnapshotConfirm } from "./SnapshotConfirm";
 import { useProxmox } from "../useProxmox";
 import { lxcStatusTone } from "../lxcStatusTone";
 import type { LxcAction, LxcContainer, LxcSnapshot } from "../types";
@@ -136,12 +137,10 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
           )}
 
           {confirmSnap && validConfirmation && (
-            <ConfirmModal
-              title={confirmSnap.mode === "rollback" ? t("rollbackConfirmTitle") : t("deleteSnapshotConfirmTitle")}
-              message={confirmSnap.mode === "rollback"
-                ? t("rollbackConfirmBody", { name: state.selectedVmName, snap: confirmSnap.snap.name })
-                : t("deleteSnapshotConfirmBody", { snap: confirmSnap.snap.name })}
-              confirmLabel={confirmSnap.mode === "rollback" ? t("rollbackButton") : t("delete")}
+            <SnapshotConfirm
+              t={t}
+              vmName={state.selectedVmName}
+              action={{ mode: confirmSnap.mode, snap: confirmSnap.snap.name }}
               onConfirm={async () => {
                 const { snap, mode } = confirmSnap;
                 setConfirmSnap(null);

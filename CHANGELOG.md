@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Rolling back or deleting a Proxmox snapshot on desktop now asks first, as phones already did.
 - Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
 
 ### Fixed
