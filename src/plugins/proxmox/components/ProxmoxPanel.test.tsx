@@ -4,7 +4,11 @@ import type { PluginAPI, PluginSession } from "@/plugins/api";
 import type { ProxmoxService } from "../services";
 
 const mocks = vi.hoisted(() => ({ active: null as PluginSession | null, api: null as PluginAPI | null }));
-vi.mock("@voltius/ui", () => ({ StatusDot: () => null, useActiveSession: () => mocks.active }));
+vi.mock("@voltius/ui", () => ({
+  StatusDot: () => null,
+  useActiveSession: () => mocks.active,
+  ConfirmModal: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Confirm</button>,
+}));
 vi.mock("../runtime", () => ({ getProxmoxApi: () => mocks.api, useProxmoxT: () => (key: string) => key }));
 import { ProxmoxPanel } from "./ProxmoxPanel";
 
@@ -63,6 +67,7 @@ describe("Desktop Proxmox selection lifetime", () => {
     await screen.findByText("saved-b");
     expect((screen.getByPlaceholderText("newSnapshotPlaceholder") as HTMLInputElement).value).toBe("");
     fireEvent.click(screen.getByTitle("deleteSnapshot"));
+    fireEvent.click(screen.getByText("Confirm"));
     await waitFor(() => expect(snapshots.remove).toHaveBeenCalledWith("b", 101, "saved-b"));
     expect(snapshots.remove).toHaveBeenCalledTimes(1);
   });
