@@ -55,7 +55,7 @@ export function fixtureVault(has: FieldCheck = () => true) {
         name: "release", content: "echo release",
         steps: has("SnippetStep", "snippet") ? steps({ kind: "snippet", snippet_id: "s-hello" }) : steps(),
         tags: [], favorite: false, only_for_connection_tags: [], only_for_distros: [],
-        targets: { connection_ids: ["c-app"], tags: ["prod"] },
+        targets: { connection_ids: ["c-app"], tags: [{ tag: "prod" }] },
       }),
     ],
     connections: [

@@ -115,14 +115,14 @@ function localSnippet(over: Partial<Snippet> & { id: string; name: string }): Sn
 describe("snippetsHandler — saved hosts", () => {
   it("links the hosts once they are imported, and keeps a lost one so the snippet stays restricted", async () => {
     const { ctx, created } = fakeCtx();
-    const raw = snippetExport({ _eid: "s0", name: "A", targets: { _connection_eids: ["c0", "left-out"], tags: ["prod"] } });
+    const raw = snippetExport({ _eid: "s0", name: "A", targets: { _connection_eids: ["c0", "left-out"], tags: [{ tag: "prod" }] } });
     await snippetsHandler.importItems(bundleOf([raw]), ctx);
     expect(ctx.deferred).toHaveLength(1);
 
     ctx.connectionEidMap.set("c0", "new-host");
     for (const link of ctx.deferred) await link();
 
-    expect(created[0].targets).toEqual({ connection_ids: ["new-host", "left-out"], tags: ["prod"] });
+    expect(created[0].targets).toEqual({ connection_ids: ["new-host", "left-out"], tags: [{ tag: "prod" }] });
     expect(ctx.unresolved).toEqual([{ item: "A", kind: "connection" }]);
     expect(ctx.saved.has(raw)).toBe(false);
   });
@@ -141,8 +141,8 @@ describe("snippetsHandler — saved hosts", () => {
   it("writes refs for exported hosts and raw ids for the others", async () => {
     const bundle = bundleOf([]);
     const ctx = { ...(exportCtx as object), connectionEidMap: new Map([["h1", "c0"]]) } as never;
-    await snippetsHandler.buildExports([localSnippet({ id: "a", name: "A", targets: { connection_ids: ["h1", "h2"], tags: ["prod"] } })], ctx, bundle);
-    expect(bundle.snippets[0].targets).toEqual({ _connection_eids: ["c0", "h2"], tags: ["prod"] });
+    await snippetsHandler.buildExports([localSnippet({ id: "a", name: "A", targets: { connection_ids: ["h1", "h2"], tags: [{ tag: "prod" }] } })], ctx, bundle);
+    expect(bundle.snippets[0].targets).toEqual({ _connection_eids: ["c0", "h2"], tags: [{ tag: "prod" }] });
   });
 });
 

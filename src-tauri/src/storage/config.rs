@@ -1077,13 +1077,21 @@ pub struct SnippetDatabaseScope {
     pub database: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnippetTargetTag {
+    pub tag: String,
+    /// The snippet's own vault when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vault_id: Option<String>,
+}
+
 /// The hosts a snippet runs on in one click; absent means it asks each time.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SnippetTargets {
     #[serde(default)]
     pub connection_ids: Vec<String>,
     #[serde(default)]
-    pub tags: Vec<String>,
+    pub tags: Vec<SnippetTargetTag>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

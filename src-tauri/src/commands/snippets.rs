@@ -217,7 +217,7 @@ pub fn snippet_folder_delete(id: String) -> Result<(), AppError> {
 mod tests {
     use super::*;
 
-    use crate::storage::config::{SnippetStep, SnippetTargets};
+    use crate::storage::config::{SnippetStep, SnippetTargetTag, SnippetTargets};
 
     fn snippet_form() -> SnippetFormData {
         SnippetFormData {
@@ -229,7 +229,10 @@ mod tests {
             database: None,
             targets: Some(SnippetTargets {
                 connection_ids: vec!["c-1".into()],
-                tags: vec!["prod".into()],
+                tags: vec![SnippetTargetTag {
+                    tag: "prod".into(),
+                    vault_id: Some("ops".into()),
+                }],
             }),
             tags: vec!["a".into()],
             folder_id: Some("folder-1".into()),

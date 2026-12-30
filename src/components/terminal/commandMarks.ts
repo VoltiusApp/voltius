@@ -39,9 +39,11 @@ export interface CommandTracker {
   /** Feed one OSC 133 payload (`A`, `B`, `C`, `D;<exit>`, with optional extra parameters). */
   handle(payload: string): void;
   regions(): CommandRegion[];
-  /** A prompt came up before the command above it ended: a shell started from this one, maybe on another host.
-   *  Stays true once seen, as nothing says for sure that this shell is back. */
-  nested(): boolean;
+  /** Feed the host name of an OSC 7 report. */
+  hostReported(name: string): void;
+  /** The last prompt named the host the terminal started on, and no shell was started inside another.
+   *  False when unsure: many shells don't name their host. */
+  onFirstHost(): boolean;
   /** Output spans that intersect lines `[top, bottom)`, oldest first. Text above the first prompt counts as output. */
   outputSpans(top: number, bottom: number, bufferEnd: number): OutputSpan[];
   /** Call before the screen is erased with the cursor on `line`: the erase kills marks whose text never scrolled away. */
@@ -56,6 +58,8 @@ interface Tracked {
   exitCode: number | null;
   startedAt: number | null;
   endedAt: number | null;
+  /** The host the shell named after this prompt. */
+  host: string | null;
   /** The prompt was trimmed off the top of the scrollback, not wiped by an erase. */
   clipped: boolean;
 }
@@ -65,6 +69,7 @@ const liveLine = (mark: LineMark | null) => (mark && !mark.isDisposed ? mark.lin
 export function createCommandTracker(source: CommandMarkSource): CommandTracker {
   let tracked: Tracked[] = [];
   let firstPrompt: LineMark | null = null;
+  let firstHost: string | null = null;
   let nested = false;
 
   const isRunning = (t: Tracked) => t === tracked[tracked.length - 1] && !!t.output && t.endedAt === null;
@@ -109,7 +114,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
     firstPrompt ??= prompt;
     const last = tracked[tracked.length - 1];
     nested ||= !!last?.output && last.endedAt === null;
-    const region: Tracked = { prompt, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, clipped: false };
+    const region: Tracked = { prompt, input: null, output: null, end: null, exitCode: null, startedAt: null, endedAt: null, host: null, clipped: false };
     tracked.push(region);
     return region;
   };
@@ -170,7 +175,13 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
         };
       });
     },
-    nested: () => nested,
+    hostReported(name) {
+      if (!name) return;
+      firstHost ??= name;
+      const last = tracked[tracked.length - 1];
+      if (last) last.host = name;
+    },
+    onFirstHost: () => !nested && firstHost !== null && tracked[tracked.length - 1]?.host === firstHost,
     outputSpans(top, bottom, bufferEnd) {
       dropTrimmed();
       const spans: OutputSpan[] = [];

@@ -24,7 +24,7 @@ const cat = (over: Partial<VaultObjectCatalogue> = {}): VaultObjectCatalogue => 
 const jump = (connection_id: string) => ({ id: `j-${connection_id}`, connection_id });
 
 describe("snippet targets", () => {
-  const targeted = snippet("s", { targets: { connection_ids: ["a", "gone"], tags: ["prod"] } });
+  const targeted = snippet("s", { targets: { connection_ids: ["a", "gone"], tags: [{ tag: "prod" }] } });
 
   it("carries the hosts a snippet runs on", () => {
     const plan = planReferenceCascade(cat({ connections: [conn("a")], snippets: [targeted] }), [{ kind: "snippet", id: "s" }], "team", "copy");
@@ -40,9 +40,18 @@ describe("snippet targets", () => {
     expect(plan.map((t) => t.id)).toEqual(["s"]);
   });
 
+  it("takes along the hosts of a snippet it calls", () => {
+    const c = cat({
+      connections: [conn("a")],
+      snippets: [snippet("outer", { steps: [{ kind: "snippet", snippet_id: "s" }] }), targeted],
+    });
+    const plan = planReferenceCascade(c, [{ kind: "snippet", id: "outer" }], "team", "copy");
+    expect(plan.map((t) => t.id)).toEqual(["a", "s"]);
+  });
+
   it("points a pasted snippet at the copies, keeping its tags", () => {
     expect(relinkedFields("snippet", targeted, new Map([["connection:a", "a2"]]))).toEqual({
-      steps: [], targets: { connection_ids: ["a2", "gone"], tags: ["prod"] },
+      steps: [], targets: { connection_ids: ["a2", "gone"], tags: [{ tag: "prod" }] },
     });
   });
 });

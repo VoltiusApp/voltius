@@ -7,7 +7,8 @@ const done = { outputLine: 1, endedAt: 2 };
 const busy = { outputLine: 1, endedAt: null };
 const h = vi.hoisted(() => ({
   regions: {} as Record<string, unknown[]>,
-  nested: new Set<string>(),
+  elsewhere: new Set<string>(),
+  shown: "tab-web",
   denied: new Set<string>(),
   run: vi.fn(async (..._args: unknown[]): Promise<unknown> => "prompting"),
   notify: vi.fn(),
@@ -16,7 +17,8 @@ const h = vi.hoisted(() => ({
 vi.mock("@/hooks/useTerminal", () => ({
   getCommandRegions: (id: string) => h.regions[id] ?? [],
   cursorAtPasswordPrompt: () => false,
-  runsNestedShell: (id: string) => h.nested.has(id),
+  onFirstHost: (id: string) => !h.elsewhere.has(id),
+  isTerminalShown: (id: string) => id === h.shown,
 }));
 vi.mock("@/services/snippetSequence", () => ({ runSnippetSequence: h.run, reportSequenceResult: vi.fn(), notifySnippets: h.notify }));
 vi.mock("@/services/sudoPasswordRun", () => ({ runSudoPasswordSnippet: h.sudo }));
@@ -38,7 +40,7 @@ const started = () => reached(h.run.mock.calls[0][1] as RunTarget[]);
 beforeEach(() => {
   vi.clearAllMocks();
   h.regions = { "tab-web": [done], "tab-db": [done] };
-  h.nested.clear();
+  h.elsewhere.clear();
   h.denied.clear();
   useConnectionStore.setState({ connections: [host("web"), host("db")], teamConnections: {} });
   useSessionStore.setState({ sessions: [tab("web"), tab("db")] });
@@ -52,7 +54,7 @@ test("runs in the open tab of each saved host, and nowhere else", async () => {
 
 test.each([
   ["is running a command", () => { h.regions["tab-web"] = [busy]; }],
-  ["may be on another host by now", () => { h.nested.add("tab-web"); }],
+  ["may be on another host by now", () => { h.elsewhere.add("tab-web"); }],
   ["shows no prompt marks", () => { h.regions = {}; }],
   ["sits in a broadcast split, even one in the background", () => {
     const pane = (id: string) => ({ type: "leaf" as const, id, sessionId: id });
@@ -94,8 +96,9 @@ test("skips hosts the user may not connect to, and says when none is left", asyn
   expect(h.notify).toHaveBeenCalledTimes(2);
 });
 
-test("the sudo password goes to the open tabs of the saved hosts", async () => {
-  const sudo = snippet(["web"], { steps: [{ kind: "script", content: "{{connection.sudo_password}}" }] });
+test("the sudo password goes to the open tabs of the saved hosts, and asks for those out of sight", async () => {
+  const sudo = snippet(["web", "db"], { steps: [{ kind: "script", content: "{{connection.sudo_password}}" }] });
   await runOnSavedTargets(sudo, true);
-  expect((h.sudo.mock.calls[0][1] as TerminalSession[]).map((s) => s.id)).toEqual(["tab-web"]);
+  const [, open, , mustAsk] = h.sudo.mock.calls[0] as [Snippet, TerminalSession[], boolean, (id: string) => boolean];
+  expect(open.map((s) => [s.id, mustAsk(s.id)])).toEqual([["tab-web", false], ["tab-db", true]]);
 });

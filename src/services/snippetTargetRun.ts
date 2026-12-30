@@ -19,12 +19,12 @@ import { isRunnableSession } from "@/utils/sessionType";
 
 const TABS_WITHOUT_ASKING = 10;
 
-/** An open tab is reused only at its prompt: elsewhere the text would reach the program it runs. */
+/** An open tab is reused only at its own host's prompt: elsewhere the text would reach another program or host. */
 async function runTargets(hosts: Connection[]): Promise<RunTarget[]> {
-  const { cursorAtPasswordPrompt, getCommandRegions, runsNestedShell } = await import("@/hooks/useTerminal");
+  const { cursorAtPasswordPrompt, getCommandRegions, onFirstHost } = await import("@/hooks/useTerminal");
   const { sessions } = useSessionStore.getState();
   return hosts.map((connection) => {
-    const tab = sessions.find((s) => s.connectionId === connection.id && isRunnableSession(s) && !inBroadcastSplit(s.id) && !runsNestedShell(s.id)
+    const tab = sessions.find((s) => s.connectionId === connection.id && isRunnableSession(s) && !inBroadcastSplit(s.id) && onFirstHost(s.id)
       && shellState(getCommandRegions(s.id), cursorAtPasswordPrompt(s.id)) === "prompt");
     return tab ? { kind: "session", sessionId: tab.id, sessionType: tab.type } : { kind: "connection", connection };
   });
@@ -53,7 +53,9 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
     const ids = new Set(hosts.map((c) => c.id));
     const open = useSessionStore.getState().sessions.filter((s) => ids.has(s.connectionId) && isRunnableSession(s));
     if (open.length === 0) return notifySnippets(i18n.t("terminal.shared.noActiveSession"), "warning");
-    return runSudoPasswordSnippet(snippet, open, execute);
+    // Out of sight, the prompt can be that of an ssh to another host.
+    const { isTerminalShown } = await import("@/hooks/useTerminal");
+    return runSudoPasswordSnippet(snippet, open, execute, (id) => !isTerminalShown(id));
   }
 
   const targets = await runTargets(hosts);

@@ -2,7 +2,7 @@ import i18n from "@/i18n";
 import { resolveTeamIdFromCollections } from "@/services/resolveTeamId";
 import { useTeamStore } from "@/stores/teamStore";
 import { useVaultStore } from "@/stores/vaultStore";
-import type { Connection, Snippet } from "@/types";
+import type { Connection, Snippet, SnippetTargetTag } from "@/types";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { isShellHost } from "@/utils/connectionType";
 
@@ -16,13 +16,26 @@ const teamOf = (o: { vault_id?: string }): string | null =>
 /** An empty list counts: with its last host removed, a snippet is blocked, not free to run anywhere. */
 export const hasSavedTargets = ({ targets }: Targeted): boolean => !!targets;
 
-const isTarget = ({ targets }: Targeted, c: Connection): boolean =>
-  !!targets && (targets.connection_ids.includes(c.id) || c.tags.some((tag) => targets.tags.includes(tag)));
+/** The vault an object lives in, by the team's id when the vault is shared. */
+export const vaultIdOf = (o: { vault_id?: string }): string => teamOf(o) ?? o.vault_id ?? "personal";
 
-/** A team snippet reaches its team's hosts only, so a tag never picks up a teammate's own hosts. */
-export function savedTargetHosts(snippet: Targeted, connections: Connection[]): Connection[] {
+const tagKey = (vaultId: string, tag: string) => `${vaultId}/${tag}`;
+
+/** Names a tag together with its vault. */
+export const targetTagKey = ({ tag, vault_id }: SnippetTargetTag, snippet: Targeted): string => tagKey(vault_id ?? vaultIdOf(snippet), tag);
+
+/** The hosts a snippet's targets may name: a team snippet reaches its team's hosts only, as teammates see no others. */
+export function targetableHosts(snippet: Targeted, connections: Connection[]): Connection[] {
   const team = teamOf(snippet);
-  return connections.filter((c) => !c.deleted_at && isShellHost(c) && isTarget(snippet, c) && (!team || teamOf(c) === team));
+  return connections.filter((c) => !c.deleted_at && isShellHost(c) && (!team || teamOf(c) === team));
+}
+
+export function savedTargetHosts(snippet: Targeted, connections: Connection[]): Connection[] {
+  const { targets } = snippet;
+  if (!targets) return [];
+  const tags = new Set(targets.tags.map((tag) => targetTagKey(tag, snippet)));
+  return targetableHosts(snippet, connections).filter((c) =>
+    targets.connection_ids.includes(c.id) || c.tags.some((tag) => tags.has(tagKey(vaultIdOf(c), tag))));
 }
 
 export function hostNames(hosts: Connection[]): string {

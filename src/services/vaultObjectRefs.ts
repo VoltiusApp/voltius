@@ -146,22 +146,22 @@ export function planReferenceCascade(
   const seen = new Map<string, number>();
   const order: { ref: ObjectRef; obj: VaultObject }[] = [];
 
-  const visit = (ref: ObjectRef, obj: VaultObject) => {
+  const visit = (ref: ObjectRef, obj: VaultObject, throughHost: boolean) => {
     for (const dep of refsOf(cat, ref.kind, obj)) {
       // A host brings its startup snippet, but not every other host that snippet runs on.
-      if (ref.kind === "snippet" && dep.kind === "connection" && !rootKeys.has(refKey(ref))) continue;
+      if (ref.kind === "snippet" && dep.kind === "connection" && throughHost) continue;
       const k = refKey(dep);
       if (rootKeys.has(k) || seen.has(k)) continue;
       const target = findObject(cat, dep)!;
       if (vaultOfObject(target) === destination) continue;
       seen.set(k, seen.size);
-      visit(dep, target);
+      visit(dep, target, throughHost || ref.kind === "connection");
       order.push({ ref: dep, obj: target });
     }
   };
   for (const root of roots) {
     const obj = findObject(cat, root);
-    if (obj && vaultOfObject(obj) !== destination) visit(root, obj);
+    if (obj && vaultOfObject(obj) !== destination) visit(root, obj, false);
   }
 
   const moving = new Set(mode === "cut" ? order.map((t) => refKey(t.ref)) : []);

@@ -23,8 +23,11 @@ async function liveDeps(): Promise<SudoDeps> {
   };
 }
 
-/** Runs a snippet that uses {{connection.sudo_password}}: each terminal gets its own host's password. */
-export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTarget[], execute: boolean): Promise<void> {
+/** Runs a snippet that uses {{connection.sudo_password}}: each terminal gets its own host's password.
+ *  Terminals that `mustAsk` picks get it only after Send anyway. */
+export async function runSudoPasswordSnippet(
+  snippet: Snippet, targets: InjectTarget[], execute: boolean, mustAsk: (sessionId: string) => boolean = () => false,
+): Promise<void> {
   if (sudoPasswordUse(snippet) === "mixed") {
     notifySnippets(i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN }), "error");
     return;
@@ -32,7 +35,8 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
   const live = await liveDeps();
   const connections = allConnections();
   const reached = injectTargets(targets, true).filter((t) => !targetBlock(snippet, t.connectionId, connections));
-  const plans = await Promise.all(reached.map((t) => planSudoPassword(t, live)));
+  const plans = (await Promise.all(reached.map((t) => planSudoPassword(t, live))))
+    .map((p): SudoPlan => (p.kind === "send" && mustAsk(p.target.id) ? { ...p, kind: "ask" } : p));
   await Promise.all(plans.map((p) => (p.kind === "send" ? typeText(p.target, p.password, execute) : undefined)));
 
   const { message, severity, ask } = summarizeSudoPlans(plans);

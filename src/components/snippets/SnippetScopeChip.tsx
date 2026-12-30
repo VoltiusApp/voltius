@@ -11,7 +11,7 @@ const TAGS_SHOWN = 2;
 export function SnippetScopeChip({ snippet }: { snippet: Snippet }) {
   const { t } = useTranslation();
   const hosts = savedTargetHosts(snippet, useConnectableHosts());
-  const tags = snippet.targets?.tags ?? [];
+  const tags = [...new Set(snippet.targets?.tags.map(({ tag }) => tag))];
   const title = hosts.length > 0 ? t("snippets.targets.onlyOn", { hosts: hostNames(hosts) }) : t("snippets.targets.noneLeft");
   return (
     <span className="flex items-center gap-1 shrink-0" title={title}>

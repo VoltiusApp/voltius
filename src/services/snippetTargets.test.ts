@@ -6,7 +6,7 @@ import { hasSavedTargets, savedTargetHosts, targetBlock } from "./snippetTargets
 
 const host = (id: string, over: Partial<Connection> = {}): Connection =>
   ({ id, name: id, host: `${id}.lan`, port: 22, username: "u", tags: [], vault_id: "personal", connection_type: "ssh", ...over }) as Connection;
-const targets = (connection_ids: string[], tags: string[] = []): { targets: SnippetTargets } => ({ targets: { connection_ids, tags } });
+const targets = (connection_ids: string[], tags: string[] = []): { targets: SnippetTargets } => ({ targets: { connection_ids, tags: tags.map((tag) => ({ tag })) } });
 const ids = (hosts: Connection[]) => hosts.map((c) => c.id);
 
 const initialTeam = useTeamStore.getState();
@@ -27,7 +27,17 @@ describe("savedTargetHosts", () => {
     useTeamStore.setState({ teams: [{ id: "ops", name: "Ops", role_ids: [] }] as never });
     const hosts = [host("mine", { tags: ["prod"] }), host("theirs", { tags: ["prod"], vault_id: "ops" })];
     expect(ids(savedTargetHosts({ ...targets(["mine"], ["prod"]), vault_id: "ops" }, hosts))).toEqual(["theirs"]);
-    expect(ids(savedTargetHosts({ ...targets([], ["prod"]), vault_id: "personal" }, hosts))).toEqual(["mine", "theirs"]);
+  });
+
+  it("looks for a tag in one vault only: its own, or the snippet's", () => {
+    useTeamStore.setState({ teams: [{ id: "ops", name: "Ops", role_ids: [] }] as never });
+    const hosts = [host("mine", { tags: ["prod"] }), host("theirs", { tags: ["prod"], vault_id: "ops" }), host("other", { tags: ["prod"], vault_id: "lab" })];
+    const found = (tags: SnippetTargets["tags"], connection_ids: string[] = []) =>
+      ids(savedTargetHosts({ targets: { connection_ids, tags }, vault_id: "personal" }, hosts));
+    expect(found([{ tag: "prod" }])).toEqual(["mine"]);
+    expect(found([{ tag: "prod", vault_id: "ops" }])).toEqual(["theirs"]);
+    expect(found([{ tag: "prod" }, { tag: "prod", vault_id: "lab" }])).toEqual(["mine", "other"]);
+    expect(found([{ tag: "prod" }], ["other"])).toEqual(["mine", "other"]);
   });
 });
 

@@ -140,25 +140,44 @@ describe("createCommandTracker", () => {
   });
 });
 
-describe("nested", () => {
-  it("notices a shell started from this one, also once its start has left the scrollback", () => {
-    const { tracker, at, trim } = harness();
-    at(0, "A");
-    at(0, "C");
-    expect(tracker.nested()).toBe(false);
-    at(5, "A");
-    trim(5);
-    tracker.regions();
-    expect(tracker.nested()).toBe(true);
+describe("onFirstHost", () => {
+  /** What our own shell hooks send before each prompt. */
+  const prompt = ({ tracker, at }: ReturnType<typeof harness>, line: number, host: string) => {
+    at(line, "D;0");
+    at(line, "A");
+    tracker.hostReported(host);
+  };
+
+  it("is true at each prompt of the first host, also after coming back", () => {
+    const h = harness();
+    expect(h.tracker.onFirstHost()).toBe(false);
+    prompt(h, 0, "web");
+    expect(h.tracker.onFirstHost()).toBe(true);
+    h.at(0, "C");
+    prompt(h, 5, "db");
+    expect(h.tracker.onFirstHost()).toBe(false);
+    h.at(5, "C");
+    prompt(h, 9, "web");
+    expect(h.tracker.onFirstHost()).toBe(true);
   });
 
-  it("stays false for commands that end", () => {
-    const { tracker, at } = harness();
-    at(0, "A");
-    at(0, "C");
-    at(3, "D;0");
-    at(3, "A");
-    expect(tracker.nested()).toBe(false);
+  it("is false for a prompt that names no host", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    h.at(0, "C");
+    prompt(h, 5, "");
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+
+  it("is false once a shell was started inside another, also on the same host and out of the scrollback", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    h.at(0, "C");
+    h.at(5, "A");
+    h.tracker.hostReported("web");
+    h.trim(5);
+    h.tracker.regions();
+    expect(h.tracker.onFirstHost()).toBe(false);
   });
 });
 

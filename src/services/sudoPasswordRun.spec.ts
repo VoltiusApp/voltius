@@ -61,6 +61,13 @@ describe("runSudoPasswordSnippet", () => {
     expect(typed()).toEqual([["a", "pw-1\r"]]);
   });
 
+  it("asks first for the terminals it is told to ask about", async () => {
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true, (id) => id === "b");
+    expect(typed()).toEqual([["a", "pw-1\r"]]);
+    (h.notify.mock.calls[0][3] as { onClick: () => void }).onClick();
+    await vi.waitFor(() => expect(typed()).toEqual([["a", "pw-1\r"], ["b", "login-pw\r"]]));
+  });
+
   it("insert types the password without Enter", async () => {
     await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1")], false);
     expect(typed()).toEqual([["a", "pw-1"]]);

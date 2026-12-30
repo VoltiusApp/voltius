@@ -517,10 +517,17 @@ export interface SnippetDatabaseScope {
   database?: string;
 }
 
+/** A tag in one vault, as common ones like "prod" exist in several. */
+export interface SnippetTargetTag {
+  tag: string;
+  /** The snippet's own vault when absent. */
+  vault_id?: string;
+}
+
 /** Saved hosts of a snippet: those listed plus those carrying one of the tags. Absent means it asks each time. */
 export interface SnippetTargets {
   connection_ids: string[];
-  tags: string[];
+  tags: SnippetTargetTag[];
 }
 
 export interface Snippet {
