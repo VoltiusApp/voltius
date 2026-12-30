@@ -60,6 +60,8 @@
     "ssh-tailscale-check-denied": "Tailscale 未批准此 SSH 会话。请检查你的 Tailscale SSH 策略，或重试并在浏览器中完成验证。",
     "ssh-tailscale-check-timeout": "Tailscale SSH 身份验证未在 {{minutes}} 分钟内完成。请重新连接。",
     "ssh-tailscale-check-required": "此主机的 Tailscale SSH 需要在浏览器中验证。请先打开到该主机的终端并完成验证，然后重试。",
+    "command-lines-unsupported": "此步骤未执行：此主机上的 Windows 命令提示符在后台只能运行一行。请用 && 将命令写在一行，或在终端中运行此代码片段。",
+    "command-env-unavailable": "此步骤未执行：无法设置此主机的环境变量。",
     "login-rejected": "服务器拒绝了用户名或密码",
     "resource-locked": "文件在服务器上已被锁定——可能有其他人正在使用",
     "vault-locked": "$t(common.error.vaultLocked)",

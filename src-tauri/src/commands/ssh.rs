@@ -1,6 +1,6 @@
 use crate::commands::port_forwarding_tunnels::apply_detect_policy;
 use crate::connect_cancel::ConnectCancels;
-use crate::error::AppError;
+use crate::error::{AppError, ErrorCode};
 use crate::knock::KnockSpec;
 use crate::known_hosts::{KnownHostsStore, PendingConflicts};
 use crate::port_forward::{DetectPolicy, DetectedPortsMode, PortForwardManager};
@@ -450,6 +450,7 @@ pub async fn ssh_run_command(
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
     legacy_algorithms: bool,
+    env_vars: Vec<(String, String)>,
     command: String,
     on_output: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
 ) -> Result<Option<i32>, AppError> {
@@ -466,19 +467,48 @@ pub async fn ssh_run_command(
             &pending_prompts,
         )))
         .await?;
-    let ran = crate::ssh::exec::run_cancellable(
-        &host.handle,
-        &command,
-        &[],
-        &mut |_| {},
-        &mut |_, data| {
-            let _ = on_output.send(tauri::ipc::InvokeResponseBody::Raw(data.to_vec()));
-        },
-        attempt.token(),
-    )
+    let ran = async {
+        let command = attempt
+            .run(runnable(&host.handle, &env_vars, command))
+            .await?;
+        let code = crate::ssh::exec::run_cancellable(
+            &host.handle,
+            &command,
+            &[],
+            &mut |_| {},
+            &mut |_, data| {
+                let _ = on_output.send(tauri::ipc::InvokeResponseBody::Raw(data.to_vec()));
+            },
+            attempt.token(),
+        )
+        .await?;
+        Ok::<_, AppError>(code)
+    }
     .await;
     hang_up(&host.handle).await;
-    Ok(ran?)
+    ran
+}
+
+/// `command` as the host can run it whole, or why it can't.
+async fn runnable<H: russh::client::Handler>(
+    handle: &russh::client::Handle<H>,
+    env_vars: &[(String, String)],
+    command: String,
+) -> Result<String, AppError> {
+    // cmd.exe runs nothing at all when the first line is blank.
+    let command = command.trim().to_owned();
+    if command.contains('\n') {
+        let one_line_only = crate::commands::sftp::remote_shell::runs_one_line_only(handle)
+            .await
+            .map_err(|_| AppError::coded(ErrorCode::TimedOut, "The host did not answer in time"))?;
+        if one_line_only {
+            return Err(AppError::coded(
+                ErrorCode::CommandLinesUnsupported,
+                "This step did not run: the Windows command prompt on this host runs only one line in the background.",
+            ));
+        }
+    }
+    crate::ssh::env_handoff::with_env(handle, env_vars, command).await
 }
 
 #[tauri::command]

@@ -102,6 +102,13 @@ async fn streams<H: Handler>(
     Ok(out.code == Some(0) && out.stdout == STREAM_PROBE_BYTES)
 }
 
+/// Whether cmd.exe runs the exec'd commands: it stops after their first line and reports success.
+pub(crate) async fn runs_one_line_only<H: Handler>(
+    handle: &Handle<H>,
+) -> Result<bool, Unreachable> {
+    Ok(is_expanded_temp(&output(handle, CMD_TEMP_PROBE).await?))
+}
+
 /// The dialect, and whether tar streams binary-clean through it (never, without tar).
 pub async fn detect<H: Handler>(
     handle: &Handle<H>,

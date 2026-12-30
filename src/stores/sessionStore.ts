@@ -50,6 +50,7 @@ import { notifyError } from "@/utils/notifyError";
 import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
+import { envPairs } from "@/utils/envPairs";
 import { onConnectionsRevoked } from "@/services/connectionRevocations";
 import { appToast } from "@/services/appToast";
 import { revealSession } from "@/services/tabActivation";
@@ -211,7 +212,7 @@ async function buildSshConnectOptions(
   // sleeping host is woken before each one; an awake host costs one probe.
   await wakeBeforeConnect(connection, { onWaiting: reportWakeStep(`ssh-step-${sessionId}`, connection.host) });
   const [jumpHosts, route] = await Promise.all([resolveJumpHosts(connection), resolveFirstHop(connection)]);
-  const envVars = connection.env_vars?.map((e): [string, string] => [e.key, e.value]) ?? [];
+  const envVars = envPairs(connection);
   const { intervalSecs, max } = resolveKeepalive(resolveHostKeepalive(connection.keepalive_preset));
 
   let dims: { cols: number; rows: number } | Record<string, never> = {};
@@ -311,7 +312,7 @@ export async function spawnLocalConnection(sessionId: string, connection: Connec
   // between directories never asks for approval again.
   const fallbackCwd = !configuredCwd && !startupCommand ? initialCwd?.trim() || undefined : undefined;
   const env = connection.env_vars?.length
-    ? Object.fromEntries(connection.env_vars.map((e) => [e.key, e.value]))
+    ? Object.fromEntries(envPairs(connection))
     : undefined;
   await spawnLocalSession(sessionId, {
     shell,

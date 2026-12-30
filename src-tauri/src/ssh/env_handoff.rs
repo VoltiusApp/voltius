@@ -1,13 +1,14 @@
 //! Host env vars reach the remote shell through a private temp file, so their
 //! values never pass through the PTY: no echo, no scrollback, no shell history.
 
-use crate::ssh::exec::{run_captured_with_stdin, shell_quote};
+use crate::error::{AppError, ErrorCode};
+use crate::ssh::exec::{run_captured_with_stdin, sh_c, shell_quote};
 use russh::client::{Handle, Handler};
 use std::time::Duration;
 
 // The file's first line deletes it, so it is gone as soon as the shell sources it.
-const STAGE_COMMAND: &str =
-    r#"umask 077; f=$(mktemp) && { printf 'rm -f -- %s\n' "$f"; cat; } > "$f" && printf %s "$f""#;
+// csh and tcsh have no `.` to do that with.
+const STAGE_COMMAND: &str = r#"case "$SHELL" in *csh) exit 1;; esac; umask 077; f=$(mktemp) && { printf 'rm -f -- %s\n' "$f"; cat; } > "$f" && printf %s "$f""#;
 const STAGE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn is_env_key(key: &str) -> bool {
@@ -35,6 +36,36 @@ fn typed_exports(exports: &str) -> String {
     exports.lines().map(|line| format!(" {line}\n")).collect()
 }
 
+/// The path of a private file on the host that sets `exports` once sourced.
+async fn stage<H: Handler>(handle: &Handle<H>, exports: &str) -> Option<String> {
+    let command = sh_c(STAGE_COMMAND, &[]);
+    let staged = run_captured_with_stdin(handle, &command, Some(exports.as_bytes()));
+    match tokio::time::timeout(STAGE_TIMEOUT, staged).await {
+        Ok(Ok(out)) if out.code == Some(0) => staged_path(&out.stdout).map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// `command` with `vars` set first. An error when they can't be: with `$DIR` empty,
+/// `rm -rf "$DIR"/*` would delete far too much.
+pub(crate) async fn with_env<H: Handler>(
+    handle: &Handle<H>,
+    vars: &[(String, String)],
+    command: String,
+) -> Result<String, AppError> {
+    let exports = export_lines(vars);
+    if exports.is_empty() {
+        return Ok(command);
+    }
+    let path = stage(handle, &exports).await.ok_or_else(|| {
+        AppError::coded(
+            ErrorCode::CommandEnvUnavailable,
+            "This step did not run: the environment variables of this host could not be set.",
+        )
+    })?;
+    Ok(format!(". {path} || exit 1\n{command}"))
+}
+
 /// What to type into the shell to load `vars`: one line sourcing a staged temp
 /// file, or space-prefixed exports when the host can't stage one.
 pub(crate) async fn startup_input<H: Handler>(
@@ -45,16 +76,10 @@ pub(crate) async fn startup_input<H: Handler>(
     if exports.is_empty() {
         return String::new();
     }
-    let staged = tokio::time::timeout(
-        STAGE_TIMEOUT,
-        run_captured_with_stdin(handle, STAGE_COMMAND, Some(exports.as_bytes())),
-    )
-    .await;
-    match staged {
-        Ok(Ok(out)) if out.code == Some(0) => staged_path(&out.stdout).map(|p| format!(" . {p}\n")),
-        _ => None,
+    match stage(handle, &exports).await {
+        Some(path) => format!(" . {path}\n"),
+        None => typed_exports(&exports),
     }
-    .unwrap_or_else(|| typed_exports(&exports))
 }
 
 #[cfg(all(test, unix))]
@@ -105,6 +130,45 @@ mod tests {
     async fn no_valid_vars_means_nothing_to_type() {
         let (handle, _) = proc_server(ProcOptions::default()).await;
         assert_eq!(startup_input(&handle, &vars(&[("1BAD", "x")])).await, "");
+    }
+
+    #[tokio::test]
+    async fn a_command_runs_with_its_variables_and_keeps_its_exit_status() {
+        let (handle, _) = proc_server(ProcOptions::default()).await;
+        let command = with_env(
+            &handle,
+            &vars(&[("DIR", "/srv/it's here")]),
+            "echo \"$DIR\"\nexit 3".into(),
+        )
+        .await
+        .unwrap();
+        assert!(!command.contains("/srv"), "values must not show: {command}");
+        let out = run_captured(&handle, &command).await.unwrap();
+        assert_eq!(
+            (out.stdout_text().as_str(), out.code),
+            ("/srv/it's here\n", Some(3))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_command_whose_variables_cannot_be_set_is_refused() {
+        let (handle, _) = proc_server(ProcOptions {
+            refuse_channels: 1,
+            ..Default::default()
+        })
+        .await;
+        let refused = with_env(&handle, &vars(&[("DIR", "/srv")]), "ls".into()).await;
+        assert_eq!(
+            refused.unwrap_err().code(),
+            Some(ErrorCode::CommandEnvUnavailable)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_command_without_variables_is_left_alone() {
+        let (handle, _) = proc_server(ProcOptions::default()).await;
+        let command = with_env(&handle, &[], "uptime".into()).await.unwrap();
+        assert_eq!(command, "uptime");
     }
 
     #[tokio::test]

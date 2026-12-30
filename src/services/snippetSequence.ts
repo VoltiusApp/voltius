@@ -1,4 +1,5 @@
 import { focusedWorkspaceWindow, runInWindow } from "@/stores/workspaceWindowScope";
+import { describeError } from "./backendErrors";
 import { surfaceSessions } from "./tabActivation";
 import {
   sftpClose, fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete, sftpCancelTransfer,
@@ -180,7 +181,7 @@ export async function executeSequenceForTargets(
         t.onSettled?.();
         return { label: t.label, ok: true };
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
+        const error = describeError(e, i18n.t);
         t.onSettled?.(error);
         return { label: t.label, ok: false, error };
       }

@@ -60,6 +60,8 @@
     "ssh-tailscale-check-denied": "O Tailscale não aprovou esta sessão SSH. Verifique a sua política do Tailscale SSH, ou tente novamente e aprove a verificação no navegador.",
     "ssh-tailscale-check-timeout": "A autenticação do Tailscale SSH não foi concluída em {{minutes}} minutos. Tente ligar-se novamente.",
     "ssh-tailscale-check-required": "O Tailscale SSH exige uma verificação no navegador para este anfitrião. Abra um terminal para ele, aprove a verificação e tente novamente.",
+    "command-lines-unsupported": "Este passo não foi executado: a linha de comandos do Windows neste host executa apenas uma linha em segundo plano. Coloque os comandos numa só linha com && ou execute o snippet em terminais.",
+    "command-env-unavailable": "Este passo não foi executado: não foi possível definir as variáveis de ambiente deste host.",
     "login-rejected": "O servidor rejeitou o utilizador ou a palavra-passe",
     "resource-locked": "O ficheiro está bloqueado no servidor — outra pessoa pode tê-lo aberto",
     "vault-locked": "$t(common.error.vaultLocked)",
