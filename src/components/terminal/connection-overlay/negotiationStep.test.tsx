@@ -21,8 +21,10 @@ function failWith(errorCode: BackendErrorCode | undefined, configs = getSshSteps
 
 describe("negotiation failure step", () => {
   // The backend announces TCP only after the handshake, so without the code TCP takes the blame.
-  test("an algorithm mismatch fails the SSH handshake, not the TCP connection", () => {
-    expect(failWith("ssh-legacy-algorithms-required")).toEqual([
+  test.each([
+    "ssh-legacy-algorithms-required", "ssh-no-common-algorithm", "ssh-key-exchange-failed",
+  ] as const)("%s fails the SSH handshake, not the TCP connection", (code) => {
+    expect(failWith(code)).toEqual([
       ["tcp_connected", "done"],
       ["handshake", "error"],
       ["authenticating", "pending"],

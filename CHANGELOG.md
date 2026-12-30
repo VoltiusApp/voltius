@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+
+### Changed
+
+- Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
+
+### Fixed
+
+- Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
+- SSH connects to switches and other devices whose key exchange uses a 2048-bit group, instead of stopping with "Key exchange init failed" (#1327).
+- On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
+
 ## [0.100.0] - 2026-12-29
 
 ### Added

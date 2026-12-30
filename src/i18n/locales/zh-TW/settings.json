@@ -5,6 +5,10 @@
         "title": "指令歷程紀錄",
         "desc": "記住您在終端機中執行的指令。只有當終端機回顯該行內容時才會保留，因此在隱藏提示中輸入的密碼絕對不會儲存；以空白開頭的指令行也不會儲存。關閉此選項將停止記錄，已儲存的內容會保留至您從「歷程紀錄」面板清除為止。"
       },
+      "collapseSnippetFolders": {
+        "title": "收合指令片段資料夾",
+        "desc": "在終端機中開啟指令片段面板時，預設收合所有資料夾。"
+      },
       "heading": "終端機行為",
       "preferredShell": {
         "title": "偏好 Shell"
@@ -1748,6 +1752,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "指令歷程紀錄"
+      },
+      "collapseSnippetFolders": {
+        "label": "收合指令片段資料夾"
       },
       "cursorBlink": {
         "label": "游標閃爍"

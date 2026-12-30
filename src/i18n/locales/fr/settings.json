@@ -5,6 +5,10 @@
         "title": "Historique des commandes",
         "desc": "Mémorise les commandes exécutées dans les terminaux. Une ligne n'est conservée que si le terminal l'affiche en retour : les mots de passe saisis à une invite masquée ne sont jamais enregistrés. Les lignes commençant par une espace ne sont jamais enregistrées. La désactivation arrête l'enregistrement ; ce qui a été enregistré reste jusqu'à ce que vous l'effaciez depuis le panneau Historique."
       },
+      "collapseSnippetFolders": {
+        "title": "Réduire les dossiers de snippets",
+        "desc": "À l'ouverture du panneau Snippets du terminal, tous les dossiers sont réduits."
+      },
       "heading": "Comportement du terminal",
       "preferredShell": {
         "title": "Shell préféré"
@@ -1527,6 +1531,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "Historique des commandes"
+      },
+      "collapseSnippetFolders": {
+        "label": "Réduire les dossiers de snippets"
       },
       "cursorBlink": {
         "label": "Clignotement du curseur"

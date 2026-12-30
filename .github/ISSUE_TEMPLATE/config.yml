@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/orgs/VoltiusApp/discussions
+    about: Ask for help or talk about an idea that isn't ready for an issue yet.
+  - name: Security problem
+    url: https://github.com/VoltiusApp/voltius/security/policy
+    about: Please report vulnerabilities by email, not in public.

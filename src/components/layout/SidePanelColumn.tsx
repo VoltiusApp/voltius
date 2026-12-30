@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { GREYED_CLASS } from "@/components/shared/greyed";
 import { useStatusBarMounted } from "@/stores/statusBarStore";
@@ -102,6 +103,17 @@ export function PanelIconButton({ title, icon, iconWidth, disabled, onClick }: {
       className={`size-8 flex items-center justify-center rounded-lg text-(--t-text-muted) enabled:hover:bg-(--t-bg-elevated) enabled:hover:text-(--t-text-primary) ${GREYED_CLASS}`}>
       <Icon icon={icon} width={iconWidth} />
     </button>
+  );
+}
+
+/** The expand-all and collapse-all pair of a panel that lists folders. */
+export function FoldAllButtons({ disabled, onChange }: { disabled: boolean; onChange: (collapsed: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PanelIconButton title={t("layout.hostTree.expandAll")} icon="lucide:unfold-vertical" iconWidth={14} disabled={disabled} onClick={() => onChange(false)} />
+      <PanelIconButton title={t("layout.hostTree.collapseAll")} icon="lucide:fold-vertical" iconWidth={14} disabled={disabled} onClick={() => onChange(true)} />
+    </>
   );
 }
 

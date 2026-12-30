@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Mo
 import { useTranslation } from "react-i18next";
 import type { Connection } from "@/types";
 import { hostAddress, useConnectFromHome } from "@/components/home/hostDisplay";
-import { PanelIconButton, SidePanelColumn, sidePanelWidthStyles } from "@/components/layout/SidePanelColumn";
+import { FoldAllButtons, PanelIconButton, SidePanelColumn, sidePanelWidthStyles } from "@/components/layout/SidePanelColumn";
 import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { ContextMenu, useContextMenu } from "@/components/shared/ContextMenu";
 import { HostFilterInput } from "@/components/shared/HostFilterInput";
@@ -84,8 +84,7 @@ function HostTree() {
       <div className="flex items-center justify-between gap-2 pl-4 pr-2 pt-3 pb-2 shrink-0">
         <p className="text-sm font-medium truncate text-(--t-text-bright)">{t("common.entity.hosts")}</p>
         <div className="flex items-center gap-0.5 shrink-0">
-          <PanelIconButton title={t("layout.hostTree.expandAll")} icon="lucide:unfold-vertical" iconWidth={14} disabled={noFolders} onClick={() => setCollapsed([])} />
-          <PanelIconButton title={t("layout.hostTree.collapseAll")} icon="lucide:fold-vertical" iconWidth={14} disabled={noFolders} onClick={() => setCollapsed(hostFolders.map((f) => f.id))} />
+          <FoldAllButtons disabled={noFolders} onChange={(collapsed) => setCollapsed(collapsed ? hostFolders.map((f) => f.id) : [])} />
           <PanelIconButton title={t("layout.hostTree.hide")} icon="lucide:panel-left-close" iconWidth={15} onClick={toggleOpen} />
         </div>
       </div>

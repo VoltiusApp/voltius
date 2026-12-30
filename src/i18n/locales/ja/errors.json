@@ -18,6 +18,7 @@
     "remote-forward-denied": "サーバーがリモートフォワードを拒否しました — そのポートがすでに使用中か、フォワードが許可されていない可能性があります",
     "ssh-legacy-algorithms-required": "サーバーが提示するのは、既定でオフになっている古いアルゴリズムのみです（{{offered}}）。接続するには、このホストの「レガシーアルゴリズム」をオンにしてください。",
     "ssh-no-common-algorithm": "サーバーが提示するのは、Voltius が対応していないアルゴリズムのみです: {{offered}}。",
+    "ssh-key-exchange-failed": "サーバーとの鍵交換に失敗しました。古い機器では、2048 ビット未満の Diffie-Hellman グループが原因であることが多く、Voltius はこれを拒否します。機器のファームウェアを更新するか、別の鍵交換方式を設定すると解決する場合があります。",
     "ssh-key-rejected": "公開鍵認証が拒否されました",
     "ssh-key-certificate-mismatch": "公開鍵認証が拒否されました — 鍵の証明書が別の鍵用か、読み取れません",
     "ssh-key-certificate-expired": "公開鍵認証が拒否されました — 鍵の証明書は {{expired}} に期限切れになりました",

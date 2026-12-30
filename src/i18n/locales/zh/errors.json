@@ -18,6 +18,7 @@
     "remote-forward-denied": "服务器拒绝了远程转发——该端口可能已在服务器上被占用，或不允许转发",
     "ssh-legacy-algorithms-required": "服务器只提供默认关闭的旧算法（{{offered}}）。请为此主机开启“传统算法”以连接。",
     "ssh-no-common-algorithm": "服务器只提供 Voltius 不支持的算法：{{offered}}。",
+    "ssh-key-exchange-failed": "与服务器的密钥交换失败。较旧的设备通常是因为使用了小于 2048 位的 Diffie-Hellman 组，而 Voltius 会拒绝此类组。升级设备固件或改用其他密钥交换方式可能有帮助。",
     "ssh-key-rejected": "公钥认证被拒绝",
     "ssh-key-certificate-mismatch": "公钥认证被拒绝——密钥的证书属于另一个密钥或无法读取",
     "ssh-key-certificate-expired": "公钥认证被拒绝——密钥的证书已于 {{expired}} 过期",

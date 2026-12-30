@@ -40,7 +40,7 @@ mkbundle() {
 family() {
   local triple="$1" listing="$2" i j files
   shift 2
-  LISTING= expect 1 "$triple rejects an empty bundle" "(no |is missing)" check "$triple" "$(mktemp -d)"
+  LISTING='' expect 1 "$triple rejects an empty bundle" "(no |is missing)" check "$triple" "$(mktemp -d)"
   for i in "$@"; do
     files=()
     for j in "$@"; do [ "$j" = "$i" ] || files+=("$j"); done
@@ -68,7 +68,7 @@ done
 
 mac=$(mktemp -d)
 mkbundle "$mac" dmg/v.dmg macos/Voltius.app/Contents/MacOS/voltius-cli
-LISTING= expect 0 "accepts a complete macOS bundle" "" check aarch64-apple-darwin "$mac"
+LISTING='' expect 0 "accepts a complete macOS bundle" "" check aarch64-apple-darwin "$mac"
 
 # msiexec is unavailable here, so NSIS acceptance is proven by the failure naming the msi glob, not the nsis one.
 win=$(mktemp -d)
