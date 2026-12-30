@@ -118,7 +118,7 @@ export const TOGGLE_DEFS = {
     icon: "lucide:fold-vertical",
     section: "terminal",
     keywords: ["snippets", "folders", "collapse", "expand", "sidebar", "panel", "terminal"],
-    default: false,
+    default: true,
   },
   "paste-image-as-path": {
     labelKey: "settings.toggleDefs.pasteImageAsPath.label",

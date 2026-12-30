@@ -37,7 +37,7 @@ const shown = (name: string) => screen.queryByText(name) !== null;
 const search = (value: string) =>
   fireEvent.change(screen.getByPlaceholderText("terminal.snippets.searchPlaceholder"), { target: { value } });
 const setOpen = (rightPanelOpen: boolean) => act(() => useUIStore.setState({ rightPanelOpen }));
-const startCollapsed = () => useToggleSettingsStore.setState({ values: { "collapse-snippet-folders": true } });
+const startExpanded = () => useToggleSettingsStore.setState({ values: { "collapse-snippet-folders": false } });
 
 test("a search hides folders with no matching snippet", () => {
   render(<SnippetsPanel />);
@@ -47,7 +47,8 @@ test("a search hides folders with no matching snippet", () => {
   expect(screen.queryByText("Database")).toBeNull();
 });
 
-test("folders start expanded, and reopening the panel keeps what was collapsed", () => {
+test("with the setting off, folders start expanded and reopening the panel keeps what was collapsed", () => {
+  startExpanded();
   render(<SnippetsPanel />);
   expect(shown("deploy")).toBe(true);
   fireEvent.click(screen.getByText("Ops"));
@@ -59,8 +60,7 @@ test("folders start expanded, and reopening the panel keeps what was collapsed",
   expect(shown("backup")).toBe(true);
 });
 
-test("with the setting on, folders start collapsed and open one by one", () => {
-  startCollapsed();
+test("folders start collapsed and open one by one", () => {
   render(<SnippetsPanel />);
   expect(shown("deploy")).toBe(false);
   expect(shown("backup")).toBe(false);
@@ -71,8 +71,7 @@ test("with the setting on, folders start collapsed and open one by one", () => {
   expect(shown("backup")).toBe(false);
 });
 
-test("with the setting on, reopening the panel collapses every folder again", () => {
-  startCollapsed();
+test("reopening the panel collapses every folder again", () => {
   render(<SnippetsPanel />);
   fireEvent.click(screen.getByText("Ops"));
   expect(shown("deploy")).toBe(true);
@@ -84,7 +83,6 @@ test("with the setting on, reopening the panel collapses every folder again", ()
 });
 
 test("a folder that loads after the panel opened starts collapsed too", () => {
-  startCollapsed();
   useSnippetFolderStore.setState({ folders: [] });
   render(<SnippetsPanel />);
 
@@ -95,6 +93,7 @@ test("a folder that loads after the panel opened starts collapsed too", () => {
 });
 
 test("collapse all and expand all reach every folder", () => {
+  startExpanded();
   render(<SnippetsPanel />);
   fireEvent.click(screen.getByText("Ops"));
 
@@ -106,6 +105,7 @@ test("collapse all and expand all reach every folder", () => {
 });
 
 test("a search opens collapsed folders and leaves them collapsed afterwards", () => {
+  startExpanded();
   render(<SnippetsPanel />);
   fireEvent.click(screen.getByText("Ops"));
 
@@ -119,8 +119,7 @@ test("a search opens collapsed folders and leaves them collapsed afterwards", ()
   expect(shown("deploy")).toBe(false);
 });
 
-test("with the setting on, clearing a search brings back only the folder that was open", () => {
-  startCollapsed();
+test("clearing a search brings back only the folder that was open", () => {
   render(<SnippetsPanel />);
   fireEvent.click(screen.getByText("Database"));
 
@@ -133,7 +132,6 @@ test("with the setting on, clearing a search brings back only the folder that wa
 });
 
 test("a search of only spaces is no search", () => {
-  startCollapsed();
   render(<SnippetsPanel />);
   search(" ");
 
@@ -142,7 +140,6 @@ test("a search of only spaces is no search", () => {
 });
 
 test("favorites and recent snippets stay visible when folders start collapsed", () => {
-  startCollapsed();
   useSnippetStore.setState({
     snippets: [snippet("s1", "deploy", "f-ops", true), snippet("s2", "backup", "f-db"), snippet("s3", "loose")],
     recentSnippetIds: ["s2"],
