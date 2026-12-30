@@ -14,11 +14,13 @@ import { createTextDecoder, encodeTerminalInput } from "@/utils/terminalEncoding
 import { log as appLog } from "@/lib/logger";
 import i18n from "@/i18n";
 import { useConnectionStore, connectionToFormData, findAnyConnection } from "@/stores/connectionStore";
-import { useIdentityStore } from "@/stores/identityStore";
+import { identityToFormData, useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
+import { keyToFormData } from "@/services/keyFormData";
 import { localSendInput } from "@/services/local";
 import { openLocalCommandTab as openLocalCommandTabApi } from "@/services/localCommandTab";
 import { toPluginSession, pluginConnectionView } from "./projection";
+import { applyConnectionSettings, settingPermissions } from "./connectionSettings";
 import { onSessionOutput, sendSessionInput } from "@/services/sessionInput";
 import { readTerminalSnapshot, readTerminalSelection, getAppCursorMode } from "@/hooks/useTerminal";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -204,7 +206,7 @@ interface SessionSnapshot {
 
 function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormData {
   const database = data.connection_type === "database" ? data.database : undefined;
-  return {
+  return applyConnectionSettings({
     name: data.name,
     host: data.host,
     port: data.port,
@@ -214,7 +216,7 @@ function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormD
     identity_id: data.identity_id,
     jump_hosts: data.jump_hosts,
     ...(database ? { connection_type: "database", database } : {}),
-  };
+  }, data.settings);
 }
 
 /** In-memory team connections, keyed off the teams the user is actually in so a
@@ -936,6 +938,13 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
     for (const perm of perms) requireGated(perm);
   };
 
+  /** Copy before checking: the plugin still holds the input and could change it past the check. */
+  const checkedConnectionInput = <T extends Partial<PluginConnectionInput>>(data: T): T => {
+    const input = structuredClone(data);
+    requireEachGated(settingPermissions(input.settings));
+    return input;
+  };
+
   // Reserved prefix "plugin:<id>:" namespaces keychain keys per plugin. The id
   // is percent-encoded so a plugin id containing the ":" delimiter (e.g. "foo:x")
   // cannot forge a prefix that collides with another plugin's namespace.
@@ -1015,6 +1024,19 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         if (publicKey) await storeSecret(`key:${key.id}:public`, publicKey).catch(reportUploadFailure("plugin: keys.create"));
         return key as PluginKey;
       },
+      async update(keyId, data) {
+        requirePerm(manifest, "keys:write");
+        const key = (await keyService.listKeys()).find((k) => k.id === keyId);
+        if (!key) throw new Error(`Key ${keyId} not found in your own vaults`);
+        // The update replaces the record, so the patch rides the whole of it.
+        await useKeyStore.getState().updateKey(keyId, {
+          ...keyToFormData(key),
+          name: data.name ?? key.name,
+          certificate: data.certificate === undefined ? key.certificate : data.certificate ?? undefined,
+          tags: data.tags ?? key.tags,
+          pinned: data.pinned ?? key.pinned,
+        });
+      },
       async delete(keyId) {
         requirePerm(manifest, "keys:write");
         await deleteLocalSecret(`key:${keyId}:private`).catch(() => {});
@@ -1041,6 +1063,19 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "identities:write");
         return identityService.saveIdentity({ ...data, tags: data.tags ?? [] }) as Promise<PluginIdentity>;
       },
+      async update(identityId, data) {
+        requirePerm(manifest, "identities:write");
+        const identity = (await identityService.listIdentities()).find((i) => i.id === identityId);
+        if (!identity) throw new Error(`Identity ${identityId} not found in your own vaults`);
+        await useIdentityStore.getState().updateIdentity(identityId, {
+          ...identityToFormData(identity),
+          name: data.name ?? identity.name,
+          username: data.username ?? identity.username,
+          key_id: data.key_id === undefined ? identity.key_id : data.key_id ?? undefined,
+          tags: data.tags ?? identity.tags,
+          pinned: data.pinned ?? identity.pinned,
+        });
+      },
       async delete(identityId) {
         requirePerm(manifest, "identities:write");
         await identityService.deleteIdentity(identityId);
@@ -1059,23 +1094,25 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async create(data: PluginConnectionInput) {
         requirePerm(manifest, "connections:write");
-        const conn = await connectionService.saveConnection(connectionInputToFormData(data));
+        const input = checkedConnectionInput(data);
+        const conn = await connectionService.saveConnection(connectionInputToFormData(input));
         await useConnectionStore.getState().loadConnections();
         return pluginConnectionView(conn);
       },
-      async update(connId, data) {
+      async update(connId, patch) {
         requirePerm(manifest, "connections:write");
         refuseTeamWrite(connId, "updated");
+        const data = checkedConnectionInput(patch);
         const existing = await connectionService.listConnections();
         const conn = existing.find((c) => c.id === connId);
         if (!conn) throw new Error(`Connection ${connId} not found`);
-        if (ownedFieldsChanged(conn, data as Partial<ConnectionFormData>, managedOwnedOf(connId)).length > 0) {
+        if (ownedFieldsChanged(conn, { ...data, ...data.settings } as Partial<ConnectionFormData>, managedOwnedOf(connId)).length > 0) {
           throw new Error("Managed by ~/.ssh/config; detach it first");
         }
         // connection_update is a near-total replace: every field absent from the
         // payload is wiped, so a partial patch has to ride the full record.
         const base = connectionToFormData(conn);
-        await connectionService.updateConnection(connId, {
+        await connectionService.updateConnection(connId, applyConnectionSettings({
           ...base,
           name: data.name ?? base.name,
           host: data.host ?? base.host,
@@ -1086,7 +1123,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           identity_id: data.identity_id ?? base.identity_id,
           jump_hosts: data.jump_hosts ?? base.jump_hosts,
           database: base.connection_type === "database" ? data.database ?? base.database : base.database,
-        });
+        }, data.settings));
         await useConnectionStore.getState().loadConnections();
       },
       async delete(connId) {
@@ -1097,8 +1134,9 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async bulkImport(items) {
         requirePerm(manifest, "connections:write");
+        const inputs = Array.from(items, (item) => checkedConnectionInput(item));
         const results: PluginConnection[] = [];
-        for (const item of items) {
+        for (const item of inputs) {
           const conn = await connectionService.saveConnection(connectionInputToFormData(item));
           results.push(pluginConnectionView(conn));
         }
@@ -1359,6 +1397,10 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       async rename(folderId, name) {
         requireGated("folders:write");
         await foldersApi.rename(folderId, name);
+      },
+      async update(folderId, data) {
+        requireGated("folders:write");
+        await foldersApi.update(folderId, data);
       },
       async delete(folderId, opts) {
         requireGated("folders:write");

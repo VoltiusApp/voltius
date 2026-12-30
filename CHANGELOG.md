@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
 - Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
+- The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed
 
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Telnet hosts with a saved user name and password now sign in to more switches: prompts such as `Login as:`, `User ID:` or `Username :` are recognised, also when control characters follow them, and pressing a key at "Press any key to continue" no longer turns the sign-in off (#1328).
 - SSH connects to switches and other devices whose key exchange uses a 2048-bit group, instead of stopping with "Key exchange init failed" (#1327).
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
+- Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
 
 ## [0.100.0] - 2026-12-29
 

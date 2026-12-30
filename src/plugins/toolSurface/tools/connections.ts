@@ -8,8 +8,13 @@ import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
 import type { DatabaseSettings, JumpHost } from "@/types";
+import { readableSettings, type PluginConnectionSettings } from "@/plugins/connectionSettings";
+import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
+import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
 
-export const CONNECTION_PERMISSIONS = ["connections:read", "connections:write", "audit"] as const;
+export const CONNECTION_PERMISSIONS = [
+  "connections:read", "connections:write", "host:exec", "port_forwarding:write", "audit",
+] as const;
 
 const TEAM_REFUSAL = (id: string) =>
   refusal(`connection "${id}" is owned by a team vault and cannot be changed from here`);
@@ -21,8 +26,79 @@ const databaseView = (s: DatabaseSettings) => ({
   ...(s.engine === "sqlite" ? { sqlitePath: s.sqlite_path ?? null } : {}),
 });
 
-/** Project a raw Connection record down to the PluginConnection contract — the
- *  underlying record carries fields (env_vars, notes, ...) no verb declares. */
+const port = z.number().int().min(1).max(65535);
+const text = z.string().nullable().optional();
+const flag = z.boolean().nullable().optional();
+
+const SETTINGS_FIELDS = {
+  pre_command: text,
+  post_command: text,
+  pre_snippet_id: text,
+  post_snippet_id: text,
+  ask_vars_each_time: flag,
+  login_scripts: z.array(z.object({ expect: z.string(), send: z.string() })).nullable().optional(),
+  env_vars: z.array(z.object({ key: z.string(), value: z.string() })).nullable().optional(),
+  proxy: z.object({
+    mode: z.enum(["direct", "system", "socks5", "http", "https"]),
+    host: z.string().optional(),
+    port: port.optional(),
+    username: z.string().optional(),
+    command: z.string().optional(),
+  }).nullable().optional(),
+  notes: text,
+  key_id: text,
+  terminal_encoding: text,
+  agent_forwarding: flag,
+  legacy_algorithms: flag,
+  shell_integration: flag,
+  persist_session: flag,
+  share_connection: flag,
+  keepalive_preset: z.enum(Object.keys(KEEPALIVE_PRESETS) as [KeepalivePreset, ...KeepalivePreset[]]).nullable().optional(),
+  auth_timeout_secs: z.number().int().positive().nullable().optional(),
+  detected_ports: z.enum(DETECTED_PORTS_MODES).nullable().optional(),
+  forward_ports: text,
+  ping_disabled: flag,
+  port_knock: z.object({
+    enabled: z.boolean(),
+    delay_ms: z.number().int().optional(),
+    settle_ms: z.number().int().optional(),
+    window_secs: z.number().int().optional(),
+  }).nullable().optional(),
+  wake_on_lan: z.object({
+    mac: z.string(),
+    broadcast: z.string().optional(),
+    port: port.optional(),
+    on_connect: z.boolean().optional(),
+    wait_secs: z.number().int().optional(),
+  }).nullable().optional(),
+  icon: text,
+  pinned: flag,
+} satisfies Record<keyof PluginConnectionSettings, z.ZodType>;
+
+const SETTINGS = z.object(SETTINGS_FIELDS).strict().optional().describe(
+  "The host's other settings; only those given are changed, null restores the default. pre_command is "
+  + "typed into the shell when a session opens, post_command runs when it closes; *_snippet_id runs a "
+  + "saved snippet instead. notes, env_vars and login_scripts are never read back. Commands and "
+  + "proxy.command are, so keep secrets out of them.",
+);
+
+/** Give list entries the ids the record needs. */
+function toSettings(raw: unknown): PluginConnectionSettings | undefined {
+  if (raw === undefined) return undefined;
+  const settings = { ...(raw as Record<string, unknown>) };
+  for (const key of ["env_vars", "login_scripts"]) {
+    const list = settings[key] as object[] | null | undefined;
+    if (list) settings[key] = list.map((item) => ({ id: crypto.randomUUID(), ...item }));
+  }
+  return settings as PluginConnectionSettings;
+}
+
+const settingsView = (c: object) => {
+  const settings = readableSettings(c);
+  return Object.keys(settings).length ? { settings } : {};
+};
+
+/** Project a raw Connection record down to the PluginConnection contract. */
 const toPluginConnection = (c: Record<string, unknown>) => ({
   id: c.id, name: c.name, host: c.host, port: c.port, username: c.username,
   auth_type: c.auth_type, tags: c.tags, identity_id: c.identity_id, jump_hosts: c.jump_hosts,
@@ -30,6 +106,7 @@ const toPluginConnection = (c: Record<string, unknown>) => ({
   ...(c.connection_type === "database" && c.database ? { database: databaseView(c.database as DatabaseSettings) } : {}),
   ...placement(c),
   ...(c.team ? { team: true } : {}),
+  ...settingsView(c),
 });
 
 /** Reject a team-owned connection before dispatch; the runtime also throws. */
@@ -100,6 +177,7 @@ async function toInput(ports: ToolSurfacePorts, a: Record<string, unknown>) {
     identity_id: a.identityId as string | undefined,
     tags: (a.tags as string[] | undefined) ?? [],
     ...(jump_hosts ? { jump_hosts } : {}),
+    ...(a.settings !== undefined ? { settings: toSettings(a.settings) } : {}),
     ...(type === "database" ? { connection_type: "database" as const, database: patchDatabase(undefined, db!) } : {}),
   };
 }
@@ -117,6 +195,7 @@ const CONNECTION_INPUT = {
   database: z.object(DATABASE_FIELDS).optional().describe(DATABASE_DESCRIPTION),
   jumpHostIds: z.array(z.string()).optional()
     .describe("Saved connections to hop through, in order (ids from list_connections)."),
+  settings: SETTINGS,
 };
 
 export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
@@ -195,6 +274,7 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
         database: z.object(DATABASE_FIELDS).partial().optional().describe(DATABASE_DESCRIPTION),
         jumpHostIds: z.array(z.string()).optional()
           .describe("Saved connections to hop through, in order; replaces the current list."),
+        settings: SETTINGS,
       }),
       execute: async (raw) => {
         const id = String(raw.connectionId);
@@ -226,6 +306,7 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
             if (a.identityId !== undefined) patch.identity_id = a.identityId;
             if (a.tags !== undefined) patch.tags = a.tags;
             if (jumpHosts) patch.jump_hosts = jumpHosts;
+            if (a.settings !== undefined) patch.settings = toSettings(a.settings);
             if (a.database !== undefined) {
               patch.database = patchDatabase(conn?.database, a.database as Record<string, unknown>);
             }
