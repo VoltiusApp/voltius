@@ -70,7 +70,8 @@ export function buildImportExportTools(ports: ToolSurfacePorts): Tool[] {
         + ".ini or XML export), CSV or OpenSSH client config, into one vault. Give it `content` or a `path` — a path "
         + "must be under the user's home directory. An encrypted bundle needs the passphrase it was "
         + "exported with, and a SecureCRT config protected by a config passphrase needs that. Importing "
-        + "only ever adds: existing items are matched and skipped, never overwritten. With "
+        + "only ever adds: existing items are matched (a host by host, port and username) and skipped, "
+        + "never overwritten; their names come back in `skipped`. With "
         + "dry_run: true, nothing is written and you get the per-type counts the bundle contains.",
       risk: "prompt",
       schema: z.object({

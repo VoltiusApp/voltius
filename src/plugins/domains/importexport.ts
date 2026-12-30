@@ -37,6 +37,8 @@ export interface ImportResult {
   errors: number;
   counts: Record<string, number>;
   dryRun: boolean;
+  /** Items left out because the vault already has a matching one. */
+  skipped?: string[];
   /** Links the import could not restore, named by the item saved without them. */
   unresolved?: UnresolvedLink[];
   /** Set when the import itself succeeded but the post-import store reload failed partway. */
@@ -160,8 +162,9 @@ export async function importObjects(opts: {
   let imported: number;
   let errors: number;
   let unresolved: UnresolvedLink[];
+  let skipped: string[];
   try {
-    ({ imported, errors, unresolved } = await importIntoVault(bundle, opts.vaultId, noReload));
+    ({ imported, errors, unresolved, skipped } = await importIntoVault(bundle, opts.vaultId, noReload));
   } catch (e) {
     return failed(e instanceof Error ? e.message : String(e));
   }
@@ -169,7 +172,7 @@ export async function importObjects(opts: {
   // The items are already written at this point — a reload failure (e.g. a
   // network hiccup re-fetching team data) must not turn a successful import
   // into a reported failure. Surface it as a warning alongside the real counts.
-  const notes = { ...newer, ...(unresolved.length > 0 ? { unresolved } : {}) };
+  const notes = { ...newer, ...(unresolved.length > 0 ? { unresolved } : {}), ...(skipped.length > 0 ? { skipped } : {}) };
   try {
     await reloadAll(reloadFnsOf());
   } catch (e) {

@@ -162,6 +162,21 @@ describe("rename", () => {
   });
 });
 
+describe("update", () => {
+  test("a rename keeps color, icon and pin", async () => {
+    Object.assign(ports.general.list().find((f) => f.id === "f-key")!, { color: "red", icon: "star", pinned: true });
+    await api().rename("f-key", "Personal keys");
+    const [, data] = vi.mocked(ports.general.update).mock.calls[0];
+    expect(data).toMatchObject({ name: "Personal keys", color: "red", icon: "star", pinned: true });
+  });
+
+  test("null clears a color", async () => {
+    await api().update("f-key", { color: null });
+    const [, data] = vi.mocked(ports.general.update).mock.calls[0];
+    expect(data.color).toBeUndefined();
+  });
+});
+
 describe("delete", () => {
   test("cascades by default on the general store", async () => {
     await api().delete("f-conn");

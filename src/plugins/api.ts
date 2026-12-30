@@ -100,6 +100,9 @@ export interface PluginConnectionInput {
   /** Omitted, an SSH host. */
   connection_type?: "ssh" | "database";
   database?: import("@/types").DatabaseSettings;
+  /** A setting that runs something or forwards the SSH agent also needs host:exec, a port
+   *  setting port_forwarding:write. */
+  settings?: import("./connectionSettings").PluginConnectionSettings;
 }
 
 export interface PluginKey extends PluginObjectPlacement {
@@ -977,6 +980,8 @@ export interface PluginAPI {
     list(): Promise<PluginKey[]>;
     /** Creates a key entry and stores private/public content in the vault. */
     create(data: { name?: string; key_type?: string; tags?: string[] }, privateKey: string, publicKey?: string): Promise<PluginKey>;
+    /** Metadata only; key material is never changed. certificate null removes it. */
+    update(id: string, data: { name?: string; tags?: string[]; certificate?: string | null; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
     /** Appends the key's public half to a connection's authorized_keys over SSH.
      *  Requires keys:read and connections:read. Never accepts a script. */
@@ -987,6 +992,8 @@ export interface PluginAPI {
   identities: {
     list(): Promise<PluginIdentity[]>;
     create(data: { name?: string; username: string; key_id?: string; tags?: string[] }): Promise<PluginIdentity>;
+    /** Personal and local vaults only. key_id null detaches the key. */
+    update(id: string, data: { name?: string; username?: string; key_id?: string | null; tags?: string[]; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
   };
 
@@ -1207,6 +1214,8 @@ export interface PluginAPI {
     }): Promise<PluginFolder>;
     /** Name only — kind, vault and parent are preserved. Rejects a team vault. */
     rename(id: string, name: string): Promise<void>;
+    /** Name and appearance; null clears a color or icon. Rejects a team vault. */
+    update(id: string, data: { name?: string; color?: string | null; icon?: string | null; pinned?: boolean }): Promise<void>;
     /** Cascades by default. Rejects a team vault. */
     delete(id: string, opts?: { cascade?: boolean }): Promise<void>;
   };
