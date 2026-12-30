@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 - Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
+- With an agent path set under Settings > Hosts, OpenSSH programs that plugins start for a host now ask that agent too, not the system's.
 
 ## [0.100.0] - 2026-12-29
 

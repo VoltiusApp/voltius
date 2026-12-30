@@ -17,6 +17,11 @@ export async function sshAgentPath(): Promise<string> {
   return (await invoke<string | undefined>("ssh_agent_path")) ?? "";
 }
 
+/** The same as a value for `SSH_AUTH_SOCK`; undefined for the system's own. */
+export async function sshAgentSocket(): Promise<string | undefined> {
+  return (await invoke<string | null | undefined>("ssh_agent_socket")) ?? undefined;
+}
+
 export function setSshAgentPath(path: string): Promise<void> {
   return invoke<void>("ssh_agent_set_path", { path });
 }
