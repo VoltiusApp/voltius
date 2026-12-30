@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Voltius doesn't work as it should
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is it a security problem? Please don't report it here, email [contact@voltius.app](mailto:contact@voltius.app) instead.
+        Remove passwords, keys and addresses you don't want to share from logs and screenshots.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See the error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Voltius version
+      description: You can find it under Settings › About.
+      placeholder: 0.100.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version or device
+      placeholder: Windows 11, Ubuntu 24.04 with GNOME, Pixel 9 with Android 16
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Logs, screenshots and other details
+      description: For connection problems, the server's system and SSH software help a lot.
