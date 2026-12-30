@@ -38,8 +38,8 @@ export function isValidLoginScriptExpect(expect: string): boolean {
   }
 }
 
-/** Why a script can't run. A password sent without waiting, also after a pattern that matches nothing
- *  at all such as `.*`, would show up at whatever is on screen, such as a shell prompt. */
+/** Why a script can't run. A password sent without waiting, also after a pattern that matches empty
+ *  text such as `.*`, would show up at whatever is on screen, such as a shell prompt. */
 export function loginScriptIssue({ expect, source }: LoginScript): "regex" | "needsExpect" | null {
   if (!isValidLoginScriptExpect(expect)) return "regex";
   const isPassword = source === "password" || source === "secret";
