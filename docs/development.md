@@ -5,9 +5,9 @@ How to build and run Voltius from source. [CONTRIBUTING.md](../CONTRIBUTING.md) 
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) 24+
-- [pnpm](https://pnpm.io/) — `npm i -g pnpm`
+- [pnpm](https://pnpm.io/), installed with `npm i -g pnpm`
 - [Rust](https://rustup.rs/) (stable toolchain)
-- Tauri prerequisites for your platform — see [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/)
+- the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform
 
 ## Run and build
 
@@ -26,7 +26,7 @@ LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 
 ## Cross-compiling in Docker
 
-`Dockerfile.cross-compile` builds Windows (x64/ARM64) and Linux (x64/ARM64) binaries without setting up a toolchain on your machine. Tauri requires `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_KEY_PASSWORD` to be set even without code signing; any non-empty value works.
+`Dockerfile.cross-compile` builds Windows (x64/ARM64) and Linux (x64/ARM64) binaries without setting up a toolchain on your machine. Tauri requires `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_KEY_PASSWORD` to be set even without code signing. Any non-empty value works.
 
 ```bash
 docker build -f Dockerfile.cross-compile -t voltius-cross .
@@ -52,9 +52,9 @@ Other targets from `rustup target list` are untested.
 | Layer       | Tech                               |
 |-------------|------------------------------------|
 | Frontend    | React 19, TypeScript, Tailwind CSS |
-| Desktop & mobile | Rust, Tauri 2 (Windows, macOS, Linux, Android, iOS) |
+| Desktop and mobile | Rust, Tauri 2 (Windows, macOS, Linux, Android, iOS) |
 | Web portal  | `voltius-crypto` compiled to WebAssembly |
-| Sync Server | Rust, Axum, PostgreSQL             |
-| Terminal    | xterm.js (WebGL Accelerated)       |
+| Sync server | Rust, Axum, PostgreSQL             |
+| Terminal    | xterm.js (WebGL accelerated)       |
 | SSH/SFTP    | russh                              |
 | Security    | Argon2id, HKDF-SHA256, XChaCha20-Poly1305 (E2EE) |

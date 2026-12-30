@@ -1,39 +1,67 @@
 # Features
 
-No account required. Everything below is free, forever. The user guide at [docs.voltius.app](https://docs.voltius.app) has the details.
+Everything on this page is free. You only need an account for My Devices, and that is free too. The user guide is at [docs.voltius.app](https://docs.voltius.app).
 
 ## Terminal
 
-- **SSH, your way** — Jump hosts, sign-in through your SSH agent (FIDO2 security keys included), agent forwarding, SOCKS/HTTP proxies, ProxyCommand, port knocking, keyword highlighting.
-- **Persistent sessions** — tmux/screen on the host; tabs, splits and scrollback survive app restarts. [More →](https://voltius.app/blog/cross-device-session-pickup)
-- **Multiple desktop windows** — Open **New window** from the + menu or **New Window** from the Windows taskbar with the standalone installer. Each window has its own Vault view, SFTP browser and terminal tabs. Drag a running terminal tab or split outside the window, or use **Move tab to window** to send it to an existing window. Closing a secondary window returns its terminals to the main window. With **Restore workspace on launch** enabled, quitting from the main window saves each window’s monitor, size, position, selected view, tabs and split layout. Local shells reopen in their saved working directories.
-- **Split panes, snippets & command palette** — Broadcast input to every pane; reusable commands with variables and sequences.
-- **Host tree** — Keep your hosts and folders in a panel on the left of the terminal (Settings → Appearance → Host tree, off by default). Double-click a host to open a new session.
-- **Side tab bar** — Show tabs in a resizable, collapsible vertical rail on the left (Settings → Appearance → Side tab bar), always visible across terminal, vault and SFTP views.
-- **Tab numbers** — Show a number before each tab so you can reach it with a Tab 1–20 shortcut (Settings → Appearance → Show tab numbers).
-- **Port forwarding** — Local, remote and dynamic (SOCKS), to a TCP port or a Unix socket.
-- **Local terminal, serial console & Telnet** — Bash, Zsh, Fish, PowerShell, WSL and more, plus serial ports on desktop and Telnet for switches, OLTs and other gear without SSH (off until you turn it on, since Telnet is unencrypted). Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred local shell in a new tab. Save local hosts with a shell, working directory, environment and optional startup command (for example `tmux attach -t first || tmux new -s first`); each saved host runs only after you allow its settings on this device.
-- **Containers & monitoring** — Docker and Podman containers, Kubernetes pods, Proxmox LXC, live CPU/memory/disk stats, a process manager.
+### SSH
+
+Voltius connects through jump hosts, SOCKS and HTTP proxies or a ProxyCommand, and can knock on ports first. You can sign in through your SSH agent, including with FIDO2 security keys, and forward the agent to the host. Keyword highlighting colors the output.
+
+Sessions can run in tmux or screen on the host, so tabs, splits and scrollback survive an app restart. [This post](https://voltius.app/blog/cross-device-session-pickup) shows how to pick one up on another device.
+
+Port forwarding works locally, remotely and dynamically (SOCKS), to a TCP port or a Unix socket.
+
+### Local, serial and Telnet
+
+Local terminals run Bash, Zsh, Fish, PowerShell, WSL and other shells. Press **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) to open your preferred one in a new tab. You can save a local host with a shell, working directory, environment and startup command, for example `tmux attach -t first || tmux new -s first`. It only runs after you allow its settings on this device.
+
+Serial ports work on desktop. Telnet is there for switches, OLTs and other gear without SSH. It is unencrypted, so it stays off until you turn it on.
+
+### Tabs, panes and windows
+
+You can split a tab into panes and type into all of them at once. Snippets are reusable commands with variables, and you can chain them into sequences. The command palette finds hosts, sessions and snippets.
+
+These three are off by default, under **Settings → Appearance**:
+
+- **Host tree** shows your hosts and folders in a panel to the left of the terminal. Double-click a host to open a new session.
+- **Side tab bar** moves the tabs into a vertical rail on the left that you can resize and collapse. It stays visible in the terminal, vault and SFTP views.
+- **Show tab numbers** puts a number before each tab, matching the Tab 1–20 shortcuts.
+
+On desktop, open another window with **New window** in the + menu, or with **New Window** in the Windows taskbar if you used the standalone installer. Each window has its own vault view, SFTP browser and terminal tabs. To move a running terminal, drag its tab or split out of the window, or use **Move tab to window**. When you close a secondary window, its terminals go back to the main one.
+
+With **Restore workspace on launch** turned on, quitting from the main window saves the monitor, size, position, selected view, tabs and split layout of every window. Local shells reopen in the directory they were in.
+
+### Containers and monitoring
+
+Voltius lists Docker and Podman containers, Kubernetes pods and Proxmox LXC containers. It also shows live CPU, memory and disk stats and has a process manager.
 
 ## Remote desktops
 
-- **RDP & VNC** — Native, no guacd or FreeRDP: tabs and splits, jump hosts and proxies, certificates pinned on first use, NLA and Kerberos, VeNCrypt and Apple Remote Desktop sign-in, text clipboard, resize to the pane. Touch gestures and a special-keys row on phones.
+RDP and VNC are built in and don't need guacd or FreeRDP. They open in tabs and splits, go through jump hosts and proxies, and resize to the pane. You can copy text in both directions. Voltius pins a server's certificate on first use. It supports NLA and Kerberos for RDP, and VeNCrypt and Apple Remote Desktop sign-in for VNC.
 
-## Files & databases
+Phones get touch gestures and a row of special keys.
 
-- **SFTP, FTP & WebDAV** — Dual-pane, Host↔Host and Host↔Local, drag & drop, resumable transfers, saved pairs of hosts and folders that reopen both sides in one click. [More →](https://voltius.app/blog/sftp-tar-acceleration)
-- **My Devices** — Move files between your own devices over LAN or Tailscale (free account).
-- **Database client** — PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, through your jump hosts. Browse, query and edit tables on desktop and mobile.
+## Files and databases
 
-## Sync & data
+SFTP, FTP and WebDAV open in two panes, for transfers between two hosts or between a host and your computer. You can drag and drop, and interrupted transfers resume. A saved pair reopens both hosts and folders with one click. [This post](https://voltius.app/blog/sftp-tar-acceleration) explains how Voltius speeds up SFTP with tar.
 
-- **Local network sync** — Device to device, end-to-end encrypted, over LAN or Tailscale/VPN. No server.
-- **Gist, Cloudflare & S3 sync** — End-to-end encrypted, through storage you own.
-- **Import & export** — From Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, FileZilla, `.rdp` files, OpenSSH config or CSV; export as open JSON.
+My Devices moves files between your own devices over LAN or Tailscale.
 
-## Security & automation
+The database client works with PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, through your jump hosts if needed. You can browse, query and edit tables on desktop and mobile.
 
-- **Encrypted vault, 2FA & app lock** — Authenticator app and passkeys; biometric lock on desktop and Android.
-- **MCP server** — Over 100 tools for Claude Code, Cursor or VS Code. Off by default, local only. [More →](https://voltius.app/blog/mcp-server)
-- **Plugins & themes** — [Official registry](https://github.com/VoltiusApp/marketplace) or your own repo; built-in theme editor.
-- **CLI & machine policy** — Script setup with `voltius-cli`, lock settings per machine, push policy via MDM. [Docs →](https://docs.voltius.app/reference/cli/)
+## Sync, import and export
+
+Local network sync goes straight from device to device over LAN, Tailscale or a VPN, without a server. If you prefer the cloud, plugins sync through your own GitHub Gist, Cloudflare or S3 storage. All of them are end-to-end encrypted.
+
+You can import hosts from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, FileZilla, `.rdp` files, OpenSSH config and CSV. The export is open JSON.
+
+## Security and automation
+
+If you have an account, you can protect it with an authenticator app or passkeys. You can also lock the app with biometrics on desktop and Android. [Architecture and security](security.md) describes how the vault is encrypted.
+
+The MCP server gives Claude Code, Cursor or VS Code more than 100 tools. It is off by default and only reachable from your computer. [This post](https://voltius.app/blog/mcp-server) shows what it can do.
+
+Plugins come from the [official registry](https://github.com/VoltiusApp/marketplace) or your own repo. The theme editor is built in.
+
+With `voltius-cli` you can script the setup. Admins can lock settings on a machine and roll out a policy through MDM. See the [CLI reference](https://docs.voltius.app/reference/cli/).

@@ -3,7 +3,7 @@
   <br/>
   <h1>Voltius</h1>
   
-  <p><strong>A local-first SSH/SFTP/RDP/VNC client with E2EE sync, plugins, and no account required — a modern alternative to Termius.</strong></p>
+  <p><strong>A local-first SSH/SFTP/RDP/VNC client with E2EE sync and plugins. No account required. A modern alternative to Termius.</strong></p>
   
   <p>
     <a href="https://github.com/VoltiusApp/voltius/releases/latest"><img src="https://img.shields.io/github/v/release/VoltiusApp/voltius?label=release&color=3b82f6" alt="Latest release" /></a>
@@ -12,11 +12,11 @@
     <a href="https://github.com/VoltiusApp/voltius/stargazers"><img src="https://img.shields.io/github/stars/VoltiusApp/voltius?style=flat&color=eab308" alt="Stars" /></a>
   </p>
   <p>
-    <a href="#-install"><img src="https://img.shields.io/badge/Windows-475569" alt="Windows" /></a>
-    <a href="#-install"><img src="https://img.shields.io/badge/macOS-475569?logo=apple" alt="macOS" /></a>
-    <a href="#-install"><img src="https://img.shields.io/badge/Linux-475569?logo=linux&logoColor=white" alt="Linux" /></a>
-    <a href="#-install"><img src="https://img.shields.io/badge/Android-475569?logo=android&logoColor=white" alt="Android" /></a>
-    <a href="#-install"><img src="https://img.shields.io/badge/iOS-475569?logo=apple" alt="iOS" /></a>
+    <a href="#install"><img src="https://img.shields.io/badge/Windows-475569" alt="Windows" /></a>
+    <a href="#install"><img src="https://img.shields.io/badge/macOS-475569?logo=apple" alt="macOS" /></a>
+    <a href="#install"><img src="https://img.shields.io/badge/Linux-475569?logo=linux&logoColor=white" alt="Linux" /></a>
+    <a href="#install"><img src="https://img.shields.io/badge/Android-475569?logo=android&logoColor=white" alt="Android" /></a>
+    <a href="#install"><img src="https://img.shields.io/badge/iOS-475569?logo=apple" alt="iOS" /></a>
     <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/built_with-Rust-dea584?logo=rust" alt="Built with Rust" /></a>
     <a href="https://tauri.app"><img src="https://img.shields.io/badge/UI-Tauri-24c8db?logo=tauri" alt="UI: Tauri" /></a>
   </p>
@@ -29,41 +29,43 @@
 
 ---
 
-## ✨ Features
+## Features
 
-No account required, and everything here is free.
+Everything in this list is free and works without an account.
 
-- **Terminal:** SSH with jump hosts, proxies, SSH agent and FIDO2 keys, plus Telnet, serial and local shells. Sessions survive restarts through tmux or screen on the host.
-- **Remote desktops:** built-in RDP and VNC, on desktop and mobile.
-- **Files:** SFTP, FTP and WebDAV in two panes, also from host to host.
-- **Databases:** PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, through your jump hosts.
-- **Containers and monitoring:** Docker, Podman, Kubernetes and Proxmox LXC, with live system stats.
-- **Sync:** end-to-end encrypted, over your local network or through your own Gist, Cloudflare or S3 storage.
-- **Import:** from Termius, MobaXterm, PuTTY, SecureCRT, FileZilla, OpenSSH config and more.
-- **Automation:** an MCP server for AI agents, a CLI, plugins and themes.
+- SSH through jump hosts and proxies, also with your SSH agent or a FIDO2 security key
+- Telnet, serial and local terminals
+- Sessions that survive an app restart, using tmux or screen on the host
+- RDP and VNC, on desktop and mobile
+- SFTP, FTP and WebDAV in two panes, also from host to host
+- A client for PostgreSQL, MySQL/MariaDB, SQL Server and SQLite that goes through your jump hosts
+- Docker, Podman, Kubernetes and Proxmox LXC, with live stats for the host
+- End-to-end encrypted sync over your local network or your own Gist, Cloudflare or S3 storage
+- Import from Termius, MobaXterm, PuTTY, SecureCRT, FileZilla, OpenSSH config and others
+- Plugins, themes, a CLI and an MCP server for AI agents
 
-[All features →](docs/features.md)
+The [feature list](docs/features.md) goes into detail.
 
-> **Pro · Teams · Business** add real-time Voltius Cloud sync, cross-device sessions, terminal sharing, team vaults with roles and permissions — see [voltius.app/#pricing](https://voltius.app/#pricing). Pro and Teams can be tried free for 14 days, no credit card.
+The paid plans (Pro, Teams and Business) add real-time Voltius Cloud sync, cross-device sessions, terminal sharing, and team vaults with roles and permissions. You can try Pro and Teams free for 14 days without a credit card. See [pricing](https://voltius.app/#pricing).
 
-## 📸 Screenshots
+## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/media/command-palette.png" alt="Command palette open over the workspace" /><br/><sub><b>Command palette</b> — jump to any host, session, or snippet</sub></td>
-    <td width="50%"><img src=".github/media/folders-tags.png" alt="Hosts organized into folders with tags" /><br/><sub><b>Folders &amp; tags</b> — organize your fleet at scale</sub></td>
+    <td width="50%"><img src=".github/media/command-palette.png" alt="Command palette open over the workspace" /><br/><sub>Command palette: jump to any host, session or snippet</sub></td>
+    <td width="50%"><img src=".github/media/folders-tags.png" alt="Hosts organized into folders with tags" /><br/><sub>Hosts sorted into folders and tags</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/media/panes-grid.png" alt="Split terminal panes in a grid" /><br/><sub><b>Split panes</b> — multiplex terminals, broadcast input to all</sub></td>
-    <td width="50%"><img src=".github/media/sftp-dual-pane.png" alt="Dual-pane SFTP file manager" /><br/><sub><b>Dual-pane SFTP</b> — drag &amp; drop, local ↔ remote ↔ host</sub></td>
+    <td width="50%"><img src=".github/media/panes-grid.png" alt="Split terminal panes in a grid" /><br/><sub>Split panes, with input sent to all of them if you like</sub></td>
+    <td width="50%"><img src=".github/media/sftp-dual-pane.png" alt="Dual-pane SFTP file manager" /><br/><sub>SFTP in two panes: drag files between this computer and your hosts, or from host to host</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/media/teams-roles.png" alt="Team vault members and role permissions" /><br/><sub><b>Team vaults &amp; roles</b> — share access, control permissions</sub></td>
-    <td width="50%"><img src=".github/media/themes-creator.png" alt="Theme editor with color groups and terminal palette" /><br/><sub><b>Theme editor</b> — window colors and the full terminal palette</sub></td>
+    <td width="50%"><img src=".github/media/teams-roles.png" alt="Team vault members and role permissions" /><br/><sub>Team vault with members and their roles</sub></td>
+    <td width="50%"><img src=".github/media/themes-creator.png" alt="Theme editor with color groups and terminal palette" /><br/><sub>Theme editor for the window colors and the terminal palette</sub></td>
   </tr>
 </table>
 
-## 📦 Install
+## Install
 
 | Platform | How |
 | --- | --- |
@@ -73,15 +75,15 @@ No account required, and everything here is free.
 | Android | [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.voltius.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FVoltiusApp%2Fvoltius%22%2C%22author%22%3A%22VoltiusApp%22%2C%22name%22%3A%22Voltius%22%7D) or [Google Play](https://play.google.com/store/apps/details?id=com.voltius.app) |
 | iOS | [App Store](https://apps.apple.com/app/voltius-ssh/id6826655375) or [TestFlight beta](https://testflight.apple.com/join/fmM14xtc) |
 
-Direct installers are on [voltius.app/download](https://voltius.app/download). System requirements, manual setup, AUR, Flatpak and updates are in the [install guide](docs/install.md).
+Direct installers are on [voltius.app/download](https://voltius.app/download). The [install guide](docs/install.md) has the system requirements, manual setup, AUR and Flatpak.
 
-## 🛡️ Security
+## Security
 
-Voltius encrypts private keys, passwords and host details on your device before they are synced. Synced vault data reaches the Voltius server or your own cloud storage only as ciphertext. [How it works →](docs/security.md)
+Voltius encrypts your vault on your device before syncing it, so the Voltius server or your own cloud storage only gets ciphertext of it. [Architecture and security](docs/security.md) explains how.
 
-Please report vulnerabilities by email, as described in [SECURITY.md](SECURITY.md).
+If you find a vulnerability, please email us. [SECURITY.md](SECURITY.md) has the address.
 
-## 📚 Documentation
+## Documentation
 
 The user guide is at [docs.voltius.app](https://docs.voltius.app).
 
@@ -94,11 +96,12 @@ The user guide is at [docs.voltius.app](https://docs.voltius.app).
 | [Development](docs/development.md) | Building from source, tech stack |
 | [All pages](docs/README.md) | SSH agent, NetBird, Android development and more |
 
-## 🤝 Help and contributing
+## Help and contributing
 
-Ask questions and share ideas in the [discussions](https://github.com/orgs/VoltiusApp/discussions). Bugs go into the [issues](https://github.com/VoltiusApp/voltius/issues). Pull requests are welcome, [CONTRIBUTING.md](CONTRIBUTING.md) explains how to start.
+Questions and ideas fit best in the [discussions](https://github.com/orgs/VoltiusApp/discussions), bugs in the [issues](https://github.com/VoltiusApp/voltius/issues). If you want to send a pull request, start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 📄 Licensing
+## Licensing
 
-Voltius is licensed under the AGPLv3 for the core application and MIT for plugins. This means you can use and modify the core app for free, but if you distribute a modified version, you must also share your changes under the same license. Plugins can be used and shared with more flexibility under the MIT license.
+The app is licensed under the AGPLv3: you can use and change it for free, but if you distribute a modified version, you must share your changes under the same license. Plugins are under the more permissive MIT license.
+
 Copyright © 2026 Killian Pavy.

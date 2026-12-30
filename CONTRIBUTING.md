@@ -1,6 +1,6 @@
 # Contributing to Voltius
 
-Contributions are welcome — bug fixes, features, and improvements of all sizes.
+Contributions of any size are welcome, from bug fixes to new features.
 
 Everyone taking part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -16,7 +16,7 @@ See [docs/development.md](docs/development.md).
 
 ## Commit messages
 
-Use the format `type: short description` — for example:
+Use the format `type: short description`, for example:
 
 - `fix: prevent crash when vault is empty`
 - `feat: add process manager keyboard shortcuts`
@@ -27,7 +27,7 @@ Common types: `feat`, `fix`, `refactor`, `chore`, `docs`, `perf`, `style`. Keep 
 ## Submitting a pull request
 
 1. Fork the repo and create a branch from `dev`.
-2. Keep commits focused — one logical change per PR.
+2. Keep each PR to one logical change.
 3. Before opening a PR, make sure the following all pass with no additional warnings:
    - `cargo fmt` and `cargo clippy`
    - `cargo build`
@@ -40,7 +40,7 @@ Common types: `feat`, `fix`, `refactor`, `chore`, `docs`, `perf`, `style`. Keep 
 ## Code style
 
 - Rust: `cargo fmt` and `cargo clippy` must pass before submitting.
-- No new dependencies without discussion — open an issue first if you need to add one.
+- If you need a new dependency, open an issue first so we can discuss it.
 
 ## Plugins
 

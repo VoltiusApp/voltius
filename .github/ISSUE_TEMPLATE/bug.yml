@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Is it a security problem? Please don't report it here, email [contact@voltius.app](mailto:contact@voltius.app) instead.
+        Please don't report security problems here. Email [contact@voltius.app](mailto:contact@voltius.app) instead.
         Remove passwords, keys and addresses you don't want to share from logs and screenshots.
   - type: textarea
     id: what-happened
@@ -56,4 +56,4 @@ body:
     id: more
     attributes:
       label: Logs, screenshots and other details
-      description: For connection problems, the server's system and SSH software help a lot.
+      description: For connection problems, please add the server's system and SSH software.

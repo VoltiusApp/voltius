@@ -1,28 +1,42 @@
 # Architecture and security
 
-Voltius is built on a **Local-First, Zero-Knowledge** architecture. Private keys and passwords are encrypted on your machine before they are written to disk. Host details are stored locally as plain JSON and encrypted before they are synced.
+Voltius keeps your data on your device and works without an account. It encrypts private keys and passwords before writing them to disk. Host details are stored locally as plain JSON and are encrypted before they are synced.
+
+## Protecting the vault
+
+There are three ways to protect the vault.
+
+### OS keychain, without an account
+
+Voltius uses the secure storage of your system: macOS Keychain, Windows Credential Manager or Secret Service (via keytar/libsecret). You don't need a master password. Devices on the same network can still be paired by comparing a 6-digit code, and then sync directly.
+
+### Master password
+
+The vault is encrypted with a passphrase you choose, using Argon2id for key derivation and XChaCha20-Poly1305 for the data. By default, Voltius remembers the password in the OS keychain and opens the vault at launch without asking. On Linux and Windows, other programs running as you can read it there. To be asked at every launch, turn off **Remember master password** in **Settings › Account**.
+
+### Voltius account
+
+A free account pairs your devices automatically for local network sync and turns on file transfer with My Devices. Voltius Cloud (Pro) adds end-to-end encrypted sync through the Voltius server, so your devices stay in sync even when they are never online at the same time. It also keeps an encrypted backup.
 
 ## Signing in with an SSH agent
 
-Set a host's key to **SSH agent** and the agent on the connecting device signs the login, so the key itself never reaches Voltius. That is also how a FIDO2 security key such as a YubiKey works. [Setup, including macOS →](ssh-agent.md)
+If you set a host's key to **SSH agent**, the agent on your device signs the login and Voltius never gets the key. FIDO2 security keys such as a YubiKey work this way too. [Signing in with an SSH agent](ssh-agent.md) covers the setup, including macOS.
 
-## Account & Encryption Tiers
-We offer three levels of security to fit your workflow:
+## Web portal
 
-- **OS Keychain (No Account)**: Uses your system's native secure storage (macOS Keychain, Windows Credential Manager, or Secret Service via keytar/libsecret). No master password required. Devices on the same network can still be paired by comparing a 6-digit code, then sync directly.
+You can also register and log in at [app.voltius.app](https://app.voltius.app). The portal runs the same `voltius-crypto` crate as the app, compiled to WebAssembly, and derives the keys in your browser with Argon2id and HKDF-SHA256. The server only receives an `auth_key`, never your password or encryption key.
 
-- **Master Password:** Encrypts your vault using a user-defined passphrase. Uses Argon2id for key derivation and XChaCha20-Poly1305 for data encryption. By default Voltius remembers the password in the OS keychain so the vault opens at launch without asking; on Linux and Windows, other programs running as you can read it there. Turn off **Remember master password** in Settings › Account to be asked at every launch.
+## Sync
 
-- **Voltius Account:** A free account pairs your devices automatically for local network sync and enables My Devices file transfer. Voltius Cloud (Pro) adds E2EE sync through the Voltius server, so your devices stay in sync even when they are never online together, plus an encrypted backup.
+Your devices can sync through Voltius Cloud, directly over the local network, or through a plugin that uses your own storage (Gist, Cloudflare or S3). Vault data is encrypted before it leaves the device in all three cases. The Voltius server, which handles both login and sync, can't read what is in your vault, and neither can GitHub, Cloudflare or your storage provider.
 
-## Web Portal
+### Local network sync
 
-Account registration and login at [app.voltius.app](https://app.voltius.app) are also fully E2EE. The same `voltius-crypto` crate is compiled to WebAssembly and runs entirely in your browser — key derivation (Argon2id + HKDF-SHA256) happens client-side before anything touches the network. The server only ever receives an `auth_key`, never your password or encryption key.
+Local network sync never goes through a server. Devices find each other over mDNS (`_voltius._tcp`) or at remembered and Tailscale/VPN addresses, then open a `Noise_NN_25519_ChaChaPoly_BLAKE2s` channel.
 
-## Zero-Knowledge Synchronization
-Whether your devices sync through Voltius Cloud, directly over the local network, or through a bring-your-own sync plugin (Gist, Cloudflare, S3), we follow a **Zero-Knowledge** protocol. All synced vault data is strictly ciphertext — the Voltius server (one service handling both auth and sync), GitHub, Cloudflare and your storage provider have zero knowledge of vault contents.
+Inside that channel, each side proves that it holds the vault key. The proof is an HMAC-SHA256 over the handshake hash, with a key that HKDF derives from the vault key or from the group secret agreed during pairing with the 6-digit code. Each side also signs the handshake with its Ed25519 device key, which the other side pins. Only then do they exchange the same XChaCha20-Poly1305 blob that the cloud would store.
 
-Local network sync never goes through a server. Devices find each other over mDNS (`_voltius._tcp`) or at remembered and Tailscale/VPN addresses, then open a `Noise_NN_25519_ChaChaPoly_BLAKE2s` channel. Inside it, each side proves it holds the vault key (an HMAC-SHA256 over the handshake hash, keyed by HKDF from the vault key, or from the group secret agreed during 6-digit code pairing) and signs the handshake with its Ed25519 device key, which the other side pins. Only then do they exchange the same XChaCha20-Poly1305 blob the cloud would store. Team vaults are not included; they sync through the server only.
+Team vaults are not included. They only sync through the server.
 
 <details>
 <summary>Sync architecture diagram</summary>
@@ -39,7 +53,7 @@ flowchart TD
     subgraph RegLayer ["0. Account Creation (one-time)"]
         direction LR
 
-        subgraph PortalReg ["Web Portal — app.voltius.app"]
+        subgraph PortalReg ["Web Portal (app.voltius.app)"]
             PortalCreds["Email + Password"]:::cleartext
             WasmKDF["voltius-crypto-wasm\n(Argon2id + HKDF-SHA256\nsame crate · WASM target)"]:::wasm
             AuthKeyPortal(("auth_key")):::secure
@@ -64,7 +78,7 @@ flowchart TD
         RegServer -->|"JWT + account_id"| DesktopCreds
     end
 
-    subgraph AuthLayer ["1. Vault Unlock (Tauri Desktop — voltius-crypto · native Rust)"]
+    subgraph AuthLayer ["1. Vault Unlock (Tauri Desktop, voltius-crypto · native Rust)"]
         direction TB
         subgraph Methods ["Vault Unlock Methods"]
             direction LR
@@ -86,7 +100,7 @@ flowchart TD
         AuthServer -->|"JWT"| Cloud
     end
 
-    RegLayer -.->|"account created — use same\ncredentials in desktop Cloud Account"| Cloud
+    RegLayer -.->|"account created, use the same\ncredentials in desktop Cloud Account"| Cloud
 
     subgraph VaultLayer ["2. Local Vault (Rust · chacha20poly1305 crate)"]
         XChaCha{"XChaCha20-Poly1305\n(Rust, via Tauri IPC)"}:::secure
@@ -128,7 +142,7 @@ flowchart TD
     EncKey -->|"enc_key"| SseAead
     EncKey -->|"enc_key"| Noise
 
-    Note1>All synced vault data is strictly ciphertext.\nAuth and sync are one server — it and GitHub have zero knowledge of vault contents.\nLocal network sync talks to your own devices only.]:::note
+    Note1>All synced vault data is ciphertext.\nAuth and sync are one server. Neither it nor GitHub can read the vault.\nLocal network sync talks to your own devices only.]:::note
     SyncLayer --- Note1
 ```
 

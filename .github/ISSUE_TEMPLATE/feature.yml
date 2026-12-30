@@ -6,7 +6,7 @@ body:
     id: problem
     attributes:
       label: What are you trying to do?
-      description: Describe the situation where Voltius gets in your way or is missing something.
+      description: Describe the task and what is missing or gets in the way.
     validations:
       required: true
   - type: textarea
