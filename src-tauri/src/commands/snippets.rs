@@ -36,8 +36,15 @@ const CLOCK_FIELDS: &[&str] = &[
     "sort_key",
 ];
 
-const FOLDER_CLOCK_FIELDS: &[&str] =
-    &["name", "parent_id", "color", "icon", "vault_id", "sort_key"];
+const FOLDER_CLOCK_FIELDS: &[&str] = &[
+    "name",
+    "parent_id",
+    "color",
+    "icon",
+    "pinned",
+    "vault_id",
+    "sort_key",
+];
 
 vault_object_commands!(
     Snippet,
@@ -152,16 +159,17 @@ fn build_snippet_folder(
     }
 }
 
-/// Unlike every sibling update, this one neither retargets nor authorizes the
-/// vault: a snippet folder is only ever renamed or reparented in place.
 #[tauri::command]
 pub fn snippet_folder_update(
     id: String,
     data: SnippetFolderFormData,
-) -> Result<SnippetFolder, String> {
+) -> Result<SnippetFolder, AppError> {
     let mut folders = load_snippet_folders()?;
     let folder = find_mut(&mut folders, &id)?;
     let now = Utc::now().to_rfc3339();
+    let effective = retarget_vault(folder, &data.vault_id, &now);
+    check_vault_write(std::slice::from_ref(&effective))?;
+    folder.vault_id = effective;
     merge_fields!(folder, data, &now, name, parent_id, color, icon, pinned);
     finish_update(folder, &now);
     let updated = folder.clone();
@@ -315,12 +323,43 @@ mod tests {
         fields.sort();
         assert_eq!(
             fields,
-            ["color", "icon", "name", "parent_id", "sort_key", "vault_id"]
+            [
+                "color",
+                "icon",
+                "name",
+                "parent_id",
+                "pinned",
+                "sort_key",
+                "vault_id"
+            ]
         );
         assert_eq!(built.pinned, Some(true));
         assert_eq!(built.vault_id, "personal");
         assert_eq!(built.created_at, "2026-01-01T00:00:00Z");
         assert_eq!(built.deleted_at, None);
+    }
+
+    // Moves to the personal vault, as writing to any other one asks the keychain for the user's role.
+    #[test]
+    fn updating_a_snippet_folder_moves_it_to_the_requested_vault() {
+        let mut form = snippet_folder_form();
+        form.vault_id = Some("lab".into());
+        let saved = build_snippet_folder("sf-1".into(), form, "2026-01-01T00:00:00Z", None);
+        save_snippet_folders(std::slice::from_ref(&saved)).unwrap();
+
+        let mut form = snippet_folder_form();
+        form.vault_id = Some("personal".into());
+        form.pinned = Some(false);
+        snippet_folder_update(saved.id.clone(), form).unwrap();
+
+        let stored = &load_snippet_folders().unwrap()[0];
+        assert_eq!(
+            (stored.vault_id.as_str(), stored.pinned),
+            ("personal", Some(false))
+        );
+        assert_ne!(stored.clocks["vault_id"], saved.clocks["vault_id"]);
+        assert_ne!(stored.clocks["pinned"], saved.clocks["pinned"]);
+        assert_eq!(stored.clocks["name"], saved.clocks["name"]);
     }
 
     #[test]

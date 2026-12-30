@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the sign-in and user name prompts, pressing Enter on a button now does what the button says. Enter on Cancel used to connect and save the password.
 - Confirming a dialog with Enter no longer opens the same dialog again.
 - Serial hosts now use the terminal encoding set in their settings.
+- Moving a snippet folder to another vault now moves the folder itself too. Before, only its snippets moved, and a folder moved to a team also stayed in the old vault.
 - Proxmox container and snapshot selections now reset when switching or disconnecting SSH sessions, so actions never use a previous host’s selection (#1333).
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
 - Telnet hosts with a saved user name and password now sign in to more switches: prompts such as `Login as:`, `User ID:` or `Username :` are recognised, also when control characters follow them, and pressing a key at "Press any key to continue" no longer turns the sign-in off (#1328).
