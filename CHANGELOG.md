@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
 - Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
 - Automatic answers can send the host's saved user name or password, or a secret of their own such as an enable password, which is stored encrypted. An answer can also press Enter alone (#1331).
+- The SecureCRT import brings over Logon Actions as automatic answers, with passwords stored encrypted. Importing again can add them to hosts you already have, without changing anything else. Sessions it can't do this for are listed (#1331).
 - The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed

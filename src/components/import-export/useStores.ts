@@ -2,7 +2,7 @@
 // The modal imports only this file — not individual stores.
 // When adding a new data type, add one line here + a handler in registry.ts.
 
-import { useConnectionStore } from "@/stores/connectionStore";
+import { findAnyConnection, patchConnection, useConnectionStore } from "@/stores/connectionStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { useFolderStore } from "@/stores/folderStore";
@@ -38,6 +38,8 @@ export function useImportStores(): ImportStores {
   const { createRule: createPfRule } = usePortForwardingStore();
   return { saveFolder, saveSnippetFolder, saveKey, saveIdentity, saveConnection, createSnippet, updateSnippet, createPfRule };
 }
+
+export const answersStore = { find: findAnyConnection, patch: patchConnection };
 
 export function useDeleteStores() {
   const deleteConnection = useConnectionStore(s => s.deleteConnection);

@@ -12,15 +12,17 @@ import type { ConnectionExport, ExportBundle, FolderExport, IdentityExport, Impo
 import { runImport, reloadAll } from "@/services/import-export/registry";
 import { findDupes, namedList, newImportCtx, removeReplaced } from "@/services/import-export/context";
 import type { Dupes, Replacement, UnresolvedLink } from "@/services/import-export/context";
+import { logFailure } from "@/lib/logger";
+import { addAnswers, answersTargets } from "@/services/import-export/importedAnswers";
 import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
-import { useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
+import { answersStore, useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
 import { ActionBtn, VaultChipSelect, useVaultList } from "./shared";
 import { SourceChip } from "./SourceChip";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { FileInputArea } from "./FileInputArea";
 import { searchMatcher } from "@/utils/search";
-import { defaultActions, setActions, type ItemAction } from "./importActions";
+import { activeAction, defaultActions, setActions, type ItemAction, type ItemMeta } from "./importActions";
 import { useTeamStore } from "@/stores/teamStore";
 import { isTeamVaultId } from "@/stores/teamVaultMap";
 import { isMobileShell, useIsMobile } from "@/utils/platform";
@@ -28,7 +30,6 @@ import { DESKTOP_ICON, PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 import { isDesktopProtocol, hostAndPort } from "@/utils/connectionType";
 import { localHostSummary } from "@/utils/localHost";
 
-type ItemMeta = { isDupe: boolean };
 type RefMeta = { icon: string; title: string; linkedTo?: string };
 
 type ImportStatus =
@@ -44,6 +45,7 @@ type ImportStatus =
       snippetMeta: ItemMeta[];
       pfRuleMeta: ItemMeta[];
       refMeta: RefMeta[];
+      answerNotices: ImportNotice[];
     };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -78,14 +80,19 @@ const NOTICE_ICONS: Record<ImportNotice["kind"], string> = {
   key: "lucide:key-round",
   proxyCommand: "lucide:terminal-square",
   unreadable: "lucide:file-question-mark",
+  logonActions: "lucide:message-circle-question-mark",
+  logonActionsHosts: "lucide:copy",
+  logonActionsKept: "lucide:message-circle",
+  logonActionsTeam: "lucide:users",
 };
 
-function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: ItemAction) => void }) {
+function DupeControl({ action, answers, canOverwrite = true, onChange }: { action: ItemAction; answers?: boolean; canOverwrite?: boolean; onChange: (a: ItemAction) => void }) {
   const { t } = useTranslation();
   const opts: { key: ItemAction; label: string; activeColor: string }[] = [
     { key: "skip", label: t("importExport.import.actionSkip"), activeColor: "var(--t-status-error)" },
+    ...(answers ? [{ key: "answers" as const, label: t("importExport.import.actionAnswers"), activeColor: "var(--t-status-connected)" }] : []),
     { key: "include", label: t("importExport.import.actionInclude"), activeColor: "var(--t-status-connected)" },
-    { key: "overwrite", label: t("importExport.import.actionOverwrite"), activeColor: "var(--t-status-warning)" },
+    ...(canOverwrite ? [{ key: "overwrite" as const, label: t("importExport.import.actionOverwrite"), activeColor: "var(--t-status-warning)" }] : []),
   ];
   return (
     <div
@@ -95,6 +102,7 @@ function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: I
       {opts.map(o => (
         <button
           key={o.key}
+          aria-pressed={action === o.key}
           onClick={e => { e.stopPropagation(); onChange(o.key); }}
           className="px-2 py-0.5 rounded-sm text-xs font-medium transition-colors"
           style={{
@@ -110,12 +118,14 @@ function DupeControl({ action, onChange }: { action: ItemAction; onChange: (a: I
   );
 }
 
-function ItemRow({ icon, title, sub, folderPath, isDupe, action, onToggle, onActionChange, readOnly }: {
+function ItemRow({ icon, title, sub, folderPath, isDupe, answers, canOverwrite, action, onToggle, onActionChange, readOnly }: {
   icon: string;
   title: string;
   sub: string;
   folderPath?: string;
   isDupe: boolean;
+  answers?: boolean;
+  canOverwrite?: boolean;
   action: ItemAction;
   onToggle: () => void;
   onActionChange: (a: ItemAction) => void;
@@ -141,7 +151,7 @@ function ItemRow({ icon, title, sub, folderPath, isDupe, action, onToggle, onAct
         </span>
       </div>
       {isDupe && !readOnly
-        ? <DupeControl action={action} onChange={onActionChange} />
+        ? <DupeControl action={action} answers={answers} canOverwrite={canOverwrite} onChange={onActionChange} />
         : null}
     </div>
   );
@@ -281,7 +291,21 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     const vaultDupes = targetVaultIds.map(vId => findDupes(existingItems, resolveVaultIdForSave(vId)));
     const metaOf = <T,>(items: T[], match: (d: Dupes, item: T) => string | undefined) =>
       items.map(item => ({ isDupe: vaultDupes.every(d => match(d, item) !== undefined) }));
-    const connectionMeta = metaOf(bundle.connections, (d, c) => d.connection(c));
+    const targets = vaultDupes.map(d => answersTargets(bundle.connections, d));
+    const connectionMeta = bundle.connections.map((c): ItemMeta => {
+      const answers = targets.some(m => "host" in (m.get(c) ?? {}));
+      // In a vault that doesn't have the host yet, adding the answers imports it.
+      return { isDupe: answers || vaultDupes.every(d => d.hasConnection(c)), answers, canOverwrite: vaultDupes.every(d => !d.hasConnection(c) || d.connection(c) !== undefined) };
+    });
+    const answerNotices = targetVaultIds.flatMap((id, v) => bundle.connections.flatMap((c): ImportNotice[] => {
+      const target = targets[v].get(c);
+      const keepsSecretsOut = c._match_address && c.login_secrets && isTeamVaultId(resolveVaultIdForSave(id));
+      const kind = target && "notice" in target ? target.notice : keepsSecretsOut ? "logonActionsTeam" : undefined;
+      if (!kind) return [];
+      const session = [getFolderPath(c._folder_eid, bundle.folders), c.name || c.host || c.serial_port].filter(Boolean).join(" / ");
+      const vault = targetVaultIds.length > 1 ? writableVaults.find(w => w.id === id)?.name : undefined;
+      return [{ kind, text: vault ? `${session} (${vault})` : session }];
+    }));
     const keyMeta = metaOf(bundle.keys, (d, k) => d.key(k));
     const identityMeta = metaOf(bundle.identities, (d, i) => d.identity(i));
     const snippetMeta = metaOf(bundle.snippets, (d, s) => d.snippet(s));
@@ -307,7 +331,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       teamTargets.length > 0, prev, handChosen,
     ));
 
-    setStatus({ type: "ready", bundle, connectionMeta, keyMeta, identityMeta, snippetMeta, pfRuleMeta, refMeta });
+    setStatus({ type: "ready", bundle, connectionMeta, keyMeta, identityMeta, snippetMeta, pfRuleMeta, refMeta, answerNotices });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existingItems, targetVaultIds]);
 
@@ -408,12 +432,21 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   const toggleItem = (key: string) =>
     setAction(key, getAction(key) === "skip" ? "include" : "skip");
 
+  const unskip = (keys: string[]) => {
+    const metas = status.type === "ready" ? status.connectionMeta : [];
+    const withAnswers = new Set(metas.flatMap((m, i) => activeAction(m) === "answers" ? [`connections:${i}`] : []));
+    applyAction(keys.filter(k => !withAnswers.has(k)), "include");
+    applyAction(keys.filter(k => withAnswers.has(k)), "answers");
+  };
+
   const isGroupAllSkipped = (type: string, len: number) =>
     len > 0 && Array.from({ length: len }, (_, i) => getAction(`${type}:${i}`) === "skip").every(Boolean);
 
   const toggleGroup = (type: string, len: number) => {
     const allSkipped = isGroupAllSkipped(type, len);
-    applyAction(Array.from({ length: len }, (_, i) => `${type}:${i}`), allSkipped ? "include" : "skip");
+    const keys = Array.from({ length: len }, (_, i) => `${type}:${i}`);
+    if (allSkipped) unskip(keys);
+    else applyAction(keys, "skip");
   };
 
   const toggleCollapse = (type: string) =>
@@ -445,7 +478,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         const entries = <T extends object,>(type: string, items: T[], match: (item: T) => string | undefined, remove: (id: string) => Promise<void>) =>
           items.map((item, i) => ({ item, action: getAction(`${type}:${i}`), originalId: () => match(item), remove }));
         const planned = [
-          ...entries("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection),
+          ...entries("connections", status.bundle.connections, dupes.connection, deletes.deleteConnection)
+            .map((e) => e.action === "answers" && !dupes.hasConnection(e.item) ? { ...e, action: "include" as const } : e),
           ...entries("keys", status.bundle.keys, dupes.key, deletes.deleteKey),
           ...entries("identities", status.bundle.identities, dupes.identity, deletes.deleteIdentity),
           ...entries("snippets", status.bundle.snippets, dupes.snippet, deletes.deleteSnippet),
@@ -460,11 +494,12 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
           vault_id,
           tag: addTag.trim(),
           skipDupes: false,
-          skipped: new Set(planned.filter((e) => e.action === "skip").map((e) => e.item)),
+          skipped: new Set(planned.filter((e) => e.action === "skip" || e.action === "answers").map((e) => e.item)),
           ...existingItems,
           existingFolders: [...storeSlices.folders, ...storeSlices.snippetFolders],
           stores: importStores,
         });
+        const answers = answersTargets(status.bundle.connections, dupes);
         const result = await runImport(status.bundle, ctx);
         imported += result.imported;
         errors += result.errors;
@@ -474,6 +509,18 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
         const { failed, kept } = await removeReplaced(replacements, ctx.saved);
         errors += failed;
         keptOriginals += kept;
+
+        for (const [i, session] of status.bundle.connections.entries()) {
+          const target = getAction(`connections:${i}`) === "answers" ? answers.get(session) : undefined;
+          if (!target || !("host" in target)) continue;
+          try {
+            await addAnswers(target.host.id, session, answersStore);
+            imported++;
+          } catch (e) {
+            logFailure("add imported answers")(e);
+            errors++;
+          }
+        }
       }
       await reloadAll(reloaders);
       const vaultNote = targetVaultIds.length > 1 ? t("importExport.import.resultVaultNote", { count: targetVaultIds.length }) : "";
@@ -497,7 +544,7 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
   // ── Step 2: review ──────────────────────────────────────────────────────────
 
   if (step === 2 && status.type === "ready") {
-    const { bundle, connectionMeta, keyMeta, identityMeta, snippetMeta, pfRuleMeta, refMeta } = status;
+    const { bundle, connectionMeta, keyMeta, identityMeta, snippetMeta, pfRuleMeta, refMeta, answerNotices } = status;
     const match = searchMatcher(search);
     const matches = (strs: (string | undefined)[]) => match(...strs);
 
@@ -511,7 +558,6 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
     ].every(Boolean);
 
     const toggleAllDupes = () => {
-      const target: ItemAction = allDupesSkipped ? "include" : "skip";
       const keys: string[] = [];
       const collect = (meta: ItemMeta[], type: string) =>
         meta.forEach((m, i) => { if (m.isDupe) keys.push(`${type}:${i}`); });
@@ -520,7 +566,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
       collect(identityMeta, "identities");
       collect(snippetMeta, "snippets");
       collect(pfRuleMeta, "pfRules");
-      applyAction(keys, target);
+      if (allDupesSkipped) unskip(keys);
+      else applyAction(keys, "skip");
     };
 
     const totalToImport = (
@@ -561,6 +608,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
               ].filter(Boolean).join(" · ")}
               folderPath={fp || undefined}
               isDupe={connectionMeta[i].isDupe}
+              answers={connectionMeta[i].answers}
+              canOverwrite={connectionMeta[i].canOverwrite}
               action={getAction(`connections:${i}`)}
               onToggle={() => toggleItem(`connections:${i}`)}
               onActionChange={a => setAction(`connections:${i}`, a)}
@@ -715,8 +764,8 @@ export function ImportTab({ defaultSource, autoTrigger }: { defaultSource?: stri
             icon: r.icon, title: r.title,
             sub: r.linkedTo === undefined ? t("importExport.import.linkedNotFound") : t("importExport.import.linkedTo", { name: r.linkedTo || r.title }),
           }))} />
-          <ReadOnlySection label={t("importExport.import.groupNotImported")} rows={(bundle.notices ?? []).map((n) => ({
-            icon: NOTICE_ICONS[n.kind], title: n.text, sub: t(`importExport.import.notice.${n.kind}`),
+          <ReadOnlySection label={t("importExport.import.groupNotImported")} rows={[...(bundle.notices ?? []), ...answerNotices].map((n) => ({
+            icon: NOTICE_ICONS[n.kind], title: n.text, sub: t(n.kind === "logonActionsTeam" ? "connections.loginScripts.secretTeam" : `importExport.import.notice.${n.kind}`),
           }))} />
         </div>
 

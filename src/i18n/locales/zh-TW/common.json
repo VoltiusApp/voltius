@@ -203,7 +203,7 @@
       "secretsUploadPending": "已移動，但尚未能上傳其登入資訊。這些資訊會保留於此裝置，並於下次載入保險庫時重試：{{error}}",
       "failedToSaveTeamSecret": "儲存團隊機密失敗：{{status}}",
       "serverLacksTeamSecretType": "此 Voltius 伺服器版本過舊，無法將此資料儲存至團隊保險庫。請要求管理員更新伺服器後再次儲存。",
-      "personalOnlyTeamSecret": "TOTP 金鑰僅保留於個人保險庫中，不會與團隊共享。",
+      "personalOnlyTeamSecret": "TOTP 金鑰和自動應答的機密僅保留於個人保險庫中，不會與團隊共享。",
       "teamSecretRefused": "團隊保險庫未接受此項目，因此並未儲存：{{error}}",
       "teamSecretUploadPending": "尚未上傳至團隊保險庫。此項目將保留至 Voltius 關閉，並於下次載入保險庫時重試：{{error}}",
       "failedToLoadServerCapabilities": "無法檢查伺服器支援的功能（{{status}}）",

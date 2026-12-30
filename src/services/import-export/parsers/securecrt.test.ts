@@ -178,4 +178,64 @@ describe("SecureCRT import", () => {
     expect(bundle.connections).toEqual([expect.objectContaining({ name: "web", auth_type: "key", _key_eid: "sk0", _folder_eid: "sf0" })]);
     expect(bundle.keys.map((k) => k.name)).toEqual(["id_rsa"]);
   });
+
+  describe("Logon Actions", () => {
+    // Written by SecureCRT for a test session with made-up values (#1331).
+    const SCRIPT = "02:49d09a5251ffdfea0ab75380a998734aa4e1a7a8570c99018c809fd1af1c860760ad8ab91064f00b654480215c5b12b10609e912cd2d42d3f9f4987c11d6c55bc951882b6caff580485bce46dea84e7787b40637c2d57787b5f7d4e88fd75d7a7ec54e0bdba998c0a7e5e47d4f2a3789259b328971e12e6d8a9cf7e2ecfd85d6";
+    const PLAIN = "0\x1fsername:\x1fadmin\x1f0\x1fassword:\x1ffake\x1f";
+    const telnet = (...lines: string[]) => [
+      "S:\"Username\"=", "S:\"Protocol Name\"=Telnet", "D:\"Port\"=00000017", "S:\"Hostname\"=192.0.2.1", "D:\"Is Session\"=00000001", ...lines,
+    ].join("\n");
+    const withScript = telnet(`S:"Login Script V3"=${SCRIPT}`, "D:\"Use Login Script\"=00000001");
+    const unread = [{ kind: "logonActions", text: "192.0.2.1" }];
+
+    beforeEach(() => {
+      decrypted[""][SCRIPT] = PLAIN;
+      mockDecrypt("");
+    });
+
+    it("become the host's automatic answers", async () => {
+      const bundle = await bundleFromSecureCrt(withScript) as ExportBundle;
+      expect(bundle.notices).toBeUndefined();
+      expect(bundle.connections[0]).toMatchObject({
+        connection_type: "telnet", _match_address: true,
+        login_steps: [{ expect: "sername:", send: "admin" }, { expect: "assword:", send: "", source: "secret" }],
+        login_secrets: expect.stringContaining("fake"),
+      });
+    });
+
+    it("stay with their session next to one that has a password", async () => {
+      const xml = exportXml.replace(/(<key name="web">)/, `$1<dword name="Use Login Script">1</dword><string name="Login Script V3">${SCRIPT}</string>`);
+      expect(xml).not.toBe(exportXml);
+      const bundle = await bundleFromSecureCrt(xml) as ExportBundle;
+      expect(byName(bundle, "web")).toMatchObject({ password: "Hunter2-é€", login_steps: expect.any(Array) });
+      expect(byName(bundle, "hand-02")?.password).toBe("voltius");
+      expect(bundle.connections.filter((c) => c.login_steps)).toHaveLength(1);
+    });
+
+    it("are left out when the session has them switched off", async () => {
+      const bundle = await bundleFromSecureCrt(telnet(`S:"Login Script V3"=${SCRIPT}`, "D:\"Use Login Script\"=00000000")) as ExportBundle;
+      expect(bundle.connections[0]).not.toHaveProperty("login_steps");
+      expect(bundle.notices).toBeUndefined();
+    });
+
+    it.each([
+      ["steps we can't carry over", `S:"Login Script V3"=${SCRIPT}`, "0\x1f>\x1fenable\\p\x1f"],
+      ["an older format", "S:\"Login Script V2\"=something", ""],
+    ])("name the session for %s, and still import its host", async (_what, line, plain) => {
+      decrypted[""][SCRIPT] = plain;
+      const bundle = await bundleFromSecureCrt(telnet(line, "D:\"Use Login Script\"=00000001")) as ExportBundle;
+      expect(bundle.connections).toHaveLength(1);
+      expect(bundle.connections[0]).not.toHaveProperty("login_steps");
+      expect(bundle.notices).toEqual(unread);
+    });
+
+    it("need the config passphrase, and are named when importing without it", async () => {
+      mockDecrypt("Pa55-ßeta");
+      const locked = await bundleFromSecureCrt(withScript) as LockedImport;
+      expect(isLocked(locked)).toBe(true);
+      expect(locked.withoutSecrets?.().notices).toEqual(unread);
+      expect((await locked.unlock("Pa55-ßeta")).connections[0].login_steps).toHaveLength(2);
+    });
+  });
 });

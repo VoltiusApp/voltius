@@ -90,6 +90,8 @@ export interface ConnectionExport extends ConnectionPassthrough, ConnectionSecre
   _folder_eid?: string;
   _pre_snippet_eid?: string;  // → SnippetExport._eid in the same bundle
   _post_snippet_eid?: string;
+  /** Set by a parser, never read from a file: finds the host it was imported to by protocol, address and port. */
+  _match_address?: boolean;
   jump_hosts?: JumpHostExport[];
   rdp_gateway?: RdpGatewayExport;
 }
@@ -139,7 +141,7 @@ export interface PortForwardingRuleExport {
 }
 
 export interface ImportNotice {
-  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "unreadable";
+  kind: "pattern" | "match" | "include" | "includeOutside" | "key" | "proxyCommand" | "unreadable" | "logonActions" | "logonActionsHosts" | "logonActionsKept" | "logonActionsTeam";
   text: string;
 }
 
@@ -223,7 +225,7 @@ export function fromJSON(text: string): ExportBundle {
     exported_at: typeof b.exported_at === "string" ? b.exported_at : new Date().toISOString(),
     ...(typeof b.app_version === "string" ? { app_version: b.app_version } : {}),
     folders: list("folders"),
-    connections: list("connections"),
+    connections: list<ConnectionExport>("connections").map(({ _match_address: _, ...c }) => c),
     identities: list("identities"),
     keys: list("keys"),
     snippets: list("snippets"),

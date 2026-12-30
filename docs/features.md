@@ -56,6 +56,8 @@ Local network sync goes straight from device to device over LAN, Tailscale or a 
 
 You can import hosts from Termius, MobaXterm, PuTTY/KiTTY, SecureCRT, ZOC, Remmina, FileZilla, `.rdp` files, OpenSSH config and CSV. The export is open JSON.
 
+From SecureCRT, Logon Actions come along as automatic answers, and their passwords are stored encrypted. If you import again, they can be added to hosts you already have without changing anything else. Sessions whose Logon Actions can't be carried over are listed before you import.
+
 ## Security and automation
 
 If you have an account, you can protect it with an authenticator app or passkeys. You can also lock the app with biometrics on desktop and Android. [Architecture and security](security.md) describes how the vault is encrypted.

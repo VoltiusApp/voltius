@@ -1,3 +1,4 @@
+import { groupBy } from "@/utils/groupBy";
 import type { Connection, Folder, VaultOption } from "@/types";
 import { compareStrings } from "@/utils/localeFormat";
 
@@ -17,17 +18,6 @@ export function uniqueVaults(vaults: VaultOption[]): VaultOption[] {
 }
 
 export const vaultIdOf = (o: { vault_id?: string | null }): string => o.vault_id ?? "personal";
-
-function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
-  const map = new Map<K, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    const list = map.get(k);
-    if (list) list.push(item);
-    else map.set(k, [item]);
-  }
-  return map;
-}
 
 function vaultRows(hosts: Connection[], folders: Folder[], collapsed: ReadonlySet<string>): HostPickerRow[] {
   const known = new Set(folders.map((f) => f.id));

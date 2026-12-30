@@ -87,6 +87,7 @@
       "unnamedKey": "未命名密钥",
       "sshKeyFallback": "SSH 密钥",
       "actionSkip": "跳过",
+      "actionAnswers": "添加应答",
       "actionInclude": "导入",
       "actionOverwrite": "覆盖",
       "resultImportedSuccess_one": "成功导入 {{count}} 个项目{{vaultNote}}。",
@@ -107,7 +108,10 @@
         "includeOutside": "~/.ssh 之外的 Include：未读取",
         "key": "IdentityFile 路径包含无法解析的占位符",
         "proxyCommand": "暂不支持 ProxyCommand",
-        "unreadable": "无法读取：Termius 没有为这些记录保存 ID"
+        "unreadable": "无法读取：Termius 没有为这些记录保存 ID",
+        "logonActions": "无法读取 Logon Actions。请手动为此主机设置自动应答",
+        "logonActionsHosts": "已跳过，未添加 Logon Actions：有多个主机或会话使用此地址",
+        "logonActionsKept": "未添加 Logon Actions：此主机已有自动应答"
       }
     },
     "fileInput": {

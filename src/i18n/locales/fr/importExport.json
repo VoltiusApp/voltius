@@ -98,6 +98,7 @@
       "unnamedKey": "Clé sans nom",
       "sshKeyFallback": "Clé SSH",
       "actionSkip": "Ignorer",
+      "actionAnswers": "Ajouter les réponses",
       "actionInclude": "Importer",
       "actionOverwrite": "Écraser",
       "resultImportedSuccess_one": "{{count}} élément importé avec succès{{vaultNote}}.",
@@ -125,7 +126,10 @@
         "includeOutside": "Include hors de ~/.ssh : non lu",
         "key": "Le chemin IdentityFile contient des jetons impossibles à résoudre",
         "proxyCommand": "ProxyCommand n'est pas encore pris en charge",
-        "unreadable": "Illisibles : Termius n'a enregistré aucun identifiant pour ces éléments"
+        "unreadable": "Illisibles : Termius n'a enregistré aucun identifiant pour ces éléments",
+        "logonActions": "Logon Actions illisibles. Configurez les réponses automatiques de cet hôte à la main",
+        "logonActionsHosts": "Ignorée, Logon Actions non ajoutées : plusieurs hôtes ou sessions ont cette adresse",
+        "logonActionsKept": "Logon Actions non ajoutées : cet hôte a déjà des réponses automatiques"
       }
     },
     "fileInput": {

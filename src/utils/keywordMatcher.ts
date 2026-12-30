@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@/utils/escapeRegExp";
 import { compilePattern } from "./keywordPatterns";
 
 export const ANSI_SLOTS = [
@@ -140,8 +141,6 @@ const UNSPACED = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}\\p{s
 const startsBounded = new RegExp(`^(?![${UNSPACED}])${WORD_CHAR}`, "u");
 const endsBounded = new RegExp(`(?![${UNSPACED}])${WORD_CHAR}$`, "u");
 const endsInWordChar = new RegExp(`${WORD_CHAR}$`, "u");
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function compileKeywordRules(rules: KeywordRule[]): KeywordMatcher | null {
   const colors = new Map<string, AnsiSlot>();

@@ -80,6 +80,7 @@
       "unnamedKey": "未命名金鑰",
       "sshKeyFallback": "SSH 金鑰",
       "actionSkip": "略過",
+      "actionAnswers": "新增應答",
       "actionInclude": "匯入",
       "actionOverwrite": "覆寫",
       "resultImportedSuccess_other": "已成功匯入 {{count}} 個項目{{vaultNote}}。",
@@ -99,7 +100,10 @@
         "includeOutside": "位於 ~/.ssh 之外的 Include 檔案：未讀取",
         "key": "IdentityFile 路徑包含無法解析的權杖",
         "proxyCommand": "目前尚未支援 ProxyCommand",
-        "unreadable": "無法讀取：Termius 沒有為這些記錄儲存 ID"
+        "unreadable": "無法讀取：Termius 沒有為這些記錄儲存 ID",
+        "logonActions": "無法讀取 Logon Actions。請手動為此主機設定自動應答",
+        "logonActionsHosts": "已略過，未新增 Logon Actions：有多個主機或工作階段使用此位址",
+        "logonActionsKept": "未新增 Logon Actions：此主機已有自動應答"
       }
     },
     "fileInput": {

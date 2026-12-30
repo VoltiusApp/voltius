@@ -89,6 +89,7 @@
       "unnamedKey": "Adsız anahtar",
       "sshKeyFallback": "SSH anahtarı",
       "actionSkip": "Atla",
+      "actionAnswers": "Yanıtları ekle",
       "actionInclude": "İçe aktar",
       "actionOverwrite": "Üzerine yaz",
       "resultImportedSuccess_one": "{{count}} öğe başarıyla içe aktarıldı{{vaultNote}}.",
@@ -112,7 +113,10 @@
         "includeOutside": "~/.ssh dışındaki Include: okunmadı",
         "key": "IdentityFile yolu çözümlenemeyen belirteçler içeriyor",
         "proxyCommand": "ProxyCommand henüz desteklenmiyor",
-        "unreadable": "Okunamadı: Termius bu kayıtlar için bir kimlik kaydetmemiş"
+        "unreadable": "Okunamadı: Termius bu kayıtlar için bir kimlik kaydetmemiş",
+        "logonActions": "Logon Actions okunamadı. Bu ana bilgisayar için otomatik yanıtları elle ayarlayın",
+        "logonActionsHosts": "Atlandı, Logon Actions eklenmedi: bu adres birden fazla ana bilgisayarda veya oturumda var",
+        "logonActionsKept": "Logon Actions eklenmedi: bu ana bilgisayarın zaten otomatik yanıtları var"
       }
     },
     "fileInput": {
