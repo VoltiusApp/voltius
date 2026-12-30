@@ -42,7 +42,7 @@
       "title": "Réponses automatiques",
       "purpose": "Pour les serveurs qui posent une question après la connexion, comme un menu. Pour simplement lancer une commande, utilisez plutôt « Commande de session avant ». Ne s'exécute que dans un nouveau shell.",
       "purposeTelnet": "Pour les appareils avec leur propre invite de connexion ou un menu. Avec des réponses ici, Voltius n'envoie plus de lui-même le nom d'utilisateur et le mot de passe enregistrés. Les réponses s'exécutent à chaque connexion.",
-      "purposeSerial": "Pour les appareils qui demandent un identifiant ou affichent un menu. Les réponses s'exécutent à chaque ouverture du port. Beaucoup de consoles n'affichent leur invite qu'après un appui sur Entrée.",
+      "purposeSerial": "Pour les appareils qui affichent une invite de connexion ou un menu. Les réponses s'exécutent à chaque ouverture du port. Beaucoup de consoles n'affichent leur invite qu'après un appui sur Entrée.",
       "hint": "Voltius attend le texte, tape votre réponse et appuie sur Entrée. « Attendre » est une expression régulière sensible à la casse : écrivez `\\$` pour `$`. Les réponses sont enregistrées et synchronisées en texte brut : n'y mettez pas de mots de passe.",
       "expectPlaceholder": "Vide : taper tout de suite",
       "sendPlaceholder": "Commande ou réponse",

@@ -7,7 +7,7 @@ const own = { id: "c1", name: "box", host: "10.0.0.1", port: 22, username: "u", 
 
 const answers = own.login_scripts;
 const olt = { id: "t1", name: "olt", host: "10.0.0.5", port: 23, username: "admin", connection_type: "telnet", login_scripts: answers } as unknown as Connection;
-const console1 = { id: "p1", name: "console", host: "", port: 0, connection_type: "serial", serial_port: "COM3", login_scripts: answers } as unknown as Connection;
+const console1 = { id: "p1", name: "console", host: "", port: 0, connection_type: "serial", serial_port: "COM3", terminal_encoding: "gbk", login_scripts: answers } as unknown as Connection;
 
 const h = vi.hoisted(() => ({
   telnetConnect: vi.fn(async (_c: unknown, _id: string) => {}),
@@ -126,6 +126,15 @@ describe("SSH login scripts", () => {
   });
 });
 
+/** A Telnet tab whose first dial hangs until `failFirst`. */
+async function hangingDial() {
+  let failFirst: (e: Error) => void = () => {};
+  h.telnetConnect.mockImplementationOnce(() => new Promise<void>((_, reject) => { failFirst = reject; }));
+  void useSessionStore.getState().connect("t1");
+  await settle();
+  return { id: useSessionStore.getState().sessions[0].id, failFirst };
+}
+
 describe("Telnet login scripts", () => {
   test("listen before the dial and start once it is up, on every reconnect too", async () => {
     const id = await useSessionStore.getState().connect("t1");
@@ -137,6 +146,29 @@ describe("Telnet login scripts", () => {
     await useSessionStore.getState().reconnectAttempt(id);
     // The old connection's last output must not reach the new run.
     expect(h.order).toEqual(["close", "arm", "dial", "start", "close", "arm", "dial", "start"]);
+  });
+
+  test("a slow dial that fails late leaves the answers of the reconnect alone", async () => {
+    const { id, failFirst } = await hangingDial();
+    const second = { start: vi.fn(), cancel: vi.fn() };
+    h.arm.mockImplementationOnce(async () => second);
+    const again = useSessionStore.getState().reconnect(id);
+    await settle();
+    failFirst(new Error("timed out"));
+    await again;
+    await settle();
+    expect(second.start).toHaveBeenCalledTimes(1);
+    expect(second.cancel).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().sessions[0].status).toBe("connected");
+  });
+
+  test("a tab closed while its reconnect waits is not dialled again", async () => {
+    const { id, failFirst } = await hangingDial();
+    const again = useSessionStore.getState().reconnect(id);
+    await useSessionStore.getState().disconnect(id);
+    failFirst(new Error("Connection cancelled."));
+    await again;
+    expect(h.telnetConnect).toHaveBeenCalledTimes(1);
   });
 
   test("a failed dial cancels them", async () => {
@@ -154,7 +186,8 @@ describe("serial login scripts", () => {
     await settle();
     const opened = ["arm", "open", "pre", "start"];
     expect(h.order).toEqual(opened);
-    expect(h.arm).toHaveBeenCalledWith(expect.objectContaining({ id, type: "serial" }), answers, undefined, "console");
+    expect(h.arm).toHaveBeenCalledWith(expect.objectContaining({ id, type: "serial" }), answers, "gbk", "console");
+    expect(useSessionStore.getState().sessions[0].encoding).toBe("gbk");
     h.order = [];
     await useSessionStore.getState().reconnect(id);
     await settle();

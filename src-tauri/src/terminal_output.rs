@@ -159,7 +159,8 @@ impl OutputStream {
 }
 
 /// Output streams by session id. Entries outlive a transport (an SSH reconnect
-/// reuses its id) and go when the frontend detaches or the local shell is closed.
+/// reuses its id) and go when the frontend detaches, unless output is still held for
+/// the terminal, or when the local shell or Telnet session is closed.
 pub struct TerminalOutputs {
     window: Duration,
     streams: Mutex<HashMap<String, Arc<OutputStream>>>,

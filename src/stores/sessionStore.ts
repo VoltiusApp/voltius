@@ -700,6 +700,7 @@ function createSerialSession(
     status: "connecting",
     type: "serial",
     serialConfig: serialParams,
+    encoding: connection.terminal_encoding,
   };
 
   addSession(set, session, options);
@@ -745,10 +746,14 @@ function createTelnetSession(
  */
 async function dialTelnet(connection: Connection, sessionId: string, redial = false) {
   if (!getToggle("telnet")) throw new Error(i18n.t("common.error.telnetDisabled"));
-  if (redial) await telnetDisconnect(sessionId, true);
-  await armLoginScripts(sessionId, connection);
-  await telnetConnect(connection, sessionId);
-  loginScriptRuns.get(sessionId)?.start();
+  // One at a time: a slower earlier dial would start or cancel the answers of this one.
+  await withSessionConnectLock(sessionId, async () => {
+    if (redial) await telnetDisconnect(sessionId, true);
+    await armLoginScripts(sessionId, connection);
+    if (!sessionById(sessionId)) return;
+    await telnetConnect(connection, sessionId);
+    loginScriptRuns.get(sessionId)?.start();
+  });
 }
 
 async function connectTelnetSession(set: SessionSetter, connection: Connection, sessionId: string, redial = false) {
@@ -822,14 +827,14 @@ async function openSerialPort(
   connection: Connection | undefined,
   patch: Partial<TerminalSession> = {},
 ) {
-  if (connection) {
-    await armLoginScripts(sessionId, connection);
+  await withSessionConnectLock(sessionId, async () => {
+    if (connection) await armLoginScripts(sessionId, connection);
     // A tab closed meanwhile would leave the port open with nothing to close it.
     if (!sessionById(sessionId)) return;
-  }
-  const serialLines = await serialConnect(params);
-  patchSession(set, sessionId, { ...patch, serialLines });
-  if (connection) runPreThenLoginScripts(connection, sessionId, "serial");
+    const serialLines = await serialConnect(params);
+    patchSession(set, sessionId, { ...patch, serialLines });
+    if (connection) runPreThenLoginScripts(connection, sessionId, "serial");
+  });
 }
 
 /** Mark a session connecting again, clearing any previous failure. */

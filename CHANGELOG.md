@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Serial hosts now use the terminal encoding set in their settings.
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
 - SSH connects to switches and other devices whose key exchange uses a 2048-bit group, instead of stopping with "Key exchange init failed" (#1327).
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
