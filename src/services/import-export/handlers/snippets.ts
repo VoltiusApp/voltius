@@ -31,6 +31,7 @@ export const snippetsHandler: DataTypeHandler = {
         _connection_eids: s.targets.connection_ids.map(id => ctx.connectionEidMap.get(id) ?? id),
         // The snippet's own vault is left out: the tag then means the vault it is imported to.
         tags: s.targets.tags.map(t => vaultIdOfTag(t, s) === vaultIdOf(s) ? { tag: t.tag } : t),
+        background: s.targets.background,
       },
       tags: [...s.tags],
       favorite: s.favorite,
@@ -73,7 +74,7 @@ export const snippetsHandler: DataTypeHandler = {
       steps,
       description: s.description,
       database: s.database,
-      targets: s.targets && { connection_ids: hostIds ?? [], tags: (s.targets.tags ?? []).map(t => ({ ...t, vault_id: t.vault_id ?? ctx.vault_id })) },
+      targets: s.targets && { connection_ids: hostIds ?? [], tags: (s.targets.tags ?? []).map(t => ({ ...t, vault_id: t.vault_id ?? ctx.vault_id })), background: s.targets.background },
       tags: ctx.tag ? [...s.tags, ctx.tag] : s.tags,
       favorite: s.favorite,
       only_for_connection_tags: s.only_for_connection_tags,

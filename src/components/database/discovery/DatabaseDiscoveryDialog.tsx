@@ -22,7 +22,8 @@ import { allConnections } from "@/stores/connectionStore";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { usePermissions } from "@/hooks/usePermission";
 import { closeDatabaseDiscovery, useDatabaseDiscoveryStore } from "@/stores/databaseDiscoveryStore";
-import { cancelDiscovery, discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
+import { discoverDatabases, discoveryErrorMessage, importDiscovered } from "@/services/databaseDiscovery";
+import { cancelConnect } from "@/services/authPrompt";
 import { appToast } from "@/services/appToast";
 import { GREYED_CLASS, reasonTitle } from "@/components/shared/greyed";
 import { useCopyText } from "@/hooks/useCopyText";
@@ -91,7 +92,7 @@ function DiscoveryContent({ source, frame }: { source: Connection; frame: Frame 
       (err) => { if (live) setPhase({ kind: "error", message: discoveryErrorMessage(err) }); },
     ).finally(() => { live = false; });
     return () => {
-      if (live) void cancelDiscovery(discoveryId);
+      if (live) void cancelConnect(discoveryId);
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -393,6 +393,27 @@ describe("runSnippetSequence — saved targets", () => {
     expect(sftpUpload).not.toHaveBeenCalled();
   });
 
+  it("runs without terminals: scripts are joined, a failure is settled by host", async () => {
+    const db = mkConn({ id: "db", name: "db", connection_type: "ssh" });
+    const headless = {
+      start: vi.fn(), settled: vi.fn(), report: vi.fn(),
+      script: vi.fn(async (host: Connection, _content: string) => { if (host.id === "db") throw new Error("exit 1"); }),
+    };
+    const snippet = only("web", {
+      targets: { connection_ids: ["web", "db"], tags: [], background: true },
+      steps: [{ kind: "script", content: "cd /srv" }, { kind: "script", content: "ls" }],
+    });
+    useConnectionStore.setState({ connections: [web, db] });
+    const targets = [web, db].map((connection) => ({ kind: "connection" as const, connection }));
+    const res = (await runSnippetSequence(snippet, targets, () => {}, undefined, { headless })) as SequenceRunResult;
+    expect(headless.start).toHaveBeenCalledWith([web, db]);
+    expect(headless.script.mock.calls).toEqual([[web, "cd /srv\nls"], [db, "cd /srv\nls"]]);
+    expect(headless.settled).toHaveBeenCalledWith(web, undefined);
+    expect(headless.settled).toHaveBeenCalledWith(db, "exit 1");
+    expect(res.openedSessionIds).toEqual([]);
+    expect(res.report).toBe(headless.report);
+  });
+
   it("applies the targets of a snippet it calls", async () => {
     useSnippetStore.setState({ snippets: [only("web", { id: "inner" })] });
     const outer = only("web", { id: "outer", targets: undefined, steps: [{ kind: "snippet", snippet_id: "inner" }] });

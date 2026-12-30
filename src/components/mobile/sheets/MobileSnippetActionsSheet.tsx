@@ -7,6 +7,7 @@ import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { useOtherVaultOptions } from "@/hooks/useVaultOptions";
 import { usePermissions } from "@/hooks/usePermission";
 import { useEffectivePinned } from "@/hooks/useEffectivePinned";
+import { useLastSnippetRun } from "@/hooks/useLastSnippetRun";
 import { snippetToForm } from "@/utils/snippetForm";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { useAllSnippetFolders } from "@/hooks/useAllSnippetFolders";
@@ -39,6 +40,7 @@ export default function MobileSnippetActionsSheet({ snippetId }: { snippetId: st
   const vaultTargets = useOtherVaultOptions(snippet?.vault_id);
   const can = usePermissions();
   const [mode, setMode] = useState<Mode>("menu");
+  const lastRun = useLastSnippetRun(snippet);
 
   if (!snippet) return null;
   const currentVaultId = snippet.vault_id ?? "personal";
@@ -83,6 +85,7 @@ export default function MobileSnippetActionsSheet({ snippetId }: { snippetId: st
           closeSheet();
         } },
     ] : []),
+    ...(lastRun ? [{ icon: lastRun.icon, label: lastRun.label, slug: "last-run", reads: true, disabledReason: lastRun.disabledReason, onTap: () => { closeSheet(); lastRun.open(); } }] : []),
     ...(shareable ? [{ icon: "lucide:share-2", label: t("mobile.share.action"), slug: "share", reads: true, onTap: () => {
       closeSheet();
       if (!shareText(shareable, snippet.name)) appToast("error", t(shareable.length > MAX_SHARE_TEXT ? "mobile.share.tooLong" : "mobile.share.failed"));

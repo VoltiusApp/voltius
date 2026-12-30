@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, test, vi } from "vitest";
+import type { Connection, Snippet } from "@/types";
+
+const h = vi.hoisted(() => ({
+  invoke: vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => 0),
+  toast: vi.fn(),
+}));
+vi.mock("@/lib/invoke", () => ({
+  invoke: h.invoke,
+  Channel: class { constructor(public onmessage: (chunk: ArrayBuffer) => void) {} },
+}));
+vi.mock("@/services/authPrompt", () => ({
+  withConnectPrompts: (_event: string, _id: string, _conn: Connection, _interactive: boolean, run: () => Promise<unknown>) => run(),
+  cancelConnect: vi.fn(async () => {}),
+}));
+vi.mock("@/services/sftpTarget", () => ({
+  dialAsLastHop: vi.fn(async (conn: Connection) => ({ jumpHosts: [{ host: conn.host }], proxy: null, knock: null, legacyAlgorithms: false })),
+}));
+vi.mock("@/services/snippetNotify", () => ({ notifySnippets: h.toast }));
+
+import { cancelConnect } from "@/services/authPrompt";
+import { appendOutput, useSnippetRunStore } from "@/stores/snippetRunStore";
+import { backgroundRun, showIfRunning, stopHostRun } from "./snippetBackgroundRun";
+
+const snippet = { id: "s1", name: "Update" } as Snippet;
+const host = (id: string) => ({ id, name: id, host: `${id}.example` }) as Connection;
+const web = host("web");
+const db = host("db");
+const results = () => useSnippetRunStore.getState().runs.s1.hosts;
+
+type RunArgs = { runId: string; command: string; onOutput: { onmessage: (chunk: Uint8Array) => void } };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.invoke.mockResolvedValue(0);
+  useSnippetRunStore.setState({ runs: {}, shownId: null });
+});
+
+test("a run opens its results and keeps each host's output, also when a character is split", async () => {
+  h.invoke.mockImplementation(async (_cmd, args) => {
+    const { onOutput } = args as RunArgs;
+    const bytes = new TextEncoder().encode("é\n");
+    onOutput.onmessage(bytes.slice(0, 1));
+    onOutput.onmessage(bytes.slice(1));
+    return 0;
+  });
+  const run = backgroundRun(snippet);
+  run.start([web, db]);
+  expect(useSnippetRunStore.getState().shownId).toBe("s1");
+  await run.script(web, "uptime");
+  run.settled(web);
+  expect(h.invoke).toHaveBeenCalledWith("ssh_run_command", expect.objectContaining({ command: "uptime", jumpHosts: [{ host: "web.example" }] }));
+  expect(results().map((r) => [r.status, r.output])).toEqual([["done", "é\n"], ["running", ""]]);
+});
+
+test.each([1, null])("exit status %s is a failure", async (code) => {
+  h.invoke.mockResolvedValue(code);
+  const run = backgroundRun(snippet);
+  run.start([web]);
+  await expect(run.script(web, "false")).rejects.toThrow();
+});
+
+test("stopping a host ends its command, skips its later steps and stays stopped", async () => {
+  const run = backgroundRun(snippet);
+  run.start([web, db]);
+  stopHostRun("s1", results()[0]);
+  expect(cancelConnect).toHaveBeenCalledWith(results()[0].id);
+  await run.script(web, "uptime");
+  expect(h.invoke).not.toHaveBeenCalled();
+  run.settled(web, "Transfer cancelled");
+  expect(results().map((r) => r.status)).toEqual(["stopped", "running"]);
+});
+
+test("a host stopped while it is being prepared never runs its command", async () => {
+  const run = backgroundRun(snippet);
+  run.start([web]);
+  const script = run.script(web, "uptime").catch(() => {});
+  stopHostRun("s1", results()[0]);
+  await script;
+  expect(h.invoke).not.toHaveBeenCalled();
+});
+
+test("a run still going is shown rather than started again", () => {
+  const run = backgroundRun(snippet);
+  run.start([web]);
+  useSnippetRunStore.getState().show(null);
+  expect(showIfRunning("s1")).toBe(true);
+  expect(useSnippetRunStore.getState().shownId).toBe("s1");
+  run.settled(web);
+  expect(showIfRunning("s1")).toBe(false);
+});
+
+test("the end is announced only when the results are closed", () => {
+  const run = backgroundRun(snippet);
+  run.start([web]);
+  run.settled(web, "no");
+  run.report();
+  expect(h.toast).not.toHaveBeenCalled();
+  useSnippetRunStore.getState().show(null);
+  run.report();
+  expect(h.toast).toHaveBeenCalledWith(expect.any(String), "warning", 8000, expect.anything());
+});
+
+test("a long output keeps its end", () => {
+  const kept = appendOutput("b".repeat(1_000_000))({ output: "a", cut: false } as never);
+  expect(kept.cut).toBe(true);
+  expect(kept.output).toBe("b".repeat(1_000_000));
+});

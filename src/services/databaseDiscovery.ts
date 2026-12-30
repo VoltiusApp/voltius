@@ -1,11 +1,10 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { describeError } from "@/services/backendErrors";
-import { connectionJumpHost } from "@/services/credentials";
 import { dockerEngineFor } from "@/services/dockerEngine";
 import { emptyHostSecrets, saveHostFromForm } from "@/services/hostForm";
-import { prepareSshDial } from "@/services/sftpTarget";
-import { cancelAuthPrompt, withConnectPrompts } from "@/services/authPrompt";
+import { dialAsLastHop } from "@/services/sftpTarget";
+import { withConnectPrompts } from "@/services/authPrompt";
 import { allConnections } from "@/stores/connectionStore";
 import { importRows, type DiscoveredHost, type DiscoveryResult, type DiscoveryRow } from "@/components/database/discovery/discovery";
 import type { Connection } from "@/types";
@@ -18,19 +17,9 @@ const FAILED = "docker_failed: ";
 export async function discoverDatabases(source: Connection, discoveryId: string, sessionId: string | undefined): Promise<DiscoveryResult> {
   const engine = dockerEngineFor(source.id) ?? null;
   if (sessionId) return invoke<DiscoveryResult>("docker_discover_databases", { discoveryId, sessionId, engine });
-  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(source, `ssh-step-${discoveryId}`);
-  return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () => invoke<DiscoveryResult>("docker_discover_databases", {
-    discoveryId,
-    jumpHosts: [...jumpHosts, connectionJumpHost(source, creds)],
-    proxy: proxy ?? null,
-    knock: knock ?? null,
-    engine,
-  }));
-}
-
-/** Stops the discovery and refuses its open sign-in question, if any. */
-export async function cancelDiscovery(discoveryId: string): Promise<void> {
-  await Promise.all([invoke("docker_discover_cancel", { discoveryId }), cancelAuthPrompt(discoveryId)]);
+  const dial = await dialAsLastHop(source, `ssh-step-${discoveryId}`);
+  return withConnectPrompts("ssh-auth-prompt", discoveryId, source, true, () =>
+    invoke<DiscoveryResult>("docker_discover_databases", { discoveryId, ...dial, engine }));
 }
 
 export function discoveryErrorMessage(err: unknown): string {

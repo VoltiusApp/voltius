@@ -16,9 +16,11 @@ import { toggledList } from "@/utils/toggled";
 
 const NONE: SnippetTargets = { connection_ids: [], tags: [] };
 
-export function SnippetTargetsField({ value: targets, vaultId, onChange }: {
+export function SnippetTargetsField({ value: targets, vaultId, needsTerminal, onChange }: {
   value?: SnippetTargets;
   vaultId: string;
+  /** Why the snippet can't run in the background, if it can't. */
+  needsTerminal?: string | null;
   onChange: (value: SnippetTargets | undefined) => void;
 }) {
   const { t } = useTranslation();
@@ -29,6 +31,7 @@ export function SnippetTargetsField({ value: targets, vaultId, onChange }: {
   // Teammates only see their team's hosts, so a team snippet can only name those.
   const hostVault = inTeam ? vaultId : undefined;
   const mayConnect = useConnectCheck();
+  const background = !!value.background && !needsTerminal;
   const hosts = savedTargetHosts({ targets: value, vault_id: vaultId }, connections.filter(mayConnect));
   const vaults = useVaultOptions();
 
@@ -89,6 +92,18 @@ export function SnippetTargetsField({ value: targets, vaultId, onChange }: {
               onRemove={({ key }) => onChange({ ...value, tags: value.tags.filter((tag) => targetTagKey(tag, { vault_id: vaultId }) !== key) })}
             />
           </div>
+          <div>
+            <label className={formLabelClass} style={formLabelStyle}>{t("snippets.targets.whereLabel")}</label>
+            <ChoiceButtons
+              options={[
+                { value: "terminals", label: t("snippets.targets.inTerminals") },
+                { value: "background", label: t("snippets.targets.inBackground"), reason: needsTerminal },
+              ]}
+              value={background ? "background" : "terminals"}
+              onChange={(v) => onChange({ ...value, background: v === "background" || undefined })}
+            />
+          </div>
+          <FormHint>{t(background ? "snippets.targets.backgroundHint" : "snippets.targets.terminalsHint")}</FormHint>
         </>
       )}
     </>

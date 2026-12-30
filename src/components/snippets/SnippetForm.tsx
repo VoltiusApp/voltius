@@ -330,7 +330,12 @@ function SnippetFormEditor({ initial, draft, onSubmit, onClose, onDuplicate, onD
         </FormSection>
 
         <FormSection label={t("snippets.targets.section")}>
-          <SnippetTargetsField value={targets} vaultId={vaultId} onChange={(next) => { markDirty(); setTargets(next); }} />
+          <SnippetTargetsField
+            value={targets}
+            vaultId={vaultId}
+            needsTerminal={sudoPasswordUse({ steps }) && t("snippets.targets.sudoNeedsTerminal")}
+            onChange={(next) => { markDirty(); setTargets(next); }}
+          />
         </FormSection>
 
         {/* ── Contextual filters ── */}

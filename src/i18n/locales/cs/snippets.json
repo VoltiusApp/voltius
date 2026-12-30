@@ -156,7 +156,40 @@
       "manyTabs_one": "Tento snippet otevře {{count}} novou kartu.",
       "manyTabs_few": "Tento snippet otevře {{count}} nové karty.",
       "manyTabs_many": "Tento snippet otevře {{count}} nové karty.",
-      "manyTabs_other": "Tento snippet otevře {{count}} nových karet."
+      "manyTabs_other": "Tento snippet otevře {{count}} nových karet.",
+      "whereLabel": "Kde se spustí",
+      "inTerminals": "V terminálech",
+      "inBackground": "Na pozadí",
+      "terminalsHint": "Použije otevřenou kartu hosta, pokud je volná, jinak otevře novou.",
+      "backgroundHint": "Neotevře žádnou kartu a zobrazí výsledek pro každý host. Příkaz, který se na něco zeptá, selže, protože nemá kdo odpovědět.",
+      "sudoNeedsTerminal": "Uložené heslo sudo lze zadat jen do terminálu"
+    },
+    "runs": {
+      "last": "Poslední výsledky",
+      "none": "Tento snippet od spuštění aplikace na pozadí neběžel",
+      "show": "Zobrazit výsledky",
+      "finished": "Dokončeno {{finished}} z {{total}}",
+      "failedCount_one": "{{count}} selhal",
+      "failedCount_few": "{{count}} selhaly",
+      "failedCount_many": "{{count}} selhalo",
+      "failedCount_other": "{{count}} selhalo",
+      "status": {
+        "running": "Běží",
+        "done": "Hotovo",
+        "failed": "Selhalo",
+        "stopped": "Zastaveno"
+      },
+      "exitCode": "Selhalo s návratovým kódem {{code}}",
+      "noExitCode": "Spojení skončilo dříve než příkaz",
+      "noOutput": "Žádný výstup",
+      "cut": "Uchovává se jen konec výstupu.",
+      "stop": "Zastavit",
+      "stopAll": "Zastavit vše",
+      "toastDone": "{{name}}: dokončeno.",
+      "toastFailed_one": "{{name}}: selhalo na {{count}} hostu.",
+      "toastFailed_few": "{{name}}: selhalo na {{count}} hostech.",
+      "toastFailed_many": "{{name}}: selhalo na {{count}} hostu.",
+      "toastFailed_other": "{{name}}: selhalo na {{count}} hostech."
     },
     "page": {
       "emptyState": {

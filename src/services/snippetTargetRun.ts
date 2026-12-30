@@ -8,7 +8,8 @@ import { interactionWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { canConnect } from "@/services/permissionsFromStores";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 import type { RunTarget } from "@/services/sftpTarget";
-import { notifySnippets, reportSequenceResult, runSnippetSequence } from "@/services/snippetSequence";
+import { backgroundRun, showIfRunning } from "@/services/snippetBackgroundRun";
+import { notifySnippets, reportSequenceResult, runSnippetSequence, type HeadlessRun } from "@/services/snippetSequence";
 import { savedTargetHosts } from "@/services/snippetTargets";
 import { shellState, sudoPasswordUse } from "@/services/sudoPassword";
 import { runSudoPasswordSnippet } from "@/services/sudoPasswordRun";
@@ -38,14 +39,15 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
   const hosts = saved.filter((_, i) => allowed[i]);
   if (hosts.length === 0) return notifySnippets(i18n.t("snippets.targets.noneLeft"), "error");
 
-  const start = async (targets: RunTarget[]) => {
+  const start = async (targets: RunTarget[], headless?: HeadlessRun) => {
     useSnippetStore.getState().trackUsed(snippet.id);
     useSnippetRecentStore.getState().add({
       snippetId: snippet.id, execute, timestamp: Date.now(),
       targets: hosts.map((c) => ({ connectionId: c.id, connectionName: connectionDisplayName(c), sessionType: "ssh" })),
     });
     surfaceSessions(targets.flatMap((target) => (target.kind === "session" ? [target.sessionId] : [])), scope);
-    const result = await runSnippetSequence(snippet, targets, useSnippetStore.getState().enqueuePendingSequence, undefined, { execute, retarget: () => runTargets(hosts) });
+    const options = headless ? { execute, headless } : { execute, retarget: () => runTargets(hosts) };
+    const result = await runSnippetSequence(snippet, targets, useSnippetStore.getState().enqueuePendingSequence, undefined, options);
     if (result !== "prompting") reportSequenceResult(result);
   };
 
@@ -56,6 +58,11 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
     // The prompt can be that of an ssh to another host.
     const { isTerminalShown, onFirstHost } = await import("@/hooks/useTerminal");
     return runSudoPasswordSnippet(snippet, open, execute, (id) => !isTerminalShown(id) || !onFirstHost(id));
+  }
+
+  if (execute && snippet.targets?.background) {
+    if (showIfRunning(snippet.id)) return;
+    return start(hosts.map((connection) => ({ kind: "connection", connection })), backgroundRun(snippet));
   }
 
   const targets = await runTargets(hosts);
