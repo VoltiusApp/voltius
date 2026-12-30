@@ -1,0 +1,5 @@
+# actionlint does not know the workflow key "cache-mode" yet.
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      - 'unexpected key "cache-mode"'

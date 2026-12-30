@@ -1,0 +1,48 @@
+name: checks
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Also runs shellcheck over the scripts inside the workflows.
+      - name: actionlint
+        run: docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+      # The perf benches and the skills are run by hand. sample.sh is a fragment sent to the host.
+      - name: shellcheck
+        run: |
+          git ls-files '*.sh' ':!scripts/perf/linux' ':!.claude' ':!src-tauri/src/metrics/sample.sh' > "$RUNNER_TEMP/scripts"
+          xargs docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 -x --severity=warning < "$RUNNER_TEMP/scripts"
+
+  # Fails when a pull request adds a package version with a known vulnerability.
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate

@@ -350,6 +350,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.toggles.collapse-snippet-folders",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.toggles.paste-image-as-path",
     "type": "bool",
     "enforced": true,
@@ -767,6 +773,12 @@
   },
   {
     "id": "appSettings.toggles.command-history",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.toggles.collapse-snippet-folders",
     "type": "bool",
     "enforced": true,
     "defaultApplied": true

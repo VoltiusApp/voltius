@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+
+### Changed
+
+- Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
+
 ### Fixed
 
 - Deleting an SSH key that hosts or identities still use now asks first and names them.
+- Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
+- On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 
 ## [0.100.0] - 2026-12-29
 
@@ -44,7 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 - Plugins are now told when a host uses the global proxy, not only when it has its own.
 - Ctrl+Shift+R, Ctrl+R and F5 no longer reload the whole app on Windows, and Ctrl+P no longer opens a print dialog.
-- On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 
 ### Security
 
