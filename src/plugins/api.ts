@@ -525,8 +525,10 @@ export interface LocalCommandTabSpec {
    *  the placeholder args are dropped so the CLI can fall back to its own config,
    *  the agent or a prompt. For a host that takes any key of the agent, an
    *  `-oIdentitiesOnly=yes` (one argument) right after `-i {keyFile}` goes with
-   *  them. OpenSSH uses its own agent, not one set in Voltius' settings, and with
-   *  IdentitiesOnly it skips a key the agent holds only as a certificate. Requires
+   *  them. With an agent path set in Voltius' settings, the program gets it as
+   *  `SSH_AUTH_SOCK`, unless `env` sets that itself. An `IdentityAgent` in the
+   *  user's OpenSSH config still comes first. With IdentitiesOnly OpenSSH
+   *  skips a key the agent holds only as a certificate. Requires
    *  the gated "local:key" permission, and View + Copy Secrets on the identity
    *  and key that supply the key material (each in its own vault), or on the
    *  connection when its key is stored inline. A public key needs no such rights. */

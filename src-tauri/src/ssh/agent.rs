@@ -12,7 +12,7 @@ use russh::client::{self, AuthResult};
 use russh::keys::agent::{client::AgentClient, AgentIdentity};
 use russh::keys::{HashAlg, PublicKey};
 use russh::MethodKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -94,41 +94,50 @@ fn check_path(path: &str) -> Result<(), String> {
     }
 }
 
+/// Where a set path leads, with `~/` resolved; `None` means the system's own agent.
+fn socket(path: &str) -> std::io::Result<Option<PathBuf>> {
+    if path.is_empty() {
+        return Ok(None);
+    }
+    check_path(path).map_err(|path| {
+        let error = format!("{path} is not a local socket or pipe");
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, error)
+    })?;
+    Ok(Some(match path.strip_prefix("~/") {
+        Some(rest) => dirs::home_dir()
+            .ok_or(std::io::ErrorKind::NotFound)?
+            .join(rest),
+        None => PathBuf::from(path),
+    }))
+}
+
 #[cfg(unix)]
 pub type Stream = tokio::net::UnixStream;
 #[cfg(windows)]
 pub type Stream = tokio::net::windows::named_pipe::NamedPipeClient;
 
 #[cfg(unix)]
-async fn open(path: &str) -> std::io::Result<Stream> {
-    let path = match path {
-        "" => std::env::var_os("SSH_AUTH_SOCK")
+async fn open(socket: Option<PathBuf>) -> std::io::Result<Stream> {
+    let path = match socket {
+        Some(path) => path,
+        None => std::env::var_os("SSH_AUTH_SOCK")
             .ok_or_else(|| {
                 std::io::Error::new(std::io::ErrorKind::NotFound, "SSH_AUTH_SOCK is not set")
             })?
             .into(),
-        _ => match path.strip_prefix("~/") {
-            Some(rest) => dirs::home_dir()
-                .ok_or(std::io::ErrorKind::NotFound)?
-                .join(rest),
-            None => std::path::PathBuf::from(path),
-        },
     };
     tokio::net::UnixStream::connect(path).await
 }
 
 #[cfg(windows)]
-async fn open(path: &str) -> std::io::Result<Stream> {
+async fn open(socket: Option<PathBuf>) -> std::io::Result<Stream> {
     const PIPE_BUSY: i32 = 231;
     const TRIES: u32 = 40;
-    let path = match path {
-        "" => r"\\.\pipe\openssh-ssh-agent",
-        _ => path,
-    };
+    let path = socket.unwrap_or_else(|| r"\\.\pipe\openssh-ssh-agent".into());
     let mut tries = 0;
     loop {
         tries += 1;
-        match tokio::net::windows::named_pipe::ClientOptions::new().open(path) {
+        match tokio::net::windows::named_pipe::ClientOptions::new().open(&path) {
             Err(e) if e.raw_os_error() == Some(PIPE_BUSY) && tries < TRIES => {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
@@ -139,14 +148,7 @@ async fn open(path: &str) -> std::io::Result<Stream> {
 
 /// The agent set on this device, or the system's own.
 pub async fn connect() -> std::io::Result<Stream> {
-    let path = saved_path();
-    if !path.is_empty() {
-        check_path(&path).map_err(|path| {
-            let error = format!("{path} is not a local socket or pipe");
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, error)
-        })?;
-    }
-    open(&path).await
+    open(socket(&saved_path())?).await
 }
 
 type Held<S> = (AgentClient<S>, Vec<AgentIdentity>);
@@ -436,6 +438,14 @@ pub async fn ssh_agent_keys() -> Result<Vec<AgentKey>, AppError> {
 #[tauri::command]
 pub fn ssh_agent_path() -> String {
     saved_path()
+}
+
+/// The agent set on this device as `SSH_AUTH_SOCK` takes it, which knows no `~`.
+/// `None` when a program should find the system's agent by itself.
+#[tauri::command]
+pub fn ssh_agent_socket() -> Result<Option<String>, AppError> {
+    let socket = socket(&saved_path()).map_err(unavailable)?;
+    Ok(socket.map(|path| path.to_string_lossy().into_owned()))
 }
 
 /// Kept on this device only. No synced setting, team vault or MCP tool reaches it.
@@ -825,6 +835,24 @@ mod tests {
         assert_eq!(device::read::<String>(&file), good[1]);
         save_path(&file, "").unwrap();
         assert_eq!(device::read::<String>(&file), "");
+    }
+
+    #[test]
+    fn a_program_is_handed_a_full_local_path() {
+        assert_eq!(socket("").unwrap(), None);
+        #[cfg(windows)]
+        {
+            let pipe = r"\\.\pipe\my-agent";
+            assert_eq!(socket(pipe).unwrap(), Some(pipe.into()));
+            assert!(socket(r"\\server\pipe\my-agent").is_err());
+        }
+        #[cfg(not(windows))]
+        {
+            let home = dirs::home_dir().unwrap();
+            assert_eq!(socket("~/a.sock").unwrap(), Some(home.join("a.sock")));
+            assert_eq!(socket("/a.sock").unwrap(), Some("/a.sock".into()));
+            assert!(socket("a.sock").is_err());
+        }
     }
 
     #[test]

@@ -41,8 +41,6 @@ export function SnapshotList({
     setCreating(true);
     try {
       await onCreate(vmid, name, snapshotInputDesc.trim());
-      onSnapshotInputChange("");
-      onSnapshotDescChange("");
     } catch (e) {
       getProxmoxApi()?.notifications.toast(t("snapshotFailed", { error: String(e) }), { severity: "error" });
     } finally {

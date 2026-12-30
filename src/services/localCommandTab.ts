@@ -11,6 +11,7 @@ import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
 import { findAnyKey } from "@/stores/keyStore";
 import { localProgramExists } from "@/services/local";
+import { sshAgentSocket } from "@/services/sshAgent";
 import type { LocalCommandTabSpec } from "@/plugins/api";
 
 /** Replaced in args with the path of the temporary key file the backend writes. */
@@ -119,6 +120,9 @@ export async function openLocalCommandTab(spec: LocalCommandTabSpec): Promise<st
       // The public key names the one to use; OpenSSH has the agent sign with it.
       keyContent = agentKey;
     }
+    // OpenSSH should ask the agent Voltius asks, unless the caller names another.
+    const agentSocket = await sshAgentSocket();
+    if (agentSocket) env.SSH_AUTH_SOCK ??= agentSocket;
   }
   const finalArgs = keyContent ? args : stripKeyPlaceholder(args, anyAgentKey);
   const hasPlaceholder = args.some((arg) => arg.includes(KEY_FILE_PLACEHOLDER));
