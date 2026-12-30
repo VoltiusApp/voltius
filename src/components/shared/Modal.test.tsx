@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Modal } from "@/components/shared/Modal";
 
@@ -180,4 +181,20 @@ test("an editable region without a tabindex is in the tab order, one with tabind
     // The editor is last in the tab order (the other editable region opted out), so Tab wraps to the first control.
     expect(document.activeElement).toBe(screen.getByText("first"));
   });
+});
+
+test("confirming with Enter does not press the button that opened the dialog", async () => {
+  function Opener() {
+    const [shown, setShown] = useState(false);
+    return (
+      <>
+        <button onClick={() => setShown(true)}>open</button>
+        {shown && <Modal onClose={() => {}} onEnter={() => setShown(false)} label="Sure?">text</Modal>}
+      </>
+    );
+  }
+  render(<Opener />);
+  await userEvent.click(screen.getByText("open"));
+  await userEvent.keyboard("{Enter}");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

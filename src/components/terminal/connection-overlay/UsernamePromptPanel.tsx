@@ -8,6 +8,7 @@ import { OverlayIdentityField } from "./OverlayIdentityField";
 import { identityOverride, type SaveTarget } from "./saveTarget";
 import type { ConnectRetryOverride } from "@/types";
 import { useWindowView } from "@/stores/workspaceWindowScope";
+import { answersEnterInPrompt } from "@/utils/answersEnter";
 
 export function UsernamePromptPanel({
   vaultId,
@@ -46,7 +47,7 @@ export function UsernamePromptPanel({
   // returns focus to document.body, so React's bubbling wouldn't reach the panel.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.shiftKey) return;
+      if (event.key !== "Enter" || event.shiftKey || answersEnterInPrompt(view.document.activeElement)) return;
       if (!hasValue) return;
       event.preventDefault();
       onSubmit(buildOverride(), true);
