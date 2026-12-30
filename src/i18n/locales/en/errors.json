@@ -18,6 +18,7 @@
     "remote-forward-denied": "The server refused the remote forward — the port may already be in use there, or forwarding is not allowed",
     "ssh-legacy-algorithms-required": "The server only offers older algorithms that are off by default ({{offered}}). Turn on \"Legacy Algorithms\" for this host to connect.",
     "ssh-no-common-algorithm": "The server only offers algorithms Voltius does not support: {{offered}}.",
+    "ssh-key-exchange-failed": "The key exchange with the server failed. Older devices often cause this with a Diffie-Hellman group below 2048 bits, which Voltius refuses. Newer firmware or another key exchange method on the device can help.",
     "ssh-key-rejected": "Public key authentication rejected",
     "ssh-key-certificate-mismatch": "Public key authentication rejected — the key's certificate is for another key or can't be read",
     "ssh-key-certificate-expired": "Public key authentication rejected — the key's certificate expired on {{expired}}",

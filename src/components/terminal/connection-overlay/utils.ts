@@ -46,7 +46,8 @@ export function activateStep(
 
 /** The step a failure belongs to when the backend reports it before announcing that step. */
 export function failedStepFor(code: BackendErrorCode | undefined, stepConfigs: readonly StepConfig[]): string | null {
-  const isNegotiation = code === "ssh-legacy-algorithms-required" || code === "ssh-no-common-algorithm";
+  const isNegotiation = code === "ssh-legacy-algorithms-required" || code === "ssh-no-common-algorithm"
+    || code === "ssh-key-exchange-failed";
   const isAuth = code === "ssh-auth-timeout" || code?.startsWith("ssh-tailscale-check-");
   const id = isNegotiation ? "handshake" : isAuth ? "authenticating" : null;
   return stepConfigs.some((step) => step.id === id) ? id : null;

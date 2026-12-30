@@ -1,6 +1,7 @@
 //! In-process SSH server for exercising `pipe::pump` against a real
 //! `direct-tcpip` channel.
 
+use russh::kex::dh::groups::DhGroup;
 use russh::keys::ssh_key::private::Ed25519Keypair;
 use russh::keys::PrivateKey;
 use russh::server::{Auth, ChannelOpenHandle, Msg as ServerMsg, Response, Session};
@@ -317,6 +318,37 @@ pub async fn connect_to_server(
     behavior: Behavior,
 ) -> Result<russh::client::Handle<TestClient>, russh::Error> {
     let port = spawn_server(server_preferred, behavior).await;
+    russh::client::connect(Arc::new(client_config), ("127.0.0.1", port), TestClient).await
+}
+
+/// Answers every group exchange with the same group, whatever the client asked for.
+struct FixedGroup(DhGroup);
+
+impl russh::server::Handler for FixedGroup {
+    type Error = russh::Error;
+
+    async fn lookup_dh_gex_group(
+        &mut self,
+        _: &russh::client::GexParams,
+    ) -> Result<Option<DhGroup>, Self::Error> {
+        Ok(Some(self.0.clone()))
+    }
+}
+
+/// Complete the key exchange with a server that offers `kex` and has only `group` for a group exchange.
+pub async fn connect_to_group_exchange(
+    client_config: russh::client::Config,
+    kex: &[russh::kex::Name],
+    group: DhGroup,
+) -> Result<russh::client::Handle<TestClient>, russh::Error> {
+    let config = russh::server::Config {
+        preferred: russh::Preferred {
+            kex: kex.to_vec().into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let port = serve_one(config, FixedGroup(group)).await;
     russh::client::connect(Arc::new(client_config), ("127.0.0.1", port), TestClient).await
 }
 
