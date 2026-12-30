@@ -203,7 +203,7 @@
       "secretsUploadPending": "移動しましたが、認証情報をまだアップロードできていません。このデバイスに保持され、次に保管庫が読み込まれたときに再試行されます: {{error}}",
       "failedToSaveTeamSecret": "チームのシークレットを保存できませんでした: {{status}}",
       "serverLacksTeamSecretType": "この Voltius サーバーは古いため、これをチーム保管庫に保存できません。管理者にサーバーのアップデートを依頼してから、もう一度保存してください。",
-      "personalOnlyTeamSecret": "TOTP シークレットは個人用の保管庫に保持され、チームとは共有されません。",
+      "personalOnlyTeamSecret": "TOTP シークレットと自動応答のシークレットは個人用の保管庫に保持され、チームとは共有されません。",
       "teamSecretRefused": "チーム保管庫がこれを受け付けなかったため、保存されませんでした: {{error}}",
       "teamSecretUploadPending": "まだチーム保管庫にアップロードされていません。Voltius を閉じるまで保持され、次に保管庫が読み込まれたときに再試行されます: {{error}}",
       "failedToLoadServerCapabilities": "サーバーが対応している機能を確認できませんでした（{{status}}）",

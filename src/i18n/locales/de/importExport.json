@@ -89,8 +89,10 @@
       "unnamedKey": "Unbenannter Schlüssel",
       "sshKeyFallback": "SSH-Schlüssel",
       "actionSkip": "Überspringen",
+      "actionAnswers": "Antworten ergänzen",
       "actionInclude": "Importieren",
       "actionOverwrite": "Überschreiben",
+      "overwriteUnclear": "Mehrere Hosts haben diese Adresse",
       "resultImportedSuccess_one": "{{count}} Element{{vaultNote}} erfolgreich importiert.",
       "resultImportedSuccess_other": "{{count}} Elemente{{vaultNote}} erfolgreich importiert.",
       "resultVaultNote": " in {{count}} Tresoren",
@@ -112,7 +114,10 @@
         "includeOutside": "Include außerhalb von ~/.ssh: nicht gelesen",
         "key": "IdentityFile-Pfad enthält Tokens, die nicht aufgelöst werden können",
         "proxyCommand": "ProxyCommand wird noch nicht unterstützt",
-        "unreadable": "Nicht lesbar: Termius hat für diese Einträge keine ID gespeichert"
+        "unreadable": "Nicht lesbar: Termius hat für diese Einträge keine ID gespeichert",
+        "logonActions": "Logon Actions konnten nicht gelesen werden. Automatische Antworten für diesen Host bitte von Hand einrichten",
+        "logonActionsHosts": "Übersprungen, Logon Actions nicht übernommen: Mehrere Hosts oder Sitzungen haben diese Adresse",
+        "logonActionsKept": "Logon Actions nicht übernommen: Dieser Host hat schon automatische Antworten"
       }
     },
     "fileInput": {

@@ -1,9 +1,10 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { importedBundle, isSecureCrtXml } from "../formats";
-import type { ConnectionExport, ExportBundle, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
+import type { ConnectionExport, ExportBundle, ImportNotice, ImportOutcome, JumpHostExport, KeyExport } from "../formats";
 import { folderTree, looksLikePrivateKey, pruneUnusedFolders, serialConnection, telnetConnection } from "./common";
 import type { SerialSettings } from "./common";
+import { answersFromLogonActions } from "./securecrtLogon";
 
 type Value = string | number | string[];
 type Options = Map<string, Value>;
@@ -221,11 +222,30 @@ function jumpHost(s: Session, built: Built[], eidOf: Map<Built, string>): JumpHo
   }];
 }
 
+interface LogonActions {
+  index: number;
+  session: string;
+  /** Missing when only a format we can't read is there. */
+  value?: string;
+  initialReturn: boolean;
+}
+
 interface Parsed {
+  /** Without anything encrypted. */
   bundle: ExportBundle;
   passwords: { index: number; value: string }[];
+  logons: LogonActions[];
   verifier?: string;
 }
+
+function logonActions(s: Session, index: number): LogonActions | undefined {
+  if (num(s.opts, "Use Login Script") !== 1) return undefined;
+  const value = str(s.opts, "Login Script V3") || undefined;
+  if (!value && !str(s.opts, "Login Script V2") && !str(s.opts, "Login Script")) return undefined;
+  return { index, session: s.path.join("/"), value, initialReturn: num(s.opts, "Send Initial Carriage Return") === 1 };
+}
+
+const unreadLogon = (l: LogonActions): ImportNotice => ({ kind: "logonActions", text: l.session });
 
 function parseConfig(cfg: Config): Parsed {
   const sessions = cfg.sessions.filter((s) => !(s.path.length === 1 && TEMPLATE.test(s.path[0])));
@@ -233,17 +253,22 @@ function parseConfig(cfg: Config): Parsed {
   const built = sessions.flatMap((s) => toConnection(s, cfg, keyEid) ?? []);
   const eidOf = new Map(built.map((b, i) => [b, `sc${i}`]));
   const { folders, folderEid } = folderTree("sf");
-  const connections = built.map((b) => {
+  const connections = built.map((b): ConnectionExport => {
     const jump = jumpHost(b.session, built, eidOf);
     return { ...b.connection, _eid: eidOf.get(b), _folder_eid: folderEid(b.session.path.slice(0, -1)), ...(jump && { jump_hosts: jump }) };
   });
   const usedKeys = new Set(connections.map((c) => c._key_eid));
+  const logons = built.flatMap((b, i) => logonActions(b.session, i) ?? []);
+  // Such a session often has no user name, and the host it was imported to can have one by now.
+  for (const { index } of logons) connections[index]._match_address = true;
   return {
     bundle: importedBundle({
       folders: pruneUnusedFolders(folders, connections),
       connections,
       keys: keys.filter((k) => usedKeys.has(k._eid)),
+      ...(logons.length && { notices: logons.map(unreadLogon) }),
     }),
+    logons,
     passwords: built.flatMap((b, index) => (b.password ? [{ index, value: b.password }] : [])),
     verifier: cfg.verifier,
   };
@@ -254,29 +279,38 @@ interface Decrypted {
   values: (string | null)[];
 }
 
-async function withPasswords(p: Parsed, passphrase: string): Promise<ExportBundle | undefined> {
+async function withSecrets(p: Parsed, passphrase: string): Promise<ExportBundle | undefined> {
   const res = await invoke<Decrypted>("securecrt_decrypt", {
-    values: p.passwords.map((s) => s.value),
+    values: encryptedValues(p),
     verifier: p.verifier ?? null,
     passphrase,
   });
   if (!res.passphrase_ok) return undefined;
   const connections = [...p.bundle.connections];
-  p.passwords.forEach(({ index }, i) => {
-    const password = res.values[i];
+  const values = res.values.values();
+  for (const { index } of p.passwords) {
+    const password = values.next().value;
     if (password) connections[index] = { ...connections[index], password };
+  }
+  const unread = p.logons.filter(({ index, value, initialReturn }) => {
+    const text = value && values.next().value;
+    const answers = text ? answersFromLogonActions(text, initialReturn) : null;
+    if (answers) connections[index] = { ...connections[index], ...answers };
+    return !answers;
   });
-  return { ...p.bundle, connections };
+  return { ...p.bundle, connections, notices: unread.length ? unread.map(unreadLogon) : undefined };
 }
 
+const encryptedValues = (p: Parsed) => [...p.passwords, ...p.logons].flatMap((s) => s.value ?? []);
+
 async function unlockOrAsk(p: Parsed): Promise<ImportOutcome> {
-  if (!p.passwords.length) return p.bundle;
-  const open = await withPasswords(p, "");
+  if (!encryptedValues(p).length) return p.bundle;
+  const open = await withSecrets(p, "");
   if (open) return open;
   return {
     kind: "securecrt",
     unlock: async (passphrase) => {
-      const bundle = await withPasswords(p, passphrase);
+      const bundle = await withSecrets(p, passphrase);
       if (!bundle) throw new Error(i18n.t("common.error.wrongConfigPassphrase"));
       return bundle;
     },

@@ -107,8 +107,10 @@
       "unnamedKey": "Ключ без названия",
       "sshKeyFallback": "SSH-ключ",
       "actionSkip": "Пропустить",
+      "actionAnswers": "Добавить ответы",
       "actionInclude": "Импортировать",
       "actionOverwrite": "Перезаписать",
+      "overwriteUnclear": "Этот адрес есть у нескольких хостов",
       "resultImportedSuccess_one": "Успешно импортирован {{count}} элемент{{vaultNote}}.",
       "resultImportedSuccess_few": "Успешно импортировано {{count}} элемента{{vaultNote}}.",
       "resultImportedSuccess_many": "Успешно импортировано {{count}} элементов{{vaultNote}}.",
@@ -138,7 +140,10 @@
         "includeOutside": "Include вне ~/.ssh: не читается",
         "key": "Путь IdentityFile содержит нераспознаваемые подстановки",
         "proxyCommand": "ProxyCommand пока не поддерживается",
-        "unreadable": "Не удалось прочитать: Termius не сохранил для этих записей идентификатор"
+        "unreadable": "Не удалось прочитать: Termius не сохранил для этих записей идентификатор",
+        "logonActions": "Не удалось прочитать Logon Actions. Настройте автоматические ответы для этого хоста вручную",
+        "logonActionsHosts": "Пропущено, Logon Actions не добавлены: этот адрес есть у нескольких хостов или сеансов",
+        "logonActionsKept": "Logon Actions не добавлены: у этого хоста уже есть автоматические ответы"
       }
     },
     "fileInput": {

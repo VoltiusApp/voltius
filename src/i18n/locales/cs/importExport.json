@@ -107,8 +107,10 @@
       "unnamedKey": "Klíč bez názvu",
       "sshKeyFallback": "SSH klíč",
       "actionSkip": "Přeskočit",
+      "actionAnswers": "Přidat odpovědi",
       "actionInclude": "Importovat",
       "actionOverwrite": "Přepsat",
+      "overwriteUnclear": "Tuto adresu má více hostitelů",
       "resultImportedSuccess_one": "Úspěšně importována {{count}} položka{{vaultNote}}.",
       "resultImportedSuccess_few": "Úspěšně importovány {{count}} položky{{vaultNote}}.",
       "resultImportedSuccess_many": "Úspěšně importováno {{count}} položky{{vaultNote}}.",
@@ -138,7 +140,10 @@
         "includeOutside": "Include mimo ~/.ssh: nenačteno",
         "key": "Cesta IdentityFile používá tokeny, které nelze vyhodnotit",
         "proxyCommand": "ProxyCommand zatím není podporován",
-        "unreadable": "Nelze načíst: Termius pro tyto záznamy neuložil žádné ID"
+        "unreadable": "Nelze načíst: Termius pro tyto záznamy neuložil žádné ID",
+        "logonActions": "Logon Actions nelze načíst. Nastavte automatické odpovědi pro tohoto hostitele ručně",
+        "logonActionsHosts": "Přeskočeno, Logon Actions nepřidány: tuto adresu má více hostitelů nebo relací",
+        "logonActionsKept": "Logon Actions nepřidány: tento hostitel už má automatické odpovědi"
       }
     },
     "fileInput": {

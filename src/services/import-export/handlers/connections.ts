@@ -85,7 +85,7 @@ export const connectionsHandler: DataTypeHandler = {
       await importItem(ctx, tally, conn, async () => {
         // key_id and the snippet ids only appear in bundles from older builds.
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { _eid, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid,
+        const { _eid, _match_address, _identity_eid, _key_eid, _folder_eid, _pre_snippet_eid, _post_snippet_eid,
           key_id, pre_snippet_id, post_snippet_id, tags, jump_hosts, rdp_gateway, ...rest } = conn as ConnectionExport & LegacyConnectionIds;
         const passthrough = omitSecrets(rest);
         const resolvedJumpHosts: JumpHost[] | undefined = jump_hosts?.map(jh => ({

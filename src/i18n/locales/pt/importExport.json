@@ -98,8 +98,10 @@
       "unnamedKey": "Chave sem nome",
       "sshKeyFallback": "Chave SSH",
       "actionSkip": "Pular",
+      "actionAnswers": "Adicionar respostas",
       "actionInclude": "Importar",
       "actionOverwrite": "Sobrescrever",
+      "overwriteUnclear": "Mais de um host tem este endereço",
       "resultImportedSuccess_one": "Importado com sucesso {{count}} item{{vaultNote}}.",
       "resultImportedSuccess_other": "Importados com sucesso {{count}} itens{{vaultNote}}.",
       "resultImportedSuccess_many": "Importados com sucesso {{count}} itens{{vaultNote}}.",
@@ -125,7 +127,10 @@
         "includeOutside": "Incluir fora de ~/.ssh: não lido",
         "key": "Caminho IdentityFile usa tokens que não podem ser resolvidos",
         "proxyCommand": "ProxyCommand não suportado ainda",
-        "unreadable": "Não foi possível ler: o Termius não salvou um ID para esses registros"
+        "unreadable": "Não foi possível ler: o Termius não salvou um ID para esses registros",
+        "logonActions": "Não foi possível ler as Logon Actions. Configure as respostas automáticas deste host manualmente",
+        "logonActionsHosts": "Ignorada, Logon Actions não adicionadas: mais de um host ou sessão tem este endereço",
+        "logonActionsKept": "Logon Actions não adicionadas: este host já tem respostas automáticas"
       }
     },
     "fileInput": {

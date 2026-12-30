@@ -8,6 +8,7 @@ import type {
   SshKey, SshKeyFormData,
 } from "@/types";
 import { publicKeyBlob } from "@/services/sshPublicKey";
+import { groupBy } from "@/utils/groupBy";
 import type { ConnectionExport, ExportBundle, IdentityExport, KeyExport, KeyRefExport, PortForwardingRuleExport, SnippetExport } from "./formats";
 
 // ─── Store slices ─────────────────────────────────────────────────────────────
@@ -317,11 +318,18 @@ export function liveInVault<T extends { deleted_at?: string | null; vault_id?: s
 
 type ExistingItems = Pick<ImportCtx, "existingConnections" | "existingKeys" | "existingPublicKeys" | "existingIdentities" | "existingSnippets" | "existingPfRules">;
 
-const connectionKey = (c: { name?: string; host?: string; port?: number | string; username?: string; connection_type?: string; serial_port?: string; local?: { shell?: string; cwd?: string; startup_command?: string } }) =>
+type ConnectionAddress = { name?: string; host?: string; port?: number | string; username?: string; connection_type?: string; serial_port?: string; local?: { shell?: string; cwd?: string; startup_command?: string } };
+
+const connectionKey = (c: ConnectionAddress) =>
   c.connection_type === "serial" ? `serial:${c.serial_port ?? ""}`
     : c.connection_type === "local"
       ? `local:${c.name ?? ""}:${c.local?.shell ?? ""}:${c.local?.cwd ?? ""}:${c.local?.startup_command ?? ""}`
       : `${c.connection_type === "telnet" ? "telnet:" : ""}${c.host}:${Number(c.port)}:${c.username ?? ""}`;
+const addressKey = (c: ConnectionAddress) => {
+  if (c.connection_type === "local") return undefined;
+  if (c.connection_type === "serial") return c.serial_port && connectionKey(c);
+  return `${c.connection_type ?? "ssh"}:${c.host}:${Number(c.port)}`;
+};
 const identityKey = (i: { name?: string; username: string }) => i.name ? `${i.name}\0${i.username}` : undefined;
 
 function idsByKey<T extends { id: string }>(items: T[], key: (item: T) => string | undefined): Map<string, string> {
@@ -348,6 +356,17 @@ function uniqueIdsByKey<T extends { id: string }>(items: T[], key: (item: T) => 
 // The existing item each bundle item duplicates, if any: the one definition of a duplicate.
 export function findDupes(existing: ExistingItems, vault_id: string) {
   const connections = idsByKey(existingConnectionsForVault(existing.existingConnections, vault_id), connectionKey);
+  const atAddress = groupBy(liveInVault(existing.existingConnections, vault_id), addressKey);
+  // One side without a user name can still be the same login; two different names can't.
+  const hostsAt = (c: ConnectionExport) => {
+    const key = c._match_address ? addressKey(c) : undefined;
+    return key ? (atAddress.get(key) ?? []).filter((h) => !h.username || !c.username || h.username === c.username) : [];
+  };
+  // No id when several hosts fit: nothing may replace or link to a guessed one.
+  const connection = (c: ConnectionExport) => {
+    const hosts = hostsAt(c);
+    return lookup(connections, connectionKey(c)) ?? (hosts.length === 1 ? hosts[0].id : undefined);
+  };
   const liveKeys = liveInVault(existing.existingKeys, vault_id);
   const blobOf = (id: string) => publicKeyBlob(existing.existingPublicKeys?.get(id));
   const keysByBlob = idsByKey(liveKeys, k => blobOf(k.id));
@@ -358,7 +377,9 @@ export function findDupes(existing: ExistingItems, vault_id: string) {
   const pfRules = idsByKey(liveInVault(existing.existingPfRules, vault_id), r => r.name);
   const lookup = (ids: Map<string, string>, k: string | undefined) => k === undefined ? undefined : ids.get(k);
   return {
-    connection: (c: ConnectionExport) => lookup(connections, connectionKey(c)),
+    connection,
+    hostsAt,
+    hasConnection: (c: ConnectionExport) => connection(c) !== undefined || hostsAt(c).length > 0,
     key: (k: KeyExport) => {
       const blob = publicKeyBlob(k.public_key);
       const same = lookup(keysByBlob, blob);
@@ -389,7 +410,7 @@ export function dupesOf(ctx: ImportCtx): Dupes {
 
 export function dupeItems(bundle: ExportBundle, dupes: Dupes): Set<object> {
   return new Set<object>([
-    ...bundle.connections.filter(c => dupes.connection(c)),
+    ...bundle.connections.filter(dupes.hasConnection),
     ...bundle.keys.filter(k => dupes.key(k)),
     ...bundle.identities.filter(i => dupes.identity(i)),
     ...bundle.snippets.filter(s => dupes.snippet(s)),

@@ -89,8 +89,10 @@
       "unnamedKey": "名前のない鍵",
       "sshKeyFallback": "SSH 鍵",
       "actionSkip": "スキップ",
+      "actionAnswers": "応答を追加",
       "actionInclude": "インポート",
       "actionOverwrite": "上書き",
+      "overwriteUnclear": "このアドレスのホストが複数あります",
       "resultImportedSuccess_one": "{{count}} 件をインポートしました{{vaultNote}}。",
       "resultImportedSuccess_other": "{{count}} 件をインポートしました{{vaultNote}}。",
       "resultVaultNote": "（{{count}} 個の保管庫）",
@@ -112,7 +114,10 @@
         "includeOutside": "~/.ssh の外の Include: 読み取りませんでした",
         "key": "IdentityFile のパスに解決できないトークンが含まれています",
         "proxyCommand": "ProxyCommand にはまだ対応していません",
-        "unreadable": "読み取れません: Termius はこれらのレコードに ID を保存していません"
+        "unreadable": "読み取れません: Termius はこれらのレコードに ID を保存していません",
+        "logonActions": "Logon Actions を読み取れませんでした。このホストの自動応答を手動で設定してください",
+        "logonActionsHosts": "スキップしました。Logon Actions は追加されません: このアドレスのホストまたはセッションが複数あります",
+        "logonActionsKept": "Logon Actions は追加されません: このホストにはすでに自動応答があります"
       }
     },
     "fileInput": {

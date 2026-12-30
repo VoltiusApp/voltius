@@ -28,6 +28,27 @@ describe("defaultActions", () => {
   });
 });
 
+describe("answers for a host that is already there", () => {
+  const withAnswers = (answers: boolean) => ({ ...meta([]), connections: [{ isDupe: true, answers }] });
+
+  it("are added unless the user chose something else", () => {
+    expect(defaultActions(withAnswers(true), false, new Map(), new Set()).get("connections:0")).toBe("answers");
+    const chosen = new Map([["connections:0", "skip" as const]]);
+    expect(defaultActions(withAnswers(true), false, chosen, new Set(["connections:0"])).get("connections:0")).toBe("skip");
+  });
+
+  it("fall back to skipping when another vault has no host for them", () => {
+    const chosen = new Map([["connections:0", "answers" as const]]);
+    expect(defaultActions(withAnswers(false), false, chosen, new Set(["connections:0"])).get("connections:0")).toBe("skip");
+  });
+});
+
+it("overwrite is dropped where it isn't clear which host it would replace", () => {
+  const metas = { ...meta([]), connections: [{ isDupe: true, canOverwrite: false }] };
+  const chosen = new Map([["connections:0", "overwrite" as const]]);
+  expect(defaultActions(metas, false, chosen, new Set(["connections:0"])).get("connections:0")).toBe("skip");
+});
+
 describe("setActions", () => {
   it("records every changed key as hand-chosen so a destination change keeps it", () => {
     const touched = new Set<string>();

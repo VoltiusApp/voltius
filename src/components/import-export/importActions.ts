@@ -1,10 +1,16 @@
-export type ItemAction = "include" | "skip" | "overwrite";
+/** "answers" only adds the automatic answers to the host that is already there. */
+export type ItemAction = "include" | "skip" | "overwrite" | "answers";
+
+export type ItemMeta = { isDupe: boolean; answers?: boolean; canOverwrite?: boolean };
+
+/** What a row does when it isn't skipped. */
+export const activeAction = (m: ItemMeta): ItemAction => (m.answers ? "answers" : "include");
 
 export const ITEM_TYPES = ["connections", "keys", "identities", "snippets", "pfRules"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export function defaultActions(
-  meta: Record<ItemType, { isDupe: boolean }[]>,
+  meta: Record<ItemType, ItemMeta[]>,
   keysToTeam: boolean,
   previous: ReadonlyMap<string, ItemAction>,
   touched: ReadonlySet<string>,
@@ -13,8 +19,11 @@ export function defaultActions(
   for (const type of ITEM_TYPES) {
     meta[type].forEach((m, i) => {
       const key = `${type}:${i}`;
-      const kept = touched.has(key) ? previous.get(key) : undefined;
-      actions.set(key, kept ?? (m.isDupe || (type === "keys" && keysToTeam) ? "skip" : "include"));
+      const chosen = touched.has(key) ? previous.get(key) : undefined;
+      const gone = (chosen === "answers" && !m.answers) || (chosen === "overwrite" && m.canOverwrite === false);
+      const kept = gone ? undefined : chosen;
+      const skips = (m.isDupe && !m.answers) || (type === "keys" && keysToTeam);
+      actions.set(key, kept ?? (skips ? "skip" : activeAction(m)));
     });
   }
   return actions;
