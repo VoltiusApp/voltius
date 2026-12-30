@@ -142,6 +142,13 @@ async function dump(name) {
   }
 }
 
+/** Shell output without escape sequences: CSI colors/cursor moves and OSC prompt marks
+ *  (Debian's bash puts `ESC ] 133 ; C BEL` before a command's output). */
+const plainShellOutput = (text) => text
+  .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+  .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
+  .replace(/\r/g, "\n");
+
 function sshLog(file) {
   try {
     return fs.readFileSync(path.join(SSH.logs, file), "utf8");
@@ -626,7 +633,7 @@ await step("type-command", async () => {
 await step("check-output", async () => {
   const end = Date.now() + 15000;
   while (Date.now() < end) {
-    const out = sshLog("ssh-pty-output.log").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\r/g, "\n");
+    const out = plainShellOutput(sshLog("ssh-pty-output.log"));
     if (out.split("\n").some((l) => l.trim() === MARKER)) {
       const rows = await web(() => [...document.querySelectorAll(".xterm-rows > div")].map((d) => d.textContent).join("\n"));
       const onScreen = rows ? (rows.includes(MARKER) ? "visible in DOM rows" : "not in DOM rows") : "WebGL renderer (see screenshot)";
