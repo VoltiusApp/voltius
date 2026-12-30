@@ -872,6 +872,7 @@ pub fn run() {
             wake::wake_on_lan,
             ssh::agent::ssh_agent_keys,
             ssh::agent::ssh_agent_path,
+            ssh::agent::ssh_agent_socket,
             ssh::agent::ssh_agent_set_path,
             proxy::command::proxy_command_trust,
             proxy::command::proxy_command_trusted,

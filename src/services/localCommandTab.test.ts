@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   exists: ((_path: string) => true) as (path: string) => boolean,
   creds: { username: "alice", privateKey: "KEY" } as { username: string; privateKey?: string; identityId?: string; keyId?: string },
   localConnect: vi.fn(async (..._a: unknown[]) => "/usr/bin/sftp"),
+  agentSocket: undefined as string | undefined,
   can: ((_p: string, _v: string, _o?: string) => true) as (permission: string, vaultId: string, objectId?: string) => boolean,
 }));
 
@@ -15,6 +16,7 @@ vi.mock("@/services/permissionsFromStores", () => ({
   canFromStoresAsync: async () => (p: string, v: string, o?: string) => h.can(p, v, o),
 }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => h.creds }));
+vi.mock("@/services/sshAgent", () => ({ sshAgentSocket: async () => h.agentSocket }));
 vi.mock("@/stores/connectionStore", () => ({ findAnyConnection: (id: string) => (h.connection?.id === id ? h.connection : undefined) }));
 vi.mock("@/services/local", () => ({
   localConnect: (...a: unknown[]) => h.localConnect(...a),
@@ -41,6 +43,7 @@ beforeEach(() => {
   h.exists = () => true;
   h.creds = { username: "alice", privateKey: "KEY" };
   h.can = () => true;
+  h.agentSocket = undefined;
   h.localConnect.mockClear();
   useIdentityStore.setState({ identities: [], teamIdentities: {} });
   useKeyStore.setState({ keys: [], teamKeys: {} });
@@ -83,6 +86,16 @@ describe("openLocalCommandTab", () => {
     expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
       args: ["-oIdentitiesOnly=yes", ...kept, "-P", "2222", "host"], keyContent: undefined,
     }));
+  });
+
+  test.each([
+    ["is handed to a program opened for a host", { keyFromConnectionId: "c1" }, { SSH_AUTH_SOCK: "/run/agent.sock" }],
+    ["gives way to the one the caller names", { keyFromConnectionId: "c1", env: { SSH_AUTH_SOCK: "/other.sock" } }, { SSH_AUTH_SOCK: "/other.sock" }],
+    ["stays out of a program opened without a host", {}, {}],
+  ])("the agent set in Voltius %s", async (_name, spec, env) => {
+    h.agentSocket = "/run/agent.sock";
+    const id = await openLocalCommandTab({ program: "/usr/bin/sftp", args: ["host"], ...spec });
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({ env }));
   });
 
   test("opens a local command tab after the source tab and activates it", async () => {
