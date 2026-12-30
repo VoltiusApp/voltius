@@ -192,7 +192,34 @@
       "nothingToInsert": "此代码片段仅传输文件，没有可插入的内容",
       "onlyOn": "仅在 {{hosts}} 上运行",
       "noneLeft": "此代码片段保存的主机均不可用",
-      "manyTabs_other": "此代码片段将打开 {{count}} 个新标签页。"
+      "manyTabs_other": "此代码片段将打开 {{count}} 个新标签页。",
+      "whereLabel": "运行位置",
+      "inTerminals": "在终端中",
+      "inBackground": "在后台",
+      "terminalsHint": "主机已打开的标签页空闲时使用它，否则打开新标签页。",
+      "backgroundHint": "不打开标签页，并为每台主机显示一个结果。需要输入的命令会失败，因为无人应答。",
+      "sudoNeedsTerminal": "已保存的 sudo 密码只能输入到终端中"
+    },
+    "runs": {
+      "last": "上次结果",
+      "none": "应用启动后，此代码片段尚未在后台运行过",
+      "show": "显示结果",
+      "finished": "已完成 {{finished}}/{{total}}",
+      "failedCount_other": "{{count}} 个失败",
+      "status": {
+        "running": "运行中",
+        "done": "完成",
+        "failed": "失败",
+        "stopped": "已停止"
+      },
+      "exitCode": "失败，退出代码 {{code}}",
+      "noExitCode": "连接在命令结束前已断开",
+      "noOutput": "无输出",
+      "cut": "仅保留输出的末尾部分。",
+      "stop": "停止",
+      "stopAll": "全部停止",
+      "toastDone": "{{name}}：已完成。",
+      "toastFailed_other": "{{name}}：在 {{count}} 台主机上失败。"
     },
     "page": {
       "emptyState": {

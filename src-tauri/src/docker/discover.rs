@@ -487,18 +487,22 @@ async fn run_ok(host: &Machine, cmd: &str, limit: Duration) -> Result<String, St
     }
 }
 
+/// Long enough to stay quiet, short enough that a dead link ends a silent command.
+const KEEPALIVE_SECS: u64 = 30;
+
 /// Signs in to `target` through `via` without a terminal; the hops must outlive the machine.
 pub async fn reach(
     target: &JumpHostConnect,
     via: &[JumpHostConnect],
     route: &HopRoute,
+    legacy_algorithms: bool,
     known_hosts: &Arc<KnownHostsStore>,
     progress: &Progress<'_>,
 ) -> Result<(Machine, Vec<Arc<Handle<SshClient>>>), AppError> {
     let config = Arc::new(client_config(
-        0,
+        KEEPALIVE_SECS,
         russh::client::Config::default().keepalive_max,
-        false,
+        legacy_algorithms,
     ));
     let step = progress.step;
     let signing_in = format!("{}@{}", target.username, target.host);
@@ -1230,6 +1234,7 @@ mod tests {
             &at(host_port),
             &[at(jump_port)],
             &HopRoute::default(),
+            false,
             &known_hosts,
             &progress,
         )

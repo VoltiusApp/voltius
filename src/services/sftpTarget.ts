@@ -1,7 +1,7 @@
 import { sftpOpen, sftpConnect, ftpConnect, webdavConnect } from "@/services/sftp";
 import { reportWakeStep, wakeBeforeConnect } from "@/services/wakeOnLan";
 import { withConnectPrompts } from "@/services/authPrompt";
-import { resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
+import { connectionJumpHost, resolveConnectionCredentials, resolveJumpHosts } from "@/services/credentials";
 import { firstHopProxy, resolveFirstHop } from "@/services/proxy";
 import { resolveKeepalive } from "@/utils/keepalive";
 import { resolveHostAuthTimeout, resolveHostKeepalive } from "@/stores/connectivitySettingsStore";
@@ -55,6 +55,17 @@ export async function connectFileBackend(
 export async function prepareSshDial(conn: Connection, stepEvent: string) {
   await wakeBeforeConnect(conn, { onWaiting: reportWakeStep(stepEvent, conn.host) });
   return Promise.all([resolveConnectionCredentials(conn), resolveJumpHosts(conn), resolveFirstHop(conn)]);
+}
+
+/** Dials `conn` as the last hop of its own chain, for a connection of its own without a terminal. */
+export async function dialAsLastHop(conn: Connection, stepEvent: string) {
+  const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, stepEvent);
+  return {
+    jumpHosts: [...jumpHosts, connectionJumpHost(conn, creds)],
+    proxy: proxy ?? null,
+    knock: knock ?? null,
+    legacyAlgorithms: conn.legacy_algorithms ?? false,
+  };
 }
 
 /** `interactive`: the caller shows the server's sign-in questions for `connectId` (see ConnectionOverlay). */

@@ -9,6 +9,7 @@ import SplashScreen from "@/components/layout/SplashScreen";
 import AppLockOverlay from "@/components/layout/AppLockOverlay";
 import { SnippetVariableModal } from "@/components/terminal/SnippetVariableModal";
 import { PendingSequenceModal } from "@/components/terminal/PendingSequenceModal";
+import { SnippetRunDialog } from "@/components/snippets/SnippetRunDialog";
 import { nativeWindowOf } from "@/services/focusWorkspaceWindow";
 import { bindWindowDragRegions } from "@/services/windowDragRegion";
 import { useKeyboard } from "@/hooks/useKeyboard";
@@ -154,6 +155,7 @@ function App() {
 
       {/* Global snippet sequence variable modal */}
       <PendingSequenceModal />
+      <SnippetRunDialog />
       <AppLockOverlay />
     </div>
   );

@@ -1092,6 +1092,9 @@ pub struct SnippetTargets {
     pub connection_ids: Vec<String>,
     #[serde(default)]
     pub tags: Vec<SnippetTargetTag>,
+    /// Runs without a terminal and shows one result per host.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -528,6 +528,8 @@ export interface SnippetTargetTag {
 export interface SnippetTargets {
   connection_ids: string[];
   tags: SnippetTargetTag[];
+  /** Runs without a terminal and shows one result per host. */
+  background?: boolean;
 }
 
 export interface Snippet {

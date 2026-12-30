@@ -144,7 +144,34 @@
       "nothingToInsert": "此指令片段僅傳輸檔案，沒有可插入的內容",
       "onlyOn": "僅在 {{hosts}} 上執行",
       "noneLeft": "此指令片段儲存的主機皆無法使用",
-      "manyTabs_other": "此指令片段會開啟 {{count}} 個新分頁。"
+      "manyTabs_other": "此指令片段會開啟 {{count}} 個新分頁。",
+      "whereLabel": "執行位置",
+      "inTerminals": "在終端機中",
+      "inBackground": "在背景",
+      "terminalsHint": "主機已開啟的分頁閒置時會使用它，否則開啟新分頁。",
+      "backgroundHint": "不開啟分頁，並為每台主機顯示一個結果。需要輸入的指令會失敗，因為無人回應。",
+      "sudoNeedsTerminal": "已儲存的 sudo 密碼只能輸入到終端機中"
+    },
+    "runs": {
+      "last": "上次結果",
+      "none": "應用程式啟動後，此指令片段尚未在背景執行過",
+      "show": "顯示結果",
+      "finished": "已完成 {{finished}}/{{total}}",
+      "failedCount_other": "{{count}} 個失敗",
+      "status": {
+        "running": "執行中",
+        "done": "完成",
+        "failed": "失敗",
+        "stopped": "已停止"
+      },
+      "exitCode": "失敗，結束代碼 {{code}}",
+      "noExitCode": "連線在指令結束前已中斷",
+      "noOutput": "無輸出",
+      "cut": "僅保留輸出的結尾部分。",
+      "stop": "停止",
+      "stopAll": "全部停止",
+      "toastDone": "{{name}}：已完成。",
+      "toastFailed_other": "{{name}}：在 {{count}} 台主機上失敗。"
     },
     "page": {
       "emptyState": {

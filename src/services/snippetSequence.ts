@@ -120,6 +120,16 @@ export interface SequenceRunResult {
   /** Sessions this run connected on the fly for saved-host targets. Only set by
    *  the orchestrator; headless callers read them back to reach those terminals. */
   openedSessionIds?: string[];
+  /** Set when the run shows its own results. */
+  report?: () => void;
+}
+
+/** Runs the script steps on connections of their own instead of terminals. */
+export interface HeadlessRun {
+  start(hosts: Connection[]): void;
+  script(host: Connection, content: string): Promise<void>;
+  settled(host: Connection, error?: string): void;
+  report(): void;
 }
 
 export interface TargetExec {
@@ -128,7 +138,7 @@ export interface TargetExec {
   close(): Promise<void>;
 }
 
-export interface PreparedTarget { label: string; steps: LeafStep[]; exec: TargetExec }
+export interface PreparedTarget { label: string; steps: LeafStep[]; exec: TargetExec; onSettled?: (error?: string) => void }
 
 async function runOneTarget(steps: LeafStep[], exec: TargetExec): Promise<void> {
   try {
@@ -149,9 +159,12 @@ export async function executeSequenceForTargets(
     targets.map(async (t): Promise<TargetRunResult> => {
       try {
         await runOneTarget(t.steps, t.exec);
+        t.onSettled?.();
         return { label: t.label, ok: true };
       } catch (e) {
-        return { label: t.label, ok: false, error: e instanceof Error ? e.message : String(e) };
+        const error = e instanceof Error ? e.message : String(e);
+        t.onSettled?.(error);
+        return { label: t.label, ok: false, error };
       }
     }),
   );
@@ -276,7 +289,16 @@ export function buildTargetContext(target: RunTarget, inputs: SharedInputs = {})
   return buildDynamicContext(sess, allConnections(), inputs);
 }
 
-async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: boolean): Promise<PreparedTarget> {
+/** Consecutive scripts share one shell, as they do in a terminal. */
+function joinScripts(steps: LeafStep[]): LeafStep[] {
+  return steps.reduce<LeafStep[]>((joined, step) => {
+    const last = joined[joined.length - 1];
+    if (step.kind !== "script" || last?.kind !== "script") return [...joined, step];
+    return [...joined.slice(0, -1), { ...last, content: `${last.content}\n${step.content}` }];
+  }, []);
+}
+
+async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: boolean, headless?: HeadlessRun): Promise<PreparedTarget> {
   const { needsRemote, needsSecond } = transferRemoteNeeds(steps);
   let remoteSftpId: string | null = null;
   let remoteSftpId2: string | null = null;
@@ -296,6 +318,7 @@ async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: bool
 
   const exec: TargetExec = {
     async runScript(content) {
+      if (headless && target.kind === "connection") return headless.script(target.connection, content);
       if (!sessionId) throw new Error(i18n.t("snippets.sequence.error.needsTerminal"));
       await snippetInject(sessionId, sessionType, content, execute);
     },
@@ -388,29 +411,28 @@ export function previewSnippetSequence(
   };
 }
 
-/** What Insert types: one paste, as separate ones would run into each other on the prompt line. */
-function scriptsAsOne(steps: LeafStep[]): LeafStep[] {
-  const content = steps.flatMap((s) => (s.kind === "script" ? [s.content] : [])).join("\n");
-  return [{ kind: "script", content }];
-}
-
 /** The targets every snippet in the sequence may run on, and the others with the reason. */
-function splitAllowed(snippets: Snippet[], targets: RunTarget[]): { accepted: RunTarget[]; refused: TargetRunResult[] } {
+function splitAllowed(snippets: Snippet[], targets: RunTarget[]): { accepted: RunTarget[]; refusals: Map<RunTarget, string> } {
   const connections = allConnections();
-  const refused: TargetRunResult[] = [];
+  const refusals = new Map<RunTarget, string>();
   const accepted = targets.filter((t) => {
     const error = snippets.map((s) => targetBlock(s, connectionIdOf(t), connections)).find(Boolean);
-    if (error) refused.push({ label: targetLabel(t), ok: false, error });
+    if (error) refusals.set(t, error);
     return !error;
   });
-  return { accepted, refused };
+  return { accepted, refusals };
 }
+
+const refusedResults = (refusals: Map<RunTarget, string>): TargetRunResult[] =>
+  [...refusals].map(([t, error]) => ({ label: targetLabel(t), ok: false, error }));
 
 export interface SequenceOptions {
   /** False types the scripts without running them, and skips file transfers. */
   execute?: boolean;
   /** Picks the targets again once the variables are filled in: a tab can have become busy meanwhile. */
   retarget?: () => Promise<RunTarget[]>;
+  /** Runs without terminals. */
+  headless?: HeadlessRun;
 }
 
 /**
@@ -428,20 +450,24 @@ export async function runSnippetSequence(
   targets: RunTarget[],
   onPrompt: (p: SequencePrompt) => void,
   initialValues?: Record<string, string>,
-  { execute = true, retarget }: SequenceOptions = {},
+  { execute = true, retarget, headless }: SequenceOptions = {},
 ): Promise<SequenceRunResult | "prompting"> {
   const origin = focusedWorkspaceWindow();
   const windowId = origin?.id ?? null;
   const flat = flattenFromStore(snippet);
-  let { accepted, refused } = splitAllowed(flat.snippets, targets);
-  if (refused.length > 0 && accepted.length === 0) return { targets: refused, flattenErrors: flat.errors };
+  let { accepted, refusals } = splitAllowed(flat.snippets, targets);
+  const settle = (target: RunTarget, error?: string) => {
+    if (target.kind === "connection") headless?.settled(target.connection, error);
+  };
+  if (refusals.size > 0 && accepted.length === 0) return { targets: refusedResults(refusals), flattenErrors: flat.errors };
   if (parseVariables(leafTemplateText(flat.steps)).some((v) => v.name === SUDO_PASSWORD_VAR)) {
     return { targets: [], flattenErrors: [i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN })] };
   }
 
   if (!execute) {
     if (!needsTerminal(flat.steps)) return { targets: [], flattenErrors: [...flat.errors, i18n.t("snippets.targets.nothingToInsert")] };
-    flat.steps = scriptsAsOne(flat.steps);
+    // One paste: separate ones would run into each other on the prompt line.
+    flat.steps = joinScripts(flat.steps.filter((s) => s.kind === "script"));
   }
 
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
@@ -461,8 +487,11 @@ export async function runSnippetSequence(
     // Transfer-only sequences skip this and connect SFTP directly per target.
     let effectiveTargets = accepted;
     let opened: string[] = [];
-    const preFailures = [...refused];
-    if (needsTerminal(flat.steps)) {
+    const preFailures = refusedResults(refusals);
+    if (headless) {
+      headless.start(targets.flatMap((t) => (t.kind === "connection" ? [t.connection] : [])));
+      refusals.forEach((error, t) => settle(t, error));
+    } else if (needsTerminal(flat.steps)) {
       const { resolutions, openedSessionIds } = await resolveTerminalTargets(accepted, {
         connectMany: (ids) => runInWindow(origin, () => useSessionStore.getState().connectMany(ids)),
         getSessions: () => useSessionStore.getState().sessions,
@@ -484,10 +513,13 @@ export async function runSnippetSequence(
     const prepared = await Promise.all(
       effectiveTargets.map(async (t): Promise<PreparedTarget> => {
         // Resolve dynamic vars PER TARGET so {{connection.*}} differs per host.
-        const { steps: resolved, unknown } = stepsForTarget(flat.steps, t, userValues, shared);
+        const { steps, unknown } = stepsForTarget(flat.steps, t, userValues, shared);
+        const resolved = headless ? joinScripts(steps) : steps;
+        const onSettled = (error?: string) => settle(t, error);
         const failed = (e: unknown): PreparedTarget => ({
           label: targetLabel(t),
           steps: resolved,
+          onSettled,
           exec: {
             runScript: async () => { throw e; },
             runTransfer: async () => { throw e; },
@@ -498,7 +530,7 @@ export async function runSnippetSequence(
           return failed(new Error(i18n.t("snippets.variable.unknownHere", { variables: unknown.map((v) => `{{${v}}}`).join(", ") })));
         }
         try {
-          return await prepareTarget(t, resolved, execute);
+          return { ...await prepareTarget(t, resolved, execute, headless), onSettled };
         } catch (e) {
           return failed(e);
         }
@@ -509,6 +541,7 @@ export async function runSnippetSequence(
       targets: [...result.targets, ...preFailures],
       flattenErrors: result.flattenErrors,
       openedSessionIds: opened,
+      report: headless?.report,
     };
   };
 
@@ -523,7 +556,7 @@ export async function runSnippetSequence(
       partialTemplate: vars.partialTemplate,
       initialValues: seeded,
       resume: async (values) => {
-        if (retarget) ({ accepted, refused } = splitAllowed(flat.snippets, await retarget()));
+        if (retarget) ({ accepted, refusals } = splitAllowed(flat.snippets, await retarget()));
         return runWith(values);
       },
     });
@@ -554,6 +587,8 @@ export function buildSummaryMessage(result: SequenceRunResult): { message: strin
 export { notifySnippets };
 
 export function reportSequenceResult(result: SequenceRunResult): void {
+  result.report?.();
+  if (result.report && result.flattenErrors.length === 0) return;
   const { message, severity } = buildSummaryMessage(result);
   notifySnippets(message, severity, severity === "success" ? 4000 : 8000);
 }

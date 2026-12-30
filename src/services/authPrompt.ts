@@ -76,6 +76,11 @@ export const answerAuthPrompt = (id: string, answers: string[] | null): Promise<
 /** Refuses the open question of `id`, or the next one it would ask. */
 export const cancelAuthPrompt = (id: string): Promise<void> => invoke("auth_prompt_cancel", { sessionId: id });
 
+/** Stops the one-shot connection `id` and refuses its open sign-in question, if any. */
+export async function cancelConnect(id: string): Promise<void> {
+  await Promise.all([invoke("connect_cancel", { id }), cancelAuthPrompt(id)]);
+}
+
 // Counted: a restore and a retry of one session can overlap.
 const backgroundIds = new Map<string, number>();
 

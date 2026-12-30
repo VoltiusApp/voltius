@@ -152,7 +152,38 @@
       "noneLeft": "Nenhum dos hosts guardados deste snippet está disponível para si",
       "manyTabs_one": "Este snippet abre {{count}} novo separador.",
       "manyTabs_many": "Este snippet abre {{count}} novos separadores.",
-      "manyTabs_other": "Este snippet abre {{count}} novos separadores."
+      "manyTabs_other": "Este snippet abre {{count}} novos separadores.",
+      "whereLabel": "Onde executa",
+      "inTerminals": "Em terminais",
+      "inBackground": "Em segundo plano",
+      "terminalsHint": "Usa o separador aberto do host se estiver livre, ou abre um novo.",
+      "backgroundHint": "Não abre separadores e mostra um resultado por host. Um comando que faz uma pergunta falha, porque ninguém pode responder.",
+      "sudoNeedsTerminal": "A palavra-passe sudo guardada só pode ser escrita num terminal"
+    },
+    "runs": {
+      "last": "Últimos resultados",
+      "none": "Este snippet não foi executado em segundo plano desde que a aplicação foi aberta",
+      "show": "Mostrar resultados",
+      "finished": "{{finished}} de {{total}} concluídos",
+      "failedCount_one": "{{count}} falhou",
+      "failedCount_many": "{{count}} falharam",
+      "failedCount_other": "{{count}} falharam",
+      "status": {
+        "running": "Em execução",
+        "done": "Concluído",
+        "failed": "Falhou",
+        "stopped": "Parado"
+      },
+      "exitCode": "Falhou com o código de saída {{code}}",
+      "noExitCode": "A ligação terminou antes do comando",
+      "noOutput": "Sem saída",
+      "cut": "Só o final da saída é mantido.",
+      "stop": "Parar",
+      "stopAll": "Parar tudo",
+      "toastDone": "{{name}}: concluído.",
+      "toastFailed_one": "{{name}}: falhou em {{count}} host.",
+      "toastFailed_many": "{{name}}: falhou em {{count}} hosts.",
+      "toastFailed_other": "{{name}}: falhou em {{count}} hosts."
     },
     "page": {
       "emptyState": {

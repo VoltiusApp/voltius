@@ -145,7 +145,34 @@
       "nothingToInsert": "このスニペットはファイル転送のみのため、挿入する内容がありません",
       "onlyOn": "{{hosts}} でのみ実行できます",
       "noneLeft": "このスニペットの保存済みホストに、利用できるものがありません",
-      "manyTabs_other": "このスニペットは新しいタブを {{count}} 個開きます。"
+      "manyTabs_other": "このスニペットは新しいタブを {{count}} 個開きます。",
+      "whereLabel": "実行場所",
+      "inTerminals": "ターミナル",
+      "inBackground": "バックグラウンド",
+      "terminalsHint": "ホストの開いているタブが空いていれば使い、なければ新しいタブを開きます。",
+      "backgroundHint": "タブを開かず、ホストごとに結果を表示します。入力を求めるコマンドは、応答できないため失敗します。",
+      "sudoNeedsTerminal": "保存済みの sudo パスワードはターミナルにのみ入力できます"
+    },
+    "runs": {
+      "last": "前回の結果",
+      "none": "このスニペットはアプリの起動後、バックグラウンドで実行されていません",
+      "show": "結果を表示",
+      "finished": "{{total}} 件中 {{finished}} 件完了",
+      "failedCount_other": "{{count}} 件失敗",
+      "status": {
+        "running": "実行中",
+        "done": "完了",
+        "failed": "失敗",
+        "stopped": "停止"
+      },
+      "exitCode": "終了コード {{code}} で失敗しました",
+      "noExitCode": "コマンドの完了前に接続が切れました",
+      "noOutput": "出力なし",
+      "cut": "出力の末尾のみ保持されます。",
+      "stop": "停止",
+      "stopAll": "すべて停止",
+      "toastDone": "{{name}}: 完了しました。",
+      "toastFailed_other": "{{name}}: {{count}} 台のホストで失敗しました。"
     },
     "page": {
       "emptyState": {

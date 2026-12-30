@@ -148,7 +148,36 @@
       "onlyOn": "Yalnızca şurada çalışır: {{hosts}}",
       "noneLeft": "Bu snippet'in kayıtlı sunucularından hiçbiri sizin için kullanılabilir değil",
       "manyTabs_one": "Bu snippet {{count}} yeni sekme açar.",
-      "manyTabs_other": "Bu snippet {{count}} yeni sekme açar."
+      "manyTabs_other": "Bu snippet {{count}} yeni sekme açar.",
+      "whereLabel": "Nerede çalışır",
+      "inTerminals": "Terminallerde",
+      "inBackground": "Arka planda",
+      "terminalsHint": "Sunucunun açık sekmesi boşsa onu kullanır, değilse yeni bir sekme açar.",
+      "backgroundHint": "Sekme açmaz ve her sunucu için bir sonuç gösterir. Soru soran bir komut başarısız olur, çünkü yanıtlayacak kimse yoktur.",
+      "sudoNeedsTerminal": "Kayıtlı sudo parolası yalnızca bir terminale yazılabilir"
+    },
+    "runs": {
+      "last": "Son sonuçlar",
+      "none": "Bu snippet uygulama açıldığından beri arka planda çalışmadı",
+      "show": "Sonuçları göster",
+      "finished": "{{finished}}/{{total}} tamamlandı",
+      "failedCount_one": "{{count}} başarısız",
+      "failedCount_other": "{{count}} başarısız",
+      "status": {
+        "running": "Çalışıyor",
+        "done": "Tamamlandı",
+        "failed": "Başarısız",
+        "stopped": "Durduruldu"
+      },
+      "exitCode": "{{code}} çıkış koduyla başarısız oldu",
+      "noExitCode": "Bağlantı komuttan önce sona erdi",
+      "noOutput": "Çıktı yok",
+      "cut": "Çıktının yalnızca sonu saklanır.",
+      "stop": "Durdur",
+      "stopAll": "Tümünü durdur",
+      "toastDone": "{{name}}: tamamlandı.",
+      "toastFailed_one": "{{name}}: {{count}} sunucuda başarısız oldu.",
+      "toastFailed_other": "{{name}}: {{count}} sunucuda başarısız oldu."
     },
     "page": {
       "emptyState": {
