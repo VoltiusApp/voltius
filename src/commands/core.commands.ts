@@ -129,6 +129,38 @@ export const commands: OmniCommand[] = [
     keywords: ["changelog", "release", "notes", "news", "update", "version"],
     execute: () => useUIStore.getState().openWhatsNew(),
   }),
+  defineCommand({
+    id: "core:home",
+    label: lazyT("layout.vaultSidebar.home"),
+    icon: "lucide:house",
+    keywords: ["home", "start", "overview", "vaults"],
+    execute: () => {
+      const ui = useUIStore.getState();
+      ui.openPage("hosts");
+      ui.setHomeView(true);
+    },
+  }),
+  navCommand({
+    id: "core:hosts",
+    label: lazyT("layout.nav.hosts"),
+    icon: "lucide:server",
+    keywords: ["hosts", "servers", "connections", "ssh"],
+    nav: "hosts",
+  }),
+  navCommand({
+    id: "core:keychain",
+    label: lazyT("layout.nav.keychain"),
+    icon: "lucide:key-round",
+    keywords: ["keychain", "keys", "identities", "passwords", "credentials"],
+    nav: "keychain",
+  }),
+  navCommand({
+    id: "core:snippets",
+    label: lazyT("layout.nav.snippets"),
+    icon: "lucide:braces",
+    keywords: ["snippets", "commands", "scripts", "macro"],
+    nav: "snippets",
+  }),
   navCommand({
     id: "core:port-forwarding",
     label: lazyT("omni.commands.portForwarding"),

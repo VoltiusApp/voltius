@@ -13,7 +13,7 @@ import type { SortMode } from "@/utils/sortMode";
 export type { NavItem, PageNavItem };
 
 const navTo = (nav: NavItem) => (nav === "terminal" ? { activeNav: nav } : { activeNav: nav, lastPageNav: nav });
-const pageTo = (nav: PageNavItem) => ({ ...navTo(nav), homeView: false });
+const pageTo = (nav: PageNavItem) => ({ ...navTo(nav), homeView: false, sftpPanelOpen: false });
 
 export interface PluginBrowseRequest { query?: string; tag?: string }
 
