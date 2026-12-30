@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@/lib/invoke";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useTeamStore } from "@/stores/teamStore";
@@ -26,12 +27,18 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
   const [additionalSeats, setAdditionalSeats] = useState(1);
   // Kept while buying, because reloading the subscription clears the store first.
   const [buyingFrom, setBuyingFrom] = useState<number | null>(null);
-  const [checking, setChecking] = useState(totalSeats == null);
+  const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
+  // Set once the seats wait for a payment: buying again would replace that invoice with another one.
+  const [invoice, setInvoice] = useState<{ url: string; target: number } | null>(null);
+  // The seats are there. From now on the button only finishes the invite, also after a failed attempt.
+  const [bought, setBought] = useState(false);
 
   const loading = buyingFrom != null;
   const currentTotal = buyingFrom ?? totalSeats;
   const cost = currentTotal == null ? null : seatCost(currentTotal, additionalSeats, SEAT_PRICE_MONTHLY);
+
+  const buyDisabled = loading || (!invoice && !bought && (checking || !cost));
 
   const checkSeats = useCallback(async () => {
     setChecking(true);
@@ -42,9 +49,48 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
     }
   }, []);
 
+  // Always, even with a known count: the request sends a total, so an outdated one would buy the wrong number.
+  useEffect(() => { void checkSeats(); }, [checkSeats]);
+
+  // Paying happens in the browser, so look again when the user comes back.
   useEffect(() => {
-    if (useSubscriptionStore.getState().totalSeats == null) void checkSeats();
-  }, [checkSeats]);
+    if (!invoice || bought) return;
+    const look = () => { if (document.visibilityState === "visible") void checkSeats(); };
+    window.addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [invoice, bought, checkSeats]);
+
+  useEffect(() => {
+    if (invoice && totalSeats != null && totalSeats >= invoice.target) setBought(true);
+  }, [invoice, totalSeats]);
+
+  const openInvoice = (url: string) => {
+    setError("");
+    void openUrl(url).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  const finish = async () => {
+    if (pendingUser) {
+      await addMemberById(teamId, pendingUser.user_id, pendingRole, pendingName, pendingRoleIds);
+    }
+    onSuccess();
+  };
+
+  const handleContinue = async () => {
+    setBuyingFrom(currentTotal);
+    setError("");
+    try {
+      await finish();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuyingFrom(null);
+    }
+  };
 
   const handleConfirm = async () => {
     if (!cost) return;
@@ -67,19 +113,23 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             throw new Error(t("settings.account.buySeats.errorSeatsBelowMembers", { used: failure.used ?? usedSeats ?? 0 }));
           }
         }
+        if (res.status === 402) {
+          const failure = await res.json().catch(() => null) as { error?: string; invoice_url?: string } | null;
+          if (failure?.error === "PAYMENT_REQUIRED" && failure.invoice_url?.startsWith("https://")) {
+            setInvoice({ url: failure.invoice_url, target: cost.newTotal });
+            openInvoice(failure.invoice_url);
+            return;
+          }
+        }
         if (res.status === 404) throw new Error(t("settings.account.buySeats.errorNoSubscription"));
         throw new Error(t("settings.account.buySeats.errorUpdateSeats", { status: res.status }));
       }
 
+      setBought(true);
       // Reload subscription to get updated seat counts
       await useSubscriptionStore.getState().load();
 
-      // Add the pending user if there is one
-      if (pendingUser) {
-        await addMemberById(teamId, pendingUser.user_id, pendingRole, pendingName, pendingRoleIds);
-      }
-
-      onSuccess();
+      await finish();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -112,6 +162,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           </button>
         </div>
 
+        {!invoice && !bought && (<>
         <div>
           <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.additionalSeats")}
@@ -170,10 +221,15 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             )}
           </div>
         )}
+        </>)}
 
         {error && (
           <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>
         )}
+
+        <p role="status" className="text-xs px-1 empty:hidden" style={{ color: "var(--t-text-secondary)" }}>
+          {bought ? t("settings.account.buySeats.paymentDone") : invoice && t("settings.account.buySeats.paymentOpen")}
+        </p>
 
         <div className="flex gap-2">
           <button
@@ -183,17 +239,25 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             {t("settings.shared.cancel")}
           </button>
           <button
-            onClick={() => void handleConfirm()}
-            disabled={loading || !cost}
+            onClick={() => {
+              if (bought) void handleContinue();
+              else if (invoice) openInvoice(invoice.url);
+              else void handleConfirm();
+            }}
+            disabled={buyDisabled}
             className="btn btn-primary flex-1 px-3 py-2 rounded-lg text-sm font-medium"
-            style={{ opacity: loading || !cost ? 0.6 : 1 }}
+            style={{ opacity: buyDisabled ? 0.6 : 1 }}
           >
             {loading
               ? <span className="flex items-center justify-center gap-1.5">
                   <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />
                   {t("settings.account.buySeats.processing")}
                 </span>
-              : t("settings.account.buySeats.buyAndInvite", { count: additionalSeats })
+              : bought
+                ? t("settings.account.buySeats.continue")
+                : invoice
+                  ? t("settings.account.buySeats.openInvoice")
+                  : t("settings.account.buySeats.buyAndInvite", { count: additionalSeats })
             }
           </button>
         </div>
