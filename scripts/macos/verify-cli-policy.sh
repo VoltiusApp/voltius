@@ -45,6 +45,7 @@ cli() {
   shift
   code=0
   if [ "$who" = root ]; then
+    # shellcheck disable=SC2024  # the output files belong to the user, only the command needs root
     sudo "$cli_bin" --no-color "$@" > "$work/out" 2> "$work/err" || code=$?
   else
     "$cli_bin" --no-color "$@" > "$work/out" 2> "$work/err" || code=$?

@@ -46,18 +46,17 @@ else
   [ -n "$APK" ] || { echo "ERROR: no debug APK produced." >&2; exit 1; }
 fi
 
-if ! docker ps -a --format '{{.Names}}' | grep -qx "$NAME"; then
+if ! grep -qx "$NAME" <<< "$(docker ps -a --format '{{.Names}}')"; then
   echo "==> Starting container $NAME…"
   docker run -d --name "$NAME" --device /dev/kvm \
     -p 5555:5555 -v "$REPO":/project voltius-emulator
-elif ! docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
+elif ! grep -qx "$NAME" <<< "$(docker ps --format '{{.Names}}')"; then
   echo "==> Restarting existing container $NAME…"
   docker start "$NAME"
 fi
 
 echo "==> Waiting for emulator boot (first cold boot ~1-2 min)…"
-until docker exec "$NAME" sh -c 'adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r"' \
-        | grep -qx 1; do
+until grep -qx 1 <<< "$(docker exec "$NAME" sh -c 'adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r"')"; do
   sleep 3
 done
 echo "    emulator-5554 booted."
