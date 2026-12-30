@@ -1,11 +1,11 @@
 import { onSessionOutput } from "@/services/sessionInput";
 import { typeText } from "@/services/typeText";
-import { createLoginScriptEngine, type LoginScriptEngine, type LoginScriptStopReason } from "@/services/loginScripts";
+import { createLoginScriptEngine, type LoginScriptEngine, type LoginScriptStep, type LoginScriptStopReason } from "@/services/loginScripts";
 import { appToast } from "@/services/appToast";
 import { createTextDecoder } from "@/utils/terminalEncoding";
 import { logFailure } from "@/lib/logger";
 import i18n from "@/i18n";
-import type { LoginScript, TerminalSession } from "@/types";
+import type { TerminalSession } from "@/types";
 
 export interface LoginScriptRun {
   /** Start matching once the connection is up; output before this is buffered. */
@@ -22,7 +22,7 @@ const reportError = logFailure("login scripts");
  *  Call start() after the connection is established. */
 export async function armLoginScriptRun(
   session: Pick<TerminalSession, "id" | "type">,
-  scripts: LoginScript[],
+  scripts: LoginScriptStep[],
   encoding: string | undefined,
   hostLabel: string,
 ): Promise<LoginScriptRun> {
@@ -47,6 +47,8 @@ export async function armLoginScriptRun(
       appToast("warning", i18n.t("connections.loginScripts.notifyTimeout", { host: hostLabel }));
     } else if (reason === "invalid") {
       appToast("error", i18n.t("connections.loginScripts.notifyInvalid", { host: hostLabel }));
+    } else if (reason === "missing") {
+      appToast("error", i18n.t("connections.loginScripts.notifyMissing", { host: hostLabel }));
     }
   };
 

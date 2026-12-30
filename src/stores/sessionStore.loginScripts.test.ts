@@ -76,6 +76,25 @@ beforeEach(() => {
 });
 
 describe("SSH login scripts", () => {
+  test("type the password the session signed in with", async () => {
+    const { resolveConnectionCredentials } = await import("@/services/credentials");
+    vi.mocked(resolveConnectionCredentials).mockResolvedValueOnce({ username: "other", password: "other-pw" });
+    own.login_steps = [{ id: "2", expect: "assword:", send: "", source: "password" }];
+    try {
+      await useSessionStore.getState().connect("c1");
+      await settle();
+      expect(h.arm.mock.calls[0][1]).toEqual([expect.objectContaining({ send: "other-pw" })]);
+      expect(resolveConnectionCredentials).toHaveBeenCalledTimes(1);
+
+      // Signing in as someone else on a retry isn't saved with the host.
+      const id = useSessionStore.getState().sessions[0].id;
+      await useSessionStore.getState().retryConnect(id, { username: "x", password: "typed-pw" }, false);
+      expect(h.arm.mock.lastCall![1]).toEqual([expect.objectContaining({ send: "typed-pw" })]);
+    } finally {
+      own.login_steps = undefined;
+    }
+  });
+
   test("subscribes before dialing, then starts after the pre-command", async () => {
     const id = await useSessionStore.getState().connect("c1");
     await settle();
@@ -136,6 +155,39 @@ async function hangingDial() {
 }
 
 describe("Telnet login scripts", () => {
+  test("type the saved login where an answer asks for it", async () => {
+    const steps = [{ id: "1", expect: "sername:", send: "", source: "username" }, { id: "2", expect: "assword:", send: "", source: "password" }];
+    olt.login_steps = steps as Connection["login_steps"];
+    try {
+      await useSessionStore.getState().connect("t1");
+      expect(h.arm.mock.calls[0][1].map((s: { send: string }) => s.send)).toEqual(["u", "pw"]);
+      // The host itself keeps no password.
+      expect(steps.map((s) => s.send)).toEqual(["", ""]);
+    } finally {
+      olt.login_steps = undefined;
+    }
+  });
+
+  test.each([
+    ["tab", olt, (id: string) => useSessionStore.getState().disconnect(id)],
+    ["serial port", console1, (id: string) => useSessionStore.getState().closeSerialPort(id)],
+  ])("a %s closed while the saved values are read never starts its answers", async (_what, conn, close) => {
+    conn.login_steps = [{ id: "2", expect: "assword:", send: "", source: "password" }];
+    let answer: (v: { username: string; password: string }) => void = () => {};
+    const { resolveConnectionCredentials } = await import("@/services/credentials");
+    vi.mocked(resolveConnectionCredentials).mockImplementationOnce(() => new Promise((r) => { answer = r as typeof answer; }));
+    try {
+      void useSessionStore.getState().connect(conn.id);
+      await settle();
+      await close(useSessionStore.getState().sessions[0].id);
+      answer({ username: "u", password: "pw" });
+      await settle();
+      expect(h.run.start).not.toHaveBeenCalled();
+    } finally {
+      conn.login_steps = undefined;
+    }
+  });
+
   test("listen before the dial and start once it is up, on every reconnect too", async () => {
     const id = await useSessionStore.getState().connect("t1");
     await settle();

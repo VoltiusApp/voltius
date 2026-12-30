@@ -17,6 +17,7 @@ const SHAPES: [localKey: string, objectId: string, secretType: TeamSecretType][]
   ["passphrase:conn1", "conn1", "connection_passphrase"],
   ["proxy_password:conn1", "conn1", "connection_proxy_password"],
   ["knock_sequence:conn1", "conn1", "connection_knock_sequence"],
+  ["login_secrets:conn1", "conn1", "connection_login_secrets"],
   ["identity:id1:password", "id1", "identity_password"],
   ["key:key1:private", "key1", "key_private"],
   ["key:key1:public", "key1", "key_public"],
@@ -73,12 +74,13 @@ test("every kind's secret keys parse back to that kind and object", () => {
 });
 
 test("every connection secret key cascades with the connection", () => {
-  expect(secretKeysFor("connection", "c")).toEqual(["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c", "totp:c", "sudo_password:c"]);
+  expect(secretKeysFor("connection", "c")).toEqual(["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c", "totp:c", "sudo_password:c", "login_secrets:c"]);
 });
 
-test("a team's key lists leave out the personal-only TOTP and sudo secrets", () => {
+test("a team's key lists leave out the personal-only TOTP, sudo and automatic answer secrets", () => {
   expect(teamSecretKeysFor("connection", "c")).not.toContain("totp:c");
   expect(teamSecretKeysFor("connection", "c")).not.toContain("sudo_password:c");
+  expect(teamSecretKeysFor("connection", "c")).not.toContain("login_secrets:c");
   expect(teamSecretKeysFor("identity", "i")).toEqual(["identity:i:password"]);
   expect(teamSecretKeysOfObjects((kind) => (kind === "connection" ? ["c"] : []))).toEqual(
     ["password:c", "key:c", "passphrase:c", "proxy_password:c", "knock_sequence:c"],

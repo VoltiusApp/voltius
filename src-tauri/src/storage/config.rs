@@ -319,7 +319,7 @@ pub struct FolderFormData {
     pub icon: Option<String>,
 }
 
-/// One Tabby-style SSH login script: wait for output matching `expect`, then send `send`.
+/// One Tabby-style login script: wait for output matching `expect`, then send `send`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LoginScript {
     #[serde(default)]
@@ -329,6 +329,10 @@ pub struct LoginScript {
     pub expect: String,
     #[serde(default)]
     pub send: String,
+    /// What to send instead of `send`: `username`, `password`, `secret` or `enter`. A plain string,
+    /// so a value from a newer version doesn't make the whole file unreadable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -380,6 +384,10 @@ pub struct Connection {
     pub ask_vars_each_time: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_scripts: Option<Vec<LoginScript>>,
+    /// The whole list instead of `login_scripts`, once one of them has a `source`. 0.100 and older
+    /// would drop the source and press Enter at the password prompt; an unknown field they only keep.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_steps: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -513,6 +521,8 @@ pub struct ConnectionFormData {
     pub ask_vars_each_time: bool,
     #[serde(default)]
     pub login_scripts: Option<Vec<LoginScript>>,
+    #[serde(default)]
+    pub login_steps: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -1514,6 +1524,7 @@ mod tests {
             post_snippet_id: None,
             ask_vars_each_time: false,
             login_scripts: None,
+            login_steps: None,
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,
@@ -2034,6 +2045,18 @@ mod tests {
 #[cfg(test)]
 mod snippet_steps_tests {
     use super::*;
+
+    #[test]
+    fn a_login_script_source_is_kept_and_left_out_when_there_is_none() {
+        // From an older version, and with a source this version doesn't know.
+        for json in [
+            r#"{"id":"a","expect":"x","send":"y"}"#,
+            r#"{"id":"a","expect":"x","send":"","source":"token"}"#,
+        ] {
+            let script: LoginScript = serde_json::from_str(json).unwrap();
+            assert_eq!(serde_json::to_string(&script).unwrap(), json);
+        }
+    }
 
     #[test]
     fn legacy_content_becomes_single_script_step() {

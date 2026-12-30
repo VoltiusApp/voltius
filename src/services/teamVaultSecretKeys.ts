@@ -6,6 +6,7 @@ export type TeamSecretType =
   | "connection_knock_sequence"
   | "connection_totp"
   | "connection_sudo_password"
+  | "connection_login_secrets"
   | "identity_password"
   | "identity_totp"
   | "key_private"
@@ -16,10 +17,12 @@ export const proxyPasswordKey = (connectionId: string) => `proxy_password:${conn
 export const knockSequenceKey = (connectionId: string) => `knock_sequence:${connectionId}`;
 export const totpKey = (connectionId: string) => `totp:${connectionId}`;
 export const sudoPasswordKey = (connectionId: string) => `sudo_password:${connectionId}`;
+/** The secrets of a host's automatic answers, one value for all of them (see loginSecrets.ts). */
+export const loginSecretsKey = (connectionId: string) => `login_secrets:${connectionId}`;
 export const identityTotpKey = (identityId: string) => `identity:${identityId}:totp`;
 
-/** Second factors and sudo passwords stay in personal vaults: never uploaded to a team, whatever the server accepts. */
-export const PERSONAL_ONLY_SECRET_TYPES: ReadonlySet<TeamSecretType> = new Set(["connection_totp", "identity_totp", "connection_sudo_password"]);
+/** Second factors, sudo passwords and the secrets of automatic answers stay in personal vaults: never uploaded to a team, whatever the server accepts. */
+export const PERSONAL_ONLY_SECRET_TYPES: ReadonlySet<TeamSecretType> = new Set(["connection_totp", "identity_totp", "connection_sudo_password", "connection_login_secrets"]);
 
 export const CONNECTION_SECRET_KEYS = {
   password: (id: string) => `password:${id}`,
@@ -29,6 +32,7 @@ export const CONNECTION_SECRET_KEYS = {
   knock_sequence: knockSequenceKey,
   totp: totpKey,
   sudo_password: sudoPasswordKey,
+  login_secrets: loginSecretsKey,
 } as const;
 export type ConnectionSecretField = keyof typeof CONNECTION_SECRET_KEYS;
 export const CONNECTION_SECRET_FIELDS = Object.keys(CONNECTION_SECRET_KEYS) as ConnectionSecretField[];
@@ -110,6 +114,9 @@ export function teamSecretFromLocalKey(localKey: string): TeamSecretKeyParts | n
   const sudoMatch = /^sudo_password:(.+)$/.exec(localKey);
   if (sudoMatch) return { secretId: localKey, objectId: sudoMatch[1], secretType: "connection_sudo_password" };
 
+  const loginSecretsMatch = /^login_secrets:(.+)$/.exec(localKey);
+  if (loginSecretsMatch) return { secretId: localKey, objectId: loginSecretsMatch[1], secretType: "connection_login_secrets" };
+
   const identityTotpMatch = /^identity:(.+):totp$/.exec(localKey);
   if (identityTotpMatch) return { secretId: localKey, objectId: identityTotpMatch[1], secretType: "identity_totp" };
 
@@ -139,6 +146,7 @@ export function localSecretKeyFromTeamSecret(objectId: string, secretType: strin
     case "connection_knock_sequence": return knockSequenceKey(objectId);
     case "connection_totp": return totpKey(objectId);
     case "connection_sudo_password": return sudoPasswordKey(objectId);
+    case "connection_login_secrets": return loginSecretsKey(objectId);
     case "identity_password": return `identity:${objectId}:password`;
     case "identity_totp": return identityTotpKey(objectId);
     case "key_private": return `key:${objectId}:private`;

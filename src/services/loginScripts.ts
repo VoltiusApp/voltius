@@ -1,8 +1,11 @@
-import type { Connection, LoginScript } from "@/types";
+import type { Connection, LoginScript, LoginScriptSource } from "@/types";
 import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptMatch";
 
 export const MAX_LOGIN_SCRIPTS = 100;
 export const MAX_LOGIN_SCRIPT_FIELD_LENGTH = 4096;
+
+/** A script ready to run: `send` holds the saved value, or `missing` says there is none. */
+export type LoginScriptStep = LoginScript & { missing?: boolean };
 
 /** Rebuilds a login-script list from untrusted data (peer sync, CLI, import, team hosts).
  *  Returns null when anything is wrong, rather than dropping a row and shifting later rows up. */
@@ -12,12 +15,14 @@ export function normalizeLoginScripts(raw: unknown): LoginScript[] | null {
   const seen = new Set<string>();
   for (const item of raw) {
     if (!item || typeof item !== "object") return null;
-    const { id, expect, send } = item as Record<string, unknown>;
+    const { id, expect, send, source } = item as Record<string, unknown>;
     if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") return null;
     if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) return null;
+    // One this version doesn't know stays, so the run stops there and says so.
+    if (source != null && typeof source !== "string") return null;
     if (seen.has(id)) return null;
     seen.add(id);
-    out.push({ id, expect, send });
+    out.push({ id, expect, send, ...(source ? { source: source as LoginScriptSource } : {}) });
   }
   return out;
 }
@@ -33,23 +38,33 @@ export function isValidLoginScriptExpect(expect: string): boolean {
   }
 }
 
+/** Why a script can't run. A password sent without waiting, also after a pattern that matches empty
+ *  text such as `.*`, would show up at whatever is on screen, such as a shell prompt. */
+export function loginScriptIssue({ expect, source }: LoginScript): "regex" | "needsExpect" | null {
+  if (!isValidLoginScriptExpect(expect)) return "regex";
+  const isPassword = source === "password" || source === "secret";
+  return isPassword && (!expect.trim() || new RegExp(expect).test("")) ? "needsExpect" : null;
+}
+
 interface CompiledScript {
   expect: string;
   send: string;
   invalid: boolean;
+  missing: boolean;
 }
 
-const isBlankRow = (script: LoginScript) => script.expect === "" && script.send === "";
+export const isBlankLoginScript = (script: LoginScript) => script.expect === "" && script.send === "" && !script.source;
 
 /** Keeps rows in order; invalid rows stay as a barrier so later scripts never jump ahead. */
-function compileLoginScripts(scripts: LoginScript[]): CompiledScript[] {
+function compileLoginScripts(scripts: LoginScriptStep[]): CompiledScript[] {
   const out: CompiledScript[] = [];
   for (const script of scripts) {
-    if (isBlankRow(script)) continue;
+    if (isBlankLoginScript(script)) continue;
     out.push({
       expect: script.expect,
       send: script.send,
-      invalid: !isValidLoginScriptExpect(script.expect),
+      invalid: loginScriptIssue(script) !== null,
+      missing: !!script.missing,
     });
   }
   return out;
@@ -59,9 +74,27 @@ export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
   return compileLoginScripts(scripts).length > 0;
 }
 
+type LoginScriptFields = Pick<Connection, "login_scripts" | "login_steps">;
+
+/** The answers saved on a host, as they are. With both fields set, by edits on two devices, `login_steps`
+ *  wins: an answer that sends a saved value is never replaced by a list written without knowing of it. */
+export const savedLoginScripts = (connection: LoginScriptFields | undefined): LoginScript[] =>
+  connection?.login_steps ?? connection?.login_scripts ?? [];
+
+/** The fields to save answers in. One with a `source` moves the whole list to `login_steps`: 0.100 and older
+ *  keep that field without running it, while in `login_scripts` they would drop the source, press Enter at
+ *  the password prompt and sync the list back without it. */
+export function loginScriptFields(scripts: LoginScript[]): LoginScriptFields {
+  const filled = scripts.filter((s) => !isBlankLoginScript(s));
+  if (filled.length === 0) return { login_scripts: undefined, login_steps: undefined };
+  return filled.some((s) => s.source)
+    ? { login_scripts: undefined, login_steps: filled }
+    : { login_scripts: filled, login_steps: undefined };
+}
+
 /** The answers a host runs after connecting; empty when it has none, or when they are damaged. */
-export function loginScriptsOf(connection: Pick<Connection, "login_scripts">): LoginScript[] {
-  const scripts = normalizeLoginScripts(connection.login_scripts) ?? [];
+export function loginScriptsOf(connection: LoginScriptFields): LoginScript[] {
+  const scripts = normalizeLoginScripts(savedLoginScripts(connection)) ?? [];
   return hasUsableLoginScripts(scripts) ? scripts : [];
 }
 
@@ -109,7 +142,7 @@ function createTerminalTextFilter(): (chunk: string) => string {
   };
 }
 
-export type LoginScriptStopReason = "done" | "invalid" | "timeout";
+export type LoginScriptStopReason = "done" | "invalid" | "missing" | "timeout";
 
 export interface LoginScriptEngine {
   /** Begin matching against what has already been buffered. */
@@ -121,9 +154,9 @@ export interface LoginScriptEngine {
 
 /** Runs scripts in order: an empty Expect sends at once; otherwise the next chunk(s) of
  *  output must match the Expect regex (off the UI thread) before its Send is emitted.
- *  An invalid row or a regex that exceeds the time limit stops the sequence. */
+ *  An invalid row, a saved value that is missing or a regex that exceeds the time limit stops the sequence. */
 export function createLoginScriptEngine(
-  scripts: LoginScript[],
+  scripts: LoginScriptStep[],
   onSend: (text: string) => void,
   onDone?: (reason: LoginScriptStopReason) => void,
   match: MatchLoginScript = matchLoginScript,
@@ -160,8 +193,8 @@ export function createLoginScriptEngine(
     try {
       while (index < compiled.length && !done) {
         const script = compiled[index];
-        if (script.invalid) {
-          finish("invalid");
+        if (script.invalid || script.missing) {
+          finish(script.invalid ? "invalid" : "missing");
           return;
         }
         if (!script.expect) {

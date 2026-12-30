@@ -9,6 +9,7 @@ export const FIXTURE_SECRETS: Record<string, string> = {
   "proxy_password:c-app": "fake-proxy-password",
   "totp:c-app": "JBSWY3DPEHPK3PXP",
   "sudo_password:c-app": "fake-sudo-password",
+  "login_secrets:c-app": '{"v":1,"values":{"step-1":"fake-enable-password"}}',
   "knock_sequence:c-app": "7000,8000,9000",
   "key:c-legacy": "-----BEGIN OPENSSH PRIVATE KEY-----\nfake-inline-key\n-----END OPENSSH PRIVATE KEY-----",
   "passphrase:c-legacy": "fake-inline-passphrase",
@@ -71,6 +72,7 @@ export function fixtureVault(has: FieldCheck = () => true) {
         persist_session: true, shell_integration: true, connection_type: "ssh",
         proxy: { mode: "socks5", host: "proxy.example.com", port: 1080, username: "proxy" },
         port_knock: { enabled: true, delay_ms: 100 },
+        login_steps: [{ id: "step-1", expect: "assword:", send: "", source: "secret" }],
       }),
       // Its key lives on the host itself, the only way a host could have a key in the first releases.
       record("Connection", "c-legacy", { name: "legacy", host: "192.0.2.10", port: 22, username: "root", auth_type: "key", tags: [] }),

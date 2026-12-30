@@ -1,53 +1,114 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection, LoginScript } from "@/types";
-import { isValidLoginScriptExpect } from "@/services/loginScripts";
+import type { StoredSecretsState } from "@/hooks/useStoredSecrets";
+import { loginScriptFields, loginScriptIssue, savedLoginScripts } from "@/services/loginScripts";
+import { decodeLoginSecrets, encodeLoginSecrets, type LoginSecrets } from "@/services/loginSecrets";
+import { loginSecretsKey } from "@/services/teamVaultSecretKeys";
+import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
 import { SlideOver } from "@/components/shared/slideOver";
 import { DrillInRow } from "./formShared";
 import LoginScriptsPanel, { type LoginScriptsProtocol } from "./LoginScriptsPanel";
 
 export interface LoginScriptsField {
   scripts: LoginScript[];
-  /** The rows to save, without blank ones; undefined when none is left. */
-  toSave: LoginScript[] | undefined;
+  secrets: LoginSecrets;
+  /** The fields to save the rows in, without blank ones. */
+  toSave: ReturnType<typeof loginScriptFields>;
+  /** Whether any row is left to save. */
+  answers: boolean;
   valid: boolean;
   open: boolean;
+  /** These secrets stay personal: a team vault doesn't take them. */
+  teamVault: boolean;
+  /** Where the stored secrets are, for `useStoredSecrets`; null when the host has none to read. */
+  secretsKey: string | null;
   setScripts: (scripts: LoginScript[]) => void;
+  setSecret: (scriptId: string, secret: string) => void;
   setOpen: (open: boolean) => void;
+  /** Takes the stored secrets, from `useStoredSecrets`. */
+  loadSecrets: (stored: string | undefined) => void;
+  secretsReady: (state: StoredSecretsState) => boolean;
+  /** What to save: null leaves the stored value alone, "" removes it. */
+  editedSecrets: (state: StoredSecretsState) => string | null;
 }
 
-/** The automatic answers a host form keeps and submits. */
-export function useLoginScriptsField(initial: Connection | undefined): LoginScriptsField {
-  const [scripts, setScripts] = useState(initial?.login_scripts ?? []);
+const NO_SECRETS: LoginSecrets = new Map();
+
+/** The automatic answers a host form keeps and submits. All their secrets are one stored value, so it is
+ *  only saved while the rest of it is known. */
+export function useLoginScriptsField(initial: Connection | undefined, vaultId: string): LoginScriptsField {
+  const [scripts, setScripts] = useState(() => savedLoginScripts(initial));
+  // A host created in this form has only the secrets typed here.
+  const [createdHere] = useState(!initial);
+  // What was read under which key; null for a value this version can't read.
+  const [stored, setStored] = useState<{ key: string | null; secrets: LoginSecrets | null }>();
+  // Kept apart from the stored ones, so that a sync can still change those not edited here.
+  const [edits, setEdits] = useState<LoginSecrets>(NO_SECRETS);
   const [open, setOpen] = useState(false);
-  const filled = scripts.filter((s) => s.expect !== "" || s.send !== "");
+  const touched = useRef(false);
+
+  const inTeam = (id: string | null | undefined) => resolveTeamIdForVaultId(id) !== null;
+  const teamVault = inTeam(vaultId);
+  // While the host is saved in a team vault its secrets can't be read. Saving it to a personal one
+  // changes the key, which has them read then. For any protocol, as the user can switch to SSH later.
+  const secretsKey = initial && !inTeam(initial.vault_id) ? loginSecretsKey(initial.id) : null;
+  const known = stored && stored.key === secretsKey ? stored.secrets : createdHere ? NO_SECRETS : null;
+  const secrets = new Map([...(known ?? NO_SECRETS), ...edits]);
+  const secretsReady = (state: StoredSecretsState) =>
+    known !== null && state === "ok" && !teamVault && (!initial || secretsKey !== null);
+  const toSave = loginScriptFields(scripts);
+
   return {
     scripts,
-    toSave: filled.length > 0 ? filled : undefined,
-    valid: scripts.every((s) => isValidLoginScriptExpect(s.expect)),
+    secrets,
+    toSave,
+    answers: savedLoginScripts(toSave).length > 0,
+    valid: scripts.every((s) => loginScriptIssue(s) === null),
     open,
-    setScripts,
+    teamVault,
+    secretsKey,
+    setScripts: (updated) => {
+      touched.current = true;
+      setScripts(updated);
+    },
+    setSecret: (scriptId, secret) => {
+      touched.current = true;
+      setEdits((prev) => new Map(prev).set(scriptId, secret));
+    },
     setOpen,
+    loadSecrets: (value) => {
+      // Absent when nothing is stored, and also when it couldn't be read, which `StoredSecretsState` says.
+      setStored({ key: secretsKey, secrets: decodeLoginSecrets(value) });
+    },
+    secretsReady,
+    editedSecrets: (state) => {
+      if (!secretsReady(state) || !touched.current) return null;
+      const edited = encodeLoginSecrets(scripts, secrets);
+      return edited || edits.size > 0 || known?.size ? edited : null;
+    },
   };
 }
 
 export function LoginScriptsRow({ field }: { field: LoginScriptsField }) {
   const { t } = useTranslation();
+  const issue = field.scripts.map(loginScriptIssue).find((i) => i !== null);
   return (
     <DrillInRow
       icon="lucide:scroll-text"
       label={t("connections.loginScripts.title")}
       count={field.scripts.length}
-      value={field.valid ? undefined : t("connections.loginScripts.invalidRegex")}
+      value={issue ? t(`connections.loginScripts.issue.${issue}`) : undefined}
       onClick={() => field.setOpen(true)}
     />
   );
 }
 
 /** Slides over the whole form, so it goes beside the form's shell, not inside it. */
-export function LoginScriptsSlideOver({ field, protocol, markDirty }: {
+export function LoginScriptsSlideOver({ field, protocol, storedSecrets, markDirty }: {
   field: LoginScriptsField;
   protocol: LoginScriptsProtocol;
+  storedSecrets: StoredSecretsState;
   markDirty: () => void;
 }) {
   return (
@@ -56,6 +117,10 @@ export function LoginScriptsSlideOver({ field, protocol, markDirty }: {
         protocol={protocol}
         scripts={field.scripts}
         onChange={(updated) => { markDirty(); field.setScripts(updated); }}
+        secrets={field.secrets}
+        onSecret={(id, secret) => { markDirty(); field.setSecret(id, secret); }}
+        secretsReady={field.secretsReady(storedSecrets)}
+        secretsNote={field.teamVault ? "secretTeam" : field.secretsReady(storedSecrets) ? undefined : "secretUnavailable"}
         onBack={() => field.setOpen(false)}
       />
     </SlideOver>

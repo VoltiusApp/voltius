@@ -2,9 +2,11 @@ import { forwardRef, type RefAttributes, useCallback, useEffect, useImperativeHa
 import { useTranslation } from "react-i18next";
 import type { ConnectionFormData } from "@/types";
 import { useAutosave } from "@/hooks/useAutosave";
+import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import { serialListPorts } from "@/services/serial";
 import { emptyHostSecrets } from "@/services/hostForm";
+import { savedLoginScripts } from "@/services/loginScripts";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
 import { VaultPicker } from "@/components/shared/VaultPicker";
@@ -64,7 +66,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
       initial?.post_command ||
       initial?.pre_snippet_id ||
       initial?.post_snippet_id ||
-      initial?.login_scripts?.length ||
+      savedLoginScripts(initial).length ||
       initial?.terminal_encoding ||
       (initial?.serial_data_bits !== undefined && initial.serial_data_bits !== 8) ||
       (initial?.serial_parity !== undefined && initial.serial_parity !== "none") ||
@@ -80,7 +82,13 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
-  const loginScripts = useLoginScriptsField(initial);
+  const loginScripts = useLoginScriptsField(initial, vaultId);
+  const storedSecrets = useStoredSecrets(
+    initial?.id,
+    vaultId,
+    { loginSecrets: loginScripts.secretsKey },
+    (v) => loginScripts.loadSecrets(v.loginSecrets),
+  );
   const userEditedRef = useRef(false);
 
   useEffect(() => {
@@ -111,7 +119,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
         ask_vars_each_time: hostCommands.askVarsEachTime,
-        login_scripts: loginScripts.toSave,
+        ...loginScripts.toSave,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         notes: normalizeNotes(notes),
         // Serial connections don't use these SSH fields; provide empty defaults
@@ -120,15 +128,12 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         username: "",
         auth_type: "password" as const,
       } as ConnectionFormData,
-      password: null,
-      privateKey: null,
     };
   };
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState } = useAutosave({
     onSave: () => {
-      const { data, password: pwd, privateKey: pk } = buildSubmit();
-      return keepSavedOnCancel(onSubmit(data, { ...emptyHostSecrets(), password: pwd, private_key: pk }));
+      return keepSavedOnCancel(onSubmit(buildSubmit().data, { ...emptyHostSecrets(), login_secrets: loginScripts.editedSecrets(storedSecrets) }));
     },
     canSave: () => !!serialPort.trim() && loginScripts.valid,
     readOnly,
@@ -139,7 +144,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   }, [_markDirty]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, tags, folderId, vaultId, notes]);
+  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, tags, folderId, vaultId, notes]);
 
   useImperativeHandle(ref, () => ({ flush, isDirty: () => userEditedRef.current }), [flush]);
 
@@ -322,7 +327,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
       </div>
     </PanelShell>
 
-      <LoginScriptsSlideOver field={loginScripts} protocol="serial" markDirty={markDirty} />
+      <LoginScriptsSlideOver field={loginScripts} protocol="serial" storedSecrets={storedSecrets} markDirty={markDirty} />
     </div>
   );
 });

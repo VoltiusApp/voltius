@@ -1,12 +1,17 @@
 import { describe, it, expect, vi } from "vitest";
 import type { LoginScript } from "@/types";
+import { mergeEntities } from "./crdt";
 import type { MatchLoginScript } from "./loginScriptMatch";
 import {
   MAX_LOGIN_SCRIPTS,
   createLoginScriptEngine,
   hasUsableLoginScripts,
   isValidLoginScriptExpect,
+  loginScriptFields,
+  loginScriptIssue,
+  loginScriptsOf,
   normalizeLoginScripts,
+  type LoginScriptStep,
 } from "./loginScripts";
 
 const script = (expect: string, send: string, id = `${expect}-${send}`): LoginScript => ({ id, expect, send });
@@ -33,6 +38,13 @@ describe("normalizeLoginScripts", () => {
       .toEqual([{ id: "a", expect: "\\$ ", send: "tmux a" }]);
   });
 
+  it("keeps what a row sends, also one only a newer version knows", () => {
+    const row = { id: "a", expect: "assword:", send: "", source: "secret" };
+    expect(normalizeLoginScripts([row])).toEqual([row]);
+    expect(normalizeLoginScripts([{ ...row, source: "token" }])).toEqual([{ ...row, source: "token" }]);
+    expect(normalizeLoginScripts([{ ...row, source: 1 }])).toBeNull();
+  });
+
   it("rejects the whole list when any row is malformed, oversized or duplicated", () => {
     expect(normalizeLoginScripts("nope")).toBeNull();
     expect(normalizeLoginScripts({})).toBeNull();
@@ -48,6 +60,76 @@ describe("normalizeLoginScripts", () => {
   });
 });
 
+describe("loginScriptIssue", () => {
+  it("wants a text to wait for before a password, but not before a user name", () => {
+    const row = { id: "a", expect: " ", send: "" };
+    expect(loginScriptIssue({ ...row, source: "password" })).toBe("needsExpect");
+    expect(loginScriptIssue({ ...row, source: "secret" })).toBe("needsExpect");
+    expect(loginScriptIssue({ ...row, source: "username" })).toBeNull();
+    expect(loginScriptIssue({ ...row, expect: "assword:", source: "secret" })).toBeNull();
+    expect(loginScriptIssue({ ...row, expect: "[", source: "secret" })).toBe("regex");
+  });
+
+  it.each([".*", "^", "(assword:)?"])("doesn't take %s for a text to wait for", (expect_) => {
+    expect(loginScriptIssue({ id: "a", expect: expect_, send: "", source: "password" })).toBe("needsExpect");
+    expect(loginScriptIssue({ id: "a", expect: expect_, send: "uptime" })).toBeNull();
+  });
+});
+
+describe("loginScriptFields", () => {
+  const text = script("sername:", "admin");
+  const password: LoginScript = { id: "p", expect: "assword:", send: "", source: "password" };
+
+  it("moves the whole list once one row sends a saved value, and back", () => {
+    expect(loginScriptFields([text, script("", "")])).toEqual({ login_scripts: [text], login_steps: undefined });
+    expect(loginScriptFields([text, password])).toEqual({ login_scripts: undefined, login_steps: [text, password] });
+    expect(loginScriptFields([script("", "")])).toEqual({ login_scripts: undefined, login_steps: undefined });
+    for (const rows of [[text], [text, password]]) expect(loginScriptsOf(loginScriptFields(rows))).toEqual(rows);
+  });
+
+  it("syncs with a version that drops the source from login_scripts", () => {
+    const clocks = { login_scripts: "2026-01-01", login_steps: "2026-01-01" };
+    const mine = { id: "c", updated_at: "2026-01-01", clocks, ...loginScriptFields([text, password]) };
+    // What 0.100 writes back: it knows login_scripts, and keeps any other field as it is.
+    const older = { ...mine, login_scripts: mine.login_scripts?.map(({ id, expect, send }) => ({ id, expect, send })) };
+    // Before 0.93.1 it lost that field too.
+    const oldest = { ...older, login_steps: undefined };
+    for (const [a, b] of [[mine, older], [older, mine], [mine, oldest]]) {
+      expect(loginScriptsOf(mergeEntities([a], [b])[0])).toEqual([text, password]);
+    }
+    // And it has nothing to run.
+    expect(older.login_scripts).toBeUndefined();
+  });
+});
+
+describe("saved values in the engine", () => {
+  const run = async (steps: LoginScriptStep[]) => {
+    const sent: string[] = [];
+    const done = vi.fn();
+    const engine = createLoginScriptEngine(steps, (text) => sent.push(text), done, regexMatch);
+    engine.feed("Username: Password: ");
+    engine.start();
+    await flush();
+    return { sent, done };
+  };
+
+  it("stops at a missing value instead of pressing Enter", async () => {
+    const { sent, done } = await run([script("sername:", "admin"), { ...script("assword:", ""), source: "password", missing: true }, script("", "after")]);
+    expect(sent).toEqual(["admin"]);
+    expect(done).toHaveBeenCalledWith("missing");
+  });
+
+  it("can press Enter alone, without waiting for text", async () => {
+    expect((await run([{ ...script("", ""), source: "enter" }])).sent).toEqual([""]);
+  });
+
+  it("never sends a password it didn't wait for", async () => {
+    const { sent, done } = await run([{ ...script("", "pw"), source: "password" }]);
+    expect(sent).toEqual([]);
+    expect(done).toHaveBeenCalledWith("invalid");
+  });
+});
+
 describe("hasUsableLoginScripts", () => {
   it("counts an Expect-only row (press Enter) as usable", () => {
     expect(hasUsableLoginScripts([script("Press Enter", "")])).toBe(true);
@@ -56,6 +138,7 @@ describe("hasUsableLoginScripts", () => {
   it("ignores blank rows and keeps an invalid row armed so it can report the error", () => {
     expect(hasUsableLoginScripts([])).toBe(false);
     expect(hasUsableLoginScripts([script("", "")])).toBe(false);
+    expect(hasUsableLoginScripts([{ ...script("", ""), source: "username" }])).toBe(true);
     expect(hasUsableLoginScripts([script("[", "uptime")])).toBe(true);
     expect(hasUsableLoginScripts([script("", "tmux -u attach || tmux -u")])).toBe(true);
   });

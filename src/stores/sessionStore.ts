@@ -45,6 +45,7 @@ import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostComm
 import { runHostCommand } from "@/services/hostCommandRun";
 import { loginScriptsOf } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
+import { resolveLoginScripts } from "@/services/loginScriptValues";
 import { notifyError } from "@/utils/notifyError";
 import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
@@ -404,24 +405,33 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 }
 
 const loginScriptRuns = new Map<string, LoginScriptRun>();
+/** Runs still being prepared, by session; cancelling one takes it out. */
+const loginScriptArming = new Map<string, symbol>();
 
 const sessionById = (sessionId: string) => useSessionStore.getState().sessions.find((s) => s.id === sessionId);
 
-/** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener. */
-async function armLoginScripts(sessionId: string, connection: Connection): Promise<void> {
+/** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener.
+ *  `signedInWith` is undefined when the host's saved login is the one to type. */
+async function armLoginScripts(sessionId: string, connection: Connection, signedInWith: ResolvedCredentials | undefined): Promise<void> {
   cancelLoginScripts(sessionId);
+  const arming = Symbol(sessionId);
   const session = sessionById(sessionId);
   const scripts = loginScriptsOf(connection);
   if (!session || !scripts.length) return;
-  const run = await armLoginScriptRun(session, scripts, connection.terminal_encoding, session.connectionName);
-  if (!sessionById(sessionId)) {
+  loginScriptArming.set(sessionId, arming);
+  const steps = await resolveLoginScripts(connection, scripts, signedInWith);
+  const run = await armLoginScriptRun(session, steps, connection.terminal_encoding, session.connectionName);
+  // Closed or cancelled while the values were read.
+  if (!sessionById(sessionId) || loginScriptArming.get(sessionId) !== arming) {
     run.cancel();
     return;
   }
+  loginScriptArming.delete(sessionId);
   loginScriptRuns.set(sessionId, run);
 }
 
 function cancelLoginScripts(sessionId: string) {
+  loginScriptArming.delete(sessionId);
   loginScriptRuns.get(sessionId)?.cancel();
   loginScriptRuns.delete(sessionId);
 }
@@ -472,7 +482,7 @@ async function redialSsh(
   const dial = async (container?: ContainerTarget): Promise<{ credentials: ResolvedCredentials; freshShell: boolean }> => {
     const credentials = await credentialsFor();
     const opts = await buildSshConnectOptions(connection, sessionId);
-    if (!container) await armLoginScripts(sessionId, connection);
+    if (!container) await armLoginScripts(sessionId, connection, credentials);
     const freshShell = await sshConnectOpen({
       sessionId,
       host: connection.host,
@@ -638,7 +648,7 @@ async function connectSshSession(
     requireSshUsername(connection.username);
     const opts = await buildSshConnectOptions(connection, sessionId);
     const freshShell = await withSessionConnectLock(sessionId, async () => {
-      await armLoginScripts(sessionId, connection);
+      await armLoginScripts(sessionId, connection, credentials);
       return sshConnectOpen({
         sessionId,
         host: connection.host,
@@ -749,7 +759,7 @@ async function dialTelnet(connection: Connection, sessionId: string, redial = fa
   // One at a time: a slower earlier dial would start or cancel the answers of this one.
   await withSessionConnectLock(sessionId, async () => {
     if (redial) await telnetDisconnect(sessionId, true);
-    await armLoginScripts(sessionId, connection);
+    await armLoginScripts(sessionId, connection, undefined);
     if (!sessionById(sessionId)) return;
     await telnetConnect(connection, sessionId);
     loginScriptRuns.get(sessionId)?.start();
@@ -828,7 +838,7 @@ async function openSerialPort(
   patch: Partial<TerminalSession> = {},
 ) {
   await withSessionConnectLock(sessionId, async () => {
-    if (connection) await armLoginScripts(sessionId, connection);
+    if (connection) await armLoginScripts(sessionId, connection, undefined);
     // A tab closed meanwhile would leave the port open with nothing to close it.
     if (!sessionById(sessionId)) return;
     const serialLines = await serialConnect(params);
@@ -1604,7 +1614,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         if (target) await storeSecret(target, passphrase).catch(reportUploadFailure("reconnectWithPassphrase"));
 
         const opts = await buildSshConnectOptions(connection, sessionId);
-        await armLoginScripts(sessionId, connection);
+        await armLoginScripts(sessionId, connection, credentials);
         freshShell = !!(await sshConnectOpen({
           sessionId,
           host: connection.host,
@@ -1679,7 +1689,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
       const opts = await buildSshConnectOptions(connection, sessionId);
       freshShell = await withSessionConnectLock(sessionId, async () => {
-        await armLoginScripts(sessionId, connection);
+        await armLoginScripts(sessionId, connection, resolved);
         return !!(await sshConnectOpen({
           sessionId,
           host: connection.host,
