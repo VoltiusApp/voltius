@@ -102,7 +102,10 @@ export async function runTransferStep(
     return "done";
   }
 
-  const cancel = () => void ops.sftpCancelTransfer(transferId).catch(() => {});
+  // A local copy writes straight to its destination, so cancelling it would leave half a file.
+  const cancel = () => {
+    if (step.from === "remote" || step.to === "remote") void ops.sftpCancelTransfer(transferId).catch(() => {});
+  };
   signal?.addEventListener("abort", cancel);
   try {
     await ops.transferItem({
@@ -137,7 +140,8 @@ export interface SequenceRunResult {
 
 /** Runs the script steps on connections of their own instead of terminals. */
 export interface HeadlessRun {
-  start(hosts: Connection[]): void;
+  /** False when the snippet is running already. */
+  start(hosts: Connection[]): boolean;
   /** Aborted once the user stops the host. */
   signal(host: Connection): AbortSignal | undefined;
   script(host: Connection, content: string): Promise<void>;
@@ -504,7 +508,8 @@ export async function runSnippetSequence(
     let opened: string[] = [];
     const preFailures = refusedResults(refusals);
     if (headless) {
-      headless.start(targets.flatMap((t) => (t.kind === "connection" ? [t.connection] : [])));
+      const started = headless.start(targets.flatMap((t) => (t.kind === "connection" ? [t.connection] : [])));
+      if (!started) return { targets: [], flattenErrors: [], report: () => {} };
       refusals.forEach((error, t) => settle(t, error));
     } else if (needsTerminal(flat.steps)) {
       const { resolutions, openedSessionIds } = await resolveTerminalTargets(accepted, {

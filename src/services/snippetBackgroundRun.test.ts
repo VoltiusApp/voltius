@@ -103,6 +103,23 @@ test("a stopped run stays apart from the next one", async () => {
   expect(results()[0].status).toBe("done");
 });
 
+test("two runs that both asked for variables start only once", () => {
+  const [first, second] = [backgroundRun(snippet), backgroundRun(snippet)];
+  expect(first.start([web])).toBe(true);
+  const { id } = results()[0];
+  expect(second.start([web])).toBe(false);
+  expect(results()[0].id).toBe(id);
+});
+
+test("a run whose hosts were all stopped is not announced as finished", () => {
+  const run = backgroundRun(snippet);
+  run.start([web]);
+  stopHostRun("s1", results()[0]);
+  useSnippetRunStore.getState().show(null);
+  run.report();
+  expect(h.toast).not.toHaveBeenCalled();
+});
+
 test("a run still going is shown rather than started again", () => {
   const run = backgroundRun(snippet);
   run.start([web]);

@@ -47,6 +47,8 @@ export function backgroundRun(snippet: Snippet): HeadlessRun {
 
   return {
     start(hosts) {
+      // Again, as another run may have started while this one asked for its variables.
+      if (showIfRunning(snippet.id)) return false;
       const runs = hosts.map((connection): HostRun => ({ id: crypto.randomUUID(), connection, status: "running", output: "", cut: false }));
       for (const { id, connection } of runs) {
         const stop = new AbortController();
@@ -54,6 +56,7 @@ export function backgroundRun(snippet: Snippet): HeadlessRun {
         started.set(connection.id, { id, signal: stop.signal });
       }
       store().begin({ snippetId: snippet.id, name: snippet.name, hosts: runs });
+      return true;
     },
     signal: (host) => started.get(host.id)?.signal,
     async script(host, content) {
@@ -73,7 +76,7 @@ export function backgroundRun(snippet: Snippet): HeadlessRun {
       const { runs, shownId, show } = store();
       const ids = new Set([...started.values()].map((run) => run.id));
       const hosts = runs[snippet.id]?.hosts.filter((h) => ids.has(h.id)) ?? [];
-      if (shownId === snippet.id || hosts.length === 0) return;
+      if (shownId === snippet.id || hosts.every((h) => h.status === "stopped")) return;
       const failed = hosts.filter((h) => h.status === "failed").length;
       notifySnippets(
         failed > 0 ? i18n.t("snippets.runs.toastFailed", { name: snippet.name, count: failed }) : i18n.t("snippets.runs.toastDone", { name: snippet.name }),
