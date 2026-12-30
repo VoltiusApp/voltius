@@ -7,14 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
+- Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
+
+## [0.100.0] - 2026-12-29
+
 ### Added
 
+- Host tree beside the terminal: your vaults, folders and hosts in a panel on the left, to open another session without leaving the terminal. Off by default, under Settings > Appearance (#1277).
+- Import hosts from FileZilla, read directly on the same computer or from a File > Export file. SFTP and FTP sites keep their folders, notes and saved passwords, except passwords protected by a master password. FTP sites set to use TLS if available are imported with TLS on; switch it off on the host if the server has none (#1295).
 - Reopen the last pairs of hosts used in SFTP, on the folders you left. Saved and recent pairs are on the SFTP page, in Omni Search, on Home, in the new session menu and under "Open in SFTP with…" on a host. Recent pairs stay on the device, and one with a team host is forgotten when Voltius closes.
 - Insert a saved password into the terminal with Ctrl+Shift+Y (Cmd+Shift+Y on macOS), or with the key button in the phone's key row. The host's sudo and login passwords come first, then the Keychain. Nothing is typed at a shell prompt, and Voltius asks first unless the terminal shows a password prompt. In the default phone row the button replaces `-`, and swiping up on `/` now types `|` instead of `\` (#1296).
 - System metrics show every disk and ZFS pool of an SSH host, not only `/`. `/boot` is left out (#1292).
+- Show a number before each tab, matching the tab shortcuts. Off by default, under Settings > Appearance (#1307).
+
+### Changed
+
+- Pages opened from a web host may ask you to sign in once more after this update, because each host now has its own address inside Voltius.
+- Remote desktop on Linux: signing in to an RD Gateway, or to a host in another domain than the user, now uses NTLM unless `krb5.conf` lists the Kerberos servers (#1253).
 
 ### Fixed
 
+- Telnet hosts with local echo on Auto, the default, now connect (#1276).
+- A custom font name such as `3270 Nerd Font` or `0xProto` no longer blanks the app, and the font is now used (#1289, #1293).
+- A new host, key, identity, rule or snippet is no longer created twice when you keep typing during its first save (#1282).
+- An open form shows passwords and keys changed or removed on another device after a sync (#1282).
+- Pasting several lines after a tmux session reconnects no longer runs them one by one (#1291).
+- Moving a terminal to a new window, Windows Hello and dragging files out of a remote desktop work while a web host tab is open (#1290).
+- The Buy seats dialog no longer assumes 3 seats when the subscription can't be loaded, which could have lowered your seat count (#1288).
 - The sudo password snippet no longer says shell integration is off when sudo is the first command in a persistent session (#1299). It now sends only when the terminal shows a password prompt, and asks first otherwise.
 - Pinching on a trackpad zooms the database ER diagram on Windows (#1078). It also zooms pictures in the SFTP preview.
 - The mouse cursor in a remote desktop is no longer too big on high-resolution screens (#1298).
@@ -23,7 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Query results exported as Markdown keep their backslashes, and one before a `|` no longer splits the cell.
 - Plugins are now told when a host uses the global proxy, not only when it has its own.
 - Ctrl+Shift+R, Ctrl+R and F5 no longer reload the whole app on Windows, and Ctrl+P no longer opens a print dialog.
-- Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
+
+### Security
+
+- Each web host opened through Voltius gets its own hostname where the system supports it, so the webview keeps their pages and cookies apart (#1278, #1286).
+- Snippets refuse a host name, address, username or system name that a shell would act on (#1279).
+- The DNS library used to find Kerberos servers for remote desktops on Linux is updated (#1253).
 
 ## [0.99.0] - 2026-12-26
 
