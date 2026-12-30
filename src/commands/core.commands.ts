@@ -8,7 +8,8 @@ import { activeTabTarget, isPinnedKey, isSessionLocked, setTabLocked, tabTargetK
 import { useLayoutStore } from "@/stores/layoutStore";
 import { defineCommand, navCommand, pendingActionCommand } from "./defineCommand";
 import i18n, { lazyT } from "@/i18n";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { PAGES } from "@/lib/pages";
+import { PAGE_NAV_ITEMS } from "@/stores/navItems";
 import { clearTerminal, getTerminalApi, readTerminalSnapshot, selectAllTerminal } from "@/hooks/useTerminal";
 import { writeClipboard } from "@/utils/clipboard";
 import { appToast } from "@/services/appToast";
@@ -140,48 +141,7 @@ export const commands: OmniCommand[] = [
       ui.setHomeView(true);
     },
   }),
-  navCommand({
-    id: "core:hosts",
-    label: lazyT("layout.nav.hosts"),
-    icon: "lucide:server",
-    keywords: ["hosts", "servers", "connections", "ssh"],
-    nav: "hosts",
-  }),
-  navCommand({
-    id: "core:keychain",
-    label: lazyT("layout.nav.keychain"),
-    icon: "lucide:key-round",
-    keywords: ["keychain", "keys", "identities", "passwords", "credentials"],
-    nav: "keychain",
-  }),
-  navCommand({
-    id: "core:snippets",
-    label: lazyT("layout.nav.snippets"),
-    icon: "lucide:braces",
-    keywords: ["snippets", "commands", "scripts", "macro"],
-    nav: "snippets",
-  }),
-  navCommand({
-    id: "core:port-forwarding",
-    label: lazyT("omni.commands.portForwarding"),
-    icon: PORT_FORWARDING_ICON,
-    keywords: ["tunnel", "forward", "port", "proxy"],
-    nav: "port-forwarding",
-  }),
-  navCommand({
-    id: "core:known-hosts",
-    label: lazyT("omni.commands.knownHosts"),
-    icon: "lucide:shield-check",
-    keywords: ["known", "hosts", "fingerprint", "trust", "security"],
-    nav: "known-hosts",
-  }),
-  navCommand({
-    id: "core:logs",
-    label: lazyT("omni.commands.logs"),
-    icon: "lucide:scroll-text",
-    keywords: ["log", "debug", "console", "output", "trace"],
-    nav: "logs",
-  }),
+  ...PAGE_NAV_ITEMS.map((nav) => navCommand({ id: `core:${nav}`, label: lazyT(`layout.nav.${nav}`), nav, ...PAGES[nav] })),
   pendingActionCommand({
     id: "core:new-snippet",
     label: lazyT("omni.commands.newSnippet"),
@@ -190,13 +150,6 @@ export const commands: OmniCommand[] = [
     setter: "setSnippetsPendingAction",
     action: { action: "create" },
     nav: "snippets",
-  }),
-  defineCommand({
-    id: "core:team-members",
-    label: lazyT("omni.commands.teamMembers"),
-    icon: "lucide:users",
-    keywords: ["team", "members", "people", "invite", "manage", "roles"],
-    execute: () => useUIStore.getState().openPage("members"),
   }),
   defineCommand({
     id: "core:disconnect-all",

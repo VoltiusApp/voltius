@@ -2,7 +2,8 @@ import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { useUIStore, type NavItem } from "@/stores/uiStore";
 import { useRipple } from "@/hooks/useRipple";
-import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
+import { PAGES } from "@/lib/pages";
+import { PAGE_NAV_ITEMS } from "@/stores/navItems";
 import { usePermissions } from "@/hooks/usePermission";
 import { usePreviewActive } from "@/hooks/previewScope";
 import { useSelectedAuditContext } from "@/hooks/useAuditContext";
@@ -15,16 +16,6 @@ interface NavEntry {
   lockedReason?: string;
 }
 
-const NAV_ITEM_DEFS: { id: NavItem; icon: string }[] = [
-  { id: "hosts",           icon: "lucide:server" },
-  { id: "keychain",        icon: "lucide:key-round" },
-  { id: "port-forwarding", icon: PORT_FORWARDING_ICON },
-  { id: "snippets",        icon: "lucide:braces" },
-  { id: "known-hosts",     icon: "lucide:fingerprint-pattern" },
-  { id: "members",         icon: "lucide:users-round" },
-  { id: "logs",            icon: "lucide:scroll-text" },
-];
-
 export default function NavBar() {
   const { t } = useTranslation();
   const activeNav = useUIStore((s) => s.activeNav);
@@ -36,10 +27,11 @@ export default function NavBar() {
   const auditContext = useSelectedAuditContext();
   const logsLock = previewAreaLock({ area: "logs", previewing, can, auditContext });
 
-  const NAV_ITEMS: NavEntry[] = NAV_ITEM_DEFS.map((d) => ({
-    ...d,
-    label: t(`layout.nav.${d.id}`),
-    lockedReason: d.id === "logs" && logsLock ? t(logsLock) : undefined,
+  const NAV_ITEMS: NavEntry[] = PAGE_NAV_ITEMS.map((id) => ({
+    id,
+    icon: PAGES[id].icon,
+    label: t(`layout.nav.${id}`),
+    lockedReason: id === "logs" && logsLock ? t(logsLock) : undefined,
   }));
 
   const handleNav = (id: NavItem) => {
