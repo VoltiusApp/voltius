@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, BottomSheet, ConfirmModal, useT, useSessionById, MobileScreenHeader, StatusDot } from "@voltius/ui";
 import type { FC } from "react";
 import { reasonTitle } from "@/components/shared/greyed";
-import type { PluginAPI, MobileScreenProps } from "@/plugins/api";
+import type { PluginAPI, MobileScreenProps, PluginSession } from "@/plugins/api";
 import { useIsProxmoxHost } from "../useIsProxmoxHost";
 import { createProxmoxService } from "../services";
 import { useProxmox } from "../useProxmox";
@@ -22,22 +22,29 @@ function actionsFor(status: string, t: PluginAPI["i18n"]["t"]): ActionItem[] {
 export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps> {
   const proxmoxService = createProxmoxService(api.proxmox);
 
-  return function MobileProxmoxScreen({ sessionId, onBack }) {
+  function ConnectedScreen({ session, onBack }: { session: PluginSession; onBack: MobileScreenProps["onBack"] }) {
     const t = useT(api);
-    const session = useSessionById(api, sessionId);
-    const isProxmoxHost = useIsProxmoxHost(api, session);
-    const px = useProxmox(proxmoxService, session ?? undefined, !!isProxmoxHost);
+    const px = useProxmox(proxmoxService, session, true);
     const { state } = px;
 
     const [sheetFor, setSheetFor] = useState<LxcContainer | null>(null);
     const [confirmSnap, setConfirmSnap] = useState<{ snap: LxcSnapshot; mode: "rollback" | "delete" } | null>(null);
+    const validSheet = !!sheetFor && state.view === "containers" && !state.error &&
+      state.containers.some((c) => c.vmid === sheetFor.vmid && c.name === sheetFor.name && c.status === sheetFor.status);
+    const validConfirmation = !!confirmSnap && state.view === "snapshots" && !state.error &&
+      state.snapshots.some((snap) => snap.name === confirmSnap.snap.name && !snap.is_current);
+    useEffect(() => { if (!validSheet) setSheetFor(null); }, [validSheet]);
+    useEffect(() => { if (!validConfirmation) setConfirmSnap(null); }, [validConfirmation]);
+
 
     const runAction = async (c: LxcContainer, action: LxcAction) => {
+      if (!validSheet) return;
       setSheetFor(null);
       try { await px.lxcAction(c.vmid, action); } catch (e) { console.error("[proxmox] action failed:", e); }
     };
 
     const onShell = async (c: LxcContainer) => {
+      if (!validSheet) return;
       setSheetFor(null);
       try {
         await px.openShell(c.vmid, c.name);
@@ -52,7 +59,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
       return (
         <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)">
           <header className="shrink-0 flex items-center gap-2 px-2 h-12 border-b" style={{ background: "var(--t-bg-chrome)", borderColor: "var(--t-border)" }}>
-            <button onClick={() => px.closeSnapshots()} className="p-2 text-(--t-text-primary)">
+            <button onClick={() => { setConfirmSnap(null); px.closeSnapshots(); }} className="p-2 text-(--t-text-primary)">
               <Icon icon="lucide:arrow-left" width={22} />
             </button>
             <span className="flex flex-col min-w-0 flex-1">
@@ -129,7 +136,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
             </div>
           )}
 
-          {confirmSnap && (
+          {confirmSnap && validConfirmation && (
             <ConfirmModal
               title={confirmSnap.mode === "rollback" ? t("rollbackConfirmTitle") : t("deleteSnapshotConfirmTitle")}
               message={confirmSnap.mode === "rollback"
@@ -153,13 +160,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
     }
 
     let body: React.ReactNode;
-    if (!session || session.type !== "ssh") {
-      body = <Empty icon="devicon:proxmox-plain" title={t("needsSshTitle")} sub={t("needsSshSub")} />;
-    } else if (session.status !== "connected") {
-      body = <Empty icon="devicon:proxmox-plain" title={t("sessionNotConnected")} sub={t("sessionNotConnectedSub")} />;
-    } else if (!isProxmoxHost) {
-      body = <Empty icon="devicon:proxmox-plain" title={t("notDetectedTitle")} sub={t("notDetectedSub")} />;
-    } else if (state.error) {
+    if (state.error) {
       body = <div className="px-4 py-4 text-xs text-(--t-text-dim) break-all">{state.error}</div>;
     } else if (state.containers.length === 0) {
       body = <Empty icon="lucide:box" title={t("noContainers")} />;
@@ -194,17 +195,36 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
 
         {body}
 
-        {sheetFor && (
+        {sheetFor && validSheet && (
           <BottomSheet title={t("sheetTitleWithId", { name: sheetFor.name, vmid: sheetFor.vmid })} onClose={() => setSheetFor(null)}>
             <div className="flex flex-col">
               {actionsFor(sheetFor.status, t).map((it) => (
                 <SheetRow key={it.action} icon={it.icon} label={it.label} onClick={() => void runAction(sheetFor, it.action)} />
               ))}
-              <SheetRow icon="lucide:camera" label={t("snapshotsAction")} onClick={() => { const c = sheetFor; setSheetFor(null); px.openSnapshots(c.vmid, c.name); }} />
+              <SheetRow icon="lucide:camera" label={t("snapshotsAction")} onClick={() => { const c = sheetFor; setSheetFor(null); setConfirmSnap(null); px.openSnapshots(c.vmid, c.name); }} />
               <SheetRow icon="lucide:terminal" label={t("openShell")} onClick={() => void onShell(sheetFor)} />
             </div>
           </BottomSheet>
         )}
+      </div>
+    );
+  }
+
+  return function MobileProxmoxScreen({ sessionId, onBack }) {
+    const t = useT(api);
+    const session = useSessionById(api, sessionId);
+    const matching = session?.id === sessionId ? session : null;
+    const isProxmoxHost = useIsProxmoxHost(api, matching);
+    if (matching?.type === "ssh" && matching.status === "connected" && isProxmoxHost === true) {
+      return <ConnectedScreen key={JSON.stringify([matching.id, matching.connectionId])} session={matching} onBack={onBack} />;
+    }
+    return (
+      <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)">
+        <MobileScreenHeader title={t("title")} subtitle={matching?.connectionName} onBack={onBack} />
+        {!matching || matching.type !== "ssh" ? <Empty icon="devicon:proxmox-plain" title={t("needsSshTitle")} sub={t("needsSshSub")} />
+          : matching.status !== "connected" ? <Empty icon="devicon:proxmox-plain" title={t("sessionNotConnected")} sub={t("sessionNotConnectedSub")} />
+          : isProxmoxHost === null ? <div className="flex-1 flex items-center justify-center"><Icon icon="lucide:loader-circle" width={16} className="animate-spin" /></div>
+          : <Empty icon="devicon:proxmox-plain" title={t("notDetectedTitle")} sub={t("notDetectedSub")} />}
       </div>
     );
   };
