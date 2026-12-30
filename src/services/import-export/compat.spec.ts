@@ -104,7 +104,7 @@ function auditImport(bundle: Rec, saved: Map<string, Rec>) {
       const hostsOf = (o: Rec, field: string) => ((o[field] ?? (o.targets as Rec | undefined)?.[field]) as string[] | undefined) ?? [];
       const linked = hostsOf(copy, "connection_ids").filter((id) => id.startsWith("new-"));
       if (linked.length < hostsOf(record, "_connection_eids").length) lost.push({ item: name, kind: "connection" });
-      const tagsOf = (o: Rec) => JSON.stringify((o.targets as Rec | undefined)?.tags);
+      const tagsOf = (o: Rec) => JSON.stringify(((o.targets as Rec | undefined)?.tags as Rec[] | undefined)?.map((t) => t.tag));
       if (tagsOf(copy) !== tagsOf(record)) missing.push(`${name}.targets.tags`);
       for (const [i, hop] of ((record.jump_hosts as Rec[] | undefined) ?? []).entries()) {
         const copied = (copy.jump_hosts as Rec[] | undefined)?.[i];
