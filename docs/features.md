@@ -20,7 +20,7 @@ Serial ports work on desktop. Telnet is there for switches, OLTs and other gear 
 
 ### Tabs, panes and windows
 
-You can split a tab into panes and type into all of them at once. Snippets are reusable commands with variables, and you can chain them into sequences. The command palette finds hosts, sessions and snippets.
+You can split a tab into panes and type into all of them at once. Snippets are reusable commands with variables, and you can chain them into sequences. Their folders start collapsed in the terminal panel, which you can turn off under **Settings → Terminal**. The command palette finds hosts, sessions and snippets.
 
 These three are off by default, under **Settings → Appearance**:
 

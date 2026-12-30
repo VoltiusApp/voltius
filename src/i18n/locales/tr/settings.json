@@ -5,6 +5,10 @@
         "title": "Komut Geçmişi",
         "desc": "Terminallerde çalıştırdığınız komutları hatırlar. Bir satır yalnızca terminal onu geri gösterdiğinde saklanır; bu nedenle gizli istemlere yazılan parolalar asla kaydedilmez. Boşlukla başlayan satırlar asla kaydedilmez. Kapatmak kaydı durdurur; kaydedilenler, Geçmiş panelinden temizleyene kadar kalır."
       },
+      "collapseSnippetFolders": {
+        "title": "Kod parçacığı klasörlerini daralt",
+        "desc": "Terminaldeki kod parçacıkları paneli açıldığında tüm klasörler daraltılmış olur."
+      },
       "heading": "Terminal davranışı",
       "preferredShell": {
         "title": "Tercih edilen kabuk"
@@ -1347,6 +1351,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "Komut Geçmişi"
+      },
+      "collapseSnippetFolders": {
+        "label": "Kod parçacığı klasörlerini daralt"
       },
       "cursorBlink": {
         "label": "İmleç Yanıp Sönmesi"
