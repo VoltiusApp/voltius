@@ -410,8 +410,9 @@ const loginScriptArming = new Map<string, symbol>();
 
 const sessionById = (sessionId: string) => useSessionStore.getState().sessions.find((s) => s.id === sessionId);
 
-/** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener. */
-async function armLoginScripts(sessionId: string, connection: Connection, signedInWith?: ResolvedCredentials): Promise<void> {
+/** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener.
+ *  `signedInWith` is undefined when the host's saved login is the one to type. */
+async function armLoginScripts(sessionId: string, connection: Connection, signedInWith: ResolvedCredentials | undefined): Promise<void> {
   cancelLoginScripts(sessionId);
   const arming = Symbol(sessionId);
   const session = sessionById(sessionId);
@@ -758,7 +759,7 @@ async function dialTelnet(connection: Connection, sessionId: string, redial = fa
   // One at a time: a slower earlier dial would start or cancel the answers of this one.
   await withSessionConnectLock(sessionId, async () => {
     if (redial) await telnetDisconnect(sessionId, true);
-    await armLoginScripts(sessionId, connection);
+    await armLoginScripts(sessionId, connection, undefined);
     if (!sessionById(sessionId)) return;
     await telnetConnect(connection, sessionId);
     loginScriptRuns.get(sessionId)?.start();
@@ -837,7 +838,7 @@ async function openSerialPort(
   patch: Partial<TerminalSession> = {},
 ) {
   await withSessionConnectLock(sessionId, async () => {
-    if (connection) await armLoginScripts(sessionId, connection);
+    if (connection) await armLoginScripts(sessionId, connection, undefined);
     // A tab closed meanwhile would leave the port open with nothing to close it.
     if (!sessionById(sessionId)) return;
     const serialLines = await serialConnect(params);
@@ -1688,7 +1689,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
 
       const opts = await buildSshConnectOptions(connection, sessionId);
       freshShell = await withSessionConnectLock(sessionId, async () => {
-        await armLoginScripts(sessionId, connection);
+        await armLoginScripts(sessionId, connection, resolved);
         return !!(await sshConnectOpen({
           sessionId,
           host: connection.host,

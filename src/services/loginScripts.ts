@@ -76,7 +76,8 @@ export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
 
 type LoginScriptFields = Pick<Connection, "login_scripts" | "login_steps">;
 
-/** The answers saved on a host, as they are. */
+/** The answers saved on a host, as they are. With both fields set, by edits on two devices, `login_steps`
+ *  wins: an answer that sends a saved value is never replaced by a list written without knowing of it. */
 export const savedLoginScripts = (connection: LoginScriptFields | undefined): LoginScript[] =>
   connection?.login_steps ?? connection?.login_scripts ?? [];
 

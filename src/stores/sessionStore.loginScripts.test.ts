@@ -85,6 +85,11 @@ describe("SSH login scripts", () => {
       await settle();
       expect(h.arm.mock.calls[0][1]).toEqual([expect.objectContaining({ send: "other-pw" })]);
       expect(resolveConnectionCredentials).toHaveBeenCalledTimes(1);
+
+      // Signing in as someone else on a retry isn't saved with the host.
+      const id = useSessionStore.getState().sessions[0].id;
+      await useSessionStore.getState().retryConnect(id, { username: "x", password: "typed-pw" }, false);
+      expect(h.arm.mock.lastCall![1]).toEqual([expect.objectContaining({ send: "typed-pw" })]);
     } finally {
       own.login_steps = undefined;
     }

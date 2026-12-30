@@ -92,7 +92,9 @@ describe("loginScriptFields", () => {
     const mine = { id: "c", updated_at: "2026-01-01", clocks, ...loginScriptFields([text, password]) };
     // What 0.100 writes back: it knows login_scripts, and keeps any other field as it is.
     const older = { ...mine, login_scripts: mine.login_scripts?.map(({ id, expect, send }) => ({ id, expect, send })) };
-    for (const [a, b] of [[mine, older], [older, mine]]) {
+    // Before 0.93.1 it lost that field too.
+    const oldest = { ...older, login_steps: undefined };
+    for (const [a, b] of [[mine, older], [older, mine], [mine, oldest]]) {
       expect(loginScriptsOf(mergeEntities([a], [b])[0])).toEqual([text, password]);
     }
     // And it has nothing to run.

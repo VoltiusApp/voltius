@@ -908,7 +908,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 55);
+        assert_eq!(keys.len(), 56);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -929,6 +929,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 55);
+        assert_eq!(seeded.len(), 56);
     }
 }
