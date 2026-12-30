@@ -49,13 +49,15 @@ object VoltiusUploads {
         dropTarget = on
     }
 
+    /** Read per event: the density changes under a running activity (display size, external screen). */
+    private val Activity.density get() = resources.displayMetrics.density
+
     fun installDrop(activity: Activity, webView: WebView) {
-        val density = activity.resources.displayMetrics.density
         var active = false
         var lastMove = 0L
         fun tell(phase: String, e: DragEvent) {
             val js = "window.dispatchEvent(new CustomEvent('voltius:file-drag',{detail:" +
-                "{phase:'$phase',x:${e.x / density},y:${e.y / density}}}))"
+                "{phase:'$phase',x:${e.x / activity.density},y:${e.y / activity.density}}}))"
             webView.evaluateJavascript(js, null)
         }
         webView.setOnDragListener { _, e ->
@@ -75,13 +77,13 @@ object VoltiusUploads {
                     active = false
                     tell("leave", e)
                 }
-                DragEvent.ACTION_DROP -> return@setOnDragListener dropped(activity, e, density)
+                DragEvent.ACTION_DROP -> return@setOnDragListener dropped(activity, e)
             }
             true
         }
     }
 
-    private fun dropped(activity: Activity, e: DragEvent, density: Float): Boolean {
+    private fun dropped(activity: Activity, e: DragEvent): Boolean {
         if (!dropTarget) return false
         val clip = e.clipData ?: return false
         val uris = (0 until clip.itemCount).mapNotNull {
@@ -91,8 +93,8 @@ object VoltiusUploads {
         // Best effort and never released: the source may have granted read already, and staging
         // (and every Retry) reads the URIs later; the grant ends with the activity.
         activity.requestDragAndDropPermissions(e)
-        val x = e.x / density
-        val y = e.y / density
+        val x = e.x / activity.density
+        val y = e.y / activity.density
         describeAsync(activity.applicationContext, uris) { json ->
             if (json != null) nativeFilesDropped(x, y, json)
         }

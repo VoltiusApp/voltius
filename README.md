@@ -7,12 +7,20 @@
   
   <p>
     <a href="https://github.com/VoltiusApp/voltius/releases/latest"><img src="https://img.shields.io/github/v/release/VoltiusApp/voltius?label=release&color=3b82f6" alt="Latest release" /></a>
-    <img src="https://img.shields.io/github/stars/VoltiusApp/voltius?style=flat&color=eab308" alt="Stars" />
-    <img src="https://img.shields.io/badge/built_with-Rust-dea584?logo=rust" alt="Rust" />
-    <img src="https://img.shields.io/badge/UI-Tauri-24c8db?logo=tauri" alt="Tauri" />
-    <img src="https://img.shields.io/badge/Security-E2EE-green" alt="E2EE" />
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/VoltiusApp/voltius?color=3b82f6" alt="License" /></a>
     <a href="https://docs.voltius.app"><img src="https://img.shields.io/badge/docs-docs.voltius.app-3b82f6" alt="Docs" /></a>
-    <img src="https://img.shields.io/github/license/VoltiusApp/voltius" alt="License" />
+    <a href="https://github.com/VoltiusApp/voltius/stargazers"><img src="https://img.shields.io/github/stars/VoltiusApp/voltius?style=flat&color=eab308" alt="Stars" /></a>
+  </p>
+  <p>
+    <a href="#-install"><img src="https://img.shields.io/badge/Windows-475569" alt="Windows" /></a>
+    <a href="#-install"><img src="https://img.shields.io/badge/macOS-475569?logo=apple" alt="macOS" /></a>
+    <a href="#-install"><img src="https://img.shields.io/badge/Linux-475569?logo=linux&logoColor=white" alt="Linux" /></a>
+    <a href="#-install"><img src="https://img.shields.io/badge/Android-475569?logo=android&logoColor=white" alt="Android" /></a>
+    <a href="#-install"><img src="https://img.shields.io/badge/iOS-475569?logo=apple" alt="iOS" /></a>
+    <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/built_with-Rust-dea584?logo=rust" alt="Built with Rust" /></a>
+    <a href="https://tauri.app"><img src="https://img.shields.io/badge/UI-Tauri-24c8db?logo=tauri" alt="UI: Tauri" /></a>
+  </p>
+  <p>
     <a href="https://scorecard.dev/viewer/?uri=github.com/VoltiusApp/voltius"><img src="https://api.scorecard.dev/projects/github.com/VoltiusApp/voltius/badge" alt="OpenSSF Scorecard" /></a>
   </p>
 
