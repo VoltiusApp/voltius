@@ -63,6 +63,7 @@ vi.mock("@/services/teamActionFeedback", () => ({
 vi.mock("@/stores/teamStore", () => {
   const state = {
     assignMemberRole: h.assign,
+    loadTeams: async () => {},
     get teams() { return h.teams; },
     get membersByTeam() { return { t1: [{ user_id: "me", role_ids: h.myRoleIds }] }; },
   };
@@ -78,7 +79,7 @@ vi.mock("@/stores/subscriptionStore", () => ({
       const state = { usedSeats: h.usedSeats, effectiveSeats: h.effectiveSeats, totalSeats: 3, ownsTeamsPlan: true, load: h.reload };
       return sel ? sel(state) : state;
     },
-    { getState: () => ({ load: h.reload }) },
+    { getState: () => ({ load: h.reload, usedSeats: h.usedSeats, effectiveSeats: h.effectiveSeats }) },
   ),
 }));
 vi.mock("@/services/serverCapabilities", () => ({
@@ -249,6 +250,22 @@ test("add at seat limit: no invite call, BuySeatsModal shown with that user", as
   expect(h.inviteUserWithRoles).not.toHaveBeenCalled();
   const modal = await screen.findByTestId("buy-seats-modal");
   expect(modal.dataset.pendingUser).toBe("inA");
+});
+
+test("seats paid in the browser since the panel opened: the invite goes out, nothing is offered for sale", async () => {
+  h.usedSeats = 3;
+  h.effectiveSeats = 3;
+  vi.useFakeTimers();
+  h.searchUsers.mockResolvedValue([inA]);
+  render(<InvitePanel {...baseProps} />);
+  await typeAndDebounce("in");
+  vi.useRealTimers();
+  h.reload.mockImplementationOnce(async () => { h.effectiveSeats = 4; });
+
+  fireEvent.click(screen.getByText("included-alpha-3140"));
+
+  await waitFor(() => expect(h.inviteUserWithRoles).toHaveBeenCalled());
+  expect(screen.queryByTestId("buy-seats-modal")).toBeNull();
 });
 
 test("add at seat limit on a server without billing: an admin hint, never BuySeatsModal", async () => {
@@ -516,7 +533,7 @@ test("buying seats mid-invite keeps every ticked role", async () => {
   vi.useRealTimers();
   fireEvent.click(screen.getByText("included-alpha-3140"));
 
-  expect(screen.getByTestId("buy-seats-modal").getAttribute("data-role-ids")).toBe("r-mem,r-dba");
+  expect((await screen.findByTestId("buy-seats-modal")).getAttribute("data-role-ids")).toBe("r-mem,r-dba");
 });
 
 test("a team below Business is not offered custom roles to invite with", async () => {

@@ -27,14 +27,17 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
   const [additionalSeats, setAdditionalSeats] = useState(1);
   // Kept while buying, because reloading the subscription clears the store first.
   const [buyingFrom, setBuyingFrom] = useState<number | null>(null);
-  const [checking, setChecking] = useState(totalSeats == null);
+  const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
-  // Set while the seats wait for a payment: buying again would replace that invoice with another one.
-  const [invoiceUrl, setInvoiceUrl] = useState<string | null>(null);
+  // Set once the seats wait for a payment: buying again would replace that invoice with another one.
+  const [invoice, setInvoice] = useState<{ url: string; target: number } | null>(null);
 
   const loading = buyingFrom != null;
   const currentTotal = buyingFrom ?? totalSeats;
   const cost = currentTotal == null ? null : seatCost(currentTotal, additionalSeats, SEAT_PRICE_MONTHLY);
+
+  const buyDisabled = loading || (!invoice && (checking || !cost));
+  const paid = invoice != null && totalSeats != null && totalSeats >= invoice.target;
 
   const checkSeats = useCallback(async () => {
     setChecking(true);
@@ -45,9 +48,40 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
     }
   }, []);
 
+  // Always, even with a known count: the request sends a total, so an outdated one would buy the wrong number.
+  useEffect(() => { void checkSeats(); }, [checkSeats]);
+
+  // Paying happens in the browser, so look again when the user comes back.
   useEffect(() => {
-    if (useSubscriptionStore.getState().totalSeats == null) void checkSeats();
-  }, [checkSeats]);
+    if (!invoice || paid) return;
+    const onFocus = () => void checkSeats();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [invoice, paid, checkSeats]);
+
+  const openInvoice = (url: string) => {
+    setError("");
+    void openUrl(url).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  const finish = async () => {
+    if (pendingUser) {
+      await addMemberById(teamId, pendingUser.user_id, pendingRole, pendingName, pendingRoleIds);
+    }
+    onSuccess();
+  };
+
+  const handlePaid = async () => {
+    setBuyingFrom(currentTotal);
+    setError("");
+    try {
+      await finish();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuyingFrom(null);
+    }
+  };
 
   const handleConfirm = async () => {
     if (!cost) return;
@@ -73,9 +107,8 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
         if (res.status === 402) {
           const failure = await res.json().catch(() => null) as { error?: string; invoice_url?: string } | null;
           if (failure?.error === "PAYMENT_REQUIRED" && failure.invoice_url?.startsWith("https://")) {
-            setInvoiceUrl(failure.invoice_url);
-            // The button stays, for when no browser opens.
-            void openUrl(failure.invoice_url).catch(() => {});
+            setInvoice({ url: failure.invoice_url, target: cost.newTotal });
+            openInvoice(failure.invoice_url);
             return;
           }
         }
@@ -86,12 +119,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
       // Reload subscription to get updated seat counts
       await useSubscriptionStore.getState().load();
 
-      // Add the pending user if there is one
-      if (pendingUser) {
-        await addMemberById(teamId, pendingUser.user_id, pendingRole, pendingName, pendingRoleIds);
-      }
-
-      onSuccess();
+      await finish();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -124,6 +152,7 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           </button>
         </div>
 
+        {!invoice && (<>
         <div>
           <label className="block text-xs font-bold uppercase section-label tracking-widest mb-2" style={{ color: "var(--t-text-dim)" }}>
             {t("settings.account.buySeats.additionalSeats")}
@@ -131,7 +160,6 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
           <div className="flex items-center gap-3">
             <button
               onClick={() => setAdditionalSeats((n) => Math.max(1, n - 1))}
-              disabled={!!invoiceUrl}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
@@ -142,7 +170,6 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             </span>
             <button
               onClick={() => setAdditionalSeats((n) => n + 1)}
-              disabled={!!invoiceUrl}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors"
               style={{ background: "var(--t-bg-elevated)", border: "1px solid var(--t-border)", color: "var(--t-text-primary)" }}
             >
@@ -184,14 +211,15 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             )}
           </div>
         )}
+        </>)}
 
         {error && (
           <p className="text-xs px-1" style={{ color: "var(--t-status-error)" }}>{error}</p>
         )}
 
-        {invoiceUrl && (
-          <p role="status" className="text-xs px-1" style={{ color: "var(--t-text-secondary)" }}>{t("settings.account.buySeats.paymentOpen")}</p>
-        )}
+        <p role="status" className="text-xs px-1 empty:hidden" style={{ color: "var(--t-text-secondary)" }}>
+          {invoice && t(paid ? "settings.account.buySeats.paymentDone" : "settings.account.buySeats.paymentOpen")}
+        </p>
 
         <div className="flex gap-2">
           <button
@@ -201,18 +229,22 @@ export default function BuySeatsModal({ teamId, pendingUser, pendingRole, pendin
             {t("settings.shared.cancel")}
           </button>
           <button
-            onClick={() => (invoiceUrl ? void openUrl(invoiceUrl).catch(() => {}) : void handleConfirm())}
-            disabled={loading || !cost}
+            onClick={() => {
+              if (!invoice) void handleConfirm();
+              else if (paid) void handlePaid();
+              else openInvoice(invoice.url);
+            }}
+            disabled={buyDisabled}
             className="btn btn-primary flex-1 px-3 py-2 rounded-lg text-sm font-medium"
-            style={{ opacity: loading || !cost ? 0.6 : 1 }}
+            style={{ opacity: buyDisabled ? 0.6 : 1 }}
           >
             {loading
               ? <span className="flex items-center justify-center gap-1.5">
                   <Icon icon="lucide:loader-circle" width={13} className="animate-spin" />
                   {t("settings.account.buySeats.processing")}
                 </span>
-              : invoiceUrl
-                ? t("settings.account.buySeats.openInvoice")
+              : invoice
+                ? t(paid ? "settings.account.buySeats.continue" : "settings.account.buySeats.openInvoice")
                 : t("settings.account.buySeats.buyAndInvite", { count: additionalSeats })
             }
           </button>
