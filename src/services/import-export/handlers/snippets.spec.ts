@@ -122,7 +122,7 @@ describe("snippetsHandler — saved hosts", () => {
     ctx.connectionEidMap.set("c0", "new-host");
     for (const link of ctx.deferred) await link();
 
-    expect(created[0].targets).toEqual({ connection_ids: ["new-host", "left-out"], tags: [{ tag: "prod" }] });
+    expect(created[0].targets).toEqual({ connection_ids: ["new-host", "left-out"], tags: [{ tag: "prod", vault_id: "personal" }] });
     expect(ctx.unresolved).toEqual([{ item: "A", kind: "connection" }]);
     expect(ctx.saved.has(raw)).toBe(false);
   });
@@ -136,6 +136,17 @@ describe("snippetsHandler — saved hosts", () => {
     useConnectionStore.setState({ connections: [] });
     expect(created[0].targets).toEqual({ connection_ids: ["h1"], tags: [] });
     expect(ctx.unresolved).toEqual([]);
+  });
+
+  it("leaves the snippet's own vault out of its tags, so they mean the vault it is imported to", async () => {
+    const bundle = bundleOf([]);
+    const tags = [{ tag: "prod", vault_id: "personal" }, { tag: "prod", vault_id: "ops" }];
+    await snippetsHandler.buildExports([localSnippet({ id: "a", name: "A", vault_id: "personal", targets: { connection_ids: [], tags } })], exportCtx, bundle);
+    expect(bundle.snippets[0].targets?.tags).toEqual([{ tag: "prod" }, { tag: "prod", vault_id: "ops" }]);
+
+    const { ctx, created } = fakeCtx({ vault_id: "lab" });
+    await snippetsHandler.importItems(bundle, ctx);
+    expect(created[0].targets?.tags).toEqual([{ tag: "prod", vault_id: "lab" }, { tag: "prod", vault_id: "ops" }]);
   });
 
   it("writes refs for exported hosts and raw ids for the others", async () => {

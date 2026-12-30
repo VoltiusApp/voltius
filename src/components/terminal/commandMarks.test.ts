@@ -170,6 +170,15 @@ describe("onFirstHost", () => {
     expect(h.tracker.onFirstHost()).toBe(false);
   });
 
+  it("does not take the report of another host's shell for its own", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    prompt(h, 3, "db");
+    h.at(3, "C");
+    prompt(h, 6, "web");
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+
   it("is false for a prompt that names no host", () => {
     const h = harness();
     prompt(h, 0, "web");

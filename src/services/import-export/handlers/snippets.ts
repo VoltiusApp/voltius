@@ -6,6 +6,7 @@ import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
 import { dupesOf, linkTo, selectionMethods, skipItem } from "../context";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
 import { portableScope } from "@/lib/database/savedQueries";
+import { vaultIdOf, vaultIdOfTag } from "@/services/snippetTargets";
 import { allConnections } from "@/stores/connectionStore";
 
 export const snippetsHandler: DataTypeHandler = {
@@ -28,7 +29,8 @@ export const snippetsHandler: DataTypeHandler = {
       database: portableScope(s),
       targets: s.targets && {
         _connection_eids: s.targets.connection_ids.map(id => ctx.connectionEidMap.get(id) ?? id),
-        tags: [...s.targets.tags],
+        // The snippet's own vault is left out: the tag then means the vault it is imported to.
+        tags: s.targets.tags.map(t => vaultIdOfTag(t, s) === vaultIdOf(s) ? { tag: t.tag } : t),
       },
       tags: [...s.tags],
       favorite: s.favorite,
@@ -71,7 +73,7 @@ export const snippetsHandler: DataTypeHandler = {
       steps,
       description: s.description,
       database: s.database,
-      targets: s.targets && { connection_ids: hostIds ?? [], tags: s.targets.tags ?? [] },
+      targets: s.targets && { connection_ids: hostIds ?? [], tags: (s.targets.tags ?? []).map(t => ({ ...t, vault_id: t.vault_id ?? ctx.vault_id })) },
       tags: ctx.tag ? [...s.tags, ctx.tag] : s.tags,
       favorite: s.favorite,
       only_for_connection_tags: s.only_for_connection_tags,

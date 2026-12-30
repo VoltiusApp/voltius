@@ -136,7 +136,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       current.input = { mark, col: source.col() };
     },
     C: (current) => {
-      reportsStart = true;
+      reportsStart ||= !!current?.host && current.host === firstHost;
       if (current?.output) return;
       const mark = source.mark();
       if (!mark) return;
