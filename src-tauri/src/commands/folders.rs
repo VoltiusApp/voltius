@@ -1,6 +1,6 @@
 use crate::commands::vault_object::{
-    bump, cascade_tombstone, effective_vault, find_mut, finish_update, impl_vault_object,
-    initial_clocks, merge_fields, refile_into_folder, requested_vault, subtree_ids, tombstone,
+    cascade_tombstone, find_mut, finish_update, impl_vault_object, initial_clocks, merge_fields,
+    refile_into_folder, requested_vault, retarget_vault, subtree_ids, tombstone,
     vault_object_commands, vaults_of, with_collection,
 };
 use crate::error::AppError;
@@ -21,6 +21,7 @@ const CLOCK_FIELDS: &[&str] = &[
     "parent_folder_id",
     "object_type",
     "vault_id",
+    "pinned",
     "color",
     "icon",
     "sort_key",
@@ -59,21 +60,13 @@ fn build_folder(id: String, data: FolderFormData, now: &str, created_at: Option<
     }
 }
 
-/// Unlike the sibling entities, a folder stamps `pinned` — it is a synced field
-/// here — and authorizes the destination vault before stamping anything.
 #[tauri::command]
 pub fn folder_update(id: String, data: FolderFormData) -> Result<Folder, AppError> {
     let mut folders = load_folders()?;
     let folder = find_mut(&mut folders, &id)?;
-    let effective = effective_vault(&data.vault_id, &folder.vault_id);
-    check_vault_write(std::slice::from_ref(&effective))?;
     let now = Utc::now().to_rfc3339();
-    bump(
-        &mut folder.clocks,
-        "vault_id",
-        folder.vault_id != effective,
-        &now,
-    );
+    let effective = retarget_vault(folder, &data.vault_id, &now);
+    check_vault_write(std::slice::from_ref(&effective))?;
     folder.vault_id = effective;
     merge_fields!(
         folder,
@@ -211,12 +204,12 @@ pub(crate) mod tests {
                 "name",
                 "object_type",
                 "parent_folder_id",
+                "pinned",
                 "sort_key",
                 "vault_id"
             ]
         );
         assert!(built.clocks.values().all(|v| v == "2026-01-01T00:00:00Z"));
-        // `pinned` is deliberately unstamped: it is not a synced field.
         assert_eq!(built.pinned, Some(true));
     }
 
@@ -242,17 +235,22 @@ pub(crate) mod tests {
         assert_eq!(built.created_at, "2020-01-01T00:00:00Z");
     }
 
+    // Moves to the personal vault, as writing to any other one asks the keychain for the user's role.
     #[test]
-    fn an_omitted_vault_id_keeps_the_folder_where_it_is() {
-        assert_eq!(effective_vault(&None, "team-abc"), "team-abc");
-    }
+    fn updating_a_folder_moves_it_to_the_requested_vault() {
+        let mut form = folder_form();
+        form.vault_id = Some("lab".into());
+        let saved = build_folder("f-1".into(), form, "2026-01-01T00:00:00Z", None);
+        save_folders(std::slice::from_ref(&saved)).unwrap();
 
-    #[test]
-    fn an_explicit_vault_id_moves_the_folder() {
-        assert_eq!(
-            effective_vault(&Some("personal".to_string()), "team-abc"),
-            "personal"
-        );
+        let mut form = folder_form();
+        form.vault_id = Some("personal".into());
+        folder_update(saved.id.clone(), form).unwrap();
+
+        let stored = &load_folders().unwrap()[0];
+        assert_eq!(stored.vault_id, "personal");
+        assert_ne!(stored.clocks["vault_id"], saved.clocks["vault_id"]);
+        assert_eq!(stored.clocks["name"], saved.clocks["name"]);
     }
 
     #[test]
