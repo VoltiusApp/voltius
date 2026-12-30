@@ -1,6 +1,6 @@
 ---
 name: voltius-perf-bench
-description: Use when measuring or optimizing Voltius performance — idle RAM, installed size, startup JS, binary size, idle CPU, PTY throughput, tab switch or resize cost — or when a PR claims a perf win or a README number needs checking. Gives the repeatable benches and the before/after format every perf PR uses.
+description: Use when measuring or optimizing Voltius performance — idle RAM, installed size, startup JS, binary size, idle CPU, PTY throughput, tab switch or resize cost — or when a PR claims a perf win or a number in `docs/comparison.md` needs checking. Gives the repeatable benches and the before/after format every perf PR uses.
 ---
 
 # Measuring Voltius performance
@@ -12,7 +12,7 @@ Every perf change is measured the same way before and after, or it does not coun
 | Question | Bench | Where |
 | --- | --- | --- |
 | Idle RAM and installed size on Windows, vs competitors | `perf-windows` workflow | GitHub Actions `windows-latest` |
-| RAM with 3 SSH tabs on Windows, vs competitors (the README RAM rows) | `perf-windows` workflow, `scenario=ssh` | GitHub Actions `windows-latest` |
+| RAM with 3 SSH tabs on Windows, vs competitors (the RAM rows in `docs/comparison.md`) | `perf-windows` workflow, `scenario=ssh` | GitHub Actions `windows-latest` |
 | Startup JS / chunk sizes | `pnpm build`, then sizes in `dist/assets` | host |
 | Binary size and what is in it | `cargo bloat --release --crates` | host |
 | Idle RAM / CPU on Linux, PTY throughput, tab switch, resize | `scripts/perf/linux/*.sh` | private headless container |
@@ -33,7 +33,7 @@ gh run download <run-id> -n perf-windows -D /tmp/perf-windows        # results.j
 - The run is noisy by ~10 MB between runs. Claim a RAM win only above that, or from the median of three runs.
 - To measure an unreleased branch, publish a pre-release build first; the workflow installs from release assets.
 
-## Windows RAM with 3 SSH tabs (the README RAM rows)
+## Windows RAM with 3 SSH tabs (the RAM rows in `docs/comparison.md`)
 
 ```bash
 for app in voltius reach termix tabby termius; do   # one runner per app; run the loop twice
@@ -43,7 +43,7 @@ gh run download <run-id> -n perf-windows -D /tmp/perf-ssh-<app>   # scenario.jso
 ```
 
 - The runner starts OpenSSH Server with a throwaway local account. Each app is idled for 90 s on its first-run screen and sampled. `scripts/perf/windows/drive.mjs` then drives it over the Chrome DevTools Protocol: it opens 3 SSH tabs to `127.0.0.1`, and each tab prints 20,000 lines. After that the app is sampled every 30 s for `settle_seconds` (default 300).
-- The README uses **committed memory** (`commitMB`, private bytes) at the last sample. It stays flat while the private working set drops by half or more within 5 minutes, so the private working set gives an arbitrarily low number.
+- `docs/comparison.md` uses **committed memory** (`commitMB`, private bytes) at the last sample. It stays flat while the private working set drops by half or more within 5 minutes, so the private working set gives an arbitrarily low number.
 - Check `driven` in `scenario.json`: it must say `3 remote shells`. Then open the `-tab*-filled` screenshots and confirm each tab shows the `line 20000` output.
 - Termius has no driver: it opens no connection without signing in, so only its idle row counts. Termix opens one tab per host, so its driver uses `127.0.0.1`, `.2` and `.3`. Its terminals live in out-of-process iframes, which are driven through their own CDP targets.
 - A competitor update can move its buttons. Run `scenario=explore -f only=<app>`: it dumps every page's text, controls and a screenshot, which is enough to fix the selectors in `drive.mjs`.

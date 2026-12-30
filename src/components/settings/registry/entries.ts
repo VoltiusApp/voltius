@@ -118,6 +118,7 @@ const TOGGLE_ROWS: Record<ToggleId, ToggleRow> = {
   "database-alternate-rows": { titleKey: "settings.appearance.databaseAlternateRows.title", descKey: "settings.appearance.databaseAlternateRows.desc" },
   "ignore-bracketed-paste": { titleKey: "settings.terminal.ignoreBracketedPaste.title", descKey: "settings.terminal.ignoreBracketedPaste.desc" },
   "command-history": { titleKey: "settings.terminal.commandHistory.title", descKey: "settings.terminal.commandHistory.desc" },
+  "collapse-snippet-folders": { titleKey: "settings.terminal.collapseSnippetFolders.title", descKey: "settings.terminal.collapseSnippetFolders.desc", mobileHidden: true },
   "paste-image-as-path": { titleKey: "settings.terminal.pasteImageAsPath.title", descKey: "settings.terminal.pasteImageAsPath.desc" },
   "ctrl-copy-paste-to-terminal": { titleKey: "settings.terminal.ctrlCopyPasteToTerminal.title", descKey: "settings.terminal.ctrlCopyPasteToTerminal.desc", useActive: () => usePlatform() !== "macos" },
   "volume-down-ctrl": { titleKey: "settings.terminal.volumeDownCtrl.title", descKey: "settings.terminal.volumeDownCtrl.desc", platform: "android" },

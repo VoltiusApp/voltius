@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+
+### Changed
+
+- Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
+
 ### Fixed
 
+- Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 - Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
 
