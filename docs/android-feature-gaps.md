@@ -157,7 +157,7 @@ notice. (`TerminalStatusBar` mini-metrics already pass `isRemote=true` hardcoded
 | Remote metrics | ✅ | live `metrics:snapshot` (cpu 2.36%, mem 2.5G/24.5G, net 59/64 KB/s) + status-bar mini-metrics (closes #5 debt) |
 | Remote process list | ✅ | `processes_start(isRemote)` → **310 entries** (dockerd, containerd, cloudflared, sshd…) |
 | Port-forward | ✅ (light) | UI shows "**6 active tunnels**" on the session — pf manager runs on Android over russh channels; not independently re-bound |
-| **Proxmox** | ⏸ **deferred** | No Proxmox host on the phone — it lives in the unsynced legacy-key (`kek`) desktop blobs (see `sync-split-key-bug.md`). Proxmox uses the HTTPS reqwest client, so the TLS fix (6a) should cover it; **verify once the Proxmox host is on-device** (sync-bug fix, or add it manually). |
+| **Proxmox** | ⏸ **deferred** | No Proxmox host on the phone — it lives in the unsynced legacy-key (`kek`) desktop blobs. Proxmox uses the HTTPS reqwest client, so the TLS fix (6a) should cover it; **verify once the Proxmox host is on-device** (sync-bug fix, or add it manually). |
 
 > Driving note: the `tauri-android` MCP CDP socket dropped repeatedly mid-session; the reliable path was
 > a direct CDP harness (node 24 `WebSocket` → `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`)

@@ -1,6 +1,6 @@
 # Contributing to Voltius
 
-Contributions are welcome — bug fixes, features, and improvements of all sizes.
+Contributions of any size are welcome, from bug fixes to new features.
 
 Everyone taking part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -12,11 +12,11 @@ Everyone taking part in this project is expected to follow the [Code of Conduct]
 
 ## Development setup
 
-See the [Prerequisites and Development & Build](README.md#prerequisites) sections in the README.
+See [docs/development.md](docs/development.md).
 
 ## Commit messages
 
-Use the format `type: short description` — for example:
+Use the format `type: short description`, for example:
 
 - `fix: prevent crash when vault is empty`
 - `feat: add process manager keyboard shortcuts`
@@ -27,12 +27,12 @@ Common types: `feat`, `fix`, `refactor`, `chore`, `docs`, `perf`, `style`. Keep 
 ## Submitting a pull request
 
 1. Fork the repo and create a branch from `dev`.
-2. Keep commits focused — one logical change per PR.
+2. Keep each PR to one logical change.
 3. Before opening a PR, make sure the following all pass with no additional warnings:
    - `cargo fmt` and `cargo clippy`
    - `cargo build`
    - `pnpm run build`
-4. If your change affects behavior, update the relevant section of the README.
+4. If your change affects behavior, update the README or the matching page in `docs/`.
 5. Open a PR targeting `dev` with a clear description of what and why.
 
 **Review times:** This project is built in my free time with the goal of eventually going full-time on it. I'll do my best to review PRs promptly, but response times will vary depending on my availability and the number of open PRs. I appreciate your patience.
@@ -40,7 +40,7 @@ Common types: `feat`, `fix`, `refactor`, `chore`, `docs`, `perf`, `style`. Keep 
 ## Code style
 
 - Rust: `cargo fmt` and `cargo clippy` must pass before submitting.
-- No new dependencies without discussion — open an issue first if you need to add one.
+- If you need a new dependency, open an issue first so we can discuss it.
 
 ## Plugins
 
