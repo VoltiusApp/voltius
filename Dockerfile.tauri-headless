@@ -23,7 +23,7 @@ ARG GID=1000
 RUN apt-get update && apt-get install -y \
     git \
     xvfb \
-    webkit2gtk-driver \
+    webkitgtk-webdriver \
     libwebkit2gtk-4.1-dev \
     curl \
     build-essential \
