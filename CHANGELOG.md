@@ -10,9 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+- Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
 
 ### Changed
 
+- Automatic answers now end with the same key code as pressing Enter, so more menus accept them.
+- Reconnecting a serial tab by hand now runs the host's pre-command again, as an automatic reconnect already did.
 - Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
 
 ### Fixed

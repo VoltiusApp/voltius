@@ -866,6 +866,29 @@ test("telnet form saves its route, login and encoding, warns that it is plaintex
   expect(screen.queryByText("connections.common.privateKey")).toBeNull();
 });
 
+test.each([
+  ["telnet", (initial: Connection) => renderSsh({ initial }), { connection_type: "telnet", host: "olt.lab", port: 23 }],
+  ["serial", (initial: Connection) => renderSerial({ initial }), { connection_type: "serial", serial_port: "/dev/ttyS0" }],
+] as const)("%s form edits automatic answers and holds back an invalid pattern", async (_name, open, fields) => {
+  const { onSubmit, ref } = open(conn({ ...fields, login_scripts: [{ id: "1", expect: "Account:", send: "ops" }] }) as Connection);
+  const expectField = screen.getByLabelText("connections.loginScripts.expectLabel");
+  const save = async (value: string) => {
+    fireEvent.change(expectField, { target: { value } });
+    await act(async () => { ref.current!.flush(); });
+  };
+  await save("User:");
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(onSubmit.mock.lastCall![0].login_scripts).toEqual([{ id: "1", expect: "User:", send: "ops" }]);
+  await save("[");
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});
+
+test("telnet form says the saved login is not sent once the host has automatic answers", () => {
+  renderSsh({ initial: conn({ connection_type: "telnet", host: "olt.lab", port: 23, login_scripts: [{ id: "1", expect: "Account:", send: "ops" }] }) });
+  expect(screen.getByText("connections.form.telnetLoginReplaced")).toBeTruthy();
+  expect(screen.queryByText("connections.form.telnetLoginHint")).toBeNull();
+});
+
 test("telnet form saves a local echo override and drops it again on automatic", async () => {
   const { onSubmit, ref } = renderSsh({
     initial: conn({ connection_type: "telnet", host: "console.lab", port: 2001, username: "admin", telnet_local_echo: "on" }),

@@ -5,7 +5,17 @@ import { MAX_LOGIN_SCRIPT_FIELD_LENGTH, MAX_LOGIN_SCRIPTS, isValidLoginScriptExp
 import { SlideOverHeader, DashedAddButton } from "@/components/shared/slideOver";
 import { formInputClass, formInputStyle } from "@/components/shared/Panel";
 
+/** The sessions that run automatic answers. */
+export type LoginScriptsProtocol = "ssh" | "telnet" | "serial";
+
+const PURPOSE = {
+  ssh: "connections.loginScripts.purpose",
+  telnet: "connections.loginScripts.purposeTelnet",
+  serial: "connections.loginScripts.purposeSerial",
+} as const;
+
 interface Props {
+  protocol: LoginScriptsProtocol;
   scripts: LoginScript[];
   onChange: (scripts: LoginScript[]) => void;
   onBack: () => void;
@@ -13,7 +23,7 @@ interface Props {
 
 const FIELDS = ["expect", "send"] as const;
 
-export default function LoginScriptsPanel({ scripts, onChange, onBack }: Props) {
+export default function LoginScriptsPanel({ protocol, scripts, onChange, onBack }: Props) {
   const { t } = useTranslation();
   const update = (id: string, patch: Partial<LoginScript>) =>
     onChange(scripts.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -22,7 +32,7 @@ export default function LoginScriptsPanel({ scripts, onChange, onBack }: Props) 
     <div className="flex flex-col h-full overflow-hidden bg-(--t-bg-card)">
       <SlideOverHeader icon="lucide:scroll-text" title={t("connections.loginScripts.title")} onBack={onBack} />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
-        <p className="text-xs text-(--t-text-primary)">{t("connections.loginScripts.purpose")}</p>
+        <p className="text-xs text-(--t-text-primary)">{t(PURPOSE[protocol])}</p>
         <p className="text-xs text-(--t-text-dim) pb-1">{t("connections.loginScripts.hint")}</p>
         {scripts.map((script) => {
           const invalid = !isValidLoginScriptExpect(script.expect);

@@ -6,14 +6,14 @@ import type { LoginScript } from "@/types";
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 
 import "@/i18n";
-import LoginScriptsPanel from "./LoginScriptsPanel";
+import LoginScriptsPanel, { type LoginScriptsProtocol } from "./LoginScriptsPanel";
 import { MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
 afterEach(cleanup);
 
-function renderPanel(scripts: LoginScript[]) {
+function renderPanel(scripts: LoginScript[], protocol: LoginScriptsProtocol = "ssh") {
   const onChange = vi.fn();
-  render(<LoginScriptsPanel scripts={scripts} onChange={onChange} onBack={() => {}} />);
+  render(<LoginScriptsPanel protocol={protocol} scripts={scripts} onChange={onChange} onBack={() => {}} />);
   return onChange;
 }
 
@@ -41,6 +41,11 @@ test("flags an invalid regex", () => {
 test("disables adding beyond the row limit", () => {
   renderPanel(Array.from({ length: MAX_LOGIN_SCRIPTS }, (_, i) => ({ id: `r${i}`, expect: "", send: "x" })));
   expect(screen.getByText("Add answer").closest("button")?.disabled).toBe(true);
+});
+
+test("on a Telnet host the panel says that the saved login is no longer sent", () => {
+  renderPanel([], "telnet");
+  expect(screen.getByText(/stops sending the saved user name and password/)).toBeTruthy();
 });
 
 test("removes a row", () => {

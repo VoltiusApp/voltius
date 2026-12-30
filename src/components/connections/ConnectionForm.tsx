@@ -109,8 +109,7 @@ import {
 } from "@/components/shared/Panel";
 import { YouConnectAsRow } from "./YouConnectAsRow";
 import MuxStatus from "./MuxStatus";
-import LoginScriptsPanel from "./LoginScriptsPanel";
-import { isValidLoginScriptExpect } from "@/services/loginScripts";
+import { LoginScriptsRow, LoginScriptsSlideOver, useLoginScriptsField } from "./loginScriptsField";
 import { isSecurityKeyFile } from "@/components/keychain/keyDetection";
 import { SecurityKeyError } from "@/components/keychain/SecurityKeyError";
 import { FieldError, useReportBlocked, useReportValue, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
@@ -274,10 +273,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
-  const [loginScripts, setLoginScripts] = useState(initial?.login_scripts ?? []);
-  const [showLoginScripts, setShowLoginScripts] = useState(false);
-  const loginScriptsValid = loginScripts.every((s) => isValidLoginScriptExpect(s.expect));
-  const filledLoginScripts = loginScripts.filter((s) => s.expect !== "" || s.send !== "");
+  const loginScripts = useLoginScriptsField(initial);
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
@@ -434,7 +430,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
         : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
         // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
-        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho };
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho, login_scripts: loginScripts.toSave };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
         secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
@@ -458,7 +454,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       pre_snippet_id: hostCommands.preSnippetId,
       post_snippet_id: hostCommands.postSnippetId,
       ask_vars_each_time: hostCommands.askVarsEachTime,
-      login_scripts: filledLoginScripts.length > 0 ? filledLoginScripts : undefined,
+      login_scripts: loginScripts.toSave,
       terminal_encoding: hostCommands.terminalEncoding || undefined,
       distro: distro || undefined,
       ping_disabled: pingDisabled || undefined,
@@ -527,7 +523,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     : isSqlite ? !!db.sqlite_path?.trim()
     : dbSocket ? socketPathValid(host)
     : !!host.trim() && (port === "" || (port >= 1 && port <= 65535)))
-    && (protocol !== "ssh" || loginScriptsValid);
+    && ((protocol !== "ssh" && !isTelnet) || loginScripts.valid);
 
   const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
@@ -546,7 +542,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -1054,6 +1050,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 {knockRow}
                 {proxyFields}
                 {wakeOnLanRow}
+                <LoginScriptsRow field={loginScripts} />
                 <EncodingSelector
                   value={hostCommands.terminalEncoding}
                   onChange={(v) => { markDirty(); hostCommands.setTerminalEncoding(v); }}
@@ -1072,7 +1069,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.length > 0 || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || detectedPorts || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
+              hasValues={!!(jumpHosts.length > 0 || envVars.length > 0 || hostCommandFieldsSet(hostCommands) || loginScripts.scripts.length > 0 || agentForwarding || legacyAlgorithms || pingDisabled || shareConnection || shellIntegration || keepalivePreset || authTimeoutSecs || detectedPorts || persistSession || proxyOverride || portKnock.enabled || netbird || wakeOnLan)}
             >
                 {chainingRow}
                 {knockRow}
@@ -1080,15 +1077,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                 {wakeOnLanRow}
                 <DrillInRow icon="lucide:file-terminal" label={t("connections.common.environmentVariables")} count={envVars.length} onClick={() => setShowEnvVars(true)} />
                 <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
-                {protocol === "ssh" && (
-                  <DrillInRow
-                    icon="lucide:scroll-text"
-                    label={t("connections.loginScripts.title")}
-                    count={loginScripts.length}
-                    value={loginScriptsValid ? undefined : t("connections.loginScripts.invalidRegex")}
-                    onClick={() => setShowLoginScripts(true)}
-                  />
-                )}
+                {protocol === "ssh" && <LoginScriptsRow field={loginScripts} />}
                 <SettingRow icon="lucide:key-round" label={t("connections.form.agentForwarding")}>
                   <Toggle checked={agentForwarding} onChange={(v) => { markDirty(); setAgentForwarding(v); }} />
                 </SettingRow>
@@ -1227,7 +1216,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     {...formIdentifierProps}
                   />
                   {isVnc && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.vncUsernameHint")}</p>}
-                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.telnetLoginHint")}</p>}
+                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t(loginScripts.toSave ? "connections.form.telnetLoginReplaced" : "connections.form.telnetLoginHint")}</p>}
                 </LockedField>
 
                 {!secretsHidden && (
@@ -1506,13 +1495,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         />
       </SlideOver>
 
-      <SlideOver open={showLoginScripts}>
-        <LoginScriptsPanel
-          scripts={loginScripts}
-          onChange={(updated) => { markDirty(); setLoginScripts(updated); }}
-          onBack={() => setShowLoginScripts(false)}
-        />
-      </SlideOver>
+      <LoginScriptsSlideOver field={loginScripts} protocol={isTelnet ? "telnet" : "ssh"} markDirty={markDirty} />
 
       <SlideOver open={showEnvVars}>
         <EnvVarsPanel

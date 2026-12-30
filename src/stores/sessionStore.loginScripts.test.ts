@@ -5,7 +5,13 @@ import type { Connection } from "@/types";
 const own = { id: "c1", name: "box", host: "10.0.0.1", port: 22, username: "u", connection_type: "ssh", vault_id: "personal",
   login_scripts: [{ id: "1", expect: "\\$ ", send: "tmux a" }] } as unknown as Connection;
 
+const answers = own.login_scripts;
+const olt = { id: "t1", name: "olt", host: "10.0.0.5", port: 23, username: "admin", connection_type: "telnet", login_scripts: answers } as unknown as Connection;
+const console1 = { id: "p1", name: "console", host: "", port: 0, connection_type: "serial", serial_port: "COM3", login_scripts: answers } as unknown as Connection;
+
 const h = vi.hoisted(() => ({
+  telnetConnect: vi.fn(async (_c: unknown, _id: string) => {}),
+  serialConnect: vi.fn(async (_p: unknown) => ({ dtr: true, rts: true })),
   order: [] as string[],
   run: { start: vi.fn(), cancel: vi.fn() },
   arm: vi.fn(),
@@ -20,12 +26,25 @@ vi.mock("@/services/ssh", () => ({
   sshDetectDistro: vi.fn(async () => null),
   sshSendInput: vi.fn(async () => {}),
 }));
+vi.mock("@/services/telnet", () => ({
+  telnetConnect: h.telnetConnect,
+  telnetDisconnect: vi.fn(async () => { h.order.push("close"); }),
+}));
+vi.mock("@/services/serial", () => ({
+  serialConnect: h.serialConnect,
+  serialDisconnect: vi.fn(async () => {}),
+  serialSetLine: vi.fn(),
+}));
+vi.mock("./toggleSettingsStore", async (orig) => {
+  const actual = await orig<typeof import("./toggleSettingsStore")>();
+  return { ...actual, getToggle: (id: string) => id === "telnet" || actual.getToggle(id as never) };
+});
 vi.mock("@/services/credentials", () => ({
   resolveConnectionCredentials: vi.fn(async () => ({ username: "u", password: "pw" })),
   resolveJumpHosts: vi.fn(async () => []),
 }));
 vi.mock("@/stores/connectionStore", () => ({
-  useConnectionStore: { getState: () => ({ connections: [own], teamConnections: {}, setLastUsed: vi.fn(async () => {}) }) },
+  useConnectionStore: { getState: () => ({ connections: [own, olt, console1], teamConnections: {}, setLastUsed: vi.fn(async () => {}) }) },
   connectionToFormData: vi.fn(),
 }));
 vi.mock("./layoutStore", () => ({
@@ -50,6 +69,9 @@ beforeEach(() => {
   });
   h.runHostCommand.mockImplementation(async () => { h.order.push("pre"); });
   h.sshConnect.mockImplementation(async () => { h.order.push("dial"); return true; });
+  h.telnetConnect.mockImplementation(async () => { h.order.push("dial"); });
+  h.serialConnect.mockImplementation(async () => { h.order.push("open"); return { dtr: true, rts: true }; });
+  h.run.start.mockImplementation(() => { h.order.push("start"); });
   useSessionStore.setState({ sessions: [], activeSessionId: null });
 });
 
@@ -57,8 +79,8 @@ describe("SSH login scripts", () => {
   test("subscribes before dialing, then starts after the pre-command", async () => {
     const id = await useSessionStore.getState().connect("c1");
     await settle();
-    expect(h.order).toEqual(["arm", "dial", "pre"]);
-    expect(h.arm).toHaveBeenCalledWith(id, own.login_scripts, undefined, "box");
+    expect(h.order).toEqual(["arm", "dial", "pre", "start"]);
+    expect(h.arm).toHaveBeenCalledWith(expect.objectContaining({ id, type: "ssh" }), own.login_scripts, undefined, "box");
     expect(h.sshConnect).toHaveBeenCalledWith(expect.objectContaining({ needFreshShell: true }));
     await vi.waitFor(() => expect(h.run.start).toHaveBeenCalledTimes(1));
     expect(h.run.cancel).not.toHaveBeenCalled();
@@ -101,5 +123,61 @@ describe("SSH login scripts", () => {
     const failed = sessions[sessions.length - 1];
     expect(failed?.status).toBe("error");
     expect(cancelled.cancel).toHaveBeenCalled();
+  });
+});
+
+describe("Telnet login scripts", () => {
+  test("listen before the dial and start once it is up, on every reconnect too", async () => {
+    const id = await useSessionStore.getState().connect("t1");
+    await settle();
+    expect(h.order).toEqual(["arm", "dial", "start"]);
+    expect(h.arm).toHaveBeenCalledWith(expect.objectContaining({ id, type: "telnet" }), answers, undefined, "olt");
+    h.order = [];
+    await useSessionStore.getState().reconnect(id);
+    await useSessionStore.getState().reconnectAttempt(id);
+    // The old connection's last output must not reach the new run.
+    expect(h.order).toEqual(["close", "arm", "dial", "start", "close", "arm", "dial", "start"]);
+  });
+
+  test("a failed dial cancels them", async () => {
+    h.telnetConnect.mockRejectedValueOnce(new Error("refused"));
+    await useSessionStore.getState().connect("t1");
+    await settle();
+    expect(h.run.start).not.toHaveBeenCalled();
+    expect(h.run.cancel).toHaveBeenCalled();
+  });
+});
+
+describe("serial login scripts", () => {
+  test("follow the pre-command every time the port opens", async () => {
+    const id = await useSessionStore.getState().connect("p1");
+    await settle();
+    const opened = ["arm", "open", "pre", "start"];
+    expect(h.order).toEqual(opened);
+    expect(h.arm).toHaveBeenCalledWith(expect.objectContaining({ id, type: "serial" }), answers, undefined, "console");
+    h.order = [];
+    await useSessionStore.getState().reconnect(id);
+    await settle();
+    await useSessionStore.getState().reconnectAttempt(id);
+    await settle();
+    expect(h.order).toEqual([...opened, ...opened]);
+  });
+
+  test("stop when the port is closed", async () => {
+    const id = await useSessionStore.getState().connect("p1");
+    await settle();
+    await useSessionStore.getState().closeSerialPort(id);
+    expect(h.run.cancel).toHaveBeenCalled();
+  });
+
+  test("a tab closed before the port opens leaves it closed", async () => {
+    h.arm.mockImplementationOnce(async () => {
+      useSessionStore.setState({ sessions: [], activeSessionId: null });
+      return h.run;
+    });
+    await useSessionStore.getState().connect("p1");
+    await settle();
+    expect(h.serialConnect).not.toHaveBeenCalled();
+    expect(h.run.cancel).toHaveBeenCalled();
   });
 });

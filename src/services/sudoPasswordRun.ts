@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import type { Snippet } from "@/types";
 import { findAnyConnection } from "@/stores/connectionStore";
-import { typePassword } from "@/services/typePassword";
+import { typeText } from "@/services/typeText";
 import { injectTargets, type InjectTarget } from "@/services/snippetInject";
 import { notifySnippets } from "@/services/snippetSequence";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
@@ -30,7 +30,7 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
   }
   const live = await liveDeps();
   const plans = await Promise.all(injectTargets(targets, true).map((t) => planSudoPassword(t, live)));
-  await Promise.all(plans.map((p) => (p.kind === "send" ? typePassword(p.target, p.password, execute) : undefined)));
+  await Promise.all(plans.map((p) => (p.kind === "send" ? typeText(p.target, p.password, execute) : undefined)));
 
   const { message, severity, ask } = summarizeSudoPlans(plans);
   const sendAnyway = ask.length === 0 ? undefined : {
@@ -44,5 +44,5 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
 async function sendAfterConfirm(targets: SudoPlan["target"][], execute: boolean): Promise<void> {
   const live = await liveDeps();
   const plans = await Promise.all(targets.map((t) => planSudoPassword(t, live)));
-  await Promise.all(plans.map((p) => (p.kind === "skip" ? undefined : typePassword(p.target, p.password, execute))));
+  await Promise.all(plans.map((p) => (p.kind === "skip" ? undefined : typeText(p.target, p.password, execute))));
 }
