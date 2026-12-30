@@ -52,6 +52,25 @@ export function buildIdentityTools(ports: ToolSurfacePorts): Tool[] {
           )),
     },
     {
+      name: "identity_update",
+      description:
+        "Change fields on a saved identity; only those given are altered. `keyId` null detaches the key.",
+      risk: "prompt",
+      schema: z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        username: z.string().optional(),
+        keyId: z.string().nullable().optional(),
+        tags: z.array(z.string()).optional(),
+        pinned: z.boolean().optional(),
+      }),
+      execute: async (raw) =>
+        op("identity_update", "agent.object_updated", { objectType: "identity", objectId: String(raw.id) }, raw, (a) => {
+          const { id, keyId, ...patch } = a as Record<string, never>;
+          return ports.api.identities.update(id, { ...patch, key_id: keyId });
+        }),
+    },
+    {
       name: "identity_delete",
       description:
         "Delete a saved identity by id. Connections referencing it will fall back to their own "

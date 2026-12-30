@@ -63,6 +63,25 @@ export function buildKeyTools(ports: ToolSurfacePorts): Tool[] {
           )),
     },
     {
+      name: "key_update",
+      description:
+        "Rename a saved SSH key, retag it, pin it, or set its OpenSSH certificate (null removes it). "
+        + "Key material is never changed.",
+      risk: "prompt",
+      schema: z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        certificate: z.string().nullable().optional(),
+        pinned: z.boolean().optional(),
+      }),
+      execute: async (raw) =>
+        op("key_update", "agent.object_updated", { objectType: "key", objectId: String(raw.id) }, raw, (a) => {
+          const { id, ...patch } = a as Record<string, never>;
+          return ports.api.keys.update(id, patch);
+        }),
+    },
+    {
       name: "key_delete",
       description:
         "Delete a saved SSH key by id. Cannot be undone, and any connection using it will stop "

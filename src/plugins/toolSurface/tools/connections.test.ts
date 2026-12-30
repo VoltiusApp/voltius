@@ -64,6 +64,26 @@ describe("connection mutation verbs", () => {
     expect(await tool(ports, "connection_get").execute({ connectionId: "zzz" })).toBe(null);
   });
 
+  it("reads settings back, but never the write-only ones", async () => {
+    const raw = {
+      ...MINE, pre_command: "tmux a", env_vars: [{ id: "e", key: "TOKEN", value: "secret" }],
+      notes: "private", login_scripts: [{ id: "l", expect: "Password:", send: "secret" }],
+    };
+    const { ports } = makePorts({ get: vi.fn(async () => raw) });
+    const result = await tool(ports, "connection_get").execute({ connectionId: "c1" });
+    expect(result).toEqual({ ...MINE, ...AT_ROOT, settings: { pre_command: "tmux a" } });
+  });
+
+  it("forwards settings, giving list entries their ids", async () => {
+    const { ports, api } = makePorts();
+    await tool(ports, "connection_update").execute({
+      connectionId: "c1", settings: { pre_command: null, env_vars: [{ key: "TZ", value: "UTC" }] },
+    });
+    expect(api.connections.update).toHaveBeenCalledWith("c1", {
+      settings: { pre_command: null, env_vars: [{ id: expect.any(String), key: "TZ", value: "UTC" }] },
+    });
+  });
+
   it("projects away fields outside the PluginConnection contract", async () => {
     const RAW = {
       ...MINE, id: "c3",
@@ -74,13 +94,14 @@ describe("connection mutation verbs", () => {
     const result = await tool(ports, "connection_get").execute({ connectionId: "c3" });
     expect(result).not.toHaveProperty("env_vars");
     expect(result).not.toHaveProperty("notes");
-    expect(result).not.toHaveProperty("pre_command");
-    expect(result).not.toHaveProperty("post_command");
     expect(result).not.toHaveProperty("clocks");
     expect(result).not.toHaveProperty("deleted_at");
     // Placement IS part of the contract: a caller that moved this connection has
     // no other way to see where it landed.
-    expect(result).toEqual({ ...MINE, id: "c3", vault_id: "v1", folder_id: "f1" });
+    expect(result).toEqual({
+      ...MINE, id: "c3", vault_id: "v1", folder_id: "f1",
+      settings: { pre_command: "echo pre", post_command: "echo post" },
+    });
   });
 
   it("creates a connection and audits it against the new id", async () => {
@@ -111,7 +132,13 @@ describe("connection mutation verbs", () => {
     const result = await tool(ports, "connection_create").execute({
       name: "web", host: "web.example", port: 22, username: "deploy", authType: "key",
     });
-    expect(result).toEqual({ ok: true, result: { ...MINE, id: "c2", vault_id: "v1", folder_id: "f1" } });
+    expect(result).toEqual({
+      ok: true,
+      result: {
+        ...MINE, id: "c2", vault_id: "v1", folder_id: "f1",
+        settings: { pre_command: "echo pre", post_command: "echo post" },
+      },
+    });
   });
 
   it("forwards an empty name and an empty tag list rather than skipping them", async () => {
@@ -272,6 +299,6 @@ describe("connection mutation verbs", () => {
   });
 
   it("declares exactly the permissions its verbs reach", () => {
-    expect([...CONNECTION_PERMISSIONS].sort()).toEqual(["audit", "connections:read", "connections:write"]);
+    expect([...CONNECTION_PERMISSIONS].sort()).toEqual(["audit", "connections:read", "connections:write", "host:exec"]);
   });
 });

@@ -53,6 +53,25 @@ export function buildFolderTools(ports: ToolSurfacePorts): Tool[] {
           ports.api.folders.rename(String(a.id), String(a.name))),
     },
     {
+      name: "folder_update",
+      description:
+        "Rename a folder or change its color, icon or pin; only the fields given are altered, and null "
+        + "clears a color or icon. Team vaults are refused.",
+      risk: "prompt",
+      schema: z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        color: z.string().nullable().optional(),
+        icon: z.string().nullable().optional(),
+        pinned: z.boolean().optional(),
+      }),
+      execute: async (raw) =>
+        op("folder_update", "agent.object_updated", { objectType: "folder", objectId: String(raw.id) }, raw, (a) => {
+          const { id, ...patch } = a as Record<string, never>;
+          return ports.api.folders.update(id, patch);
+        }),
+    },
+    {
       name: "folder_delete",
       description:
         "Delete a folder and, by default, everything filed in it including its subfolders. Pass "

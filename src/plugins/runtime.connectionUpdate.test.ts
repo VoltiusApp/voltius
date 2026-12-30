@@ -45,9 +45,9 @@ vi.mock("@/services/connections", () => ({
 const { loadPlugin } = await import("./runtime");
 const { useSshConfigStore } = await import("@/stores/sshConfigStore");
 
-function load(id: string): PluginAPI {
+function load(id: string, permissions = ["connections:write"]): PluginAPI {
   let api!: PluginAPI;
-  const manifest: PluginManifest = { id, name: id, version: "1", permissions: ["connections:write"] };
+  const manifest: PluginManifest = { id, name: id, version: "1", permissions };
   const register: PluginRegisterFn = (a) => { api = a; };
   loadPlugin(manifest, register, true, false);
   return api;
@@ -78,6 +78,20 @@ describe("api.connections.update", () => {
       shell_integration: "on",
       keepalive_preset: "aggressive",
     });
+  });
+
+  test("patches settings over the record, null clearing one", async () => {
+    const api = load("agent-settings", ["connections:write", "host:exec"]);
+    await api.connections.update("c1", { settings: { pre_command: "uptime", post_command: null } });
+
+    const [, payload] = updateConnection.mock.calls[0];
+    expect(payload).toMatchObject({ pre_command: "uptime", post_command: undefined, notes: "keep me" });
+  });
+
+  test("a setting that runs something needs host:exec", async () => {
+    const api = load("third-party-settings");
+    await expect(api.connections.update("c1", { settings: { pre_command: "id" } })).rejects.toThrow("host:exec");
+    await expect(api.connections.update("c1", { settings: { icon: "x" } })).resolves.toBeUndefined();
   });
 
   test("refuses to change owned fields of a host managed by ~/.ssh/config", async () => {
