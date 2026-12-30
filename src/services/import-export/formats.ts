@@ -114,6 +114,7 @@ export function secretBearingTypes(bundle: ExportBundle): string[] {
 export interface SnippetTargetsExport {
   _connection_eids: string[]; // → ConnectionExport._eid, or the raw id of a host left out of the bundle
   tags: SnippetTargetTag[]; // vault_id is raw; an unknown one matches no host
+  background?: boolean;
 }
 
 export interface SnippetExport {

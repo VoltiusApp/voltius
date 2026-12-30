@@ -148,7 +148,36 @@
       "onlyOn": "Läuft nur auf {{hosts}}",
       "noneLeft": "Keiner der gespeicherten Hosts dieses Snippets ist für dich verfügbar",
       "manyTabs_one": "Dieses Snippet öffnet {{count}} neuen Tab.",
-      "manyTabs_other": "Dieses Snippet öffnet {{count}} neue Tabs."
+      "manyTabs_other": "Dieses Snippet öffnet {{count}} neue Tabs.",
+      "whereLabel": "Wo es läuft",
+      "inTerminals": "In Terminals",
+      "inBackground": "Im Hintergrund",
+      "terminalsHint": "Nutzt den offenen Tab des Hosts, wenn er frei ist, oder öffnet einen neuen.",
+      "backgroundHint": "Öffnet keinen Tab und zeigt ein Ergebnis pro Host. Ein Befehl, der eine Frage stellt, schlägt fehl, weil niemand antworten kann.",
+      "sudoNeedsTerminal": "Das gespeicherte sudo-Passwort kann nur in ein Terminal eingegeben werden"
+    },
+    "runs": {
+      "last": "Letzte Ergebnisse",
+      "none": "Dieses Snippet lief seit dem Start der App nicht im Hintergrund",
+      "show": "Ergebnisse anzeigen",
+      "finished": "{{finished}} von {{total}} beendet",
+      "failedCount_one": "{{count}} fehlgeschlagen",
+      "failedCount_other": "{{count}} fehlgeschlagen",
+      "status": {
+        "running": "Läuft",
+        "done": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "stopped": "Gestoppt"
+      },
+      "exitCode": "Fehlgeschlagen mit Exit-Code {{code}}",
+      "noExitCode": "Die Verbindung endete vor dem Befehl",
+      "noOutput": "Keine Ausgabe",
+      "cut": "Nur das Ende der Ausgabe wird behalten.",
+      "stop": "Stoppen",
+      "stopAll": "Alle stoppen",
+      "toastDone": "{{name}}: beendet.",
+      "toastFailed_one": "{{name}}: auf {{count}} Host fehlgeschlagen.",
+      "toastFailed_other": "{{name}}: auf {{count}} Hosts fehlgeschlagen."
     },
     "page": {
       "emptyState": {

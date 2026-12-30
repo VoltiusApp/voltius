@@ -83,7 +83,17 @@ impl ConnectCancels {
     }
 }
 
+/// Stops the one-shot connection begun under `id`.
+#[tauri::command]
+pub fn connect_cancel(cancels: tauri::State<'_, ConnectCancels>, id: String) {
+    cancels.cancel(&id);
+}
+
 impl ConnectAttempt<'_> {
+    pub fn token(&self) -> &CancellationToken {
+        &self.token
+    }
+
     pub async fn run<T>(
         &self,
         connect: impl Future<Output = Result<T, AppError>>,

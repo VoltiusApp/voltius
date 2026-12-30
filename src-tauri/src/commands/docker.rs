@@ -23,11 +23,12 @@ use crate::{
     sftp::SftpManager,
     ssh::{
         auth_prompt::{AuthAsk, Hop, PendingPrompts},
-        client::{emit_step, HopRoute, JumpHostConnect, Progress},
+        client::{emit_step, HopRoute, JumpHostConnect, Progress, SshClient},
         exec::{docker_exec, shell_quote},
-        session::SessionManager,
+        session::{Machine, SessionManager},
     },
 };
+use russh::client::Handle;
 
 host_command!(
     docker_engines,
@@ -114,6 +115,41 @@ log_stream_command!(
     local::stream_stack_logs
 );
 
+/// Signs in to the last of `jump_hosts` without a terminal, reporting `ssh-step-{id}` and
+/// asking `ssh-auth-prompt-{id}`. The hops must outlive the machine.
+pub async fn sign_in(
+    app: &AppHandle,
+    id: &str,
+    jump_hosts: &[JumpHostConnect],
+    route: &HopRoute,
+    legacy_algorithms: bool,
+    known_hosts: &Arc<KnownHostsStore>,
+    pending_prompts: &Arc<PendingPrompts>,
+) -> Result<(Machine, Vec<Arc<Handle<SshClient>>>), AppError> {
+    let (target, via) = jump_hosts.split_last().ok_or("No host to reach")?;
+    let ask = AuthAsk::via_app(
+        app.clone(),
+        "ssh-auth-prompt",
+        id.to_string(),
+        Hop::target(&target.host, target.port),
+        Arc::clone(pending_prompts),
+    );
+    let step = |kind, detail: String| emit_step(app, id, kind, detail);
+    let progress = Progress {
+        ask: Some(&ask),
+        step: &step,
+    };
+    discover::reach(
+        target,
+        via,
+        route,
+        legacy_algorithms,
+        known_hosts,
+        &progress,
+    )
+    .await
+}
+
 /// Runs on `session_id`'s connection when given, else signs in through `jump_hosts`
 /// (ending at the host itself) without a terminal, reporting `ssh-step-{discovery_id}`
 /// and asking `ssh-auth-prompt-{discovery_id}`, and hangs up when done.
@@ -130,6 +166,7 @@ pub async fn docker_discover_databases(
     jump_hosts: Option<Vec<JumpHostConnect>>,
     proxy: Option<ProxySpec>,
     knock: Option<KnockSpec>,
+    legacy_algorithms: Option<bool>,
     engine: Option<Engine>,
 ) -> Result<Discovery, AppError> {
     let attempt = cancels.begin(&discovery_id);
@@ -137,22 +174,16 @@ pub async fn docker_discover_databases(
         let (host, _hops) = match session_id {
             Some(id) => (session_manager.get_machine(&id).await?, Vec::new()),
             None => {
-                let jumps = jump_hosts.unwrap_or_default();
-                let (target, via) = jumps.split_last().ok_or("No host to search")?;
-                let ask = AuthAsk::via_app(
-                    app.clone(),
-                    "ssh-auth-prompt",
-                    discovery_id.clone(),
-                    Hop::target(&target.host, target.port),
-                    Arc::clone(&*pending_prompts),
-                );
-                let step = |kind, detail: String| emit_step(&app, &discovery_id, kind, detail);
-                let progress = Progress {
-                    ask: Some(&ask),
-                    step: &step,
-                };
-                let route = HopRoute { proxy, knock };
-                discover::reach(target, via, &route, &known_hosts, &progress).await?
+                sign_in(
+                    &app,
+                    &discovery_id,
+                    &jump_hosts.unwrap_or_default(),
+                    &HopRoute { proxy, knock },
+                    legacy_algorithms.unwrap_or(false),
+                    &known_hosts,
+                    &pending_prompts,
+                )
+                .await?
             }
         };
         let containers = discover::discover(host.clone().using(engine)).await;
@@ -160,11 +191,6 @@ pub async fn docker_discover_databases(
         Ok::<_, AppError>(native::merge(containers, installed)?)
     };
     attempt.run(Box::pin(run)).await
-}
-
-#[tauri::command]
-pub fn docker_discover_cancel(cancels: State<'_, ConnectCancels>, discovery_id: String) {
-    cancels.cancel(&discovery_id);
 }
 
 #[tauri::command]

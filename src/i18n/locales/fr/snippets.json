@@ -203,7 +203,38 @@
       "noneLeft": "Aucun des hôtes enregistrés de ce snippet ne vous est accessible",
       "manyTabs_one": "Ce snippet ouvre {{count}} nouvel onglet.",
       "manyTabs_many": "Ce snippet ouvre {{count}} nouveaux onglets.",
-      "manyTabs_other": "Ce snippet ouvre {{count}} nouveaux onglets."
+      "manyTabs_other": "Ce snippet ouvre {{count}} nouveaux onglets.",
+      "whereLabel": "Où l'exécuter",
+      "inTerminals": "Dans des terminaux",
+      "inBackground": "En arrière-plan",
+      "terminalsHint": "Utilise l'onglet ouvert de l'hôte s'il est libre, sinon en ouvre un nouveau.",
+      "backgroundHint": "N'ouvre aucun onglet et affiche un résultat par hôte. Une commande qui pose une question échoue, car personne ne peut y répondre.",
+      "sudoNeedsTerminal": "Le mot de passe sudo enregistré ne peut être saisi que dans un terminal"
+    },
+    "runs": {
+      "last": "Derniers résultats",
+      "none": "Ce snippet ne s'est pas exécuté en arrière-plan depuis le démarrage de l'application",
+      "show": "Afficher les résultats",
+      "finished": "{{finished}} sur {{total}} terminés",
+      "failedCount_one": "{{count}} échec",
+      "failedCount_many": "{{count}} échecs",
+      "failedCount_other": "{{count}} échecs",
+      "status": {
+        "running": "En cours",
+        "done": "Terminé",
+        "failed": "Échec",
+        "stopped": "Arrêté"
+      },
+      "exitCode": "Échec avec le code de sortie {{code}}",
+      "noExitCode": "La connexion s'est terminée avant la commande",
+      "noOutput": "Aucune sortie",
+      "cut": "Seule la fin de la sortie est conservée.",
+      "stop": "Arrêter",
+      "stopAll": "Tout arrêter",
+      "toastDone": "{{name}} : terminé.",
+      "toastFailed_one": "{{name}} : échec sur {{count}} hôte.",
+      "toastFailed_many": "{{name}} : échec sur {{count}} hôtes.",
+      "toastFailed_other": "{{name}} : échec sur {{count}} hôtes."
     },
     "page": {
       "emptyState": {

@@ -21,7 +21,7 @@ vi.mock("@/lib/invoke", () => ({
   invoke: vi.fn((cmd: string) => (cmd === "docker_discover_databases" ? new Promise(() => {}) : Promise.resolve(null))),
 }));
 vi.mock("@/services/sftpTarget", () => ({
-  prepareSshDial: vi.fn(async () => [{ username: "root" }, [], {}]),
+  dialAsLastHop: vi.fn(async () => ({ jumpHosts: [], proxy: null, knock: null, legacyAlgorithms: false })),
 }));
 vi.mock("@/services/vault", () => ({ getSecret: vi.fn(async () => null) }));
 
@@ -80,7 +80,7 @@ describe("discovery sign-in questions", () => {
 
     act(() => closeDatabaseDiscovery());
 
-    expect(invoke).toHaveBeenCalledWith("docker_discover_cancel", { discoveryId: id });
+    expect(invoke).toHaveBeenCalledWith("connect_cancel", { id });
     expect(invoke).toHaveBeenCalledWith("auth_prompt_cancel", { sessionId: id });
   });
 });

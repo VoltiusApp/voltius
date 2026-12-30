@@ -234,6 +234,7 @@ mod tests {
                     tag: "prod".into(),
                     vault_id: Some("ops".into()),
                 }],
+                background: true,
             }),
             tags: vec!["a".into()],
             folder_id: Some("folder-1".into()),

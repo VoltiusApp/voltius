@@ -148,7 +148,36 @@
       "onlyOn": "Only runs on {{hosts}}",
       "noneLeft": "None of this snippet's saved hosts are available to you",
       "manyTabs_one": "This snippet opens {{count}} new tab.",
-      "manyTabs_other": "This snippet opens {{count}} new tabs."
+      "manyTabs_other": "This snippet opens {{count}} new tabs.",
+      "whereLabel": "Where it runs",
+      "inTerminals": "In terminals",
+      "inBackground": "In the background",
+      "terminalsHint": "Uses the host's open tab when it is free, or opens a new one.",
+      "backgroundHint": "Opens no tab and shows one result per host. A command that asks a question fails, because nobody can answer it.",
+      "sudoNeedsTerminal": "The saved sudo password can only be typed into a terminal"
+    },
+    "runs": {
+      "last": "Last results",
+      "none": "This snippet has not run in the background since the app started",
+      "show": "Show results",
+      "finished": "{{finished}} of {{total}} finished",
+      "failedCount_one": "{{count}} failed",
+      "failedCount_other": "{{count}} failed",
+      "status": {
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "exitCode": "Failed with exit code {{code}}",
+      "noExitCode": "The connection ended before the command did",
+      "noOutput": "No output",
+      "cut": "Only the end of the output is kept.",
+      "stop": "Stop",
+      "stopAll": "Stop all",
+      "toastDone": "{{name}}: finished.",
+      "toastFailed_one": "{{name}}: failed on {{count}} host.",
+      "toastFailed_other": "{{name}}: failed on {{count}} hosts."
     },
     "page": {
       "emptyState": {

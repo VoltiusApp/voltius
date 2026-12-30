@@ -436,6 +436,51 @@ pub async fn ssh_exec_command(
     })
 }
 
+/// Runs `command` on the last of `jump_hosts` over a connection of its own, with no terminal and
+/// no input, sending its output to `on_output` as it arrives. Returns its exit status, if any.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn ssh_run_command(
+    app: AppHandle,
+    cancels: tauri::State<'_, ConnectCancels>,
+    known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,
+    pending_prompts: tauri::State<'_, Arc<PendingPrompts>>,
+    run_id: String,
+    jump_hosts: Vec<JumpHostConnect>,
+    proxy: Option<ProxySpec>,
+    knock: Option<KnockSpec>,
+    legacy_algorithms: bool,
+    command: String,
+    on_output: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+) -> Result<Option<i32>, AppError> {
+    let attempt = cancels.begin(&run_id);
+    let route = HopRoute { proxy, knock };
+    let (host, _hops) = attempt
+        .run(Box::pin(crate::commands::docker::sign_in(
+            &app,
+            &run_id,
+            &jump_hosts,
+            &route,
+            legacy_algorithms,
+            &known_hosts,
+            &pending_prompts,
+        )))
+        .await?;
+    let ran = crate::ssh::exec::run_cancellable(
+        &host.handle,
+        &command,
+        &[],
+        &mut |_| {},
+        &mut |_, data| {
+            let _ = on_output.send(tauri::ipc::InvokeResponseBody::Raw(data.to_vec()));
+        },
+        attempt.token(),
+    )
+    .await;
+    hang_up(&host.handle).await;
+    Ok(ran?)
+}
+
 #[tauri::command]
 pub async fn ssh_kill_persistent(
     known_hosts: tauri::State<'_, Arc<KnownHostsStore>>,

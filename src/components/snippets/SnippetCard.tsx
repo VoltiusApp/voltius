@@ -22,6 +22,7 @@ import { snippetSearchText } from "@/services/snippetSteps";
 import { SnippetScopeChip } from "./SnippetScopeChip";
 import { SnippetPreview } from "./HighlightedScript";
 import { useSnippetStore } from "@/stores/snippetStore";
+import { useLastSnippetRun } from "@/hooks/useLastSnippetRun";
 import { snippetToForm } from "@/utils/snippetForm";
 import { useInlineRename } from "@/hooks/useInlineRename";
 import { useTeamStore } from "@/stores/teamStore";
@@ -112,6 +113,7 @@ function SnippetCardBody({
       ? t("snippets.card.hideForMe")
       : t("snippets.card.pinForMe")
     : effPinned ? t("snippets.card.unpin") : t("snippets.card.pin");
+  const lastRun = useLastSnippetRun(snippet);
   const connections = useConnectableHosts();
   const savedHosts = hasSavedTargets(snippet) ? savedTargetHosts(snippet, connections) : null;
   const runButton = (mode: "insert" | "execute", icon: string, width: number) => (
@@ -159,6 +161,7 @@ function SnippetCardBody({
       onClick: () => useUIStore.getState().openImportExport("export", { single: { key: "snippets", id: snippet.id } }),
       divider: true as const,
     },
+    ...(lastRun ? [{ label: lastRun.label, icon: lastRun.icon, onClick: lastRun.open, disabledReason: lastRun.disabledReason }] : []),
     ...(onShare ? [{
       label: t("snippets.community.shareTitle"),
       icon: "lucide:globe",
