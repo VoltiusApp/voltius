@@ -62,6 +62,18 @@ test("Escape and Enter reach only the top-most of nested modals", () => {
   expect(under.close).toHaveBeenCalledTimes(1);
 });
 
+test("Enter confirms from a field, and is left to a focused button", () => {
+  const enter = vi.fn();
+  render(<Modal onClose={() => {}} onEnter={enter}><input aria-label="name" /><button>Cancel</button></Modal>);
+  screen.getByText("Cancel").focus();
+  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+  expect(enter).not.toHaveBeenCalled();
+
+  screen.getByLabelText("name").focus();
+  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+  expect(enter).toHaveBeenCalledTimes(1);
+});
+
 test("the dialog takes its name from the first heading", () => {
   render(<Modal onClose={() => {}}><h2>Delete host</h2><button>ok</button></Modal>);
   const dialog = screen.getByRole("dialog");

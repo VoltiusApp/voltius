@@ -154,11 +154,7 @@ function Probe() {
   return <button onClick={() => void makePrivate()}>go</button>;
 }
 
-/**
- * Fires make-private twice in one tick, the way Modal.tsx's Enter handler does:
- * it stopPropagation()s but never preventDefault()s, so a focused Confirm button
- * runs `onEnter` and its own native click before React re-renders `busy`.
- */
+/** Fires make-private twice in one tick, before React re-renders `busy`. */
 const doubled: Promise<void>[] = [];
 function DoubleProbe() {
   const { makePrivate } = useVaultAdminActions(target, { onDone });
