@@ -183,7 +183,7 @@ class LoggingSFTP(asyncssh.SFTPServer):
 async def main():
     key = asyncssh.generate_private_key("ssh-ed25519")
     await asyncssh.create_server(
-        Server, "127.0.0.1", PORT,
+        Server, os.environ.get("SSH_HOST", "127.0.0.1"), PORT,
         server_host_keys=[key],
         process_factory=handle,
         sftp_factory=LoggingSFTP,

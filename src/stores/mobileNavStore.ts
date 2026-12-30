@@ -35,6 +35,29 @@ export const setDatabaseCloseGuard = (guard: (sessionIds: string[]) => boolean):
   databaseCloseGuard = guard;
 };
 
+interface LeaveGuard {
+  ask: (proceed: () => void) => void;
+  /** The page it speaks for; undefined for an editor over a tab. */
+  page: MobileScreen | undefined;
+}
+
+let leaveGuard: LeaveGuard | null = null;
+
+/** While set, `setTab` and `push` hand their change to `ask`, which asks about the top page's unsaved edits and
+ *  then runs it. Void as soon as that page is popped, although it stays mounted while it slides out. */
+export const setLeaveGuard = (ask: LeaveGuard["ask"]): (() => void) => {
+  const guard = { ask, page: useMobileNavStore.getState().stack.slice(-1)[0] };
+  leaveGuard = guard;
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null;
+  };
+};
+
+const leaving = (stack: MobileScreen[], proceed: () => void): void => {
+  if (leaveGuard && (!leaveGuard.page || stack.includes(leaveGuard.page))) leaveGuard.ask(proceed);
+  else proceed();
+};
+
 export const useMobileNavStore = create<MobileNavStore>()((set, get) => {
   const held = (stack: MobileScreen[]): boolean => {
     const dropped = droppedScreenSessions(get().stack, stack);
@@ -47,10 +70,10 @@ export const useMobileNavStore = create<MobileNavStore>()((set, get) => {
     setHostSearch: (q) => set({ hostSearch: q }),
     previewReturn: null,
     setPreviewReturn: (v) => set({ previewReturn: v }),
-    setTab: (tab) => {
+    setTab: (tab) => leaving(get().stack, () => {
       if (!held([])) set((s) => tabState(s, tab));
-    },
-    push: (screen) => set((s) => ({ stack: [...s.stack, screen], sheet: null })),
+    }),
+    push: (screen) => leaving(get().stack, () => set((s) => ({ stack: [...s.stack, screen], sheet: null }))),
     pop: () => {
       const stack = get().stack.slice(0, -1);
       if (!held(stack)) set({ stack });

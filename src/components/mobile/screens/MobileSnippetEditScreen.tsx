@@ -99,11 +99,11 @@ function MobileSnippetEditorFields({ editing, placement, draft, readOnly }: Edit
       form="snippet"
       title={editing ? t("mobile.snippetEdit.editTitle") : t("mobile.snippetEdit.newTitle")}
       onLeave={pop}
-      primary={{ label: t("common.action.save"), attr: "mobile-snippet-save", disabled: readOnly, onClick: () => void save() }}
+      primary={{ label: t("common.action.save"), attr: "mobile-snippet-save", disabled: readOnly, onClick: save }}
       guard={dirty ? {
         title: t("mobile.editForm.unsavedTitle"),
         body: t("mobile.editForm.unsavedBody"),
-        onSave: canSave ? () => void save() : undefined,
+        onSave: canSave ? save : undefined,
       } : null}
       onRevealErrors={() => setRevealErrors(true)}
       overlay={remotePick && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
+import { useWindowClass } from "@/hooks/useWindowClass";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import { SHEET_MOTION, motionMs, springSamples, transition } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
@@ -41,6 +42,8 @@ export default function BottomSheet({ onClose, children, title, footer }: {
   footer?: ReactNode;
 }) {
   const { usableHeight, offsetTop } = useVisualViewport();
+  // Not a phone: the sheet becomes a centered dialog (no drag handle, no swipe-to-dismiss).
+  const { wide } = useWindowClass();
   const panelRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
@@ -86,15 +89,29 @@ export default function BottomSheet({ onClose, children, title, footer }: {
   requestCloseRef.current = requestClose;
 
   // Hardware-back routes through the exit animation too; a predictive-back gesture shrinks the panel first.
-  useBackInterceptor(true, () => requestClose(), () =>
+  const isTopmost = useBackInterceptor(true, () => requestClose(), () =>
     panelRef.current && !closing ? { el: panelRef.current, kind: "sheet" } : null);
+
+  // A dialog also dismisses on Escape, one per press; a phone bottom sheet does not (Back covers that).
+  useEffect(() => {
+    if (!wide || closing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isTopmost()) return;
+      e.preventDefault();
+      requestCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wide, closing, isTopmost]);
 
   const translateY = closing ? exitY : entered ? 0 : 400;
   const phase = closing ? SHEET_MOTION.exit : SHEET_MOTION.enter;
   const flingMs = fling ? motionMs(fling.duration) : 0;
-  const panelTransition = closing && fling
-    ? `transform ${flingMs}ms ${fling.easing}`
-    : transition("transform", phase.duration, phase.easing);
+  const panelTransition = wide
+    ? transition(["opacity", "transform"], phase.duration, phase.easing)
+    : closing && fling
+      ? `transform ${flingMs}ms ${fling.easing}`
+      : transition("transform", phase.duration, phase.easing);
   const scrimTransition = closing && fling
     ? `opacity ${flingMs}ms linear`
     : transition("opacity", phase.duration, "standard");
@@ -103,6 +120,7 @@ export default function BottomSheet({ onClose, children, title, footer }: {
   restStyles.current = { panelTransition, scrimTransition };
 
   useEffect(() => {
+    if (wide) return;
     const panel = panelRef.current;
     const scrim = scrimRef.current;
     const body = bodyRef.current;
@@ -252,12 +270,15 @@ export default function BottomSheet({ onClose, children, title, footer }: {
       panel.removeEventListener("touchcancel", onEnd);
       panel.removeEventListener("click", onClick, true);
     };
-  }, []);
+  }, [wide]);
 
   return createPortal(
     <div
-      className="fixed inset-x-0 top-0 z-40 flex flex-col justify-end"
+      className={wide
+        ? "fixed inset-x-0 top-0 z-40 flex flex-col items-center justify-center px-4"
+        : "fixed inset-x-0 top-0 z-40 flex flex-col justify-end"}
       data-mobile-sheet
+      data-mobile-sheet-mode={wide ? "dialog" : "sheet"}
       // Track the visual viewport, not the layout viewport: when an input autofocuses, this
       // WebView scrolls the layout viewport under the keyboard (visualViewport.offsetTop > 0,
       // window.innerHeight unchanged) rather than insetting it. A bare `top: 0` then anchors the
@@ -280,14 +301,24 @@ export default function BottomSheet({ onClose, children, title, footer }: {
       />
       <div
         ref={panelRef}
-        className="relative rounded-t-2xl max-h-[80%] flex flex-col"
+        className={wide
+          ? "relative w-full max-w-[560px] max-h-[80vh] rounded-[28px] overflow-hidden flex flex-col p-0"
+          : "relative rounded-t-2xl max-h-[80%] flex flex-col"}
         data-mobile-sheet-panel
         style={{
           background: "var(--t-bg-elevated)",
           border: "1px solid var(--t-border)",
-          transform: `translateY(${translateY}px)`,
-          transition: panelTransition,
-          paddingBottom: "var(--vt-safe-bottom)",
+          ...(wide
+            ? {
+                opacity: entered && !closing ? 1 : 0,
+                transform: `scale(${closing || !entered ? 0.96 : 1})`,
+                transition: panelTransition,
+              }
+            : {
+                transform: `translateY(${translateY}px)`,
+                transition: panelTransition,
+                paddingBottom: "var(--vt-safe-bottom)",
+              }),
         }}
         onTransitionEnd={(e) => {
           if (closing && e.target === e.currentTarget && e.propertyName === "transform") {
@@ -295,15 +326,23 @@ export default function BottomSheet({ onClose, children, title, footer }: {
           }
         }}
       >
-        <div
-          ref={handleRef}
-          className={`shrink-0 flex flex-col items-center pt-2 pb-1${title ? " min-h-12" : ""}`}
-          style={{ touchAction: "none" }}
-          data-mobile-sheet-handle
-        >
-          <div className="w-9 h-1 rounded-full" style={{ background: "var(--t-border)" }} />
-          {title && <div className="text-sm font-semibold mt-2 text-(--t-text-primary)">{title}</div>}
-        </div>
+        {wide
+          ? title && (
+              <div className="shrink-0 px-4 pt-4 pb-2 text-sm font-semibold text-(--t-text-primary)">
+                {title}
+              </div>
+            )
+          : (
+            <div
+              ref={handleRef}
+              className={`shrink-0 flex flex-col items-center pt-2 pb-1${title ? " min-h-12" : ""}`}
+              style={{ touchAction: "none" }}
+              data-mobile-sheet-handle
+            >
+              <div className="w-9 h-1 rounded-full" style={{ background: "var(--t-border)" }} />
+              {title && <div className="text-sm font-semibold mt-2 text-(--t-text-primary)">{title}</div>}
+            </div>
+          )}
         <div ref={bodyRef} className="overflow-y-auto overscroll-contain px-2 pb-2" data-mobile-sheet-body>
           {children}
         </div>

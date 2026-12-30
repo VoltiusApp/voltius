@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import BottomSheet from "./BottomSheet";
 import MobileFilterBar from "../MobileFilterBar";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
+import { revealTerminal } from "../revealTerminal";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useAllSnippets } from "@/hooks/useAllSnippets";
 import { useSnippetTargetPicker } from "@/hooks/useSnippetTargetPicker";
@@ -22,7 +23,6 @@ export default function MobileSnippetTargetSheet(
 ) {
   const { t } = useTranslation();
   const closeSheet = useMobileNavStore((s) => s.closeSheet);
-  const setTab = useMobileNavStore((s) => s.setTab);
   const snippet = useAllSnippets().find((x) => x.id === snippetId);
   const p = useSnippetTargetPicker();
 
@@ -67,7 +67,7 @@ export default function MobileSnippetTargetSheet(
       runSnippetSequence(sn, targets, useSnippetStore.getState().enqueuePendingSequence).then((r) => {
         if (r !== "prompting") reportSequenceResult(r);
       }).catch((e) => console.error(e));
-      setTab("terminal");
+      revealTerminal();
       closeSheet();
       return;
     }
@@ -78,7 +78,7 @@ export default function MobileSnippetTargetSheet(
         onNeedVars: (pi) => useSnippetStore.getState().setGlobalPendingInject(pi),
       });
     });
-    setTab("terminal");
+    revealTerminal();
     closeSheet();
   }
 

@@ -25,6 +25,13 @@ const SSH = {
 const STORE = process.env.STORE === "1";
 // VIDEO=1: the App Review screen recording, ending with the account steps against VOLTIUS_SERVER_URL.
 const VIDEO = process.env.VIDEO === "1";
+// TABS=1: the iPad layout pass — seed demo data, screenshot each tab and a wide
+// sheet, assert the rail replaced the bottom bar, then stop. Needs a
+// VITE_DEMO_SEED=1 build; runs on whatever UDID (an iPad) the job booted.
+const TABS = process.env.TABS === "1";
+// ROTATE=1: after the shell opens, rotate with a live session and check it survives,
+// keeps its id and refits. Opt-in so the phone CI run is unchanged.
+const ROTATE = process.env.ROTATE === "1";
 const HOST_LABEL = STORE ? "prod-web" : VIDEO ? "review-server" : "e2e-local";
 const MARKER = "voltius-e2e-ok";
 
@@ -135,6 +142,13 @@ async function dump(name) {
   }
 }
 
+/** Shell output without escape sequences: CSI colors/cursor moves and OSC prompt marks
+ *  (Debian's bash puts `ESC ] 133 ; C BEL` before a command's output). */
+const plainShellOutput = (text) => text
+  .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+  .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
+  .replace(/\r/g, "\n");
+
 function sshLog(file) {
   try {
     return fs.readFileSync(path.join(SSH.logs, file), "utf8");
@@ -147,9 +161,17 @@ function sshLog(file) {
 
 async function webviewOrigin() {
   await toNative();
-  const wv = await driver.$("-ios class chain:**/XCUIElementTypeWebView");
-  const rect = await driver.getElementRect(await wv.elementId);
-  return rect;
+  // An iPad can expose more than one WebView element (the app's and, for example,
+  // the keyboard's); the visible one with the largest area is the app's.
+  const views = await driver.$$("-ios class chain:**/XCUIElementTypeWebView");
+  let best = null;
+  for (const view of views) {
+    const rect = await driver.getElementRect(view.elementId).catch(() => null);
+    if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+    if (!best || rect.width * rect.height > best.width * best.height) best = rect;
+  }
+  if (!best) throw new Error("no visible WebView element");
+  return best;
 }
 
 /** Native tap at the centre of a CSS-pixel rect of the WebView. */
@@ -162,10 +184,12 @@ async function tapRect(rect) {
     return v ? [v.offsetLeft, v.offsetTop, v.width, v.height] : [0, 0, innerWidth, innerHeight];
   });
   const origin = await webviewOrigin();
-  const sx = origin.width / vv[2];
-  const sy = origin.height / vv[3];
-  const px = Math.round(origin.x + (x + w / 2 - vv[0]) * sx);
-  const py = Math.round(origin.y + (y + h / 2 - vv[1]) * sy);
+  // iOS zooms the page uniformly, so one factor maps both axes. Deriving y from
+  // the heights would be wrong when the WebView is taller than the visual
+  // viewport (an iPad window can end below the page's layout viewport).
+  const scale = origin.width / vv[2];
+  const px = Math.round(origin.x + (x + w / 2 - vv[0]) * scale);
+  const py = Math.round(origin.y + (y + h / 2 - vv[1]) * scale);
   await driver.execute("mobile: tap", { x: px, y: py });
   return [px, py];
 }
@@ -329,6 +353,152 @@ await step("dismiss-onboarding", async () => {
   return out.join("; ") || "nothing to dismiss";
 });
 
+if (TABS && !STORE && !VIDEO) {
+  // iPad: the shell is wide, so the rail replaces the bottom bar and sheets are dialogs.
+  await step("ipad-seed", async () => {
+    await toWeb();
+    await driver.setTimeout({ script: 120000 });
+    const seeded = await driver.execute(async () => {
+      const f = window.__voltiusDemoSeed;
+      if (!f) return "no __voltiusDemoSeed: build without VITE_DEMO_SEED=1?";
+      if (localStorage.getItem("voltius-e2e-seeded") === "1") return "seeded already";
+      const r = await f().catch((e) => `seed failed: ${e}`);
+      if (/^seeded/.test(r)) localStorage.setItem("voltius-e2e-seeded", "1");
+      return r;
+    });
+    if (!/^seeded/.test(seeded)) throw new Error(seeded);
+    return seeded;
+  });
+
+  for (const [tab, name] of [["hosts", "ipad-hosts"], ["snippets", "ipad-snippets"], ["more", "ipad-more"], ["terminal", "ipad-terminal"], ["sftp", "ipad-sftp"]]) {
+    await step(name, async () => {
+      await toTabs();
+      const r = await openTab(tab);
+      await sleep(2000);
+      return r;
+    });
+  }
+
+  await step("ipad-sheet-dialog", async () => {
+    await openTab("hosts");
+    await sleep(1200);
+    if (!(await web(page.rectOf, "[data-mobile-add]"))) throw new Error("hosts tab is not showing its add button");
+    let r = await tapSel("[data-mobile-add]");
+    await sleep(1500);
+    const sheetMode = () => web(() => document.querySelector("[data-mobile-sheet]")?.getAttribute("data-mobile-sheet-mode") ?? null);
+    let mode = await sheetMode();
+    if (mode === null) {
+      // The native tap can miss a FAB pinned to the bottom edge; click it from JS once.
+      if (await web(page.rectOf, "[data-mobile-add]")) await web(page.clickLastTarget);
+      r += "; js-click";
+      await sleep(1500);
+      mode = await sheetMode();
+    }
+    const handle = await web(() => !!document.querySelector("[data-mobile-sheet-handle]"));
+    shot("10a-add-dialog");
+    // Close it so the assertions below and later steps see the tabs.
+    const closed = await web(() => {
+      const scrim = document.querySelector("[data-mobile-sheet-scrim]");
+      if (!scrim) return false;
+      scrim.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      return true;
+    });
+    await sleep(1500);
+    if (mode !== "dialog") throw new Error(`sheet mode is ${mode}, expected dialog`);
+    if (handle) throw new Error("wide sheet still renders the drag handle");
+    return `${r}; mode=${mode}; scrim click ${closed ? "sent" : "missing"}`;
+  });
+
+  await step("ipad-host-edit", async () => {
+    await openTab("hosts");
+    await sleep(1000);
+    if (!(await web(page.rectOf, "[data-mobile-add]"))) throw new Error("hosts tab is not showing its add button");
+    await tapSel("[data-mobile-add]");
+    await sleep(1200);
+    const choice = await web(page.rectOf, "[data-add-choice=item]");
+    if (!choice) throw new Error("add sheet did not open");
+    await web(page.clickLastTarget); // the native tap can miss inside a dialog
+    await sleep(1500);
+    const r = await web(() => ({
+      list: !!document.querySelector("[data-mobile-hosts]"),
+      page: !!document.querySelector("[data-mobile-edit-form]"),
+      inDetail: !!document.querySelector("[data-mobile-detail-column] [data-mobile-stack-page]"),
+    }));
+    if (!r.list) throw new Error(`the split list disappeared under a pushed page: ${JSON.stringify(r)}`);
+    if (!r.page || !r.inDetail) throw new Error(`the editor did not open in the detail column: ${JSON.stringify(r)}`);
+    shot("11a-host-edit");
+    // Back to the list for the later steps.
+    await web(page.rectOf, "[data-mobile-back]");
+    await web(page.clickLastTarget);
+    await sleep(1000);
+    return JSON.stringify(r);
+  });
+
+  await step("ipad-layout", async () => {
+    const r = await web(() => ({
+      width: innerWidth,
+      innerHeight,
+      docHeight: document.documentElement.clientHeight,
+      rootHeight: Math.round(document.getElementById("root")?.getBoundingClientRect().height ?? 0),
+      shellHeight: Math.round(document.querySelector("[data-mobile-shell]")?.getBoundingClientRect().height ?? 0),
+      visualHeight: Math.round(window.visualViewport?.height ?? 0),
+      visualTop: Math.round(window.visualViewport?.offsetTop ?? 0),
+      // What iOS reports for the home-indicator area, even when it is outside the viewport.
+      safeBottom: (() => {
+        const el = document.createElement("div");
+        el.style.cssText = "position:fixed;padding-bottom:env(safe-area-inset-bottom);visibility:hidden";
+        document.body.appendChild(el);
+        const px = getComputedStyle(el).paddingBottom;
+        el.remove();
+        return px;
+      })(),
+      rail: !!document.querySelector("[data-mobile-rail]"),
+      railTabs: document.querySelectorAll("[data-mobile-rail] [data-mobile-tab]").length,
+      bottomBar: !!document.querySelector("[data-mobile-tab-bar]"),
+      content: !!document.querySelector("[data-mobile-tab-content]"),
+      // D1 split: the hosts list and the terminal detail column share the content row.
+      direction: getComputedStyle(document.querySelector("[data-mobile-tab-content]")).flexDirection,
+      listColumn: !!document.querySelector("[data-mobile-list-column]"),
+      detailColumn: !!document.querySelector("[data-mobile-detail-column]"),
+      listWidth: Math.round(document.querySelector("[data-mobile-list-column]")?.getBoundingClientRect().width ?? 0),
+      detailWidth: Math.round(document.querySelector("[data-mobile-detail-column]")?.getBoundingClientRect().width ?? 0),
+    }));
+    if (!r.rail) throw new Error(`no navigation rail: ${JSON.stringify(r)}`);
+    if (r.railTabs !== 5) throw new Error(`rail has ${r.railTabs} tabs`);
+    if (r.bottomBar) throw new Error("bottom tab bar still rendered on a wide screen");
+    if (r.direction !== "row" || !r.listColumn || !r.detailColumn) throw new Error(`hosts is not split: ${JSON.stringify(r)}`);
+    const origin = await webviewOrigin();
+    const win = await driver.getWindowRect().catch(() => null);
+    return JSON.stringify({ ...r, webview: origin, window: win });
+  });
+
+  await step("ipad-landscape", async () => {
+    await driver.setOrientation("LANDSCAPE");
+    await sleep(2500);
+    const r = await web(() => ({
+      width: innerWidth,
+      height: innerHeight,
+      rail: !!document.querySelector("[data-mobile-rail]"),
+      bottomBar: !!document.querySelector("[data-mobile-tab-bar]"),
+      direction: getComputedStyle(document.querySelector("[data-mobile-tab-content]")).flexDirection,
+    }));
+    if (!r.rail || r.bottomBar) throw new Error(`landscape lost the rail: ${JSON.stringify(r)}`);
+    if (r.direction !== "row") throw new Error(`landscape lost the split: ${JSON.stringify(r)}`);
+    return JSON.stringify(r);
+  });
+
+  await step("ipad-portrait", async () => {
+    await driver.setOrientation("PORTRAIT");
+    await sleep(2500);
+    const r = await web(() => ({ width: innerWidth, rail: !!document.querySelector("[data-mobile-rail]") }));
+    if (!r.rail) throw new Error(`portrait lost the rail: ${JSON.stringify(r)}`);
+    return JSON.stringify(r);
+  });
+
+  await finish();
+  process.exit(0);
+}
+
 // Selectors follow MobileShell (same screens as Android): data-mobile-* attributes
 // first, visible text as the fallback, so a desktop layout still gets a try.
 
@@ -450,6 +620,10 @@ await step("type-command", async () => {
   shot("08a-after-typing");
   await sleep(3000);
   if (!sshLog("ssh-pty-input.log").includes(`echo ${MARKER}`)) {
+    // Native typing can stop mid-word when this keyboard lacks a key (an iPad's
+    // space bar can be unnamed): clear the line so the retype is not prefixed.
+    await web(page.typeInTerminal, "\u0015");
+    await sleep(300);
     how += "; fallback " + (await web(page.typeInTerminal, `echo ${MARKER}\r`));
     await sleep(3000);
   }
@@ -459,7 +633,7 @@ await step("type-command", async () => {
 await step("check-output", async () => {
   const end = Date.now() + 15000;
   while (Date.now() < end) {
-    const out = sshLog("ssh-pty-output.log").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\r/g, "\n");
+    const out = plainShellOutput(sshLog("ssh-pty-output.log"));
     if (out.split("\n").some((l) => l.trim() === MARKER)) {
       const rows = await web(() => [...document.querySelectorAll(".xterm-rows > div")].map((d) => d.textContent).join("\n"));
       const onScreen = rows ? (rows.includes(MARKER) ? "visible in DOM rows" : "not in DOM rows") : "WebGL renderer (see screenshot)";
@@ -470,6 +644,31 @@ await step("check-output", async () => {
   throw new Error(`shell never printed ${MARKER} (input seen: ${JSON.stringify(sshLog("ssh-pty-input.log").slice(-80))})`);
 });
 
+if (ROTATE) {
+  await step("rotate-with-session", async () => {
+    const read = () => web(() => {
+      const active = document.querySelector("[data-mobile-session][data-active]");
+      const screen = document.querySelector("[data-mobile-session][data-active] .xterm-screen");
+      const r = screen?.getBoundingClientRect();
+      return { id: active?.getAttribute("data-mobile-session") ?? null, width: r ? Math.round(r.width) : 0 };
+    });
+    const before = await read();
+    if (!before.id || !before.width) throw new Error(`no live terminal to rotate: ${JSON.stringify(before)}`);
+    await driver.setOrientation("LANDSCAPE");
+    await sleep(3500);
+    const landscape = await read();
+    await driver.setOrientation("PORTRAIT");
+    await sleep(3000);
+    const back = await read();
+    if (landscape.id !== before.id || back.id !== before.id) {
+      throw new Error(`session id changed across rotation: ${JSON.stringify({ before, landscape, back })}`);
+    }
+    if (landscape.width <= before.width) throw new Error(`terminal did not widen in landscape: ${JSON.stringify({ before, landscape })}`);
+    if (back.width !== before.width) throw new Error(`terminal did not return to its portrait width: ${JSON.stringify({ before, back })}`);
+    return JSON.stringify({ id: before.id, portrait: before.width, landscape: landscape.width });
+  });
+}
+
 await step("open-sftp", async () => {
   // Mobile: terminal top bar "Panels" → SFTP; else the SFTP tab, then pick the host.
   let r;
@@ -477,18 +676,20 @@ await step("open-sftp", async () => {
     await hideKeyboard();
     r = await tap("^Panels$");
     await sleep(1500);
-    if (!(await web(page.findTarget, "^SFTP$"))) {
+    if (!(await web(page.rectOf, "[data-mobile-panel=sftp]"))) {
       r += "; NATIVE TAP MISSED, js-click fallback";
       await web(page.findTarget, "^Panels$");
       await web(page.clickLastTarget);
       await sleep(1500);
     }
     const before = sshLog("ssh-events.log").length;
-    r += "; " + (await tap("^SFTP$"));
+    // The panel row has a stable attribute; matching the label by text would pick the
+    // wide rail's SFTP tab first on an iPad and skip the panel for this session.
+    r += "; " + (await tapSel("[data-mobile-panel=sftp]"));
     await sleep(4000);
     if (!/SFTP_OPEN/.test(sshLog("ssh-events.log").slice(before))) {
       r += "; NATIVE TAP MISSED, js-click fallback";
-      if (await web(page.findTarget, "^SFTP$")) await web(page.clickLastTarget);
+      if (await web(page.rectOf, "[data-mobile-panel=sftp]")) await web(page.clickLastTarget);
     }
   } catch {
     r = await tapSel("[data-mobile-tab=sftp]").catch(() => tap("^SFTP$|Files|Open SFTP"));
@@ -825,18 +1026,21 @@ if (VIDEO) {
 
 // ---------------------------------------------------------------- report
 
-const lines = [
-  "# Voltius iOS simulator run",
-  "",
-  "| Step | Result | Time | Detail |",
-  "| --- | --- | --- | --- |",
-  ...results.map((r) => `| ${r.id} | ${r.status} | ${r.secs}s | ${r.detail.replace(/[\\|]/g, "\\$&")} |`),
-  "",
-];
-fs.writeFileSync(path.join(OUT, "summary.md"), lines.join("\n"));
-fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 2));
-if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
-console.log(lines.join("\n"));
+async function finish() {
+  const lines = [
+    "# Voltius iOS simulator run",
+    "",
+    "| Step | Result | Time | Detail |",
+    "| --- | --- | --- | --- |",
+    ...results.map((r) => `| ${r.id} | ${r.status} | ${r.secs}s | ${r.detail.replace(/[\\|]/g, "\\$&")} |`),
+    "",
+  ];
+  fs.writeFileSync(path.join(OUT, "summary.md"), lines.join("\n"));
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 2));
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+  console.log(lines.join("\n"));
+  await driver.deleteSession().catch(() => {});
+}
 
-await driver.deleteSession().catch(() => {});
+await finish();
 process.exit(0);

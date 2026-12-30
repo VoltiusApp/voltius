@@ -17,6 +17,7 @@ import MobilePanelHeader from "./MobilePanelHeader";
 import MobileSftpPane, { type PaneDrop } from "./MobileSftpPane";
 import { useFileDrop } from "./useFileDrop";
 import { useIsAndroid, useIsIOS } from "@/utils/platform";
+import { useWindowClass } from "@/hooks/useWindowClass";
 import SftpHostPickerSheet from "../sheets/SftpHostPickerSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { NO_SELECTION, paneItems, setPaneSelection, type SftpPaneId, type SftpPaneTarget, type SftpSelection } from "./sftpSelectionCore";
@@ -50,9 +51,15 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const cancelTransfer = useTransferQueueStore((s) => s.cancelTransfer);
   const canRetry = useTransferQueueStore((s) => s.canRetry);
   const retryTransfer = useTransferQueueStore((s) => s.retryTransfer);
-  const twoPanes = useUIStore((s) => s.mobileSftpTwoPanes);
+  const twoPanesPref = useUIStore((s) => s.mobileSftpTwoPanes);
+  const twoPanesTouched = useUIStore((s) => s.mobileSftpTwoPanesTouched);
+  const { windowClass, wide } = useWindowClass();
+  // Wide screens (iPad) get the two-pane layout until the user picks one themselves.
+  const twoPanes = wide && !twoPanesTouched ? true : twoPanesPref;
+  // Expanded width (iPad): the two panes go side by side with the copy bar as a vertical strip.
+  const sideBySide = windowClass === "expanded";
   const editing = useEditorStore((s) => s.tabs.find((x): x is EditorDoc => x.kind === "file" && x.id === s.activeTabId));
-  const toggleTwoPanes = useUIStore((s) => s.toggleMobileSftpTwoPanes);
+  const setTwoPanes = useUIStore((s) => s.setMobileSftpTwoPanes);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const active = transfers.filter(
     (t) => (t.status === "running" || t.status === "error") && !dismissed.includes(t.id),
@@ -149,7 +156,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
     right: { id: "b" as const, host: hostB, ctrl: ctrlB, target: targetB, setTarget: setTargetB, setStart: setStartB },
   };
   const openPair = (pair: PairEnds, targets: PairTargets) => {
-    if (!twoPanes) toggleTwoPanes();
+    if (!twoPanes) setTwoPanes(true);
     const now = ({ host, ctrl }: { host: HostChoice | null; ctrl: typeof ctrlA }) => ({ ref: host && hostRefOf(host), sftpId: ctrl.sftpId, connected: ctrl.phase.tag === "connected" });
     openPairOn(pair, { left: now(panes.left), right: now(panes.right) }, pairJump.current, {
       connect: (side, path) => {
@@ -171,7 +178,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
     if (!asTab || !visible || !pendingPair) return;
     useUIStore.getState().clearPendingSftpPair();
     if ("first" in pendingPair) {
-      if (!twoPanes) toggleTwoPanes();
+      if (!twoPanes) setTwoPanes(true);
       pairJump.current.left++;
       pairJump.current.right++;
       setTargetA({ kind: "connection", id: pendingPair.first.id });
@@ -191,13 +198,16 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
   const paneToggleLabel = twoPanes ? t("mobile.sftp.onePane") : t("mobile.sftp.twoPanes");
 
   return (
-    <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)" data-mobile-sftp={twoPanes ? "two" : "one"}>
+    <div className="absolute inset-0 z-30 flex flex-col bg-(--t-bg-base)"
+      // The bottom bar covers this inset under the tab on a phone; the rail does not.
+      style={{ paddingBottom: asTab && wide ? "var(--vt-safe-bottom)" : undefined }}
+      data-mobile-sftp={twoPanes ? "two" : "one"}>
       {/* Selection mode: the owning pane portals its contextual bar here, in place of the top bar. */}
       <div ref={setHeaderSlot} className="contents" data-sftp-header-slot />
       {sel.pane == null && (
         <MobilePanelHeader title={t("mobile.tabBar.sftp")} hideBack={asTab} right={(
           <span className="flex items-center">
-            <button data-sftp-two-panes={twoPanes ? "on" : "off"} aria-pressed={twoPanes} onClick={toggleTwoPanes}
+            <button data-sftp-two-panes={twoPanes ? "on" : "off"} aria-pressed={twoPanes} onClick={() => setTwoPanes(!twoPanes)}
               aria-label={paneToggleLabel} title={paneToggleLabel}
               className="w-12 h-12 flex items-center justify-center rounded-full"
               style={twoPanes
@@ -210,12 +220,12 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
         )} />
       )}
       <MobileSftpPairs shown={shown} renaming={renamingPair} onRenaming={setRenamingPair} onOpen={openPair} />
-      <div className="flex-1 min-h-0 flex flex-col">
+      <div className={`flex-1 min-h-0 flex ${sideBySide ? "flex-row" : "flex-col"}`} data-sftp-panes>
         {pane("a")}
         {twoPanes && (
           <>
             {/* Middle transfer bar: ↓ copies top→bottom, ↑ copies bottom→top; disabled when N/A */}
-            <div className="shrink-0 flex items-center justify-center gap-3 px-3 h-12 border-y" style={{ borderColor: "var(--t-border)", background: "var(--t-bg-chrome)" }}>
+            <div className={`shrink-0 flex ${sideBySide ? "flex-col items-center justify-center gap-3 py-3 w-14 border-x" : "items-center justify-center gap-3 px-3 h-12 border-y"}`} style={{ borderColor: "var(--t-border)", background: "var(--t-bg-chrome)" }}>
               <TransferArrow dir="down" count={selA.length} enabled={selA.length > 0 && ctrlB.sftpId != null} onTap={() => void copy("a", selA)} />
               <TransferArrow dir="up" count={selB.length} enabled={selB.length > 0 && ctrlA.sftpId != null} onTap={() => void copy("b", selB)} />
               <button data-sftp-save-pair aria-label={t("fileTransfer.pairs.save")}
@@ -287,7 +297,7 @@ export default function MobileSftpScreen({ presetConnectionId, asTab, visible = 
 function TransferArrow({ dir, count, enabled, onTap }: { dir: "up" | "down"; count: number; enabled: boolean; onTap: () => void }) {
   return (
     <button data-sftp-copy={dir === "down" ? "a" : "b"} disabled={!enabled} onClick={onTap}
-      className="vt-hit flex items-center gap-1.5 px-6 py-1.5 rounded-xl text-sm font-medium"
+      className="vt-hit flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-sm font-medium"
       style={{ background: enabled ? "var(--t-accent)" : "var(--t-bg-card)", color: enabled ? "var(--t-on-accent)" : "var(--t-text-dim)", opacity: enabled ? 1 : 0.45 }}>
       <Icon icon={dir === "down" ? "lucide:arrow-down" : "lucide:arrow-up"} width={18} />
       {count > 0 && <span className="tabular-nums">{count}</span>}

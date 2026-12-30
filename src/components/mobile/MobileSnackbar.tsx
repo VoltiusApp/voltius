@@ -6,6 +6,7 @@ import { SNACKBAR_MOTION, animate } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
 import { VelocityTracker } from "./sheets/sheetDrag";
 import { avoidLift, dockedInset, snackbarDuration, swipeAction, swipeOpacity } from "./snackbarCore";
+import { toLayoutPx } from "@/utils/layoutPx";
 
 /** Docked bottom chrome the snackbar sits above (plus `data-snackbar-anchor` for screen-specific bars). */
 const DOCKED = "[data-mobile-tab-bar], [data-mobile-keys-drawer], [data-mobile-extra-keys], [data-snackbar-anchor]";
@@ -26,6 +27,25 @@ function useDockedInset(): number | null {
     window.addEventListener("voltius:insets", measure);
     return () => {
       clearInterval(id);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("voltius:insets", measure);
+    };
+  }, []);
+  return inset;
+}
+
+/** Width of the wide navigation rail, in layout px. 0 on a phone or when no rail is mounted. */
+function useRailInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const rail = document.querySelector("[data-mobile-rail]");
+      setInset(rail ? toLayoutPx(rail.getBoundingClientRect().width) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("voltius:insets", measure);
+    return () => {
       window.removeEventListener("resize", measure);
       window.removeEventListener("voltius:insets", measure);
     };
@@ -87,6 +107,7 @@ function Snackbar({ toast }: { toast: ToastEntry }) {
   const dismissToast = useNotificationStore((s) => s.dismissToast);
   const ref = useRef<HTMLDivElement>(null);
   const inset = useDockedInset();
+  const railInset = useRailInset();
   const leaving = useRef(false);
   const [exiting, setExiting] = useState(false);
   useSnackbarAvoiders(ref, exiting);
@@ -179,7 +200,7 @@ function Snackbar({ toast }: { toast: ToastEntry }) {
       onTouchCancel={onTouchEnd}
       className="fixed z-50 mx-auto flex items-center gap-1 rounded-[4px] min-h-12 pl-4 pr-2 py-1.5 shadow-lg"
       style={{
-        left: `calc(var(--vt-safe-left) + ${gap}px)`,
+        left: `calc(var(--vt-safe-left) + ${gap + railInset}px)`,
         right: `calc(var(--vt-safe-right) + ${gap}px)`,
         bottom: inset !== null ? `${inset + gap}px` : `calc(var(--vt-safe-bottom) + ${gap}px)`,
         maxWidth: 560,
