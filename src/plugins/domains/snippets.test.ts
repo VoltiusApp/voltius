@@ -74,7 +74,7 @@ describe("snippets domain", () => {
 
   it("keeps the saved hosts and database a plugin cannot see", async () => {
     const update = vi.fn(async () => {});
-    const hidden = { targets: { connection_ids: ["h1"], tags: ["prod"] }, database: { connection_id: "d1" } };
+    const hidden = { targets: { connection_ids: ["h1"], tags: [{ tag: "prod" }] }, database: { connection_id: "d1" } };
     const { api } = makePorts({ update }, [snippet(hidden)]);
     await api.update("s1", { name: "x" });
     expect(update).toHaveBeenCalledWith("s1", expect.objectContaining(hidden));
