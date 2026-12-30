@@ -103,10 +103,10 @@ async fn streams<H: Handler>(
 }
 
 /// Whether cmd.exe runs the exec'd commands: it stops after their first line and reports success.
-pub(crate) async fn runs_one_line_only<H: Handler>(handle: &Handle<H>) -> bool {
-    output(handle, CMD_TEMP_PROBE)
-        .await
-        .is_ok_and(|out| is_expanded_temp(&out))
+pub(crate) async fn runs_one_line_only<H: Handler>(
+    handle: &Handle<H>,
+) -> Result<bool, Unreachable> {
+    Ok(is_expanded_temp(&output(handle, CMD_TEMP_PROBE).await?))
 }
 
 /// The dialect, and whether tar streams binary-clean through it (never, without tar).

@@ -495,12 +495,18 @@ async fn runnable<H: russh::client::Handler>(
     env_vars: &[(String, String)],
     command: String,
 ) -> Result<String, AppError> {
-    let several_lines = command.trim().contains('\n');
-    if several_lines && crate::commands::sftp::remote_shell::runs_one_line_only(handle).await {
-        return Err(AppError::coded(
-            ErrorCode::CommandLinesUnsupported,
-            "Nothing ran: the Windows command prompt on this host runs only one line in the background.",
-        ));
+    // cmd.exe runs nothing at all when the first line is blank.
+    let command = command.trim().to_owned();
+    if command.contains('\n') {
+        let one_line_only = crate::commands::sftp::remote_shell::runs_one_line_only(handle)
+            .await
+            .map_err(|_| AppError::coded(ErrorCode::TimedOut, "The host did not answer in time"))?;
+        if one_line_only {
+            return Err(AppError::coded(
+                ErrorCode::CommandLinesUnsupported,
+                "This step did not run: the Windows command prompt on this host runs only one line in the background.",
+            ));
+        }
     }
     crate::ssh::env_handoff::with_env(handle, env_vars, command).await
 }

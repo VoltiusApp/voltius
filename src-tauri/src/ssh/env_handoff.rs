@@ -7,8 +7,8 @@ use russh::client::{Handle, Handler};
 use std::time::Duration;
 
 // The file's first line deletes it, so it is gone as soon as the shell sources it.
-const STAGE_COMMAND: &str =
-    r#"umask 077; f=$(mktemp) && { printf 'rm -f -- %s\n' "$f"; cat; } > "$f" && printf %s "$f""#;
+// csh and tcsh have no `.` to do that with.
+const STAGE_COMMAND: &str = r#"case "$SHELL" in *csh) exit 1;; esac; umask 077; f=$(mktemp) && { printf 'rm -f -- %s\n' "$f"; cat; } > "$f" && printf %s "$f""#;
 const STAGE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn is_env_key(key: &str) -> bool {
@@ -60,7 +60,7 @@ pub(crate) async fn with_env<H: Handler>(
     let path = stage(handle, &exports).await.ok_or_else(|| {
         AppError::coded(
             ErrorCode::CommandEnvUnavailable,
-            "Nothing ran: the environment variables of this host could not be set.",
+            "This step did not run: the environment variables of this host could not be set.",
         )
     })?;
     Ok(format!(". {path} || exit 1\n{command}"))
@@ -147,6 +147,20 @@ mod tests {
         assert_eq!(
             (out.stdout_text().as_str(), out.code),
             ("/srv/it's here\n", Some(3))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_command_whose_variables_cannot_be_set_is_refused() {
+        let (handle, _) = proc_server(ProcOptions {
+            refuse_channels: 1,
+            ..Default::default()
+        })
+        .await;
+        let refused = with_env(&handle, &vars(&[("DIR", "/srv")]), "ls".into()).await;
+        assert_eq!(
+            refused.unwrap_err().code(),
+            Some(ErrorCode::CommandEnvUnavailable)
         );
     }
 

@@ -78,7 +78,9 @@ test("a background run checks its hosts again after the variables are filled in"
   await runOnSavedTargets(snippet(["web"], { targets: { connection_ids: ["web"], tags: [], background: true } }), true);
   const { headless, retarget } = h.run.mock.calls[0][4] as { headless?: unknown; retarget: () => Promise<RunTarget[]> };
   expect(headless).toBeDefined();
-  expect(reached(await retarget())).toEqual(["new web"]);
+  const moved = { ...host("web"), host: "new.lan" };
+  useConnectionStore.setState({ connections: [moved, host("db")] });
+  expect(await retarget()).toEqual([{ kind: "connection", connection: moved }]);
 });
 
 test("asks before opening many tabs, and looks again on the answer", async () => {
