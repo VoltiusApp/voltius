@@ -44,6 +44,12 @@ vi.mock("@/services/connections", () => ({
   saveConnection: vi.fn(async () => stored),
 }));
 
+const getSecret = vi.fn(async (_key: string): Promise<string | null> => null);
+vi.mock("@/services/vault", async (original) => ({
+  ...await original<typeof import("@/services/vault")>(),
+  getSecret: (key: string) => getSecret(key),
+}));
+
 const { loadPlugin } = await import("./runtime");
 const { useSshConfigStore } = await import("@/stores/sshConfigStore");
 
@@ -81,6 +87,18 @@ describe("api.connections.update", () => {
       shell_integration: "on",
       keepalive_preset: "aggressive",
     });
+  });
+
+  test("port knocking is only turned on for a host with a saved sequence", async () => {
+    const api = load("agent-knock");
+    const settings = { port_knock: { enabled: true } };
+    await expect(api.connections.update("c1", { settings })).rejects.toThrow(/knock sequence/);
+    expect(updateConnection).not.toHaveBeenCalled();
+
+    getSecret.mockResolvedValueOnce("7000/tcp");
+    await api.connections.update("c1", { settings });
+    expect(getSecret).toHaveBeenLastCalledWith("knock_sequence:c1");
+    expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
   });
 
   test("patches settings over the record, null clearing one", async () => {

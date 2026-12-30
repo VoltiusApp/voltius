@@ -9,7 +9,8 @@ import { classifyVaultTransition, migrateVaultObject } from "@/services/teamVaul
 import { isTeamVaultId, findTeamEntry, setTeamMapEntry, clearTeamMapEntry, upsertInTeamMap, applyVaultTransition, saveStampedTeamObject } from "@/stores/teamVaultMap";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
 import { useSnippetStore } from "@/stores/snippetStore";
-import { folderSubtreeIds, overStoredFolder } from "@/utils/folderTree";
+import { folderSubtreeIds, folderToFormData, overStoredFolder } from "@/utils/folderTree";
+import { withPin } from "@/stores/withPin";
 import { recordFolderMove } from "@/services/sortKeys";
 
 interface SnippetFolderStore {
@@ -76,7 +77,8 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
   updateFolder: async (id, input) => {
     assertNotPreviewing();
     const teamEntry = findTeamEntry(get().teamSnippetFolders, id);
-    const data = overStoredFolder(teamEntry?.item ?? get().folders.find((f) => f.id === id), input);
+    const stored = teamEntry?.item ?? get().folders.find((f) => f.id === id);
+    const data = withPin(overStoredFolder(stored, input), stored ?? {});
     if (teamEntry) {
       const { teamId, item: prev } = teamEntry;
       const now = new Date().toISOString();
@@ -186,11 +188,7 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
       });
       set((s) => ({ teamSnippetFolders: upsertInTeamMap(s.teamSnippetFolders, teamEntry.teamId, updated) }));
     } else {
-      await api.updateSnippetFolder(id, {
-        name: folder.name,
-        object_type: folder.object_type,
-        parent_folder_id: parentFolderId ?? undefined,
-      });
+      await api.updateSnippetFolder(id, withPin({ ...folderToFormData(folder), parent_folder_id: parentFolderId ?? undefined }, folder));
       const folders = await api.listSnippetFolders();
       set({ folders });
       syncAfterEdit();
@@ -209,12 +207,7 @@ export const useSnippetFolderStore = create<SnippetFolderStore>((set, get) => ({
     const folder = get().folders.find((f) => f.id === id);
     if (!folder) return;
     const nextPinned = pinned ?? false;
-    await api.updateSnippetFolder(id, {
-      name: folder.name,
-      object_type: folder.object_type,
-      parent_folder_id: folder.parent_folder_id,
-      pinned: nextPinned,
-    });
+    await api.updateSnippetFolder(id, { ...folderToFormData(folder), pinned: nextPinned });
     set((s) => ({ folders: s.folders.map((f) => f.id === id ? { ...f, pinned: nextPinned } : f) }));
     syncAfterEdit();
   },

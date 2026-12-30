@@ -139,6 +139,7 @@ fn build_snippet_folder(
         parent_id: data.parent_id,
         color: data.color,
         icon: data.icon,
+        pinned: data.pinned,
         created_at: created_at.unwrap_or_else(|| now.to_string()),
         updated_at: now.to_string(),
         deleted_at: None,
@@ -158,7 +159,7 @@ pub fn snippet_folder_update(
     let mut folders = load_snippet_folders()?;
     let folder = find_mut(&mut folders, &id)?;
     let now = Utc::now().to_rfc3339();
-    merge_fields!(folder, data, &now, name, parent_id, color, icon);
+    merge_fields!(folder, data, &now, name, parent_id, color, icon, pinned);
     finish_update(folder, &now);
     let updated = folder.clone();
     save_snippet_folders(&folders)?;
@@ -239,6 +240,7 @@ mod tests {
             parent_id: Some("root".into()),
             color: Some("#fff".into()),
             icon: Some("folder".into()),
+            pinned: Some(true),
             vault_id: None,
         }
     }
@@ -303,6 +305,7 @@ mod tests {
             fields,
             ["color", "icon", "name", "parent_id", "sort_key", "vault_id"]
         );
+        assert_eq!(built.pinned, Some(true));
         assert_eq!(built.vault_id, "personal");
         assert_eq!(built.created_at, "2026-01-01T00:00:00Z");
         assert_eq!(built.deleted_at, None);
@@ -329,6 +332,7 @@ mod tests {
             parent_id: parent.map(|p| p.to_string()),
             color: None,
             icon: None,
+            pinned: None,
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,

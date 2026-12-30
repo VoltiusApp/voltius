@@ -279,12 +279,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
       });
       set((s) => ({ teamFolders: upsertInTeamMap(s.teamFolders, teamEntry.teamId, updated) }));
     } else {
-      await api.updateFolder(id, withPin<FolderFormData>({
-        name: folder.name,
-        object_type: folder.object_type,
-        parent_folder_id: parentFolderId ?? undefined,
-        vault_id: folder.vault_id,
-      }, folder));
+      await api.updateFolder(id, withPin({ ...folderToFormData(folder), parent_folder_id: parentFolderId ?? undefined }, folder));
       const folders = await api.listFolders();
       set({ folders });
       syncAfterEdit("folder", id);
@@ -303,13 +298,7 @@ export const useFolderStore = create<FolderStore>((set, get) => ({
     const folder = get().folders.find((f) => f.id === id);
     if (!folder) return;
     const nextPinned = pinned ?? false;
-    await api.updateFolder(id, {
-      name: folder.name,
-      object_type: folder.object_type,
-      parent_folder_id: folder.parent_folder_id,
-      vault_id: folder.vault_id,
-      pinned: nextPinned,
-    });
+    await api.updateFolder(id, { ...folderToFormData(folder), pinned: nextPinned });
     set((s) => ({ folders: s.folders.map((f) => f.id === id ? { ...f, pinned: nextPinned } : f) }));
     syncAfterEdit("folder", id);
   },

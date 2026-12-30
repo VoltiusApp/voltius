@@ -1305,6 +1305,8 @@ pub struct SnippetFolder {
     pub color: Option<String>,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<bool>,
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
@@ -1324,6 +1326,8 @@ pub struct SnippetFolderFormData {
     pub color: Option<String>,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default)]
+    pub pinned: Option<bool>,
     #[serde(default)]
     pub vault_id: Option<String>,
 }

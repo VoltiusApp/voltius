@@ -27,6 +27,7 @@ const databaseView = (s: DatabaseSettings) => ({
 });
 
 const port = z.number().int().min(1).max(65535);
+const duration = z.number().int().min(0).optional();
 const text = z.string().nullable().optional();
 const flag = z.boolean().nullable().optional();
 
@@ -60,16 +61,16 @@ const SETTINGS_FIELDS = {
   ping_disabled: flag,
   port_knock: z.object({
     enabled: z.boolean(),
-    delay_ms: z.number().int().optional(),
-    settle_ms: z.number().int().optional(),
-    window_secs: z.number().int().optional(),
+    delay_ms: duration,
+    settle_ms: duration,
+    window_secs: duration,
   }).nullable().optional(),
   wake_on_lan: z.object({
     mac: z.string(),
     broadcast: z.string().optional(),
     port: port.optional(),
     on_connect: z.boolean().optional(),
-    wait_secs: z.number().int().optional(),
+    wait_secs: duration,
   }).nullable().optional(),
   icon: text,
   pinned: flag,

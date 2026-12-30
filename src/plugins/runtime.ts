@@ -59,7 +59,9 @@ import * as identityService from "@/services/identities";
 import { addKeyToHost } from "@/services/keyExport";
 import { isValidSshPublicKey } from "@/services/sshPublicKey";
 import type { Connection, ConnectionFormData, TerminalTransport } from "@/types";
-import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, deleteLocalSecret } from "@/services/vault";
+import { storePluginSecret, getPluginSecret, deletePluginSecret, storeSecret, deleteLocalSecret, getSecret } from "@/services/vault";
+import { knockSequenceKey } from "@/services/teamVaultSecretKeys";
+import { isCertificateText } from "@/services/credentialLogic";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { appFetch } from "@/services/http";
 import { sseFetch } from "@/services/sseFetch";
@@ -251,6 +253,13 @@ async function listAllConnections(): Promise<PluginConnection[]> {
 /** Team connections are owned by a team vault, not the personal store that
  * `connectionService` writes to. Sending one through that path would write to a
  * record the server never sees, so plugin writes fail loudly instead. */
+/** A host that knocks without a saved sequence refuses every connection. */
+async function requireKnockSequence(settings: PluginConnectionInput["settings"], connectionId?: string) {
+  if (!settings?.port_knock?.enabled) return;
+  if (connectionId && await getSecret(knockSequenceKey(connectionId)).catch(() => null)) return;
+  throw new Error("Port knocking needs a knock sequence, which can only be set in the host's settings in Voltius");
+}
+
 function refuseTeamWrite(connectionId: string, verb: string) {
   if (teamConnectionList().some((c) => c.id === connectionId)) {
     throw new Error(`Connection ${connectionId} belongs to a team vault and cannot be ${verb} by a plugin`);
@@ -1026,6 +1035,9 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async update(keyId, data) {
         requirePerm(manifest, "keys:write");
+        if (data.certificate && !isCertificateText(data.certificate)) {
+          throw new Error("certificate is not an OpenSSH certificate");
+        }
         const key = (await keyService.listKeys()).find((k) => k.id === keyId);
         if (!key) throw new Error(`Key ${keyId} not found in your own vaults`);
         // The update replaces the record, so the patch rides the whole of it.
@@ -1095,6 +1107,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       async create(data: PluginConnectionInput) {
         requirePerm(manifest, "connections:write");
         const input = checkedConnectionInput(data);
+        await requireKnockSequence(input.settings);
         const conn = await connectionService.saveConnection(connectionInputToFormData(input));
         await useConnectionStore.getState().loadConnections();
         return pluginConnectionView(conn);
@@ -1109,6 +1122,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         if (ownedFieldsChanged(conn, { ...data, ...data.settings } as Partial<ConnectionFormData>, managedOwnedOf(connId)).length > 0) {
           throw new Error("Managed by ~/.ssh/config; detach it first");
         }
+        await requireKnockSequence(data.settings, connId);
         // connection_update is a near-total replace: every field absent from the
         // payload is wiped, so a partial patch has to ride the full record.
         const base = connectionToFormData(conn);
@@ -1135,6 +1149,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       async bulkImport(items) {
         requirePerm(manifest, "connections:write");
         const inputs = Array.from(items, (item) => checkedConnectionInput(item));
+        for (const { settings } of inputs) await requireKnockSequence(settings);
         const results: PluginConnection[] = [];
         for (const item of inputs) {
           const conn = await connectionService.saveConnection(connectionInputToFormData(item));

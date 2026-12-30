@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
 - With an agent path set under Settings > Hosts, OpenSSH programs that plugins start for a host now ask that agent too, not the system's.
 - Deleting an SSH key that hosts or identities still use now asks first and names them.
+- Pinning or moving a folder no longer removes its color and icon, and a pinned snippet folder stays pinned after a restart.
+- The MCP tools refuse a key certificate that is not one, negative delays, and port knocking on a host without a saved knock sequence, which could no longer connect.
 
 ## [0.100.0] - 2026-12-29
 

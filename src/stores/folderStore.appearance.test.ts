@@ -45,3 +45,25 @@ test("a snippet folder rename keeps color and icon", async () => {
   await useSnippetFolderStore.getState().updateFolder("f1", { name: "Docker", object_type: "snippet" });
   expect(payload("snippet_folder_update")).toMatchObject({ name: "Docker", color: "#ef4444", icon: "lucide:flame" });
 });
+
+test.each([
+  ["pinning", "folder_update", () => useFolderStore.getState().pinFolder("f1", true)],
+  ["moving", "folder_update", () => useFolderStore.getState().moveFolder("f1", "p1")],
+  ["pinning", "snippet_folder_update", () => useSnippetFolderStore.getState().pinSnippetFolder("f1", true)],
+  ["moving", "snippet_folder_update", () => useSnippetFolderStore.getState().moveFolder("f1", "p1")],
+])("%s through %s keeps color and icon", async (_action, command, run) => {
+  await run();
+  expect(payload(command)).toMatchObject({ name: "Prod", color: "#ef4444", icon: "lucide:flame" });
+});
+
+test("renaming or moving a pinned snippet folder keeps it pinned", async () => {
+  const store = useSnippetFolderStore.getState();
+  const pin = () => useSnippetFolderStore.setState({ folders: [{ ...styled, object_type: "snippet", pinned: true } as never] });
+  pin();
+  await store.updateFolder("f1", { name: "Docker", object_type: "snippet" });
+  expect(payload("snippet_folder_update")).toHaveProperty("pinned", true);
+  h.invoke.mockClear();
+  pin();
+  await store.moveFolder("f1", null);
+  expect(payload("snippet_folder_update")).toHaveProperty("pinned", true);
+});
