@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { PluginSession } from "@/plugins/api";
 import { Icon } from "@iconify/react";
 import { getProxmoxApi, useProxmoxT } from "../runtime";
 import { createProxmoxService } from "../services";
@@ -12,13 +13,9 @@ export function ProxmoxPanel() {
   const api = getProxmoxApi();
   const t = useProxmoxT();
   const activeSession = useActiveSession(api);
-  const service = useMemo(() => createProxmoxService(api!.proxmox), [api]);
   const isProxmoxHost = useIsProxmoxHost(api, activeSession);
 
-  const px = useProxmox(service, activeSession ?? undefined, isProxmoxHost === true);
-  const { state } = px;
-
-  if (!px.ready) {
+  if (!api || !activeSession || activeSession.status !== "connected") {
     return (
       <div className="flex items-center justify-center h-full opacity-40">
         <p className="text-sm text-(--t-text-muted)">{t("noActiveSession")}</p>
@@ -29,7 +26,7 @@ export function ProxmoxPanel() {
   // Still resolving api.connections.get for this session — a real IPC round
   // trip, not a microtask. Rendering the "not detected" placeholder here would
   // flash it on every mount/session-change before flipping to the real panel.
-  if (isProxmoxHost === null) {
+  if (activeSession.type === "ssh" && isProxmoxHost === null) {
     return (
       <div className="flex items-center justify-center h-full opacity-40">
         <Icon icon="lucide:loader-circle" width={16} className="animate-spin text-(--t-text-dim)" />
@@ -37,7 +34,7 @@ export function ProxmoxPanel() {
     );
   }
 
-  if (!isProxmoxHost) {
+  if (activeSession.type !== "ssh" || !isProxmoxHost) {
     return (
       <div
         className="flex h-full items-center justify-center px-6 text-center"
@@ -60,6 +57,16 @@ export function ProxmoxPanel() {
       </div>
     );
   }
+
+  return <ConnectedPanel key={JSON.stringify([activeSession.id, activeSession.connectionId])} session={activeSession} />;
+}
+
+function ConnectedPanel({ session }: { session: PluginSession }) {
+  const api = getProxmoxApi();
+  const t = useProxmoxT();
+  const service = useMemo(() => createProxmoxService(api!.proxmox), [api]);
+  const px = useProxmox(service, session.id);
+  const { state } = px;
 
   const openSnapshots = (vmid: number, vmName: string) => {
     px.openSnapshots(vmid, vmName);

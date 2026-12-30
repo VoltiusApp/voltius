@@ -1,35 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PluginAPI, PluginSession } from "@/plugins/api";
 
-/**
- * Whether the given session's connection is a Proxmox VE host. Unlike the
- * pre-migration `useConnectionStore` selector (synchronous, reactive, no gap),
- * this resolves through `api.connections.get`, a real IPC round trip — plugins
- * have no direct access to the already-loaded connection store. Returns `null`
- * while unresolved so a caller can avoid rendering a false "not a Proxmox host"
- * placeholder during that gap; it only ever becomes `true`/`false` once the
- * lookup for the *current* session has actually completed.
- */
+/** Only expose detection for this exact session lifetime, even before effects run. */
 export function useIsProxmoxHost(
   api: PluginAPI | null,
   session: PluginSession | null | undefined,
 ): boolean | null {
-  const [isProxmoxHost, setIsProxmoxHost] = useState<boolean | null>(null);
+  const scope = useMemo(() => ({}), [api, session?.id, session?.connectionId, session?.status, session?.type]);
+  const [result, setResult] = useState<{ scope: object; value: boolean } | null>(null);
+  const connectionId = session?.connectionId;
+  const connected = session?.status === "connected" && session?.type === "ssh";
 
   useEffect(() => {
+    if (!api || !connectionId || !connected) return;
     let cancelled = false;
-    if (!session) {
-      setIsProxmoxHost(null);
-      return;
-    }
-    setIsProxmoxHost(null);
-    api?.connections.get(session.connectionId).then((c) => {
-      if (!cancelled) setIsProxmoxHost(c?.distro === "proxmox");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, session?.connectionId]);
+    void api.connections.get(connectionId).then(
+      (c) => { if (!cancelled) setResult({ scope, value: c?.distro === "proxmox" }); },
+      () => { if (!cancelled) setResult({ scope, value: false }); },
+    );
+    return () => { cancelled = true; };
+  }, [api, connectionId, connected, scope]);
 
-  return isProxmoxHost;
+  return connected && result?.scope === scope ? result.value : null;
 }

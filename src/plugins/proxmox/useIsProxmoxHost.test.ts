@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { renderHook, waitFor, cleanup } from "@testing-library/react";
+import { act, renderHook, waitFor, cleanup } from "@testing-library/react";
 import { useIsProxmoxHost } from "./useIsProxmoxHost";
 import type { PluginAPI, PluginConnection, PluginSession } from "@/plugins/api";
 
@@ -25,17 +25,20 @@ describe("useIsProxmoxHost", () => {
   // real panel. `null` lets a caller distinguish "still checking" from "checked,
   // and it's not one" — collapsing that distinction is exactly what caused the flash.
   test("starts null (not false) while the lookup is in flight", () => {
-    const { result } = renderHook(() => useIsProxmoxHost(fakeApi("proxmox"), session("c1")));
+    const api = fakeApi("proxmox");
+    const { result } = renderHook(() => useIsProxmoxHost(api, session("c1")));
     expect(result.current).toBeNull();
   });
 
   test("resolves true for a proxmox host", async () => {
-    const { result } = renderHook(() => useIsProxmoxHost(fakeApi("proxmox"), session("c1")));
+    const api = fakeApi("proxmox");
+    const { result } = renderHook(() => useIsProxmoxHost(api, session("c1")));
     await waitFor(() => expect(result.current).toBe(true));
   });
 
   test("resolves false for a non-proxmox host", async () => {
-    const { result } = renderHook(() => useIsProxmoxHost(fakeApi("debian"), session("c1")));
+    const api = fakeApi("debian");
+    const { result } = renderHook(() => useIsProxmoxHost(api, session("c1")));
     await waitFor(() => expect(result.current).toBe(false));
   });
 
@@ -56,4 +59,28 @@ describe("useIsProxmoxHost", () => {
     const { result } = renderHook(() => useIsProxmoxHost(fakeApi("proxmox"), null));
     expect(result.current).toBeNull();
   });
+  test("requires new detection on a different SSH session using the same connection", async () => {
+    const api = fakeApi("proxmox");
+    const { result, rerender } = renderHook(({ s }) => useIsProxmoxHost(api, s), { initialProps: { s: session("c1") } });
+    await waitFor(() => expect(result.current).toBe(true));
+    rerender({ s: { ...session("c1"), id: "s2" } });
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(api.connections.get).toHaveBeenCalledTimes(2);
+  });
+
+  test("does not publish an old detection or an unhandled rejection", async () => {
+    let resolve!: (c: PluginConnection) => void;
+    const api = fakeApi("debian");
+    vi.mocked(api.connections.get).mockImplementationOnce(() => new Promise((res) => { resolve = res; }));
+    const { result, rerender } = renderHook(({ s }) => useIsProxmoxHost(api, s), { initialProps: { s: session("c1") } });
+    rerender({ s: session("c2") });
+    await waitFor(() => expect(result.current).toBe(false));
+    await act(async () => resolve({ id: "c1", distro: "proxmox" } as PluginConnection));
+    expect(result.current).toBe(false);
+    vi.mocked(api.connections.get).mockRejectedValueOnce(new Error("lookup failed"));
+    rerender({ s: session("c3") });
+    await waitFor(() => expect(result.current).toBe(false));
+  });
+
 });

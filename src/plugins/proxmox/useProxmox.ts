@@ -1,118 +1,101 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { PluginSession } from "@/plugins/api";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { ProxmoxService } from "./services";
 import { reducer, initial } from "./proxmoxReducer";
 import type { LxcAction } from "./types";
 
-/**
- * Session-scoped Proxmox LXC state machine: polls `proxmox_lxc_list` while the
- * containers view is active, drills into snapshots, exposes lifecycle + snapshot
- * actions, and the open-pct-shell call. Session passed explicitly so the hook
- * never reaches into the active-session global. Polling suppressed unless the
- * host is a proxmox node. Shared by the desktop panel and the mobile screen —
- * `service` is injected so each side can back it with its own transport (see
- * services.ts vs @/services/proxmox.ts).
- */
-export function useProxmox(
-  service: ProxmoxService,
-  session: PluginSession | undefined,
-  isProxmoxHost: boolean,
-) {
+/** The caller mounts this hook only for a connected Proxmox SSH session and
+ * keys its component by session/connection id. A new session gets a new hook. */
+export function useProxmox(service: ProxmoxService, sessionId: string) {
   const [state, dispatch] = useReducer(reducer, initial);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mounted = useRef(false);
+  // Replace the selection on navigation, even when reopening the same VMID.
+  const selected = useRef<{ vmid: number; request: number } | null>(null);
 
-  const sessionId = session?.id ?? "";
-  const ready = !!session && session.status === "connected";
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; selected.current = null; };
+  }, []);
 
   const fetchContainers = useCallback(async () => {
-    if (!ready) return;
+    if (!mounted.current || selected.current) return;
     dispatch({ type: "SET_LOADING", loading: true });
     try {
       const containers = await service.list(sessionId);
-      dispatch({ type: "SET_CONTAINERS", containers });
+      if (mounted.current && !selected.current) dispatch({ type: "SET_CONTAINERS", containers });
     } catch (e) {
-      dispatch({ type: "SET_ERROR", error: String(e) });
+      if (mounted.current && !selected.current) dispatch({ type: "SET_ERROR", error: String(e) });
     }
-  }, [service, sessionId, ready]);
+  }, [service, sessionId]);
 
-  const fetchSnapshots = useCallback(
-    async (vmid: number) => {
-      dispatch({ type: "SET_LOADING", loading: true });
-      try {
-        const snapshots = await service.snapshots.list(sessionId, vmid);
-        dispatch({ type: "SET_SNAPSHOTS", snapshots });
-      } catch (e) {
-        dispatch({ type: "SET_ERROR", error: String(e) });
-      }
-    },
-    [service, sessionId],
-  );
+  const fetchSnapshots = useCallback(async (vmid: number) => {
+    const selection = selected.current;
+    if (!mounted.current || selection?.vmid !== vmid) return;
+    const request = ++selection.request;
+    const stillSelected = () => mounted.current && selected.current === selection && selection.request === request;
+    dispatch({ type: "SET_LOADING", loading: true });
+    try {
+      const snapshots = await service.snapshots.list(sessionId, vmid);
+      if (stillSelected()) dispatch({ type: "SET_SNAPSHOTS", snapshots });
+    } catch (e) {
+      if (stillSelected()) dispatch({ type: "SET_ERROR", error: String(e) });
+    }
+  }, [service, sessionId]);
 
   useEffect(() => {
-    if (state.view !== "containers") return;
-    if (pollRef.current) clearInterval(pollRef.current);
-    if (!ready || !isProxmoxHost) {
-      dispatch({ type: "RESET" });
-      return;
+    if (state.view === "containers") {
+      void fetchContainers();
+      const timer = setInterval(() => void fetchContainers(), 5000);
+      return () => clearInterval(timer);
     }
-    void fetchContainers();
-    pollRef.current = setInterval(() => void fetchContainers(), 5000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.view, sessionId, session?.status, isProxmoxHost]);
+    if (state.selectedVmid !== null) void fetchSnapshots(state.selectedVmid);
+  }, [state.view, state.selectedVmid, fetchContainers, fetchSnapshots]);
 
-  useEffect(() => {
-    if (state.view === "snapshots" && state.selectedVmid !== null) {
-      void fetchSnapshots(state.selectedVmid);
+  // Never start a command from a detached panel or a different selection.
+  // Once started, let the original promise settle normally (including errors).
+  async function mutate(vmid: number | null, request: () => Promise<void>, refresh: () => Promise<void>) {
+    const selection = selected.current;
+    if (!mounted.current || (selection?.vmid ?? null) !== vmid) throw new Error("Proxmox selection is no longer active");
+    await request();
+    if (mounted.current && selected.current === selection) await refresh();
+  }
+
+  const lxcAction = (vmid: number, action: LxcAction) =>
+    mutate(null, () => service.action(sessionId, vmid, action), fetchContainers);
+
+  const createSnapshot = async (vmid: number, name: string, desc: string) => {
+    const selection = selected.current;
+    await mutate(vmid, () => service.snapshots.create(sessionId, vmid, name, desc || undefined), () => fetchSnapshots(vmid));
+    if (mounted.current && selected.current === selection) {
+      dispatch({ type: "SET_SNAPSHOT_INPUT", value: "" });
+      dispatch({ type: "SET_SNAPSHOT_DESC", value: "" });
     }
-  }, [state.view, state.selectedVmid, fetchSnapshots]);
+  };
 
-  const lxcAction = useCallback(
-    async (vmid: number, action: LxcAction) => {
-      await service.action(sessionId, vmid, action);
-      await fetchContainers();
-    },
-    [service, sessionId, fetchContainers],
-  );
+  const rollbackSnapshot = (vmid: number, name: string) =>
+    mutate(vmid, () => service.snapshots.rollback(sessionId, vmid, name), () => fetchSnapshots(vmid));
+  const deleteSnapshot = (vmid: number, name: string) =>
+    mutate(vmid, () => service.snapshots.remove(sessionId, vmid, name), () => fetchSnapshots(vmid));
 
-  const createSnapshot = useCallback(
-    async (vmid: number, name: string, desc: string) => {
-      await service.snapshots.create(sessionId, vmid, name, desc || undefined);
-      await fetchSnapshots(vmid);
-    },
-    [service, sessionId, fetchSnapshots],
-  );
+  const openShell = async (vmid: number, vmName?: string) => {
+    if (!mounted.current || selected.current) throw new Error("Proxmox selection is no longer active");
+    // Opening a shell activates a new terminal before this promise resolves.
+    return service.openShell(sessionId, vmid, vmName);
+  };
 
-  const rollbackSnapshot = useCallback(
-    async (vmid: number, name: string) => {
-      await service.snapshots.rollback(sessionId, vmid, name);
-      await fetchSnapshots(vmid);
-    },
-    [service, sessionId, fetchSnapshots],
-  );
-
-  const deleteSnapshot = useCallback(
-    async (vmid: number, name: string) => {
-      await service.snapshots.remove(sessionId, vmid, name);
-      await fetchSnapshots(vmid);
-    },
-    [service, sessionId, fetchSnapshots],
-  );
-
-  const openShell = useCallback(
-    (vmid: number, vmName?: string) => service.openShell(sessionId, vmid, vmName),
-    [service, sessionId],
-  );
-
-  const openSnapshots = useCallback((vmid: number, vmName: string) => dispatch({ type: "OPEN_SNAPSHOTS", vmid, vmName }), []);
-  const closeSnapshots = useCallback(() => dispatch({ type: "CLOSE_SNAPSHOTS" }), []);
-  const setSnapshotInput = useCallback((value: string) => dispatch({ type: "SET_SNAPSHOT_INPUT", value }), []);
-  const setSnapshotDesc = useCallback((value: string) => dispatch({ type: "SET_SNAPSHOT_DESC", value }), []);
+  const openSnapshots = (vmid: number, vmName: string) => {
+    if (!mounted.current || selected.current) return;
+    selected.current = { vmid, request: 0 };
+    dispatch({ type: "OPEN_SNAPSHOTS", vmid, vmName });
+  };
+  const closeSnapshots = () => {
+    selected.current = null;
+    dispatch({ type: "CLOSE_SNAPSHOTS" });
+  };
+  const setSnapshotInput = (value: string) => dispatch({ type: "SET_SNAPSHOT_INPUT", value });
+  const setSnapshotDesc = (value: string) => dispatch({ type: "SET_SNAPSHOT_DESC", value });
 
   return {
-    state, ready, sessionId,
+    state,
     fetchContainers, fetchSnapshots, lxcAction,
     createSnapshot, rollbackSnapshot, deleteSnapshot, openShell,
     openSnapshots, closeSnapshots, setSnapshotInput, setSnapshotDesc,
