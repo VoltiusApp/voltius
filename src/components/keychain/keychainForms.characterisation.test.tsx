@@ -137,8 +137,10 @@ vi.mock("@/components/shared/PinButton", () => ({
   ),
 }));
 vi.mock("@/components/shared/PanelActionsMenu", () => ({
-  PanelActionsMenu: ({ items }: { items: { label: string }[] }) => (
-    <div data-actions-menu data-labels={items.map((i) => i.label).join("|")} />
+  PanelActionsMenu: ({ items }: { items: { label: string; onClick?: () => void }[] }) => (
+    <div data-actions-menu data-labels={items.map((i) => i.label).join("|")}>
+      {items.map((i) => <button key={i.label} data-action={i.label} onClick={i.onClick} />)}
+    </div>
   ),
 }));
 vi.mock("./KeyGenFields", () => ({ KeyGenFields: () => <div data-keygen /> }));
@@ -249,6 +251,15 @@ test.each([
   const labels = document.querySelector("[data-actions-menu]")!.getAttribute("data-labels")!.split("|");
   expect(labels).toContain("common.objectSync.enable");
   expect(labels).toContain("common.action.delete");
+});
+
+test("the key form stays open on delete, as the page may ask first", () => {
+  const onDelete = vi.fn();
+  const onClose = vi.fn();
+  renderKey({ initial: key(), onDelete, onClose });
+  fireEvent.click(document.querySelector("[data-action='common.action.delete']")!);
+  expect(onDelete).toHaveBeenCalledWith("k1");
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 test("only the key form puts Add to host first in the menu", () => {

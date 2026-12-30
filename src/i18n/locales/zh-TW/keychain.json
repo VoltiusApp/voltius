@@ -11,7 +11,9 @@
       "privateKey": "私鑰",
       "publicKey": "公鑰",
       "passphrase": "密碼片語",
-      "addToHost": "加入至主機"
+      "addToHost": "加入至主機",
+      "keyInUse": "金鑰仍被以下項目使用：{{names}}。刪除後可能無法登入。",
+      "moreNames": "另有 {{count}} 項"
     },
     "toolbar": {
       "filterPlaceholder": "篩選……",

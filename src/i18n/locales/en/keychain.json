@@ -11,7 +11,9 @@
       "privateKey": "Private Key",
       "publicKey": "Public Key",
       "passphrase": "Passphrase",
-      "addToHost": "Add to host"
+      "addToHost": "Add to host",
+      "keyInUse": "Key still in use by {{names}}. Signing in there may fail afterwards.",
+      "moreNames": "+{{count}} more"
     },
     "toolbar": {
       "filterPlaceholder": "Filter...",

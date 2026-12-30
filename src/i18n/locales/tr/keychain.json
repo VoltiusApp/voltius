@@ -11,7 +11,9 @@
       "privateKey": "Özel anahtar",
       "publicKey": "Açık anahtar",
       "passphrase": "Parola ifadesi",
-      "addToHost": "Sunucuya ekle"
+      "addToHost": "Sunucuya ekle",
+      "keyInUse": "Anahtarı hâlâ kullananlar: {{names}}. Silindikten sonra oturum açma başarısız olabilir.",
+      "moreNames": "+{{count}} daha"
     },
     "toolbar": {
       "filterPlaceholder": "Filtrele...",

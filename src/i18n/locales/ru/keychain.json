@@ -11,7 +11,9 @@
       "privateKey": "Приватный ключ",
       "publicKey": "Публичный ключ",
       "passphrase": "Кодовая фраза",
-      "addToHost": "Добавить к хосту"
+      "addToHost": "Добавить к хосту",
+      "keyInUse": "Ключ ещё используется: {{names}}. После удаления вход может не сработать.",
+      "moreNames": "+{{count}} ещё"
     },
     "toolbar": {
       "filterPlaceholder": "Фильтр...",

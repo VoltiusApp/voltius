@@ -11,7 +11,9 @@
       "privateKey": "Clé privée",
       "publicKey": "Clé publique",
       "passphrase": "Phrase secrète",
-      "addToHost": "Ajouter à un hôte"
+      "addToHost": "Ajouter à un hôte",
+      "keyInUse": "Clé encore utilisée par : {{names}}. La connexion risque ensuite d'échouer.",
+      "moreNames": "+{{count}} de plus"
     },
     "toolbar": {
       "filterPlaceholder": "Filtrer...",

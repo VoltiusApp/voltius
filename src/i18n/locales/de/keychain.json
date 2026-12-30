@@ -11,7 +11,9 @@
       "privateKey": "Privater Schlüssel",
       "publicKey": "Öffentlicher Schlüssel",
       "passphrase": "Passphrase",
-      "addToHost": "Zum Host hinzufügen"
+      "addToHost": "Zum Host hinzufügen",
+      "keyInUse": "Schlüssel noch in Verwendung: {{names}}. Die Anmeldung dort kann danach fehlschlagen.",
+      "moreNames": "+{{count}} weitere"
     },
     "toolbar": {
       "filterPlaceholder": "Filtern...",

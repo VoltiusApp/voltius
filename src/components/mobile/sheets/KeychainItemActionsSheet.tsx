@@ -8,6 +8,7 @@ import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { useFolderStore } from "@/stores/folderStore";
 import { useMobileNavStore } from "@/stores/mobileNavStore";
 import { useAllFolders } from "@/hooks/useAllFolders";
+import { useKeyInUseNote } from "@/hooks/useKeyInUseNote";
 import { ensurePublicKey } from "@/services/publicKeyStore";
 import { writeClipboard } from "@/utils/clipboard";
 import { canShare, publicKeyShareText, shareText } from "@/services/share";
@@ -42,6 +43,7 @@ export default function KeychainItemActionsSheet(props: Props) {
   const moveObjectsToFolder = useFolderStore((s) => s.moveObjectsToFolder);
   const push = useMobileNavStore((s) => s.push);
   const allFolders = useAllFolders();
+  const keyInUseNote = useKeyInUseNote();
   const can = usePermissions();
   const [mode, setMode] = useState<Mode>("menu");
   const vaultId = item.vault_id ?? "personal";
@@ -64,7 +66,7 @@ export default function KeychainItemActionsSheet(props: Props) {
     return (
       <BottomSheet title={kind === "key" ? t("mobile.sheets.keychainActions.deleteKeyTitle") : t("mobile.sheets.keychainActions.deleteIdentityTitle")} onClose={onClose}>
         <div className="px-3 pt-1 pb-2 text-sm text-(--t-text-dim)">
-          {t("mobile.sheets.shared.confirmDeleteBody", { name })}
+          {t("mobile.sheets.shared.confirmDeleteBody", { name })} {kind === "key" && keyInUseNote([item.id])}
         </div>
         <Row it={{ icon: "lucide:trash-2", label: t("common.action.delete"), danger: true, slug: "delete-confirm", onTap: () => {
           if (kind === "key") void deleteKey(item.id);

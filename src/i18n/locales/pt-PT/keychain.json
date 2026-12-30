@@ -11,7 +11,9 @@
       "privateKey": "Private Key",
       "publicKey": "Chave Pública",
       "passphrase": "Frase de acesso",
-      "addToHost": "Adicionar ao host"
+      "addToHost": "Adicionar ao host",
+      "keyInUse": "Chave ainda em uso por: {{names}}. O início de sessão pode falhar depois disso.",
+      "moreNames": "+{{count}} mais"
     },
     "toolbar": {
       "filterPlaceholder": "Filtrar…",
