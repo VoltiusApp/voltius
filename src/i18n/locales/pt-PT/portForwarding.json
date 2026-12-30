@@ -156,9 +156,7 @@
       },
       "applyTo": "Aplicar a",
       "allConnections": "Todas as conexões",
-      "specificConnections": "Específica",
-      "noSavedConnections": "Nenhuma conexão guardada.",
-      "removeHost": "Remover {{name}}"
+      "specificConnections": "Específica"
     }
   }
 }

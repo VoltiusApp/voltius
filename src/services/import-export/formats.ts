@@ -1,7 +1,7 @@
 // Pure types, JSON serialization, encryption, and format detection.
 // Format-specific parsers live in parsers/*.ts — one file per format.
 
-import type { ConnectionFormData, SnippetDatabaseScope } from "@/types";
+import type { ConnectionFormData, SnippetDatabaseScope, SnippetTargetTag } from "@/types";
 import type { ConnectionSecrets } from "./secretsLogic";
 import { CONNECTION_SECRET_FIELDS } from "@/services/teamVaultSecretKeys";
 import type { SnippetStepExport } from "./snippetRefs";
@@ -111,6 +111,11 @@ export function secretBearingTypes(bundle: ExportBundle): string[] {
   return out;
 }
 
+export interface SnippetTargetsExport {
+  _connection_eids: string[]; // → ConnectionExport._eid, or the raw id of a host left out of the bundle
+  tags: SnippetTargetTag[]; // vault_id is raw; an unknown one matches no host
+}
+
 export interface SnippetExport {
   _eid?: string;
   name: string;
@@ -119,6 +124,7 @@ export interface SnippetExport {
   content?: string;
   description?: string;
   database?: SnippetDatabaseScope;
+  targets?: SnippetTargetsExport;
   tags: string[];
   favorite: boolean;
   only_for_connection_tags: string[];

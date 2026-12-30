@@ -3,7 +3,7 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { useVaultOptions } from "@/hooks/useVaultOptions";
 import { matchesSearch, compareConnections } from "@/utils/connectionFilter";
-import { isLocalProtocol, isRawTerminalProtocol, isSupportedConnectionType, opensOwnPane } from "@/utils/connectionType";
+import { isLocalProtocol, isShellHost, isRawTerminalProtocol, isSupportedConnectionType, opensOwnPane } from "@/utils/connectionType";
 import { toggled } from "@/utils/toggled";
 import { hostPickerRows, uniqueVaults, vaultIdOf } from "@/utils/hostPickerTree";
 import { RECENT_HOSTS_CAP, recentlyUsed } from "@/utils/recentHosts";
@@ -13,10 +13,11 @@ const NONE: ReadonlySet<string> = new Set();
 const ignore = () => {};
 
 /** `collapse` hands the folder state to the caller; without it, it lives as long as the picker. */
-export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId, collapse }: {
+export function useHostPicker({ query, sortMode, sshOnly, shellOnly, vaultId, excludeId, collapse }: {
   query: string;
   sortMode?: SortMode;
   sshOnly?: boolean;
+  shellOnly?: boolean;
   vaultId?: string;
   excludeId?: string;
   collapse?: { folderIds: ReadonlySet<string>; toggle: (id: string) => void };
@@ -32,8 +33,9 @@ export function useHostPicker({ query, sortMode, sshOnly, vaultId, excludeId, co
     () => connections.filter((c) =>
       (!vaultId || vaultIdOf(c) === vaultId)
       && (!sshOnly || (!isRawTerminalProtocol(c) && !isLocalProtocol(c) && !c.serial_port && !opensOwnPane(c) && isSupportedConnectionType(c)))
+      && (!shellOnly || isShellHost(c))
       && c.id !== excludeId),
-    [connections, vaultId, sshOnly, excludeId],
+    [connections, vaultId, sshOnly, shellOnly, excludeId],
   );
 
   const vaults = useMemo(

@@ -22,6 +22,8 @@ import { useFilterShortcut } from "@/components/shared/ToolbarViewControls";
 import { SnippetForm } from "@/components/snippets/SnippetForm";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
 import type { Snippet, SnippetFormData, TerminalSession } from "@/types";
+import { reasonTitle } from "@/components/shared/greyed";
+import { targetBlock } from "@/services/snippetTargets";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 import { isRawTerminalProtocol } from "@/utils/connectionType";
 
@@ -191,7 +193,11 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
               search={search}
               onPick={() => {}}
               renderActions={(snippet) => (
-                <SnippetRowActions snippet={snippet} onTrigger={handleTrigger} />
+                <SnippetRowActions
+                  snippet={snippet}
+                  blocked={connectionIds.map((id) => targetBlock(snippet, id, connections)).find(Boolean)}
+                  onTrigger={handleTrigger}
+                />
               )}
               emptyAction={
                 <button
@@ -243,14 +249,15 @@ export function SnippetPickerPanel({ connectionIds, onClose }: Props) {
 
 // ─── Snippet row actions ────────────────────────────────────────────────────
 
-function SnippetRowActions({ snippet, onTrigger }: { snippet: Snippet; onTrigger: (s: Snippet, execute: boolean) => void }) {
+function SnippetRowActions({ snippet, blocked, onTrigger }: { snippet: Snippet; blocked?: string | null; onTrigger: (s: Snippet, execute: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <>
       <button
-        title={t("hosts.snippetPicker.insert")}
+        {...reasonTitle(blocked, t("hosts.snippetPicker.insert"))}
+        disabled={!!blocked}
         onClick={() => onTrigger(snippet, false)}
-        className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors text-(--t-text-dim)"
+        className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors text-(--t-text-dim) disabled:opacity-30"
         onMouseEnter={(e) => {
           e.currentTarget.style.background = "var(--t-bg-card-hover)";
           e.currentTarget.style.color = "var(--t-text-primary)";
@@ -263,9 +270,10 @@ function SnippetRowActions({ snippet, onTrigger }: { snippet: Snippet; onTrigger
         <Icon icon="lucide:arrow-down-to-line" width={12} />
       </button>
       <button
-        title={t("hosts.snippetPicker.execute")}
+        {...reasonTitle(blocked, t("hosts.snippetPicker.execute"))}
+        disabled={!!blocked}
         onClick={() => onTrigger(snippet, true)}
-        className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors"
+        className="w-6 h-6 flex items-center justify-center rounded-sm transition-colors disabled:opacity-30"
         style={{ color: "var(--t-accent)" }}
         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--t-bg-card-hover)")}
         onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

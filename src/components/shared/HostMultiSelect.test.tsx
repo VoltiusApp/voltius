@@ -12,7 +12,7 @@ vi.mock("@/services/sftp", () => ({ wslListDistros: async () => [] }));
 vi.mock("@/utils/platform", () => ({ isMobilePlatform: (p: string | null) => p === "android" || p === "ios", useIsIOS: () => false, useIsAndroid: () => false, useIsMobile: () => false }));
 vi.mock("@/components/shared/ConnectionAvatar", () => ({ ConnectionAvatar: () => null }));
 
-import { RuleHosts } from "./RuleHosts";
+import { HostMultiSelect } from "./HostMultiSelect";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useFolderStore } from "@/stores/folderStore";
 import { useTeamStore } from "@/stores/teamStore";
@@ -44,14 +44,14 @@ function seed() {
   useTeamStore.setState({ teams: [{ id: "t1", name: "Ops", role_ids: [] }] as never });
 }
 
-function Harness({ initial = [] as string[] }) {
+function Harness({ initial = [] as string[], blocked = "" }) {
   const [selected, setSelected] = useState(initial);
   const toggle = (id: string) => setSelected((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  return <RuleHosts vaultId="personal" hosts={personal} selected={selected} onToggle={toggle} />;
+  return <HostMultiSelect vaultId="personal" hosts={personal} selected={selected} onToggle={toggle} blockOf={(c) => (c.id === blocked ? "no access" : null)} />;
 }
 
 const filter = () => screen.getByLabelText("shared.hostPicker.filterPlaceholder");
-const chips = (c: HTMLElement) => [...c.querySelectorAll("[data-rule-host-chip]")].map((e) => e.getAttribute("data-rule-host-chip"));
+const chips = (c: HTMLElement) => [...c.querySelectorAll("[data-host-chip]")].map((e) => e.getAttribute("data-host-chip"));
 
 test("lists only the rule vault's SSH hosts, in folders, under a Recent section", () => {
   seed();
@@ -71,10 +71,10 @@ test("clicking hosts selects several, and a chip keeps a selection the filter hi
   expect(chips(container)).toEqual(["web", "db"]);
 
   fireEvent.change(filter(), { target: { value: "web" } });
-  expect(screen.queryAllByText("db").filter((e) => !e.closest("[data-rule-host-chip]"))).toHaveLength(0);
+  expect(screen.queryAllByText("db").filter((e) => !e.closest("[data-host-chip]"))).toHaveLength(0);
   expect(chips(container)).toEqual(["web", "db"]);
 
-  fireEvent.click(screen.getByLabelText("portForwarding.ruleForm.removeHost:db"));
+  fireEvent.click(screen.getByLabelText("shared.hostPicker.removeHost:db"));
   expect(chips(container)).toEqual(["web"]);
 });
 
@@ -87,10 +87,27 @@ test("Enter selects the first unselected match and clears the filter", () => {
   expect((filter() as HTMLInputElement).value).toBe("");
 });
 
+test("a blocked host is greyed with its reason and cannot be picked", () => {
+  seed();
+  const { container } = render(<Harness blocked="web" />);
+  const row = screen.getByText("web").closest("button")!;
+  expect(row.disabled).toBe(true);
+  expect(row.title).toBe("no access");
+  fireEvent.change(filter(), { target: { value: "web" } });
+  fireEvent.keyDown(filter(), { key: "Enter" });
+  expect(chips(container)).toEqual([]);
+});
+
+test("a selected host that is gone keeps a chip to remove it", () => {
+  seed();
+  const { container } = render(<Harness initial={["gone"]} />);
+  expect(container.querySelector('[data-host-chip="gone"]')?.textContent).toContain("shared.hostPicker.unavailableHost");
+});
+
 test("clicking a selected host unselects it", () => {
   seed();
   const { container } = render(<Harness initial={["web"]} />);
-  fireEvent.click(screen.getAllByText("web").find((e) => !e.closest("[data-rule-host-chip]"))!);
+  fireEvent.click(screen.getAllByText("web").find((e) => !e.closest("[data-host-chip]"))!);
   expect(chips(container)).toEqual([]);
 });
 

@@ -23,6 +23,12 @@ import type { Snippet, Folder } from "@/types";
 import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "@/components/snippets/HighlightedScript";
 import { compareStrings } from "@/utils/localeFormat";
+import { reasonTitle } from "@/components/shared/greyed";
+import { SnippetScopeChip } from "@/components/snippets/SnippetScopeChip";
+import { useConnectableHosts } from "@/hooks/useCanConnect";
+import { hasSavedTargets, savedTargetHosts, targetBlock } from "@/services/snippetTargets";
+import { runOnSavedTargets } from "@/services/snippetTargetRun";
+import { useSessionStore } from "@/stores/sessionStore";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
 
 export function useMobileSnippetScope() {
@@ -94,8 +100,18 @@ function SnippetList({
     if (refuseWhilePreviewing(snippetTarget(snippetId))) return;
     openSheet({ kind: "snippet-target", snippetId, mode, preselectSessionId: currentSessionId });
   }
-  const onInsert = (sn: Snippet) => currentSessionId ? runCurrent(sn, false) : openPicker(sn.id, "insert");
-  const onExecute = (sn: Snippet) => currentSessionId ? runCurrent(sn, true) : openPicker(sn.id, "execute");
+  function run(sn: Snippet, execute: boolean) {
+    if (currentSessionId) runCurrent(sn, execute);
+    else if (hasSavedTargets(sn)) void runOnSavedTargets(sn, execute);
+    else openPicker(sn.id, execute ? "execute" : "insert");
+  }
+  const connections = useConnectableHosts();
+  const currentConnectionId = useSessionStore((s) => s.sessions.find((x) => x.id === currentSessionId)?.connectionId);
+  function blockOf(sn: Snippet): string | null {
+    if (!hasSavedTargets(sn)) return null;
+    if (currentSessionId) return targetBlock(sn, currentConnectionId, connections);
+    return savedTargetHosts(sn, connections).length > 0 ? null : t("snippets.targets.noneLeft");
+  }
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -119,20 +135,25 @@ function SnippetList({
             <span className="text-sm">{search ? t("mobile.snippets.noMatches") : t("mobile.snippets.empty")}</span>
           </div>
         )}
-        {visible.map((sn) => (
+        {visible.map((sn) => {
+          const blocked = blockOf(sn);
+          return (
           <GhostOr key={sn.id} type="snippet" id={sn.id} icon="lucide:braces" name={sn.name} layout="row">
           <div className="flex items-center" data-mobile-snippet={sn.id}>
             <button className="flex-1 flex flex-col gap-0.5 px-4 py-3 text-left active:bg-(--t-bg-card) min-w-0"
-              onClick={() => openPicker(sn.id, "execute")}>
-              <span className="text-sm font-medium text-(--t-text-primary) truncate">{sn.name}</span>
+              onClick={() => (hasSavedTargets(sn) ? openSheet({ kind: "snippet-actions", snippetId: sn.id }) : openPicker(sn.id, "execute"))}>
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="text-sm font-medium text-(--t-text-primary) truncate">{sn.name}</span>
+                {hasSavedTargets(sn) && <SnippetScopeChip snippet={sn} />}
+              </span>
               <PreviewSubtitle type="snippet" id={sn.id}>
                 <span className="text-xs font-mono text-(--t-text-dim) truncate"><SnippetPreview snippet={sn} /></span>
               </PreviewSubtitle>
             </button>
-            <button className="vt-icon-btn text-(--t-text-secondary)" data-mobile-snippet-insert={sn.id} aria-label={t("mobile.snippets.insertAriaLabel")} onClick={() => onInsert(sn)}>
+            <button className="vt-icon-btn text-(--t-text-secondary) disabled:opacity-40" data-mobile-snippet-insert={sn.id} disabled={!!blocked} {...reasonTitle(blocked)} aria-label={t("mobile.snippets.insertAriaLabel")} onClick={() => run(sn, false)}>
               <Icon icon="lucide:arrow-down-to-line" width={18} />
             </button>
-            <button className="vt-icon-btn text-(--t-accent)" data-mobile-snippet-execute={sn.id} aria-label={t("mobile.snippets.executeAriaLabel")} onClick={() => onExecute(sn)}>
+            <button className="vt-icon-btn text-(--t-accent) disabled:opacity-40" data-mobile-snippet-execute={sn.id} disabled={!!blocked} {...reasonTitle(blocked)} aria-label={t("mobile.snippets.executeAriaLabel")} onClick={() => run(sn, true)}>
               <Icon icon="lucide:play" width={18} />
             </button>
             {!currentSessionId && (
@@ -143,7 +164,8 @@ function SnippetList({
             )}
           </div>
           </GhostOr>
-        ))}
+          );
+        })}
       </div>
 
       {foldersEnabled && addFolderOpen && (

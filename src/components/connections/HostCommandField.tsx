@@ -5,6 +5,8 @@ import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { SnippetChooserList } from "@/components/snippets/SnippetChooserList";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { PickerSearch } from "@/components/shared/pickerParts";
+import { useAllConnections } from "@/hooks/useAllConnections";
+import { targetBlock } from "@/services/snippetTargets";
 
 export interface HostCommandFieldProps {
   slot: "pre" | "post";
@@ -13,14 +15,16 @@ export interface HostCommandFieldProps {
   onChangeText: (v: string) => void;
   onChangeSnippetId: (v: string | undefined) => void;
   vaultId?: string;
+  connectionId?: string;
 }
 
-export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId }: HostCommandFieldProps) {
+export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId, connectionId }: HostCommandFieldProps) {
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState("");
   const rowRef = useRef<HTMLDivElement>(null);
   const snippets = useRunnableSnippets();
+  const connections = useAllConnections();
   const picked = snippetId ? snippets.find((s) => s.id === snippetId) : undefined;
   const placeholder = slot === "pre"
     ? t("connections.common.preCommandPlaceholder")
@@ -83,6 +87,7 @@ export function HostCommandField({ slot, text, snippetId, onChangeText, onChange
               search={search}
               showRecents={false}
               vaultId={vaultId}
+              blockOf={(s) => targetBlock(s, connectionId, connections)}
               onPick={(s) => {
                 onChangeText("");
                 onChangeSnippetId(s.id);

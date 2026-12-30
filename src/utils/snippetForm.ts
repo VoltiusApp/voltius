@@ -12,6 +12,7 @@ export function snippetToForm(s: Snippet): SnippetFormData {
     favorite: s.favorite,
     only_for_connection_tags: s.only_for_connection_tags,
     only_for_distros: s.only_for_distros,
+    targets: s.targets,
     vault_id: s.vault_id,
   };
 }

@@ -176,6 +176,24 @@
       "moveDown": "下移步骤",
       "remove": "移除步骤"
     },
+    "targets": {
+      "section": "运行位置",
+      "ask": "每次询问",
+      "saved": "已保存的主机",
+      "askHint": "每次运行此代码片段时选择主机。",
+      "savedHint": "一键在 {{hosts}} 上运行，且仅在这些主机上运行。",
+      "pickHint": "请至少选择一台主机或一个标签。",
+      "hostsLabel": "主机",
+      "tagsLabel": "带有以下任一标签的所有主机",
+      "andMore_other": "{{names}} 及另外 {{count}} 台",
+      "count_other": "{{count}} 台主机",
+      "executeOn": "在 {{hosts}} 上执行",
+      "insertOn": "插入到 {{hosts}}",
+      "nothingToInsert": "此代码片段仅传输文件，没有可插入的内容",
+      "onlyOn": "仅在 {{hosts}} 上运行",
+      "noneLeft": "此代码片段保存的主机均不可用",
+      "manyTabs_other": "此代码片段将打开 {{count}} 个新标签页。"
+    },
     "page": {
       "emptyState": {
         "title": "暂无代码片段",

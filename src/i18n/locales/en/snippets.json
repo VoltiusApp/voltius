@@ -129,6 +129,27 @@
       "moveDown": "Move step down",
       "remove": "Remove step"
     },
+    "targets": {
+      "section": "Run on",
+      "ask": "Ask each time",
+      "saved": "Saved hosts",
+      "askHint": "You choose the hosts every time you run this snippet.",
+      "savedHint": "Runs on {{hosts}} in one click, and nowhere else.",
+      "pickHint": "Pick at least one host or tag.",
+      "hostsLabel": "Hosts",
+      "tagsLabel": "Every host with one of these tags",
+      "andMore_one": "{{names}} and {{count}} more",
+      "andMore_other": "{{names}} and {{count}} more",
+      "count_one": "{{count}} host",
+      "count_other": "{{count}} hosts",
+      "executeOn": "Execute on {{hosts}}",
+      "insertOn": "Insert on {{hosts}}",
+      "nothingToInsert": "This snippet only transfers files, so there is nothing to insert",
+      "onlyOn": "Only runs on {{hosts}}",
+      "noneLeft": "None of this snippet's saved hosts are available to you",
+      "manyTabs_one": "This snippet opens {{count}} new tab.",
+      "manyTabs_other": "This snippet opens {{count}} new tabs."
+    },
     "page": {
       "emptyState": {
         "title": "No snippets yet",

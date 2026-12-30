@@ -77,7 +77,10 @@ function rawRefsOf(cat: VaultObjectCatalogue, kind: VaultClipboardKind, o: Vault
       break;
     }
     case "identity": add("key", (o as Identity).key_id); break;
-    case "snippet": for (const id of snippetCallees(o as Snippet)) add("snippet", id); break;
+    case "snippet":
+      for (const id of snippetCallees(o as Snippet)) add("snippet", id);
+      for (const id of (o as Snippet).targets?.connection_ids ?? []) add("connection", id);
+      break;
     case "port_forward": for (const id of (o as PortForwardingRule).connection_ids) add("connection", id); break;
     case "key": break;
   }
@@ -95,6 +98,7 @@ export function relinkedFields(
 ): Record<string, unknown> {
   const to = (k: VaultClipboardKind, id: string) => remap.get(refKey({ kind: k, id })) ?? id;
   const opt = (k: VaultClipboardKind, id: string | undefined) => (id ? to(k, id) : id);
+  const hosts = (ids: string[]) => ids.map((id) => to("connection", id));
   switch (kind) {
     case "connection": {
       const c = o as Connection;
@@ -112,13 +116,15 @@ export function relinkedFields(
       };
     }
     case "identity": return { key_id: opt("key", (o as Identity).key_id) };
-    case "snippet":
+    case "snippet": {
+      const { steps, targets } = o as Snippet;
       return {
-        steps: (o as Snippet).steps.map((step) =>
+        steps: steps.map((step) =>
           step.kind === "snippet" ? { ...step, snippet_id: to("snippet", step.snippet_id) } : step),
+        targets: targets && { ...targets, connection_ids: hosts(targets.connection_ids) },
       };
-    case "port_forward":
-      return { connection_ids: (o as PortForwardingRule).connection_ids.map((id) => to("connection", id)) };
+    }
+    case "port_forward": return { connection_ids: hosts((o as PortForwardingRule).connection_ids) };
     case "key": return {};
   }
 }
@@ -140,20 +146,22 @@ export function planReferenceCascade(
   const seen = new Map<string, number>();
   const order: { ref: ObjectRef; obj: VaultObject }[] = [];
 
-  const visit = (ref: ObjectRef, obj: VaultObject) => {
+  const visit = (ref: ObjectRef, obj: VaultObject, throughHost: boolean) => {
     for (const dep of refsOf(cat, ref.kind, obj)) {
+      // A host brings its startup snippet, but not every other host that snippet runs on.
+      if (ref.kind === "snippet" && dep.kind === "connection" && throughHost) continue;
       const k = refKey(dep);
       if (rootKeys.has(k) || seen.has(k)) continue;
       const target = findObject(cat, dep)!;
       if (vaultOfObject(target) === destination) continue;
       seen.set(k, seen.size);
-      visit(dep, target);
+      visit(dep, target, throughHost || ref.kind === "connection");
       order.push({ ref: dep, obj: target });
     }
   };
   for (const root of roots) {
     const obj = findObject(cat, root);
-    if (obj && vaultOfObject(obj) !== destination) visit(root, obj);
+    if (obj && vaultOfObject(obj) !== destination) visit(root, obj, false);
   }
 
   const moving = new Set(mode === "cut" ? order.map((t) => refKey(t.ref)) : []);

@@ -140,6 +140,65 @@ describe("createCommandTracker", () => {
   });
 });
 
+describe("onFirstHost", () => {
+  /** What our own shell hooks send before each prompt. */
+  const prompt = ({ tracker, at }: ReturnType<typeof harness>, line: number, host: string) => {
+    at(line, "D;0");
+    at(line, "A");
+    tracker.hostReported(host);
+  };
+
+  it("is true at each prompt of the first host, also after coming back", () => {
+    const h = harness();
+    expect(h.tracker.onFirstHost()).toBe(false);
+    prompt(h, 0, "web");
+    h.at(0, "C");
+    prompt(h, 2, "web");
+    expect(h.tracker.onFirstHost()).toBe(true);
+    h.at(2, "C");
+    prompt(h, 5, "db");
+    expect(h.tracker.onFirstHost()).toBe(false);
+    h.at(5, "C");
+    prompt(h, 9, "web");
+    expect(h.tracker.onFirstHost()).toBe(true);
+  });
+
+  it("is false until the shell has reported the start of a command", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    prompt(h, 3, "web");
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+
+  it("does not take the report of another host's shell for its own", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    prompt(h, 3, "db");
+    h.at(3, "C");
+    prompt(h, 6, "web");
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+
+  it("is false for a prompt that names no host", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    h.at(0, "C");
+    prompt(h, 5, "");
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+
+  it("is false once a shell was started inside another, also on the same host and out of the scrollback", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    h.at(0, "C");
+    h.at(5, "A");
+    h.tracker.hostReported("web");
+    h.trim(5);
+    h.tracker.regions();
+    expect(h.tracker.onFirstHost()).toBe(false);
+  });
+});
+
 describe("outputSpans", () => {
   it("spans a finished command from C to D", () => {
     const { tracker, at } = harness();

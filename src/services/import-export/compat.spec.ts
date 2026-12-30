@@ -70,7 +70,7 @@ const LINKS: Record<Collection, [refs: string[], field: string, kind: LinkKind][
   ],
   portForwardingRules: [[["_folder_eid"], "folder_id", "folder"]],
 };
-const NOT_PLAIN = new Set(["_eid", "content", "steps", "jump_hosts", "_connection_eids", "connection_ids", "password", "private_key",
+const NOT_PLAIN = new Set(["_eid", "content", "steps", "targets", "jump_hosts", "_connection_eids", "connection_ids", "password", "private_key",
   "public_key", "passphrase", "totp", ...CONNECTION_SECRET_FIELDS, ...Object.values(LINKS).flatMap((links) => links.flatMap(([refs]) => refs))]);
 
 // Where each secret a file carries is stored for the imported object.
@@ -101,11 +101,11 @@ function auditImport(bundle: Rec, saved: Map<string, Rec>) {
       for (const [refs, field, kind] of LINKS[collection]) {
         if (refs.some((ref) => record[ref])) expectLink(name, kind, copy[field]);
       }
-      if (collection === "portForwardingRules") {
-        const want = (record._connection_eids as string[] | undefined) ?? [];
-        const linked = ((copy.connection_ids as string[] | undefined) ?? []).filter((id) => id.startsWith("new-"));
-        if (linked.length < want.length) lost.push({ item: name, kind: "connection" });
-      }
+      const hostsOf = (o: Rec, field: string) => ((o[field] ?? (o.targets as Rec | undefined)?.[field]) as string[] | undefined) ?? [];
+      const linked = hostsOf(copy, "connection_ids").filter((id) => id.startsWith("new-"));
+      if (linked.length < hostsOf(record, "_connection_eids").length) lost.push({ item: name, kind: "connection" });
+      const tagsOf = (o: Rec) => JSON.stringify(((o.targets as Rec | undefined)?.tags as Rec[] | undefined)?.map((t) => t.tag));
+      if (tagsOf(copy) !== tagsOf(record)) missing.push(`${name}.targets.tags`);
       for (const [i, hop] of ((record.jump_hosts as Rec[] | undefined) ?? []).entries()) {
         const copied = (copy.jump_hosts as Rec[] | undefined)?.[i];
         for (const field of ["host", "port", "username"]) if (copied?.[field] !== hop[field]) missing.push(`${name}.jump_hosts.${field}`);

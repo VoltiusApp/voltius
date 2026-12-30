@@ -6,6 +6,7 @@ import type { PortForwardingRule, VaultOption } from "@/types";
 import { formatRuleLabel } from "@/utils/tunnelFormat";
 import { BaseCard } from "@/components/shared/BaseCard";
 import { CardActionButton, CardMenuButton } from "@/components/shared/CardActionButton";
+import { HostScopeChip } from "@/components/shared/HostScopeChip";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { tunnelStatusTone } from "@/utils/statusTone";
 import { type ContextMenuItem } from "@/components/shared/ContextMenu";
@@ -154,13 +155,11 @@ function RuleCardBody({
             {portLabel}
           </p>
           {rule.connection_ids.length > 0 && (
-            <span
-              className="text-3xs px-1 py-0.5 rounded font-medium shrink-0 leading-none
-                bg-amber-500/15 text-amber-400 hidden lg:inline"
+            <HostScopeChip
+              label={String(rule.connection_ids.length)}
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
-            >
-              {rule.connection_ids.length}
-            </span>
+              className="shrink-0 hidden lg:inline"
+            />
           )}
           {rule.description && (
             <p className="text-xs truncate text-(--t-text-muted) hidden lg:block max-w-48">
@@ -198,13 +197,11 @@ function RuleCardBody({
             <p className="text-xs text-(--t-text-muted) truncate">{rule.description}</p>
           )}
           {rule.connection_ids.length > 0 && (
-            <span
-              className="text-3xs px-1 py-0.5 rounded font-medium w-fit leading-none
-                bg-amber-500/15 text-amber-400"
+            <HostScopeChip
+              label={t("portForwarding.ruleCard.connectionsCount", { count: rule.connection_ids.length })}
               title={t("portForwarding.ruleCard.scopedToConnections", { count: rule.connection_ids.length })}
-            >
-              {t("portForwarding.ruleCard.connectionsCount", { count: rule.connection_ids.length })}
-            </span>
+              className="w-fit"
+            />
           )}
           <div className="flex items-center gap-0.5 -mb-1.5">
             <span title={effectiveStatusLabel} className={`flex-1 min-w-0 truncate text-xs font-medium ${statusLabelClass}`}>{effectiveStatusLabel}</span>

@@ -198,6 +198,9 @@
       "noHostsFound": "Хосты не найдены"
     },
     "hostPicker": {
+      "noSavedConnections": "Нет сохранённых подключений.",
+      "removeHost": "Убрать {{name}}",
+      "unavailableHost": "Недоступный хост",
       "selectHostTitle": "Выбрать хост",
       "filterPlaceholder": "Фильтр хостов...",
       "localMachineName": "Локальная машина",

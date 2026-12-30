@@ -128,6 +128,24 @@
       "moveDown": "下移步驟",
       "remove": "移除步驟"
     },
+    "targets": {
+      "section": "執行位置",
+      "ask": "每次詢問",
+      "saved": "已儲存的主機",
+      "askHint": "每次執行此指令片段時選擇主機。",
+      "savedHint": "一鍵在 {{hosts}} 上執行，且僅在這些主機上執行。",
+      "pickHint": "請至少選擇一部主機或一個標籤。",
+      "hostsLabel": "主機",
+      "tagsLabel": "具有以下任一標籤的所有主機",
+      "andMore_other": "{{names}} 及另外 {{count}} 部",
+      "count_other": "{{count}} 部主機",
+      "executeOn": "在 {{hosts}} 上執行",
+      "insertOn": "插入至 {{hosts}}",
+      "nothingToInsert": "此指令片段僅傳輸檔案，沒有可插入的內容",
+      "onlyOn": "僅在 {{hosts}} 上執行",
+      "noneLeft": "此指令片段儲存的主機皆無法使用",
+      "manyTabs_other": "此指令片段會開啟 {{count}} 個新分頁。"
+    },
     "page": {
       "emptyState": {
         "title": "目前沒有指令片段",

@@ -147,9 +147,7 @@
       },
       "applyTo": "適用先",
       "allConnections": "すべての接続",
-      "specificConnections": "特定の接続",
-      "noSavedConnections": "保存済みの接続がありません。",
-      "removeHost": "{{name}} を削除"
+      "specificConnections": "特定の接続"
     }
   }
 }

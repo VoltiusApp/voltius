@@ -59,6 +59,8 @@ const formFrom = (base: Snippet | null, input: Partial<PluginSnippetInput>): Sni
   name: input.name ?? base?.name ?? "",
   steps: input.steps ?? base?.steps ?? [],
   description: input.description ?? base?.description,
+  database: base?.database,
+  targets: base?.targets,
   tags: input.tags ?? base?.tags ?? [],
   favorite: input.favorite ?? base?.favorite ?? false,
   only_for_connection_tags: input.only_for_connection_tags ?? base?.only_for_connection_tags ?? [],

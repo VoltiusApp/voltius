@@ -195,6 +195,9 @@
       "noHostsFound": "Aucun hôte trouvé"
     },
     "hostPicker": {
+      "noSavedConnections": "Aucune connexion enregistrée.",
+      "removeHost": "Retirer {{name}}",
+      "unavailableHost": "Hôte indisponible",
       "selectHostTitle": "Sélectionner un hôte",
       "filterPlaceholder": "Filtrer les hôtes...",
       "localMachineName": "Machine locale",

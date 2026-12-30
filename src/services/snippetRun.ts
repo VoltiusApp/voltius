@@ -2,9 +2,11 @@ import { focusedWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { useSessionStore } from "@/stores/sessionStore";
 import { allConnections } from "@/stores/connectionStore";
 import { useSnippetStore } from "@/stores/snippetStore";
-import { broadcastSnippetInject } from "@/services/snippetInject";
+import { broadcastSnippetInject, injectTargets } from "@/services/snippetInject";
 import { buildDynamicContext, sharedInputsFor, resolveSnippetPayload, snippetTextFor, type SnippetPendingInject } from "@/services/snippetRunCore";
 import { snippetScriptText } from "@/services/snippetSteps";
+import { notifySnippets } from "@/services/snippetNotify";
+import { targetBlock } from "@/services/snippetTargets";
 import { sudoPasswordUse } from "@/services/sudoPassword";
 import type { Snippet, TerminalSession } from "@/types";
 import { refuseWhilePreviewing, snippetTarget } from "@/services/previewGuard";
@@ -42,6 +44,13 @@ export async function runSnippetIntoSessions(
     .filter((s): s is TerminalSession => !!s && isRunnableSession(s));
   if (targets.length === 0) return false;
 
+  const allConns = allConnections();
+  const blocked = injectTargets(targets, true).map((s) => targetBlock(snippet, s.connectionId, allConns)).find(Boolean);
+  if (blocked) {
+    notifySnippets(blocked, "warning");
+    return false;
+  }
+
   if (sudoPasswordUse(snippet)) {
     useSnippetStore.getState().trackUsed(snippet.id);
     const { runSudoPasswordSnippet } = await import("@/services/sudoPasswordRun");
@@ -49,7 +58,6 @@ export async function runSnippetIntoSessions(
     return true;
   }
 
-  const allConns = allConnections();
   const template = snippetScriptText(snippet);
   const r = resolveSnippetPayload(snippet, buildDynamicContext(targets[0], allConns, await sharedInputsFor(template, targets[0].id)));
   useSnippetStore.getState().trackUsed(snippet.id);

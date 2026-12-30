@@ -17,7 +17,9 @@ import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/componen
 import { describeRoute } from "@/utils/tunnelRoute";
 import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import { EndpointFields, HopArrow, HopCard, ListenerFields, RouteSummary } from "./RuleRoute";
-import { RuleHosts } from "./RuleHosts";
+import { toggledList } from "@/utils/toggled";
+import { ChoiceButtons } from "@/components/shared/ChoiceButtons";
+import { HostMultiSelect } from "@/components/shared/HostMultiSelect";
 import { PORT_FORWARDING_ICON } from "@/lib/conceptIcons";
 
 interface Props extends MobileEditFormProps {
@@ -155,9 +157,7 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
 
   function toggleConnection(id: string) {
     markDirty();
-    setConnectionIds((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
-    );
+    setConnectionIds((prev) => toggledList(prev, id));
   }
 
   const onlyConnection = !isGlobal && connectionIds.length === 1 ? connections.find((c) => c.id === connectionIds[0]) : undefined;
@@ -246,24 +246,16 @@ function RuleFormEditor({ rule, initialTunnelType, onSave, onClose, isDirtyRef, 
             )}
             <div>
               <label className={formLabelClass} style={formLabelStyle}>{t("portForwarding.ruleForm.applyTo")}</label>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => { markDirty(); setIsGlobal(true); }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    isGlobal ? "bg-(--t-accent) text-(--t-on-accent)"
-                    : "bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-primary)"
-                  }`}>
-                  {t("portForwarding.ruleForm.allConnections")}
-                </button>
-                <button type="button" onClick={() => { markDirty(); setIsGlobal(false); }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    !isGlobal ? "bg-(--t-accent) text-(--t-on-accent)"
-                    : "bg-(--t-bg-elevated) text-(--t-text-muted) hover:text-(--t-text-primary)"
-                  }`}>
-                  {t("portForwarding.ruleForm.specificConnections")}
-                </button>
-              </div>
+              <ChoiceButtons
+                options={[
+                  { value: "all", label: t("portForwarding.ruleForm.allConnections") },
+                  { value: "specific", label: t("portForwarding.ruleForm.specificConnections") },
+                ]}
+                value={isGlobal ? "all" : "specific"}
+                onChange={(v) => { markDirty(); setIsGlobal(v === "all"); }}
+              />
               {!isGlobal && (
-                <RuleHosts vaultId={saveVaultId} hosts={connections} selected={connectionIds} onToggle={toggleConnection} />
+                <HostMultiSelect vaultId={saveVaultId} hosts={connections} selected={connectionIds} onToggle={toggleConnection} />
               )}
             </div>
           </HopCard>

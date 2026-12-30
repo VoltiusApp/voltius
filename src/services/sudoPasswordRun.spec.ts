@@ -8,16 +8,19 @@ const h = vi.hoisted(() => ({
   regions: {} as Record<string, unknown[]>,
   asked: true,
   controlledElsewhere: new Set<string>(),
+  notSaved: new Set<string>(),
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/stores/connectionStore", () => ({
+  allConnections: () => [],
   findAnyConnection: (id: string) => (id.startsWith("c") ? { id, host: id } : undefined),
 }));
 vi.mock("@/stores/sessionStore", () => ({ encodeSessionText: (_id: string, text: string) => new TextEncoder().encode(text) }));
 vi.mock("@/services/sessionInput", () => ({ sendSessionInput: h.send }));
 vi.mock("@/services/broadcast", () => ({ hasInputControl: (id: string) => !h.controlledElsewhere.has(id) }));
 vi.mock("@/services/snippetInject", () => ({ injectTargets: <T>(targets: T[]) => targets }));
+vi.mock("@/services/snippetTargets", () => ({ targetBlock: (_s: Snippet, id: string) => (h.notSaved.has(id) ? "blocked" : null) }));
 vi.mock("@/services/snippetSequence", () => ({ notifySnippets: h.notify }));
 vi.mock("@/services/vault", () => ({ getSecret: async (key: string) => h.secrets[key] ?? null }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => ({ password: "login-pw" }) }));
@@ -39,6 +42,7 @@ describe("runSudoPasswordSnippet", () => {
     h.notify.mockClear();
     h.asked = true;
     h.controlledElsewhere = new Set();
+    h.notSaved = new Set();
     h.secrets = {
       "sudo_password:c1": encodeSudoPassword({ password: "pw-1", useLogin: false }),
       "sudo_password:c2": encodeSudoPassword({ password: "", useLogin: true }),
@@ -49,6 +53,19 @@ describe("runSudoPasswordSnippet", () => {
   it("types each host's own password plus Enter, straight to the session", async () => {
     await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true);
     expect(typed()).toEqual([["a", "pw-1\r"], ["b", "login-pw\r"]]);
+  });
+
+  it("leaves out a broadcast pane whose host the snippet is not saved for", async () => {
+    h.notSaved = new Set(["c2"]);
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true);
+    expect(typed()).toEqual([["a", "pw-1\r"]]);
+  });
+
+  it("asks first for the terminals it is told to ask about", async () => {
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true, (id) => id === "b");
+    expect(typed()).toEqual([["a", "pw-1\r"]]);
+    (h.notify.mock.calls[0][3] as { onClick: () => void }).onClick();
+    await vi.waitFor(() => expect(typed()).toEqual([["a", "pw-1\r"], ["b", "login-pw\r"]]));
   });
 
   it("insert types the password without Enter", async () => {

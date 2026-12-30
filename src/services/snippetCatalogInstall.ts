@@ -53,6 +53,7 @@ export function bundleFromEntries(selections: EntrySelection[]): ExportBundle {
         steps: (s.steps ?? []).map(step =>
           step.kind === "snippet" ? { kind: "snippet", _eid: rename.get(step._eid) ?? step._eid } : step),
         _folder_eid: folderEid,
+        targets: undefined,
       });
     }
   });

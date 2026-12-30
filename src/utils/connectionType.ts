@@ -88,6 +88,11 @@ export function hasFileBrowser(c: Pick<Connection, "connection_type">): boolean 
   return isSupportedConnectionType(c) && !opensOwnPane(c) && !isTelnetProtocol(c) && !isLocalProtocol(c);
 }
 
+/** A saved host whose terminal is a remote shell. */
+export function isShellHost(c: Pick<Connection, "connection_type" | "serial_port">): boolean {
+  return opensTerminal(c) && !isRawTerminalProtocol(c) && !isLocalProtocol(c) && !c.serial_port;
+}
+
 export function openIcon(c: Pick<Connection, "connection_type">): string {
   if (isFileOnlyProtocol(c)) return SFTP_ICON;
   if (isWebProtocol(c)) return "lucide:globe";

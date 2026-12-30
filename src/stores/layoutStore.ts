@@ -117,9 +117,18 @@ export function broadcastActiveForSession(sessionId: string): boolean {
   return activeSplitForSession(sessionId)?.broadcastActive === true;
 }
 
-export function activeSplitForSession(sessionId: string) {
+const layoutOfSession = (sessionId: string) => {
   const owner = ownerOfSession(sessionId);
-  const layout = useLayoutStore.forWindow(owner ? windowScope(owner.id) : null).getState();
+  return useLayoutStore.forWindow(owner ? windowScope(owner.id) : null).getState();
+};
+
+/** Also true while that split is in the background: bringing it forward turns the fan-out on. */
+export function inBroadcastSplit(sessionId: string): boolean {
+  return layoutOfSession(sessionId).splitTabs.some((tab) => tab.broadcastActive && !!findLeafBySession(tab.root, sessionId));
+}
+
+export function activeSplitForSession(sessionId: string) {
+  const layout = layoutOfSession(sessionId);
   return layout.splitTabActive && findLeafBySession(layout.root, sessionId) ? layout : undefined;
 }
 

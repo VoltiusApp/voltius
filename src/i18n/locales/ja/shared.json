@@ -192,6 +192,9 @@
       "noHostsFound": "ホストが見つかりません"
     },
     "hostPicker": {
+      "noSavedConnections": "保存済みの接続がありません。",
+      "removeHost": "{{name}} を削除",
+      "unavailableHost": "利用できないホスト",
       "selectHostTitle": "ホストを選択",
       "filterPlaceholder": "ホストをフィルター...",
       "localMachineName": "ローカルマシン",

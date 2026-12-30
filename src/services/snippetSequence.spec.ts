@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const sftpUpload = vi.fn(async (..._a: unknown[]) => {});
 const sftpDownload = vi.fn(async (..._a: unknown[]) => {});
@@ -41,10 +41,12 @@ const readClipboard = vi.fn(async (..._a: unknown[]) => "PASTED");
 vi.mock("@/utils/clipboard", () => ({ readClipboard: (...a: unknown[]) => readClipboard(...a) }));
 
 import { runTransferStep, defaultTransferOps, transferRemoteNeeds, executeSequenceForTargets, runSnippetSequence, previewSnippetSequence, buildSummaryMessage, buildTargetContext, resolveTerminalTargets } from "./snippetSequence";
-import type { SequenceRunResult } from "./snippetSequence";
+import type { SequencePrompt, SequenceRunResult } from "./snippetSequence";
 import type { Connection, TerminalSession } from "@/types";
 import type { Snippet } from "@/types";
 import type { LeafStep } from "./snippetFlatten";
+import { useConnectionStore } from "@/stores/connectionStore";
+import { useSnippetStore } from "@/stores/snippetStore";
 
 function mkConn(over: Partial<Connection>): Connection {
   return {
@@ -347,6 +349,56 @@ describe("resolveTerminalTargets", () => {
     expect(connectMany).not.toHaveBeenCalled();
     expect(openedSessionIds).toEqual([]);
     expect(resolutions[0]).toEqual({ kind: "failed", connection: ftp });
+  });
+});
+
+describe("runSnippetSequence — saved targets", () => {
+  const only = (id: string, over: Partial<Snippet> = {}): Snippet => ({
+    id: "s1", name: "xfer", targets: { connection_ids: [id], tags: [] },
+    steps: [{ kind: "transfer", from: "local", to: "remote", from_path: "/l", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" }],
+    tags: [], favorite: false, only_for_connection_tags: [], only_for_distros: [],
+    created_at: "", updated_at: "", vault_id: "personal", clocks: {}, ...over,
+  });
+  const on = (id: string) => ({ kind: "session" as const, sessionId: `tab-${id}`, sessionType: "ssh" as const, connectionId: id, label: id });
+  const web = mkConn({ id: "web", name: "web", connection_type: "ssh" });
+
+  beforeEach(() => useConnectionStore.setState({ connections: [web], teamConnections: {} }));
+  afterEach(() => useConnectionStore.setState({ connections: [], teamConnections: {} }));
+
+  it("runs on the saved host and refuses the others by name", async () => {
+    const res = (await runSnippetSequence(only("web"), [on("db"), on("web")], () => {})) as SequenceRunResult;
+    expect(res.targets.map((t) => [t.label, t.ok]).sort()).toEqual([["db", false], ["web", true]]);
+    expect(sftpUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs nothing when no target is allowed", async () => {
+    const res = (await runSnippetSequence(only("web"), [on("db")], () => {})) as SequenceRunResult;
+    expect(res.targets).toEqual([expect.objectContaining({ label: "db", ok: false })]);
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+
+  it("insert has nothing to do for a snippet that only transfers files", async () => {
+    const res = (await runSnippetSequence(only("web"), [on("web")], () => {}, undefined, { execute: false })) as SequenceRunResult;
+    expect(res.targets).toEqual([]);
+    expect(res.flattenErrors).toHaveLength(1);
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+
+  it("checks the targets picked again after the prompt", async () => {
+    const steps: Snippet["steps"] = [{ kind: "transfer", from: "local", to: "remote", from_path: "/{{name}}", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" }];
+    let prompt: SequencePrompt | undefined;
+    await runSnippetSequence(only("web", { steps }), [on("web")], (p) => { prompt = p; }, undefined, { retarget: async () => [on("db")] });
+    const res = await prompt!.resume({ name: "a" });
+    expect(res.targets).toEqual([expect.objectContaining({ label: "db", ok: false })]);
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+
+  it("applies the targets of a snippet it calls", async () => {
+    useSnippetStore.setState({ snippets: [only("web", { id: "inner" })] });
+    const outer = only("web", { id: "outer", targets: undefined, steps: [{ kind: "snippet", snippet_id: "inner" }] });
+    const res = (await runSnippetSequence(outer, [on("db")], () => {})) as SequenceRunResult;
+    useSnippetStore.setState({ snippets: [] });
+    expect(res.targets).toEqual([expect.objectContaining({ label: "db", ok: false })]);
   });
 });
 

@@ -8,23 +8,26 @@ import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import { useIsMobile } from "@/utils/platform";
 import type { Connection } from "@/types";
 
-export function RuleHosts({ vaultId, hosts, selected, onToggle }: {
-  vaultId: string;
+export function HostMultiSelect({ vaultId, hosts, selected, blockOf, onToggle }: {
+  /** Limits the list to one vault; every vault when absent. */
+  vaultId?: string;
   hosts: Connection[];
   selected: string[];
+  /** Why a host cannot be picked, or null. */
+  blockOf?: (connection: Connection) => string | null;
   onToggle: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const touch = useIsMobile();
   const [query, setQuery] = useState("");
-  const { rows, recent, toggleFolder, hasHosts } = useHostPicker({ query, sshOnly: true, vaultId });
+  const { rows, recent, toggleFolder, hasHosts } = useHostPicker({ query, shellOnly: true, vaultId });
   const label = (id: string) => {
     const c = hosts.find((h) => h.id === id);
-    return c ? connectionDisplayName(c) : id;
+    return c ? connectionDisplayName(c) : t("shared.hostPicker.unavailableHost");
   };
 
   const addFirstMatch = () => {
-    const match = rows.find((r) => r.kind === "host" && !selected.includes(r.connection.id));
+    const match = rows.find((r) => r.kind === "host" && !selected.includes(r.connection.id) && !blockOf?.(r.connection));
     if (match?.kind === "host") onToggle(match.connection.id);
     setQuery("");
   };
@@ -41,18 +44,18 @@ export function RuleHosts({ vaultId, hosts, selected, onToggle }: {
         keepPlaceholder
         itemLabel={(id) => <span className="truncate max-w-40">{label(id)}</span>}
         renderChip={(id, children) => (
-          <span key={id} data-rule-host-chip={id} className="flex items-center gap-1 min-w-0 px-2 py-0.5 rounded-md text-xs font-medium bg-(--t-bg-elevated) text-(--t-text-primary)">
+          <span key={id} data-host-chip={id} className="flex items-center gap-1 min-w-0 px-2 py-0.5 rounded-md text-xs font-medium bg-(--t-bg-elevated) text-(--t-text-primary)">
             {children}
           </span>
         )}
-        removeLabel={(id) => t("portForwarding.ruleForm.removeHost", { name: label(id) })}
+        removeLabel={(id) => t("shared.hostPicker.removeHost", { name: label(id) })}
         placeholder={t("shared.hostPicker.filterPlaceholder")}
         ariaLabel={t("shared.hostPicker.filterPlaceholder")}
         emptyIcon="lucide:filter"
       />
       <div className="max-h-64 overflow-y-auto">
         {!hasHosts ? (
-          <p className="text-xs text-(--t-text-dim) py-1">{t("portForwarding.ruleForm.noSavedConnections")}</p>
+          <p className="text-xs text-(--t-text-dim) py-1">{t("shared.hostPicker.noSavedConnections")}</p>
         ) : rows.length === 0 ? (
           <p className="text-xs text-(--t-text-dim) py-1">{t("shared.hostPicker.noHostsMatch")}</p>
         ) : (
@@ -61,7 +64,7 @@ export function RuleHosts({ vaultId, hosts, selected, onToggle }: {
             recent={recent}
             onToggleFolder={toggleFolder}
             density={touch ? "touch" : "compact"}
-            renderHost={(c) => <ConnectionHostRow connection={c} isSelected={selected.includes(c.id)} onClick={() => onToggle(c.id)} multiSelect />}
+            renderHost={(c) => <ConnectionHostRow connection={c} isSelected={selected.includes(c.id)} onClick={() => onToggle(c.id)} reason={blockOf?.(c)} multiSelect />}
           />
         )}
       </div>

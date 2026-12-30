@@ -63,7 +63,7 @@ describe("bundleFromEntries → runImport", () => {
       existingSnippets: [], existingPfRules: [], existingFolders: [],
       folderEidMap: new Map(), snippetFolderEidMap: new Map(), keyEidMap: new Map(),
       identityEidMap: new Map(), connectionEidMap: new Map(), snippetEidMap: new Map(),
-      unresolved: [], saved: new Set(),
+      unresolved: [], saved: new Set(), deferred: [],
       stores: {
         saveFolder: async () => ({ id: "folder-main" }),
         saveSnippetFolder: async (d: Record<string, unknown>) => ({ id: "folder-1", ...d }),

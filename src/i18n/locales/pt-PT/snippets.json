@@ -130,6 +130,30 @@
       "moveDown": "Mover etapa para baixo",
       "remove": "Remover etapa"
     },
+    "targets": {
+      "section": "Executar em",
+      "ask": "Perguntar sempre",
+      "saved": "Hosts guardados",
+      "askHint": "Escolhe os hosts sempre que executa este snippet.",
+      "savedHint": "Executa em {{hosts}} com um clique, e em nenhum outro lugar.",
+      "pickHint": "Escolha pelo menos um host ou uma tag.",
+      "hostsLabel": "Hosts",
+      "tagsLabel": "Todos os hosts com uma destas tags",
+      "andMore_one": "{{names}} e mais {{count}}",
+      "andMore_many": "{{names}} e mais {{count}}",
+      "andMore_other": "{{names}} e mais {{count}}",
+      "count_one": "{{count}} host",
+      "count_many": "{{count}} hosts",
+      "count_other": "{{count}} hosts",
+      "executeOn": "Executar em {{hosts}}",
+      "insertOn": "Inserir em {{hosts}}",
+      "nothingToInsert": "Este snippet só transfere ficheiros, não há nada para inserir",
+      "onlyOn": "Só executa em {{hosts}}",
+      "noneLeft": "Nenhum dos hosts guardados deste snippet está disponível para si",
+      "manyTabs_one": "Este snippet abre {{count}} novo separador.",
+      "manyTabs_many": "Este snippet abre {{count}} novos separadores.",
+      "manyTabs_other": "Este snippet abre {{count}} novos separadores."
+    },
     "page": {
       "emptyState": {
         "title": "Nenhum snippet ainda",

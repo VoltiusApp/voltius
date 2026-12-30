@@ -6,6 +6,8 @@ import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
 import { dupesOf, linkTo, selectionMethods, skipItem } from "../context";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
 import { portableScope } from "@/lib/database/savedQueries";
+import { vaultIdOf, vaultIdOfTag } from "@/services/snippetTargets";
+import { allConnections } from "@/stores/connectionStore";
 
 export const snippetsHandler: DataTypeHandler = {
   key: "snippets",
@@ -25,6 +27,11 @@ export const snippetsHandler: DataTypeHandler = {
       steps: stepsToExport(s.steps, ctx.snippetEidMap, s.name),
       description: s.description,
       database: portableScope(s),
+      targets: s.targets && {
+        _connection_eids: s.targets.connection_ids.map(id => ctx.connectionEidMap.get(id) ?? id),
+        // The snippet's own vault is left out: the tag then means the vault it is imported to.
+        tags: s.targets.tags.map(t => vaultIdOfTag(t, s) === vaultIdOf(s) ? { tag: t.tag } : t),
+      },
       tags: [...s.tags],
       favorite: s.favorite,
       only_for_connection_tags: [...s.only_for_connection_tags],
@@ -60,11 +67,13 @@ export const snippetsHandler: DataTypeHandler = {
 
     // Resolved in pass 1 and reused by pass 2, so a lost folder is reported once.
     const folderOf = new Map<(typeof resolvable)[number], string | undefined>();
-    const formData = (s: (typeof resolvable)[number], steps: SnippetStep[]): SnippetFormData => ({
+    // An unknown host stays listed, so the snippet is blocked rather than free to run anywhere.
+    const formData = (s: (typeof resolvable)[number], steps: SnippetStep[], hostIds = s.targets?._connection_eids): SnippetFormData => ({
       name: s.name,
       steps,
       description: s.description,
       database: s.database,
+      targets: s.targets && { connection_ids: hostIds ?? [], tags: (s.targets.tags ?? []).map(t => ({ ...t, vault_id: t.vault_id ?? ctx.vault_id })) },
       tags: ctx.tag ? [...s.tags, ctx.tag] : s.tags,
       favorite: s.favorite,
       only_for_connection_tags: s.only_for_connection_tags,
@@ -93,11 +102,21 @@ export const snippetsHandler: DataTypeHandler = {
 
     // Pass 2 — patch the placeholders now that every id is known.
     for (const { snippet, id, intact } of created) {
+      const save = (hostIds?: string[]) =>
+        ctx.stores.updateSnippet(id, formData(snippet, stepsFromExport(snippet.steps, eidToId, snippet.name), hostIds));
+      const markSaved = () => ctx.saved.add(rawOf.get(snippet) ?? snippet);
+      const hostEids = snippet.targets?._connection_eids ?? [];
       try {
-        if (refEids(snippet.steps).length > 0) {
-          await ctx.stores.updateSnippet(id, formData(snippet, stepsFromExport(snippet.steps, eidToId, snippet.name)));
-        }
-        if (intact) ctx.saved.add(rawOf.get(snippet) ?? snippet);
+        if (refEids(snippet.steps).length > 0) await save();
+        if (hostEids.length > 0) {
+          ctx.deferred.push(async () => {
+            const before = ctx.unresolved.length;
+            // A host left out of the bundle is named by its id, and may still be on this machine.
+            const here = new Set(allConnections().filter(c => !c.deleted_at).map(c => c.id));
+            await save(hostEids.map(eid => here.has(eid) ? eid : linkTo(ctx, ctx.connectionEidMap, eid, snippet.name, "connection") ?? eid));
+            if (intact && ctx.unresolved.length === before) markSaved();
+          });
+        } else if (intact) markSaved();
       } catch { errors++; }
     }
     return { imported, errors };

@@ -7,6 +7,11 @@ import { dupesOf, importItem, linker, selectionMethods, skipItem } from "../cont
 import { reportUploadFailure } from "@/services/secretRouting";
 import { omitSecrets, fetchConnectionSecrets, storeConnectionSecrets, resolveConnectionKeyEid } from "../secretsLogic";
 
+export function assignConnectionEids(connections: Connection[], ctx: ExportCtx): void {
+  ctx.connectionEidMap.clear();
+  connections.forEach((c, i) => ctx.connectionEidMap.set(c.id, `c${i}`));
+}
+
 export const connectionsHandler: DataTypeHandler = {
   key: "connections",
   label: "Connections",
@@ -16,8 +21,7 @@ export const connectionsHandler: DataTypeHandler = {
 
   async buildExports(items: unknown[], ctx: ExportCtx, bundle: ExportBundle) {
     const connections = items as Connection[];
-    ctx.connectionEidMap.clear();
-    connections.forEach((c, i) => ctx.connectionEidMap.set(c.id, `c${i}`));
+    assignConnectionEids(connections, ctx);
     bundle.connections = await Promise.all(connections.map(async (c, i): Promise<ConnectionExport> => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, identity_id, key_id, folder_id, vault_id, pre_snippet_id, post_snippet_id, created_at, last_used_at, updated_at, deleted_at, clocks, distro, jump_hosts, rdp_gateway, ...passthrough } = c;

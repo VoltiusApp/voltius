@@ -714,6 +714,15 @@ export function getCommandRegions(sessionId: string): CommandRegion[] {
   return terminalCache.get(sessionId)?.commands.regions() ?? [];
 }
 
+export function onFirstHost(sessionId: string): boolean {
+  return terminalCache.get(sessionId)?.commands.onFirstHost() ?? false;
+}
+
+export function isTerminalShown(sessionId: string): boolean {
+  const entry = terminalCache.get(sessionId);
+  return !!entry && !entry.hidden;
+}
+
 export function __setTerminalCacheForTest(next: typeof terminalCache): void {
   terminalCache.clear();
   for (const [k, v] of next) terminalCache.set(k, v);
@@ -1166,6 +1175,7 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           const slashIdx = rest.indexOf("/");
           if (slashIdx === -1) return true;
           const host = rest.slice(0, slashIdx);
+          entry.commands.hostReported(host);
           const raw = rest.slice(slashIdx);
           let path: string;
           try { path = decodeURIComponent(raw); } catch { path = raw; }

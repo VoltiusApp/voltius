@@ -147,9 +147,7 @@
       },
       "applyTo": "Anwenden auf",
       "allConnections": "Alle Verbindungen",
-      "specificConnections": "Bestimmte",
-      "noSavedConnections": "Keine gespeicherten Verbindungen.",
-      "removeHost": "{{name}} entfernen"
+      "specificConnections": "Bestimmte"
     }
   }
 }

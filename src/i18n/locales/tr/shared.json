@@ -192,6 +192,9 @@
       "noHostsFound": "Sunucu bulunamadı"
     },
     "hostPicker": {
+      "noSavedConnections": "Kayıtlı bağlantı yok.",
+      "removeHost": "{{name}} öğesini kaldır",
+      "unavailableHost": "Kullanılamayan sunucu",
       "selectHostTitle": "Sunucu seç",
       "filterPlaceholder": "Sunucuları filtrele...",
       "localMachineName": "Yerel bilgisayar",

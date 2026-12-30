@@ -189,6 +189,9 @@
       "noHostsFound": "找不到主機"
     },
     "hostPicker": {
+      "noSavedConnections": "沒有已儲存的連線。",
+      "removeHost": "移除 {{name}}",
+      "unavailableHost": "無法使用的主機",
       "selectHostTitle": "選取主機",
       "filterPlaceholder": "篩選主機……",
       "localMachineName": "本機電腦",

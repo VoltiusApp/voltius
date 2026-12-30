@@ -165,11 +165,12 @@ export function HostPickerPanel({ onPick, selectedHostId, onBack, sshOnly, vault
 const ALL_VAULTS = "__all__";
 
 /** `multiSelect`: a selected row shows a check tile in place of its avatar. */
-export function ConnectionHostRow({ connection: c, isSelected, onClick, multiSelect }: {
+export function ConnectionHostRow({ connection: c, isSelected, onClick, multiSelect, reason }: {
   connection: Connection;
   isSelected: boolean;
   onClick: () => void;
   multiSelect?: boolean;
+  reason?: string | null;
 }) {
   return (
     <HostRow
@@ -184,6 +185,7 @@ export function ConnectionHostRow({ connection: c, isSelected, onClick, multiSel
       sub={`${c.username}@${hostAndPort(c)}`}
       isSelected={isSelected}
       onClick={onClick}
+      reason={reason}
     />
   );
 }

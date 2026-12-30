@@ -1,9 +1,10 @@
 import i18n from "@/i18n";
 import type { Snippet } from "@/types";
-import { findAnyConnection } from "@/stores/connectionStore";
+import { allConnections, findAnyConnection } from "@/stores/connectionStore";
 import { typeText } from "@/services/typeText";
 import { injectTargets, type InjectTarget } from "@/services/snippetInject";
 import { notifySnippets } from "@/services/snippetSequence";
+import { targetBlock } from "@/services/snippetTargets";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
 import {
   SUDO_PASSWORD_TOKEN, planSudoPassword, shellState, summarizeSudoPlans, sudoPasswordUse, type SudoDeps, type SudoPlan,
@@ -22,14 +23,20 @@ async function liveDeps(): Promise<SudoDeps> {
   };
 }
 
-/** Runs a snippet that uses {{connection.sudo_password}}: each terminal gets its own host's password. */
-export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTarget[], execute: boolean): Promise<void> {
+/** Runs a snippet that uses {{connection.sudo_password}}: each terminal gets its own host's password.
+ *  Terminals that `mustAsk` picks get it only after Send anyway. */
+export async function runSudoPasswordSnippet(
+  snippet: Snippet, targets: InjectTarget[], execute: boolean, mustAsk: (sessionId: string) => boolean = () => false,
+): Promise<void> {
   if (sudoPasswordUse(snippet) === "mixed") {
     notifySnippets(i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN }), "error");
     return;
   }
   const live = await liveDeps();
-  const plans = await Promise.all(injectTargets(targets, true).map((t) => planSudoPassword(t, live)));
+  const connections = allConnections();
+  const reached = injectTargets(targets, true).filter((t) => !targetBlock(snippet, t.connectionId, connections));
+  const plans = (await Promise.all(reached.map((t) => planSudoPassword(t, live))))
+    .map((p): SudoPlan => (p.kind === "send" && mustAsk(p.target.id) ? { ...p, kind: "ask" } : p));
   await Promise.all(plans.map((p) => (p.kind === "send" ? typeText(p.target, p.password, execute) : undefined)));
 
   const { message, severity, ask } = summarizeSudoPlans(plans);

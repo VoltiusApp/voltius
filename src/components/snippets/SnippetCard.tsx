@@ -14,8 +14,12 @@ import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 import { vaultMenuItems } from "@/utils/vaultMenuItems";
 import { getShortcutHint } from "@/stores/shortcutStore";
 import { clipboardMenuItems } from "@/utils/clipboardMenuItems";
+import { useConnectableHosts } from "@/hooks/useCanConnect";
+import { hasSavedTargets, hostNames, savedTargetHosts } from "@/services/snippetTargets";
+import { runOnSavedTargets } from "@/services/snippetTargetRun";
 import type { Snippet, Folder, VaultOption } from "@/types";
 import { snippetSearchText } from "@/services/snippetSteps";
+import { SnippetScopeChip } from "./SnippetScopeChip";
 import { SnippetPreview } from "./HighlightedScript";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { snippetToForm } from "@/utils/snippetForm";
@@ -108,12 +112,25 @@ function SnippetCardBody({
       ? t("snippets.card.hideForMe")
       : t("snippets.card.pinForMe")
     : effPinned ? t("snippets.card.unpin") : t("snippets.card.pin");
+  const connections = useConnectableHosts();
+  const savedHosts = hasSavedTargets(snippet) ? savedTargetHosts(snippet, connections) : null;
+  const runButton = (mode: "insert" | "execute", icon: string, width: number) => (
+    <CardActionButton
+      icon={icon}
+      title={savedHosts ? t(`snippets.targets.${mode}On`, { hosts: hostNames(savedHosts) }) : t(`snippets.card.${mode}`)}
+      reason={savedHosts?.length === 0 ? t("snippets.targets.noneLeft") : undefined}
+      reveal={false}
+      width={width}
+      onClick={() => (savedHosts ? void runOnSavedTargets(snippet, mode === "execute") : setPanelMode(mode))}
+    />
+  );
   const runButtons = (width: number) => (
     <>
-      <CardActionButton icon="lucide:arrow-down-to-line" title={t("snippets.card.insert")} reveal={false} width={width} onClick={() => setPanelMode("insert")} />
-      <CardActionButton icon="lucide:play" title={t("snippets.card.execute")} reveal={false} width={width} onClick={() => setPanelMode("execute")} />
+      {runButton("insert", "lucide:arrow-down-to-line", width)}
+      {runButton("execute", "lucide:play", width)}
     </>
   );
+  const scopeChip = savedHosts && <SnippetScopeChip snippet={snippet} />;
 
   const contextMenuItems: ContextMenuItem[] = [
     { label: t("common.action.edit"), icon: "lucide:pencil",  onClick: onEdit, shortcut: "E" },
@@ -228,6 +245,7 @@ function SnippetCardBody({
             {/* Actions row */}
             <div className="flex items-center justify-between -mt-0.5">
               <div className="flex items-center gap-1 text-xs text-(--t-text-dim)">
+                {scopeChip}
                 {folder && (
                   <>
                     <Icon icon="lucide:folder" width={10} />
@@ -265,6 +283,7 @@ function SnippetCardBody({
         <p className={`text-xs truncate flex-1 min-w-0 text-(--t-text-secondary) ${snippet.description ? "" : "font-mono"}`}>
           {snippet.description || <SnippetPreview snippet={snippet} />}
         </p>
+        {scopeChip}
         {folder && (
           <span className="flex items-center gap-1 text-xs text-(--t-text-dim) shrink-0">
             <Icon icon="lucide:folder" width={10} />
