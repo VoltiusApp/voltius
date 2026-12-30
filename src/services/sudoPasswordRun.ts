@@ -1,9 +1,10 @@
 import i18n from "@/i18n";
 import type { Snippet } from "@/types";
-import { findAnyConnection } from "@/stores/connectionStore";
+import { allConnections, findAnyConnection } from "@/stores/connectionStore";
 import { typeText } from "@/services/typeText";
 import { injectTargets, type InjectTarget } from "@/services/snippetInject";
 import { notifySnippets } from "@/services/snippetSequence";
+import { targetBlock } from "@/services/snippetTargets";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
 import {
   SUDO_PASSWORD_TOKEN, planSudoPassword, shellState, summarizeSudoPlans, sudoPasswordUse, type SudoDeps, type SudoPlan,
@@ -29,7 +30,9 @@ export async function runSudoPasswordSnippet(snippet: Snippet, targets: InjectTa
     return;
   }
   const live = await liveDeps();
-  const plans = await Promise.all(injectTargets(targets, true).map((t) => planSudoPassword(t, live)));
+  const connections = allConnections();
+  const reached = injectTargets(targets, true).filter((t) => !targetBlock(snippet, t.connectionId, connections));
+  const plans = await Promise.all(reached.map((t) => planSudoPassword(t, live)));
   await Promise.all(plans.map((p) => (p.kind === "send" ? typeText(p.target, p.password, execute) : undefined)));
 
   const { message, severity, ask } = summarizeSudoPlans(plans);

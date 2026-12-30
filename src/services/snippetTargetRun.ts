@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { allConnections } from "@/stores/connectionStore";
-import { broadcastActiveForSession } from "@/stores/layoutStore";
+import { inBroadcastSplit } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useSnippetRecentStore } from "@/stores/snippetRecentStore";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -21,10 +21,10 @@ const TABS_WITHOUT_ASKING = 10;
 
 /** An open tab is reused only at its prompt: elsewhere the text would reach the program it runs. */
 async function runTargets(hosts: Connection[]): Promise<RunTarget[]> {
-  const { cursorAtPasswordPrompt, getCommandRegions } = await import("@/hooks/useTerminal");
+  const { cursorAtPasswordPrompt, getCommandRegions, runsNestedShell } = await import("@/hooks/useTerminal");
   const { sessions } = useSessionStore.getState();
   return hosts.map((connection) => {
-    const tab = sessions.find((s) => s.connectionId === connection.id && isRunnableSession(s) && !broadcastActiveForSession(s.id)
+    const tab = sessions.find((s) => s.connectionId === connection.id && isRunnableSession(s) && !inBroadcastSplit(s.id) && !runsNestedShell(s.id)
       && shellState(getCommandRegions(s.id), cursorAtPasswordPrompt(s.id)) === "prompt");
     return tab ? { kind: "session", sessionId: tab.id, sessionType: tab.type } : { kind: "connection", connection };
   });
@@ -45,7 +45,7 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
       targets: hosts.map((c) => ({ connectionId: c.id, connectionName: connectionDisplayName(c), sessionType: "ssh" })),
     });
     surfaceSessions(targets.flatMap((target) => (target.kind === "session" ? [target.sessionId] : [])), scope);
-    const result = await runSnippetSequence(snippet, targets, useSnippetStore.getState().enqueuePendingSequence, undefined, execute);
+    const result = await runSnippetSequence(snippet, targets, useSnippetStore.getState().enqueuePendingSequence, undefined, { execute, retarget: () => runTargets(hosts) });
     if (result !== "prompting") reportSequenceResult(result);
   };
 
@@ -58,9 +58,10 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
 
   const targets = await runTargets(hosts);
   const newTabs = targets.filter((target) => target.kind === "connection").length;
-  if (newTabs <= TABS_WITHOUT_ASKING) return runInWindow(scope, () => start(targets));
+  const startThere = (picked: RunTarget[]) => runInWindow(scope, () => start(picked));
+  if (newTabs <= TABS_WITHOUT_ASKING) return startThere(targets);
   notifySnippets(i18n.t("snippets.targets.manyTabs", { count: newTabs }), "warning", 15000, {
     label: i18n.t(execute ? "snippets.card.execute" : "snippets.card.insert"),
-    onClick: () => void runInWindow(scope, () => start(targets)),
+    onClick: () => void runTargets(hosts).then(startThere),
   });
 }

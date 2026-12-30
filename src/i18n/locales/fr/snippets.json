@@ -198,6 +198,7 @@
       "count_other": "{{count}} hôtes",
       "executeOn": "Exécuter sur {{hosts}}",
       "insertOn": "Insérer sur {{hosts}}",
+      "nothingToInsert": "Ce snippet ne fait que transférer des fichiers, il n'y a rien à insérer",
       "onlyOn": "S'exécute seulement sur {{hosts}}",
       "noneLeft": "Aucun des hôtes enregistrés de ce snippet ne vous est accessible",
       "manyTabs_one": "Ce snippet ouvre {{count}} nouvel onglet.",

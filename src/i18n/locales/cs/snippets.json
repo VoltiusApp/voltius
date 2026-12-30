@@ -150,6 +150,7 @@
       "count_other": "{{count}} hostů",
       "executeOn": "Spustit na: {{hosts}}",
       "insertOn": "Vložit na: {{hosts}}",
+      "nothingToInsert": "Tento snippet pouze přenáší soubory, není co vložit",
       "onlyOn": "Spouští se jen na: {{hosts}}",
       "noneLeft": "Žádný z uložených hostů tohoto snippetu pro vás není dostupný",
       "manyTabs_one": "Tento snippet otevře {{count}} novou kartu.",

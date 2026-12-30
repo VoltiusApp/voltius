@@ -144,6 +144,7 @@
       "count_other": "{{count}} Hosts",
       "executeOn": "Auf {{hosts}} ausführen",
       "insertOn": "Auf {{hosts}} einfügen",
+      "nothingToInsert": "Dieses Snippet überträgt nur Dateien, es gibt nichts einzufügen",
       "onlyOn": "Läuft nur auf {{hosts}}",
       "noneLeft": "Keiner der gespeicherten Hosts dieses Snippets ist für dich verfügbar",
       "manyTabs_one": "Dieses Snippet öffnet {{count}} neuen Tab.",

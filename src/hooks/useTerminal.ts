@@ -714,6 +714,10 @@ export function getCommandRegions(sessionId: string): CommandRegion[] {
   return terminalCache.get(sessionId)?.commands.regions() ?? [];
 }
 
+export function runsNestedShell(sessionId: string): boolean {
+  return terminalCache.get(sessionId)?.commands.nested() ?? false;
+}
+
 export function __setTerminalCacheForTest(next: typeof terminalCache): void {
   terminalCache.clear();
   for (const [k, v] of next) terminalCache.set(k, v);

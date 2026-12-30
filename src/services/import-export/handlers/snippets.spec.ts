@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Snippet, SnippetFormData } from "@/types";
 import type { ExportBundle, SnippetExport } from "../formats";
 import type { ImportCtx } from "../context";
+import { useConnectionStore } from "@/stores/connectionStore";
 import { snippetsHandler } from "./snippets";
 
 function snippetExport(over: Partial<SnippetExport> & { _eid: string; name: string }): SnippetExport {
@@ -124,6 +125,17 @@ describe("snippetsHandler — saved hosts", () => {
     expect(created[0].targets).toEqual({ connection_ids: ["new-host", "left-out"], tags: ["prod"] });
     expect(ctx.unresolved).toEqual([{ item: "A", kind: "connection" }]);
     expect(ctx.saved.has(raw)).toBe(false);
+  });
+
+  it("does not report a host that is on this machine as lost", async () => {
+    useConnectionStore.setState({ connections: [{ id: "h1" }] as never });
+    const { ctx, created } = fakeCtx();
+    const raw = snippetExport({ _eid: "s0", name: "A", targets: { _connection_eids: ["h1"], tags: [] } });
+    await snippetsHandler.importItems(bundleOf([raw]), ctx);
+    for (const link of ctx.deferred) await link();
+    useConnectionStore.setState({ connections: [] });
+    expect(created[0].targets).toEqual({ connection_ids: ["h1"], tags: [] });
+    expect(ctx.unresolved).toEqual([]);
   });
 
   it("writes refs for exported hosts and raw ids for the others", async () => {

@@ -144,6 +144,7 @@
       "count_other": "{{count}} sunucu",
       "executeOn": "Şurada çalıştır: {{hosts}}",
       "insertOn": "Şuraya ekle: {{hosts}}",
+      "nothingToInsert": "Bu snippet yalnızca dosya aktarır, eklenecek bir şey yok",
       "onlyOn": "Yalnızca şurada çalışır: {{hosts}}",
       "noneLeft": "Bu snippet'in kayıtlı sunucularından hiçbiri sizin için kullanılabilir değil",
       "manyTabs_one": "Bu snippet {{count}} yeni sekme açar.",

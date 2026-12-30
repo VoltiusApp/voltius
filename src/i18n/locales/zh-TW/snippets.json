@@ -141,6 +141,7 @@
       "count_other": "{{count}} 部主機",
       "executeOn": "在 {{hosts}} 上執行",
       "insertOn": "插入至 {{hosts}}",
+      "nothingToInsert": "此指令片段僅傳輸檔案，沒有可插入的內容",
       "onlyOn": "僅在 {{hosts}} 上執行",
       "noneLeft": "此指令片段儲存的主機皆無法使用",
       "manyTabs_other": "此指令片段會開啟 {{count}} 個新分頁。"

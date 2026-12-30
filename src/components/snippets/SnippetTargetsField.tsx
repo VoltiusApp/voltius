@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChoiceButtons } from "@/components/shared/ChoiceButtons";
 import { FormHint } from "@/components/shared/FormHint";
@@ -14,7 +13,7 @@ import { toggledList } from "@/utils/toggled";
 
 const NONE: SnippetTargets = { connection_ids: [], tags: [] };
 
-export function SnippetTargetsField({ value = NONE, vaultId, onChange }: {
+export function SnippetTargetsField({ value: targets, vaultId, onChange }: {
   value?: SnippetTargets;
   vaultId: string;
   onChange: (value: SnippetTargets | undefined) => void;
@@ -22,7 +21,8 @@ export function SnippetTargetsField({ value = NONE, vaultId, onChange }: {
   const { t } = useTranslation();
   const connections = useAllConnections();
   const inTeam = useTeamStore((s) => s.teams.some((team) => team.id === vaultId));
-  const [saved, setSaved] = useState(hasSavedTargets({ targets: value }));
+  const saved = hasSavedTargets({ targets });
+  const value = targets ?? NONE;
   // Teammates only see their team's hosts, so a team snippet can only name those.
   const hostVault = inTeam ? vaultId : undefined;
   const mayConnect = useConnectCheck();
@@ -36,7 +36,7 @@ export function SnippetTargetsField({ value = NONE, vaultId, onChange }: {
           { value: "saved", label: t("snippets.targets.saved") },
         ]}
         value={saved ? "saved" : "ask"}
-        onChange={(v) => { setSaved(v === "saved"); if (v === "ask") onChange(undefined); }}
+        onChange={(v) => onChange(v === "saved" ? value : undefined)}
       />
       <FormHint>
         {!saved ? t("snippets.targets.askHint")

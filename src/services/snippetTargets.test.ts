@@ -34,7 +34,6 @@ describe("savedTargetHosts", () => {
 describe("targetBlock", () => {
   it("lets a snippet without targets run anywhere", () => {
     expect(targetBlock({}, "web", [host("web")])).toBeNull();
-    expect(targetBlock(targets([]), undefined, [])).toBeNull();
   });
 
   it("allows only the saved hosts, and never a tab without a host", () => {
@@ -47,5 +46,6 @@ describe("targetBlock", () => {
   it("stays blocked everywhere once its hosts are gone", () => {
     expect(hasSavedTargets(targets(["gone"]))).toBe(true);
     expect(targetBlock(targets(["gone"]), "web", [host("web")])).toBeTruthy();
+    expect(targetBlock(targets([]), "web", [host("web")])).toBeTruthy();
   });
 });

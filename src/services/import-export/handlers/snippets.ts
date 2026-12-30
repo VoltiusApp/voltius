@@ -6,6 +6,7 @@ import type { ExportCtx, ImportCtx, ImportTally, ReloadFns } from "../context";
 import { dupesOf, linkTo, selectionMethods, skipItem } from "../context";
 import { normalizeSnippetSteps } from "@/services/snippetSteps";
 import { portableScope } from "@/lib/database/savedQueries";
+import { allConnections } from "@/stores/connectionStore";
 
 export const snippetsHandler: DataTypeHandler = {
   key: "snippets",
@@ -108,7 +109,9 @@ export const snippetsHandler: DataTypeHandler = {
         if (hostEids.length > 0) {
           ctx.deferred.push(async () => {
             const before = ctx.unresolved.length;
-            await save(hostEids.map(eid => linkTo(ctx, ctx.connectionEidMap, eid, snippet.name, "connection") ?? eid));
+            // A host left out of the bundle is named by its id, and may still be on this machine.
+            const here = new Set(allConnections().filter(c => !c.deleted_at).map(c => c.id));
+            await save(hostEids.map(eid => here.has(eid) ? eid : linkTo(ctx, ctx.connectionEidMap, eid, snippet.name, "connection") ?? eid));
             if (intact && ctx.unresolved.length === before) markSaved();
           });
         } else if (intact) markSaved();

@@ -41,7 +41,7 @@ const readClipboard = vi.fn(async (..._a: unknown[]) => "PASTED");
 vi.mock("@/utils/clipboard", () => ({ readClipboard: (...a: unknown[]) => readClipboard(...a) }));
 
 import { runTransferStep, defaultTransferOps, transferRemoteNeeds, executeSequenceForTargets, runSnippetSequence, previewSnippetSequence, buildSummaryMessage, buildTargetContext, resolveTerminalTargets } from "./snippetSequence";
-import type { SequenceRunResult } from "./snippetSequence";
+import type { SequencePrompt, SequenceRunResult } from "./snippetSequence";
 import type { Connection, TerminalSession } from "@/types";
 import type { Snippet } from "@/types";
 import type { LeafStep } from "./snippetFlatten";
@@ -373,6 +373,22 @@ describe("runSnippetSequence — saved targets", () => {
 
   it("runs nothing when no target is allowed", async () => {
     const res = (await runSnippetSequence(only("web"), [on("db")], () => {})) as SequenceRunResult;
+    expect(res.targets).toEqual([expect.objectContaining({ label: "db", ok: false })]);
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+
+  it("insert has nothing to do for a snippet that only transfers files", async () => {
+    const res = (await runSnippetSequence(only("web"), [on("web")], () => {}, undefined, { execute: false })) as SequenceRunResult;
+    expect(res.targets).toEqual([]);
+    expect(res.flattenErrors).toHaveLength(1);
+    expect(sftpUpload).not.toHaveBeenCalled();
+  });
+
+  it("checks the targets picked again after the prompt", async () => {
+    const steps: Snippet["steps"] = [{ kind: "transfer", from: "local", to: "remote", from_path: "/{{name}}", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" }];
+    let prompt: SequencePrompt | undefined;
+    await runSnippetSequence(only("web", { steps }), [on("web")], (p) => { prompt = p; }, undefined, { retarget: async () => [on("db")] });
+    const res = await prompt!.resume({ name: "a" });
     expect(res.targets).toEqual([expect.objectContaining({ label: "db", ok: false })]);
     expect(sftpUpload).not.toHaveBeenCalled();
   });

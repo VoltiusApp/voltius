@@ -5,6 +5,7 @@ import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { snippetMatcher } from "@/services/snippetSteps";
 import { SnippetPreview } from "./HighlightedScript";
+import { reasonTitle } from "@/components/shared/greyed";
 import type { Snippet } from "@/types";
 
 export interface SnippetChooserListProps {
@@ -17,9 +18,11 @@ export interface SnippetChooserListProps {
   showRecents?: boolean;
   /** Only this vault's snippets: what references them must resolve in the same vault. */
   vaultId?: string;
+  /** Why a snippet can't be picked here; its row is greyed out. */
+  blockOf?: (snippet: Snippet) => string | null;
 }
 
-export function SnippetChooserList({ search, onPick, renderActions, emptyAction, showRecents = true, vaultId }: SnippetChooserListProps) {
+export function SnippetChooserList({ search, onPick, renderActions, emptyAction, showRecents = true, vaultId, blockOf }: SnippetChooserListProps) {
   const { t } = useTranslation();
   const allSnippets = useRunnableSnippets();
   const snippets = useMemo(
@@ -61,7 +64,7 @@ export function SnippetChooserList({ search, onPick, renderActions, emptyAction,
             {t("hosts.snippetPicker.recent")}
           </p>
           {recents.map((s) => (
-            <Row key={s.id} snippet={s} onPick={onPick} renderActions={renderActions} />
+            <Row key={s.id} snippet={s} onPick={onPick} renderActions={renderActions} blocked={blockOf?.(s)} />
           ))}
           <p className="px-4 py-1.5 text-3xs font-bold uppercase section-label tracking-widest text-(--t-text-dim)">
             {t("hosts.snippetPicker.allSnippets")}
@@ -69,21 +72,25 @@ export function SnippetChooserList({ search, onPick, renderActions, emptyAction,
         </div>
       )}
       {filtered.map((s) => (
-        <Row key={s.id} snippet={s} onPick={onPick} renderActions={renderActions} />
+        <Row key={s.id} snippet={s} onPick={onPick} renderActions={renderActions} blocked={blockOf?.(s)} />
       ))}
     </>
   );
 }
 
-function Row({ snippet, onPick, renderActions }: {
+function Row({ snippet, onPick, renderActions, blocked }: {
   snippet: Snippet;
   onPick: (s: Snippet) => void;
   renderActions?: (s: Snippet) => React.ReactNode;
+  blocked?: string | null;
 }) {
+  const pickable = !renderActions && !blocked;
   return (
     <div
-      onClick={renderActions ? undefined : () => onPick(snippet)}
-      className={`group flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-(--t-bg-elevated) ${renderActions ? "" : "cursor-pointer"}`}
+      onClick={pickable ? () => onPick(snippet) : undefined}
+      aria-disabled={!!blocked || undefined}
+      {...reasonTitle(blocked)}
+      className={`group flex items-center gap-2.5 px-3 py-2 transition-colors ${blocked ? "opacity-50 cursor-not-allowed" : "hover:bg-(--t-bg-elevated)"} ${pickable ? "cursor-pointer" : ""}`}
     >
       <div
         className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"

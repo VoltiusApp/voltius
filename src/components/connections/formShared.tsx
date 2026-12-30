@@ -264,6 +264,7 @@ export function HostCommandFields({ connectionId, fields, markDirty }: HostComma
         onChangeText={(v) => { markDirty(); fields.setPreCommand(v); }}
         onChangeSnippetId={(v) => { markDirty(); fields.setPreSnippetId(v); }}
         vaultId={fields.vaultId}
+        connectionId={connectionId}
       />
       <HostCommandField
         slot="post"
@@ -272,6 +273,7 @@ export function HostCommandFields({ connectionId, fields, markDirty }: HostComma
         onChangeText={(v) => { markDirty(); fields.setPostCommand(v); }}
         onChangeSnippetId={(v) => { markDirty(); fields.setPostSnippetId(v); }}
         vaultId={fields.vaultId}
+        connectionId={connectionId}
       />
       <FormHint>{t("connections.common.sessionCommandsHint")}</FormHint>
       {(fields.preSnippetId || fields.postSnippetId) && (

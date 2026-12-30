@@ -140,6 +140,28 @@ describe("createCommandTracker", () => {
   });
 });
 
+describe("nested", () => {
+  it("notices a shell started from this one, also once its start has left the scrollback", () => {
+    const { tracker, at, trim } = harness();
+    at(0, "A");
+    at(0, "C");
+    expect(tracker.nested()).toBe(false);
+    at(5, "A");
+    trim(5);
+    tracker.regions();
+    expect(tracker.nested()).toBe(true);
+  });
+
+  it("stays false for commands that end", () => {
+    const { tracker, at } = harness();
+    at(0, "A");
+    at(0, "C");
+    at(3, "D;0");
+    at(3, "A");
+    expect(tracker.nested()).toBe(false);
+  });
+});
+
 describe("outputSpans", () => {
   it("spans a finished command from C to D", () => {
     const { tracker, at } = harness();

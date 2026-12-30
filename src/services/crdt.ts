@@ -33,6 +33,10 @@ export interface MergeOptions {
 // Add a field here when a new variant is added to an enum that function covers.
 const UNREADABLE_FALLBACK = new Map<string, unknown>([["connection_type", "ssh"]]);
 
+// Optional fields whose loss changes what an object may do. Clearing one moves its clock, so on equal
+// clocks a missing value was dropped by a version that can't store it, and the present one wins.
+const NEVER_LOST = new Set(["targets"]);
+
 // Equal clocks settle on the value, so both sides pick the same winner. A side
 // lacking the field (a version that can't store it) keeps its own copy, unless `fillGaps`.
 function bWins(
@@ -72,7 +76,7 @@ function mergeTwo<T extends TimestampedEntity>(a: T, b: T, { fillGaps = false }:
     const clockB = b.clocks[field] ?? "";
     const valueA = (a as Record<string, unknown>)[field];
     const valueB = (b as Record<string, unknown>)[field];
-    if (bWins(clockA, clockB, valueA, valueB, UNREADABLE_FALLBACK.get(field), fillGaps)) {
+    if (bWins(clockA, clockB, valueA, valueB, UNREADABLE_FALLBACK.get(field), fillGaps || NEVER_LOST.has(field))) {
       merged[field] = valueB;
       mergedClocks[field] = clockB;
     } else {

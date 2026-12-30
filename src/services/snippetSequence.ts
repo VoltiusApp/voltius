@@ -388,6 +388,31 @@ export function previewSnippetSequence(
   };
 }
 
+/** What Insert types: one paste, as separate ones would run into each other on the prompt line. */
+function scriptsAsOne(steps: LeafStep[]): LeafStep[] {
+  const content = steps.flatMap((s) => (s.kind === "script" ? [s.content] : [])).join("\n");
+  return [{ kind: "script", content }];
+}
+
+/** The targets every snippet in the sequence may run on, and the others with the reason. */
+function splitAllowed(snippets: Snippet[], targets: RunTarget[]): { accepted: RunTarget[]; refused: TargetRunResult[] } {
+  const connections = allConnections();
+  const refused: TargetRunResult[] = [];
+  const accepted = targets.filter((t) => {
+    const error = snippets.map((s) => targetBlock(s, connectionIdOf(t), connections)).find(Boolean);
+    if (error) refused.push({ label: targetLabel(t), ok: false, error });
+    return !error;
+  });
+  return { accepted, refused };
+}
+
+export interface SequenceOptions {
+  /** False types the scripts without running them, and skips file transfers. */
+  execute?: boolean;
+  /** Picks the targets again once the variables are filled in: a tab can have become busy meanwhile. */
+  retarget?: () => Promise<RunTarget[]>;
+}
+
 /**
  * Run a snippet sequence against targets. If the flattened sequence has
  * unfilled user variables, invokes onPrompt (which must eventually call
@@ -403,21 +428,20 @@ export async function runSnippetSequence(
   targets: RunTarget[],
   onPrompt: (p: SequencePrompt) => void,
   initialValues?: Record<string, string>,
-  execute = true,
+  { execute = true, retarget }: SequenceOptions = {},
 ): Promise<SequenceRunResult | "prompting"> {
   const origin = focusedWorkspaceWindow();
   const windowId = origin?.id ?? null;
   const flat = flattenFromStore(snippet);
-  const refused: TargetRunResult[] = [];
-  const connections = allConnections();
-  const accepted = targets.filter((t) => {
-    const error = flat.snippets.map((s) => targetBlock(s, connectionIdOf(t), connections)).find(Boolean);
-    if (error) refused.push({ label: targetLabel(t), ok: false, error });
-    return !error;
-  });
+  let { accepted, refused } = splitAllowed(flat.snippets, targets);
   if (refused.length > 0 && accepted.length === 0) return { targets: refused, flattenErrors: flat.errors };
   if (parseVariables(leafTemplateText(flat.steps)).some((v) => v.name === SUDO_PASSWORD_VAR)) {
     return { targets: [], flattenErrors: [i18n.t("snippets.sudo.mixed", { name: snippet.name, variable: SUDO_PASSWORD_TOKEN })] };
+  }
+
+  if (!execute) {
+    if (!needsTerminal(flat.steps)) return { targets: [], flattenErrors: [...flat.errors, i18n.t("snippets.targets.nothingToInsert")] };
+    flat.steps = scriptsAsOne(flat.steps);
   }
 
   // User-variable pass is one-shot (which vars prompt, modal preview): dynamic
@@ -498,7 +522,10 @@ export async function runSnippetSequence(
       userVars: vars.userVars,
       partialTemplate: vars.partialTemplate,
       initialValues: seeded,
-      resume: runWith,
+      resume: async (values) => {
+        if (retarget) ({ accepted, refused } = splitAllowed(flat.snippets, await retarget()));
+        return runWith(values);
+      },
     });
     return "prompting";
   }

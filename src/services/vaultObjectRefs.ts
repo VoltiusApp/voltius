@@ -148,6 +148,8 @@ export function planReferenceCascade(
 
   const visit = (ref: ObjectRef, obj: VaultObject) => {
     for (const dep of refsOf(cat, ref.kind, obj)) {
+      // A host brings its startup snippet, but not every other host that snippet runs on.
+      if (ref.kind === "snippet" && dep.kind === "connection" && !rootKeys.has(refKey(ref))) continue;
       const k = refKey(dep);
       if (rootKeys.has(k) || seen.has(k)) continue;
       const target = findObject(cat, dep)!;

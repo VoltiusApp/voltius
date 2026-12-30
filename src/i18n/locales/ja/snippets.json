@@ -142,6 +142,7 @@
       "count_other": "{{count}} 台のホスト",
       "executeOn": "{{hosts}} で実行",
       "insertOn": "{{hosts}} に挿入",
+      "nothingToInsert": "このスニペットはファイル転送のみのため、挿入する内容がありません",
       "onlyOn": "{{hosts}} でのみ実行できます",
       "noneLeft": "このスニペットの保存済みホストに、利用できるものがありません",
       "manyTabs_other": "このスニペットは新しいタブを {{count}} 個開きます。"

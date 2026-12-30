@@ -31,6 +31,15 @@ describe("snippet targets", () => {
     expect(plan.map((t) => t.id)).toEqual(["a"]);
   });
 
+  it("leaves them behind when the snippet only comes along with a host", () => {
+    const c = cat({
+      connections: [conn("a", { pre_snippet_id: "s" }), conn("b")],
+      snippets: [snippet("s", { targets: { connection_ids: ["a", "b"], tags: [] } })],
+    });
+    const plan = planReferenceCascade(c, [{ kind: "connection", id: "a" }], "team", "copy");
+    expect(plan.map((t) => t.id)).toEqual(["s"]);
+  });
+
   it("points a pasted snippet at the copies, keeping its tags", () => {
     expect(relinkedFields("snippet", targeted, new Map([["connection:a", "a2"]]))).toEqual({
       steps: [], targets: { connection_ids: ["a2", "gone"], tags: ["prod"] },

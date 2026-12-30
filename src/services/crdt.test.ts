@@ -158,6 +158,23 @@ describe("a build that cannot read a connection type", () => {
   });
 });
 
+describe("a build that cannot store a snippet's hosts", () => {
+  type Snip = TimestampedEntity & { targets?: { connection_ids: string[]; tags: string[] } };
+  const targeted: Snip = { id: "s1", updated_at: T1, clocks: { targets: T1 }, targets: { connection_ids: ["web"], tags: [] } };
+  const dropped: Snip = { id: "s1", updated_at: T1, clocks: { targets: T1 } };
+
+  it("gets them back after an update, whichever side merges", () => {
+    for (const [local, remote] of [[targeted, dropped], [dropped, targeted]]) {
+      expect(mergeEntities([local], [remote])[0].targets).toEqual(targeted.targets);
+    }
+  });
+
+  it("still lets someone remove them", () => {
+    const cleared: Snip = { ...dropped, updated_at: T2, clocks: { targets: T2 } };
+    expect(mergeEntities([targeted], [cleared])[0].targets).toBeUndefined();
+  });
+});
+
 describe("a build that cannot store sort_key", () => {
   type Host = TimestampedEntity & { sort_key?: string };
   const keyed: Host = { id: "c1", updated_at: T1, clocks: { sort_key: T1 }, sort_key: "V" };

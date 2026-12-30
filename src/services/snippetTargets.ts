@@ -13,15 +13,14 @@ type Targeted = Pick<Snippet, "targets"> & { vault_id?: string };
 const teamOf = (o: { vault_id?: string }): string | null =>
   resolveTeamIdFromCollections(o.vault_id, useTeamStore.getState().teams, useVaultStore.getState().vaults);
 
-export const hasSavedTargets = ({ targets }: Targeted): boolean =>
-  !!targets && targets.connection_ids.length + targets.tags.length > 0;
+/** An empty list counts: with its last host removed, a snippet is blocked, not free to run anywhere. */
+export const hasSavedTargets = ({ targets }: Targeted): boolean => !!targets;
 
 const isTarget = ({ targets }: Targeted, c: Connection): boolean =>
   !!targets && (targets.connection_ids.includes(c.id) || c.tags.some((tag) => targets.tags.includes(tag)));
 
 /** A team snippet reaches its team's hosts only, so a tag never picks up a teammate's own hosts. */
 export function savedTargetHosts(snippet: Targeted, connections: Connection[]): Connection[] {
-  if (!hasSavedTargets(snippet)) return [];
   const team = teamOf(snippet);
   return connections.filter((c) => !c.deleted_at && isShellHost(c) && isTarget(snippet, c) && (!team || teamOf(c) === team));
 }
