@@ -82,7 +82,11 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
         if (e.shiftKey && (doc.activeElement === first || doc.activeElement === dialog)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
       }
-      if (e.key === "Enter" && onEnter) { e.stopPropagation(); onEnter(); }
+      if (e.key === "Enter" && onEnter) {
+        e.stopPropagation();
+        // A focused button or link, Cancel included, answers Enter itself.
+        if (!doc.activeElement?.matches("button,a[href],summary")) onEnter();
+      }
     };
     doc.addEventListener("keydown", handler);
     return () => doc.removeEventListener("keydown", handler);

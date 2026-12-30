@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In a dialog, pressing Enter with Cancel focused now cancels, instead of confirming the action.
 - Serial hosts now use the terminal encoding set in their settings.
 - Proxmox container and snapshot selections now reset when switching or disconnecting SSH sessions, so actions never use a previous host’s selection (#1333).
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
