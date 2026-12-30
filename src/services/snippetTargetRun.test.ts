@@ -96,9 +96,11 @@ test("skips hosts the user may not connect to, and says when none is left", asyn
   expect(h.notify).toHaveBeenCalledTimes(2);
 });
 
-test("the sudo password goes to the open tabs of the saved hosts, and asks for those out of sight", async () => {
+test("the sudo password goes to the open tabs of the saved hosts, and asks for those out of sight or on another host", async () => {
   const sudo = snippet(["web", "db"], { steps: [{ kind: "script", content: "{{connection.sudo_password}}" }] });
   await runOnSavedTargets(sudo, true);
   const [, open, , mustAsk] = h.sudo.mock.calls[0] as [Snippet, TerminalSession[], boolean, (id: string) => boolean];
   expect(open.map((s) => [s.id, mustAsk(s.id)])).toEqual([["tab-web", false], ["tab-db", true]]);
+  h.elsewhere.add("tab-web");
+  expect(mustAsk("tab-web")).toBe(true);
 });

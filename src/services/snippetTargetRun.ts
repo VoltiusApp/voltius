@@ -53,9 +53,9 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
     const ids = new Set(hosts.map((c) => c.id));
     const open = useSessionStore.getState().sessions.filter((s) => ids.has(s.connectionId) && isRunnableSession(s));
     if (open.length === 0) return notifySnippets(i18n.t("terminal.shared.noActiveSession"), "warning");
-    // Out of sight, the prompt can be that of an ssh to another host.
-    const { isTerminalShown } = await import("@/hooks/useTerminal");
-    return runSudoPasswordSnippet(snippet, open, execute, (id) => !isTerminalShown(id));
+    // The prompt can be that of an ssh to another host.
+    const { isTerminalShown, onFirstHost } = await import("@/hooks/useTerminal");
+    return runSudoPasswordSnippet(snippet, open, execute, (id) => !isTerminalShown(id) || !onFirstHost(id));
   }
 
   const targets = await runTargets(hosts);

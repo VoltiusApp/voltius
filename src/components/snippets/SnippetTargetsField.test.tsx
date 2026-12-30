@@ -62,10 +62,10 @@ test("finds a tag by tag and vault name, and Enter picks the first match but nev
   expect(saved?.tags).toHaveLength(1);
 });
 
-test("a tag of the snippet's own vault is saved without a vault, and removed by its chip", () => {
+test("a tag of the snippet's own vault is saved with it too, and removed by its chip", () => {
   const { container } = render(<Harness />);
   fireEvent.keyDown(search(container, "prod personal"), { key: "Enter" });
-  expect(saved?.tags).toEqual([{ tag: "prod" }]);
+  expect(saved?.tags).toEqual([{ tag: "prod", vault_id: "personal" }]);
   fireEvent.click(screen.getByLabelText("shared.tagSelector.removeTag"));
   expect(saved?.tags).toEqual([]);
 });

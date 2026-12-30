@@ -21,8 +21,10 @@ export const vaultIdOf = (o: { vault_id?: string }): string => teamOf(o) ?? o.va
 
 const tagKey = (vaultId: string, tag: string) => `${vaultId}/${tag}`;
 
+export const vaultIdOfTag = ({ vault_id }: SnippetTargetTag, snippet: Targeted): string => vaultIdOf({ vault_id: vault_id ?? snippet.vault_id });
+
 /** Names a tag together with its vault. */
-export const targetTagKey = ({ tag, vault_id }: SnippetTargetTag, snippet: Targeted): string => tagKey(vault_id ?? vaultIdOf(snippet), tag);
+export const targetTagKey = (target: SnippetTargetTag, snippet: Targeted): string => tagKey(vaultIdOfTag(target, snippet), target.tag);
 
 /** The hosts a snippet's targets may name: a team snippet reaches its team's hosts only, as teammates see no others. */
 export function targetableHosts(snippet: Targeted, connections: Connection[]): Connection[] {

@@ -42,7 +42,7 @@ export interface CommandTracker {
   /** Feed the host name of an OSC 7 report. */
   hostReported(name: string): void;
   /** The last prompt named the host the terminal started on, and no shell was started inside another.
-   *  False when unsure: many shells don't name their host. */
+   *  False when unsure: many shells don't name their host, and bash before 4.4 reports no command start. */
   onFirstHost(): boolean;
   /** Output spans that intersect lines `[top, bottom)`, oldest first. Text above the first prompt counts as output. */
   outputSpans(top: number, bottom: number, bufferEnd: number): OutputSpan[];
@@ -71,6 +71,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
   let firstPrompt: LineMark | null = null;
   let firstHost: string | null = null;
   let nested = false;
+  let reportsStart = false;
 
   const isRunning = (t: Tracked) => t === tracked[tracked.length - 1] && !!t.output && t.endedAt === null;
 
@@ -135,6 +136,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       current.input = { mark, col: source.col() };
     },
     C: (current) => {
+      reportsStart = true;
       if (current?.output) return;
       const mark = source.mark();
       if (!mark) return;
@@ -181,7 +183,7 @@ export function createCommandTracker(source: CommandMarkSource): CommandTracker 
       const last = tracked[tracked.length - 1];
       if (last) last.host = name;
     },
-    onFirstHost: () => !nested && firstHost !== null && tracked[tracked.length - 1]?.host === firstHost,
+    onFirstHost: () => reportsStart && !nested && firstHost !== null && tracked[tracked.length - 1]?.host === firstHost,
     outputSpans(top, bottom, bufferEnd) {
       dropTrimmed();
       const spans: OutputSpan[] = [];

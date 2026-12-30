@@ -8,7 +8,7 @@ import { TagPicker, type TagOption } from "@/components/shared/TagSelector";
 import { useAllConnections } from "@/hooks/useAllConnections";
 import { useConnectCheck } from "@/hooks/useCanConnect";
 import { useVaultOptions } from "@/hooks/useVaultOptions";
-import { hasSavedTargets, hostNames, savedTargetHosts, targetTagKey, targetableHosts, vaultIdOf } from "@/services/snippetTargets";
+import { hasSavedTargets, hostNames, savedTargetHosts, targetTagKey, targetableHosts, vaultIdOf, vaultIdOfTag } from "@/services/snippetTargets";
 import { useTeamStore } from "@/stores/teamStore";
 import type { SnippetTargetTag, SnippetTargets } from "@/types";
 import { compareStrings } from "@/utils/localeFormat";
@@ -40,13 +40,11 @@ export function SnippetTargetsField({ value: targets, vaultId, onChange }: {
     const option = (target: SnippetTargetTag): TagOption => {
       const key = targetTagKey(target, snippet);
       tagOf.set(key, target);
-      const id = target.vault_id ?? own;
+      const id = vaultIdOfTag(target, snippet);
       return { key, tag: target.tag, vault: vaults.length > 1 && (!inTeam || id !== own) ? { id, name: names.get(id) ?? "" } : undefined };
     };
-    const found = targetableHosts(snippet, connections).flatMap((c) => {
-      const id = vaultIdOf(c);
-      return c.tags.map((tag) => option(id === own ? { tag } : { tag, vault_id: id }));
-    });
+    // Always with its vault: moved elsewhere, the snippet must not pick up that vault's hosts.
+    const found = targetableHosts(snippet, connections).flatMap((c) => c.tags.map((tag) => option({ tag, vault_id: vaultIdOf(c) })));
     return {
       options: [...new Map(found.map((o) => [o.key, o])).values()]
         .sort((a, b) => compareStrings(a.tag, b.tag) || compareStrings(a.vault?.name ?? "", b.vault?.name ?? "")),

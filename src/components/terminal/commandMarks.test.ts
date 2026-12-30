@@ -152,13 +152,22 @@ describe("onFirstHost", () => {
     const h = harness();
     expect(h.tracker.onFirstHost()).toBe(false);
     prompt(h, 0, "web");
-    expect(h.tracker.onFirstHost()).toBe(true);
     h.at(0, "C");
+    prompt(h, 2, "web");
+    expect(h.tracker.onFirstHost()).toBe(true);
+    h.at(2, "C");
     prompt(h, 5, "db");
     expect(h.tracker.onFirstHost()).toBe(false);
     h.at(5, "C");
     prompt(h, 9, "web");
     expect(h.tracker.onFirstHost()).toBe(true);
+  });
+
+  it("is false until the shell has reported the start of a command", () => {
+    const h = harness();
+    prompt(h, 0, "web");
+    prompt(h, 3, "web");
+    expect(h.tracker.onFirstHost()).toBe(false);
   });
 
   it("is false for a prompt that names no host", () => {

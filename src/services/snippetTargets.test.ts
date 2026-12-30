@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Connection, SnippetTargets } from "@/types";
 import { useTeamStore } from "@/stores/teamStore";
+import { useVaultStore } from "@/stores/vaultStore";
 import { hasSavedTargets, savedTargetHosts, targetBlock } from "./snippetTargets";
 
 const host = (id: string, over: Partial<Connection> = {}): Connection =>
@@ -10,7 +11,11 @@ const targets = (connection_ids: string[], tags: string[] = []): { targets: Snip
 const ids = (hosts: Connection[]) => hosts.map((c) => c.id);
 
 const initialTeam = useTeamStore.getState();
-afterEach(() => useTeamStore.setState(initialTeam, true));
+const initialVaults = useVaultStore.getState();
+afterEach(() => {
+  useTeamStore.setState(initialTeam, true);
+  useVaultStore.setState(initialVaults, true);
+});
 
 describe("savedTargetHosts", () => {
   it("adds up picked and tagged hosts, each once", () => {
@@ -38,6 +43,16 @@ describe("savedTargetHosts", () => {
     expect(found([{ tag: "prod", vault_id: "ops" }])).toEqual(["theirs"]);
     expect(found([{ tag: "prod" }, { tag: "prod", vault_id: "lab" }])).toEqual(["mine", "other"]);
     expect(found([{ tag: "prod" }], ["other"])).toEqual(["mine", "other"]);
+  });
+
+  it("does not switch to the new vault's hosts when the snippet moves, and follows a vault that becomes a team", () => {
+    const tagged = { targets: { connection_ids: [], tags: [{ tag: "prod", vault_id: "lab" }] } };
+    const hosts = [host("lab", { tags: ["prod"], vault_id: "lab" }), host("team", { tags: ["prod"], vault_id: "ops" })];
+    useTeamStore.setState({ teams: [{ id: "ops", name: "Ops", role_ids: [] }] as never });
+    expect(savedTargetHosts({ ...tagged, vault_id: "ops" }, hosts)).toEqual([]);
+    useVaultStore.setState({ vaults: [{ id: "lab", name: "Lab", teamId: "t-lab" }] as never });
+    useTeamStore.setState({ teams: [{ id: "t-lab", name: "Lab", role_ids: [] }] as never });
+    expect(ids(savedTargetHosts({ ...tagged, vault_id: "personal" }, [host("lab", { tags: ["prod"], vault_id: "t-lab" })]))).toEqual(["lab"]);
   });
 });
 
