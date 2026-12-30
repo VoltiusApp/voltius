@@ -1,6 +1,7 @@
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
 import { useEffect, useId, useRef } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
+import { answersEnter } from "@/utils/answersEnter";
 
 interface Props {
   onClose: () => void;
@@ -84,8 +85,10 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
       }
       if (e.key === "Enter" && onEnter) {
         e.stopPropagation();
-        // A focused button or link, Cancel included, answers Enter itself.
-        if (!doc.activeElement?.matches("button,a[href],summary")) onEnter();
+        if (answersEnter(doc.activeElement)) return;
+        // Closing gives focus back to the opener, which this same key press would click.
+        e.preventDefault();
+        onEnter();
       }
     };
     doc.addEventListener("keydown", handler);
