@@ -54,6 +54,15 @@ test("a run opens its results and keeps each host's output, also when a characte
   expect(results().map((r) => [r.status, r.output])).toEqual([["done", "é\n"], ["running", ""]]);
 });
 
+test("the host's environment variables go with the command", async () => {
+  const run = backgroundRun(snippet);
+  const withEnv = { ...web, env_vars: [{ id: "e", key: "DIR", value: "/srv" }] } as Connection;
+  run.start([withEnv, db]);
+  await run.script(withEnv, "ls");
+  await run.script(db, "ls");
+  expect(h.invoke.mock.calls.map(([, args]) => (args as { envVars: unknown }).envVars)).toEqual([[["DIR", "/srv"]], []]);
+});
+
 test.each([1, null])("exit status %s is a failure", async (code) => {
   h.invoke.mockResolvedValue(code);
   const run = backgroundRun(snippet);

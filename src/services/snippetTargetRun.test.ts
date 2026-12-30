@@ -74,6 +74,13 @@ test("looks at the tabs again after the variables are filled in", async () => {
   expect(reached(await retarget())).toEqual(["new web"]);
 });
 
+test("a background run checks its hosts again after the variables are filled in", async () => {
+  await runOnSavedTargets(snippet(["web"], { targets: { connection_ids: ["web"], tags: [], background: true } }), true);
+  const { headless, retarget } = h.run.mock.calls[0][4] as { headless?: unknown; retarget: () => Promise<RunTarget[]> };
+  expect(headless).toBeDefined();
+  expect(reached(await retarget())).toEqual(["new web"]);
+});
+
 test("asks before opening many tabs, and looks again on the answer", async () => {
   const many = Array.from({ length: 11 }, (_, i) => host(`h${i}`));
   useConnectionStore.setState({ connections: [host("web"), ...many] });

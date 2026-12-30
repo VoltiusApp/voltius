@@ -66,6 +66,8 @@ export const BACKEND_ERROR_CODES = [
   "host-patterns-too-long",
   "authority-key-invalid",
   "authority-key-unsupported",
+  "command-lines-unsupported",
+  "command-env-unavailable",
   "login-rejected",
   "resource-locked",
   "vault-locked",

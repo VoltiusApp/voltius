@@ -60,6 +60,8 @@
     "ssh-tailscale-check-denied": "Tailscale がこの SSH セッションを承認しませんでした。Tailscale SSH のポリシーを確認するか、もう一度試してブラウザーでの確認を承認してください。",
     "ssh-tailscale-check-timeout": "Tailscale SSH の認証が {{minutes}} 分以内に完了しませんでした。接続を再試行してください。",
     "ssh-tailscale-check-required": "このホストの Tailscale SSH にはブラウザーでの確認が必要です。ターミナルを開いて確認を承認し、もう一度お試しください。",
+    "command-lines-unsupported": "何も実行されませんでした: このホストの Windows コマンドプロンプトは、バックグラウンドでは 1 行しか実行できません。コマンドを && で 1 行にまとめるか、スニペットをターミナルで実行してください。",
+    "command-env-unavailable": "何も実行されませんでした: このホストの環境変数を設定できませんでした。",
     "login-rejected": "サーバーがユーザー名またはパスワードを拒否しました",
     "resource-locked": "ファイルがサーバー上でロックされています — 他のユーザーが開いている可能性があります",
     "vault-locked": "$t(common.error.vaultLocked)",

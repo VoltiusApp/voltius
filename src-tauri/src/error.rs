@@ -112,6 +112,9 @@ error_codes! {
     HostPatternsTooLong,
     AuthorityKeyInvalid,
     AuthorityKeyUnsupported,
+    // Commands run in the background.
+    CommandLinesUnsupported,
+    CommandEnvUnavailable,
     // HTTP file servers (WebDAV).
     LoginRejected,
     ResourceLocked,

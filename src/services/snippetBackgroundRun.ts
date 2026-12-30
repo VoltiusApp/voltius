@@ -7,6 +7,7 @@ import { dialAsLastHop } from "@/services/sftpTarget";
 import { appendOutput, isRunning, useSnippetRunStore, type HostRun } from "@/stores/snippetRunStore";
 import type { Connection, Snippet } from "@/types";
 import { assertNotAborted } from "@/utils/abort";
+import { envPairs } from "@/utils/envPairs";
 
 const FLUSH_MS = 100;
 
@@ -32,7 +33,7 @@ async function runCommand(conn: Connection, runId: string, command: string, sign
   });
   try {
     return await withConnectPrompts("ssh-auth-prompt", runId, conn, false, () =>
-      invoke<number | null>("ssh_run_command", { runId, ...dial, command, onOutput }));
+      invoke<number | null>("ssh_run_command", { runId, ...dial, envVars: envPairs(conn), command, onOutput }));
   } finally {
     pending += decoder.decode();
     flush();

@@ -46,7 +46,7 @@ export async function runOnSavedTargets(snippet: Snippet, execute: boolean): Pro
       targets: hosts.map((c) => ({ connectionId: c.id, connectionName: connectionDisplayName(c), sessionType: "ssh" })),
     });
     surfaceSessions(targets.flatMap((target) => (target.kind === "session" ? [target.sessionId] : [])), scope);
-    const options = headless ? { execute, headless } : { execute, retarget: () => runTargets(hosts) };
+    const options = { execute, headless, retarget: async () => (headless ? targets : runTargets(hosts)) };
     const result = await runSnippetSequence(snippet, targets, useSnippetStore.getState().enqueuePendingSequence, undefined, options);
     if (result !== "prompting") reportSequenceResult(result);
   };
