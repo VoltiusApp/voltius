@@ -19,6 +19,7 @@ const TERMINAL_ROWS = [
   "toggles.paste-image-as-path",
   "toggles.ctrl-copy-paste-to-terminal",
   "toggles.command-history",
+  "toggles.collapse-snippet-folders",
   "toggles.volume-down-ctrl",
   "toggles.keyword-highlight",
 ];

@@ -7,9 +7,12 @@ import { useSnippetStore, type SnippetDraft } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useConnectionStore } from "@/stores/connectionStore";
+import { useToggle } from "@/stores/toggleSettingsStore";
+import { useUIStore } from "@/stores/uiStore";
 import type { SnippetPendingInject } from "@/services/snippetRunCore";
 import { runSnippetIntoSessions } from "@/services/snippetRun";
 import { injectPendingSnippet } from "@/services/snippetPendingInject";
+import { FoldAllButtons } from "@/components/layout/SidePanelColumn";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { PickerSurface } from "@/components/shared/PickerSurface";
 import { MenuItemList, type ContextMenuItem } from "@/components/shared/ContextMenu";
@@ -25,6 +28,7 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { itemsInFolderSubtree } from "@/utils/folderTree";
 import { copyingRulesOf } from "@/services/ruleSetIntent";
 import { snippetToForm } from "@/utils/snippetForm";
+import { toggled } from "@/utils/toggled";
 import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import type { Snippet, Folder, SnippetFormData, FolderFormData } from "@/types";
 import type { Connection } from "@/types";
@@ -231,6 +235,35 @@ function SnippetRow({
   );
 }
 
+// ─── Folder collapse ──────────────────────────────────────────────────────────
+
+/** One state for every folder plus the exceptions to it, so a folder that loads later follows the rest. */
+interface FolderCollapse {
+  all: boolean;
+  except: ReadonlySet<string>;
+}
+
+const everyFolder = (all: boolean): FolderCollapse => ({ all, except: new Set() });
+
+function useFolderCollapse() {
+  const [startCollapsed] = useToggle("collapse-snippet-folders");
+  const panelOpen = useUIStore((s) => s.rightPanelOpen);
+  const [collapse, setCollapse] = useState(() => everyFolder(startCollapsed));
+  const [wasOpen, setWasOpen] = useState(panelOpen);
+
+  // Closing the side panel only slides it away, so reopening it does not remount this component.
+  if (panelOpen !== wasOpen) {
+    setWasOpen(panelOpen);
+    if (panelOpen && startCollapsed) setCollapse(everyFolder(true));
+  }
+
+  return {
+    isCollapsed: (id: string) => collapse.all !== collapse.except.has(id),
+    toggleFolder: (id: string) => setCollapse((c) => ({ ...c, except: toggled(c.except, id) })),
+    setAllCollapsed: (all: boolean) => setCollapse(everyFolder(all)),
+  };
+}
+
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
 export function SnippetsPanel() {
@@ -264,7 +297,7 @@ export function SnippetsPanel() {
   const [editingFolder, setEditingFolder] = useState<Folder | null | "new">(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<Folder | null>(null);
   const [pendingInject, setPendingInject] = useState<SnippetPendingInject | null>(null);
-  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
+  const { isCollapsed, toggleFolder, setAllCollapsed } = useFolderCollapse();
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   const [draft, setDraft] = useState<SnippetDraft | null>(null);
@@ -343,21 +376,7 @@ export function SnippetsPanel() {
     await createSnippet(copyingRulesOf({ ...snippetToForm(snippet), name: `${snippet.name} (copy)`, favorite: false }, snippet.id));
   }
 
-  function toggleFolderCollapse(id: string) {
-    setCollapsedFolders((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleSection(name: string) {
-    setCollapsedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name); else next.add(name);
-      return next;
-    });
-  }
+  const toggleSection = (name: string) => setCollapsedSections((prev) => toggled(prev, name));
 
   function renderSnippetRow(snippet: Snippet) {
     const dimmed = !isContextuallyRelevant(snippet, activeConn);
@@ -397,7 +416,9 @@ export function SnippetsPanel() {
     }
   }
 
-  const hasQuery = query.length > 0;
+  const hasQuery = query.trim() !== "";
+  // A search shows every match, so there is nothing to collapse until it is cleared.
+  const foldersFixed = hasQuery || byFolder.size === 0;
 
   // Slide-in editor takes over the whole panel — same pattern as SnippetPickerPanel
   if (editingSnippetId !== null) {
@@ -426,7 +447,7 @@ export function SnippetsPanel() {
   return (
     <div className="flex flex-col h-full">
       {/* Search + Add */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b shrink-0" style={{ borderColor: "var(--t-border)" }}>
+      <div className="flex items-center gap-1 px-3 py-2 border-b shrink-0" style={{ borderColor: "var(--t-border)" }}>
         <div className="flex-1 relative">
           <Icon icon="lucide:search" width={12}
             className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -435,6 +456,9 @@ export function SnippetsPanel() {
             placeholder={t("terminal.snippets.searchPlaceholder")}
             className="w-full pl-6 pr-2 py-1 text-xs rounded-sm border outline-hidden"
             style={{ background: "var(--t-bg-input)", borderColor: "var(--t-border)", color: "var(--t-text-primary)" }} />
+        </div>
+        <div className="flex items-center shrink-0">
+          <FoldAllButtons disabled={foldersFixed} onChange={setAllCollapsed} />
         </div>
         <button onClick={() => openSnippetEditor("new")} title={t("terminal.snippets.newSnippetTitle")}
           className="w-7 h-7 flex items-center justify-center rounded-lg shrink-0"
@@ -486,15 +510,16 @@ export function SnippetsPanel() {
         {folders.map((folder) => {
           const folderSnippets = byFolder.get(folder.id) ?? [];
           if (folderSnippets.length === 0) return null;
-          const isCollapsed = collapsedFolders.has(folder.id);
+          const collapsed = !hasQuery && isCollapsed(folder.id);
           return (
             <div key={folder.id}>
               <div className="flex items-center justify-between"
                 onMouseEnter={(e) => (e.currentTarget.style.background = "var(--t-bg-elevated)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
                 <button className="flex-1 flex items-center gap-2 px-3 py-1.5 text-left"
-                  onClick={() => toggleFolderCollapse(folder.id)}>
-                  <Icon icon={isCollapsed ? "lucide:chevron-right" : "lucide:chevron-down"}
+                  aria-expanded={!collapsed}
+                  onClick={() => { if (!hasQuery) toggleFolder(folder.id); }}>
+                  <Icon icon={collapsed ? "lucide:chevron-right" : "lucide:chevron-down"}
                     width={11} style={{ color: "var(--t-text-muted)" }} />
                   <FolderGlyph folder={folder} width={13} />
                   <span className="text-2xs font-medium" style={{ color: "var(--t-text-primary)" }}>
@@ -521,7 +546,7 @@ export function SnippetsPanel() {
                   </button>
                 </div>
               </div>
-              {!isCollapsed && folderSnippets.map(renderSnippetRow)}
+              {!collapsed && folderSnippets.map(renderSnippetRow)}
             </div>
           );
         })}

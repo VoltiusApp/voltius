@@ -5,6 +5,10 @@
         "title": "命令历史",
         "desc": "记录在终端中运行的命令。只有终端回显的行才会保存，因此在隐藏输入的提示符处键入的密码永远不会被保存。以空格开头的行不会被保存。关闭后停止记录；已保存的内容会保留，直到你在历史面板中清除。"
       },
+      "collapseSnippetFolders": {
+        "title": "折叠代码片段文件夹",
+        "desc": "在终端中打开代码片段面板时，默认折叠所有文件夹。"
+      },
       "heading": "终端行为",
       "preferredShell": {
         "title": "首选 Shell"
@@ -1550,6 +1554,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "命令历史"
+      },
+      "collapseSnippetFolders": {
+        "label": "折叠代码片段文件夹"
       },
       "cursorBlink": { "label": "光标闪烁" },
       "scrollMinimap": { "label": "滚动小地图" },
