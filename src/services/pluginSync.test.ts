@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   manifests: {} as Record<string, { deviceName?: string }>,
   known: {} as Record<string, { name?: string }>,
   typeSynced: true,
+  platform: "windows",
   market: {
     installing: new Set<string>(),
     installedMeta: [] as InstalledPluginMeta[],
@@ -75,6 +76,10 @@ vi.mock("@/stores/crossDeviceSessionsStore", () => ({
   useCrossDeviceSessionsStore: { getState: () => ({ manifests: h.manifests }) },
 }));
 vi.mock("@/stores/lanSyncStore", () => ({ useLanSyncStore: { getState: () => ({ known: h.known }) } }));
+vi.mock("@/utils/platform", async (orig) => ({
+  ...(await orig<typeof import("@/utils/platform")>()),
+  getPlatform: async () => h.platform,
+}));
 vi.mock("@/services/loginSyncGate", () => ({ whenLoginSyncSettled: h.loginSettled }));
 vi.mock("@/services/cliPlugins", () => ({ PERMISSIONS_GREW: h.GREW, installWithConsent: h.installWithConsent }));
 vi.mock("@/plugins/domains/plugins", () => ({ uninstallPlugin: h.uninstallPlugin }));
@@ -116,6 +121,7 @@ beforeEach(() => {
   h.manifests = {};
   h.known = {};
   h.typeSynced = true;
+  h.platform = "windows";
   h.toggleExcluded.mockImplementation((id: string) => {
     if (!h.excluded.delete(id)) h.excluded.add(id);
   });
@@ -452,6 +458,26 @@ describe("reconcileSyncedPlugins", () => {
     await reconcileAfterBoot();
 
     expect(h.installWithConsent).not.toHaveBeenCalled();
+  });
+
+  it("leaves desktop-only plugins out on a phone and still installs the rest", async () => {
+    h.platform = "android";
+    h.entries = [synced("p2"), synced("p3")];
+    h.market.catalog = [entry({ id: "p2", desktopOnly: true }), entry({ id: "p3" })];
+
+    await reconcileAfterBoot();
+
+    expect(h.installWithConsent).toHaveBeenCalledOnce();
+    expect(h.installWithConsent).toHaveBeenCalledWith(target({ id: "p3", sourceId: "voltius" }), ["net"], SYNC);
+  });
+
+  it("installs desktop-only plugins on desktop", async () => {
+    h.entries = [synced("p2")];
+    h.market.catalog = [entry({ id: "p2", desktopOnly: true })];
+
+    await reconcileAfterBoot();
+
+    expect(h.installWithConsent).toHaveBeenCalledOnce();
   });
 
   it("skips retired and unverifiable entries", async () => {

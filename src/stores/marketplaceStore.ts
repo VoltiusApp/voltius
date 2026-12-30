@@ -10,11 +10,12 @@ import { appFetch } from "@/services/http";
 import { PluginHashMismatchError, resolveVerifiedHash } from "@/plugins/integrity";
 import { assertValidPluginId, isValidPluginId } from "@/plugins/pluginId";
 import { isRetiredPlugin } from "@/plugins/retired";
-import { PluginBundleError, PluginInstallInProgressError, PluginInstallManagedError } from "@/plugins/installErrors";
+import { DesktopOnlyPluginError, PluginBundleError, PluginInstallInProgressError, PluginInstallManagedError } from "@/plugins/installErrors";
 import { satisfiesMinAppVersion, MinAppVersionError, beatsSeededVersion, isParsableVersion } from "@/plugins/version";
 import { useSeededTombstoneStore, loadSeededEntries } from "@/stores/seededTombstoneStore";
 import { recordUserInstall, recordUserUninstall } from "@/services/pluginSync";
 import { recordedPlugin } from "@/plugins/floor";
+import { getPlatform, isMobilePlatform } from "@/utils/platform";
 
 export { PluginInstallManagedError };
 
@@ -211,12 +212,17 @@ function externalPluginActive(manifestId: string): boolean {
   return usePluginRegistryStore.getState().isEnabled(manifestId, true);
 }
 
-/** Fetches an external plugin's files and verifies them against the catalogue entry's hashes. */
-async function fetchVerifiedBundle(plugin: MarketplacePlugin, reviewedManifestText: string | undefined) {
+async function assertRunsHere(plugin: Pick<PluginManifest, "id" | "desktopOnly" | "minAppVersion">): Promise<void> {
+  if (plugin.desktopOnly && isMobilePlatform(await getPlatform())) throw new DesktopOnlyPluginError(plugin.id);
   const appVersion = await resolveAppVersion();
   if (appVersion !== null && !satisfiesMinAppVersion(plugin, appVersion)) {
     throw new MinAppVersionError(plugin.minAppVersion!, appVersion);
   }
+}
+
+/** Fetches an external plugin's files and verifies them against the catalogue entry's hashes. */
+async function fetchVerifiedBundle(plugin: MarketplacePlugin, reviewedManifestText: string | undefined) {
+  await assertRunsHere(plugin);
 
   const base = plugin.repo.startsWith("http")
     ? plugin.repo
@@ -252,6 +258,9 @@ async function fetchVerifiedBundle(plugin: MarketplacePlugin, reviewedManifestTe
       `Catalogue id "${plugin.id}" does not match the bundle's manifest id "${manifest.id}".`,
     );
   }
+
+  // An entry the catalogue no longer lists is rebuilt from its recorded repo and hash and has lost the flag.
+  await assertRunsHere({ id: manifest.id, desktopOnly: manifest.desktopOnly });
 
   // Integrity: refuse to execute a bundle that doesn't match its reviewed hash.
   // Both hashes must verify before anything is written — a failed check must
@@ -446,10 +455,7 @@ export async function readLocalBundle(path: string): Promise<LocalPluginBundle> 
   if (!isValidPluginId(manifest.id) || isRetiredPlugin(manifest.id)) {
     throw new PluginBundleError("badId", { id: String(manifest.id) });
   }
-  const appVersion = await resolveAppVersion();
-  if (appVersion !== null && !satisfiesMinAppVersion(manifest, appVersion)) {
-    throw new MinAppVersionError(manifest.minAppVersion!, appVersion);
-  }
+  await assertRunsHere(manifest);
   return { manifest, manifestText: files.manifest, jsText: files.indexJs, cssText: files.css ?? undefined };
 }
 

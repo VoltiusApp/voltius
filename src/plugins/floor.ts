@@ -21,6 +21,7 @@ export function floorPluginFrom(entry: SeededEntry, icon?: string): MarketplaceP
     tags: [],
     permissions: manifest.permissions,
     theme: false,
+    desktopOnly: manifest.desktopOnly,
     icon,
     sourceId: "builtin",
     builtin: true,

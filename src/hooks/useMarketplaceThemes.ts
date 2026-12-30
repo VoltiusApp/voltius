@@ -6,11 +6,12 @@ import { getLoadedPlugins } from "@/plugins/runtime";
 import { FIRST_PARTY_SOURCE, useMarketplaceStore, type MarketplacePlugin } from "@/stores/marketplaceStore";
 import { usePluginStore } from "@/stores/pluginStore";
 import { installLocked, useInstallPolicy } from "@/stores/pluginRegistryStore";
-import { satisfiesMinAppVersion } from "@/plugins/version";
+import { translateWith } from "@/i18n/translate";
+import { installBlock } from "@/plugins/installBlock";
 import { useThemeStore } from "@/stores/themeStore";
 import { DEFAULT_THEME_ID } from "@/themes/presets";
 import type { AppTheme } from "@/themes/types";
-import { useIsAndroid } from "@/utils/platform";
+import { useIsMobile } from "@/utils/platform";
 import {
   availableThemeEntries, isThemeOnly, parsePreview, pluginThemeIdsFor, type ThemePreviewPalette,
 } from "@/themes/marketplaceThemes";
@@ -44,7 +45,7 @@ export function useMarketplaceThemes(): {
   const catalogLoading = useMarketplaceStore((s) => s.catalogLoading);
   const pluginThemes = usePluginStore((s) => s.pluginThemes);
   const installAllowed = useInstallPolicy();
-  const isAndroid = useIsAndroid();
+  const isMobile = useIsMobile();
   const { busy, startInstall, modal, notifyError } = usePluginInstaller();
 
   const sourceNameOf = (entry: MarketplacePlugin) =>
@@ -54,11 +55,8 @@ export function useMarketplaceThemes(): {
 
   const disabledReasonOf = (entry: MarketplacePlugin) => {
     if (!installAllowed(entry.id)) return t("settings.plugins.browse.installsOff");
-    if (appVersion !== null && !satisfiesMinAppVersion(entry, appVersion)) {
-      return t("settings.plugins.browse.requiresVersion", { version: entry.minAppVersion });
-    }
-    if (isAndroid && entry.desktopOnly) return t("settings.appearance.marketplace.desktopOnly");
-    return null;
+    const block = installBlock(entry, appVersion, isMobile);
+    return block && translateWith(t, block.key, block.params);
   };
 
   const available = availableThemeEntries(merged, installedIds).map((entry) => ({

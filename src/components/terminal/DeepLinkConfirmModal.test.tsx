@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { DeepLinkConfirmModal } from "./DeepLinkConfirmModal";
 import { useDeepLinkStore } from "@/stores/deepLinkStore";
 import { PluginHashMismatchError } from "@/plugins/integrity";
+import { DesktopOnlyPluginError } from "@/plugins/installErrors";
 import { MinAppVersionError } from "@/plugins/version";
 
 const acceptButton = (labelKey: string) =>
@@ -358,6 +359,12 @@ test("a plugin the running app is too old for names the version requirement", as
   installPluginMock.mockRejectedValue(new MinAppVersionError("2.0.0", "1.0.0"));
   await acceptPluginInstall();
   await waitFor(() => expect(screen.getByText("settings.plugins.install.versionUnsupported")).toBeTruthy());
+});
+
+test("a desktop-only plugin on a phone names the reason", async () => {
+  installPluginMock.mockRejectedValue(new DesktopOnlyPluginError("p1"));
+  await acceptPluginInstall();
+  await waitFor(() => expect(screen.getByText("settings.appearance.marketplace.desktopOnly")).toBeTruthy());
 });
 
 test("any other plugin-install failure falls back to the deep-link message", async () => {

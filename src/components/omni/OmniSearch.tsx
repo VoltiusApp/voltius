@@ -299,7 +299,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
       return snippets.filter(snippetMatches).map((s): OmniItem => ({ kind: "snippet", snippet: s }));
     }
     const pluginItems = (browsing: boolean) =>
-      suggestPlugins(pluginCatalog, takenPluginIds, appVersion, q, browsing)
+      suggestPlugins(pluginCatalog, takenPluginIds, appVersion, q, browsing, isMobile)
         .map((plugin): OmniItem => ({ kind: "plugin", plugin }));
     if (category === "marketplace") return pluginItems(true);
     if (category === "join") {
@@ -397,7 +397,7 @@ export default function OmniSearch({ onClose }: OmniSearchProps) {
     result.push(...pluginItems(false));
 
     return result;
-  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, enrollToken, database.items, pairs, t]);
+  }, [category, q, query, activeSessions, recentConnections, connections, activeConnectionIds, keys, identities, connectionById, pluginCommands, settingsItems, snippets, shortcuts, teamSessions, myMpSessionIds, toggleItems, settingValueItems, shells, nav, pluginCatalog, takenPluginIds, appVersion, isMobile, enrollToken, database.items, pairs, t]);
 
   const shellNeedsPath = useMemo(() => {
     const shown = items

@@ -25,6 +25,14 @@ export class PluginInstallManagedError extends Error {
   }
 }
 
+/** Raised when a plugin that needs a desktop is about to be installed on a phone. */
+export class DesktopOnlyPluginError extends Error {
+  constructor(public readonly id: string) {
+    super(`Plugin "${id}" only runs on desktop.`);
+    this.name = "DesktopOnlyPluginError";
+  }
+}
+
 export type PluginBundleProblem = "unreadable" | "badManifest" | "badId";
 
 export class PluginBundleError extends Error {
@@ -45,6 +53,7 @@ export function pluginInstallErrorMessage(e: unknown, fallbackKey: string): Tran
   if (e instanceof PluginInstallInProgressError) return { key: "settings.plugins.install.alreadyInstalling" };
   if (e instanceof PluginInstallManagedError) return { key: "common.policy.managed" };
   if (e instanceof PluginBundleError) return { key: `settings.plugins.install.bundle.${e.problem}`, params: e.params };
+  if (e instanceof DesktopOnlyPluginError) return { key: "settings.appearance.marketplace.desktopOnly" };
   if (e instanceof MinAppVersionError)
     return { key: "settings.plugins.install.versionUnsupported", params: { version: e.required } };
   return { key: fallbackKey };

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   getLoadedPlugins: vi.fn(() => []),
   importPluginModule: vi.fn(async () => ({ default: () => {} })),
   getVersion: vi.fn(),
+  platform: "windows",
 }));
 vi.mock("@/services/pluginSync", () => ({ recordUserInstall: vi.fn(), recordUserUninstall: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
@@ -16,6 +17,10 @@ vi.mock("@/plugins/importPluginModule", () => ({
   importPluginModule: h.importPluginModule,
   pluginRegisterOf: (mod: { default?: unknown; register?: unknown }) => mod.default ?? mod.register,
 }));
+vi.mock("@/utils/platform", async (orig) => ({
+  ...(await orig<typeof import("@/utils/platform")>()),
+  getPlatform: async () => h.platform,
+}));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/http", () => ({ appFetch: vi.fn() }));
 vi.mock("@/stores/pluginRegistryStore", () => ({
@@ -24,6 +29,7 @@ vi.mock("@/stores/pluginRegistryStore", () => ({
 }));
 
 import { useMarketplaceStore, type MarketplacePlugin } from "./marketplaceStore";
+import { DesktopOnlyPluginError } from "@/plugins/installErrors";
 import { MinAppVersionError } from "@/plugins/version";
 
 const JS_TEXT = "export default () => {}";
@@ -45,6 +51,7 @@ h.getVersion.mockResolvedValue("2.5.0");
 beforeEach(() => {
   h.invoke.mockClear();
   h.loadPlugin.mockClear();
+  h.platform = "windows";
   useMarketplaceStore.setState({ installedMeta: [], installing: new Set() });
   h.invoke.mockImplementation(async (cmd: string, args: { url?: string }) => {
     if (cmd === "plugin_fetch_url") return args.url!.endsWith("manifest.json") ? MANIFEST : JS_TEXT;
@@ -93,4 +100,30 @@ test("installPlugin's MinAppVersionError carries the required and actual version
 test("loadAppVersion caches the resolved version in the store", async () => {
   await useMarketplaceStore.getState().loadAppVersion();
   expect(useMarketplaceStore.getState().appVersion).toBe("2.5.0");
+});
+
+const wroteFiles = () => h.invoke.mock.calls.some(([cmd]) => cmd === "plugin_write_file");
+
+test.each(["android", "ios"])("installPlugin refuses a desktop-only catalogue entry on %s without fetching it", async (platform) => {
+  h.platform = platform;
+  await expect(useMarketplaceStore.getState().installPlugin(basePlugin({ desktopOnly: true })))
+    .rejects.toBeInstanceOf(DesktopOnlyPluginError);
+  expect(h.invoke.mock.calls.some(([cmd]) => cmd === "plugin_fetch_url")).toBe(false);
+  expect(h.loadPlugin).not.toHaveBeenCalled();
+});
+
+test("installPlugin refuses a bundle whose manifest is desktop-only on a phone although the entry doesn't say so", async () => {
+  h.platform = "android";
+  h.invoke.mockImplementation(async (cmd: string, args: { url?: string }) => {
+    if (cmd === "plugin_fetch_url") return args.url!.endsWith("manifest.json") ? JSON.stringify({ ...JSON.parse(MANIFEST), desktopOnly: true }) : JS_TEXT;
+    return undefined;
+  });
+  await expect(useMarketplaceStore.getState().installPlugin(basePlugin())).rejects.toBeInstanceOf(DesktopOnlyPluginError);
+  expect(wroteFiles()).toBe(false);
+  expect(h.loadPlugin).not.toHaveBeenCalled();
+});
+
+test("installPlugin installs a desktop-only plugin on desktop", async () => {
+  await useMarketplaceStore.getState().installPlugin(basePlugin({ desktopOnly: true }));
+  expect(h.loadPlugin).toHaveBeenCalledOnce();
 });
