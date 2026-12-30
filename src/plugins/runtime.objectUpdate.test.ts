@@ -24,6 +24,7 @@ import { createHostPluginAPI } from "./runtime";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
 
+const CERT = "ssh-ed25519-cert-v01@openssh.com AAAA alice";
 const placed = { vault_id: "personal", folder_id: "f1", pinned: true, tags: ["a"], created_at: "", updated_at: "", clocks: {} };
 const key = { ...placed, id: "k1", name: "Deploy", key_type: "ed25519", certificate: "old-cert" };
 const identity = { ...placed, id: "i1", name: "root", username: "root", key_id: "k1" };
@@ -41,8 +42,14 @@ test("the identity store holds the new username, and the rest is kept", async ()
 });
 
 test("the key store holds the new certificate, and the rest is kept", async () => {
-  await createHostPluginAPI("test:key-update", ["keys:write"]).keys.update("k1", { certificate: "new-cert" });
-  expect(useKeyStore.getState().keys[0]).toMatchObject({ ...key, certificate: "new-cert" });
+  await createHostPluginAPI("test:key-update", ["keys:write"]).keys.update("k1", { certificate: CERT });
+  expect(useKeyStore.getState().keys[0]).toMatchObject({ ...key, certificate: CERT });
+});
+
+test("text that is not a certificate is refused, and the saved one stays", async () => {
+  const { keys } = createHostPluginAPI("test:key-bad-cert", ["keys:write"]);
+  await expect(keys.update("k1", { certificate: "ssh-ed25519 AAAA alice" })).rejects.toThrow(/not an OpenSSH certificate/);
+  expect(useKeyStore.getState().keys[0]).toMatchObject(key);
 });
 
 test("an id outside the user's own vaults is refused", async () => {
