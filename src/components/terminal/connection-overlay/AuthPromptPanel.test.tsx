@@ -47,3 +47,14 @@ test.each([
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(onSubmit).not.toHaveBeenCalled();
 });
+
+test("Enter still connects after a click on the eye", async () => {
+  const onSubmit = vi.fn();
+  const { container } = render(<AuthPromptPanel initialMode="password" onSubmit={onSubmit} />);
+  await userEvent.type(container.querySelector("input")!, "secret");
+  const eye = container.querySelector<HTMLElement>('button[tabindex="-1"]')!;
+  await userEvent.click(eye);
+  await userEvent.keyboard("{Enter}");
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(eye.getAttribute("aria-pressed")).toBe("true");
+});

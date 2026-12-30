@@ -15,7 +15,7 @@ import { identityOverride, repairSaveTarget, type SaveTarget } from "./saveTarge
 import type { ConnectRetryOverride } from "@/types";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
 import { useWindowView } from "@/stores/workspaceWindowScope";
-import { answersEnter } from "@/utils/answersEnter";
+import { answersEnterInPrompt } from "@/utils/answersEnter";
 
 export type AuthMode = "password" | "key" | "identity";
 
@@ -88,7 +88,7 @@ export function AuthPromptPanel({
   // the panel. The multi-line key textarea keeps Enter for newlines.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.shiftKey || answersEnter(view.document.activeElement)) return;
+      if (event.key !== "Enter" || event.shiftKey || answersEnterInPrompt(view.document.activeElement)) return;
       if ((event.target as Element | null)?.tagName === "TEXTAREA") return;
       if (!hasAuth) return;
       event.preventDefault();
