@@ -104,7 +104,10 @@ test("with several hosts at the address the session is listed and nothing is imp
   await review(host("h1", "a"), host("h2", "b"));
   expect(screen.getByText("importExport.import.notice.logonActionsHosts")).toBeTruthy();
   expect(screen.queryByText("importExport.import.actionAnswers")).toBeNull();
-  expect(screen.queryByText("importExport.import.actionOverwrite")).toBeNull();
+  const overwrite = screen.getByText("importExport.import.actionOverwrite");
+  expect(overwrite.getAttribute("aria-disabled")).toBe("true");
+  expect(overwrite.title).toBe("importExport.import.overwriteUnclear");
+  fireEvent.click(overwrite);
   expect(screen.getByText("importExport.import.nothingSelected").closest("button")!.disabled).toBe(true);
 });
 

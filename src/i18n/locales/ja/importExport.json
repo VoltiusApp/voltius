@@ -92,6 +92,7 @@
       "actionAnswers": "応答を追加",
       "actionInclude": "インポート",
       "actionOverwrite": "上書き",
+      "overwriteUnclear": "このアドレスのホストが複数あります",
       "resultImportedSuccess_one": "{{count}} 件をインポートしました{{vaultNote}}。",
       "resultImportedSuccess_other": "{{count}} 件をインポートしました{{vaultNote}}。",
       "resultVaultNote": "（{{count}} 個の保管庫）",

@@ -92,6 +92,7 @@
       "actionAnswers": "Yanıtları ekle",
       "actionInclude": "İçe aktar",
       "actionOverwrite": "Üzerine yaz",
+      "overwriteUnclear": "Bu adres birden fazla ana bilgisayarda var",
       "resultImportedSuccess_one": "{{count}} öğe başarıyla içe aktarıldı{{vaultNote}}.",
       "resultImportedSuccess_other": "{{count}} öğe başarıyla içe aktarıldı{{vaultNote}}.",
       "resultVaultNote": " ({{count}} kasaya)",

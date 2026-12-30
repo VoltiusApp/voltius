@@ -83,6 +83,7 @@
       "actionAnswers": "新增應答",
       "actionInclude": "匯入",
       "actionOverwrite": "覆寫",
+      "overwriteUnclear": "有多個主機使用此位址",
       "resultImportedSuccess_other": "已成功匯入 {{count}} 個項目{{vaultNote}}。",
       "resultVaultNote": "（跨 {{count}} 個保險庫）",
       "resultError": "錯誤：{{error}}",

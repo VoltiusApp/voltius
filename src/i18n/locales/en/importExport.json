@@ -92,6 +92,7 @@
       "actionAnswers": "Add answers",
       "actionInclude": "Import",
       "actionOverwrite": "Overwrite",
+      "overwriteUnclear": "More than one host has this address",
       "resultImportedSuccess_one": "Successfully imported {{count}} item{{vaultNote}}.",
       "resultImportedSuccess_other": "Successfully imported {{count}} items{{vaultNote}}.",
       "resultVaultNote": " across {{count}} vaults",

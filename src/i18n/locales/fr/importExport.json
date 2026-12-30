@@ -101,6 +101,7 @@
       "actionAnswers": "Ajouter les réponses",
       "actionInclude": "Importer",
       "actionOverwrite": "Écraser",
+      "overwriteUnclear": "Plusieurs hôtes ont cette adresse",
       "resultImportedSuccess_one": "{{count}} élément importé avec succès{{vaultNote}}.",
       "resultImportedSuccess_many": "{{count}} éléments importés avec succès{{vaultNote}}.",
       "resultImportedSuccess_other": "{{count}} éléments importés avec succès{{vaultNote}}.",

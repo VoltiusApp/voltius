@@ -110,6 +110,7 @@
       "actionAnswers": "Přidat odpovědi",
       "actionInclude": "Importovat",
       "actionOverwrite": "Přepsat",
+      "overwriteUnclear": "Tuto adresu má více hostitelů",
       "resultImportedSuccess_one": "Úspěšně importována {{count}} položka{{vaultNote}}.",
       "resultImportedSuccess_few": "Úspěšně importovány {{count}} položky{{vaultNote}}.",
       "resultImportedSuccess_many": "Úspěšně importováno {{count}} položky{{vaultNote}}.",

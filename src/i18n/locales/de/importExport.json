@@ -92,6 +92,7 @@
       "actionAnswers": "Antworten ergänzen",
       "actionInclude": "Importieren",
       "actionOverwrite": "Überschreiben",
+      "overwriteUnclear": "Mehrere Hosts haben diese Adresse",
       "resultImportedSuccess_one": "{{count}} Element{{vaultNote}} erfolgreich importiert.",
       "resultImportedSuccess_other": "{{count}} Elemente{{vaultNote}} erfolgreich importiert.",
       "resultVaultNote": " in {{count}} Tresoren",

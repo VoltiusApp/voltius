@@ -110,6 +110,7 @@
       "actionAnswers": "Добавить ответы",
       "actionInclude": "Импортировать",
       "actionOverwrite": "Перезаписать",
+      "overwriteUnclear": "Этот адрес есть у нескольких хостов",
       "resultImportedSuccess_one": "Успешно импортирован {{count}} элемент{{vaultNote}}.",
       "resultImportedSuccess_few": "Успешно импортировано {{count}} элемента{{vaultNote}}.",
       "resultImportedSuccess_many": "Успешно импортировано {{count}} элементов{{vaultNote}}.",

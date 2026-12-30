@@ -90,6 +90,7 @@
       "actionAnswers": "添加应答",
       "actionInclude": "导入",
       "actionOverwrite": "覆盖",
+      "overwriteUnclear": "有多个主机使用此地址",
       "resultImportedSuccess_one": "成功导入 {{count}} 个项目{{vaultNote}}。",
       "resultImportedSuccess_other": "成功导入 {{count}} 个项目{{vaultNote}}。",
       "resultVaultNote": "跨 {{count}} 个保险库",

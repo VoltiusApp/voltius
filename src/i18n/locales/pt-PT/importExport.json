@@ -101,6 +101,7 @@
       "actionAnswers": "Adicionar respostas",
       "actionInclude": "Importar",
       "actionOverwrite": "Sobrescrever",
+      "overwriteUnclear": "Mais do que um anfitrião tem este endereço",
       "resultImportedSuccess_one": "Importado com sucesso {{count}} item{{vaultNote}}.",
       "resultImportedSuccess_other": "Importados com sucesso {{count}} itens{{vaultNote}}.",
       "resultImportedSuccess_many": "Importados com sucesso {{count}} itens{{vaultNote}}.",

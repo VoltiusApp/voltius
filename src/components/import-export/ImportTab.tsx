@@ -18,6 +18,7 @@ import { loadPublicKeys } from "@/services/publicKeyStore";
 import { IMPORTERS, parseImport } from "@/services/import-export/importers";
 import { answersStore, useImportStores, useReloadFns, useStoreSlices, useDeleteStores } from "./useStores";
 import { ActionBtn, VaultChipSelect, useVaultList } from "./shared";
+import { reasonTitle } from "@/components/shared/greyed";
 import { SourceChip } from "./SourceChip";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { FileInputArea } from "./FileInputArea";
@@ -88,23 +89,28 @@ const NOTICE_ICONS: Record<ImportNotice["kind"], string> = {
 
 function DupeControl({ action, answers, canOverwrite = true, onChange }: { action: ItemAction; answers?: boolean; canOverwrite?: boolean; onChange: (a: ItemAction) => void }) {
   const { t } = useTranslation();
-  const opts: { key: ItemAction; label: string; activeColor: string }[] = [
+  const opts: { key: ItemAction; label: string; activeColor: string; blocked?: string }[] = [
     { key: "skip", label: t("importExport.import.actionSkip"), activeColor: "var(--t-status-error)" },
     ...(answers ? [{ key: "answers" as const, label: t("importExport.import.actionAnswers"), activeColor: "var(--t-status-connected)" }] : []),
     { key: "include", label: t("importExport.import.actionInclude"), activeColor: "var(--t-status-connected)" },
-    ...(canOverwrite ? [{ key: "overwrite" as const, label: t("importExport.import.actionOverwrite"), activeColor: "var(--t-status-warning)" }] : []),
+    {
+      key: "overwrite", label: t("importExport.import.actionOverwrite"), activeColor: "var(--t-status-warning)",
+      blocked: canOverwrite ? undefined : t("importExport.import.overwriteUnclear"),
+    },
   ];
   return (
     <div
-      className="flex gap-0.5 p-0.5 rounded-lg shrink-0"
+      className="flex flex-wrap gap-0.5 p-0.5 rounded-lg ml-auto"
       style={{ background: "var(--t-bg-input)", border: "1px solid var(--t-border)" }}
     >
       {opts.map(o => (
         <button
           key={o.key}
           aria-pressed={action === o.key}
-          onClick={e => { e.stopPropagation(); onChange(o.key); }}
-          className="px-2 py-0.5 rounded-sm text-xs font-medium transition-colors"
+          aria-disabled={!!o.blocked || undefined}
+          {...reasonTitle(o.blocked)}
+          onClick={e => { e.stopPropagation(); if (!o.blocked) onChange(o.key); }}
+          className="px-2 py-0.5 rounded-sm text-xs font-medium transition-colors aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           style={{
             background: action === o.key ? "var(--t-bg-elevated)" : "transparent",
             color: action === o.key ? o.activeColor : "var(--t-text-muted)",
@@ -132,10 +138,11 @@ function ItemRow({ icon, title, sub, folderPath, isDupe, answers, canOverwrite, 
   readOnly?: boolean;
 }) {
   const toggles = !isDupe && !readOnly;
+  const chooses = isDupe && !readOnly;
   return (
     <div
       onClick={toggles ? onToggle : undefined}
-      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg transition-opacity select-none ${toggles ? "cursor-pointer" : ""}`}
+      className={`flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-2 rounded-lg transition-opacity select-none ${toggles ? "cursor-pointer" : ""}`}
       style={{
         background: "var(--t-bg-elevated)",
         border: "1px solid var(--t-border)",
@@ -144,13 +151,14 @@ function ItemRow({ icon, title, sub, folderPath, isDupe, answers, canOverwrite, 
     >
       {toggles && <CheckboxBox checked={action !== "skip"} />}
       <Icon icon={icon} width={13} style={{ color: "var(--t-text-dim)", flexShrink: 0 }} />
-      <div className="flex flex-col min-w-0 flex-1">
+      {/* The choices go below the name when it would get less than this. */}
+      <div className={`flex flex-col flex-1 ${chooses ? "min-w-40" : "min-w-0"}`}>
         <span className="text-sm text-(--t-text-primary) truncate">{title}</span>
-        <span className="text-xs text-(--t-text-dim) truncate">
+        <span className={`text-xs text-(--t-text-dim) ${readOnly ? "wrap-break-word" : "truncate"}`}>
           {folderPath ? `${folderPath} · ${sub}` : sub}
         </span>
       </div>
-      {isDupe && !readOnly
+      {chooses
         ? <DupeControl action={action} answers={answers} canOverwrite={canOverwrite} onChange={onActionChange} />
         : null}
     </div>
