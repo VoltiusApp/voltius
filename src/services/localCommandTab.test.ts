@@ -62,6 +62,29 @@ describe("openLocalCommandTab", () => {
     expect(JSON.stringify(tab)).not.toContain(KEY_FILE_PLACEHOLDER);
   });
 
+  test("a host on one key of the SSH agent hands over its public key, without secret rights", async () => {
+    h.creds = { username: "alice", privateKey: agentKeyMaterial({ key: "ssh-ed25519 AAAAC3" }) };
+    h.can = () => false;
+    const args = ["-i", KEY_FILE_PLACEHOLDER, "-oIdentitiesOnly=yes", "alice@example.com"];
+    const id = await openLocalCommandTab({ program: "/usr/bin/sftp", args, keyFromConnectionId: "c1" });
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({ args, keyContent: "ssh-ed25519 AAAAC3" }));
+  });
+
+  test.each([
+    ["drops IdentitiesOnly along with the key file when any agent key will do", agentKeyMaterial({}), []],
+    ["keeps IdentitiesOnly for a host without a key, so the agent can't use up its tries", undefined, ["-oIdentitiesOnly=yes"]],
+  ])("%s", async (_name, privateKey, kept) => {
+    h.creds = { username: "alice", privateKey };
+    const id = await openLocalCommandTab({
+      program: "/usr/bin/sftp",
+      args: ["-oIdentitiesOnly=yes", "-i", KEY_FILE_PLACEHOLDER, "-oIdentitiesOnly=yes", "-P", "2222", "host"],
+      keyFromConnectionId: "c1",
+    });
+    expect(h.localConnect).toHaveBeenCalledWith(id, expect.objectContaining({
+      args: ["-oIdentitiesOnly=yes", ...kept, "-P", "2222", "host"], keyContent: undefined,
+    }));
+  });
+
   test("opens a local command tab after the source tab and activates it", async () => {
     const args = ["-oX", "-i", KEY_FILE_PLACEHOLDER, "alice@example.com"];
     const id = await openLocalCommandTab({
