@@ -5,6 +5,10 @@
         "title": "Befehlsverlauf",
         "desc": "Merkt sich die Befehle, die du in Terminals ausführst. Eine Zeile wird nur gespeichert, wenn das Terminal sie wieder anzeigt, daher werden Passwörter an verdeckten Eingabeaufforderungen nie gespeichert. Zeilen, die mit einem Leerzeichen beginnen, werden nie gespeichert. Ausschalten beendet die Aufzeichnung; Gespeichertes bleibt, bis du es im Verlaufsbereich löschst."
       },
+      "collapseSnippetFolders": {
+        "title": "Snippet-Ordner einklappen",
+        "desc": "Beim Öffnen des Snippets-Bereichs im Terminal sind zunächst alle Ordner eingeklappt."
+      },
       "heading": "Terminalverhalten",
       "preferredShell": {
         "title": "Bevorzugte Shell"
@@ -1514,6 +1518,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "Befehlsverlauf"
+      },
+      "collapseSnippetFolders": {
+        "label": "Snippet-Ordner einklappen"
       },
       "cursorBlink": {
         "label": "Blinkender Cursor"

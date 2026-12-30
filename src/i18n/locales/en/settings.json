@@ -5,6 +5,10 @@
         "title": "Command history",
         "desc": "Remember the commands you run in terminals. A line is kept only when the terminal shows it back, so passwords typed at hidden prompts are never saved. Lines starting with a space are never saved. Turning this off stops recording; what was saved stays until you clear it from the History panel."
       },
+      "collapseSnippetFolders": {
+        "title": "Collapse snippet folders",
+        "desc": "Start with every folder collapsed when the Snippets panel in the terminal opens."
+      },
       "heading": "Terminal behavior",
       "preferredShell": {
         "title": "Preferred shell"
@@ -1514,6 +1518,9 @@
     "toggleDefs": {
       "commandHistory": {
         "label": "Command history"
+      },
+      "collapseSnippetFolders": {
+        "label": "Collapse snippet folders"
       },
       "cursorBlink": {
         "label": "Cursor blink"

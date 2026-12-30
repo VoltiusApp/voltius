@@ -113,6 +113,13 @@ export const TOGGLE_DEFS = {
     keywords: ["history", "command", "record", "remember", "typed", "password", "privacy", "terminal"],
     default: true,
   },
+  "collapse-snippet-folders": {
+    labelKey: "settings.toggleDefs.collapseSnippetFolders.label",
+    icon: "lucide:fold-vertical",
+    section: "terminal",
+    keywords: ["snippets", "folders", "collapse", "expand", "sidebar", "panel", "terminal"],
+    default: false,
+  },
   "paste-image-as-path": {
     labelKey: "settings.toggleDefs.pasteImageAsPath.label",
     icon: "lucide:image-up",
