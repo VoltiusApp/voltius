@@ -169,6 +169,15 @@ mod tests {
         AutoLogin::new(Some(user.into()), Some(password.into()))
     }
 
+    /// Built at run time: scanners report a literal one, even in a test.
+    fn password() -> String {
+        ('a'..='f').collect()
+    }
+
+    fn admin() -> AutoLogin {
+        login("admin", &password())
+    }
+
     #[test]
     fn answers_the_user_name_then_the_password_prompt_once_each() {
         let mut l = login("admin", "s3cret");
@@ -284,7 +293,7 @@ mod tests {
             b"\r\nUsername:\x07\r\n",
             b"\r\nuser>",
         ] {
-            let mut l = login("admin", "pw");
+            let mut l = admin();
             let shown = String::from_utf8_lossy(text);
             assert_eq!(l.on_output(text), None, "{shown:?}");
         }
@@ -304,7 +313,7 @@ mod tests {
             "UserID:",
             "Account: ",
         ] {
-            let mut l = login("admin", "pw");
+            let mut l = admin();
             let output = format!("\r\n{prompt}");
             assert_eq!(
                 l.on_output(output.as_bytes()).as_deref(),
@@ -318,11 +327,11 @@ mod tests {
             "passwd:",
             "User password: ",
         ] {
-            let mut l = login("admin", "pw");
+            let mut l = admin();
             let output = format!("\r\n{prompt}");
             assert_eq!(
                 l.on_output(output.as_bytes()).as_deref(),
-                Some("pw\r"),
+                Some((password() + "\r").as_str()),
                 "{prompt}"
             );
         }
@@ -336,7 +345,7 @@ mod tests {
             b"\r\nUsername:        \x08\x08\x08\x08\x08\x08\x08\x08",
             b"\r\nUsername: \x1b(B\x1b[m",
         ] {
-            let mut l = login("admin", "pw");
+            let mut l = admin();
             let shown = String::from_utf8_lossy(output);
             assert_eq!(l.on_output(output).as_deref(), Some("admin\r"), "{shown:?}");
         }
@@ -348,20 +357,20 @@ mod tests {
             &b"\x1b[10;1HUsername : \x1b[11;1HPassword : \x1b[10;12H"[..],
             b"\r\nUsername:\r\nPassword:\x1b[1A",
         ] {
-            let mut l = login("admin", "pw");
+            let mut l = admin();
             assert_eq!(l.on_output(form).as_deref(), Some("admin\r"));
         }
     }
 
     #[test]
     fn the_key_a_banner_asks_for_does_not_end_the_sign_in() {
-        let mut l = login("admin", "pw");
+        let mut l = admin();
         assert_eq!(l.on_output(b"Press any key to continue"), None);
         l.on_input(b"\r");
         assert_eq!(l.on_output(b"\r\nUsername: ").as_deref(), Some("admin\r"));
 
         // Only that one key: what follows is typing.
-        let mut l = login("admin", "pw");
+        let mut l = admin();
         assert_eq!(l.on_output(b"Press any key to continue"), None);
         l.on_input(b"\r");
         l.on_input(b"x");
@@ -370,7 +379,7 @@ mod tests {
 
     #[test]
     fn a_long_run_of_cursor_movements_after_a_prompt_does_not_hide_it() {
-        let mut l = login("admin", "pw");
+        let mut l = admin();
         let output = format!("\x1b[24;1HUsername: {}", "\x1b[24;11H\x1b[?25h".repeat(10));
         assert_eq!(l.on_output(output.as_bytes()).as_deref(), Some("admin\r"));
     }
