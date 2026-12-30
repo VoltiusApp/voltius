@@ -1,11 +1,24 @@
 //! Telnet has no sign-in of its own: the server asks for a user name and a password
 //! as plain text. When the host has them saved, this answers those prompts once each.
 
-/// How much recent output is kept to look for a prompt.
-const TAIL: usize = 64;
+/// How much recent output is kept to look for a prompt. Some switches draw theirs with
+/// a long run of cursor movements after it.
+const TAIL: usize = 512;
 
-const USER_PROMPTS: [&str; 4] = ["login:", "username:", "user name:", "user:"];
-const PASSWORD_PROMPTS: [&str; 2] = ["password:", "passwd:"];
+/// What a prompt ends in, without its colon.
+const USER_PROMPTS: [&str; 10] = [
+    "login",
+    "login as",
+    "login name",
+    "login id",
+    "username",
+    "user name",
+    "user",
+    "user id",
+    "userid",
+    "account",
+];
+const PASSWORD_PROMPTS: [&str; 2] = ["password", "passwd"];
 
 pub(crate) struct AutoLogin {
     username: Option<String>,
@@ -32,7 +45,13 @@ impl AutoLogin {
     /// sequences and leave the sign-in running for a device that queries in its banner.
     /// So do Esc, arrows, function keys and Alt chords, which put nothing on a login line.
     pub(crate) fn on_input(&mut self, input: &[u8]) {
-        if without_escapes(&String::from_utf8_lossy(input)).is_empty() {
+        let typed = without_escapes(&String::from_utf8_lossy(input));
+        if typed.is_empty() {
+            return;
+        }
+        // The one key for "Press any key to continue" goes to the banner, not to a prompt.
+        if typed.chars().count() == 1 && self.shown().contains("press ") {
+            self.tail.clear();
             return;
         }
         self.username = None;
@@ -49,14 +68,18 @@ impl AutoLogin {
         if self.tail.len() > TAIL {
             self.tail.drain(..self.tail.len() - TAIL);
         }
-        let text = without_escapes(&String::from_utf8_lossy(&self.tail)).to_lowercase();
-        // Only blanks: a prompt waits on its own line, a line that ends is text about one.
-        let prompt = text.trim_end_matches([' ', '\t']);
-        let ends_with_any = |prompts: &[&str]| prompts.iter().any(|p| prompt.ends_with(p));
+        let text = self.shown();
         // The password prompt is checked first: "user password:" must not send the user name.
-        let answer = if ends_with_any(&PASSWORD_PROMPTS) {
-            self.password.take()
-        } else if ends_with_any(&USER_PROMPTS) {
+        let answer = if let Some(before) = before_prompt(&text, &PASSWORD_PROMPTS) {
+            // A form shows both fields at once and waits in the first one, where a password
+            // would be readable.
+            let form = before_prompt(before.trim_end(), &USER_PROMPTS).is_some();
+            if form && self.username.is_some() {
+                self.username.take()
+            } else {
+                self.password.take()
+            }
+        } else if before_prompt(&text, &USER_PROMPTS).is_some() {
             self.username.take()
         } else {
             None
@@ -64,6 +87,28 @@ impl AutoLogin {
         self.tail.clear();
         Some(answer + "\r")
     }
+
+    /// The recent output as it reads on screen, in lower case. Bells, padding and
+    /// backspaces show nothing and are dropped, line ends stay.
+    fn shown(&self) -> String {
+        without_escapes(&String::from_utf8_lossy(&self.tail))
+            .to_lowercase()
+            .replace(
+                |c: char| c.is_control() && !matches!(c, '\r' | '\n' | '\t'),
+                "",
+            )
+    }
+}
+
+/// What comes before the prompt `text` ends in, if it ends in one of `prompts`. A prompt
+/// waits on its own line; a line that ends is text about one.
+fn before_prompt<'a>(text: &'a str, prompts: &[&str]) -> Option<&'a str> {
+    let blank = [' ', '\t'];
+    let prompt = text
+        .trim_end_matches(blank)
+        .strip_suffix(':')?
+        .trim_end_matches(blank);
+    prompts.iter().find_map(|p| prompt.strip_suffix(p))
 }
 
 /// Drops escape sequences, so a prompt drawn in colour or bold still matches: CSI,
@@ -99,6 +144,11 @@ fn without_escapes(text: &str) -> String {
                             break;
                         }
                     }
+                }
+                // A character set or the like: more of these, then one final character.
+                Some(' '..='/') => {
+                    while chars.next_if(|c| (' '..='/').contains(c)).is_some() {}
+                    chars.next();
                 }
                 // SS3 and the like carry one more character.
                 Some('O') => {
@@ -227,7 +277,101 @@ mod tests {
 
     #[test]
     fn text_that_only_mentions_a_prompt_is_not_answered() {
+        for text in [
+            &b"last login: Mon Dec 21 10:00\r\n$ "[..],
+            b"\r\nEnter your user name",
+            b"\r\nLogin\r\n",
+            b"\r\nUsername:\x07\r\n",
+            b"\r\nuser>",
+        ] {
+            let mut l = login("admin", "pw");
+            let shown = String::from_utf8_lossy(text);
+            assert_eq!(l.on_output(text), None, "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn the_wordings_switches_use_are_answered() {
+        for prompt in [
+            "login: ",
+            "Login as: ",
+            "Login name: ",
+            "Login ID: ",
+            "Username:",
+            "User Name : ",
+            "user : ",
+            "User ID: ",
+            "UserID:",
+            "Account: ",
+        ] {
+            let mut l = login("admin", "pw");
+            let output = format!("\r\n{prompt}");
+            assert_eq!(
+                l.on_output(output.as_bytes()).as_deref(),
+                Some("admin\r"),
+                "{prompt}"
+            );
+        }
+        for prompt in [
+            "Password : ",
+            "Enter password:",
+            "passwd:",
+            "User password: ",
+        ] {
+            let mut l = login("admin", "pw");
+            let output = format!("\r\n{prompt}");
+            assert_eq!(
+                l.on_output(output.as_bytes()).as_deref(),
+                Some("pw\r"),
+                "{prompt}"
+            );
+        }
+    }
+
+    #[test]
+    fn control_characters_after_a_prompt_do_not_hide_it() {
+        for output in [
+            &b"\r\nUsername: \0"[..],
+            b"\r\nUsername: \x07",
+            b"\r\nUsername:        \x08\x08\x08\x08\x08\x08\x08\x08",
+            b"\r\nUsername: \x1b(B\x1b[m",
+        ] {
+            let mut l = login("admin", "pw");
+            let shown = String::from_utf8_lossy(output);
+            assert_eq!(l.on_output(output).as_deref(), Some("admin\r"), "{shown:?}");
+        }
+    }
+
+    #[test]
+    fn a_form_with_both_fields_gets_the_user_name_not_the_password() {
+        for form in [
+            &b"\x1b[10;1HUsername : \x1b[11;1HPassword : \x1b[10;12H"[..],
+            b"\r\nUsername:\r\nPassword:\x1b[1A",
+        ] {
+            let mut l = login("admin", "pw");
+            assert_eq!(l.on_output(form).as_deref(), Some("admin\r"));
+        }
+    }
+
+    #[test]
+    fn the_key_a_banner_asks_for_does_not_end_the_sign_in() {
         let mut l = login("admin", "pw");
-        assert_eq!(l.on_output(b"last login: Mon Dec 21 10:00\r\n$ "), None);
+        assert_eq!(l.on_output(b"Press any key to continue"), None);
+        l.on_input(b"\r");
+        assert_eq!(l.on_output(b"\r\nUsername: ").as_deref(), Some("admin\r"));
+
+        // Only that one key: what follows is typing.
+        let mut l = login("admin", "pw");
+        assert_eq!(l.on_output(b"Press any key to continue"), None);
+        l.on_input(b"\r");
+        l.on_input(b"x");
+        assert_eq!(l.on_output(b"\r\nUsername: "), None);
+    }
+
+    #[test]
+    fn a_long_run_of_cursor_movements_after_a_prompt_does_not_hide_it() {
+        let mut l = login("admin", "pw");
+        let output = format!("\x1b[24;1HUsername: {}", "\x1b[24;11H\x1b[?25h".repeat(10));
+        assert_eq!(l.on_output(output.as_bytes()).as_deref(), Some("admin\r"));
     }
 }

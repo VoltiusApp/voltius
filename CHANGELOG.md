@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
+- Telnet hosts with a saved user name and password now sign in to more switches: prompts such as `Login as:`, `User ID:` or `Username :` are recognised, also when control characters follow them, and pressing a key at "Press any key to continue" no longer turns the sign-in off (#1328).
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 
 ## [0.100.0] - 2026-12-29
