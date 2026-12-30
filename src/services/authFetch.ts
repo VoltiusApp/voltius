@@ -2,6 +2,7 @@ import i18n from "@/i18n";
 import { appFetch } from "@/services/http";
 import { getJwt, isJwtExpiredOrExpiring, tryRefreshJwt } from "@/services/authTokens";
 import { clientHeaders } from "@/services/clientHeaders";
+import { assertNotAborted } from "@/utils/abort";
 
 interface AuthFetchOptions {
   json?: boolean;
@@ -11,11 +12,7 @@ interface AuthFetchOptions {
   fetchImpl?: typeof appFetch;
 }
 
-// The native request cannot be cancelled mid-flight; this only stops the next step from starting.
-function assertNotAborted(signal: AbortSignal | null | undefined): void {
-  if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-}
-
+/** The native request cannot be cancelled mid-flight; an abort only stops the next step from starting. */
 export async function fetchAuth(
   url: string,
   init: RequestInit = {},

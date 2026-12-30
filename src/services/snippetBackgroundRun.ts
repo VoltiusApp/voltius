@@ -6,13 +6,17 @@ import type { HeadlessRun } from "@/services/snippetSequence";
 import { dialAsLastHop } from "@/services/sftpTarget";
 import { appendOutput, isRunning, useSnippetRunStore, type HostRun } from "@/stores/snippetRunStore";
 import type { Connection, Snippet } from "@/types";
+import { assertNotAborted } from "@/utils/abort";
 
 const FLUSH_MS = 100;
 
+/** By the id of the host run, for as long as it goes. */
+const stops = new Map<string, AbortController>();
+
 /** Runs `command` on `conn` with no terminal and no input; resolves to its exit status, if any. */
-async function runCommand(conn: Connection, runId: string, command: string, stopped: () => boolean, onText: (text: string) => void): Promise<number | null> {
+async function runCommand(conn: Connection, runId: string, command: string, signal: AbortSignal, onText: (text: string) => void): Promise<number | null> {
   const dial = await dialAsLastHop(conn, `ssh-step-${runId}`);
-  if (stopped()) return null;
+  assertNotAborted(signal);
   const decoder = new TextDecoder();
   let pending = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -37,29 +41,40 @@ async function runCommand(conn: Connection, runId: string, command: string, stop
 
 export function backgroundRun(snippet: Snippet): HeadlessRun {
   const store = useSnippetRunStore.getState;
-  const hostRun = (host: Connection) => store().runs[snippet.id]?.hosts.find((h) => h.connection.id === host.id);
-  const patch = (run: HostRun, change: (host: HostRun) => Partial<HostRun>) => store().patchHost(snippet.id, run.id, change);
+  // Kept here, as the store may already hold a newer run of the same snippet.
+  const started = new Map<string, { id: string; signal: AbortSignal }>();
+  const patch = (id: string, change: (host: HostRun) => Partial<HostRun>) => store().patchHost(snippet.id, id, change);
 
   return {
-    start: (hosts) => store().begin({
-      snippetId: snippet.id,
-      name: snippet.name,
-      hosts: hosts.map((connection) => ({ id: crypto.randomUUID(), connection, status: "running", output: "", cut: false })),
-    }),
+    start(hosts) {
+      const runs = hosts.map((connection): HostRun => ({ id: crypto.randomUUID(), connection, status: "running", output: "", cut: false }));
+      for (const { id, connection } of runs) {
+        const stop = new AbortController();
+        stops.set(id, stop);
+        started.set(connection.id, { id, signal: stop.signal });
+      }
+      store().begin({ snippetId: snippet.id, name: snippet.name, hosts: runs });
+    },
+    signal: (host) => started.get(host.id)?.signal,
     async script(host, content) {
-      const run = hostRun(host);
-      if (run?.status !== "running") return;
-      const code = await runCommand(host, run.id, content, () => hostRun(host)?.status !== "running", (text) => patch(run, appendOutput(text)));
+      const run = started.get(host.id);
+      if (!run) return;
+      assertNotAborted(run.signal);
+      const code = await runCommand(host, run.id, content, run.signal, (text) => patch(run.id, appendOutput(text)));
       if (code !== 0) throw new Error(code === null ? i18n.t("snippets.runs.noExitCode") : i18n.t("snippets.runs.exitCode", { code }));
     },
     settled(host, error) {
-      const run = hostRun(host);
-      if (run) patch(run, ({ status }) => (status === "running" ? { status: error ? "failed" : "done", error } : {}));
+      const run = started.get(host.id);
+      if (!run) return;
+      stops.delete(run.id);
+      patch(run.id, ({ status }) => (status === "running" ? { status: error ? "failed" : "done", error } : {}));
     },
     report() {
       const { runs, shownId, show } = store();
-      if (shownId === snippet.id) return;
-      const failed = runs[snippet.id]?.hosts.filter((h) => h.status === "failed").length ?? 0;
+      const ids = new Set([...started.values()].map((run) => run.id));
+      const hosts = runs[snippet.id]?.hosts.filter((h) => ids.has(h.id)) ?? [];
+      if (shownId === snippet.id || hosts.length === 0) return;
+      const failed = hosts.filter((h) => h.status === "failed").length;
       notifySnippets(
         failed > 0 ? i18n.t("snippets.runs.toastFailed", { name: snippet.name, count: failed }) : i18n.t("snippets.runs.toastDone", { name: snippet.name }),
         failed > 0 ? "warning" : "success",
@@ -81,5 +96,6 @@ export function showIfRunning(snippetId: string): boolean {
 export function stopHostRun(snippetId: string, run: HostRun): void {
   if (run.status !== "running") return;
   useSnippetRunStore.getState().patchHost(snippetId, run.id, () => ({ status: "stopped" }));
+  stops.get(run.id)?.abort();
   void cancelConnect(run.id).catch(() => {});
 }

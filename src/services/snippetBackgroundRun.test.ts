@@ -66,7 +66,9 @@ test("stopping a host ends its command, skips its later steps and stays stopped"
   run.start([web, db]);
   stopHostRun("s1", results()[0]);
   expect(cancelConnect).toHaveBeenCalledWith(results()[0].id);
-  await run.script(web, "uptime");
+  await expect(run.script(web, "uptime")).rejects.toThrow();
+  expect(run.signal(web)?.aborted).toBe(true);
+  expect(run.signal(db)?.aborted).toBe(false);
   expect(h.invoke).not.toHaveBeenCalled();
   run.settled(web, "Transfer cancelled");
   expect(results().map((r) => r.status)).toEqual(["stopped", "running"]);
@@ -79,6 +81,26 @@ test("a host stopped while it is being prepared never runs its command", async (
   stopHostRun("s1", results()[0]);
   await script;
   expect(h.invoke).not.toHaveBeenCalled();
+});
+
+test("a stopped run stays apart from the next one", async () => {
+  const first = backgroundRun(snippet);
+  first.start([web]);
+  const script = first.script(web, "uptime").catch(() => {});
+  stopHostRun("s1", results()[0]);
+  const second = backgroundRun(snippet);
+  second.start([web]);
+  await script;
+  expect(h.invoke).not.toHaveBeenCalled();
+  first.settled(web);
+  expect(results()[0].status).toBe("running");
+  useSnippetRunStore.getState().show(null);
+  first.report();
+  expect(h.toast).not.toHaveBeenCalled();
+  await second.script(web, "uptime");
+  expect(h.invoke).toHaveBeenCalledTimes(1);
+  second.settled(web);
+  expect(results()[0].status).toBe("done");
 });
 
 test("a run still going is shown rather than started again", () => {
