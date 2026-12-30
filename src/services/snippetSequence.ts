@@ -1,7 +1,7 @@
 import { focusedWorkspaceWindow, runInWindow } from "@/stores/workspaceWindowScope";
 import { surfaceSessions } from "./tabActivation";
 import {
-  sftpClose, fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete,
+  sftpClose, fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete, sftpCancelTransfer,
 } from "@/services/sftp";
 import { transferItem } from "@/services/sftpTransferCore";
 import { genId } from "@/components/filetransfer/SFTPTypes";
@@ -21,6 +21,7 @@ import i18n from "@/i18n";
 import type { Snippet, Connection, TerminalSession } from "@/types";
 import type { ParsedVariable, DynamicContext } from "./snippetParser";
 import { opensTerminal } from "@/utils/connectionType";
+import { assertNotAborted } from "@/utils/abort";
 import { notifySnippets } from "./snippetNotify";
 import { targetBlock } from "./snippetTargets";
 
@@ -41,10 +42,11 @@ export interface TransferOps {
   fsDelete: typeof fsDelete;
   sftpDelete: typeof sftpDelete;
   transferItem: typeof transferItem;
+  sftpCancelTransfer: typeof sftpCancelTransfer;
 }
 
 export const defaultTransferOps: TransferOps = {
-  fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete, transferItem,
+  fsExists, sftpExists, fsRename, sftpRename, fsDelete, sftpDelete, transferItem, sftpCancelTransfer,
 };
 
 /** Which SFTP channels a transfer set needs against the target host.
@@ -62,6 +64,7 @@ export async function runTransferStep(
   step: TransferStep,
   channels: TransferChannels,
   ops: TransferOps = defaultTransferOps,
+  signal?: AbortSignal,
 ): Promise<TransferOutcome> {
   const transferId = genId();
   const srcSftpId = step.from === "remote" ? channels.remoteSftpId ?? undefined : undefined;
@@ -77,6 +80,7 @@ export async function runTransferStep(
   const dstExists = step.to === "remote"
     ? (channels.remoteSftpId ? await ops.sftpExists(channels.remoteSftpId, step.to_path) : false)
     : await ops.fsExists(step.to_path);
+  assertNotAborted(signal);
 
   if (dstExists) {
     if (step.on_conflict === "skip") return "skipped";
@@ -98,11 +102,21 @@ export async function runTransferStep(
     return "done";
   }
 
-  await ops.transferItem({
-    from: step.from, to: step.to, srcSftpId, dstSftpId,
-    srcPath: step.from_path, dstPath: step.to_path,
-    isDir: step.is_dir, useTar: step.is_dir, transferId,
-  });
+  // A local copy writes straight to its destination, so cancelling it would leave half a file.
+  const cancel = () => {
+    if (step.from === "remote" || step.to === "remote") void ops.sftpCancelTransfer(transferId).catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel);
+  try {
+    await ops.transferItem({
+      from: step.from, to: step.to, srcSftpId, dstSftpId,
+      srcPath: step.from_path, dstPath: step.to_path,
+      isDir: step.is_dir, useTar: step.is_dir, transferId,
+    });
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+  assertNotAborted(signal);
 
   if (step.mode === "move") {
     if (step.from === "remote") { if (srcSftpId) await ops.sftpDelete(srcSftpId, step.from_path); }
@@ -126,7 +140,10 @@ export interface SequenceRunResult {
 
 /** Runs the script steps on connections of their own instead of terminals. */
 export interface HeadlessRun {
-  start(hosts: Connection[]): void;
+  /** False when the snippet is running already. */
+  start(hosts: Connection[]): boolean;
+  /** Aborted once the user stops the host. */
+  signal(host: Connection): AbortSignal | undefined;
   script(host: Connection, content: string): Promise<void>;
   settled(host: Connection, error?: string): void;
   report(): void;
@@ -138,11 +155,12 @@ export interface TargetExec {
   close(): Promise<void>;
 }
 
-export interface PreparedTarget { label: string; steps: LeafStep[]; exec: TargetExec; onSettled?: (error?: string) => void }
+export interface PreparedTarget { label: string; steps: LeafStep[]; exec: TargetExec; signal?: AbortSignal; onSettled?: (error?: string) => void }
 
-async function runOneTarget(steps: LeafStep[], exec: TargetExec): Promise<void> {
+async function runOneTarget({ steps, exec, signal }: PreparedTarget): Promise<void> {
   try {
     for (const step of steps) {
+      assertNotAborted(signal);
       if (step.kind === "script") await exec.runScript(step.content);
       else await exec.runTransfer(step);
     }
@@ -158,7 +176,7 @@ export async function executeSequenceForTargets(
   const results = await Promise.all(
     targets.map(async (t): Promise<TargetRunResult> => {
       try {
-        await runOneTarget(t.steps, t.exec);
+        await runOneTarget(t);
         t.onSettled?.();
         return { label: t.label, ok: true };
       } catch (e) {
@@ -315,6 +333,7 @@ async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: bool
   const sessionId = target.kind === "session" ? target.sessionId : undefined;
   const sessionType = target.kind === "session" ? target.sessionType : "ssh";
   const channels: TransferChannels = { remoteSftpId, remoteSftpId2 };
+  const signal = target.kind === "connection" ? headless?.signal(target.connection) : undefined;
 
   const exec: TargetExec = {
     async runScript(content) {
@@ -323,7 +342,7 @@ async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: bool
       await snippetInject(sessionId, sessionType, content, execute);
     },
     async runTransfer(step) {
-      await runTransferStep(step, channels);
+      await runTransferStep(step, channels, undefined, signal);
     },
     async close() {
       // We always own any channel we opened; tear both down. For a live session
@@ -332,7 +351,7 @@ async function prepareTarget(target: RunTarget, steps: LeafStep[], execute: bool
       if (remoteSftpId2) await sftpClose(remoteSftpId2);
     },
   };
-  return { label: targetLabel(target), steps, exec };
+  return { label: targetLabel(target), steps, exec, signal };
 }
 
 function flattenFromStore(snippet: Snippet) {
@@ -489,7 +508,8 @@ export async function runSnippetSequence(
     let opened: string[] = [];
     const preFailures = refusedResults(refusals);
     if (headless) {
-      headless.start(targets.flatMap((t) => (t.kind === "connection" ? [t.connection] : [])));
+      const started = headless.start(targets.flatMap((t) => (t.kind === "connection" ? [t.connection] : [])));
+      if (!started) return { targets: [], flattenErrors: [], report: () => {} };
       refusals.forEach((error, t) => settle(t, error));
     } else if (needsTerminal(flat.steps)) {
       const { resolutions, openedSessionIds } = await resolveTerminalTargets(accepted, {

@@ -13,6 +13,7 @@ const sftpRename = vi.fn(async (..._a: unknown[]) => {});
 const fsDelete = vi.fn(async (..._a: unknown[]) => {});
 const sftpDelete = vi.fn(async (..._a: unknown[]) => {});
 const sftpTransfer = vi.fn(async (..._a: unknown[]) => {});
+const sftpCancelTransfer = vi.fn(async (..._a: unknown[]) => {});
 vi.mock("@/services/sftp", () => ({
   sftpUpload: (...a: unknown[]) => sftpUpload(...a),
   sftpDownload: (...a: unknown[]) => sftpDownload(...a),
@@ -26,6 +27,7 @@ vi.mock("@/services/sftp", () => ({
   fsDelete: (...a: unknown[]) => fsDelete(...a),
   sftpDelete: (...a: unknown[]) => sftpDelete(...a),
   sftpTransfer: (...a: unknown[]) => sftpTransfer(...a),
+  sftpCancelTransfer: (...a: unknown[]) => sftpCancelTransfer(...a),
 }));
 vi.mock("@/components/filetransfer/SFTPTypes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/filetransfer/SFTPTypes")>()),
@@ -80,6 +82,7 @@ describe("runTransferStep", () => {
       fsDelete: vi.fn(async () => {}),
       sftpDelete: vi.fn(async () => {}),
       transferItem: vi.fn(async () => {}),
+      sftpCancelTransfer: vi.fn(async () => {}),
       ...over,
     };
   }
@@ -122,6 +125,29 @@ describe("runTransferStep", () => {
     await runTransferStep(step({ from: "remote", to: "local", mode: "move" }), CH, o);
     expect(o.transferItem).toHaveBeenCalled();
     expect(o.sftpDelete).toHaveBeenCalledWith("R1", "/s");
+  });
+
+  it("a stop cancels the running transfer and keeps the source of a move", async () => {
+    const stop = new AbortController();
+    const o = ops({ transferItem: vi.fn(async () => { stop.abort(); }) });
+    await expect(runTransferStep(step({ from: "remote", to: "local", mode: "move" }), CH, o, stop.signal)).rejects.toThrow();
+    expect(o.sftpCancelTransfer).toHaveBeenCalledWith("tid");
+    expect(o.sftpDelete).not.toHaveBeenCalled();
+  });
+
+  it("a stop lets a local copy finish, as half of it would stay behind", async () => {
+    const stop = new AbortController();
+    const o = ops({ transferItem: vi.fn(async () => { stop.abort(); }) });
+    await expect(runTransferStep(step({ to: "local" }), CH, o, stop.signal)).rejects.toThrow();
+    expect(o.sftpCancelTransfer).not.toHaveBeenCalled();
+  });
+
+  it("a stop while the destination is checked leaves it alone", async () => {
+    const stop = new AbortController();
+    const o = ops({ sftpExists: vi.fn(async () => { stop.abort(); return true; }) });
+    await expect(runTransferStep(step({ from: "remote", mode: "move" }), CH, o, stop.signal)).rejects.toThrow();
+    expect(o.sftpDelete).not.toHaveBeenCalled();
+    expect(o.sftpRename).not.toHaveBeenCalled();
   });
 
   it("cross-side move does not delete the source when the transfer fails", async () => {
@@ -396,7 +422,7 @@ describe("runSnippetSequence — saved targets", () => {
   it("runs without terminals: scripts are joined, a failure is settled by host", async () => {
     const db = mkConn({ id: "db", name: "db", connection_type: "ssh" });
     const headless = {
-      start: vi.fn(), settled: vi.fn(), report: vi.fn(),
+      start: vi.fn(() => true), settled: vi.fn(), report: vi.fn(), signal: () => undefined,
       script: vi.fn(async (host: Connection, _content: string) => { if (host.id === "db") throw new Error("exit 1"); }),
     };
     const snippet = only("web", {
@@ -412,6 +438,38 @@ describe("runSnippetSequence — saved targets", () => {
     expect(headless.settled).toHaveBeenCalledWith(db, "exit 1");
     expect(res.openedSessionIds).toEqual([]);
     expect(res.report).toBe(headless.report);
+  });
+
+  it("a host stopped during a transfer runs none of its later steps", async () => {
+    const stop = new AbortController();
+    const headless = { start: vi.fn(() => true), settled: vi.fn(), report: vi.fn(), script: vi.fn(async () => {}), signal: () => stop.signal };
+    const transfer = (from_path: string) => ({ kind: "transfer" as const, from: "local" as const, to: "remote" as const, from_path, to_path: "/r", is_dir: false, mode: "copy" as const, on_conflict: "overwrite" as const });
+    const snippet = only("web", { steps: [transfer("/a"), { kind: "script", content: "ls" }, transfer("/b")] });
+    sftpUpload.mockImplementationOnce(async () => { stop.abort(); });
+    sftpClose.mockClear();
+    const targets = [{ kind: "connection" as const, connection: web }];
+    await runSnippetSequence(snippet, targets, () => {}, undefined, { headless });
+    expect(sftpUpload).toHaveBeenCalledTimes(1);
+    expect(headless.script).not.toHaveBeenCalled();
+    expect(sftpClose).toHaveBeenCalled();
+    expect(headless.settled).toHaveBeenCalledWith(web, expect.any(String));
+  });
+
+  it("a host stopped at the end of its script starts no transfer", async () => {
+    const stop = new AbortController();
+    const headless = { start: vi.fn(() => true), settled: vi.fn(), report: vi.fn(), script: vi.fn(async () => { stop.abort(); }), signal: () => stop.signal };
+    const snippet = only("web", { steps: [{ kind: "script", content: "ls" }, { kind: "transfer", from: "local", to: "remote", from_path: "/a", to_path: "/r", is_dir: false, mode: "copy", on_conflict: "overwrite" }] });
+    sftpExists.mockClear();
+    await runSnippetSequence(snippet, [{ kind: "connection", connection: web }], () => {}, undefined, { headless });
+    expect(sftpExists).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the background run is going already", async () => {
+    const headless = { start: vi.fn(() => false), settled: vi.fn(), report: vi.fn(), script: vi.fn(async () => {}), signal: () => undefined };
+    const res = (await runSnippetSequence(only("web", { steps: [{ kind: "script", content: "ls" }] }), [{ kind: "connection", connection: web }], () => {}, undefined, { headless })) as SequenceRunResult;
+    expect(headless.script).not.toHaveBeenCalled();
+    res.report!();
+    expect(headless.report).not.toHaveBeenCalled();
   });
 
   it("applies the targets of a snippet it calls", async () => {
