@@ -3,17 +3,18 @@ import type { LoginScript } from "@/types";
 /** The secrets of a host's automatic answers, by the id of the answer that sends them. */
 export type LoginSecrets = ReadonlyMap<string, string>;
 
-export function decodeLoginSecrets(stored: string | null | undefined): LoginSecrets {
+/** Null when the stored value can't be read, such as one from a newer version: it isn't "none", so it must not be replaced. */
+export function decodeLoginSecrets(stored: string | null | undefined): LoginSecrets | null {
   const out = new Map<string, string>();
   if (!stored) return out;
   let raw: unknown;
   try {
     raw = JSON.parse(stored);
   } catch {
-    return out;
+    return null;
   }
   const { v, values } = (raw ?? {}) as { v?: unknown; values?: unknown };
-  if (v !== 1 || !values || typeof values !== "object") return out;
+  if (v !== 1 || !values || typeof values !== "object") return null;
   for (const [id, value] of Object.entries(values)) {
     if (typeof value === "string" && value) out.set(id, value);
   }

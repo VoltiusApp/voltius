@@ -116,7 +116,8 @@ function LoginScriptRow({ script, choices, onChange, onRemove, secrets, onSecret
           value={choice}
           options={offered.map((value) => ({
             value,
-            label: t(`connections.loginScripts.source.${value}`),
+            // The name itself for one a newer version saved.
+            label: t(`connections.loginScripts.source.${value}`, { defaultValue: value }),
             ...(value === "secret" && !secretsReady && {
               disabled: true,
               disabledTitle: secretsNote && t(`connections.loginScripts.${secretsNote}`),

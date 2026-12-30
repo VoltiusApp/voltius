@@ -1,12 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
 import type { LoginScript } from "@/types";
+import { mergeEntities } from "./crdt";
 import type { MatchLoginScript } from "./loginScriptMatch";
 import {
   MAX_LOGIN_SCRIPTS,
   createLoginScriptEngine,
   hasUsableLoginScripts,
   isValidLoginScriptExpect,
+  loginScriptFields,
   loginScriptIssue,
+  loginScriptsOf,
   normalizeLoginScripts,
   type LoginScriptStep,
 } from "./loginScripts";
@@ -35,10 +38,11 @@ describe("normalizeLoginScripts", () => {
       .toEqual([{ id: "a", expect: "\\$ ", send: "tmux a" }]);
   });
 
-  it("keeps what a row sends, and rejects a value it doesn't know", () => {
+  it("keeps what a row sends, also one only a newer version knows", () => {
     const row = { id: "a", expect: "assword:", send: "", source: "secret" };
     expect(normalizeLoginScripts([row])).toEqual([row]);
-    expect(normalizeLoginScripts([{ ...row, source: "token" }])).toBeNull();
+    expect(normalizeLoginScripts([{ ...row, source: "token" }])).toEqual([{ ...row, source: "token" }]);
+    expect(normalizeLoginScripts([{ ...row, source: 1 }])).toBeNull();
   });
 
   it("rejects the whole list when any row is malformed, oversized or duplicated", () => {
@@ -64,6 +68,35 @@ describe("loginScriptIssue", () => {
     expect(loginScriptIssue({ ...row, source: "username" })).toBeNull();
     expect(loginScriptIssue({ ...row, expect: "assword:", source: "secret" })).toBeNull();
     expect(loginScriptIssue({ ...row, expect: "[", source: "secret" })).toBe("regex");
+  });
+
+  it.each([".*", "^", "(assword:)?"])("doesn't take %s for a text to wait for", (expect_) => {
+    expect(loginScriptIssue({ id: "a", expect: expect_, send: "", source: "password" })).toBe("needsExpect");
+    expect(loginScriptIssue({ id: "a", expect: expect_, send: "uptime" })).toBeNull();
+  });
+});
+
+describe("loginScriptFields", () => {
+  const text = script("sername:", "admin");
+  const password: LoginScript = { id: "p", expect: "assword:", send: "", source: "password" };
+
+  it("moves the whole list once one row sends a saved value, and back", () => {
+    expect(loginScriptFields([text, script("", "")])).toEqual({ login_scripts: [text], login_steps: undefined });
+    expect(loginScriptFields([text, password])).toEqual({ login_scripts: undefined, login_steps: [text, password] });
+    expect(loginScriptFields([script("", "")])).toEqual({ login_scripts: undefined, login_steps: undefined });
+    for (const rows of [[text], [text, password]]) expect(loginScriptsOf(loginScriptFields(rows))).toEqual(rows);
+  });
+
+  it("syncs with a version that drops the source from login_scripts", () => {
+    const clocks = { login_scripts: "2026-01-01", login_steps: "2026-01-01" };
+    const mine = { id: "c", updated_at: "2026-01-01", clocks, ...loginScriptFields([text, password]) };
+    // What 0.100 writes back: it knows login_scripts, and keeps any other field as it is.
+    const older = { ...mine, login_scripts: mine.login_scripts?.map(({ id, expect, send }) => ({ id, expect, send })) };
+    for (const [a, b] of [[mine, older], [older, mine]]) {
+      expect(loginScriptsOf(mergeEntities([a], [b])[0])).toEqual([text, password]);
+    }
+    // And it has nothing to run.
+    expect(older.login_scripts).toBeUndefined();
   });
 });
 

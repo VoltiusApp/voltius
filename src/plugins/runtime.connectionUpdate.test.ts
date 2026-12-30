@@ -28,6 +28,7 @@ const stored = {
   ping_disabled: true,
   shell_integration: "on",
   keepalive_preset: "aggressive",
+  login_steps: [{ id: "s1", expect: "assword:", send: "", source: "password" }],
   notes: "keep me",
 };
 
@@ -67,6 +68,7 @@ describe("api.connections.update", () => {
       folder_id: "f1",
       key_id: "k1",
       env_vars: stored.env_vars,
+      login_steps: stored.login_steps,
       agent_forwarding: true,
       legacy_algorithms: true,
       pre_command: "tmux a",
@@ -113,7 +115,7 @@ describe("api.connections.update", () => {
     await expect(api.connections.update("c1", { settings: { login_scripts: [{ ...answer, source: "password" }] } })).rejects.toThrow("saved value");
     expect(updateConnection).not.toHaveBeenCalled();
     await api.connections.update("c1", { settings: { login_scripts: [answer] } });
-    expect(updateConnection.mock.calls[0][1].login_scripts).toEqual([answer]);
+    expect(updateConnection.mock.calls[0][1]).toMatchObject({ login_scripts: [answer], login_steps: undefined });
   });
 
   test("a null icon is sent as the empty string the backend clears on", async () => {

@@ -36,7 +36,7 @@ const SETTINGS_FIELDS = {
   pre_snippet_id: text,
   post_snippet_id: text,
   ask_vars_each_time: flag,
-  login_scripts: z.array(z.object({ expect: z.string(), send: z.string() })).nullable().optional(),
+  login_scripts: z.array(z.object({ expect: z.string(), send: z.string() }).strict()).nullable().optional(),
   env_vars: z.array(z.object({ key: z.string(), value: z.string() })).nullable().optional(),
   proxy: z.object({
     mode: z.enum(["direct", "system", "socks5", "http", "https"]),

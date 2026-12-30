@@ -71,7 +71,8 @@ import {
   useGlobalKeepalivePreset,
   useGlobalProxy,
 } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, loginSecretsKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { savedLoginScripts } from "@/services/loginScripts";
 import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
 import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
@@ -268,7 +269,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.login_scripts?.length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || savedLoginScripts(initial).length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -326,8 +327,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       knockSequence: initial && dialsRoute ? knockSequenceKey(initial.id) : null,
       totp: initial && !fileOnly ? totpKey(initial.id) : null,
       sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
-      // For any protocol: read only after a switch to SSH or Telnet, an edit made before that would drop the others.
-      loginSecrets: initial ? loginSecretsKey(initial.id) : null,
+      loginSecrets: loginScripts.secretsKey,
     },
     (v) => {
       if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
@@ -433,7 +433,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         ? { rdp: { domain: domain.trim() || undefined, kdc: kdc.trim() || undefined, view_only: viewOnly }, rdp_gateway: rdpGateway }
         : desktop === "vnc" ? { vnc: { view_only: viewOnly } }
         // Legacy network gear often talks GBK, Big5 or a Latin code page rather than UTF-8.
-        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho, login_scripts: loginScripts.toSave };
+        : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho, ...loginScripts.toSave };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
         secrets: {
@@ -462,7 +462,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       pre_snippet_id: hostCommands.preSnippetId,
       post_snippet_id: hostCommands.postSnippetId,
       ask_vars_each_time: hostCommands.askVarsEachTime,
-      login_scripts: loginScripts.toSave,
+      ...loginScripts.toSave,
       terminal_encoding: hostCommands.terminalEncoding || undefined,
       distro: distro || undefined,
       ping_disabled: pingDisabled || undefined,
@@ -1225,7 +1225,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                     {...formIdentifierProps}
                   />
                   {isVnc && <p className="mt-1 text-xs text-(--t-text-dim)">{t("connections.form.vncUsernameHint")}</p>}
-                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t(loginScripts.toSave ? "connections.form.telnetLoginReplaced" : "connections.form.telnetLoginHint")}</p>}
+                  {isTelnet && <p className="mt-1 text-xs text-(--t-text-dim)">{t(loginScripts.answers ? "connections.form.telnetLoginReplaced" : "connections.form.telnetLoginHint")}</p>}
                 </LockedField>
 
                 {!secretsHidden && (

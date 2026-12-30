@@ -33,6 +33,21 @@ describe("resolveLoginScripts", () => {
     expect(h.getSecret).not.toHaveBeenCalled();
   });
 
+  it("takes the login the session itself uses over the host's saved one", async () => {
+    const steps = await resolveLoginScripts(host, [step("a", "username"), step("b", "password")], { username: "other", password: undefined });
+    expect(steps.map((s) => [s.send, !!s.missing])).toEqual([["other", false], ["", true]]);
+    expect(h.credentials).not.toHaveBeenCalled();
+  });
+
+  it("marks a source only a newer version knows", async () => {
+    expect((await resolveLoginScripts(host, [step("a", "token" as LoginScriptSource)]))[0].missing).toBe(true);
+  });
+
+  it("marks a secret stored in a form it can't read", async () => {
+    h.getSecret.mockResolvedValue('{"v":2,"values":{"d":"enable-pw"}}');
+    expect((await resolveLoginScripts(host, [step("d", "secret")]))[0].missing).toBe(true);
+  });
+
   it("needs no value for Enter alone", async () => {
     const steps = await resolveLoginScripts(host, [step("a", "enter")]);
     expect(steps[0]).toMatchObject({ send: "" });

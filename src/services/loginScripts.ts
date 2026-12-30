@@ -4,8 +4,6 @@ import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptM
 export const MAX_LOGIN_SCRIPTS = 100;
 export const MAX_LOGIN_SCRIPT_FIELD_LENGTH = 4096;
 
-const LOGIN_SCRIPT_SOURCES: readonly unknown[] = ["username", "password", "secret", "enter"] satisfies LoginScriptSource[];
-
 /** A script ready to run: `send` holds the saved value, or `missing` says there is none. */
 export type LoginScriptStep = LoginScript & { missing?: boolean };
 
@@ -20,7 +18,8 @@ export function normalizeLoginScripts(raw: unknown): LoginScript[] | null {
     const { id, expect, send, source } = item as Record<string, unknown>;
     if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") return null;
     if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) return null;
-    if (source != null && !LOGIN_SCRIPT_SOURCES.includes(source)) return null;
+    // One this version doesn't know stays, so the run stops there and says so.
+    if (source != null && typeof source !== "string") return null;
     if (seen.has(id)) return null;
     seen.add(id);
     out.push({ id, expect, send, ...(source ? { source: source as LoginScriptSource } : {}) });
@@ -39,11 +38,12 @@ export function isValidLoginScriptExpect(expect: string): boolean {
   }
 }
 
-/** Why a script can't run. A password sent without waiting would show up at whatever is on screen,
- *  such as a shell prompt. */
-export function loginScriptIssue(script: LoginScript): "regex" | "needsExpect" | null {
-  if (!isValidLoginScriptExpect(script.expect)) return "regex";
-  return (script.source === "password" || script.source === "secret") && !script.expect.trim() ? "needsExpect" : null;
+/** Why a script can't run. A password sent without waiting, also after a pattern that matches nothing
+ *  at all such as `.*`, would show up at whatever is on screen, such as a shell prompt. */
+export function loginScriptIssue({ expect, source }: LoginScript): "regex" | "needsExpect" | null {
+  if (!isValidLoginScriptExpect(expect)) return "regex";
+  const isPassword = source === "password" || source === "secret";
+  return isPassword && (!expect.trim() || new RegExp(expect).test("")) ? "needsExpect" : null;
 }
 
 interface CompiledScript {
@@ -74,9 +74,26 @@ export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
   return compileLoginScripts(scripts).length > 0;
 }
 
+type LoginScriptFields = Pick<Connection, "login_scripts" | "login_steps">;
+
+/** The answers saved on a host, as they are. */
+export const savedLoginScripts = (connection: LoginScriptFields | undefined): LoginScript[] =>
+  connection?.login_steps ?? connection?.login_scripts ?? [];
+
+/** The fields to save answers in. One with a `source` moves the whole list to `login_steps`: 0.100 and older
+ *  keep that field without running it, while in `login_scripts` they would drop the source, press Enter at
+ *  the password prompt and sync the list back without it. */
+export function loginScriptFields(scripts: LoginScript[]): LoginScriptFields {
+  const filled = scripts.filter((s) => !isBlankLoginScript(s));
+  if (filled.length === 0) return { login_scripts: undefined, login_steps: undefined };
+  return filled.some((s) => s.source)
+    ? { login_scripts: undefined, login_steps: filled }
+    : { login_scripts: filled, login_steps: undefined };
+}
+
 /** The answers a host runs after connecting; empty when it has none, or when they are damaged. */
-export function loginScriptsOf(connection: Pick<Connection, "login_scripts">): LoginScript[] {
-  const scripts = normalizeLoginScripts(connection.login_scripts) ?? [];
+export function loginScriptsOf(connection: LoginScriptFields): LoginScript[] {
+  const scripts = normalizeLoginScripts(savedLoginScripts(connection)) ?? [];
   return hasUsableLoginScripts(scripts) ? scripts : [];
 }
 

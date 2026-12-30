@@ -31,9 +31,12 @@ export function applyConnectionSettings(base: ConnectionFormData, settings: Plug
   for (const [key, value] of Object.entries(settings)) {
     if (!(CONNECTION_SETTING_KEYS as readonly string[]).includes(key)) throw new Error(`Unknown connection setting "${key}"`);
     if (value === undefined) continue;
-    // The plugin could read a saved password back from the terminal it was typed into.
-    if (key === "login_scripts" && (value as LoginScript[] | null)?.some((s) => s.source && s.source !== "enter")) {
-      throw new Error("login_scripts can only send text, not a saved value");
+    if (key === "login_scripts") {
+      // The plugin could read a saved password back from the terminal it was typed into.
+      if ((value as LoginScript[] | null)?.some((s) => s.source)) {
+        throw new Error("login_scripts can only send text, not a saved value");
+      }
+      next.login_steps = undefined;
     }
     // An absent icon keeps the saved one; only an empty string clears it.
     next[key] = value ?? (key === "icon" ? "" : undefined);

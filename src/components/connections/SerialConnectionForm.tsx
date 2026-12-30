@@ -6,7 +6,7 @@ import { useStoredSecrets } from "@/hooks/useStoredSecrets";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import { serialListPorts } from "@/services/serial";
 import { emptyHostSecrets } from "@/services/hostForm";
-import { loginSecretsKey } from "@/services/teamVaultSecretKeys";
+import { savedLoginScripts } from "@/services/loginScripts";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
 import { PinButton } from "@/components/shared/PinButton";
 import { VaultPicker } from "@/components/shared/VaultPicker";
@@ -66,7 +66,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
       initial?.post_command ||
       initial?.pre_snippet_id ||
       initial?.post_snippet_id ||
-      initial?.login_scripts?.length ||
+      savedLoginScripts(initial).length ||
       initial?.terminal_encoding ||
       (initial?.serial_data_bits !== undefined && initial.serial_data_bits !== 8) ||
       (initial?.serial_parity !== undefined && initial.serial_parity !== "none") ||
@@ -86,7 +86,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   const storedSecrets = useStoredSecrets(
     initial?.id,
     vaultId,
-    { loginSecrets: initial ? loginSecretsKey(initial.id) : null },
+    { loginSecrets: loginScripts.secretsKey },
     (v) => loginScripts.loadSecrets(v.loginSecrets),
   );
   const userEditedRef = useRef(false);
@@ -119,7 +119,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
         ask_vars_each_time: hostCommands.askVarsEachTime,
-        login_scripts: loginScripts.toSave,
+        ...loginScripts.toSave,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         notes: normalizeNotes(notes),
         // Serial connections don't use these SSH fields; provide empty defaults

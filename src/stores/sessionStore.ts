@@ -405,25 +405,32 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 }
 
 const loginScriptRuns = new Map<string, LoginScriptRun>();
+/** Runs still being prepared, by session; cancelling one takes it out. */
+const loginScriptArming = new Map<string, symbol>();
 
 const sessionById = (sessionId: string) => useSessionStore.getState().sessions.find((s) => s.id === sessionId);
 
 /** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener. */
-async function armLoginScripts(sessionId: string, connection: Connection): Promise<void> {
+async function armLoginScripts(sessionId: string, connection: Connection, signedInWith?: ResolvedCredentials): Promise<void> {
   cancelLoginScripts(sessionId);
+  const arming = Symbol(sessionId);
   const session = sessionById(sessionId);
   const scripts = loginScriptsOf(connection);
   if (!session || !scripts.length) return;
-  const steps = await resolveLoginScripts(connection, scripts);
+  loginScriptArming.set(sessionId, arming);
+  const steps = await resolveLoginScripts(connection, scripts, signedInWith);
   const run = await armLoginScriptRun(session, steps, connection.terminal_encoding, session.connectionName);
-  if (!sessionById(sessionId)) {
+  // Closed or cancelled while the values were read.
+  if (!sessionById(sessionId) || loginScriptArming.get(sessionId) !== arming) {
     run.cancel();
     return;
   }
+  loginScriptArming.delete(sessionId);
   loginScriptRuns.set(sessionId, run);
 }
 
 function cancelLoginScripts(sessionId: string) {
+  loginScriptArming.delete(sessionId);
   loginScriptRuns.get(sessionId)?.cancel();
   loginScriptRuns.delete(sessionId);
 }
@@ -474,7 +481,7 @@ async function redialSsh(
   const dial = async (container?: ContainerTarget): Promise<{ credentials: ResolvedCredentials; freshShell: boolean }> => {
     const credentials = await credentialsFor();
     const opts = await buildSshConnectOptions(connection, sessionId);
-    if (!container) await armLoginScripts(sessionId, connection);
+    if (!container) await armLoginScripts(sessionId, connection, credentials);
     const freshShell = await sshConnectOpen({
       sessionId,
       host: connection.host,
@@ -640,7 +647,7 @@ async function connectSshSession(
     requireSshUsername(connection.username);
     const opts = await buildSshConnectOptions(connection, sessionId);
     const freshShell = await withSessionConnectLock(sessionId, async () => {
-      await armLoginScripts(sessionId, connection);
+      await armLoginScripts(sessionId, connection, credentials);
       return sshConnectOpen({
         sessionId,
         host: connection.host,
@@ -1606,7 +1613,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
         if (target) await storeSecret(target, passphrase).catch(reportUploadFailure("reconnectWithPassphrase"));
 
         const opts = await buildSshConnectOptions(connection, sessionId);
-        await armLoginScripts(sessionId, connection);
+        await armLoginScripts(sessionId, connection, credentials);
         freshShell = !!(await sshConnectOpen({
           sessionId,
           host: connection.host,

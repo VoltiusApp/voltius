@@ -384,6 +384,10 @@ pub struct Connection {
     pub ask_vars_each_time: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_scripts: Option<Vec<LoginScript>>,
+    /// The whole list instead of `login_scripts`, once one of them has a `source`. 0.100 and older
+    /// would drop the source and press Enter at the password prompt; an unknown field they only keep.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_steps: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -517,6 +521,8 @@ pub struct ConnectionFormData {
     pub ask_vars_each_time: bool,
     #[serde(default)]
     pub login_scripts: Option<Vec<LoginScript>>,
+    #[serde(default)]
+    pub login_steps: Option<Vec<LoginScript>>,
     #[serde(default)]
     pub terminal_encoding: Option<String>,
     #[serde(default)]
@@ -1518,6 +1524,7 @@ mod tests {
             post_snippet_id: None,
             ask_vars_each_time: false,
             login_scripts: None,
+            login_steps: None,
             terminal_encoding: Some("utf-8".into()),
             pinned: true,
             ping_disabled: false,

@@ -263,6 +263,8 @@ export interface Connection {
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
   login_scripts?: LoginScript[];
+  /** The whole list instead of `login_scripts`, once one of them has a `source`; see `loginScriptFields`. */
+  login_steps?: LoginScript[];
   terminal_encoding?: string;
   pinned?: boolean;
   ping_disabled?: boolean;
@@ -326,6 +328,8 @@ export interface ConnectionFormData {
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
   login_scripts?: LoginScript[];
+  /** The whole list instead of `login_scripts`, once one of them has a `source`; see `loginScriptFields`. */
+  login_steps?: LoginScript[];
   terminal_encoding?: string;
   distro?: string;
   icon?: string;

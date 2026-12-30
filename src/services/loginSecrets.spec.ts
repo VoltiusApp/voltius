@@ -18,9 +18,11 @@ describe("login secrets", () => {
     expect(encodeLoginSecrets([secretStep("a")], new Map([["a", ""]]))).toBe("");
   });
 
-  it.each([null, undefined, "", "not json", "null", "[]", '{"v":2,"values":{"a":"x"}}', '{"v":1}', '{"v":1,"values":{"a":1}}'])(
-    "reads %s as none", (stored) => {
-      expect(decodeLoginSecrets(stored).size).toBe(0);
-    },
-  );
+  it.each([null, undefined, "", '{"v":1,"values":{}}', '{"v":1,"values":{"a":1}}'])("reads %s as none", (stored) => {
+    expect(decodeLoginSecrets(stored)?.size).toBe(0);
+  });
+
+  it.each(["not json", "null", "[]", '{"v":2,"values":{"a":"x"}}', '{"v":1}'])("says that it can't read %s", (stored) => {
+    expect(decodeLoginSecrets(stored)).toBeNull();
+  });
 });

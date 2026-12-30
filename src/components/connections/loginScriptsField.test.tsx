@@ -9,7 +9,7 @@ vi.mock("./LoginScriptsPanel", () => ({ default: () => null }));
 import { decodeLoginSecrets } from "@/services/loginSecrets";
 import { useLoginScriptsField } from "./loginScriptsField";
 
-const host = { id: "c1", login_scripts: ["a", "b"].map((id) => ({ id, expect: "assword:", send: "", source: "secret" })) } as unknown as Connection;
+const host = { id: "c1", login_steps: ["a", "b"].map((id) => ({ id, expect: "assword:", send: "", source: "secret" })) } as unknown as Connection;
 const stored = JSON.stringify({ v: 1, values: { a: "one", b: "two" } });
 
 function editA(vaultId: string, load = true) {
@@ -31,6 +31,47 @@ test("nothing is saved before the stored secrets were read, or when they can't b
 
 test("nothing is saved to a team vault", () => {
   expect(editA("team-vault").editedSecrets("ok")).toBeNull();
+});
+
+test("a sync still changes the secrets not edited here", () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  act(() => result.current.loadSecrets(JSON.stringify({ v: 1, values: { a: "theirs", b: "rotated" } })));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "rotated"]]));
+});
+
+test("a stored value from a newer version is left alone", () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets('{"v":2}'));
+  act(() => result.current.setSecret("a", "new"));
+  expect(result.current.secretsReady("ok")).toBe(false);
+  expect(result.current.editedSecrets("ok")).toBeNull();
+});
+
+test("a host moved out of a team vault saves no secrets until its own were read", () => {
+  const inTeam = { ...host, vault_id: "team-vault" };
+  const { result, rerender } = renderHook(({ initial, vault }) => useLoginScriptsField(initial, vault), { initialProps: { initial: inTeam, vault: "team-vault" } });
+  expect(result.current.secretsKey).toBeNull();
+  act(() => result.current.loadSecrets(undefined));
+  rerender({ initial: inTeam, vault: "personal" });
+  expect(result.current.secretsReady("ok")).toBe(false);
+  rerender({ initial: { ...host, vault_id: "personal" }, vault: "personal" });
+  expect(result.current.secretsKey).toBe("login_secrets:c1");
+  expect(result.current.secretsReady("ok")).toBe(false);
+  act(() => result.current.loadSecrets(stored));
+  expect(result.current.secrets.get("b")).toBe("two");
+  expect(result.current.secretsReady("ok")).toBe(true);
+});
+
+test("a host created here can save its secrets at once, and again after its first save", () => {
+  const { result, rerender } = renderHook(({ initial }) => useLoginScriptsField(initial, "personal"), { initialProps: { initial: undefined as Connection | undefined } });
+  act(() => result.current.setScripts(host.login_steps!));
+  act(() => result.current.setSecret("a", "one"));
+  const first = result.current.editedSecrets("ok");
+  expect(decodeLoginSecrets(first)).toEqual(new Map([["a", "one"]]));
+  rerender({ initial: host });
+  expect(result.current.editedSecrets("ok")).toBe(first);
 });
 
 test("an untouched form saves nothing", () => {
