@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 set -eu
 mkdir -p /k /home/tester/.ssh
 cd /k
