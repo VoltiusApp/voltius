@@ -15,9 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
 - Automatic answers now end with the same key code as pressing Enter, so more menus accept them.
 - Reconnecting a serial tab by hand now runs the host's pre-command again, as an automatic reconnect already did.
-- Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
 
 ### Fixed
 
