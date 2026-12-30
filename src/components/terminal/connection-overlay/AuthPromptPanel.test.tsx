@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SECURITY_KEY_FILE, opensshKeyFile } from "@/components/keychain/__fixtures__/opensshKeyFile";
 import { AuthPromptPanel } from "./AuthPromptPanel";
+import { UsernamePromptPanel } from "./UsernamePromptPanel";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
@@ -30,4 +32,18 @@ test("the sign-in prompt takes no security key file, not by Enter either", () =>
   expect(connect().disabled).toBe(false);
   fireEvent.keyDown(document.body, { key: "Enter" });
   expect(onSubmit).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["sign-in", (props: { onSubmit: () => void; onCancel: () => void }) => <AuthPromptPanel initialMode="password" {...props} />],
+  ["user name", (props: { onSubmit: () => void; onCancel: () => void }) => <UsernamePromptPanel {...props} />],
+])("Enter on Cancel in the %s prompt cancels and submits nothing", async (_name, panel) => {
+  const onSubmit = vi.fn();
+  const onCancel = vi.fn();
+  const { container } = render(panel({ onSubmit, onCancel }));
+  await userEvent.type(container.querySelector("input")!, "secret");
+  screen.getByText("common.action.cancel").closest("button")!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(onSubmit).not.toHaveBeenCalled();
 });
