@@ -107,6 +107,15 @@ describe("api.connections.update", () => {
     expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
   });
 
+  test("automatic answers can't be set to type a saved password", async () => {
+    const api = load("answers-with-source", ["connections:write", "host:exec"]);
+    const answer = { id: "a", expect: "x", send: "y" };
+    await expect(api.connections.update("c1", { settings: { login_scripts: [{ ...answer, source: "password" }] } })).rejects.toThrow("saved value");
+    expect(updateConnection).not.toHaveBeenCalled();
+    await api.connections.update("c1", { settings: { login_scripts: [answer] } });
+    expect(updateConnection.mock.calls[0][1].login_scripts).toEqual([answer]);
+  });
+
   test("a null icon is sent as the empty string the backend clears on", async () => {
     await load("clears-icon").connections.update("c1", { settings: { icon: null } });
     expect(updateConnection.mock.calls[0][1].icon).toBe("");

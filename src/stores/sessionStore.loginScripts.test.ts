@@ -136,6 +136,19 @@ async function hangingDial() {
 }
 
 describe("Telnet login scripts", () => {
+  test("type the saved login where an answer asks for it", async () => {
+    const steps = [{ id: "1", expect: "sername:", send: "", source: "username" }, { id: "2", expect: "assword:", send: "", source: "password" }];
+    olt.login_scripts = steps as Connection["login_scripts"];
+    try {
+      await useSessionStore.getState().connect("t1");
+      expect(h.arm.mock.calls[0][1].map((s: { send: string }) => s.send)).toEqual(["u", "pw"]);
+      // The host itself keeps no password.
+      expect(steps.map((s) => s.send)).toEqual(["", ""]);
+    } finally {
+      olt.login_scripts = answers;
+    }
+  });
+
   test("listen before the dial and start once it is up, on every reconnect too", async () => {
     const id = await useSessionStore.getState().connect("t1");
     await settle();

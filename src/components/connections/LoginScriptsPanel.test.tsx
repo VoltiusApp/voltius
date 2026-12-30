@@ -11,11 +11,72 @@ import { MAX_LOGIN_SCRIPTS } from "@/services/loginScripts";
 
 afterEach(cleanup);
 
-function renderPanel(scripts: LoginScript[], protocol: LoginScriptsProtocol = "ssh") {
+const onSecret = vi.fn();
+
+function renderPanel(scripts: LoginScript[], protocol: LoginScriptsProtocol = "ssh", over: Partial<Parameters<typeof LoginScriptsPanel>[0]> = {}) {
   const onChange = vi.fn();
-  render(<LoginScriptsPanel protocol={protocol} scripts={scripts} onChange={onChange} onBack={() => {}} />);
+  onSecret.mockClear();
+  render(
+    <LoginScriptsPanel
+      protocol={protocol}
+      scripts={scripts}
+      onChange={onChange}
+      secrets={new Map([["1", "enable-pw"]])}
+      onSecret={onSecret}
+      secretsReady
+      onBack={() => {}}
+      {...over}
+    />,
+  );
   return onChange;
 }
+
+const pick = (label: string) => {
+  fireEvent.click(screen.getByLabelText("What to type"));
+  fireEvent.click(screen.getByText(label));
+};
+const secretRow: LoginScript = { id: "1", expect: "assword:", send: "", source: "secret" };
+
+test("a row can send the saved password instead of text", () => {
+  const onChange = renderPanel([{ id: "1", expect: "assword:", send: "typed" }]);
+  pick("Saved password");
+  expect(onChange).toHaveBeenCalledWith([{ id: "1", expect: "assword:", send: "", source: "password" }]);
+  expect(onSecret).not.toHaveBeenCalled();
+});
+
+test("a password typed as text moves into the secret", () => {
+  const onChange = renderPanel([{ id: "1", expect: "assword:", send: "typed" }]);
+  pick("Secret");
+  expect(onSecret).toHaveBeenCalledWith("1", "typed");
+  expect(onChange).toHaveBeenCalledWith([secretRow]);
+});
+
+test("a secret is masked and edited apart from the rows", () => {
+  const onChange = renderPanel([secretRow]);
+  const input = screen.getByDisplayValue("enable-pw") as HTMLInputElement;
+  expect(input.type).toBe("password");
+  fireEvent.change(input, { target: { value: "new" } });
+  expect(onSecret).toHaveBeenCalledWith("1", "new");
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test("a team host shows why its secret can't be set", () => {
+  renderPanel([secretRow], "ssh", { secretsReady: false, secretsNote: "secretTeam" });
+  expect(screen.queryByDisplayValue("enable-pw")).toBeNull();
+  expect(screen.getByText(/stay in personal vaults/)).toBeTruthy();
+});
+
+test("a serial host has no saved login to offer", () => {
+  renderPanel([{ id: "1", expect: "", send: "" }], "serial");
+  fireEvent.click(screen.getByLabelText("What to type"));
+  expect(screen.getByText("Secret")).toBeTruthy();
+  expect(screen.queryByText("Saved password")).toBeNull();
+});
+
+test("a password without a text to wait for is flagged", () => {
+  renderPanel([{ ...secretRow, expect: "" }]);
+  expect(screen.getByText(/needs a text to wait for/)).toBeTruthy();
+});
 
 test("adds an empty row", () => {
   const onChange = renderPanel([]);

@@ -1,8 +1,13 @@
-import type { Connection, LoginScript } from "@/types";
+import type { Connection, LoginScript, LoginScriptSource } from "@/types";
 import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptMatch";
 
 export const MAX_LOGIN_SCRIPTS = 100;
 export const MAX_LOGIN_SCRIPT_FIELD_LENGTH = 4096;
+
+const LOGIN_SCRIPT_SOURCES: readonly unknown[] = ["username", "password", "secret", "enter"] satisfies LoginScriptSource[];
+
+/** A script ready to run: `send` holds the saved value, or `missing` says there is none. */
+export type LoginScriptStep = LoginScript & { missing?: boolean };
 
 /** Rebuilds a login-script list from untrusted data (peer sync, CLI, import, team hosts).
  *  Returns null when anything is wrong, rather than dropping a row and shifting later rows up. */
@@ -12,12 +17,13 @@ export function normalizeLoginScripts(raw: unknown): LoginScript[] | null {
   const seen = new Set<string>();
   for (const item of raw) {
     if (!item || typeof item !== "object") return null;
-    const { id, expect, send } = item as Record<string, unknown>;
+    const { id, expect, send, source } = item as Record<string, unknown>;
     if (typeof id !== "string" || typeof expect !== "string" || typeof send !== "string") return null;
     if (!id || id.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || expect.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH || send.length > MAX_LOGIN_SCRIPT_FIELD_LENGTH) return null;
+    if (source != null && !LOGIN_SCRIPT_SOURCES.includes(source)) return null;
     if (seen.has(id)) return null;
     seen.add(id);
-    out.push({ id, expect, send });
+    out.push({ id, expect, send, ...(source ? { source: source as LoginScriptSource } : {}) });
   }
   return out;
 }
@@ -33,23 +39,32 @@ export function isValidLoginScriptExpect(expect: string): boolean {
   }
 }
 
+/** Why a script can't run. A password sent without waiting would show up at whatever is on screen,
+ *  such as a shell prompt. */
+export function loginScriptIssue(script: LoginScript): "regex" | "needsExpect" | null {
+  if (!isValidLoginScriptExpect(script.expect)) return "regex";
+  return (script.source === "password" || script.source === "secret") && !script.expect.trim() ? "needsExpect" : null;
+}
+
 interface CompiledScript {
   expect: string;
   send: string;
   invalid: boolean;
+  missing: boolean;
 }
 
-const isBlankRow = (script: LoginScript) => script.expect === "" && script.send === "";
+export const isBlankLoginScript = (script: LoginScript) => script.expect === "" && script.send === "" && !script.source;
 
 /** Keeps rows in order; invalid rows stay as a barrier so later scripts never jump ahead. */
-function compileLoginScripts(scripts: LoginScript[]): CompiledScript[] {
+function compileLoginScripts(scripts: LoginScriptStep[]): CompiledScript[] {
   const out: CompiledScript[] = [];
   for (const script of scripts) {
-    if (isBlankRow(script)) continue;
+    if (isBlankLoginScript(script)) continue;
     out.push({
       expect: script.expect,
       send: script.send,
-      invalid: !isValidLoginScriptExpect(script.expect),
+      invalid: loginScriptIssue(script) !== null,
+      missing: !!script.missing,
     });
   }
   return out;
@@ -109,7 +124,7 @@ function createTerminalTextFilter(): (chunk: string) => string {
   };
 }
 
-export type LoginScriptStopReason = "done" | "invalid" | "timeout";
+export type LoginScriptStopReason = "done" | "invalid" | "missing" | "timeout";
 
 export interface LoginScriptEngine {
   /** Begin matching against what has already been buffered. */
@@ -121,9 +136,9 @@ export interface LoginScriptEngine {
 
 /** Runs scripts in order: an empty Expect sends at once; otherwise the next chunk(s) of
  *  output must match the Expect regex (off the UI thread) before its Send is emitted.
- *  An invalid row or a regex that exceeds the time limit stops the sequence. */
+ *  An invalid row, a saved value that is missing or a regex that exceeds the time limit stops the sequence. */
 export function createLoginScriptEngine(
-  scripts: LoginScript[],
+  scripts: LoginScriptStep[],
   onSend: (text: string) => void,
   onDone?: (reason: LoginScriptStopReason) => void,
   match: MatchLoginScript = matchLoginScript,
@@ -160,8 +175,8 @@ export function createLoginScriptEngine(
     try {
       while (index < compiled.length && !done) {
         const script = compiled[index];
-        if (script.invalid) {
-          finish("invalid");
+        if (script.invalid || script.missing) {
+          finish(script.invalid ? "invalid" : "missing");
           return;
         }
         if (!script.expect) {

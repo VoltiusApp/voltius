@@ -45,6 +45,7 @@ import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostComm
 import { runHostCommand } from "@/services/hostCommandRun";
 import { loginScriptsOf } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
+import { resolveLoginScripts } from "@/services/loginScriptValues";
 import { notifyError } from "@/utils/notifyError";
 import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
 import { isTerminalSession } from "@/utils/sessionType";
@@ -413,7 +414,8 @@ async function armLoginScripts(sessionId: string, connection: Connection): Promi
   const session = sessionById(sessionId);
   const scripts = loginScriptsOf(connection);
   if (!session || !scripts.length) return;
-  const run = await armLoginScriptRun(session, scripts, connection.terminal_encoding, session.connectionName);
+  const steps = await resolveLoginScripts(connection, scripts);
+  const run = await armLoginScriptRun(session, steps, connection.terminal_encoding, session.connectionName);
   if (!sessionById(sessionId)) {
     run.cancel();
     return;

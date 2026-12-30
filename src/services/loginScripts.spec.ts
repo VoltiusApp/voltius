@@ -6,7 +6,9 @@ import {
   createLoginScriptEngine,
   hasUsableLoginScripts,
   isValidLoginScriptExpect,
+  loginScriptIssue,
   normalizeLoginScripts,
+  type LoginScriptStep,
 } from "./loginScripts";
 
 const script = (expect: string, send: string, id = `${expect}-${send}`): LoginScript => ({ id, expect, send });
@@ -33,6 +35,12 @@ describe("normalizeLoginScripts", () => {
       .toEqual([{ id: "a", expect: "\\$ ", send: "tmux a" }]);
   });
 
+  it("keeps what a row sends, and rejects a value it doesn't know", () => {
+    const row = { id: "a", expect: "assword:", send: "", source: "secret" };
+    expect(normalizeLoginScripts([row])).toEqual([row]);
+    expect(normalizeLoginScripts([{ ...row, source: "token" }])).toBeNull();
+  });
+
   it("rejects the whole list when any row is malformed, oversized or duplicated", () => {
     expect(normalizeLoginScripts("nope")).toBeNull();
     expect(normalizeLoginScripts({})).toBeNull();
@@ -48,6 +56,45 @@ describe("normalizeLoginScripts", () => {
   });
 });
 
+describe("loginScriptIssue", () => {
+  it("wants a text to wait for before a password, but not before a user name", () => {
+    const row = { id: "a", expect: " ", send: "" };
+    expect(loginScriptIssue({ ...row, source: "password" })).toBe("needsExpect");
+    expect(loginScriptIssue({ ...row, source: "secret" })).toBe("needsExpect");
+    expect(loginScriptIssue({ ...row, source: "username" })).toBeNull();
+    expect(loginScriptIssue({ ...row, expect: "assword:", source: "secret" })).toBeNull();
+    expect(loginScriptIssue({ ...row, expect: "[", source: "secret" })).toBe("regex");
+  });
+});
+
+describe("saved values in the engine", () => {
+  const run = async (steps: LoginScriptStep[]) => {
+    const sent: string[] = [];
+    const done = vi.fn();
+    const engine = createLoginScriptEngine(steps, (text) => sent.push(text), done, regexMatch);
+    engine.feed("Username: Password: ");
+    engine.start();
+    await flush();
+    return { sent, done };
+  };
+
+  it("stops at a missing value instead of pressing Enter", async () => {
+    const { sent, done } = await run([script("sername:", "admin"), { ...script("assword:", ""), source: "password", missing: true }, script("", "after")]);
+    expect(sent).toEqual(["admin"]);
+    expect(done).toHaveBeenCalledWith("missing");
+  });
+
+  it("can press Enter alone, without waiting for text", async () => {
+    expect((await run([{ ...script("", ""), source: "enter" }])).sent).toEqual([""]);
+  });
+
+  it("never sends a password it didn't wait for", async () => {
+    const { sent, done } = await run([{ ...script("", "pw"), source: "password" }]);
+    expect(sent).toEqual([]);
+    expect(done).toHaveBeenCalledWith("invalid");
+  });
+});
+
 describe("hasUsableLoginScripts", () => {
   it("counts an Expect-only row (press Enter) as usable", () => {
     expect(hasUsableLoginScripts([script("Press Enter", "")])).toBe(true);
@@ -56,6 +103,7 @@ describe("hasUsableLoginScripts", () => {
   it("ignores blank rows and keeps an invalid row armed so it can report the error", () => {
     expect(hasUsableLoginScripts([])).toBe(false);
     expect(hasUsableLoginScripts([script("", "")])).toBe(false);
+    expect(hasUsableLoginScripts([{ ...script("", ""), source: "username" }])).toBe(true);
     expect(hasUsableLoginScripts([script("[", "uptime")])).toBe(true);
     expect(hasUsableLoginScripts([script("", "tmux -u attach || tmux -u")])).toBe(true);
   });

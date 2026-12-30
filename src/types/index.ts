@@ -222,12 +222,18 @@ export interface DatabaseContainer {
   port: number;
 }
 
-/** One Tabby-style SSH login script: wait for output matching `expect`, then send `send`. */
+/** What a login script types instead of its own text: a value saved with the host (`secret` is one kept
+ *  encrypted for that script alone), or nothing but the Enter key. */
+export type LoginScriptSource = "username" | "password" | "secret" | "enter";
+
+/** One Tabby-style login script: wait for output matching `expect`, then send `send`. */
 export interface LoginScript {
   id: string;
   /** Case-sensitive regular expression; empty sends right after the connection opens. */
   expect: string;
+  /** Saved as plain text; empty when `source` says what to send. */
   send: string;
+  source?: LoginScriptSource;
 }
 
 export interface Connection {

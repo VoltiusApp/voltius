@@ -1,4 +1,4 @@
-import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { SECURITY_KEY_FILE } from "@/components/keychain/__fixtures__/opensshKeyFile";
 import { render, cleanup, act, fireEvent, screen } from "@testing-library/react";
 import { createRef } from "react";
@@ -881,6 +881,51 @@ test.each([
   expect(onSubmit.mock.lastCall![0].login_scripts).toEqual([{ id: "1", expect: "User:", send: "ops" }]);
   await save("[");
   expect(onSubmit).toHaveBeenCalledTimes(1);
+});
+
+describe.each([
+  ["ssh", renderSsh, {}],
+  ["telnet", renderSsh, { connection_type: "telnet", port: 23 }],
+  ["serial", renderSerial, { connection_type: "serial", serial_port: "/dev/ttyS0" }],
+] as const)("%s form and the secrets of automatic answers", (_name, open, fields) => {
+  const step = (id: string) => ({ id, expect: "assword:", send: "", source: "secret" as const });
+  const encoded = (values: Record<string, string>) => JSON.stringify({ v: 1, values });
+
+  async function openForm(stored: () => Promise<string | null>) {
+    const { getSecret } = await import("@/services/vault");
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "login_secrets:c1" ? stored() : null));
+    const { onSubmit, ref } = open({ initial: conn({ ...fields, login_scripts: [step("a"), step("b")] }) as Connection });
+    await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
+    const save = async () => { await act(async () => { ref.current!.flush(); }); return onSubmit.mock.lastCall![1].login_secrets; };
+    return { save };
+  }
+  afterEach(async () => {
+    const { getSecret } = await import("@/services/vault");
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  });
+  const type = (from: string, to: string) => fireEvent.change(screen.getByDisplayValue(from), { target: { value: to } });
+
+  test("saves an edit with the untouched ones, and an edit back too", async () => {
+    const { save } = await openForm(async () => encoded({ a: "one", b: "two" }));
+    type("one", "1");
+    expect(await save()).toBe(encoded({ a: "1", b: "two" }));
+    type("1", "one");
+    expect(await save()).toBe(encoded({ a: "one", b: "two" }));
+  });
+
+  test("removes the secret with its answer, and the stored value with the last one", async () => {
+    const { save } = await openForm(async () => encoded({ a: "one", b: "two" }));
+    fireEvent.click(screen.getAllByLabelText("connections.loginScripts.remove")[0]);
+    expect(await save()).toBe(encoded({ b: "two" }));
+    fireEvent.click(screen.getByLabelText("connections.loginScripts.remove"));
+    expect(await save()).toBe("");
+  });
+
+  test("leaves the stored value alone when it couldn't be read", async () => {
+    const { save } = await openForm(async () => { throw new Error("locked"); });
+    fireEvent.click(screen.getAllByLabelText("connections.loginScripts.remove")[0]);
+    expect(await save()).toBeNull();
+  });
 });
 
 test("telnet form says the saved login is not sent once the host has automatic answers", () => {

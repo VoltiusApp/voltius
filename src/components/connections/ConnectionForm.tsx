@@ -71,7 +71,7 @@ import {
   useGlobalKeepalivePreset,
   useGlobalProxy,
 } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { knockSequenceKey, loginSecretsKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
 import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
 import { useSudoPasswordField } from "@/hooks/useSudoPasswordField";
@@ -273,7 +273,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
-  const loginScripts = useLoginScriptsField(initial);
+  const loginScripts = useLoginScriptsField(initial, vaultId);
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
   const passwordDirty = useRef(false);
@@ -326,6 +326,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       knockSequence: initial && dialsRoute ? knockSequenceKey(initial.id) : null,
       totp: initial && !fileOnly ? totpKey(initial.id) : null,
       sudo: initial && !fileOnly ? sudoPasswordKey(initial.id) : null,
+      // For any protocol: read only after a switch to SSH or Telnet, an edit made before that would drop the others.
+      loginSecrets: initial ? loginSecretsKey(initial.id) : null,
     },
     (v) => {
       if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
@@ -336,6 +338,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
       totp.load(v.totp);
       sudo.load(v.sudo);
+      loginScripts.loadSecrets(v.loginSecrets);
       if (v.knockSequence !== undefined && !knockDirty.current) {
         try {
           setKnockSteps((v.knockSequence ? parseKnockSequence(v.knockSequence) : []).map((step) => ({ ...step, id: crypto.randomUUID() })));
@@ -433,7 +436,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         : { terminal_encoding: hostCommands.terminalEncoding || undefined, telnet_local_echo: localEcho, login_scripts: loginScripts.toSave };
       return {
         data: { ...common, ...passwordSignIn, ...route, host, port: port || DEFAULT_PORT[desktop ?? "telnet"], ...settings } as ConnectionFormData,
-        secrets: { ...emptyHostSecrets(), ...routeSecrets, password: passwordDirty.current ? password : null },
+        secrets: {
+          ...emptyHostSecrets(),
+          ...routeSecrets,
+          password: passwordDirty.current ? password : null,
+          login_secrets: isTelnet ? loginScripts.editedSecrets(storedSecrets) : null,
+        },
       };
     }
     const sshData: ConnectionFormData = {
@@ -513,6 +521,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         ...routeSecrets,
         totp: totp.edited(),
         sudo_password: sudo.edited(),
+        login_secrets: loginScripts.editedSecrets(storedSecrets),
       },
     };
   };
@@ -542,7 +551,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -1495,7 +1504,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         />
       </SlideOver>
 
-      <LoginScriptsSlideOver field={loginScripts} protocol={isTelnet ? "telnet" : "ssh"} markDirty={markDirty} />
+      <LoginScriptsSlideOver field={loginScripts} protocol={isTelnet ? "telnet" : "ssh"} storedSecrets={storedSecrets} markDirty={markDirty} />
 
       <SlideOver open={showEnvVars}>
         <EnvVarsPanel
