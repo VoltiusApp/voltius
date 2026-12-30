@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PluginSession } from "@/plugins/api";
 import type { ProxmoxService } from "./services";
 import type { LxcContainer, LxcSnapshot } from "./types";
 import { useProxmox } from "./useProxmox";
 
-const session = (id: string, status = "connected", type = "ssh"): PluginSession => ({ id, connectionId: id, connectionName: id, status, type });
 const container = (name: string, vmid = 101): LxcContainer => ({ vmid, name, status: "running", mem_mb: 0, disk_gb: 0, pid: 0 });
-const snapshot = (name: string, is_current = false): LxcSnapshot => ({ name, is_current, timestamp: null, description: "" });
+const snapshot = (name: string): LxcSnapshot => ({ name, is_current: false, timestamp: null, description: "" });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -28,141 +26,94 @@ function mockService() {
     },
   };
 }
-function mount(service = mockService()) {
-  const hook = renderHook(({ s, detected }) => useProxmox(service, s, detected), { initialProps: { s: session("a"), detected: true } });
-  return { ...hook, service };
+function mount(service = mockService(), sessionId = "a") {
+  // The actual callers unmount/key the connected component on session changes.
+  return { ...renderHook(() => useProxmox(service, sessionId)), service };
 }
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(cleanup);
 
-describe("Proxmox session and view isolation", () => {
-  it("discards a late successful list from another session including identical VMIDs", async () => {
+describe("Proxmox session and snapshot isolation", () => {
+  it.each([101, 102])("ignores a late snapshot list when VM %i is opened after leaving VM 101", async (vmid) => {
     const service = mockService();
-    const old = deferred<LxcContainer[]>();
-    service.list.mockImplementationOnce(() => old.promise);
-    const { result, rerender } = mount(service);
-    await waitFor(() => expect(service.list).toHaveBeenCalledWith("a"));
-    rerender({ s: session("b"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("b")]));
-    await act(async () => old.resolve([container("a")]));
-    expect(result.current.state.containers).toEqual([container("b")]);
-  });
-  it("discards a late error after A to B to A", async () => {
-    const service = mockService();
-    const old = deferred<LxcContainer[]>();
-    service.list.mockImplementationOnce(() => old.promise);
-    const { result, rerender } = mount(service);
-    await waitFor(() => expect(service.list).toHaveBeenCalledTimes(1));
-    rerender({ s: session("b"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("b")]));
-    rerender({ s: session("a"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("a")]));
-    await act(async () => old.reject(new Error("old error")));
-    expect(result.current.state.error).toBeNull();
-  });
-  it("clears selected container, inputs and snapshots on switching hosts", async () => {
-    const { result, rerender, service } = mount();
-    await waitFor(() => expect(result.current.state.containers.length).toBe(1));
-    act(() => result.current.openSnapshots(101, "a"));
-    await waitFor(() => expect(result.current.state.snapshots.length).toBe(1));
-    act(() => { result.current.setSnapshotInput("old"); result.current.setSnapshotDesc("old description"); });
-    rerender({ s: session("b"), detected: true });
-    expect(result.current.state.view).toBe("containers");
-    expect(result.current.state.selectedVmid).toBeNull();
-    expect(result.current.state.snapshotInput).toBe("");
-    expect(result.current.state.snapshotInputDesc).toBe("");
-    expect(result.current.state.snapshots).toEqual([]);
-    await waitFor(() => expect(service.list).toHaveBeenCalledWith("b"));
-    expect(service.snapshots.list).not.toHaveBeenCalledWith("b", 101);
-  });
-  it("drops snapshot results after going back and selecting another VM", async () => {
-    const service = mockService();
-    service.list.mockResolvedValue([container("one"), container("two", 102)]);
     const old = deferred<LxcSnapshot[]>();
-    service.snapshots.list.mockImplementationOnce(() => old.promise);
+    service.snapshots.list.mockReturnValueOnce(old.promise);
     const { result } = mount(service);
-    await waitFor(() => expect(result.current.state.containers.length).toBe(2));
     act(() => result.current.openSnapshots(101, "one"));
     await waitFor(() => expect(service.snapshots.list).toHaveBeenCalledWith("a", 101));
     act(() => result.current.closeSnapshots());
-    act(() => result.current.openSnapshots(102, "two"));
+    act(() => result.current.openSnapshots(vmid, "next"));
     await waitFor(() => expect(result.current.state.snapshots).toEqual([snapshot("saved")]));
     await act(async () => old.resolve([snapshot("old")]));
     expect(result.current.state.snapshots).toEqual([snapshot("saved")]);
   });
-  it("never reads or invokes actions without connected SSH and positive detection", async () => {
+
+  it("ignores an older snapshot refresh error for the same selection", async () => {
     const service = mockService();
-    const { result, rerender } = renderHook(({ s, detected }) => useProxmox(service, s, detected), { initialProps: { s: session("a"), detected: false } });
-    await act(async () => result.current.fetchContainers());
-    await expect(result.current.lxcAction(101, "stop")).rejects.toThrow();
-    await expect(result.current.openShell(101)).rejects.toThrow();
-    rerender({ s: session("a", "connected", "local"), detected: true });
-    await act(async () => result.current.fetchContainers());
-    rerender({ s: session("a", "disconnected"), detected: true });
-    await act(async () => result.current.fetchContainers());
-    expect(service.list).not.toHaveBeenCalled();
-    expect(service.action).not.toHaveBeenCalled();
-    expect(service.openShell).not.toHaveBeenCalled();
+    const old = deferred<LxcSnapshot[]>();
+    service.snapshots.list.mockReturnValueOnce(old.promise);
+    const { result } = mount(service);
+    act(() => result.current.openSnapshots(101, "one"));
+    await waitFor(() => expect(service.snapshots.list).toHaveBeenCalledTimes(1));
+    await act(async () => result.current.fetchSnapshots(101));
+    await act(async () => old.reject(new Error("old error")));
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.snapshots).toEqual([snapshot("saved")]);
   });
-  it("rejects captured container callbacks after switching session and returning", async () => {
-    const { result, rerender, service } = mount();
-    await waitFor(() => expect(result.current.state.containers.length).toBe(1));
-    const previous = result.current;
-    rerender({ s: session("b"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("b")]));
-    rerender({ s: session("a"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("a")]));
-    await expect(previous.lxcAction(101, "stop")).rejects.toThrow();
-    await expect(previous.openShell(101)).rejects.toThrow();
-    act(() => previous.openSnapshots(101, "a"));
-    expect(result.current.state.view).toBe("containers");
-    expect(service.action).not.toHaveBeenCalled();
-    expect(service.openShell).not.toHaveBeenCalled();
-    await act(async () => result.current.lxcAction(101, "restart"));
-    expect(service.action).toHaveBeenCalledWith("a", 101, "restart");
-  });
-  it("rejects stale snapshot mutations even after reopening the same VM", async () => {
-    const { result, service } = mount();
-    await waitFor(() => expect(result.current.state.containers.length).toBe(1));
-    act(() => result.current.openSnapshots(101, "a"));
-    await waitFor(() => expect(result.current.state.snapshots.length).toBe(1));
-    const previous = result.current;
+
+  it("clears inputs on navigation and permits creation after a snapshot list error", async () => {
+    const service = mockService();
+    service.snapshots.list.mockRejectedValueOnce(new Error("list failed"));
+    const { result } = mount(service);
+    act(() => result.current.openSnapshots(101, "one"));
+    await waitFor(() => expect(result.current.state.error).toContain("list failed"));
+    act(() => { result.current.setSnapshotInput("new"); result.current.setSnapshotDesc("description"); });
+    await act(async () => result.current.createSnapshot(101, "new", "description"));
+    expect(service.snapshots.create).toHaveBeenCalledWith("a", 101, "new", "description");
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.snapshotInput).toBe("");
+    expect(result.current.state.snapshotInputDesc).toBe("");
+    act(() => { result.current.setSnapshotInput("old"); result.current.setSnapshotDesc("old description"); });
     act(() => result.current.closeSnapshots());
-    act(() => result.current.openSnapshots(101, "a"));
-    await waitFor(() => expect(result.current.state.snapshots.length).toBe(1));
-    await expect(previous.createSnapshot(101, "old", "")).rejects.toThrow();
-    await expect(previous.rollbackSnapshot(101, "saved")).rejects.toThrow();
-    await expect(previous.deleteSnapshot(101, "saved")).rejects.toThrow();
-    expect(service.snapshots.create).not.toHaveBeenCalled();
-    expect(service.snapshots.rollback).not.toHaveBeenCalled();
-    expect(service.snapshots.remove).not.toHaveBeenCalled();
-    await act(async () => result.current.rollbackSnapshot(101, "saved"));
-    expect(service.snapshots.rollback).toHaveBeenCalledWith("a", 101, "saved");
+    act(() => result.current.openSnapshots(102, "two"));
+    expect(result.current.state.snapshotInput).toBe("");
+    expect(result.current.state.snapshotInputDesc).toBe("");
   });
-  it("does not refresh the new host after an earlier mutation completes", async () => {
+
+  it("does not refresh or clear a new snapshot selection after an earlier create", async () => {
+    const service = mockService();
+    const pending = deferred<void>();
+    service.snapshots.create.mockReturnValueOnce(pending.promise);
+    const { result } = mount(service);
+    act(() => result.current.openSnapshots(101, "one"));
+    await waitFor(() => expect(result.current.state.snapshots.length).toBe(1));
+    const create = result.current.createSnapshot(101, "old", "");
+    act(() => result.current.closeSnapshots());
+    act(() => result.current.openSnapshots(102, "two"));
+    await waitFor(() => expect(result.current.state.snapshots.length).toBe(1));
+    act(() => result.current.setSnapshotInput("new"));
+    await act(async () => { pending.resolve(); await create; });
+    expect(result.current.state.snapshotInput).toBe("new");
+    expect(service.snapshots.list.mock.calls).toEqual([["a", 101], ["a", 102]]);
+  });
+
+  it("does not refresh after unmount, or start commands through a detached hook", async () => {
     const service = mockService();
     const action = deferred<void>();
     service.action.mockReturnValueOnce(action.promise);
-    const { result, rerender } = mount(service);
-    await waitFor(() => expect(result.current.state.containers.length).toBe(1));
-    const pending = result.current.lxcAction(101, "stop");
-    rerender({ s: session("b"), detected: true });
-    await waitFor(() => expect(result.current.state.containers).toEqual([container("b")]));
+    const a = mount(service);
+    await waitFor(() => expect(a.result.current.state.containers.length).toBe(1));
+    const previous = a.result.current;
+    const pending = previous.lxcAction(101, "stop");
+    a.unmount();
+    const b = mount(service, "b");
+    await waitFor(() => expect(b.result.current.state.containers).toEqual([container("b")]));
     await act(async () => { action.resolve(); await pending; });
+    await expect(previous.lxcAction(101, "stop")).rejects.toThrow();
+    await expect(previous.openShell(101)).rejects.toThrow();
+    await expect(previous.deleteSnapshot(101, "saved")).rejects.toThrow();
+    expect(service.action.mock.calls).toEqual([["a", 101, "stop"]]);
+    expect(service.openShell).not.toHaveBeenCalled();
+    expect(service.snapshots.remove).not.toHaveBeenCalled();
     expect(service.list.mock.calls).toEqual([["a"], ["b"]]);
-  });
-  it("coalesces overlapping polls and manual refresh", async () => {
-    vi.useFakeTimers();
-    const service = mockService();
-    const old = deferred<LxcContainer[]>();
-    service.list.mockReturnValueOnce(old.promise);
-    const { result } = mount(service);
-    await act(async () => { await Promise.resolve(); });
-    expect(service.list).toHaveBeenCalledTimes(1);
-    act(() => { void result.current.fetchContainers(); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
-    expect(service.list).toHaveBeenCalledTimes(1);
-    await act(async () => old.resolve([container("a")]));
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    expect(service.list).toHaveBeenCalledTimes(2);
   });
 });

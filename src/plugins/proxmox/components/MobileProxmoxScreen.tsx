@@ -24,7 +24,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
 
   function ConnectedScreen({ session, onBack }: { session: PluginSession; onBack: MobileScreenProps["onBack"] }) {
     const t = useT(api);
-    const px = useProxmox(proxmoxService, session, true);
+    const px = useProxmox(proxmoxService, session.id);
     const { state } = px;
 
     const [sheetFor, setSheetFor] = useState<LxcContainer | null>(null);
@@ -35,7 +35,6 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
       state.snapshots.some((snap) => snap.name === confirmSnap.snap.name && !snap.is_current);
     useEffect(() => { if (!validSheet) setSheetFor(null); }, [validSheet]);
     useEffect(() => { if (!validConfirmation) setConfirmSnap(null); }, [validConfirmation]);
-
 
     const runAction = async (c: LxcContainer, action: LxcAction) => {
       if (!validSheet) return;
@@ -95,7 +94,7 @@ export function createMobileProxmoxScreen(api: PluginAPI): FC<MobileScreenProps>
               onClick={async () => {
                 const name = state.snapshotInput.trim();
                 if (!name) return;
-                try { await px.createSnapshot(vmid, name, state.snapshotInputDesc.trim()); px.setSnapshotInput(""); px.setSnapshotDesc(""); }
+                try { await px.createSnapshot(vmid, name, state.snapshotInputDesc.trim()); }
                 catch (e) { console.error("[proxmox] snapshot create failed:", e); }
               }}
               className="rounded-lg py-2.5 text-sm font-medium disabled:opacity-40"

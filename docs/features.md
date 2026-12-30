@@ -34,7 +34,7 @@ With **Restore workspace on launch** turned on, quitting from the main window sa
 
 ### Containers and monitoring
 
-Voltius lists Docker and Podman containers, Kubernetes pods and Proxmox LXC containers. It also shows live CPU, memory and disk stats and has a process manager. The Proxmox panel keeps its container and snapshot selections scoped to the connected SSH session; changing or disconnecting that session clears the previous selection and pending dialogs.
+Voltius lists Docker and Podman containers, Kubernetes pods and Proxmox LXC containers. It also shows live CPU, memory and disk stats and has a process manager.
 
 ## Remote desktops
 
