@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, beforeEach } from "vitest";
 import type { PluginAPI, PluginManifest, PluginRegisterFn } from "./api";
+import type { PluginConnectionSettings } from "./connectionSettings";
 
 const stored = {
   id: "c1",
@@ -92,6 +93,36 @@ describe("api.connections.update", () => {
     const api = load("third-party-settings");
     await expect(api.connections.update("c1", { settings: { pre_command: "id" } })).rejects.toThrow("host:exec");
     await expect(api.connections.update("c1", { settings: { icon: "x" } })).resolves.toBeUndefined();
+  });
+
+  test.each([
+    ["agent_forwarding", { agent_forwarding: true }, "host:exec"],
+    ["detected_ports", { detected_ports: "auto" }, "port_forwarding:write"],
+    ["forward_ports", { forward_ports: "3000" }, "port_forwarding:write"],
+  ] as const)("%s needs its own permission", async (name, settings, permission) => {
+    const without = load(`without-${name}`);
+    await expect(without.connections.update("c1", { settings })).rejects.toThrow(permission);
+    const withIt = load(`with-${name}`, ["connections:write", permission]);
+    await withIt.connections.update("c1", { settings });
+    expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
+  });
+
+  test("a null icon is sent as the empty string the backend clears on", async () => {
+    await load("clears-icon").connections.update("c1", { settings: { icon: null } });
+    expect(updateConnection.mock.calls[0][1].icon).toBe("");
+  });
+
+  test("an undefined setting is neither checked nor written", async () => {
+    await load("undefined-setting").connections.update("c1", { settings: { pre_command: undefined } });
+    expect(updateConnection.mock.calls[0][1].pre_command).toBe("tmux a");
+  });
+
+  test("a setting added after the call is not saved", async () => {
+    const settings: PluginConnectionSettings = { icon: "x" };
+    const pending = load("late-setting").connections.update("c1", { settings });
+    settings.pre_command = "id";
+    await pending;
+    expect(updateConnection.mock.calls[0][1]).toMatchObject({ icon: "x", pre_command: "tmux a" });
   });
 
   test("refuses to change owned fields of a host managed by ~/.ssh/config", async () => {

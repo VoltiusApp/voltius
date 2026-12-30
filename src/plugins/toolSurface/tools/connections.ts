@@ -12,7 +12,9 @@ import { readableSettings, type PluginConnectionSettings } from "@/plugins/conne
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
 
-export const CONNECTION_PERMISSIONS = ["connections:read", "connections:write", "host:exec", "audit"] as const;
+export const CONNECTION_PERMISSIONS = [
+  "connections:read", "connections:write", "host:exec", "port_forwarding:write", "audit",
+] as const;
 
 const TEAM_REFUSAL = (id: string) =>
   refusal(`connection "${id}" is owned by a team vault and cannot be changed from here`);
@@ -76,7 +78,8 @@ const SETTINGS_FIELDS = {
 const SETTINGS = z.object(SETTINGS_FIELDS).strict().optional().describe(
   "The host's other settings; only those given are changed, null restores the default. pre_command is "
   + "typed into the shell when a session opens, post_command runs when it closes; *_snippet_id runs a "
-  + "saved snippet instead. notes, env_vars and login_scripts are never read back.",
+  + "saved snippet instead. notes, env_vars and login_scripts are never read back. Commands and "
+  + "proxy.command are, so keep secrets out of them.",
 );
 
 /** Give list entries the ids the record needs. */

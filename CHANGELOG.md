@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+- The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed
 

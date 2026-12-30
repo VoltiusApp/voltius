@@ -299,6 +299,8 @@ describe("connection mutation verbs", () => {
   });
 
   it("declares exactly the permissions its verbs reach", () => {
-    expect([...CONNECTION_PERMISSIONS].sort()).toEqual(["audit", "connections:read", "connections:write", "host:exec"]);
+    expect([...CONNECTION_PERMISSIONS].sort()).toEqual([
+      "audit", "connections:read", "connections:write", "host:exec", "port_forwarding:write",
+    ]);
   });
 });

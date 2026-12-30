@@ -2,19 +2,23 @@
 // connection has. No imports by value: the MCP bundle pulls this in.
 import type { ConnectionFormData } from "@/types";
 
-/** Make something run on the host or on this machine: writing one needs host:exec. */
-export const EXECUTING_SETTINGS = [
+/** Make something run on the host or on this machine, or lend the host the user's SSH agent. */
+const EXECUTING_SETTINGS = [
   "pre_command", "post_command", "pre_snippet_id", "post_snippet_id", "login_scripts", "env_vars", "proxy",
+  "agent_forwarding",
 ] as const;
+
+/** Open listening ports on this machine. */
+const PORT_SETTINGS = ["detected_ports", "forward_ports"] as const;
 
 /** May hold a secret, so no read verb returns them. */
 export const WRITE_ONLY_SETTINGS = ["env_vars", "login_scripts", "notes"] as const;
 
 export const CONNECTION_SETTING_KEYS = [
-  ...EXECUTING_SETTINGS,
-  "notes", "key_id", "ask_vars_each_time", "terminal_encoding", "agent_forwarding", "legacy_algorithms",
+  ...EXECUTING_SETTINGS, ...PORT_SETTINGS,
+  "notes", "key_id", "ask_vars_each_time", "terminal_encoding", "legacy_algorithms",
   "shell_integration", "persist_session", "share_connection", "keepalive_preset", "auth_timeout_secs",
-  "detected_ports", "forward_ports", "ping_disabled", "port_knock", "wake_on_lan", "icon", "pinned",
+  "ping_disabled", "port_knock", "wake_on_lan", "icon", "pinned",
 ] as const;
 
 export type ConnectionSettingKey = (typeof CONNECTION_SETTING_KEYS)[number];
@@ -26,13 +30,21 @@ export function applyConnectionSettings(base: ConnectionFormData, settings: Plug
   const next: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(settings)) {
     if (!(CONNECTION_SETTING_KEYS as readonly string[]).includes(key)) throw new Error(`Unknown connection setting "${key}"`);
-    next[key] = value ?? undefined;
+    if (value === undefined) continue;
+    // An absent icon keeps the saved one; only an empty string clears it.
+    next[key] = value ?? (key === "icon" ? "" : undefined);
   }
   return next as unknown as ConnectionFormData;
 }
 
-export const runsSomething = (settings: PluginConnectionSettings = {}): boolean =>
-  EXECUTING_SETTINGS.some((key) => settings[key] !== undefined);
+/** The permissions writing these settings takes, beyond connections:write. */
+export function settingPermissions(settings: PluginConnectionSettings = {}): string[] {
+  const writes = (keys: readonly ConnectionSettingKey[]) => keys.some((key) => settings[key] !== undefined);
+  return [
+    ...(writes(EXECUTING_SETTINGS) ? ["host:exec"] : []),
+    ...(writes(PORT_SETTINGS) ? ["port_forwarding:write"] : []),
+  ];
+}
 
 export function readableSettings(conn: object): PluginConnectionSettings {
   const hidden: readonly string[] = WRITE_ONLY_SETTINGS;

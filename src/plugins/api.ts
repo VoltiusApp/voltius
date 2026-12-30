@@ -100,7 +100,8 @@ export interface PluginConnectionInput {
   /** Omitted, an SSH host. */
   connection_type?: "ssh" | "database";
   database?: import("@/types").DatabaseSettings;
-  /** Writing a setting that runs something also needs host:exec. */
+  /** A setting that runs something or forwards the SSH agent also needs host:exec, a port
+   *  setting port_forwarding:write. */
   settings?: import("./connectionSettings").PluginConnectionSettings;
 }
 

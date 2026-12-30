@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, test, expect, vi } from "vitest";
-import type { PluginAPI, PluginManifest, PluginRegisterFn } from "./api";
+import { beforeEach, describe, test, expect, vi } from "vitest";
+import type { PluginAPI, PluginConnectionInput, PluginManifest, PluginRegisterFn } from "./api";
 
 const saveConnection = vi.fn(async (data: Record<string, unknown>) => ({ id: "new", ...data }));
 vi.mock("@/services/connections", () => ({
@@ -49,5 +49,36 @@ describe("api.connections.bulkImport", () => {
     const ssh = saveConnection.mock.calls[saveConnection.mock.calls.length - 1][0];
     expect(ssh.connection_type).toBeUndefined();
     expect(ssh.database).toBeUndefined();
+  });
+});
+
+describe("settings of a new connection", () => {
+  beforeEach(() => saveConnection.mockClear());
+
+  const host = (settings?: PluginConnectionInput["settings"]): PluginConnectionInput =>
+    ({ host: "h", port: 22, username: "u", auth_type: "key", tags: [], settings });
+
+  test.each([
+    ["pre_command", { pre_command: "id" }, "host:exec"],
+    ["agent_forwarding", { agent_forwarding: true }, "host:exec"],
+    ["detected_ports", { detected_ports: "auto" }, "port_forwarding:write"],
+    ["forward_ports", { forward_ports: "3000" }, "port_forwarding:write"],
+  ] as const)("%s needs its own permission on create and bulkImport", async (name, settings, permission) => {
+    const api = load(`create-without-${name}`, ["connections:write"]);
+    await expect(api.connections.create(host(settings))).rejects.toThrow(permission);
+    await expect(api.connections.bulkImport([host(), host(settings)])).rejects.toThrow(permission);
+    expect(saveConnection).not.toHaveBeenCalled();
+  });
+
+  test("a setting added after the call is not saved", async () => {
+    const api = load("late-bulk-setting", ["connections:write"]);
+    const items = [host(), host({ icon: "x" })];
+    const pending = api.connections.bulkImport(items);
+    items[1].settings!.pre_command = "id";
+    items.push(host({ pre_command: "id" }));
+    await pending;
+    expect(saveConnection).toHaveBeenCalledTimes(2);
+    expect(saveConnection.mock.calls[1][0].icon).toBe("x");
+    expect(saveConnection.mock.calls[1][0].pre_command).toBeUndefined();
   });
 });
