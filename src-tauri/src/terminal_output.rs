@@ -120,6 +120,10 @@ impl OutputStream {
             return false;
         }
         state.sink = None;
+        // Output held for the terminal outlives a subscriber that left before it attached.
+        if state.gated {
+            return false;
+        }
         state.pending.clear();
         true
     }
@@ -155,7 +159,8 @@ impl OutputStream {
 }
 
 /// Output streams by session id. Entries outlive a transport (an SSH reconnect
-/// reuses its id) and go when the frontend detaches or the local shell is closed.
+/// reuses its id) and go when the frontend detaches, unless output is still held for
+/// the terminal, or when the local shell or Telnet session is closed.
 pub struct TerminalOutputs {
     window: Duration,
     streams: Mutex<HashMap<String, Arc<OutputStream>>>,
@@ -429,6 +434,23 @@ mod tests {
         assert_eq!(
             sink.take(),
             vec![Msg::Bytes(b"a".to_vec()), Msg::Bytes(b"b".to_vec())],
+        );
+    }
+
+    #[test]
+    fn a_subscriber_that_leaves_before_the_terminal_does_not_take_the_held_output() {
+        let outputs = TerminalOutputs::with_window(SLOW);
+        outputs.gate("s");
+        outputs.attach("s", true, Box::new(Recorder::with_id(1)));
+        outputs.output("s", b"banner\r\n");
+        outputs.detach("s", 1);
+        outputs.output("s", b"login: ");
+        let terminal = Recorder::with_id(2);
+        outputs.attach("s", true, Box::new(terminal.clone()));
+        outputs.release("s");
+        assert_eq!(
+            terminal.take(),
+            vec![Msg::Bytes(b"banner\r\nlogin: ".to_vec())]
         );
     }
 

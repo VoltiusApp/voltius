@@ -34,6 +34,7 @@ import {
   type ConnectionFormHandle,
   type ConnectionFormProps,
 } from "./formShared";
+import { LoginScriptsRow, LoginScriptsSlideOver, useLoginScriptsField } from "./loginScriptsField";
 import { formatNumber } from "@/utils/localeFormat";
 import { PermissionsSection } from "@/components/permissions/PermissionsSection";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
@@ -63,6 +64,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
       initial?.post_command ||
       initial?.pre_snippet_id ||
       initial?.post_snippet_id ||
+      initial?.login_scripts?.length ||
       initial?.terminal_encoding ||
       (initial?.serial_data_bits !== undefined && initial.serial_data_bits !== 8) ||
       (initial?.serial_parity !== undefined && initial.serial_parity !== "none") ||
@@ -78,6 +80,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
   const hostCommands = useHostCommandFields(initial, vaultId);
+  const loginScripts = useLoginScriptsField(initial);
   const userEditedRef = useRef(false);
 
   useEffect(() => {
@@ -108,7 +111,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
         ask_vars_each_time: hostCommands.askVarsEachTime,
-        login_scripts: initial?.login_scripts,
+        login_scripts: loginScripts.toSave,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
         notes: normalizeNotes(notes),
         // Serial connections don't use these SSH fields; provide empty defaults
@@ -127,7 +130,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
       const { data, password: pwd, privateKey: pk } = buildSubmit();
       return keepSavedOnCancel(onSubmit(data, { ...emptyHostSecrets(), password: pwd, private_key: pk }));
     },
-    canSave: () => !!serialPort.trim(),
+    canSave: () => !!serialPort.trim() && loginScripts.valid,
     readOnly,
   });
   const markDirty = useCallback(() => {
@@ -136,7 +139,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   }, [_markDirty]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, tags, folderId, vaultId, notes]);
+  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, tags, folderId, vaultId, notes]);
 
   useImperativeHandle(ref, () => ({ flush, isDirty: () => userEditedRef.current }), [flush]);
 
@@ -151,6 +154,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
     : [];
 
   return (
+    <div className="relative flex flex-col h-full overflow-hidden">
     <PanelShell>
       <PanelHeader
         icon={initial ? "lucide:pencil" : "lucide:ethernet-port"}
@@ -244,7 +248,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
             <AdvancedDisclosure
               open={showAdvanced}
               onToggle={() => setShowAdvanced((v) => !v)}
-              hasValues={!!(hostCommandFieldsSet(hostCommands) || dataBits !== 8 || parity !== "none" || stopBits !== 1 || flowControl !== "none" || !autoReconnect)}
+              hasValues={!!(hostCommandFieldsSet(hostCommands) || loginScripts.scripts.length > 0 || dataBits !== 8 || parity !== "none" || stopBits !== 1 || flowControl !== "none" || !autoReconnect)}
             >
               <div>
                 <label className={formLabelClass} style={formLabelStyle}>{t("connections.common.dataBits")}</label>
@@ -307,6 +311,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
               </SettingRow>
 
               <HostCommandFields connectionId={initial?.id} fields={hostCommands} markDirty={markDirty} />
+              <LoginScriptsRow field={loginScripts} />
             </AdvancedDisclosure>
           </FormSection>
           </ReadOnlyFields>
@@ -316,6 +321,9 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         </div>
       </div>
     </PanelShell>
+
+      <LoginScriptsSlideOver field={loginScripts} protocol="serial" markDirty={markDirty} />
+    </div>
   );
 });
 

@@ -37,7 +37,7 @@ import { resetPolicy } from "@/test/policy";
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const toggle = () => screen.getByRole("switch", { name: "settings.account.sessionSecurity.systemAuth.toggle" });
-const typePassword = (value: string) =>
+const typeText = (value: string) =>
   fireEvent.change(screen.getByPlaceholderText("layout.auth.masterPasswordPlaceholder"), { target: { value } });
 const confirm = () => fireEvent.click(screen.getByText("settings.account.sessionSecurity.systemAuth.confirm"));
 
@@ -55,7 +55,7 @@ test("turning it on for a bindable account asks for the password, then binds", a
   await flush();
   fireEvent.click(toggle());
   expect(useSecurityStore.getState().systemAuthUnlock).toBe(false);
-  typePassword("pw");
+  typeText("pw");
   confirm();
   await flush();
   expect(h.enable).toHaveBeenCalledWith("pw", "layout.appLock.sealReason");
@@ -67,7 +67,7 @@ test("a wrong password leaves it off", async () => {
   render(<SessionSecuritySettings mode="local" />);
   await flush();
   fireEvent.click(toggle());
-  typePassword("nope");
+  typeText("nope");
   confirm();
   await flush();
   expect(screen.getByText("layout.appLock.wrongPassword")).toBeTruthy();
@@ -114,7 +114,7 @@ test("a cancelled unbind falls back to the password", async () => {
   fireEvent.click(toggle());
   await flush();
   expect(useSecurityStore.getState().systemAuthUnlock).toBe(true);
-  typePassword("pw");
+  typeText("pw");
   confirm();
   await flush();
   expect(h.disableWithPassword).toHaveBeenCalledWith("pw");

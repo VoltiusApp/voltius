@@ -11,7 +11,7 @@ import { canCopySecrets } from "@/services/permissions";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { decodeSudoPassword, shellState } from "@/services/sudoPassword";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
-import { typePassword } from "@/services/typePassword";
+import { typeText } from "@/services/typeText";
 import { getSecret } from "@/services/vault";
 import { findAnyConnection } from "@/stores/connectionStore";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -181,7 +181,7 @@ export async function insertPassword(sessionId: string, ref: PasswordRef, execut
     return true;
   }
 
-  const sent = await typePassword(session, found.password, execute).catch(() => false);
+  const sent = await typeText(session, found.password, execute).catch(() => false);
   if (!sent) return refuse("error", say("notSent", { targets }));
   reportAuditClientEvent(auditContextForVaultId(found.vaultId), "secret.viewed", {
     target_type: found.owner.type,

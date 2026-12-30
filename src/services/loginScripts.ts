@@ -1,4 +1,4 @@
-import type { LoginScript } from "@/types";
+import type { Connection, LoginScript } from "@/types";
 import { matchLoginScript, type MatchLoginScript } from "@/services/loginScriptMatch";
 
 export const MAX_LOGIN_SCRIPTS = 100;
@@ -57,6 +57,12 @@ function compileLoginScripts(scripts: LoginScript[]): CompiledScript[] {
 
 export function hasUsableLoginScripts(scripts: LoginScript[]): boolean {
   return compileLoginScripts(scripts).length > 0;
+}
+
+/** The answers a host runs after connecting; empty when it has none, or when they are damaged. */
+export function loginScriptsOf(connection: Pick<Connection, "login_scripts">): LoginScript[] {
+  const scripts = normalizeLoginScripts(connection.login_scripts) ?? [];
+  return hasUsableLoginScripts(scripts) ? scripts : [];
 }
 
 const MAX_OUTPUT_BUFFER = 64 * 1024;

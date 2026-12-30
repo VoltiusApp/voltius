@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/invoke";
 import { withConnectPrompts } from "@/services/authPrompt";
+import { loginScriptsOf } from "@/services/loginScripts";
 import { prepareSshDial } from "@/services/sftpTarget";
 import type { Connection } from "@/types";
 
@@ -9,7 +10,8 @@ const INITIAL_SIZE = { cols: 80, rows: 24 } as const;
 /**
  * Opens a telnet session: wakes the host, signs in to any jump hosts on the way,
  * then hands the stream to the backend. A saved user name and password answer the
- * server's login and password prompts once each.
+ * server's login and password prompts once each, unless the host has automatic answers:
+ * those take over the whole login, and both answering one prompt would send it twice.
  *
  * Output goes through the same gated stream as a local shell's (`onLocalOutput`,
  * `onLocalClosed`, `localReady`): the banner and login prompt arrive before the terminal
@@ -17,13 +19,14 @@ const INITIAL_SIZE = { cols: 80, rows: 24 } as const;
  */
 export async function telnetConnect(conn: Connection, sessionId: string): Promise<void> {
   const [creds, jumpHosts, { proxy, knock }] = await prepareSshDial(conn, `ssh-step-${sessionId}`);
+  const signsIn = loginScriptsOf(conn).length === 0;
   await withConnectPrompts("ssh-auth-prompt", sessionId, conn, true, () => invoke("telnet_connect", {
     sessionId,
     options: {
       host: conn.host,
       port: conn.port,
-      username: creds.username || undefined,
-      password: creds.password || undefined,
+      username: (signsIn && creds.username) || undefined,
+      password: (signsIn && creds.password) || undefined,
       localEcho: conn.telnet_local_echo,
       ...INITIAL_SIZE,
     },

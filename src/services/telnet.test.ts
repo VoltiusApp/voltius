@@ -22,6 +22,16 @@ const sentOptions = () => {
 
 beforeEach(() => h.invoke.mockClear());
 
+test("the saved login is sent, unless the host has automatic answers", async () => {
+  await telnetConnect(host(), "s1");
+  expect(sentOptions()).toMatchObject({ username: "admin", password: "pw" });
+  await telnetConnect(host({ login_scripts: [{ id: "1", expect: "", send: "" }] }), "s2");
+  expect(sentOptions()).toMatchObject({ username: "admin", password: "pw" });
+  await telnetConnect(host({ login_scripts: [{ id: "1", expect: "Account:", send: "ops" }] }), "s3");
+  expect(sentOptions().username).toBeUndefined();
+  expect(sentOptions().password).toBeUndefined();
+});
+
 test("the host's local echo override reaches the backend, and unset leaves it to the server", async () => {
   await telnetConnect(host({ telnet_local_echo: "off" }), "s1");
   expect(sentOptions().localEcho).toBe("off");

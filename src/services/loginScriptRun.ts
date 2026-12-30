@@ -1,14 +1,14 @@
 import { onSessionOutput } from "@/services/sessionInput";
-import { snippetInject } from "@/services/snippetInject";
+import { typeText } from "@/services/typeText";
 import { createLoginScriptEngine, type LoginScriptEngine, type LoginScriptStopReason } from "@/services/loginScripts";
 import { appToast } from "@/services/appToast";
 import { createTextDecoder } from "@/utils/terminalEncoding";
 import { logFailure } from "@/lib/logger";
 import i18n from "@/i18n";
-import type { LoginScript } from "@/types";
+import type { LoginScript, TerminalSession } from "@/types";
 
 export interface LoginScriptRun {
-  /** Start matching once the SSH connection is up; output before this is buffered. */
+  /** Start matching once the connection is up; output before this is buffered. */
   start(): void;
   cancel(): void;
 }
@@ -21,7 +21,7 @@ const reportError = logFailure("login scripts");
 /** Subscribes to a session's output before it dials, so prompt output is not missed.
  *  Call start() after the connection is established. */
 export async function armLoginScriptRun(
-  sessionId: string,
+  session: Pick<TerminalSession, "id" | "type">,
   scripts: LoginScript[],
   encoding: string | undefined,
   hostLabel: string,
@@ -54,13 +54,13 @@ export async function armLoginScriptRun(
     sendChain = sendChain
       .then(() => {
         if (cancelled) return;
-        return snippetInject(sessionId, "ssh", text, true);
+        return typeText(session, text, true);
       })
       .catch(reportError);
   }, stopListening);
 
   try {
-    unlisten = await onSessionOutput(sessionId, "ssh", (data) => {
+    unlisten = await onSessionOutput(session.id, session.type, (data) => {
       if (cancelled || stopped) return;
       const text = decoder.decode(data, { stream: true });
       if (text) engine!.feed(text);

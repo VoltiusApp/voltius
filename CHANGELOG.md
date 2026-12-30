@@ -10,15 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).
+- Automatic answers now work on Telnet and serial hosts too, for devices with their own login prompt or a menu. On a Telnet host with answers, Voltius no longer sends the saved user name and password by itself (#1331).
 - The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed
 
 - Rolling back or deleting a Proxmox snapshot on desktop now asks first, as phones already did.
 - Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
+- Automatic answers now end with the same key code as pressing Enter, so more menus accept them.
+- Reconnecting a serial tab by hand now runs the host's pre-command again, as an automatic reconnect already did.
 
 ### Fixed
 
+- Serial hosts now use the terminal encoding set in their settings.
 - Proxmox container and snapshot selections now reset when switching or disconnecting SSH sessions, so actions never use a previous host’s selection (#1333).
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
 - Telnet hosts with a saved user name and password now sign in to more switches: prompts such as `Login as:`, `User ID:` or `Username :` are recognised, also when control characters follow them, and pressing a key at "Press any key to continue" no longer turns the sign-in off (#1328).

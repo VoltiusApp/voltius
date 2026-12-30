@@ -43,7 +43,7 @@ import { encodeTerminalInput } from "@/utils/terminalEncoding";
 import { cancelBackoff, isSessionEnded, strandedByNetwork, type ReconnectAttemptResult, type ReconnectWait } from "./reconnectBackoffCore";
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
 import { runHostCommand } from "@/services/hostCommandRun";
-import { hasUsableLoginScripts, normalizeLoginScripts } from "@/services/loginScripts";
+import { loginScriptsOf } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
 import { notifyError } from "@/utils/notifyError";
 import { isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isTelnetProtocol, isWebProtocol, webUrl, hostAndPort } from "@/utils/connectionType";
@@ -231,7 +231,7 @@ async function buildSshConnectOptions(
     legacyAlgorithms: connection.legacy_algorithms ?? false,
     authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
     preCommand: inlineCommandForBackend(connection, "pre"),
-    needFreshShell: needsFreshShellProbe(connection),
+    needFreshShell: loginScriptsOf(connection).length > 0,
     detectedPorts: resolveHostDetectedPorts(connection.detected_ports),
     forwardPorts: resolveHostForwardPorts(connection),
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),
@@ -405,22 +405,16 @@ function withSessionConnectLock<T>(sessionId: string, fn: () => Promise<T>): Pro
 
 const loginScriptRuns = new Map<string, LoginScriptRun>();
 
-function resolvedLoginScripts(connection: Connection) {
-  return normalizeLoginScripts(connection.login_scripts) ?? [];
-}
-
-function needsFreshShellProbe(connection: Connection): boolean {
-  return hasUsableLoginScripts(resolvedLoginScripts(connection));
-}
+const sessionById = (sessionId: string) => useSessionStore.getState().sessions.find((s) => s.id === sessionId);
 
 /** Subscribe to output before dialing so login scripts see the first prompt; no scripts means no listener. */
 async function armLoginScripts(sessionId: string, connection: Connection): Promise<void> {
   cancelLoginScripts(sessionId);
-  const scripts = resolvedLoginScripts(connection);
-  if (!hasUsableLoginScripts(scripts)) return;
-  const hostLabel = connection.name?.trim() || connection.host;
-  const run = await armLoginScriptRun(sessionId, scripts, connection.terminal_encoding, hostLabel);
-  if (!useSessionStore.getState().sessions.some((s) => s.id === sessionId)) {
+  const session = sessionById(sessionId);
+  const scripts = loginScriptsOf(connection);
+  if (!session || !scripts.length) return;
+  const run = await armLoginScriptRun(session, scripts, connection.terminal_encoding, session.connectionName);
+  if (!sessionById(sessionId)) {
     run.cancel();
     return;
   }
@@ -432,25 +426,25 @@ function cancelLoginScripts(sessionId: string) {
   loginScriptRuns.delete(sessionId);
 }
 
-/** Runs the slot's pre-command, then starts the login scripts armed for this dial.
+/** Runs the host's pre-command, then starts the login scripts armed for this open. */
+function runPreThenLoginScripts(connection: Connection, sessionId: string, type: "ssh" | "serial") {
+  const run = loginScriptRuns.get(sessionId);
+  void runHostCommand(connection, "pre", sessionId, type).then(() => run?.start());
+}
+
+/** What a new SSH shell is sent first.
  *  Reattach dials skip them: a multiplexer replays old scrollback that must not trigger
  *  Expect matches, and the shell they attach to is already running. */
 function afterSshConnected(connection: Connection, sessionId: string, freshShell: boolean) {
-  const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
-  if (session?.containerExec) return;
-  if (!freshShell) {
-    cancelLoginScripts(sessionId);
-    void runHostCommand(connection, "pre", sessionId, "ssh");
-    return;
-  }
-  const run = loginScriptRuns.get(sessionId);
-  void runHostCommand(connection, "pre", sessionId, "ssh").then(() => run?.start());
+  if (sessionById(sessionId)?.containerExec) return;
+  if (!freshShell) cancelLoginScripts(sessionId);
+  runPreThenLoginScripts(connection, sessionId, "ssh");
 }
 
 // Credentials can resolve after the tab closed, too late for the backend's early-close window.
 function sshConnectOpen(params: Parameters<typeof sshConnect>[0]): Promise<boolean> {
   const open = () => {
-    if (!useSessionStore.getState().sessions.some((s) => s.id === params.sessionId)) {
+    if (!sessionById(params.sessionId)) {
       return Promise.reject(new Error("Connection cancelled."));
     }
     return sshConnect(params);
@@ -706,6 +700,7 @@ function createSerialSession(
     status: "connecting",
     type: "serial",
     serialConfig: serialParams,
+    encoding: connection.terminal_encoding,
   };
 
   addSession(set, session, options);
@@ -720,9 +715,8 @@ async function connectSerialSession(
   serialParams: SerialConnectParams,
 ) {
   try {
-    await openSerialPort(set, sessionId, serialParams, { status: "connected" });
+    await openSerialPort(set, sessionId, serialParams, connection, { status: "connected" });
     useConnectionStore.getState().setLastUsed(connection.id).catch(() => {});
-    void runHostCommand(connection, "pre", sessionId, "serial");
   } catch (err) {
     markSessionError(set, sessionId, err);
   }
@@ -748,11 +742,18 @@ function createTelnetSession(
  * Opens the stream; refused while Telnet is turned off. `redial` drops the session's old
  * connection first, since devices often allow a single Telnet session. Host pre- and
  * post-commands don't run here: the first thing a Telnet server reads is its login prompt.
+ * Automatic answers do, since they wait for that prompt.
  */
 async function dialTelnet(connection: Connection, sessionId: string, redial = false) {
   if (!getToggle("telnet")) throw new Error(i18n.t("common.error.telnetDisabled"));
-  if (redial) await telnetDisconnect(sessionId, true);
-  await telnetConnect(connection, sessionId);
+  // One at a time: a slower earlier dial would start or cancel the answers of this one.
+  await withSessionConnectLock(sessionId, async () => {
+    if (redial) await telnetDisconnect(sessionId, true);
+    await armLoginScripts(sessionId, connection);
+    if (!sessionById(sessionId)) return;
+    await telnetConnect(connection, sessionId);
+    loginScriptRuns.get(sessionId)?.start();
+  });
 }
 
 async function connectTelnetSession(set: SessionSetter, connection: Connection, sessionId: string, redial = false) {
@@ -817,15 +818,23 @@ function patchSession(set: SessionSetter, sessionId: string, patch: Partial<Term
   }));
 }
 
-/** Every open resets DTR/RTS at the OS, so the lines are re-read from each one. */
+/** Every open resets DTR/RTS at the OS, so the lines are re-read from each one. A saved host's
+ *  pre-command and automatic answers follow every open; `connection` is undefined for a one-off port. */
 async function openSerialPort(
   set: SessionSetter,
   sessionId: string,
   params: SerialConnectParams,
+  connection: Connection | undefined,
   patch: Partial<TerminalSession> = {},
 ) {
-  const serialLines = await serialConnect(params);
-  patchSession(set, sessionId, { ...patch, serialLines });
+  await withSessionConnectLock(sessionId, async () => {
+    if (connection) await armLoginScripts(sessionId, connection);
+    // A tab closed meanwhile would leave the port open with nothing to close it.
+    if (!sessionById(sessionId)) return;
+    const serialLines = await serialConnect(params);
+    patchSession(set, sessionId, { ...patch, serialLines });
+    if (connection) runPreThenLoginScripts(connection, sessionId, "serial");
+  });
 }
 
 /** Mark a session connecting again, clearing any previous failure. */
@@ -845,6 +854,7 @@ function markSshConnected(set: SessionSetter, sessionId: string, username: strin
 }
 
 function markSessionDisconnected(set: SessionSetter, sessionId: string) {
+  cancelLoginScripts(sessionId);
   patchSession(set, sessionId, { status: "disconnected" });
 }
 
@@ -1266,7 +1276,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
   connectSerialEphemeralFinalize: async (sessionId, params) => {
     patchSession(set, sessionId, { serialConfig: params, status: "connecting", errorMessage: undefined });
     try {
-      await openSerialPort(set, sessionId, params, { status: "connected" });
+      await openSerialPort(set, sessionId, params, undefined, { status: "connected" });
     } catch (err) {
       markSessionError(set, sessionId, err);
     }
@@ -1466,7 +1476,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     if (session.type === "serial" && session.serialConfig) {
       markSessionConnecting(set, sessionId);
       try {
-        await openSerialPort(set, sessionId, session.serialConfig, { status: "connected" });
+        await openSerialPort(set, sessionId, session.serialConfig, findConnection(session.connectionId), { status: "connected" });
       } catch (err) {
         markSessionError(set, sessionId, err);
       }
@@ -1532,9 +1542,7 @@ export const mainSessionStore = create<SessionStore>((set, get) => ({
     try {
       if (session.type === "serial") {
         if (!session.serialConfig) return { ok: false, errorMessage: i18n.t("common.error.serialPortConfigNotFound") };
-        await openSerialPort(set, sessionId, session.serialConfig);
-        const conn = findConnection(session.connectionId);
-        if (conn) void runHostCommand(conn, "pre", sessionId, "serial");
+        await openSerialPort(set, sessionId, session.serialConfig, findConnection(session.connectionId));
         return { ok: true };
       }
       if (session.type !== "ssh" && session.type !== "telnet" && !isPaneSessionType(session.type)) return { ok: false };
