@@ -6,10 +6,9 @@ import { mayPickIdentity } from "@/services/identityUse";
 
 const UNSAVED_HOST = { id: "" };
 
-/** `linkedId` stays selectable: the saved host already uses it. */
-export function useIdentityBlockedReason(host: { id: string; vault_id?: string } = UNSAVED_HOST, linkedId?: string) {
+export function useIdentityBlockedReason(host: { id: string; vault_id?: string; identity_id?: string } = UNSAVED_HOST) {
   const { t } = useTranslation();
   const can = usePermissions();
   return (identity: Identity) =>
-    identity.id === linkedId || mayPickIdentity(can, identity, host) ? undefined : needsPermission(t, "VIEW_SECRETS");
+    mayPickIdentity(can, identity, host) ? undefined : needsPermission(t, "VIEW_SECRETS");
 }

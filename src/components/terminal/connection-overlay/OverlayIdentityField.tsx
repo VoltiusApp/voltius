@@ -47,7 +47,7 @@ export function OverlayIdentityField({
   const shared = teamId ? groups.shared : personal;
   const own = picksOffered ? groups.own : undefined;
   const vaultName = useTeamName(teamId);
-  const blockedReason = useIdentityBlockedReason(connection, connection?.identity_id);
+  const blockedReason = useIdentityBlockedReason(connection);
   const canEditHost = !!teamId && !!connectionId && can("EDIT_CONNECTIONS", teamId, connectionId);
   const kind = identityId && isOwn(identityId) ? "own" : "team";
   const showTarget = picksOffered && !!identityId && !repairVia;

@@ -33,7 +33,7 @@ function Choice({ icon, title, subtitle, selected, disabledReason, onClick }: { 
 export function VaultIdentityDialog({ teamId, onClose }: { teamId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const choices = useVaultPickChoices(teamId);
-  const blockedReason = useIdentityBlockedReason({ id: "", vault_id: teamId }, useIdentityPickStore((s) => s.byTeam[teamId]));
+  const blockedReason = useIdentityBlockedReason({ id: "", vault_id: teamId, identity_id: useIdentityPickStore((s) => s.byTeam[teamId]) });
   const current = useIdentityPickStore((s) => s.byTeam[teamId] ?? null);
   const setVaultDefault = useIdentityPickStore((s) => s.setVaultDefault);
   const vault = useTeamName(teamId);

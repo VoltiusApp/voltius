@@ -1,15 +1,15 @@
 import i18n from "@/i18n";
-import type { Identity } from "@/types";
-import { identityIdsOf, identitySentElsewhere, type HostFields } from "@/services/identityUse";
+import type { Connection } from "@/types";
+import { loginSentElsewhere, type HostFields, type LoginOwner } from "@/services/identityUse";
 
-export const identityHiddenError = (identity: Pick<Identity, "name" | "username">): Error =>
-  new Error(i18n.t("common.error.identityHidden", { identity: identity.name?.trim() || identity.username }));
+export const identityHiddenError = (owner: Pick<LoginOwner, "name" | "username">): Error =>
+  new Error(i18n.t("common.error.identityHidden", { identity: owner.name?.trim() || owner.username }));
 
-export async function assertIdentitiesStayPut(before: HostFields | undefined, after: HostFields): Promise<void> {
-  if (identityIdsOf(after).length === 0) return;
-  const [{ canFromStoresAsync }, { findLoadedIdentity }] = await Promise.all([
-    import("@/services/permissionsFromStores"), import("@/services/loadedIdentities"),
+export async function assertLoginsStayPut(before: Connection | undefined, after: HostFields): Promise<void> {
+  if (!before && !after.identity_id && !after.rdp_gateway?.identity_id && !after.jump_hosts?.length) return;
+  const [{ canFromStoresAsync }, { findLoadedIdentity }, { allConnections }] = await Promise.all([
+    import("@/services/permissionsFromStores"), import("@/services/loadedIdentities"), import("@/stores/connectionStore"),
   ]);
-  const identity = identitySentElsewhere(await canFromStoresAsync(), findLoadedIdentity, before, after);
-  if (identity) throw identityHiddenError(identity);
+  const owner = loginSentElsewhere(await canFromStoresAsync(), { hosts: allConnections(), identity: findLoadedIdentity }, before, after);
+  if (owner) throw identityHiddenError(owner);
 }

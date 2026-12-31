@@ -1,12 +1,14 @@
 import type { Connection, JumpHost } from "@/types";
 import { keyCertificate } from "@/services/keyCertificate";
 import { useIdentityStore } from "@/stores/identityStore";
-import { findAnyConnection } from "@/stores/connectionStore";
+import { allConnections, findAnyConnection } from "@/stores/connectionStore";
 import { getSecret } from "@/services/vault";
 import { identityCredentials, resolveCredentials, type ResolvedCredentials } from "@/services/credentialLogic";
 import { IdentityPickUnavailableError, planCredentials } from "@/services/credentialPlan";
 import { buildCredentialScope, connectionLabel, describePickIssue } from "@/services/credentialScope";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
+import { identityHiddenError } from "@/services/identityGuard";
+import { jumpKeepsItsRoute, mayPickIdentity } from "@/services/identityUse";
 import { credentialSnapshotFromStores } from "@/services/credentialSnapshot";
 import { withEphemeralCredentials } from "@/services/ephemeralCredentials";
 import { canConnect, canFromStoresAsync } from "@/services/permissionsFromStores";
@@ -68,16 +70,28 @@ async function snapshotJumpHost(jh: JumpHost): Promise<ResolvedJumpHost> {
   return { host: jh.host, port: jh.port, username: jh.username ?? "", password: pwd, privateKey: pk };
 }
 
+/** A picked identity is not part of the saved host, so the check on saving cannot see it. */
+async function assertPickMayJump(conn: Connection, index: number, jump: Connection, identityId: string | undefined): Promise<void> {
+  if (!identityId || identityId === jump.identity_id) return;
+  const picked = findLoadedIdentity(identityId);
+  if (!picked || mayPickIdentity(await canFromStoresAsync(), picked, conn)) return;
+  if (!jumpKeepsItsRoute(conn, index, jump, { hosts: allConnections(), identity: findLoadedIdentity })) throw identityHiddenError(picked);
+}
+
 export async function resolveJumpHosts(conn: Connection): Promise<ResolvedJumpHost[]> {
   if (!conn.jump_hosts?.length) return [];
   return Promise.all(
-    conn.jump_hosts.map(async (jh) => {
+    conn.jump_hosts.map(async (jh, index) => {
       // A jump host is a live reference to an existing connection. Resolve its
       // address AND full credentials (identity, key_id, passphrase) dynamically
       // from that connection, so edits to the jump connection take effect here
       // and key-based auth works.
       const referenced = findConnection(jh.connection_id);
-      if (referenced) return connectionJumpHost(referenced, await resolveConnectionCredentials(referenced));
+      if (referenced) {
+        const creds = await resolveConnectionCredentials(referenced);
+        await assertPickMayJump(conn, index, referenced, creds.identityId);
+        return connectionJumpHost(referenced, creds);
+      }
       return { ...(await snapshotJumpHost(jh)), authTimeoutSecs: resolveHostAuthTimeout(undefined) };
     })
   );

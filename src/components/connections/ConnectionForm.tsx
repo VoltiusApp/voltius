@@ -41,7 +41,7 @@ import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import IdentitySelector from "./IdentitySelector";
 import { useIdentityBlockedReason } from "@/hooks/useIdentityBlockedReason";
-import { assertIdentitiesStayPut } from "@/services/identityGuard";
+import { assertLoginsStayPut } from "@/services/identityGuard";
 import { AgentKeyField } from "./AgentKeyField";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
@@ -358,8 +358,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     getSecret(proxyPasswordKey(initialId)).then((v) => setProxyPasswordSaved(!!v)).catch(() => {});
   }, [initialId, initialProxyHasPassword]);
 
-  const identityBlocked = useIdentityBlockedReason(initial, initial?.identity_id);
-  const gatewayIdentityBlocked = useIdentityBlockedReason(initial, initial?.rdp_gateway?.identity_id);
+  const identityBlocked = useIdentityBlockedReason(initial);
+  const gatewayIdentityBlocked = useIdentityBlockedReason(initial && { ...initial, identity_id: initial.rdp_gateway?.identity_id });
 
   const selectedIdentity = relevantIdentities.find((i) => i.id === identityId) ?? null;
 
@@ -699,7 +699,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       let detectPassphrase = passphrase || undefined;
 
       if (identityId && selectedIdentity) {
-        await assertIdentitiesStayPut(initial ?? undefined, {
+        await assertLoginsStayPut(initial ?? undefined, {
           ...initial, host: host.trim(), port: port || 22, identity_id: identityId, proxy: proxyOverride ?? undefined,
         });
         detectUsername = selectedIdentity.username;
