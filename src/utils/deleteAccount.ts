@@ -37,7 +37,7 @@ export interface DeleteAccountFailure {
  * Maps a failed DELETE /v1/auth/account to a message. The server answers
  * `{ error: CODE }`: 409 OWNS_TEAM_WITH_MEMBERS (with the blocking `teams`) when
  * the user owns a team others still belong to, 502 SUBSCRIPTION_CANCEL_FAILED
- * when Lemon Squeezy would not stop the renewal. Anything else is generic.
+ * when Stripe would not stop the renewal. Anything else is generic.
  */
 export function deleteAccountFailure(status: number, body: unknown): DeleteAccountFailure {
   const b = (body && typeof body === "object" ? body : {}) as { error?: unknown; teams?: unknown };

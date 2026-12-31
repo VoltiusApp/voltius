@@ -50,9 +50,20 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
   // number sends invites it then rejects with 402.
   // The team's owner seats, when the server reports them, are what the invite counts against.
   const ownerSeats = useTeamStore((s) => s.teams.find((tm) => tm.id === teamId)?.ownerSeats);
-  const { atLimit: isAtSeatLimit } = ownerSeats
-    ? seatAvailability(ownerSeats.used, ownerSeats.total)
-    : seatAvailability(usedSeats, effectiveSeats);
+  const loadTeams = useTeamStore((s) => s.loadTeams);
+  const isAtSeatLimit = ownerSeats
+    ? seatAvailability(ownerSeats.used, ownerSeats.total).atLimit
+    : seatAvailability(usedSeats, effectiveSeats).atLimit;
+  const reloadSeats = () => Promise.all([reloadSubscription(), loadTeams()]);
+  // Seats paid in the browser may have arrived since: look again before offering to buy more.
+  const seatLimitReached = async () => {
+    if (!isAtSeatLimit) return false;
+    await reloadSeats();
+    const seats = useTeamStore.getState().teams.find((tm) => tm.id === teamId)?.ownerSeats;
+    if (seats) return seatAvailability(seats.used, seats.total).atLimit;
+    const own = useSubscriptionStore.getState();
+    return seatAvailability(own.usedSeats, own.effectiveSeats).atLimit;
+  };
 
   const onSeatLimit = (user: UserSearchResult | null) => {
     setOpen(false);
@@ -103,9 +114,9 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
 
   const addUser = async (user: UserSearchResult) => {
     if (!hasRoleSelected) return;
-    if (isAtSeatLimit) { onSeatLimit(user); return; }
     setAdding(user.user_id); setError(""); setSuccess(null);
     try {
+      if (await seatLimitReached()) { onSeatLimit(user); return; }
       const result = await inviteUserWithRoles({
         teamId,
         userId: user.user_id,
@@ -135,9 +146,9 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
   const handleAdd = whenWritable((user: UserSearchResult) => confirmOwnerInvite(grantsOwner, user.handle, () => void addUser(user)));
 
   const inviteEmail = async () => {
-    if (isAtSeatLimit) { onSeatLimit(null); return; }
     setSendingInvite(true); setError(""); setSuccess(null);
     try {
+      if (await seatLimitReached()) { onSeatLimit(null); return; }
       const invitedEmail = query;
       const result = await inviteByEmailAddress({
         teamId, email: invitedEmail, roleName: primaryRoleName, roleIds: selectedRoleIds, memberName: nameToSend,
@@ -183,7 +194,7 @@ export function InvitePanel({ teamId, existingIds, teamRoles, canNameMembers, on
           onSuccess={async () => {
             setBuySeatsFor(undefined);
             setMemberName("");
-            await reloadSubscription();
+            await reloadSeats();
             onMemberAdded();
           }}
         />
