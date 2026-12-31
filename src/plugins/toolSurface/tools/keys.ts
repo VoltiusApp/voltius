@@ -3,7 +3,7 @@ import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import { makeGate, objectOp, toPatch } from "./helpers";
 import { isSafeFilename, isSafeRelativeDir } from "@/services/sshKeyPath";
-import { camelKeys, snakeKeys } from "@/plugins/objectFields";
+import { camelKeys, snakeKeys, type NoExtra } from "@/plugins/objectFields";
 import { KEY } from "@/plugins/objectTables";
 import type { PluginKey } from "@/plugins/api";
 
@@ -15,7 +15,7 @@ export const KEY_PERMISSIONS = ["keys:read", "keys:write", "connections:read", "
 const relativeDir = z.string().refine(isSafeRelativeDir, "must be a relative path under the remote home");
 const safeFilename = z.string().refine(isSafeFilename, "must be a filename with no path separator");
 
-const toView = (k: PluginKey) => KEY.view({ ...k, folder_id: k.folder_id ?? undefined });
+const toView = (k: PluginKey): NoExtra<PluginKey, ReturnType<typeof KEY.view>> => KEY.view({ ...k, folder_id: k.folder_id ?? undefined });
 
 /** The type describes the key material, which never changes. */
 const { keyType: _fixed, ...KEY_PATCH } = camelKeys(KEY.patch);

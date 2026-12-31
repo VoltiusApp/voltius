@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The MCP snippet tools can read and change the hosts a snippet runs on, and whether it runs in the background. The key, identity and folder tools now also show the pin, certificate, color and icon they can set.
+- The MCP snippet tools can read and change the hosts a snippet runs on, and whether it runs in the background. The key, identity and folder tools now also show the pin, certificate, color and icon they can set, and a new key or identity can be pinned or given its certificate right away. `null` clears the description of a snippet or a port forward.
+- Plugins can set the hosts a snippet runs on. This needs the permission to run snippets, on top of the one to change them.
 
 ## [0.101.0] - 2026-12-31
 

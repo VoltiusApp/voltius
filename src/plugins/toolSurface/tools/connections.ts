@@ -8,7 +8,7 @@ import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
 import type { ConnectionFormData, DatabaseSettings, JumpHost } from "@/types";
-import { camelKeys, exposed, hidden, narrowed, objectFields, snakeKeys } from "@/plugins/objectFields";
+import { camelKeys, exposed, hidden, narrowed, objectFields, snakeKeys, type NoExtra } from "@/plugins/objectFields";
 import { readableSettings, type ConnectionSettingKey, type PluginConnectionSettings } from "@/plugins/connectionSettings";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
@@ -114,8 +114,11 @@ const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
   pinned: flag,
 });
 
+const SETTING_SCHEMAS = exposed(CONNECTION_FIELDS);
+const CHECKED_SCHEMAS: NoExtra<Record<ConnectionSettingKey, z.ZodType>, typeof SETTING_SCHEMAS> = SETTING_SCHEMAS;
+
 const SETTINGS_FIELDS = Object.fromEntries(
-  Object.entries(exposed(CONNECTION_FIELDS) satisfies Record<ConnectionSettingKey, z.ZodType>)
+  Object.entries(CHECKED_SCHEMAS)
     .map(([key, schema]) => [key, schema.nullable().optional()]),
 );
 

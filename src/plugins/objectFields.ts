@@ -38,6 +38,10 @@ export function exposed<F extends Record<string, Entry>>(fields: F): ExposedSche
   ) as ExposedSchemas<F>;
 }
 
+/** `Allowed`, or an error naming what `Actual` holds beyond it: assignability alone lets extra keys through. */
+export type NoExtra<Allowed, Actual> =
+  [Exclude<keyof Actual, keyof Allowed>] extends [never] ? Allowed : { notListed: Exclude<keyof Actual, keyof Allowed> };
+
 const renameKeys = (rename: (key: string) => string) =>
   <T>(o: Record<string, T>): Record<string, T> =>
     Object.fromEntries(Object.entries(o).map(([key, value]) => [rename(key), value]));
@@ -48,6 +52,8 @@ export const snakeKeys = renameKeys((key) => key.replace(/[A-Z]/g, (c) => `_${c.
 
 type OptionalKey<T> = { [K in keyof T]-?: undefined extends T[K] ? K : never }[keyof T];
 type Placed = { id: string; vault_id?: string; folder_id?: string };
+type View<Form, Key> = { id: string; vault_id: string; folder_id: string | null }
+  & Pick<Form, Exclude<Extract<Key, keyof Form>, "vault_id" | "folder_id">>;
 
 /** What the tools and the plugin API share for one kind of object. */
 export function objectTable<Form extends object>() {
@@ -76,12 +82,12 @@ export function objectTable<Form extends object>() {
       create,
       patch,
       read,
-      view: (record: Placed) => ({
+      view: (record: Placed & Omit<Form, keyof Placed>) => ({
         id: record.id,
         ...read(record),
         vault_id: vaultOf(record),
         folder_id: record.folder_id ?? null,
-      }),
+      }) as unknown as View<Form, ExposedKey<F>>,
       /** The full record a store write wants: stores replace, so a partial patch has to ride all of it. */
       merge: (base: object | null, input: object): Form => {
         const from = (base ?? {}) as Record<string, unknown>;

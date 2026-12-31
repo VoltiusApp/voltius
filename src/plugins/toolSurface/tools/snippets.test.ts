@@ -105,6 +105,6 @@ describe("snippet verbs", () => {
   });
 
   it("declares exactly the permissions its verbs reach", () => {
-    expect([...SNIPPET_PERMISSIONS].sort()).toEqual(["audit", "snippets:read", "snippets:write"]);
+    expect([...SNIPPET_PERMISSIONS].sort()).toEqual(["audit", "snippets:read", "snippets:run", "snippets:write"]);
   });
 });

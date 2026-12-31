@@ -2,6 +2,7 @@ import type { Snippet, SnippetFormData } from "@/types";
 import type { RunTarget } from "@/services/sftpTarget";
 import type { SequencePreview, SequencePrompt, SequenceRunResult } from "@/services/snippetSequence";
 import type { PluginSnippet, PluginSnippetInput, PluginSnippetRunResult, PluginSnippetTargetRef } from "../api";
+import type { NoExtra } from "../objectFields";
 import { SNIPPET } from "../objectTables";
 import { vaultOf } from "./vaultOf";
 
@@ -38,7 +39,7 @@ export interface SnippetPorts {
   ): SequencePreview;
 }
 
-const project = (s: Snippet) => SNIPPET.view(s) as unknown as PluginSnippet;
+const project = (s: Snippet): NoExtra<PluginSnippet, ReturnType<typeof SNIPPET.view>> => SNIPPET.view(s);
 
 export function createSnippetsAPI(ports: SnippetPorts) {
   const find = async (id: string): Promise<Snippet> => {

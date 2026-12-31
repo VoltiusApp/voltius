@@ -2,13 +2,13 @@ import { z } from "zod";
 import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import { makeGate, objectOp, toPatch } from "./helpers";
-import { camelKeys, snakeKeys } from "@/plugins/objectFields";
+import { camelKeys, snakeKeys, type NoExtra } from "@/plugins/objectFields";
 import { IDENTITY } from "@/plugins/objectTables";
 import type { PluginIdentity } from "@/plugins/api";
 
 export const IDENTITY_PERMISSIONS = ["identities:read", "identities:write", "audit"] as const;
 
-const toView = (i: PluginIdentity) => IDENTITY.view({ ...i, folder_id: i.folder_id ?? undefined });
+const toView = (i: PluginIdentity): NoExtra<PluginIdentity, ReturnType<typeof IDENTITY.view>> => IDENTITY.view({ ...i, folder_id: i.folder_id ?? undefined });
 
 export function buildIdentityTools(ports: ToolSurfacePorts): Tool[] {
   const gate = makeGate(ports);

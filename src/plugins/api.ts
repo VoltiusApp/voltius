@@ -1043,7 +1043,7 @@ export interface PluginAPI {
     delete(id: string, opts?: { cascade?: boolean }): Promise<void>;
   };
 
-  // Saved snippets (requires snippets:read / snippets:write, and snippets:run for `run`)
+  // Saved snippets (requires snippets:read / snippets:write, and snippets:run for `run` and to set `targets`)
   snippets: {
     list(): Promise<PluginSnippet[]>;
     create(input: PluginSnippetInput): Promise<PluginSnippet>;

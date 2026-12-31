@@ -1,6 +1,7 @@
 import type { ActiveTunnel, PortForwardingRule, PortForwardingRuleFormData } from "@/types";
 import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import type { PluginActiveTunnel, PluginPortForward, PluginPortForwardInput } from "../api";
+import type { NoExtra } from "../objectFields";
 import { PORT_FORWARD } from "../objectTables";
 import { vaultOf } from "./vaultOf";
 
@@ -30,7 +31,7 @@ export interface PortForwardPorts {
   close(sessionId: string, tunnelId: string): Promise<void>;
 }
 
-const project = (r: PortForwardingRule) => PORT_FORWARD.view(r) as unknown as PluginPortForward;
+const project = (r: PortForwardingRule): NoExtra<PluginPortForward, ReturnType<typeof PORT_FORWARD.view>> => PORT_FORWARD.view(r);
 
 /** `origin` is dropped: it names the rule the caller already passed, and a live
  *  tunnel's identity to a consumer is its id and its ports. */

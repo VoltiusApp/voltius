@@ -102,6 +102,7 @@ import type {
   PluginMobileNavEntry,
   GlobalPanelHandle,
   PluginAuditRow,
+  PluginSnippetInput,
   LocalCommandTabSpec,
 } from "./api";
 import { createStreamsAPI } from "./domains/streams";
@@ -873,6 +874,12 @@ function requirePerm(manifest: PluginManifest, perm: string): void {
   }
 }
 
+/** Saved hosts decide where the user's next click runs the snippet; removing them only makes it ask again. */
+function requireSnippetWrite(manifest: PluginManifest, input: Partial<PluginSnippetInput>): void {
+  requirePerm(manifest, "snippets:write");
+  if (input.targets) requirePerm(manifest, "snippets:run");
+}
+
 /**
  * Metadata keys that reach the local sink through `localMetadata`, which is
  * defined as never leaving the device: `command` (run_command's shell text),
@@ -1196,11 +1203,11 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         return snippetsApi.list();
       },
       create(input) {
-        requirePerm(manifest, "snippets:write");
+        requireSnippetWrite(manifest, input);
         return snippetsApi.create(input);
       },
       update(snippetId, patch) {
-        requirePerm(manifest, "snippets:write");
+        requireSnippetWrite(manifest, patch);
         return snippetsApi.update(snippetId, patch);
       },
       delete(snippetId) {

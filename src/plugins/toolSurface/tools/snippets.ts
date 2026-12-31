@@ -5,7 +5,7 @@ import type { PluginSnippetInput } from "@/plugins/api";
 import { SNIPPET } from "@/plugins/objectTables";
 import { makeGate, objectOp, toPatch } from "./helpers";
 
-export const SNIPPET_PERMISSIONS = ["snippets:read", "snippets:write", "audit"] as const;
+export const SNIPPET_PERMISSIONS = ["snippets:read", "snippets:write", "snippets:run", "audit"] as const;
 
 export function buildSnippetTools(ports: ToolSurfacePorts): Tool[] {
   const gate = makeGate(ports);

@@ -36,7 +36,7 @@ export const SNIPPET = objectTable<SnippetFormData>()({
       tags: z.array(z.object({ tag: z.string(), vault_id: z.string().optional() }))
         .describe("Every host carrying one of these tags. vault_id defaults to the snippet's own vault."),
       background: z.boolean().optional()
-        .describe("Run without opening terminals, with one result per host."),
+        .describe("Run without opening terminals, with one result per host. Left out, it runs in terminals."),
     }).describe(
       "The saved hosts the snippet runs on in one click; it is refused on any other host. Replaces the "
       + "current ones; with no host and no tag it runs nowhere. Left out, the snippet runs anywhere and asks for the host "
