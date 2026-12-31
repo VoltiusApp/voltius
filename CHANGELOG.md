@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Moving a folder within its vault no longer takes identities, keys or snippets of team hosts inside it out of the team.
+
 ### Added
 
 - Save the hosts a snippet runs on, by host, by tag or both, then run it on all of them in one click. It is refused everywhere else, with the reason. Snippets without saved hosts work as before. Editing such a snippet on a device with an older version removes its saved hosts, so update your devices first.

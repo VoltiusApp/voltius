@@ -274,6 +274,18 @@ describe("vaultObjectsAdapter", () => {
     });
   });
 
+  it("leaves a team host's identity in the team when its personal folder moves within the personal vault", async () => {
+    const { w, ports } = memoryPorts({
+      folders: [folder("f"), folder("g")],
+      connections: [conn("h", { folder_id: "f", vault_id: "team", identity_id: "i" })],
+      identities: [identity("i", { vault_id: "team" })],
+    });
+    const r = await paste(adapterFor("hosts", ports, { folderId: "g", vaultId: null }), "cut", [], ["f"]);
+    expect(r.moved).toBe(1);
+    expect(ports.moveFolder).toHaveBeenCalledWith("f", "g");
+    expect(w.identities.map((i) => [i.id, i.vault_id])).toEqual([["i", "team"]]);
+  });
+
   it("leaves a host where it is while the identity it would carry along hides its secrets", async () => {
     const { w, ports } = memoryPorts({
       connections: [conn("a", { vault_id: "team", identity_id: "i" })],
