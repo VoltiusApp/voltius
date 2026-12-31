@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The MCP snippet tools can read and change the hosts a snippet runs on, and whether it runs in the background. The key, identity and folder tools now also show the pin, certificate, color and icon they can set.
+
 ## [0.101.0] - 2026-12-31
 
 ### Added

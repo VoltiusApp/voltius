@@ -7,8 +7,9 @@ import { placement } from "../placement";
 import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
-import type { DatabaseSettings, JumpHost } from "@/types";
-import { readableSettings, type PluginConnectionSettings } from "@/plugins/connectionSettings";
+import type { ConnectionFormData, DatabaseSettings, JumpHost } from "@/types";
+import { camelKeys, exposed, hidden, narrowed, objectFields, snakeKeys } from "@/plugins/objectFields";
+import { readableSettings, type ConnectionSettingKey, type PluginConnectionSettings } from "@/plugins/connectionSettings";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
 
@@ -28,24 +29,61 @@ const databaseView = (s: DatabaseSettings) => ({
 
 const port = z.number().int().min(1).max(65535);
 const duration = z.number().int().min(0).optional();
-const text = z.string().nullable().optional();
-const flag = z.boolean().nullable().optional();
+const text = z.string();
+const flag = z.boolean();
+const ARGUMENT = hidden("an argument of its own");
+const MOVED = hidden("object_move files a host");
+const NOT_YET = hidden("not covered yet (#1320)");
 
-const SETTINGS_FIELDS = {
+const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
+  name: ARGUMENT,
+  host: ARGUMENT,
+  port: ARGUMENT,
+  username: ARGUMENT,
+  auth_type: ARGUMENT,
+  tags: ARGUMENT,
+  identity_id: ARGUMENT,
+  jump_hosts: ARGUMENT,
+  connection_type: ARGUMENT,
+  database: ARGUMENT,
+  folder_id: MOVED,
+  vault_id: MOVED,
+  distro: hidden("detected on connect"),
+  login_steps: hidden("holds the login scripts that type a saved value"),
+  ssh_agent: NOT_YET,
+  ftp_secure: NOT_YET,
+  webdav_url: NOT_YET,
+  web_secure: NOT_YET,
+  vnc: NOT_YET,
+  rdp: NOT_YET,
+  rdp_gateway: NOT_YET,
+  local: NOT_YET,
+  netbird: NOT_YET,
+  serial_port: NOT_YET,
+  serial_baud: NOT_YET,
+  serial_data_bits: NOT_YET,
+  serial_parity: NOT_YET,
+  serial_stop_bits: NOT_YET,
+  serial_flow_control: NOT_YET,
+  serial_auto_reconnect: NOT_YET,
+  telnet_local_echo: NOT_YET,
   pre_command: text,
   post_command: text,
   pre_snippet_id: text,
   post_snippet_id: text,
   ask_vars_each_time: flag,
-  login_scripts: z.array(z.object({ expect: z.string(), send: z.string() }).strict()).nullable().optional(),
-  env_vars: z.array(z.object({ key: z.string(), value: z.string() })).nullable().optional(),
+  login_scripts: narrowed(
+    z.array(z.object({ expect: z.string(), send: z.string() }).strict()),
+    "ids are made here, and a script typing a saved value could leak it",
+  ),
+  env_vars: narrowed(z.array(z.object({ key: z.string(), value: z.string() })), "ids are made here"),
   proxy: z.object({
     mode: z.enum(["direct", "system", "socks5", "http", "https"]),
     host: z.string().optional(),
     port: port.optional(),
     username: z.string().optional(),
     command: z.string().optional(),
-  }).nullable().optional(),
+  }),
   notes: text,
   key_id: text,
   terminal_encoding: text,
@@ -54,9 +92,9 @@ const SETTINGS_FIELDS = {
   shell_integration: flag,
   persist_session: flag,
   share_connection: flag,
-  keepalive_preset: z.enum(Object.keys(KEEPALIVE_PRESETS) as [KeepalivePreset, ...KeepalivePreset[]]).nullable().optional(),
-  auth_timeout_secs: z.number().int().positive().nullable().optional(),
-  detected_ports: z.enum(DETECTED_PORTS_MODES).nullable().optional(),
+  keepalive_preset: z.enum(Object.keys(KEEPALIVE_PRESETS) as [KeepalivePreset, ...KeepalivePreset[]]),
+  auth_timeout_secs: z.number().int().positive(),
+  detected_ports: z.enum(DETECTED_PORTS_MODES),
   forward_ports: text,
   ping_disabled: flag,
   port_knock: z.object({
@@ -64,17 +102,22 @@ const SETTINGS_FIELDS = {
     delay_ms: duration,
     settle_ms: duration,
     window_secs: duration,
-  }).nullable().optional(),
+  }),
   wake_on_lan: z.object({
     mac: z.string(),
     broadcast: z.string().optional(),
     port: port.optional(),
     on_connect: z.boolean().optional(),
     wait_secs: duration,
-  }).nullable().optional(),
+  }),
   icon: text,
   pinned: flag,
-} satisfies Record<keyof PluginConnectionSettings, z.ZodType>;
+});
+
+const SETTINGS_FIELDS = Object.fromEntries(
+  Object.entries(exposed(CONNECTION_FIELDS) satisfies Record<ConnectionSettingKey, z.ZodType>)
+    .map(([key, schema]) => [key, schema.nullable().optional()]),
+);
 
 const SETTINGS = z.object(SETTINGS_FIELDS).strict().optional().describe(
   "The host's other settings; only those given are changed, null restores the default. pre_command is "
@@ -116,13 +159,25 @@ const guardTeam = async (ports: ToolSurfacePorts, id: string) => {
   return conn?.team ? TEAM_REFUSAL(id) : null;
 };
 
-const DATABASE_FIELDS = {
+const IN_APP = hidden("stays in the app");
+const { environment, engine, ...DATABASE_OPTIONS } = exposed(objectFields<DatabaseSettings>()({
   engine: z.enum(["postgres", "mysql", "mariadb", "mssql", "sqlite"]),
-  database: z.string().optional(),
-  environment: z.enum(["development", "staging", "production"]).nullable().optional(),
-  readOnly: z.boolean().optional(),
-  tlsMode: z.enum(["verify", "no_verify", "disable"]).optional(),
-  sqlitePath: z.string().optional(),
+  database: text,
+  environment: z.enum(["development", "staging", "production"]),
+  read_only: flag,
+  tls_mode: z.enum(["verify", "no_verify", "disable"]),
+  sqlite_path: text,
+  ca_pem: IN_APP,
+  client_cert_pem: IN_APP,
+  container: IN_APP,
+  show_all_databases: NOT_YET,
+  shown_databases: NOT_YET,
+}));
+
+const DATABASE_FIELDS = {
+  engine,
+  environment: environment.nullable().optional(),
+  ...z.object(camelKeys<z.ZodType>(DATABASE_OPTIONS)).partial().shape,
 };
 
 const DATABASE_DESCRIPTION =
@@ -132,13 +187,11 @@ const DATABASE_DESCRIPTION =
 
 /** Overlay the fields given on a database host's settings, normalized as the host form saves them. */
 function patchDatabase(base: DatabaseSettings | undefined, a: Record<string, unknown>): DatabaseSettings {
-  const next: DatabaseSettings = { ...(base ?? NEW_DATABASE) };
-  if (a.engine !== undefined) next.engine = a.engine as DatabaseSettings["engine"];
-  if (a.database !== undefined) next.database = a.database as string;
-  if (a.environment !== undefined) next.environment = (a.environment ?? undefined) as DatabaseSettings["environment"];
-  if (a.readOnly !== undefined) next.read_only = a.readOnly as boolean;
-  if (a.tlsMode !== undefined) next.tls_mode = a.tlsMode as DatabaseSettings["tls_mode"];
-  if (a.sqlitePath !== undefined) next.sqlite_path = a.sqlitePath as string;
+  const given = Object.entries(snakeKeys(a)).filter(([, value]) => value !== undefined);
+  const next: DatabaseSettings = {
+    ...(base ?? NEW_DATABASE),
+    ...Object.fromEntries(given.map(([key, value]) => [key, value ?? undefined])),
+  };
   return databaseSettingsForSave(next);
 }
 

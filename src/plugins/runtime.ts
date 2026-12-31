@@ -14,9 +14,8 @@ import { createTextDecoder, encodeTerminalInput } from "@/utils/terminalEncoding
 import { log as appLog } from "@/lib/logger";
 import i18n from "@/i18n";
 import { useConnectionStore, connectionToFormData, findAnyConnection } from "@/stores/connectionStore";
-import { identityToFormData, useIdentityStore } from "@/stores/identityStore";
+import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
-import { keyToFormData } from "@/services/keyFormData";
 import { localSendInput } from "@/services/local";
 import { openLocalCommandTab as openLocalCommandTabApi } from "@/services/localCommandTab";
 import { toPluginSession, pluginConnectionView } from "./projection";
@@ -119,6 +118,7 @@ import { isTeamVaultId, hydrateVaultObjectStores, storeObjectPorts, vaultPorts }
 import { createFoldersAPI, type FolderPorts } from "./domains/folders";
 import { createObjectsAPI, type ObjectPorts } from "./domains/objects";
 import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
+import { IDENTITY, KEY } from "./objectTables";
 import { createPortForwardsAPI, type PortForwardPorts } from "./domains/portForwarding";
 import { createKnownHostsAPI, type KnownHostPorts } from "./domains/knownHosts";
 import { createDatabasesAPI, type DatabasePorts } from "./domains/databases";
@@ -173,7 +173,7 @@ import { base64ToByteArray } from "@/services/teamVaultSyncCore";
 import { closeSessionTabs } from "@/services/closeSession";
 import { addQuitHook } from "@/services/appQuit";
 import { primaryModifierLabel, primaryOnly } from "@/utils/primaryModifier";
-import { hostAndPort } from "@/utils/connectionType";
+import { hostAndPort, isShellHost } from "@/utils/connectionType";
 
 function pluginSource(manifest: PluginManifest): NotificationSource {
   return { kind: "plugin", id: manifest.id, name: manifest.name.slice(0, 20), icon: catalogIcon(manifest.icon, "lucide:puzzle") };
@@ -259,6 +259,10 @@ async function requireKnockSequence(settings: PluginConnectionInput["settings"],
   if (!settings?.port_knock?.enabled) return;
   if (connectionId && await getSecret(knockSequenceKey(connectionId)).catch(() => null)) return;
   throw new Error("Port knocking needs a knock sequence, which can only be set in the host's settings in Voltius");
+}
+
+function requireCertificateText(certificate?: string | null) {
+  if (certificate && !isCertificateText(certificate)) throw new Error("certificate is not an OpenSSH certificate");
 }
 
 async function saveNewConnection(input: PluginConnectionInput): Promise<Connection> {
@@ -592,6 +596,10 @@ const snippetPorts: SnippetPorts = {
   update: (id, data) => useSnippetStore.getState().updateSnippet(id, data),
   remove: (id) => useSnippetStore.getState().deleteSnippet(id),
   isTeamVault: isTeamVaultId,
+  isShellHost: (id) => {
+    const c = findAnyConnection(id);
+    return !!c && isShellHost(c);
+  },
   resolveTargets: (refs) => {
     const targets: RunTarget[] = [];
     const unknown: string[] = [];
@@ -1035,26 +1043,18 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         if (publicKey && !isValidSshPublicKey(publicKey)) {
           throw new Error("publicKey is not a valid SSH public key");
         }
-        const key = await keyService.saveKey({ name: data.name, key_type: data.key_type, tags: data.tags ?? [] });
+        requireCertificateText(data.certificate);
+        const key = await keyService.saveKey(KEY.merge(null, data));
         await storeSecret(`key:${key.id}:private`, privateKey).catch(reportUploadFailure("plugin: keys.create"));
         if (publicKey) await storeSecret(`key:${key.id}:public`, publicKey).catch(reportUploadFailure("plugin: keys.create"));
         return key as PluginKey;
       },
       async update(keyId, data) {
         requirePerm(manifest, "keys:write");
-        if (data.certificate && !isCertificateText(data.certificate)) {
-          throw new Error("certificate is not an OpenSSH certificate");
-        }
+        requireCertificateText(data.certificate);
         const key = (await keyService.listKeys()).find((k) => k.id === keyId);
         if (!key) throw new Error(`Key ${keyId} not found in your own vaults`);
-        // The update replaces the record, so the patch rides the whole of it.
-        await useKeyStore.getState().updateKey(keyId, {
-          ...keyToFormData(key),
-          name: data.name ?? key.name,
-          certificate: data.certificate === undefined ? key.certificate : data.certificate ?? undefined,
-          tags: data.tags ?? key.tags,
-          pinned: data.pinned ?? key.pinned,
-        });
+        await useKeyStore.getState().updateKey(keyId, KEY.merge(key, { ...data, key_type: undefined }));
       },
       async delete(keyId) {
         requirePerm(manifest, "keys:write");
@@ -1086,14 +1086,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "identities:write");
         const identity = (await identityService.listIdentities()).find((i) => i.id === identityId);
         if (!identity) throw new Error(`Identity ${identityId} not found in your own vaults`);
-        await useIdentityStore.getState().updateIdentity(identityId, {
-          ...identityToFormData(identity),
-          name: data.name ?? identity.name,
-          username: data.username ?? identity.username,
-          key_id: data.key_id === undefined ? identity.key_id : data.key_id ?? undefined,
-          tags: data.tags ?? identity.tags,
-          pinned: data.pinned ?? identity.pinned,
-        });
+        await useIdentityStore.getState().updateIdentity(identityId, IDENTITY.merge(identity, data));
       },
       async delete(identityId) {
         requirePerm(manifest, "identities:write");

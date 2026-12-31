@@ -1,4 +1,5 @@
-import type { PluginFolder, PluginFolderKind } from "../api";
+import type { PluginAPI, PluginFolder, PluginFolderKind } from "../api";
+import { FOLDER } from "../objectTables";
 
 interface FolderRecord {
   id: string;
@@ -49,6 +50,7 @@ const assertKind = (kind: string): PluginFolderKind => {
 
 export function createFoldersAPI(ports: FolderPorts) {
   const project = (f: FolderRecord): PluginFolder => ({
+    ...FOLDER.read(f),
     id: f.id,
     name: f.name,
     kind: f.object_type as PluginFolderKind,
@@ -80,18 +82,13 @@ export function createFoldersAPI(ports: FolderPorts) {
   /** The store replaces the record, so everything not patched is carried over. */
   const update = async (
     id: string,
-    patch: { name?: string; color?: string | null; icon?: string | null; pinned?: boolean },
+    patch: Parameters<PluginAPI["folders"]["update"]>[1],
   ): Promise<void> => {
     const record = findRecord(id);
     refuseTeam(record.vault_id ?? "personal", "changed");
     const data: FolderWrite = {
-      name: patch.name === undefined ? record.name : requireName(patch.name),
-      object_type: record.object_type,
-      vault_id: record.vault_id,
-      parent_folder_id: record.parent_folder_id,
-      color: patch.color === undefined ? record.color : patch.color ?? undefined,
-      icon: patch.icon === undefined ? record.icon : patch.icon ?? undefined,
-      pinned: patch.pinned ?? record.pinned,
+      ...FOLDER.merge(record, patch),
+      ...(patch.name === undefined ? {} : { name: requireName(patch.name) }),
     };
     if (record.object_type === "snippet") await ports.snippet.update(id, data);
     else await ports.general.update(id, data);

@@ -52,6 +52,11 @@ test("text that is not a certificate is refused, and the saved one stays", async
   expect(useKeyStore.getState().keys[0]).toMatchObject(key);
 });
 
+test("a new key is not saved with text that is not a certificate", async () => {
+  const { keys } = createHostPluginAPI("test:key-create-cert", ["keys:write"]);
+  await expect(keys.create({ certificate: "nope" }, "PRIVATE")).rejects.toThrow(/not an OpenSSH certificate/);
+});
+
 test("an id outside the user's own vaults is refused", async () => {
   const api = createHostPluginAPI("test:foreign-update", ["identities:write", "keys:write"]);
   await expect(api.identities.update("team-i", { username: "x" })).rejects.toThrow(/own vaults/);

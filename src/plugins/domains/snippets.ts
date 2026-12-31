@@ -2,6 +2,7 @@ import type { Snippet, SnippetFormData } from "@/types";
 import type { RunTarget } from "@/services/sftpTarget";
 import type { SequencePreview, SequencePrompt, SequenceRunResult } from "@/services/snippetSequence";
 import type { PluginSnippet, PluginSnippetInput, PluginSnippetRunResult, PluginSnippetTargetRef } from "../api";
+import { SNIPPET } from "../objectTables";
 import { vaultOf } from "./vaultOf";
 
 export interface SnippetPorts {
@@ -16,6 +17,8 @@ export interface SnippetPorts {
   update(id: string, data: SnippetFormData): Promise<void>;
   remove(id: string): Promise<void>;
   isTeamVault(vaultId: string): boolean;
+  /** Whether a snippet can run on this host; false for an id that matches none. */
+  isShellHost(connectionId: string): boolean;
   /** Resolve target references to the engine's RunTargets. `unknown` names the
    *  references that matched nothing, so the caller can refuse by name. */
   resolveTargets(refs: PluginSnippetTargetRef[]): { targets: RunTarget[]; unknown: string[] };
@@ -35,39 +38,7 @@ export interface SnippetPorts {
   ): SequencePreview;
 }
 
-const project = (s: Snippet): PluginSnippet => ({
-  id: s.id,
-  name: s.name,
-  steps: s.steps,
-  description: s.description,
-  tags: s.tags,
-  favorite: s.favorite,
-  only_for_connection_tags: s.only_for_connection_tags,
-  only_for_distros: s.only_for_distros,
-  vault_id: vaultOf(s),
-  folder_id: s.folder_id ?? null,
-});
-
-/**
- * The full record a store write wants, from a partial patch.
- *
- * `updateSnippet` takes a whole SnippetFormData, so a patch that named one field
- * would blank every other one. Read-modify-write against the current record
- * instead — the same thing the form does when it saves.
- */
-const formFrom = (base: Snippet | null, input: Partial<PluginSnippetInput>): SnippetFormData => ({
-  name: input.name ?? base?.name ?? "",
-  steps: input.steps ?? base?.steps ?? [],
-  description: input.description ?? base?.description,
-  database: base?.database,
-  targets: base?.targets,
-  tags: input.tags ?? base?.tags ?? [],
-  favorite: input.favorite ?? base?.favorite ?? false,
-  only_for_connection_tags: input.only_for_connection_tags ?? base?.only_for_connection_tags ?? [],
-  only_for_distros: input.only_for_distros ?? base?.only_for_distros ?? [],
-  folder_id: input.folder_id ?? base?.folder_id,
-  vault_id: input.vault_id ?? (base ? vaultOf(base) : undefined),
-});
+const project = (s: Snippet) => SNIPPET.view(s) as unknown as PluginSnippet;
 
 export function createSnippetsAPI(ports: SnippetPorts) {
   const find = async (id: string): Promise<Snippet> => {
@@ -93,6 +64,18 @@ export function createSnippetsAPI(ports: SnippetPorts) {
     if (input.vault_id && ports.isTeamVault(input.vault_id)) {
       throw new Error(`Vault "${input.vault_id}" is a team vault and cannot be written from here`);
     }
+  };
+
+  /** The record to save, with its saved hosts checked and tied to their vault as the form does. */
+  const formFrom = (base: Snippet | null, input: Partial<PluginSnippetInput>): SnippetFormData => {
+    const form = SNIPPET.merge(base, input);
+    if (!input.targets) return form;
+    const { connection_ids, tags } = input.targets;
+    // A host deleted since it was saved must not block the other changes.
+    const unknown = connection_ids.filter((id) => !base?.targets?.connection_ids.includes(id) && !ports.isShellHost(id));
+    if (unknown.length > 0) throw new Error(`Not a host a snippet can run on: ${unknown.join(", ")}`);
+    const vault_id = vaultOf(form);
+    return { ...form, targets: { ...input.targets, tags: tags.map((tag) => ({ ...tag, vault_id: tag.vault_id ?? vault_id })) } };
   };
 
   return {
