@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   askProvider: vi.fn(),
@@ -44,6 +44,8 @@ const start = async (found: unknown, props: Partial<ProviderHost> = {}) => {
 const press = (name: string) => act(async () => { fireEvent.click(screen.getByText(name)); });
 const type = (placeholder: string, value: string) =>
   fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
+
+afterEach(() => cleanup());
 
 beforeEach(() => {
   vi.clearAllMocks();

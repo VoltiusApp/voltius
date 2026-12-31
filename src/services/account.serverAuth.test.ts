@@ -44,6 +44,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch, isAbortError: () => false }));
 vi.mock("@/services/sync", () => ({ push: h.push, isSyncPaused: h.isSyncPaused }));
+vi.mock("./lanGroup", () => ({ readGroup: async () => null }));
 vi.mock("./vault", () => ({
   setVaultKey: (key: number[]) => {
     h.sessionKey = key;

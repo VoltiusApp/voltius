@@ -343,7 +343,7 @@ test("local account sign in shows replace confirm first", async () => {
   submit();
   fireEvent.click(await screen.findByText("layout.enroll.replace.confirm"));
   await approvalShown();
-  expect(h.signInToCloud).toHaveBeenCalledWith("jdoe@acme.com", PASSWORD, TOKEN.serverUrl, h.leaveLanGroup);
+  expect(h.signInToCloud).toHaveBeenCalledWith("jdoe@acme.com", PASSWORD, TOKEN.serverUrl, h.leaveLanGroup, undefined);
   expect(h.redeemEnrollment).toHaveBeenCalledWith(TOKEN, "active");
   expect(h.linkToCloud).not.toHaveBeenCalled();
 });
