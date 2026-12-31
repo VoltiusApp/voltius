@@ -35,7 +35,11 @@
         "missingSnippet": "Snippet nicht gefunden",
         "askEachTime": "Jedes Mal nach Variablen fragen",
         "pickerTitle": "Snippet auswählen",
-        "searchPlaceholder": "Snippets durchsuchen…"
+        "searchPlaceholder": "Snippets durchsuchen…",
+        "preScopeLabel": "Befehl vor der Sitzung",
+        "followGlobal": "Globalem folgen",
+        "custom": "Eigener",
+        "globalHint": "Wird einmal gespeichert und auf jedem Host ausgeführt, der ihm folgt. Ein Host auf „Eigener“ führt stattdessen seinen eigenen Befehl aus."
       }
     },
     "loginScripts": {

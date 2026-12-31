@@ -35,7 +35,11 @@
         "missingSnippet": "スニペットが見つかりません",
         "askEachTime": "毎回変数を確認する",
         "pickerTitle": "スニペットを選択",
-        "searchPlaceholder": "スニペットを検索…"
+        "searchPlaceholder": "スニペットを検索…",
+        "preScopeLabel": "セッション前コマンド",
+        "followGlobal": "グローバルに従う",
+        "custom": "カスタム",
+        "globalHint": "1 回保存すると、それに従うすべてのホストで実行されます。「カスタム」にしたホストは独自のコマンドを実行します。"
       }
     },
     "loginScripts": {

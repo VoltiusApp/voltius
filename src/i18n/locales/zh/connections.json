@@ -35,7 +35,11 @@
         "missingSnippet": "未找到代码片段",
         "askEachTime": "每次都询问变量",
         "pickerTitle": "选择代码片段",
-        "searchPlaceholder": "搜索代码片段…"
+        "searchPlaceholder": "搜索代码片段…",
+        "preScopeLabel": "会话前置命令",
+        "followGlobal": "跟随全局",
+        "custom": "自定义",
+        "globalHint": "只保存一份，所有跟随全局的主机都会运行它。需要单独设置的主机请改为“自定义”。"
       }
     },
     "loginScripts": {

@@ -14,6 +14,7 @@ vi.mock("@/stores/hostCommandVarsStore", () => ({
 }));
 
 import { runHostCommand, type HostCommandDeps } from "./hostCommandRun";
+import { useHostCommandSettingsStore } from "@/stores/hostCommandSettingsStore";
 
 const OK: SequenceRunResult = { targets: [{ label: "h", ok: true }], flattenErrors: [] };
 
@@ -62,6 +63,7 @@ afterEach(() => {
   vi.useRealTimers();
   rememberedVars.mockClear().mockReturnValue({});
   rememberVars.mockClear();
+  useHostCommandSettingsStore.setState({ globalPreCommand: "" });
 });
 
 describe("runHostCommand", () => {
@@ -82,6 +84,28 @@ describe("runHostCommand", () => {
     const deps = mkDeps();
     await runHostCommand(mkConn({ pre_command: "uptime" }), "pre", "sess1", "serial", deps);
     expect(deps.inject).toHaveBeenCalledWith("sess1", "serial", "uptime", true);
+  });
+
+  it("injects the global command on serial for a host that follows it", async () => {
+    useHostCommandSettingsStore.setState({ globalPreCommand: "cd /apps" });
+    const deps = mkDeps();
+    await runHostCommand(mkConn({}), "pre", "sess1", "serial", deps);
+    expect(deps.inject).toHaveBeenCalledWith("sess1", "serial", "cd /apps", true);
+  });
+
+  it("leaves an inherited global command to Rust on ssh, like any inline one", async () => {
+    useHostCommandSettingsStore.setState({ globalPreCommand: "cd /apps" });
+    const deps = mkDeps();
+    await runHostCommand(mkConn({}), "pre", "sess1", "ssh", deps);
+    expect(deps.inject).not.toHaveBeenCalled();
+    expect(deps.runSequence).not.toHaveBeenCalled();
+  });
+
+  it("does not run the global command on a host set to custom", async () => {
+    useHostCommandSettingsStore.setState({ globalPreCommand: "cd /apps" });
+    const deps = mkDeps();
+    await runHostCommand(mkConn({ pre_command_mode: "custom" }), "pre", "sess1", "serial", deps);
+    expect(deps.inject).not.toHaveBeenCalled();
   });
 
   it("runs the snippet against the live session and reports the result", async () => {

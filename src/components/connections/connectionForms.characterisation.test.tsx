@@ -293,6 +293,12 @@ function renderSerial(props: Partial<Parameters<typeof SerialConnectionForm>[0]>
   return { onSubmit, ref };
 }
 
+/** The pre-command follows the global one until the host is switched to Custom. */
+function useCustomPreCommand() {
+  fireEvent.click(screen.getByLabelText("connections.common.hostCommand.preScopeLabel"));
+  fireEvent.click(screen.getByText("connections.common.hostCommand.custom"));
+}
+
 // ── shared general section: tags + folder ───────────────────────────────────
 
 test.each([
@@ -399,6 +405,7 @@ test("ssh form hides the advanced block until toggled and submits its host comma
   fireEvent.change(screen.getByPlaceholderText("connections.form.hostPlaceholder"), {
     target: { value: "srv" },
   });
+  useCustomPreCommand();
   fireEvent.click(document.querySelector('[data-host-command-text="pre"]')!);
   fireEvent.click(document.querySelector('[data-host-command-snippet="post"]')!);
   fireEvent.click(document.querySelector("[data-encoding]")!);
@@ -511,6 +518,7 @@ test("a vault change drops the key ~/.ssh/config owns, for the sync to resolve i
 
 test("serial form submits its host commands with the serial defaults", async () => {
   const { onSubmit, ref } = renderSerial();
+  useCustomPreCommand();
   fireEvent.click(document.querySelector('[data-host-command-text="pre"]')!);
   fireEvent.click(document.querySelector("[data-encoding]")!);
   const portInput = document.querySelector("input") as HTMLInputElement;
@@ -549,6 +557,7 @@ test("serial form submits its host commands with the serial defaults", async () 
 test("the ask-vars checkbox appears only once a snippet is picked, on both forms", () => {
   renderSsh();
   expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+  useCustomPreCommand();
   fireEvent.click(document.querySelector('[data-host-command-snippet="pre"]')!);
   expect(document.querySelector('input[type="checkbox"]')).toBeTruthy();
   cleanup();

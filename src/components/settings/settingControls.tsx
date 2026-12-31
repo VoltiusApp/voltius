@@ -98,6 +98,34 @@ function StepperControl({ state, label }: { state: SettingState; label: string }
   );
 }
 
+function TextControl({ state, label }: { state: SettingState; label: string }) {
+  const { t } = useTranslation();
+  const control = state.def.control;
+  const [draft, setDraft] = useState<string | null>(null);
+  if (control.kind !== "text") return null;
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    state.set(control.maxLength === undefined ? draft : draft.slice(0, control.maxLength));
+  };
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      value={draft ?? String(state.value ?? "")}
+      placeholder={control.placeholderKey ? t(control.placeholderKey) : undefined}
+      disabled={!state.active}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && commit()}
+      maxLength={control.maxLength}
+      spellCheck={false}
+      className={`form-input ${control.width ?? "w-64"} px-2 py-1 rounded-lg text-xs font-mono outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)`}
+      style={{ opacity: state.active ? 1 : 0.45 }}
+    />
+  );
+}
+
 export function SettingControl({ state, label }: { state: SettingState; label: string }) {
   const { t } = useTranslation();
   const control = state.def.control;
@@ -110,6 +138,8 @@ export function SettingControl({ state, label }: { state: SettingState; label: s
       return <NumberControl state={state} label={label} />;
     case "stepper":
       return <StepperControl state={state} label={label} />;
+    case "text":
+      return <TextControl state={state} label={label} />;
     case "time":
       return (
         <input

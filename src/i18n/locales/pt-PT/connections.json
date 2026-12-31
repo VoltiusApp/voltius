@@ -35,7 +35,11 @@
         "missingSnippet": "Snippet não encontrado",
         "askEachTime": "Pedir variáveis cada vez",
         "pickerTitle": "Escolher um snippet",
-        "searchPlaceholder": "Pesquisar snippets…"
+        "searchPlaceholder": "Pesquisar snippets…",
+        "preScopeLabel": "Comando pré-sessão",
+        "followGlobal": "Seguir a global",
+        "custom": "Personalizado",
+        "globalHint": "Guardado uma vez e executado em todos os anfitriões que o seguem. Um anfitrião em «Personalizado» executa o seu próprio comando."
       }
     },
     "loginScripts": {

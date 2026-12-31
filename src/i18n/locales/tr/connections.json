@@ -35,7 +35,11 @@
         "missingSnippet": "Kod parçacığı bulunamadı",
         "askEachTime": "Değişkenleri her seferinde sor",
         "pickerTitle": "Kod parçacığı seçin",
-        "searchPlaceholder": "Kod parçacıklarında ara…"
+        "searchPlaceholder": "Kod parçacıklarında ara…",
+        "preScopeLabel": "Oturum öncesi komut",
+        "followGlobal": "Geneli izle",
+        "custom": "Özel",
+        "globalHint": "Bir kez kaydedilir ve onu izleyen her ana makinede çalışır. «Özel» seçilen ana makine kendi komutunu çalıştırır."
       }
     },
     "loginScripts": {

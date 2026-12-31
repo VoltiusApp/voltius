@@ -35,7 +35,11 @@
         "missingSnippet": "Úryvek nenalezen",
         "askEachTime": "Pokaždé se ptát na hodnoty proměnných",
         "pickerTitle": "Vyberte úryvek",
-        "searchPlaceholder": "Hledat úryvky…"
+        "searchPlaceholder": "Hledat úryvky…",
+        "preScopeLabel": "Příkaz před relací",
+        "followGlobal": "Podle globálního",
+        "custom": "Vlastní",
+        "globalHint": "Uloží se jednou a spustí se na každém hostiteli, který jej sleduje. Hostitel nastavený na „Vlastní“ spustí svůj vlastní příkaz."
       }
     },
     "loginScripts": {

@@ -1,5 +1,6 @@
 import i18n from "@/i18n";
 import { resolveHostCommand, type HostCommandSlot } from "./hostCommand";
+import { globalPreCommand } from "@/stores/hostCommandSettingsStore";
 import { runSnippetSequence, reportSequenceResult, notifySnippets } from "./snippetSequence";
 import { snippetInject } from "./snippetInject";
 import { useSnippetStore } from "@/stores/snippetStore";
@@ -71,7 +72,7 @@ export async function runHostCommand(
   deps: HostCommandDeps = defaultHostCommandDeps(),
 ): Promise<void> {
   try {
-    const cmd = resolveHostCommand(conn, slot);
+    const cmd = resolveHostCommand(conn, slot, slot === "pre" ? globalPreCommand() : "");
     if (!cmd) return;
 
     const hostLabel = conn.name || conn.host;

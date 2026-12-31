@@ -230,6 +230,12 @@
     "defaultApplied": false
   },
   {
+    "id": "sync.settings.appSettings.preCommand",
+    "type": "bool",
+    "enforced": true,
+    "defaultApplied": false
+  },
+  {
     "id": "sync.settings.appSettings.authTimeoutSecs",
     "type": "bool",
     "enforced": true,
@@ -578,6 +584,12 @@
       "allowed"
     ],
     "enforced": true,
+    "defaultApplied": true
+  },
+  {
+    "id": "appSettings.preCommand",
+    "type": "string",
+    "enforced": false,
     "defaultApplied": true
   },
   {

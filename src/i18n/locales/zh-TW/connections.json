@@ -35,7 +35,11 @@
         "missingSnippet": "找不到指令片段",
         "askEachTime": "每次皆詢問變數",
         "pickerTitle": "選擇指令片段",
-        "searchPlaceholder": "搜尋指令片段……"
+        "searchPlaceholder": "搜尋指令片段……",
+        "preScopeLabel": "工作階段前置命令",
+        "followGlobal": "跟隨全域",
+        "custom": "自訂",
+        "globalHint": "只儲存一份，所有跟隨全域的主機都會執行它。需要個別設定的主機請改為「自訂」。"
       }
     },
     "loginScripts": {

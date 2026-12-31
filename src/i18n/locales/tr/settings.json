@@ -791,7 +791,8 @@
       "settingKey": {
         "preferredShell": "Varsayılan kabuk",
         "pluginOverrides": "Etkin eklentiler",
-        "themeLocation": "Gün doğumu/gün batımı konumu"
+        "themeLocation": "Gün doğumu/gün batımı konumu",
+        "preCommand": "Genel oturum öncesi komut"
       },
       "keyButton": {
         "hold": "Bu ayarı bu cihazda tut",
@@ -1169,6 +1170,11 @@
       "keepalive": {
         "title": "Bağlantıyı canlı tut",
         "desc": "Sunucu yanıt vermeyi bıraktığında oturumun ne kadar hızlı kesilmiş sayılacağını belirler. {{detail}}. Her sunucu için ayrı ayarlanabilir."
+      },
+      "preCommand": {
+        "title": "Genel oturum öncesi komut",
+        "desc": "Her ana makinenin kabuğu açıldıktan sonra çalışır. Oturum öncesi komutu «Özel» yapılan ana makine kendi komutunu çalıştırır.",
+        "placeholder": "Örneğin cd /srv"
       },
       "authTimeout": {
         "title": "SSH kimlik doğrulama zaman aşımı",

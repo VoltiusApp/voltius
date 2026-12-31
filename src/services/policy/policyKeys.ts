@@ -76,6 +76,7 @@ const SETTING_TYPES: Record<string, PolicyKeyType> = {
   "appSettings.sftp.autoRefreshIntervalMs": "number",
   "appSettings.plugins.overrides": "json",
   "appSettings.keepalivePreset": "string",
+  "appSettings.preCommand": "string",
   "appSettings.authTimeoutSecs": "number",
   "appSettings.detachedTtlHours": "number",
   "appSettings.detectedPorts": "string",
