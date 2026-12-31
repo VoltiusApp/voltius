@@ -412,7 +412,7 @@ test("a role's edit follows the secrets @everyone gets, and can be denied withou
   await pick("VIEW_SECRETS", "allow");
   await waitFor(() => expect(note()).toBe(0));
   fireEvent.click(screen.getByRole("button", { name: "ops" }));
-  expect(note()).toBe(0);
+  await waitFor(() => expect(note()).toBe(0));
   expect(editRadio("allow").disabled).toBe(false);
 });
 
