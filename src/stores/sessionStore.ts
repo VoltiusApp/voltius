@@ -24,7 +24,8 @@ import { identityPickIssueOf, type IdentityPickIssue } from "@/services/credenti
 import { backendErrorCode, describeError, type BackendErrorCode, backendErrorParams } from "@/services/backendErrors";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { useIdentityPickStore } from "@/stores/identityPickStore";
-import { identityHiddenError, mayPickIdentity } from "@/services/identityUse";
+import { identityHiddenError } from "@/services/identityGuard";
+import { mayPickIdentity } from "@/services/identityUse";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity, isOwnLoadedIdentity } from "@/services/loadedIdentities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";

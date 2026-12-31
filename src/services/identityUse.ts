@@ -1,4 +1,3 @@
-import i18n from "@/i18n";
 import type { ConnectionFormData, Identity } from "@/types";
 import type { Can } from "@/services/credentialScope";
 
@@ -10,7 +9,7 @@ const hidesSecrets = (can: Can, identity: Ref) => !can("VIEW_SECRETS", identity.
 export const mayPickIdentity = (can: Can, identity: Ref, host: Ref): boolean =>
   !hidesSecrets(can, identity) || !can("EDIT_CONNECTIONS", host.vault_id ?? "personal", host.id);
 
-type HostFields = Partial<ConnectionFormData>;
+export type HostFields = Partial<ConnectionFormData>;
 
 /** What decides where a host's sign-in is sent, or types it. */
 const ROUTE_FIELDS = [
@@ -29,7 +28,7 @@ function canonical(value: unknown): unknown {
 const routeOf = (host: HostFields) =>
   JSON.stringify([host.connection_type || "ssh", ...ROUTE_FIELDS.map((f) => canonical(host[f]) ?? null)]);
 
-const identityIdsOf = (host: HostFields): string[] =>
+export const identityIdsOf = (host: HostFields): string[] =>
   [host.identity_id, host.rdp_gateway?.identity_id, ...(host.jump_hosts ?? []).map((j) => j.identity_id)].filter((id) => id !== undefined);
 
 /** The identity whose hidden password saving `after` over `before` would send somewhere new. */
@@ -40,16 +39,4 @@ export function identitySentElsewhere(can: Can, find: (id: string) => Identity |
     .filter((id) => rerouted || !linked.includes(id))
     .map(find)
     .find((identity) => identity && hidesSecrets(can, identity));
-}
-
-export const identityHiddenError = (identity: Pick<Identity, "name" | "username">): Error =>
-  new Error(i18n.t("common.error.identityHidden", { identity: identity.name?.trim() || identity.username }));
-
-export async function assertIdentitiesStayPut(before: HostFields | undefined, after: HostFields): Promise<void> {
-  if (identityIdsOf(after).length === 0) return;
-  const [{ canFromStoresAsync }, { findLoadedIdentity }] = await Promise.all([
-    import("@/services/permissionsFromStores"), import("@/services/loadedIdentities"),
-  ]);
-  const identity = identitySentElsewhere(await canFromStoresAsync(), findLoadedIdentity, before, after);
-  if (identity) throw identityHiddenError(identity);
 }

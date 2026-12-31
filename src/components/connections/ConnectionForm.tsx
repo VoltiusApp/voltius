@@ -41,7 +41,7 @@ import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import IdentitySelector from "./IdentitySelector";
 import { useIdentityBlockedReason } from "@/hooks/useIdentityBlockedReason";
-import { assertIdentitiesStayPut } from "@/services/identityUse";
+import { assertIdentitiesStayPut } from "@/services/identityGuard";
 import { AgentKeyField } from "./AgentKeyField";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";

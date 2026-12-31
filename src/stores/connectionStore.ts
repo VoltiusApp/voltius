@@ -17,7 +17,7 @@ import { retagPersonal } from "@/stores/retagPersonal";
 import { managedOwnedOf } from "@/stores/sshConfigStore";
 import { keepOwned } from "@/services/sshConfig/hostFields";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
-import { assertIdentitiesStayPut } from "@/services/identityUse";
+import { assertIdentitiesStayPut } from "@/services/identityGuard";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
 import { newerConnectionFields } from "@/utils/newerConnectionFields";
 
