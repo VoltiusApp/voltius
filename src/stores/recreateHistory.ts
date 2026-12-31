@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { useHistoryStore } from "@/stores/historyStore";
-import { isSecretKind, secretKeysFor } from "@/services/teamVaultSecretKeys";
+import { isSecretKind, secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { saveTeamVaultObject, type PersistableTeamObject } from "@/services/teamObjectPersistence";
 import { teamSecretCache } from "@/services/teamSecretCache";
 import type { TeamObjectType } from "@/services/teamObjects";
