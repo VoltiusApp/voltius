@@ -8,7 +8,8 @@ import { bytesToHex, bytesToBase64Url } from "@/utils/base64";
 
 /** What the server found for the provider account. The ticket is spent by registering, linking or asking a device. */
 export type ProviderResult =
-  | { outcome: "known"; email: string; account_id: string; ticket: string }
+  /** Older servers leave out `uses_recovery_key`. */
+  | { outcome: "known"; email: string; account_id: string; ticket: string; uses_recovery_key?: boolean }
   | { outcome: "new"; email: string; ticket: string }
   | { outcome: "email_taken"; email: string; account_id: string; can_release: boolean; ticket: string }
   | { outcome: "recently_deleted" };

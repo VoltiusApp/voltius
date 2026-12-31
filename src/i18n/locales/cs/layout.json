@@ -141,6 +141,8 @@
       "confirmPlaceholder": "Trojmístné číslo",
       "waitingOther": "Čeká se na druhé zařízení",
       "useKey": "Použít místo toho obnovovací klíč",
+      "usePassword": "Použít místo toho hlavní heslo",
+      "passwordBody": "{{provider}} potvrdil, že jste to vy. Vaše data otevře hlavní heslo.",
       "useDevice": "Schválit místo toho na jiném zařízení",
       "keyTitle": "Zadejte obnovovací klíč",
       "keyBody": "Klíč, který jste si uložili při vytvoření účtu, nebo hlavní heslo, pokud jste si ho zvolili."

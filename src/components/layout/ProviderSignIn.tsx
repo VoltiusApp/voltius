@@ -19,7 +19,7 @@ import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { keepsPlainPassword } from "@/services/vaultSecret";
 import { AgreeToTerms, ErrorMsg, INPUT_CLASS, Input, SubmitBtn } from "./authParts";
 
-type Existing = Extract<ProviderResult, { account_id: string }>;
+type Existing = Extract<ProviderResult, { outcome: "known" }>;
 type Taken = Extract<ProviderResult, { outcome: "email_taken" }>;
 
 type Step =
@@ -47,6 +47,8 @@ export interface ProviderHost {
 }
 
 const SERVER_TYPING_MS = 400;
+
+const hasMasterPassword = (found: Existing) => found.uses_recovery_key === false;
 
 function useProviders(serverUrl: string, enabled: boolean): Provider[] {
   const [found, setFound] = useState<{ serverUrl: string; providers: Provider[] } | null>(null);
@@ -142,7 +144,7 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
         case "recently_deleted": throw new Error(t("layout.provider.recentlyDeleted"));
         case "new": return host.registering ? register(found.email, found.ticket) : setStep({ kind: "create", ...found });
         case "email_taken": return setStep({ kind: "taken", found });
-        case "known": return approve(found);
+        case "known": return hasMasterPassword(found) ? setStep({ kind: "enterKey", found }) : approve(found);
       }
     });
   };
@@ -182,7 +184,10 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
       run(async () => (await create(from, password, false)).open(), from),
     release: (found: Taken) => void run(() => register(found.email, found.ticket, true)),
     signInWithKey: (found: Existing, typed: string) =>
-      withTyped(typed, (password) => { expectRecoveryKey("saved"); return host.signIn(found.email, password); }, { kind: "enterKey", found }),
+      withTyped(typed, (password) => {
+        if (!hasMasterPassword(found)) expectRecoveryKey("saved");
+        return host.signIn(found.email, password);
+      }, { kind: "enterKey", found }),
     link: (found: Taken, typed: string) =>
       withTyped(typed, (password) => host.signIn(found.email, password, found.ticket), { kind: "taken", found }),
     leaveKey: (shown: Extract<Step, { kind: "showKey" }>, saved: boolean) => void run(async () => {
@@ -329,18 +334,22 @@ export function ProviderSteps({ flow, inputClassName = INPUT_CLASS }: { flow: Fl
             ? <OneField secret={false} digits={3} placeholder={t("layout.provider.confirmPlaceholder")} submitLabel={t("layout.auth.signIn")}
                 error={error} inputClassName={inputClassName} onSubmit={step.confirm} />
             : <Waiting label={t("layout.provider.waitingOther")} />}
-          <AltLink label={t("layout.provider.useKey")} onClick={() => flow.enterKey(step.found)} />
+          <AltLink label={t(hasMasterPassword(step.found) ? "layout.provider.usePassword" : "layout.provider.useKey")} onClick={() => flow.enterKey(step.found)} />
         </>
       );
-    case "enterKey":
+    case "enterKey": {
+      const text = hasMasterPassword(step.found)
+        ? { title: "layout.provider.localPasswordTitle", body: "layout.provider.passwordBody", field: "layout.auth.masterPasswordPlaceholder" }
+        : { title: "layout.provider.keyTitle", body: "layout.provider.keyBody", field: "layout.recoveryKey.placeholder" };
       return (
         <>
-          <Lead title={t("layout.provider.keyTitle")}>{t("layout.provider.keyBody")}</Lead>
-          <OneField placeholder={t("layout.recoveryKey.placeholder")} submitLabel={t("layout.auth.signIn")} error={error}
+          <Lead title={t(text.title)}>{t(text.body, { provider })}</Lead>
+          <OneField placeholder={t(text.field)} submitLabel={t("layout.auth.signIn")} error={error}
             inputClassName={inputClassName} onSubmit={(typed) => flow.signInWithKey(step.found, typed)} />
           <AltLink label={t("layout.provider.useDevice")} onClick={() => flow.approve(step.found)} />
         </>
       );
+    }
     case "showKey":
       return (
         <>

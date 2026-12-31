@@ -141,6 +141,8 @@
       "confirmPlaceholder": "3-digit number",
       "waitingOther": "Waiting for your other device",
       "useKey": "Use the recovery key instead",
+      "usePassword": "Use your master password instead",
+      "passwordBody": "{{provider}} confirmed it's you. Your master password opens your data.",
       "useDevice": "Approve on another device instead",
       "keyTitle": "Enter your recovery key",
       "keyBody": "The key you saved when you created your account, or your master password if you chose one."

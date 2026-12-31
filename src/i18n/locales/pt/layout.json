@@ -141,6 +141,8 @@
       "confirmPlaceholder": "Número de 3 dígitos",
       "waitingOther": "Aguardando seu outro dispositivo",
       "useKey": "Usar a chave de recuperação",
+      "usePassword": "Usar a senha mestra",
+      "passwordBody": "{{provider}} confirmou que é você. Sua senha mestra abre seus dados.",
       "useDevice": "Aprovar em outro dispositivo",
       "keyTitle": "Digite sua chave de recuperação",
       "keyBody": "A chave que você salvou ao criar a conta, ou sua senha mestra, se escolheu uma."

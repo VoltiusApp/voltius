@@ -141,6 +141,8 @@
       "confirmPlaceholder": "3 位数字",
       "waitingOther": "正在等待另一台设备",
       "useKey": "改用恢复密钥",
+      "usePassword": "改用主密码",
+      "passwordBody": "{{provider}} 已确认是您本人。您的主密码可打开您的数据。",
       "useDevice": "改为在另一台设备上批准",
       "keyTitle": "输入恢复密钥",
       "keyBody": "创建账户时保存的密钥；如果您设置了主密码，也可以输入主密码。"

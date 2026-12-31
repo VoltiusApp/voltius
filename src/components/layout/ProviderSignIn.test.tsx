@@ -148,6 +148,24 @@ test("a known account signs in with what the other device sent", async () => {
   expect(localStorage.getItem("expected")).toBe("received");
 });
 
+test("an account with a master password is asked for it before another device", async () => {
+  await start({ outcome: "known", email: "a@b.co", account_id: "x", ticket: "T", uses_recovery_key: false });
+  await screen.findByText("layout.provider.localPasswordTitle");
+  expect(h.requestApproval).not.toHaveBeenCalled();
+  type("layout.auth.masterPasswordPlaceholder", "hunter22");
+  await press("layout.auth.signIn");
+  expect(signIn).toHaveBeenCalledWith("a@b.co", "hunter22");
+  expect(localStorage.getItem("expected")).toBeNull();
+});
+
+test("that account can still ask another device, and come back to the password", async () => {
+  await start({ outcome: "known", email: "a@b.co", account_id: "x", ticket: "T", uses_recovery_key: false });
+  await press("layout.provider.useDevice");
+  expect(h.requestApproval).toHaveBeenCalled();
+  await press("layout.provider.usePassword");
+  await screen.findByText("layout.provider.localPasswordTitle");
+});
+
 test("a badly typed key is tried as typed, then in its exact form", async () => {
   const cancel = vi.fn();
   h.requestApproval.mockReturnValue({ password: new Promise(() => {}), cancel });
