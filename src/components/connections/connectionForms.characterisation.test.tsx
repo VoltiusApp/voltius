@@ -1374,6 +1374,7 @@ test.each([
   ["serial", () => renderSerial({ initial: conn({ connection_type: "serial", serial_port: "/dev/ttyS0" }) as Connection })],
 ])("%s form saves an edit once while it stays open", async (_kind, mount) => {
   const { onSubmit } = mount();
+  await act(async () => {});
   fireEvent.click(document.querySelector("[data-tag-selector]")!);
   for (let second = 0; second < 5; second++) {
     await act(async () => { vi.advanceTimersByTime(1000); });
