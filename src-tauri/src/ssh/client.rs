@@ -412,6 +412,17 @@ fn fresh_shell_after_probe(
     )
 }
 
+/// Types the host's pre-command into a shell this dial creates. Attaching to a shell
+/// someone is still using would put the command into vim or psql instead of a prompt.
+fn append_pre_command(startup: &mut String, fresh_shell: bool, pre_command: Option<&str>) {
+    if !fresh_shell {
+        return;
+    }
+    if let Some(cmd) = pre_command {
+        startup.push_str(&format!("{}\n", cmd));
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum PersistentSession {
     Present,
@@ -2019,7 +2030,8 @@ pub async fn open_terminal(
             fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         } else if need_fresh_shell {
             // `new-session -A` attaches when the multiplexer session exists, otherwise
-            // creates one. Skip the probe entirely for sessions with no login scripts.
+            // creates one. Skip the probe entirely for sessions with neither login
+            // scripts nor a pre-command.
             let state = persistent_session_state(final_handle, &key).await;
             fresh_shell = fresh_shell_after_probe(persist, attach_only, state);
         }
@@ -2165,13 +2177,7 @@ pub async fn open_terminal(
             startup.push_str(&format!("{}\n", cd_prefix.trim_end()));
         }
     }
-    if let Some(cmd) = pre_command {
-        // Only a shell created now may run it: typing into an attached session
-        // would put the command into whatever is running there, such as vim.
-        if fresh_shell {
-            startup.push_str(&format!("{}\n", cmd));
-        }
-    }
+    append_pre_command(&mut startup, fresh_shell, pre_command.as_deref());
 
     let control = if wrapped {
         crate::ssh::control_mode::ControlSession::new(
@@ -2493,11 +2499,11 @@ pub(crate) fn offered_algorithms(theirs: &[String]) -> String {
 #[cfg(test)]
 pub(super) mod tests {
     use super::{
-        answer_prompts, authenticate_handle, choose_rsa_hash, client, client_config,
-        connect_first_hop_retrying, fresh_shell_after_probe, legacy_algorithms_match,
-        legacy_preferred, open_agent_channel, platform_from_sshid, Arc, HopError, HopRoute,
-        PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED, KEY_REJECTED,
-        PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
+        answer_prompts, append_pre_command, authenticate_handle, choose_rsa_hash, client,
+        client_config, connect_first_hop_retrying, fresh_shell_after_probe,
+        legacy_algorithms_match, legacy_preferred, open_agent_channel, platform_from_sshid, Arc,
+        HopError, HopRoute, PersistentSession, SshClient, DEFAULT_AUTH_TIMEOUT, KBD_INT_REJECTED,
+        KEY_REJECTED, PASSWORD_EXPIRED, PASSWORD_REJECTED, SECURITY_KEY_UNSUPPORTED,
     };
 
     #[test]
@@ -3042,6 +3048,22 @@ pub(super) mod tests {
             Some(PersistentSession::Present)
         ));
         assert!(!fresh_shell_after_probe(true, true, None));
+    }
+
+    #[test]
+    fn pre_command_only_reaches_a_shell_this_dial_created() {
+        let mut created = String::new();
+        append_pre_command(&mut created, true, Some("cd /srv"));
+        assert_eq!(created, "cd /srv\n");
+
+        // An attached multiplexer session may be running vim or psql.
+        let mut attached = String::new();
+        append_pre_command(&mut attached, false, Some("cd /srv"));
+        assert!(attached.is_empty());
+
+        let mut unset = String::new();
+        append_pre_command(&mut unset, true, None);
+        assert!(unset.is_empty());
     }
     use crate::error::{AppError, ErrorCode};
     use crate::known_hosts::KnownHostsStore;
