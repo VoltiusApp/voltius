@@ -1,4 +1,3 @@
-import { ownerOfSession } from "@/stores/terminalWindowStore";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { useWindowDocument, useWindowView, useWorkspaceWindow } from "@/stores/workspaceWindowScope";
 import { hasOpenModal } from "@/components/shared/Modal";
@@ -6,9 +5,7 @@ import { useEffect } from "react";
 import { useUIStore } from "@/stores/uiStore";
 import { usePluginStore } from "@/stores/pluginStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { closeSessionTabs } from "@/services/closeSession";
-import { handleTabHotkey } from "@/services/tabHotkeys";
-import { sessionsPinnedFirst } from "@/services/tabLock";
+import { handleTabActionShortcut, handleTabHotkey } from "@/services/tabHotkeys";
 import { matchShortcut } from "@/stores/shortcutStore";
 import { primaryOnly } from "@/utils/primaryModifier";
 import { matchPanelShortcut } from "@/hooks/panelShortcuts";
@@ -98,6 +95,24 @@ export function useKeyboard() {
         return;
       }
 
+      // Close / next / previous tab belong to the app even while a field has
+      // focus — the terminal's own input is an xterm textarea. A field on a page
+      // that covers the terminal (the SFTP editor, a rename on Hosts) keeps the
+      // close chord for itself. While a dialog or Omni Search is up it owns these
+      // chords, as it owns every other key. xterm usually cancels these chords
+      // itself; after a dead key or AltGr it lets the next one through, so tell
+      // the handler where the event began.
+      const ui = useUIStore.getState();
+      const terminalOnScreen = ui.activeNav === "terminal" && !ui.sftpPanelOpen;
+      if (!vaultShortcutsBlocked(doc) && !ui.omniOpen
+          && handleTabActionShortcut(e, scope ?? null, {
+            inTerminal: !!target.closest?.(".xterm"),
+            allowClose: !isInput || terminalOnScreen,
+          })) {
+        e.preventDefault();
+        return;
+      }
+
       if (isInput) return;
 
       const activeId = useSessionStore.getState().activeSessionId;
@@ -125,37 +140,6 @@ export function useKeyboard() {
       if (matchShortcut("new-tab", e)) {
         e.preventDefault();
         useUIStore.getState().setActiveNav("hosts");
-        return;
-      }
-
-      if (matchShortcut("close-tab", e)) {
-        e.preventDefault();
-        const { activeSessionId } = useSessionStore.getState();
-        if (activeSessionId) closeSessionTabs([activeSessionId]);
-        return;
-      }
-
-      if (matchShortcut("next-tab", e)) {
-        e.preventDefault();
-        const { activeSessionId, setActive } = useSessionStore.getState();
-        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions.filter((s) => ownerOfSession(s.id)?.id === scope?.id));
-        if (sessions.length > 1 && activeSessionId) {
-          const idx = sessions.findIndex((s) => s.id === activeSessionId);
-          const next = sessions[(idx + 1) % sessions.length];
-          setActive(next.id);
-        }
-        return;
-      }
-
-      if (matchShortcut("prev-tab", e)) {
-        e.preventDefault();
-        const { activeSessionId, setActive } = useSessionStore.getState();
-        const sessions = sessionsPinnedFirst(useSessionStore.getState().sessions.filter((s) => ownerOfSession(s.id)?.id === scope?.id));
-        if (sessions.length > 1 && activeSessionId) {
-          const idx = sessions.findIndex((s) => s.id === activeSessionId);
-          const prev = sessions[(idx - 1 + sessions.length) % sessions.length];
-          setActive(prev.id);
-        }
         return;
       }
     };

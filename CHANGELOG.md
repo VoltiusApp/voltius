@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Close Tab, Next Tab and Previous Tab now work while a terminal has focus. On Windows and Linux, Ctrl+W still goes to the shell, where it deletes a word (#1348).
 - Opening a page from the command palette now works from the SFTP page too, instead of staying behind it.
 - In a dialog, pressing Enter with Cancel focused now cancels, instead of confirming the action.
 - In the sign-in and user name prompts, pressing Enter on a button now does what the button says. Enter on Cancel used to connect and save the password.
