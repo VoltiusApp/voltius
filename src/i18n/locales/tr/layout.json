@@ -141,6 +141,8 @@
       "confirmPlaceholder": "3 haneli sayı",
       "waitingOther": "Diğer cihazınız bekleniyor",
       "useKey": "Bunun yerine kurtarma anahtarını kullan",
+      "usePassword": "Bunun yerine ana parolayı kullan",
+      "passwordBody": "{{provider}} siz olduğunuzu doğruladı. Ana parolanız verilerinizi açar.",
       "useDevice": "Bunun yerine başka bir cihazda onayla",
       "keyTitle": "Kurtarma anahtarınızı girin",
       "keyBody": "Hesabınızı oluştururken kaydettiğiniz anahtar veya seçtiyseniz ana parolanız."

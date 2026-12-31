@@ -141,6 +141,8 @@
       "confirmPlaceholder": "Nombre à 3 chiffres",
       "waitingOther": "En attente de votre autre appareil",
       "useKey": "Utiliser plutôt la clé de récupération",
+      "usePassword": "Utiliser plutôt le mot de passe maître",
+      "passwordBody": "{{provider}} a confirmé votre identité. Votre mot de passe maître ouvre vos données.",
       "useDevice": "Approuver plutôt sur un autre appareil",
       "keyTitle": "Saisissez votre clé de récupération",
       "keyBody": "La clé enregistrée à la création de votre compte, ou votre mot de passe maître si vous en avez choisi un."

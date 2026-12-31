@@ -141,6 +141,8 @@
       "confirmPlaceholder": "3 位數字",
       "waitingOther": "正在等待另一台裝置",
       "useKey": "改用復原金鑰",
+      "usePassword": "改用主密碼",
+      "passwordBody": "{{provider}} 已確認是您本人。您的主密碼可開啟您的資料。",
       "useDevice": "改為在另一台裝置上核准",
       "keyTitle": "輸入復原金鑰",
       "keyBody": "建立帳號時儲存的金鑰；如果您設定了主密碼，也可以輸入主密碼。"

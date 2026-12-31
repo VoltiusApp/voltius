@@ -141,6 +141,8 @@
       "confirmPlaceholder": "3-stellige Zahl",
       "waitingOther": "Warten auf dein anderes Gerät",
       "useKey": "Stattdessen den Wiederherstellungsschlüssel verwenden",
+      "usePassword": "Stattdessen das Master-Passwort verwenden",
+      "passwordBody": "{{provider}} hat bestätigt, dass du es bist. Dein Master-Passwort öffnet deine Daten.",
       "useDevice": "Stattdessen auf einem anderen Gerät bestätigen",
       "keyTitle": "Gib deinen Wiederherstellungsschlüssel ein",
       "keyBody": "Der Schlüssel, den du beim Erstellen deines Kontos gespeichert hast, oder dein Master-Passwort, falls du eines gewählt hast."
