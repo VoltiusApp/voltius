@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Modal } from "@/components/shared/Modal";
 
 afterEach(cleanup);
@@ -61,6 +61,26 @@ test("Escape and Enter reach only the top-most of nested modals", () => {
   rerender(<Modal onClose={under.close} onEnter={under.enter}>under</Modal>);
   fireEvent.keyDown(document, { key: "Escape" });
   expect(under.close).toHaveBeenCalledTimes(1);
+});
+
+test("a key pressed as soon as the dialog changes reaches the new handlers", () => {
+  const before = { close: vi.fn(), enter: vi.fn() };
+  const after = { close: vi.fn(), enter: vi.fn() };
+  // Runs once the change is in the DOM, but before the passive effects of that render.
+  function Changing({ done }: { done: boolean }) {
+    useLayoutEffect(() => {
+      if (!done) return;
+      for (const key of ["Escape", "Enter"]) document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    }, [done]);
+    const { close, enter } = done ? after : before;
+    return <Modal onClose={close} onEnter={enter}>{done ? "done" : "working"}</Modal>;
+  }
+  const { rerender } = render(<Changing done={false} />);
+  rerender(<Changing done />);
+  expect(after.close).toHaveBeenCalledTimes(1);
+  expect(after.enter).toHaveBeenCalledTimes(1);
+  expect(before.close).not.toHaveBeenCalled();
+  expect(before.enter).not.toHaveBeenCalled();
 });
 
 test("Enter confirms from a field, and is left to a focused button", () => {

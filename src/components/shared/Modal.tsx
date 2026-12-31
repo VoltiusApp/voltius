@@ -1,5 +1,5 @@
 import { useWindowDocument } from "@/stores/workspaceWindowScope";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createWindowPortal } from "@/components/shared/WindowPortal";
 import { answersEnter } from "@/utils/answersEnter";
 
@@ -69,7 +69,8 @@ export function Modal({ onClose, onEnter, children, blur = true, label }: Props)
     };
   }, [label, headingId]);
 
-  useEffect(() => {
+  // A passive effect can run after the new content is on screen: a key pressed in between would reach the old handlers.
+  useLayoutEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (open[open.length - 1] !== self.current) return;
       if (e.key === "Escape") onClose();
