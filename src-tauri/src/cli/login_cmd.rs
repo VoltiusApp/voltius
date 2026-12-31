@@ -408,7 +408,7 @@ impl Auth for Net {
         auth_key: &str,
     ) -> Result<LoginStep, AuthError> {
         let device = cli_device();
-        self.over_network(|c| auth::login(c, server, account_id, auth_key, &device))
+        self.over_network(|c| auth::login(c, server, account_id, auth_key, &device, None))
     }
 
     fn second_factor(
@@ -418,7 +418,7 @@ impl Auth for Net {
         proof: &Proof,
     ) -> Result<Session, AuthError> {
         let device = cli_device();
-        self.over_network(|c| auth::second_factor(c, server, pending_token, proof, &device))
+        self.over_network(|c| auth::second_factor(c, server, pending_token, proof, &device, None))
     }
 
     fn derive_keys(&self, password: &str, account_id: &str) -> Result<DeriveKeysResult, String> {
@@ -484,6 +484,7 @@ mod tests {
                 jwt: "fixture-jwt".into(),
                 refresh_token: "fixture-refresh-token".into(),
                 wrapped_user_secrets: self.wrapped.map(str::to_string),
+                external_linked: None,
             }
         }
 

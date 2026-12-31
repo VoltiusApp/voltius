@@ -93,16 +93,6 @@ export async function askProvider(serverUrl: string, provider: Provider): Promis
   }
 }
 
-/** Connects the provider account to a session that has just been opened and is not this app's own yet. */
-export async function linkWithSession(serverUrl: string, jwt: string, ticket: string, authKey: string): Promise<void> {
-  const res = await fetchWithTimeout(`${serverUrl}/v1/auth/external/link`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
-    body: JSON.stringify({ ticket, auth_key: authKey }),
-  });
-  if (!res.ok) throw await providerError(res);
-}
-
 async function changeLink(path: string, body: Record<string, unknown>, proof?: TwoFactorProof | null): Promise<void> {
   const res = await authRequestOnce(`external/${path}`, { ...body, ...proofBody(proof) });
   if (!res.ok) throw await providerError(res);

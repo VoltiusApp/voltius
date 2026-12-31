@@ -1022,6 +1022,17 @@ test("login stops at the code step without touching the keychain, then finishes 
   expect(h.setVaultKey).toHaveBeenLastCalledWith([1, 1, 1]);
 });
 
+test("a provider ticket goes with both steps of a sign-in", async () => {
+  h.auth.auth_challenge = authAnswer.accountId("acc");
+  secondStep(authAnswer.session({ ...TOKENS, wrapped_user_secrets: "WRAPPED", external_linked: true }));
+
+  const challenge = await challengeFrom(signInToCloud("a@b.co", "pw", S, undefined, "TICKET"));
+  expect(h.invoke).toHaveBeenCalledWith("auth_login", { server: S, accountId: "acc", authKey: "AUTH", externalTicket: "TICKET" });
+  await challenge.complete({ code: "123456" });
+  expect(sentProof()).toMatchObject({ externalTicket: "TICKET" });
+  expect(h.store.jwt).toBe("JWT");
+});
+
 test("a recovery code is sent under its own name", async () => {
   serverAccount();
   secondStep(authAnswer.session({ ...TOKENS, wrapped_user_secrets: "WRAPPED" }));
