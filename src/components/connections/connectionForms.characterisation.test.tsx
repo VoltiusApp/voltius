@@ -1368,3 +1368,15 @@ test("a phone cannot pick Local as a new protocol", () => {
   expect(screen.getByPlaceholderText("connections.form.hostPlaceholder")).toBeTruthy();
   expect(screen.queryByPlaceholderText("~")).toBeNull();
 });
+
+test.each([
+  ["ssh", () => renderSsh({ initial: conn() })],
+  ["serial", () => renderSerial({ initial: conn({ connection_type: "serial", serial_port: "/dev/ttyS0" }) as Connection })],
+])("%s form saves an edit once while it stays open", async (_kind, mount) => {
+  const { onSubmit } = mount();
+  fireEvent.click(document.querySelector("[data-tag-selector]")!);
+  for (let second = 0; second < 5; second++) {
+    await act(async () => { vi.advanceTimersByTime(1000); });
+  }
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});
