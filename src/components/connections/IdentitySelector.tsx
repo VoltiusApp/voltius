@@ -17,11 +17,13 @@ interface Props {
   sharedLabel?: string;
   /** What choosing no identity means here; inline credentials by default. */
   none?: { label: string; icon: string };
+  /** Why an identity can't be chosen here; the current one always can. */
+  blockedReason?: (identity: Identity) => string | undefined;
   onChange: (id: string | null) => void;
   onGoToKeychain: () => void;
 }
 
-export default function IdentitySelector({ value, identities, ownIdentities, sharedLabel, none, onChange, onGoToKeychain }: Props) {
+export default function IdentitySelector({ value, identities, ownIdentities, sharedLabel, none, blockedReason, onChange, onGoToKeychain }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -44,6 +46,7 @@ export default function IdentitySelector({ value, identities, ownIdentities, sha
         </span>
       )}
       active={value === identity.id}
+      disabledReason={value === identity.id ? undefined : blockedReason?.(identity)}
       onClick={() => { onChange(identity.id); setOpen(false); }}
     />
   );

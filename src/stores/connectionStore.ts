@@ -17,6 +17,7 @@ import { retagPersonal } from "@/stores/retagPersonal";
 import { managedOwnedOf } from "@/stores/sshConfigStore";
 import { keepOwned } from "@/services/sshConfig/hostFields";
 import { useTeamObjectPrefsStore } from "@/stores/teamObjectPrefsStore";
+import { assertIdentitiesStayPut } from "@/services/identityUse";
 import { useHostMuxStore } from "@/stores/hostMuxStore";
 import { newerConnectionFields } from "@/utils/newerConnectionFields";
 
@@ -154,6 +155,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
 
   saveConnection: async (data) => {
     assertNotPreviewing();
+    await assertIdentitiesStayPut(undefined, data);
     if (isTeamVaultId(data.vault_id)) {
       const now = new Date().toISOString();
       const conn = connectionFromForm(data, { id: crypto.randomUUID(), now });
@@ -190,6 +192,7 @@ export const useConnectionStore = create<ConnectionStore>((set, get) => ({
     assertNotPreviewing();
     const existing = findAnyConnection(id);
     const data = existing ? keepOwned(existing, input, managedOwnedOf(id)) : input;
+    await assertIdentitiesStayPut(existing, data);
     const teamEntry = findTeamEntry(get().teamConnections, id);
     if (teamEntry) {
       const now = new Date().toISOString();

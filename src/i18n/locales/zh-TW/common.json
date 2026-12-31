@@ -101,6 +101,7 @@
       "invalidSessionKey": "工作階段金鑰必須為 32 位元組",
       "sessionExpired": "工作階段已過期，請重新登入",
       "connectNotAllowed": "您沒有連線至此主機的權限",
+      "identityHidden": "您無法檢視 {{identity}} 的機密資料，因此無法將其傳送至其他位址",
       "hostNeedsNewerVersion": "此主機需要較新版本的 Voltius",
       "vaultLocked": "保險庫已鎖定",
       "vaultUnreadable": "此裝置保險庫無法以您的金鑰開啟",

@@ -24,6 +24,8 @@ import { identityPickIssueOf, type IdentityPickIssue } from "@/services/credenti
 import { backendErrorCode, describeError, type BackendErrorCode, backendErrorParams } from "@/services/backendErrors";
 import { reportUploadFailure } from "@/services/secretRouting";
 import { useIdentityPickStore } from "@/stores/identityPickStore";
+import { identityHiddenError, mayPickIdentity } from "@/services/identityUse";
+import { canFromStoresAsync } from "@/services/permissionsFromStores";
 import { findLoadedIdentity, isOwnLoadedIdentity } from "@/services/loadedIdentities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
@@ -900,6 +902,9 @@ async function resolveOverrideAuth(connection: Connection, override: ConnectRetr
 
   if (override.identityId) {
     const identity = findLoadedIdentity(override.identityId);
+    if (identity && identity.id !== connection.identity_id && !mayPickIdentity(await canFromStoresAsync(), identity, connection)) {
+      throw identityHiddenError(identity);
+    }
     if (identity) return identityCredentials(identity, tolerant, keyCertificate);
   } else if (override.keyId) {
     return {
