@@ -7,6 +7,8 @@ import { readSecretAt, writeSecretAt, removeSecretAt, teamIdOfVault, reportUploa
 import { toastSecretFailure } from "@/services/secretFailureToast";
 import { secretKeysFor, teamBound, teamSecretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { logFailure } from "@/lib/logger";
+import { missingSecretRights } from "@/services/permissions";
+import { permissionsMissingError } from "@/services/permissionsMissing";
 
 const toastSecretError = (messageKey: string, error: unknown): void =>
   toastSecretFailure(i18n.t(messageKey, { error: error instanceof Error ? error.message : String(error) }));
@@ -110,6 +112,12 @@ export async function createWithSecrets<T extends { id: string }>(
   await applyEdits(edits(created.id), storeSecret, async () => {});
 }
 
+async function assertSecretsMayLeave(object: { id: string; vault_id: string }): Promise<void> {
+  const { canFromStoresAsync } = await import("@/services/permissionsFromStores");
+  const missing = missingSecretRights(await canFromStoresAsync(), object);
+  if (missing.length > 0) throw permissionsMissingError(missing);
+}
+
 export async function moveWithSecrets(
   kind: SecretObjectKind,
   current: { id: string; vault_id?: string | null },
@@ -121,6 +129,7 @@ export async function moveWithSecrets(
   const destination = toVaultId ?? fromVaultId;
   const from = teamIdOfVault(fromVaultId);
   const to = teamIdOfVault(destination);
+  if (from !== null && from !== to) await assertSecretsMayLeave({ id: current.id, vault_id: fromVaultId });
   const editsAtSource = from !== to && transferCanRead(from);
   // Edits land at the source so the transfer carries them: a queued retry must never upload an older value.
   if (editsAtSource) {

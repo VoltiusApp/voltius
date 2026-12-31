@@ -65,6 +65,7 @@ export function PickerOption({
   badge,
   active,
   onClick,
+  disabledReason,
   labelTone = "inherit",
 }: {
   /** Omitted for rows whose label already carries the meaning (a font preview). */
@@ -76,6 +77,8 @@ export function PickerOption({
   badge?: ReactNode;
   active: boolean;
   onClick: () => void;
+  /** Greys the row out and takes the place of its sublabel. */
+  disabledReason?: string;
   /** `primary` gives the label its own colour instead of the row's. */
   labelTone?: "inherit" | "primary";
 }) {
@@ -83,9 +86,10 @@ export function PickerOption({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors w-full"
+      disabled={!!disabledReason}
+      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors w-full disabled:opacity-50 disabled:cursor-default"
       style={{ color: active ? "var(--t-accent)" : "var(--t-text-secondary)" }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--t-bg-card-hover)"; }}
+      onMouseEnter={(e) => { if (!disabledReason) e.currentTarget.style.background = "var(--t-bg-card-hover)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
       {icon && <Icon icon={icon} width={13} className="shrink-0" />}
@@ -96,7 +100,7 @@ export function PickerOption({
         >
           {label}
         </p>
-        {sublabel && <p className="truncate text-(--t-text-dim)">{sublabel}</p>}
+        {(disabledReason || sublabel) && <p className="truncate text-(--t-text-dim)">{disabledReason || sublabel}</p>}
       </div>
       {badge}
       {active && (

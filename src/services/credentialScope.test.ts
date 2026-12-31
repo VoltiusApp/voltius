@@ -92,6 +92,22 @@ describe("buildCredentialScope", () => {
   });
 });
 
+describe("an identity whose secrets are hidden", () => {
+  const hides: Can = (p, _v, o) => !(p === "VIEW_SECRETS" && o === "keyless");
+  const picks = { byObject: { h1: "keyless" }, byTeam: {} };
+
+  test("is refused on a host the caller can edit", () => {
+    const s = buildCredentialScope(teamHost, snapshot({ picks }), hides);
+    expect(planCredentials(s)).toMatchObject({ kind: "unavailable", identityId: "keyless", reason: "forbidden" });
+    expect(s.lookup("own")).toEqual(own);
+  });
+
+  test("still signs in to a host the caller cannot edit", () => {
+    const s = buildCredentialScope(teamHost, snapshot({ picks }), (p, v, o) => p !== "EDIT_CONNECTIONS" && hides(p, v, o));
+    expect(planCredentials(s)).toEqual({ kind: "pick", identity: keyless });
+  });
+});
+
 test("pickChoices lists own identities then usable team identities", () => {
   const denyKey: Can = (_p, _v, o) => o !== "k1";
   expect(pickChoices("t1", snapshot(), denyKey).map((c) => c.id)).toEqual(["own", "keyless"]);

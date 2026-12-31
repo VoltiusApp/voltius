@@ -40,6 +40,8 @@ import { useUIContributions } from "@/hooks/useUIContributions";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
 import IdentitySelector from "./IdentitySelector";
+import { useIdentityBlockedReason } from "@/hooks/useIdentityBlockedReason";
+import { assertLoginsStayPut } from "@/services/identityGuard";
 import { AgentKeyField } from "./AgentKeyField";
 import KeySelector from "./KeySelector";
 import { PanelActionsMenu } from "@/components/shared/PanelActionsMenu";
@@ -355,6 +357,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     if (!initialId || !initialProxyHasPassword) return;
     getSecret(proxyPasswordKey(initialId)).then((v) => setProxyPasswordSaved(!!v)).catch(() => {});
   }, [initialId, initialProxyHasPassword]);
+
+  const identityBlocked = useIdentityBlockedReason(initial);
+  const gatewayIdentityBlocked = useIdentityBlockedReason(initial && { ...initial, identity_id: initial.rdp_gateway?.identity_id });
 
   const selectedIdentity = relevantIdentities.find((i) => i.id === identityId) ?? null;
 
@@ -695,6 +700,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       let detectPassphrase = passphrase || undefined;
 
       if (identityId && selectedIdentity) {
+        await assertLoginsStayPut(initial ?? undefined, {
+          ...initial, host: host.trim(), port: port || 22, identity_id: identityId, proxy: proxyOverride ?? undefined,
+        });
         detectUsername = selectedIdentity.username;
         detectPassword = (await getSecret(`identity:${identityId}:password`).catch(() => null)) ?? undefined;
         detectPrivateKey = selectedIdentity.key_id
@@ -1037,6 +1045,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                           value={gatewayIdentityId}
                           identities={relevantIdentities}
                           none={{ label: t("connections.form.rdpGatewaySameAsHost"), icon: "lucide:monitor" }}
+                          blockedReason={gatewayIdentityBlocked}
                           onChange={(id) => { markDirty(); setGatewayIdentityId(id); }}
                           onGoToKeychain={() => setActiveNav("keychain")}
                         />
@@ -1202,6 +1211,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
               <IdentitySelector
                 value={identityId}
                 identities={relevantIdentities}
+                blockedReason={identityBlocked}
                 onChange={(id) => { markDirty(); setIdentityId(id); }}
                 onGoToKeychain={() => setActiveNav("keychain")}
               />

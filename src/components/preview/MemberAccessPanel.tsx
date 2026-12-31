@@ -6,7 +6,7 @@ import { FormSection } from "@/components/shared/Panel";
 import { MemberPermissionsLock } from "@/components/shared/BusinessLockBanner";
 import { MemberRoleChips } from "@/components/members/panels/MemberRoleChips";
 import { PermissionOverrideRow, overrideStateOf, applyOverrideState, type OverrideState } from "@/components/members/panels/PermissionOverrideRow";
-import { permissionLabel, readOnlyReasonText, roleLabel, rolesGranting } from "@/components/members/roleChips";
+import { permissionLabel, readOnlyReasonText, requirementNote, roleLabel, rolesGranting } from "@/components/members/roleChips";
 import { useSubjectLabel } from "@/components/preview/PreviewScope";
 import { AccessHeading } from "@/components/preview/AccessHeading";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
@@ -15,7 +15,7 @@ import { heldBits, useOwnPermissions } from "@/hooks/usePermission";
 import type { MemberDraft } from "@/services/permissionPreview";
 import {
   PERM_BITS, PERMISSION_GROUPS, effectivePermissions, hasBuiltinRole, overrideRowLocked,
-  memberReadOnly, isEditablePermission, type Permission,
+  memberReadOnly, isEditablePermission, resolveObjectPermissions, unmetRequirement, type Permission,
 } from "@/services/permissions";
 import { useTeamStore } from "@/stores/teamStore";
 import { touchSize } from "@/components/mobile/touch";
@@ -86,7 +86,10 @@ export function MemberAccessPanel() {
 
   const currentBits = result.current.team_bits;
   const shownBits = shownPreview(result).team_bits;
-  const memberEffective = effectivePermissions({ ...member, role_ids: shown.role_ids, permission_allow: shown.allow, permission_deny: shown.deny }, roles, locked);
+  const shownMember = { ...member, role_ids: shown.role_ids, permission_allow: shown.allow, permission_deny: shown.deny };
+  const memberEffective = effectivePermissions(shownMember, roles, locked);
+  const shownMask = resolveObjectPermissions(shownMember, roles, null, locked);
+  const needs = (p: Permission) => requirementNote(t, unmetRequirement(p, shownMask));
   const grantingRoles = (permission: Permission) => rolesGranting(t, roles, shown.role_ids, locked, permission);
 
   const groups = PERMISSION_GROUPS.map((g) => ({ key: g.key, permissions: g.permissions.filter((p) => (PERM_BITS[p] & (currentBits | shownBits)) !== 0) }))
@@ -151,7 +154,8 @@ export function MemberAccessPanel() {
               inheritedFrom={grantingRoles(p)}
               granted={(memberEffective & PERM_BITS[p]) !== 0}
               disabled={locked || overrideRowLocked(readOnlyKind, p, offendingBits)}
-              note={draftNote(t, overrideStateOf(p, allow, deny), overrideStateOf(p, shown.allow, shown.deny))}
+              allowBlocked={needs(p).allowBlocked}
+              note={draftNote(t, overrideStateOf(p, allow, deny), overrideStateOf(p, shown.allow, shown.deny)) ?? needs(p).note}
               onChange={(next) => update({ ...shown, ...applyOverrideState(p, shown.allow, shown.deny, next) })}
             />
           ))}

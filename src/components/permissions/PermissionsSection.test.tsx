@@ -299,7 +299,7 @@ test("a failed load shows the server's error, never empty brackets", async () =>
   expect(await screen.findByText("shared.permissions.section.loadFailed")).toBeTruthy();
 });
 
-test("denying Connect locks View secrets and Copy secrets, which depend on it", async () => {
+test("denying Connect locks the secrets, and the edit that needs them", async () => {
   seed();
   render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
   const viewSecrets = await screen.findByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
@@ -310,7 +310,18 @@ test("denying Connect locks View secrets and Copy secrets, which depend on it", 
   await waitFor(() => expect(within(viewSecrets).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true));
   const copySecrets = screen.getByRole("radiogroup", { name: "members.permission.COPY_SECRETS" });
   expect(within(copySecrets).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(2);
+  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(3);
+});
+
+test("denying View secrets locks the edit that depends on it", async () => {
+  h.roles = [{ id: "r1", name: "sysadmin", permissions: PERM_BITS.CONNECT | PERM_BITS.VIEW_SECRETS }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  const viewSecrets = await screen.findByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  fireEvent.click(within(viewSecrets).getByRole("radio", { name: "members.permissions.state.deny" }));
+  const edit = screen.getByRole("radiogroup", { name: "members.permission.EDIT_CONNECTIONS" });
+  await waitFor(() => expect(within(edit).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true));
+  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(1);
 });
 
 test("locked + own rules: rows and add-subject disabled, Clear saves an empty set", async () => {
@@ -379,4 +390,37 @@ test("locked: Sync now still works", async () => {
   render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
   fireEvent.click(await screen.findByText("shared.permissions.section.syncNow"));
   expect(syncWithFolder).toHaveBeenCalledWith({ teamId: "t1", objectId: "c1", type: "connection" });
+});
+
+test("a role's edit follows the secrets @everyone gets, and can be denied without them", async () => {
+  h.roles = [{ id: "r1", name: "ops", permissions: PERM_BITS.VIEW | PERM_BITS.EDIT_CONNECTIONS }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  const pick = async (row: string, state: string) =>
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: `members.permission.${row}` })).getByRole("radio", { name: `members.permissions.state.${state}` }));
+  const note = () => screen.queryAllByText("shared.permissions.section.requiresConnect").length;
+  const editRadio = (state: string) =>
+    within(screen.getByRole("radiogroup", { name: "members.permission.EDIT_CONNECTIONS" })).getByRole("radio", { name: `members.permissions.state.${state}` }) as HTMLButtonElement;
+
+  fireEvent.click(await screen.findByText("shared.permissions.section.addSubject"));
+  fireEvent.click(await screen.findByText("ops"));
+  expect(editRadio("allow").disabled).toBe(true);
+  expect(editRadio("deny").disabled).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "shared.permissions.everyone" }));
+  await pick("CONNECT", "allow");
+  await pick("VIEW_SECRETS", "allow");
+  await waitFor(() => expect(note()).toBe(0));
+  fireEvent.click(screen.getByRole("button", { name: "ops" }));
+  await waitFor(() => expect(note()).toBe(0));
+  expect(editRadio("allow").disabled).toBe(false);
+});
+
+test("an Administrator role needs nothing", async () => {
+  h.roles = [{ id: "r1", name: "ops", permissions: PERM_BITS.VIEW | PERM_BITS.ADMINISTRATOR }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  fireEvent.click(await screen.findByText("shared.permissions.section.addSubject"));
+  fireEvent.click(await screen.findByText("ops"));
+  expect(screen.queryByText("shared.permissions.section.requiresConnect")).toBeNull();
 });

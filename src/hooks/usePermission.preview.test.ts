@@ -16,7 +16,7 @@ import { PERM_BITS } from "@/services/permissions";
 import type { Preview, PreviewResponse } from "@/services/permissionPreview";
 import { makeMember, makeRole, makeTeam } from "@/test/team";
 
-const { VIEW, CONNECT, EDIT_CONNECTIONS } = PERM_BITS;
+const { VIEW, CONNECT, VIEW_SECRETS, EDIT_CONNECTIONS } = PERM_BITS;
 const session = { teamId: "t1", vaultId: "v1", subject: { type: "member" as const, user_id: "bob" } };
 const preview = (team_bits: number, objects: Record<string, number> = {}): Preview => ({
   team_bits,
@@ -31,7 +31,7 @@ beforeEach(() => {
   useTeamStore.setState({
     teams: [makeTeam("t1", { owner_id: "admin" })],
     membersByTeam: { t1: [makeMember("admin", ["all"]), makeMember("bob", ["all"])] },
-    rolesByTeam: { t1: [makeRole("all", VIEW | CONNECT | EDIT_CONNECTIONS)] },
+    rolesByTeam: { t1: [makeRole("all", VIEW | CONNECT | VIEW_SECRETS | EDIT_CONNECTIONS)] },
   });
   useVaultStore.setState({ vaults: [{ id: "v1", teamId: "t1" } as Vault] });
   useTeamObjectAccessStore.setState({

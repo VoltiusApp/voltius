@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   asked: true,
   controlledElsewhere: new Set<string>(),
   notSaved: new Set<string>(),
+  granted: true,
 }));
 
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
@@ -23,6 +24,8 @@ vi.mock("@/services/snippetInject", () => ({ injectTargets: <T>(targets: T[]) =>
 vi.mock("@/services/snippetTargets", () => ({ targetBlock: (_s: Snippet, id: string) => (h.notSaved.has(id) ? "blocked" : null) }));
 vi.mock("@/services/snippetSequence", () => ({ notifySnippets: h.notify }));
 vi.mock("@/services/vault", () => ({ getSecret: async (key: string) => h.secrets[key] ?? null }));
+vi.mock("@/services/permissionsFromStores", () => ({ canFromStoresAsync: async () => () => h.granted }));
+vi.mock("@/services/loadedIdentities", () => ({ findLoadedIdentity: () => undefined }));
 vi.mock("@/services/credentials", () => ({ resolveConnectionCredentials: async () => ({ password: "login-pw" }) }));
 vi.mock("@/hooks/useTerminal", () => ({ getCommandRegions: (id: string) => h.regions[id] ?? [], cursorAtPasswordPrompt: () => h.asked }));
 
@@ -41,6 +44,7 @@ describe("runSudoPasswordSnippet", () => {
     h.send.mockClear();
     h.notify.mockClear();
     h.asked = true;
+    h.granted = true;
     h.controlledElsewhere = new Set();
     h.notSaved = new Set();
     h.secrets = {
@@ -53,6 +57,12 @@ describe("runSudoPasswordSnippet", () => {
   it("types each host's own password plus Enter, straight to the session", async () => {
     await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true);
     expect(typed()).toEqual([["a", "pw-1\r"], ["b", "login-pw\r"]]);
+  });
+
+  it("does not type a login password the caller may not see", async () => {
+    h.granted = false;
+    await runSudoPasswordSnippet(sudoSnippet, [pane("a", "c1"), pane("b", "c2")], true);
+    expect(typed()).toEqual([["a", "pw-1\r"]]);
   });
 
   it("leaves out a broadcast pane whose host the snippet is not saved for", async () => {

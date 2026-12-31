@@ -101,6 +101,7 @@
       "invalidSessionKey": "Klíč relace musí mít 32 bajtů",
       "sessionExpired": "Relace vypršela — přihlaste se prosím znovu",
       "connectNotAllowed": "Nemáte oprávnění připojit se k tomuto hostu",
+      "identityHidden": "Tajné údaje identity {{identity}} nevidíte, takže ji nelze poslat na jinou adresu",
       "hostNeedsNewerVersion": "Tento host vyžaduje novější verzi Voltius",
       "vaultLocked": "Trezor je zamčený",
       "vaultUnreadable": "Trezor tohoto zařízení nelze otevřít vaším klíčem",

@@ -72,3 +72,19 @@ describe("api.snippets.run permission gate", () => {
     expect(runSnippetSequence).toHaveBeenCalled();
   });
 });
+
+test("choosing the hosts a snippet runs on takes snippets:run, removing them does not", async () => {
+  const update = vi.spyOn(useSnippetStore.getState(), "updateSnippet").mockResolvedValue();
+  const targets = { connection_ids: [], tags: [{ tag: "prod" }] };
+  loadPlugin(manifest(["snippets:read", "snippets:write"]), register, true, false);
+  await expect((async () => captured.snippets.update("s1", { targets }))()).rejects.toThrow(/requires permission "snippets:run"/);
+  await expect((async () => captured.snippets.create({ name: "x", steps: [], targets }))()).rejects.toThrow(/requires permission "snippets:run"/);
+  expect(update).not.toHaveBeenCalled();
+  await captured.snippets.update("s1", { targets: null });
+  expect(update).toHaveBeenCalledTimes(1);
+
+  unloadPlugin("t");
+  loadPlugin(manifest(["snippets:read", "snippets:write", "snippets:run"]), register, true, false);
+  await captured.snippets.update("s1", { targets });
+  expect(update).toHaveBeenLastCalledWith("s1", expect.objectContaining({ targets: { connection_ids: [], tags: [{ tag: "prod", vault_id: "personal" }] } }));
+});

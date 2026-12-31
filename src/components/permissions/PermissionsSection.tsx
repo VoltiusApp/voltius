@@ -6,14 +6,14 @@ import { PickerSurface } from "@/components/shared/PickerSurface";
 import { PickerOption, PickerSearch } from "@/components/shared/pickerParts";
 import { choiceHover, selectableChipStyle } from "@/components/shared/selectableChip";
 import { PermissionOverrideRow } from "@/components/members/panels/PermissionOverrideRow";
-import { permissionLabel, roleLabel, ruleSubjectLabel } from "@/components/members/roleChips";
+import { permissionLabel, requirementNote, roleLabel, ruleSubjectLabel } from "@/components/members/roleChips";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useRuleSet } from "@/hooks/useRuleSet";
 import { saveObjectRules, syncWithFolder, type RuleEdit } from "@/services/ruleSetEditing";
 import { withControlAuthority } from "@/services/previewGuard";
 import { isSynced, rulesAvailable, setOfParent } from "@/services/ruleSetPointers";
 import {
-  OBJECT_RULE_ROWS, PERM_BITS, applyOverrideState, hasNarrowerException, overrideStateOf, resolveObjectPermissions, ruleSubjectKey, ruleSubjectOf,
+  OBJECT_RULE_ROWS, PERM_BITS, applyOverrideState, hasNarrowerException, overrideStateOf, requirementOf, resolveObjectPermissions, ruleSubjectKey, ruleSubjectOf,
   type OverrideState, type Permission, type RuleEntry, type RuleSubject,
 } from "@/services/permissions";
 import type { TeamObjectType } from "@/services/teamObjects";
@@ -220,9 +220,18 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
     : t(parentSet === null ? "shared.permissions.section.ownPermissions" : "shared.permissions.section.notSynced");
   const current = entryFor(draft, selected);
   const stateOf = (permission: Permission) => overrideStateOf(permission, current?.allow ?? 0, current?.deny ?? 0);
-  const connectState = stateOf("CONNECT");
-  const connectDenied = connectState === "deny" || (connectState === "inherit" && !preview("CONNECT", connectState).grants);
+  const everyone = selected.type === "role" ? entryFor(draft, { type: "everyone" }) : undefined;
+  const isAdminRole = selected.type === "role" && ((roles.find((r) => r.id === selected.id)?.permissions ?? 0) & PERM_BITS.ADMINISTRATOR) !== 0;
+  const holds = (permission: Permission): boolean => {
+    const own = stateOf(permission);
+    return preview(permission, own === "inherit" ? overrideStateOf(permission, everyone?.allow ?? 0, everyone?.deny ?? 0) : own).grants;
+  };
+  const unmetFor = (permission: Permission): Permission | null => {
+    const need = requirementOf(permission);
+    return !need || isAdminRole || (holds(need) && !unmetFor(need)) ? null : need;
+  };
   const connectLabel = isCredential ? t("shared.permissions.section.use") : permissionLabel(t, "CONNECT");
+  const labelOf = (permission: Permission) => (permission === "CONNECT" ? connectLabel : permissionLabel(t, permission));
 
   const hasRules = draft.length > 0 || ruleSet.status !== "ok";
 
@@ -264,18 +273,18 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
             {OBJECT_RULE_ROWS[type].map((permission) => {
               const state = stateOf(permission);
               const p = preview(permission, state);
-              const needsConnect = connectDenied && (permission === "VIEW_SECRETS" || permission === "COPY_SECRETS");
+              const unmet = unmetFor(permission);
               return (
                 <PermissionOverrideRow
                   key={permission}
                   permission={permission}
                   label={isCredential && permission === "CONNECT" ? connectLabel : undefined}
-                  note={needsConnect ? t("shared.permissions.section.requiresConnect", { connect: connectLabel }) : undefined}
+                  {...requirementNote(t, unmet, unmet ? labelOf(unmet) : undefined)}
                   state={state}
                   inheritedFrom={p.from}
-                  granted={p.grants && !needsConnect}
+                  granted={p.grants && !unmet}
                   exceptions={p.exceptions}
-                  disabled={locked || ruleSet.status !== "ok" || needsConnect}
+                  disabled={locked || ruleSet.status !== "ok"}
                   onChange={(next) => change(permission, next)}
                 />
               );

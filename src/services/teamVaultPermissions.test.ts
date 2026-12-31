@@ -52,6 +52,25 @@ test("copy a connection with a secret adds VIEW_SECRETS+COPY_SECRETS on source, 
   expect(plan.destinationPermissions).toContain("EDIT_CONNECTIONS");
 });
 
+test("a move out of a vault that hides the host's secrets is refused", () => {
+  const plan = buildTeamVaultTransferPlan(base({
+    targetVaultId: "personal",
+    selected: { connectionIds: ["c1"] },
+    connections: [conn({ id: "c1", vault_id: "team-b" })],
+    can: (perm, vault) => !(vault === "team-b" && perm === "VIEW_SECRETS"),
+  }));
+  expect(plan.allowed).toBe(false);
+});
+
+test("a host already in the target vault needs nothing of it, its secrets stay there", () => {
+  const plan = buildTeamVaultTransferPlan(base({
+    selected: { connectionIds: ["mine", "there"] },
+    connections: [conn({ id: "mine", vault_id: "personal" }), conn({ id: "there", vault_id: "team-a" })],
+    can: (perm, vault) => vault === "personal" || (perm !== "VIEW_SECRETS" && perm !== "COPY_SECRETS"),
+  }));
+  expect(plan.allowed).toBe(true);
+});
+
 test("connection pulls in its primary identity and that identity's key", () => {
   const plan = buildTeamVaultTransferPlan(base({
     selected: { connectionIds: ["c1"] },

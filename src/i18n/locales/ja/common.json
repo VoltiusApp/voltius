@@ -101,6 +101,7 @@
       "invalidSessionKey": "セッション鍵は 32 バイトである必要があります",
       "sessionExpired": "セッションの有効期限が切れました — もう一度ログインしてください",
       "connectNotAllowed": "このホストに接続する権限がありません",
+      "identityHidden": "{{identity}} のシークレットを表示できないため、別のアドレスには送信できません",
       "hostNeedsNewerVersion": "このホストにはより新しいバージョンの Voltius が必要です",
       "vaultLocked": "保管庫はロックされています",
       "vaultUnreadable": "このデバイスの保管庫は、お使いの鍵では開けません",

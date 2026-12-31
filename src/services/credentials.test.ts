@@ -21,6 +21,7 @@ vi.mock("@/stores/identityStore", () => ({
 vi.mock("@/stores/connectionStore", () => ({
   useConnectionStore: { getState: () => ({ connections: h.connections, teamConnections: {} }) },
   findAnyConnection: (id: string) => h.connections.find((c: { id: string }) => c.id === id),
+  allConnections: () => h.connections,
 }));
 vi.mock("@/services/permissionsFromStores", () => ({
   canConnect: async (vaultId: string | undefined, objectId: string) => h.can("CONNECT", vaultId ?? "", objectId),
@@ -173,4 +174,19 @@ test("a jump host with an unusable pick blocks the chain and names the jump host
   const err = await resolveJumpHosts(conn({ jump_hosts: [{ id: "j1", connection_id: "jump" }] })).catch((e) => e);
   expect(err).toBeInstanceOf(IdentityPickUnavailableError);
   expect(err.issue.connectionName).toBe("bastion");
+});
+
+test("a picked identity with hidden secrets is not sent to a jump host through one's own server", async () => {
+  const picked = { id: "ops", name: "ops", username: "deploy", vault_id: "t1", tags: [] };
+  h.identities = [picked];
+  h.snapshot.teams = [{ id: "t1" }];
+  h.snapshot.teamIdentities = { t1: [picked as never] };
+  h.snapshot.picks.byObject = { jump: "ops" };
+  h.connections = [conn({ id: "jump", vault_id: "t1" }), conn({ id: "mine", host: "mine.example" })];
+  h.can.mockImplementation((permission, _vaultId, objectId) =>
+    !(permission === "VIEW_SECRETS" && objectId === "ops") && !(permission === "EDIT_CONNECTIONS" && objectId === "jump"));
+  const via = (...ids: string[]) => conn({ id: "x", jump_hosts: ids.map((id) => ({ id, connection_id: id })) });
+
+  await expect(resolveJumpHosts(via("jump"))).resolves.toMatchObject([{ username: "deploy" }]);
+  await expect(resolveJumpHosts(via("mine", "jump"))).rejects.toThrow("ops");
 });

@@ -101,6 +101,7 @@
       "invalidSessionKey": "Session key must be 32 bytes",
       "sessionExpired": "Session expired — please log in again",
       "connectNotAllowed": "You don't have permission to connect to this host",
+      "identityHidden": "You can't view the secrets of {{identity}}, so it can't be sent to another address",
       "hostNeedsNewerVersion": "This host needs a newer version of Voltius",
       "vaultLocked": "Vault is locked",
       "vaultUnreadable": "This device's vault cannot be opened with your key",

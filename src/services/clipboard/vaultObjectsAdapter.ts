@@ -104,8 +104,11 @@ export function vaultObjectsAdapter(input: VaultObjectsAdapterInput): PageClipbo
     ...items.map(({ kind, id }) => ({ kind, id })),
     ...folderIds.flatMap((id) => subtreeItems(id).map(({ kind, obj }) => ({ kind, id: obj.id }))),
   ];
-  const plan = (items: ObjectRef[], folderIds: string[], destination: string, mode: "copy" | "cut") =>
-    planReferenceCascade(cat(), roots(items, folderIds), destination, mode);
+  const plan = (items: ObjectRef[], folderIds: string[], destination: string, mode: "copy" | "cut") => {
+    // A folder cut within its vault is only reparented: its contents, from other vaults too, stay put.
+    const leaving = mode === "copy" ? folderIds : folderIds.filter((id) => (folderOf(id)?.vault_id ?? "personal") !== destination);
+    return planReferenceCascade(cat(), roots(items, leaving), destination, mode);
+  };
 
   const linksOf = (kind: VaultClipboardKind, obj: VaultObject) =>
     (state.active ? relinkedFields(kind, obj, state.remap) : {});
@@ -147,7 +150,7 @@ export function vaultObjectsAdapter(input: VaultObjectsAdapterInput): PageClipbo
     can: (permission, vaultId, objectId) => input.can(permission as Permission, vaultId, objectId),
     setSelection: input.setSelection,
 
-    folderContentKinds: (folderId) => [...new Set(subtreeItems(folderId).map((i) => i.kind))],
+    folderContents: (folderId) => subtreeItems(folderId).map(({ kind, obj }) => ({ kind, id: obj.id })),
     danglingKinds: (items, folderIds, destination) =>
       [...new Set(plan(items, folderIds, destination, "copy").map((t) => t.kind))],
     planCascade: (items, folderIds, destination, mode) =>

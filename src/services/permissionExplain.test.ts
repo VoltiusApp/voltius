@@ -145,7 +145,7 @@ describe("explainBit", () => {
   });
 
   it("team_deny_last_beats_member_allow", () => {
-    const e = explain(B.EDIT_CONNECTIONS, B.VIEW | B.EDIT_CONNECTIONS, 0, rules({ member_allow: B.EDIT_CONNECTIONS }), false);
+    const e = explain(B.EDIT_CONNECTIONS, MEMBER | B.EDIT_CONNECTIONS, 0, rules({ member_allow: B.EDIT_CONNECTIONS }), false);
     expect(e.allowed).toBe(true);
     const denied = explainBit(B.EDIT_CONNECTIONS, {
       roles: [role("base", B.VIEW)], member: { role_ids: ["base"], permission_deny: B.EDIT_CONNECTIONS },
@@ -157,7 +157,7 @@ describe("explainBit", () => {
 
   it("locked_drops_custom_roles_and_rule_allows", () => {
     const input = {
-      roles: [role("custom", B.VIEW | B.EDIT_KEYS, false), role("builtin", B.VIEW)],
+      roles: [role("custom", MEMBER | B.EDIT_KEYS, false), role("builtin", B.VIEW)],
       member: { role_ids: ["custom", "builtin"] }, layers: rules({ everyone_allow: B.EDIT_KEYS }),
     };
     expect(explainBit(B.EDIT_KEYS, { ...input, locked: false }).allowed).toBe(true);
@@ -180,6 +180,14 @@ describe("explainBit", () => {
     const e = explain(B.VIEW_SECRETS, B.VIEW | B.VIEW_SECRETS, 0, null, false);
     expect(e.allowed).toBe(false);
     expect(e.decidedBy).toEqual({ kind: "needsConnect", effect: "remove" });
+  });
+
+  it.each([B.EDIT_CONNECTIONS, B.EDIT_IDENTITIES, B.EDIT_KEYS])("edit bit %i needs View secrets", (bit) => {
+    const e = explain(bit, B.VIEW | B.CONNECT | bit, 0, null, false);
+    expect(e.allowed).toBe(false);
+    expect(e.decidedBy).toEqual({ kind: "needsViewSecrets", effect: "remove" });
+    expect(explain(bit, MEMBER | bit, 0, rules({ everyone_deny: B.VIEW_SECRETS }), false).decidedBy?.kind).toBe("needsViewSecrets");
+    expect(explain(bit, B.ADMINISTRATOR, B.VIEW_SECRETS, null, false).decidedBy?.kind).toBe("needsViewSecrets");
   });
 
   it("notShown_is_silent_when_the_bit_was_never_granted", () => {

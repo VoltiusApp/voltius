@@ -109,7 +109,9 @@ export interface PluginKey extends PluginObjectPlacement {
   id: string;
   name?: string;
   key_type?: string;
+  certificate?: string;
   tags: string[];
+  pinned?: boolean;
 }
 
 export interface PluginIdentity extends PluginObjectPlacement {
@@ -118,6 +120,7 @@ export interface PluginIdentity extends PluginObjectPlacement {
   username: string;
   key_id?: string;
   tags: string[];
+  pinned?: boolean;
 }
 
 export interface PluginSnippet extends PluginObjectPlacement {
@@ -130,16 +133,20 @@ export interface PluginSnippet extends PluginObjectPlacement {
   /** Empty means the snippet offers itself everywhere. */
   only_for_connection_tags: string[];
   only_for_distros: string[];
+  /** The saved hosts it runs on, and nowhere else. Absent, it runs anywhere. */
+  targets?: import("@/types").SnippetTargets;
 }
 
 export interface PluginSnippetInput {
   name: string;
   steps: import("@/types").SnippetStep[];
-  description?: string;
+  /** null clears it, like `targets`. */
+  description?: string | null;
   tags?: string[];
   favorite?: boolean;
   only_for_connection_tags?: string[];
   only_for_distros?: string[];
+  targets?: import("@/types").SnippetTargets | null;
   folder_id?: string;
   vault_id?: string;
 }
@@ -302,7 +309,8 @@ export interface PluginPortForwardInput {
   tunnel_type: import("@/types").TunnelType;
   bind_host?: string;
   target_host?: string;
-  description?: string;
+  /** null clears it. */
+  description?: string | null;
   connection_ids?: string[];
   folder_id?: string;
   vault_id?: string;
@@ -340,6 +348,9 @@ export interface PluginFolder {
   vaultId: string;
   parentFolderId: string | null;
   team: boolean;
+  color?: string;
+  icon?: string;
+  pinned?: boolean;
 }
 
 /**
@@ -981,7 +992,7 @@ export interface PluginAPI {
   keys: {
     list(): Promise<PluginKey[]>;
     /** Creates a key entry and stores private/public content in the vault. */
-    create(data: { name?: string; key_type?: string; tags?: string[] }, privateKey: string, publicKey?: string): Promise<PluginKey>;
+    create(data: { name?: string; key_type?: string; certificate?: string; tags?: string[]; pinned?: boolean }, privateKey: string, publicKey?: string): Promise<PluginKey>;
     /** Metadata only; key material is never changed. certificate null removes it. */
     update(id: string, data: { name?: string; tags?: string[]; certificate?: string | null; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
@@ -993,7 +1004,7 @@ export interface PluginAPI {
   // Identities (requires identities:*)
   identities: {
     list(): Promise<PluginIdentity[]>;
-    create(data: { name?: string; username: string; key_id?: string; tags?: string[] }): Promise<PluginIdentity>;
+    create(data: { name?: string; username: string; key_id?: string; tags?: string[]; pinned?: boolean }): Promise<PluginIdentity>;
     /** Personal and local vaults only. key_id null detaches the key. */
     update(id: string, data: { name?: string; username?: string; key_id?: string | null; tags?: string[]; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
@@ -1032,7 +1043,7 @@ export interface PluginAPI {
     delete(id: string, opts?: { cascade?: boolean }): Promise<void>;
   };
 
-  // Saved snippets (requires snippets:read / snippets:write, and snippets:run for `run`)
+  // Saved snippets (requires snippets:read / snippets:write, and snippets:run for `run` and to set `targets`)
   snippets: {
     list(): Promise<PluginSnippet[]>;
     create(input: PluginSnippetInput): Promise<PluginSnippet>;

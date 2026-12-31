@@ -29,3 +29,20 @@ test("no session opens the page without a token", async () => {
   await openPortal();
   expect(h.openUrl).toHaveBeenCalledWith("https://app.voltius.app/account");
 });
+
+test("an upgrade is appended after the token for a cloud account", async () => {
+  h.keychain = { server_url: "https://api.voltius.app", jwt: "cloud.jwt" };
+  await openPortal({ upgrade: "business" });
+  expect(h.openUrl).toHaveBeenCalledWith("https://app.voltius.app/account?token=cloud.jwt&upgrade=business");
+});
+
+test("an upgrade from a self-hosted account carries no token", async () => {
+  h.keychain = { server_url: "https://voltius.example.com", jwt: "self.hosted.jwt" };
+  await openPortal({ upgrade: "business" });
+  expect(h.openUrl).toHaveBeenCalledWith("https://app.voltius.app/account?upgrade=business");
+});
+
+test("reports false when the browser refuses to open", async () => {
+  h.openUrl.mockRejectedValue(new Error("nope"));
+  await expect(openPortal({ upgrade: "teams" })).resolves.toBe(false);
+});

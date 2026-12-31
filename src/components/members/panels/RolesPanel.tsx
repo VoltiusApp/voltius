@@ -7,8 +7,8 @@ import { ColorSwatches } from "@/components/shared/ColorSwatches";
 import { type Permission, PERM_BITS, usePermissions } from "@/hooks/usePermission";
 import { whenWritable } from "@/services/previewGuard";
 import { useGreyedUnless } from "@/hooks/useGreyedUnless";
-import { PERMISSION_GROUPS, type PermissionGroupKey } from "@/services/permissions";
-import { permissionLabel, roleLabel } from "@/components/members/roleChips";
+import { maskFromLayers, PERMISSION_GROUPS, unmetRequirement, type PermissionGroupKey } from "@/services/permissions";
+import { needsPermission, permissionLabel, roleLabel } from "@/components/members/roleChips";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { BusinessLockCard } from "@/components/shared/BusinessLockBanner";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
@@ -48,17 +48,23 @@ function PermissionRow({
   const bit = PERM_BITS[perm];
   const checked = (value & bit) !== 0;
   const tLabel = permissionLabel(t, perm);
-  const tDesc = t(`settings.vaults.rolesPanel.perm.${perm}`);
+  const unmet = unmetRequirement(perm, maskFromLayers(value, null, 0, false));
+  const blocked = unmet !== null && !checked && !readOnly;
+  const inert = readOnly || blocked;
+  const tDesc = unmet && (checked || blocked)
+    ? needsPermission(t, unmet)
+    : t(`settings.vaults.rolesPanel.perm.${perm}`);
   return (
     <label
-      className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors${size === "touch" ? " min-h-12" : ""}`}
+      className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors${size === "touch" ? " min-h-12" : ""}${blocked ? " opacity-50" : ""}`}
+      aria-disabled={blocked || undefined}
       style={{
         background: checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent",
-        cursor: readOnly ? "default" : "pointer",
+        cursor: inert ? "default" : "pointer",
       }}
-      onMouseEnter={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)"; }}
-      onMouseLeave={(e) => { if (!readOnly) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent"; }}
-      onClick={() => { if (!readOnly) onToggle(bit); }}
+      onMouseEnter={(e) => { if (!inert) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 12%, transparent)" : "var(--t-bg-elevated)"; }}
+      onMouseLeave={(e) => { if (!inert) (e.currentTarget as HTMLLabelElement).style.background = checked ? "color-mix(in srgb, var(--t-accent) 8%, transparent)" : "transparent"; }}
+      onClick={() => { if (!inert) onToggle(bit); }}
     >
       <CheckboxBox checked={checked} />
       <div className="flex-1 min-w-0">

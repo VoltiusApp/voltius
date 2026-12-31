@@ -687,6 +687,7 @@
           "teamDenyLast": "{{name}} kullanıcısının kendi ekip genelindeki reddi {{folder}} kuralına üstün gelir",
           "noView": "{{name}} için gizli, bu yüzden başka hiçbir şey uygulanmaz",
           "needsConnect": "Gizli bilgiler Bağlan gerektirir; {{name}} burada buna sahip değil",
+          "needsViewSecrets": "Bu düzenleme Gizli bilgileri görüntüle gerektirir; {{name}} burada buna sahip değil",
           "ruleNotShown": "{{folder}} üzerindeki bir kuralla belirlendi"
         }
       },

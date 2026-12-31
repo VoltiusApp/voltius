@@ -684,8 +684,13 @@
         "proratedNote": "將依目前帳單週期剩餘天數按比例立即計費。",
         "processing": "處理中……",
         "buyAndInvite_other": "購買 {{count}} 個席位並邀請",
+        "paymentOpen": "付款尚未完成。請在瀏覽器中支付帳單，然後返回此處。付款後席位會自動新增。",
+        "paymentDone": "付款已完成，席位已新增。",
+        "continue": "繼續",
+        "openInvoice": "開啟帳單",
         "errorNotConnected": "尚未連線至伺服器",
         "errorNoSubscription": "找不到有效的訂閱方案",
+        "errorSeatsBelowMembers": "您有 {{used}} 位成員。請先移除成員，再將席位減少到 {{used}} 個以下。",
         "errorUpdateSeats": "無法更新席位：{{status}}"
       }
     },

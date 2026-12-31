@@ -150,3 +150,10 @@ test("role_chips_stay_compact_on_mobile_and_keep_the_blurb_on_desktop", () => {
   expect(chip().parentElement!.childElementCount).toBe(1);
   expect(chip().className).toContain("min-h-12");
 });
+
+test("an_edit_that_needs_view_secrets_says_so", () => {
+  usePreviewStore.setState({ draft: { role_ids: ["r-mem"], allow: PERM_BITS.CONNECT | PERM_BITS.EDIT_KEYS, deny: 0 }, result: response(true) });
+  useTeamStore.setState({ membersByTeam: { "team-1": [makeMember("admin", ["r-admin"]), makeMember("bob", ["r-mem"], { permission_allow: PERM_BITS.EDIT_KEYS })] } });
+  render(<MemberAccessPanel />);
+  expect(screen.getByText(/^shared\.permissions\.section\.requiresConnect/)).toBeTruthy();
+});

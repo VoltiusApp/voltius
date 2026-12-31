@@ -33,7 +33,10 @@ vi.mock("@/hooks/useUserSearch", () => ({
   }),
 }));
 vi.mock("@/stores/subscriptionStore", () => ({
-  useSubscriptionStore: () => ({ usedSeats: h.usedSeats, effectiveSeats: 10, load: vi.fn() }),
+  useSubscriptionStore: Object.assign(
+    () => ({ usedSeats: h.usedSeats, effectiveSeats: 10, load: vi.fn() }),
+    { getState: () => ({ usedSeats: h.usedSeats, effectiveSeats: 10 }) },
+  ),
 }));
 vi.mock("@/hooks/useCanBuySeats", () => ({ useCanBuySeats: () => h.canBuySeats }));
 vi.mock("@/components/settings/BuySeatsModal", () => ({
@@ -93,13 +96,13 @@ test("blank name is not sent", async () => {
   );
 });
 
-test("a name typed before buying seats does not leak into the next invite", () => {
+test("a name typed before buying seats does not leak into the next invite", async () => {
   h.usedSeats = 10;
   renderPanel(true);
   const input = screen.getByLabelText("members.invite.nameLabel") as HTMLInputElement;
   fireEvent.change(input, { target: { value: "Jan" } });
   fireEvent.click(screen.getByText("members.invite.inviteArrow"));
-  fireEvent.click(screen.getByText("seats-bought"));
+  fireEvent.click(await screen.findByText("seats-bought"));
   expect(input.value).toBe("");
 });
 

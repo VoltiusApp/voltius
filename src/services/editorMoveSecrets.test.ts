@@ -39,6 +39,7 @@ vi.mock("@/services/secretRouting", async (importOriginal) => {
     removeSecretAt: (...a: Parameters<typeof remove>) => h.remove(...a),
   };
 });
+vi.mock("@/services/permissionsFromStores", () => ({ canFromStoresAsync: async () => () => true }));
 vi.mock("@/services/vault", () => ({
   storeSecret: (k: string, v: string) => h.write(h.teamOf(h.location.vault), k, v),
   deleteSecret: (k: string) => h.remove(h.teamOf(h.location.vault), k),

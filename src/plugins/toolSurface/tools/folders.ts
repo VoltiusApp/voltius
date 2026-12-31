@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import type { PluginFolderKind } from "@/plugins/api";
-import { makeGate, objectOp } from "./helpers";
+import { FOLDER } from "@/plugins/objectTables";
+import { makeGate, objectOp, toPatch } from "./helpers";
 
 export const FOLDER_PERMISSIONS = ["folders:read", "folders:write", "audit"] as const;
 
@@ -58,18 +59,10 @@ export function buildFolderTools(ports: ToolSurfacePorts): Tool[] {
         "Rename a folder or change its color, icon or pin; only the fields given are altered, and null "
         + "clears a color or icon. Team vaults are refused.",
       risk: "prompt",
-      schema: z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        color: z.string().nullable().optional(),
-        icon: z.string().nullable().optional(),
-        pinned: z.boolean().optional(),
-      }),
+      schema: z.object({ ...FOLDER.patch, id: z.string() }),
       execute: async (raw) =>
-        op("folder_update", "agent.object_updated", { objectType: "folder", objectId: String(raw.id) }, raw, (a) => {
-          const { id, ...patch } = a as Record<string, never>;
-          return ports.api.folders.update(id, patch);
-        }),
+        op("folder_update", "agent.object_updated", { objectType: "folder", objectId: String(raw.id) }, raw, (a) =>
+          ports.api.folders.update(String(a.id), toPatch(a))),
     },
     {
       name: "folder_delete",

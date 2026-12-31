@@ -682,8 +682,13 @@
         "processing": "処理中…",
         "buyAndInvite_one": "{{count}} シートを購入して招待",
         "buyAndInvite_other": "{{count}} シートを購入して招待",
+        "paymentOpen": "支払いがまだ完了していません。ブラウザーで請求書を支払ってから、ここに戻ってください。シートは支払い後に追加されます。",
+        "paymentDone": "支払いが完了し、シートが追加されました。",
+        "continue": "続ける",
+        "openInvoice": "請求書を開く",
         "errorNotConnected": "サーバーに接続されていません",
         "errorNoSubscription": "有効なサブスクリプションが見つかりません",
+        "errorSeatsBelowMembers": "メンバーが {{used}} 人います。シート数を {{used}} 未満にする前に、メンバーを削除してください。",
         "errorUpdateSeats": "シートの更新に失敗しました：{{status}}"
       }
     },

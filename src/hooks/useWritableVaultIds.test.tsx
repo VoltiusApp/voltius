@@ -59,7 +59,7 @@ test("member with EDIT_CONNECTIONS on a team vault → returns team id", async (
   useTeamStore.setState({
     teams: [{ id: "team-1", role_ids: ["r1"] }],
     membersByTeam: { "team-1": [member("me", ["r1"])] },
-    rolesByTeam: { "team-1": [role("r1", PERM_BITS.EDIT_CONNECTIONS)] },
+    rolesByTeam: { "team-1": [role("r1", PERM_BITS.EDIT_CONNECTIONS | PERM_BITS.VIEW_SECRETS | PERM_BITS.CONNECT)] },
   } as never);
   const { result } = renderHook(() => useDefaultVaultId());
   await waitFor(() => expect(result.current).toBe("team-1"));

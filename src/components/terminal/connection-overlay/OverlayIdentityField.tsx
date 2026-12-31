@@ -4,6 +4,7 @@ import { useIdentityStore } from "@/stores/identityStore";
 import { usePermissions } from "@/hooks/usePermission";
 import { useConnection } from "@/hooks/useAllConnections";
 import { NO_CONNECTION, useCredentialPlan } from "@/hooks/useCredentialPlan";
+import { useIdentityBlockedReason } from "@/hooks/useIdentityBlockedReason";
 import { useTeamName } from "@/hooks/useTeamName";
 import { useVaultScopedItems } from "@/hooks/useVaultScopedItems";
 import { Pills } from "@/components/shared/Pills";
@@ -46,6 +47,7 @@ export function OverlayIdentityField({
   const shared = teamId ? groups.shared : personal;
   const own = picksOffered ? groups.own : undefined;
   const vaultName = useTeamName(teamId);
+  const blockedReason = useIdentityBlockedReason(connection);
   const canEditHost = !!teamId && !!connectionId && can("EDIT_CONNECTIONS", teamId, connectionId);
   const kind = identityId && isOwn(identityId) ? "own" : "team";
   const showTarget = picksOffered && !!identityId && !repairVia;
@@ -63,6 +65,7 @@ export function OverlayIdentityField({
         identities={shared}
         ownIdentities={own}
         sharedLabel={t("connections.identitySelector.sharedGroup", { vault: vaultName })}
+        blockedReason={blockedReason}
         onChange={onIdentityChange}
         onGoToKeychain={onGoToKeychain}
       />

@@ -1,11 +1,11 @@
 import type { RuleLayers } from "@/services/permissionPreview";
-import { appliesViaRole, basePermissions, foldRuleLayers, PERM_BITS, type RuleEntry, type RuleLayerDef } from "@/services/permissions";
+import { ALL_PERMISSION_BITS, appliesViaRole, basePermissions, foldRuleLayers, PERM_BITS, withDependencies, type RuleEntry, type RuleLayerDef } from "@/services/permissions";
 import type { TeamRole } from "@/services/teamService";
 
 export type StepKind =
   | "roles" | "teamAllow" | "teamDeny" | "administrator"
   | RuleLayerDef["kind"]
-  | "noView" | "needsConnect" | "ruleNotShown";
+  | "noView" | "needsConnect" | "needsViewSecrets" | "ruleNotShown";
 
 export interface ExplainStep { kind: StepKind; effect: "grant" | "remove"; roleIds?: string[] }
 export interface Explanation { allowed: boolean; steps: ExplainStep[]; decidedBy: ExplainStep | null }
@@ -28,6 +28,9 @@ export function explainBit(bit: number, input: ExplainInput): Explanation {
     steps.push({ kind, effect: next ? "grant" : "remove", ...(roleIds && { roleIds }) });
     on = next;
   };
+  const dropUnmet = (mask: number) => {
+    if (on && !(withDependencies(mask) & bit)) set(bit & SECRET_BITS ? "needsConnect" : "needsViewSecrets", false);
+  };
   const done = (): Explanation => ({ allowed: on, steps, decidedBy: steps[steps.length - 1] ?? null });
 
   const teamDeny = member.permission_deny ?? 0;
@@ -39,6 +42,7 @@ export function explainBit(bit: number, input: ExplainInput): Explanation {
   const base = basePermissions(member, roles, locked);
   if (base & PERM_BITS.ADMINISTRATOR) {
     if (!on && !(teamDeny & bit)) set("administrator", true);
+    dropUnmet(ALL_PERMISSION_BITS & ~teamDeny);
     return done();
   }
 
@@ -54,7 +58,7 @@ export function explainBit(bit: number, input: ExplainInput): Explanation {
       .map((e) => e.subject_id!);
     return [...new Set(ids)];
   };
-  const probe = bit | PERM_BITS.VIEW | PERM_BITS.CONNECT;
+  const probe = bit | PERM_BITS.VIEW | PERM_BITS.CONNECT | PERM_BITS.VIEW_SECRETS;
   const p = layers
     ? foldRuleLayers(base & probe, layers, teamDeny, locked, (layer, before, after) => {
       if ((before ^ after) & bit) set(layer.kind, (after & bit) !== 0, roleIdsCarryingBit(layer.kind));
@@ -63,8 +67,8 @@ export function explainBit(bit: number, input: ExplainInput): Explanation {
 
   if (layers && !(p & PERM_BITS.VIEW)) {
     if (on) set("noView", false);
-  } else if (on && (bit & SECRET_BITS) && !(p & PERM_BITS.CONNECT)) {
-    set("needsConnect", false);
+  } else {
+    dropUnmet(p);
   }
   return done();
 }

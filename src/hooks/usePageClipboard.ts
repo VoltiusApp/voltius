@@ -100,7 +100,7 @@ function liveAdapter(ref: { current: PageClipboardAdapter }, target?: Target): C
     targetVaultId: () => (target ? target.vaultId : ref.current.targetVaultId()),
     rootVaultIds: () => ref.current.rootVaultIds?.() ?? [],
     folderIdOf: (id) => ref.current.folderIdOf(id),
-    folderContentKinds: (id) => ref.current.folderContentKinds(id),
+    folderContents: (id) => ref.current.folderContents(id),
     danglingKinds: (items, folderIds, destination) =>
       ref.current.danglingKinds?.(items, folderIds, destination) ?? [],
     planCascade: ref.current.planCascade

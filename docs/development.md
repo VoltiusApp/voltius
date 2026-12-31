@@ -47,6 +47,12 @@ The binary lands in `target/<target>/release/` (here `voltius.exe`), owned by yo
 
 Other targets from `rustup target list` are untested.
 
+## Adding a field to a saved object
+
+Snippets, port forwarding rules, identities, keys and folders are described field by field in `src/plugins/objectTables.ts`, hosts in `src/plugins/toolSurface/tools/connections.ts`. The MCP tool schemas come from there, and so do reads and partial updates, except for hosts. After adding a field to the object's `FormData` type, `tsc` fails until the field has a schema there or is marked `hidden` with a reason. The schema must match the type exactly, nested fields included, or be marked `narrowed`.
+
+Hide a field, or give it its own permission, if it can hold a secret or make something run.
+
 ## Tech stack
 
 | Layer       | Tech                               |

@@ -101,9 +101,10 @@ const adapterFor = (
   ports: VaultObjectPorts,
   target: { folderId?: string | null; vaultId: string | null },
   state?: PasteState,
+  can: (permission: string, vaultId: string, objectId?: string) => boolean = () => true,
 ) =>
   headlessVaultObjectsAdapter({
-    tab, ports, can: () => true, folderId: target.folderId ?? null, vaultId: target.vaultId,
+    tab, ports, can, folderId: target.folderId ?? null, vaultId: target.vaultId,
     accessibleVaultIds: ["personal", "team"], state,
   });
 
@@ -234,6 +235,66 @@ describe("vaultObjectsAdapter", () => {
     const same = memoryPorts({ rules: [rule("r")], folders: [folder("f", { object_type: "port_forwarding" })] });
     await paste(adapterFor("port-forwarding", same.ports, { folderId: "f", vaultId: null }), "cut", [{ id: "r", kind: "port_forward" }]);
     expect(same.ports.moveRuleFolder).toHaveBeenCalledWith("r", "f");
+  });
+
+  it.each(["copy", "cut"] as const)("keeps a folder in its team vault on %s while one host in it hides its secrets", async (mode) => {
+    const { w, ports } = memoryPorts({
+      folders: [folder("root", { vault_id: "team" })],
+      connections: [conn("open", { folder_id: "root", vault_id: "team" }), conn("hidden", { folder_id: "root", vault_id: "team" })],
+    });
+    const can = (permission: string, _vault: string, id?: string) => !(id === "hidden" && permission === "VIEW_SECRETS");
+    const r = await paste(adapterFor("hosts", ports, { vaultId: "personal" }, undefined, can), mode, [], ["root"]);
+    expect(r.blocked).toEqual(["VIEW_SECRETS"]);
+    expect(w.connections.map((c) => c.vault_id)).toEqual(["team", "team"]);
+  });
+
+  describe("a personal folder holding a team host whose secrets are hidden", () => {
+    const world = () => memoryPorts({
+      folders: [folder("f"), folder("g")],
+      connections: [conn("mine", { folder_id: "f" }), conn("h", { folder_id: "f", vault_id: "team" })],
+    });
+    const can = (permission: string, vaultId: string) => !(vaultId === "team" && /^(VIEW|COPY)_SECRETS$/.test(permission));
+
+    it.each([
+      ["copy", null], ["copy", "personal"], ["copy", "private-2"], ["cut", "private-2"],
+    ] as const)("is refused whole on %s to %s", async (mode, vaultId) => {
+      const { w, ports } = world();
+      const r = await paste(adapterFor("hosts", ports, { vaultId }, undefined, can), mode, [], ["f"]);
+      expect(r.blocked).toEqual(["VIEW_SECRETS", "COPY_SECRETS"]);
+      expect(w.connections.map((c) => c.vault_id)).toEqual(["personal", "team"]);
+      expect(w.folders.map((f) => f.vault_id)).toEqual(["personal", "personal"]);
+    });
+
+    it("still moves within its vault, leaving the host in the team", async () => {
+      const { w, ports } = world();
+      const r = await paste(adapterFor("hosts", ports, { folderId: "g", vaultId: null }, undefined, can), "cut", [], ["f"]);
+      expect(r.moved).toBe(1);
+      expect(ports.moveFolder).toHaveBeenCalledWith("f", "g");
+      expect(w.connections.map((c) => c.vault_id)).toEqual(["personal", "team"]);
+    });
+  });
+
+  it("leaves a team host's identity in the team when its personal folder moves within the personal vault", async () => {
+    const { w, ports } = memoryPorts({
+      folders: [folder("f"), folder("g")],
+      connections: [conn("h", { folder_id: "f", vault_id: "team", identity_id: "i" })],
+      identities: [identity("i", { vault_id: "team" })],
+    });
+    const r = await paste(adapterFor("hosts", ports, { folderId: "g", vaultId: null }), "cut", [], ["f"]);
+    expect(r.moved).toBe(1);
+    expect(ports.moveFolder).toHaveBeenCalledWith("f", "g");
+    expect(w.identities.map((i) => [i.id, i.vault_id])).toEqual([["i", "team"]]);
+  });
+
+  it("leaves a host where it is while the identity it would carry along hides its secrets", async () => {
+    const { w, ports } = memoryPorts({
+      connections: [conn("a", { vault_id: "team", identity_id: "i" })],
+      identities: [identity("i", { vault_id: "team" })],
+    });
+    const can = (permission: string, _vault: string, id?: string) => !(id === "i" && permission === "VIEW_SECRETS");
+    const r = await paste(adapterFor("hosts", ports, { vaultId: "personal" }, undefined, can), "copy", [{ id: "a", kind: "connection" }]);
+    expect(r.blocked).toEqual(["VIEW_SECRETS"]);
+    expect(w.identities).toHaveLength(1);
   });
 
   it("deletes each id through the store method for its kind", async () => {
