@@ -148,7 +148,7 @@ export function buildTeamVaultTransferPlan(input: BuildTransferPlanInput): TeamV
     if (input.operation === "move") addPermission(sourcePermissions, "EDIT_SNIPPETS");
   }
 
-  if (input.operation === "copy" && (connections.size > 0 || identities.size > 0 || keys.size > 0)) {
+  if (connections.size > 0 || identities.size > 0 || keys.size > 0) {
     addPermission(sourcePermissions, "VIEW_SECRETS");
     addPermission(sourcePermissions, "COPY_SECRETS");
   }
@@ -159,6 +159,7 @@ export function buildTeamVaultTransferPlan(input: BuildTransferPlanInput): TeamV
   }
   const checkSource = (items: Iterable<{ id: string; vault_id?: string }>, edit: TeamVaultPermission, hasSecrets: boolean) => {
     for (const item of items) {
+      if (vaultIdOf(item) === input.targetVaultId) continue;
       for (const permission of sourcePermissions) {
         const applies = permission === edit || (hasSecrets && (permission === "VIEW_SECRETS" || permission === "COPY_SECRETS"));
         if (applies && !input.can(permission, vaultIdOf(item), item.id)) deniedReasons.push(`Missing ${permission} on ${item.id}`);

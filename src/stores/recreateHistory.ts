@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { useHistoryStore } from "@/stores/historyStore";
-import { SECRET_OBJECT_KINDS, secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
+import { isSecretKind, secretKeysFor, type SecretObjectKind } from "@/services/teamVaultSecretKeys";
 import { saveTeamVaultObject, type PersistableTeamObject } from "@/services/teamObjectPersistence";
 import { teamSecretCache } from "@/services/teamSecretCache";
 import type { TeamObjectType } from "@/services/teamObjects";
@@ -60,9 +60,6 @@ interface TeamDeleteOptions<T extends PersistableTeamObject> {
   putBack: (item: T) => void;
   remove: (id: string) => Promise<void>;
 }
-
-const isSecretKind = (type: TeamObjectType): type is SecretObjectKind =>
-  (SECRET_OBJECT_KINDS as readonly string[]).includes(type);
 
 export function pushTeamDeleteHistory<T extends PersistableTeamObject>(opts: TeamDeleteOptions<T>): void {
   const { teamId, type, item } = opts;

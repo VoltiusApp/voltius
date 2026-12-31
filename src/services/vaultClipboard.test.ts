@@ -11,7 +11,7 @@ function adapter(over: Partial<ClipboardAdapter> = {}): ClipboardAdapter {
     targetFolderId: () => "dest",
     targetVaultId: () => "personal",
     folderIdOf: () => null,
-    folderContentKinds: () => [],
+    folderContents: () => [],
     canMoveFolder: () => true,
     moveItems: vi.fn(async () => {}),
     moveFolder: vi.fn(async () => {}),
@@ -340,6 +340,47 @@ test("a cross-vault undo with full permissions still moves everything back", asy
   expect(useHistoryStore.getState().canRedo).toBe(true);
 });
 
+const hidden = (...missing: string[]) => (permission: string, vaultId: string) =>
+  vaultId !== "team-1" || !missing.includes(permission);
+
+test.each(["VIEW_SECRETS", "COPY_SECRETS"])("a host cannot be copied out of a team vault without %s there", async (missing) => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden(missing) });
+  const r = await pasteFromClipboard({ ...cut, mode: "copy" }, a);
+  expect(a.duplicateItems).not.toHaveBeenCalled();
+  expect(r).toMatchObject({ created: 0, blocked: [missing] });
+});
+
+test("a host cannot be moved out of a team vault without its secrets being readable", async () => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden("VIEW_SECRETS") });
+  const r = await pasteFromClipboard(cut, a);
+  expect(a.moveItems).not.toHaveBeenCalled();
+  expect(r.blocked).toEqual(["VIEW_SECRETS"]);
+});
+
+test("a snippet leaves a team vault without any right to its secrets", async () => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden("VIEW_SECRETS", "COPY_SECRETS") });
+  const r = await pasteFromClipboard({ ...cut, mode: "copy", items: [{ id: "s1", kind: "snippet" }] }, a);
+  expect(r).toMatchObject({ created: 1 });
+});
+
+test.each(["undo", "redo"] as const)("%s of a move out of a team vault is refused once its secrets are hidden", async (step) => {
+  resetHistory();
+  let vault = step === "undo" ? "personal" : "team-1";
+  let can: (permission: string, vaultId: string) => boolean = () => true;
+  const a = adapter({
+    targetVaultId: () => (step === "undo" ? "team-1" : "personal"),
+    vaultIdOf: () => vault,
+    moveItems: vi.fn(async (_ids: string[], _folderId, vaultId) => { vault = vaultId ?? vault; }),
+    can: (permission, vaultId) => can(permission, vaultId),
+  });
+  await pasteFromClipboard(cut, a);
+  if (step === "redo") await useHistoryStore.getState().undo();
+  expect(vault).toBe("team-1");
+  can = hidden("VIEW_SECRETS");
+  await useHistoryStore.getState()[step]();
+  expect(vault).toBe("team-1");
+});
+
 test("undo of a copy paste is refused when the destination vault permission is gone", async () => {
   resetHistory();
   const revoked = { vaultId: null as string | null };
@@ -399,7 +440,7 @@ test("the source check covers folder contents, not kinds the folder only referen
   const a = adapter({
     vaultIdOf: () => "team-a",
     targetVaultId: () => "team-b",
-    folderContentKinds: () => ["connection"],
+    folderContents: () => [{ id: "c1", kind: "connection" }],
     danglingKinds: () => [],
     // Full rights over what actually moves; no EDIT_IDENTITIES anywhere.
     can: (permission, vaultId) =>

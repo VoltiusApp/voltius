@@ -216,7 +216,7 @@ const clipboardAdapter = (): PageClipboardAdapter => ({
   targetFolderId: () => null,
   targetVaultId: () => null,
   folderIdOf: () => null,
-  folderContentKinds: () => [],
+  folderContents: () => [],
   canMoveFolder: () => true,
   moveItems,
   moveFolder: vi.fn(async () => {}),

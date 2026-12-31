@@ -147,7 +147,7 @@ export function vaultObjectsAdapter(input: VaultObjectsAdapterInput): PageClipbo
     can: (permission, vaultId, objectId) => input.can(permission as Permission, vaultId, objectId),
     setSelection: input.setSelection,
 
-    folderContentKinds: (folderId) => [...new Set(subtreeItems(folderId).map((i) => i.kind))],
+    folderContents: (folderId) => subtreeItems(folderId).map(({ kind, obj }) => ({ kind, id: obj.id })),
     danglingKinds: (items, folderIds, destination) =>
       [...new Set(plan(items, folderIds, destination, "copy").map((t) => t.kind))],
     planCascade: (items, folderIds, destination, mode) =>
