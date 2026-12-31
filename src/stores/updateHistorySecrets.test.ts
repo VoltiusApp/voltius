@@ -13,6 +13,7 @@ vi.mock("@/services/teamObjectPersistence", () => ({
 vi.mock("@/services/sync", () => ({ scheduleSync: vi.fn() }));
 vi.mock("@/services/account", () => ({ isServerMode: async () => false }));
 vi.mock("@/services/auditMutations", () => ({ reportAuditMutation: vi.fn() }));
+vi.mock("@/services/permissionsFromStores", () => ({ canFromStoresAsync: async () => () => true }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/secretRouting", () => ({
   readSecretAt: h.read, writeSecretAt: h.write, removeSecretAt: h.remove,

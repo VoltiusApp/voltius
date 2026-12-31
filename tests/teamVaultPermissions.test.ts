@@ -77,7 +77,7 @@ test("folder transfer includes nested folders and descendant objects", () => {
   expect([...plan.connections.keys()]).toEqual(["host-1"]);
   expect(plan.allowed).toBe(true);
   expect(plan.destinationPermissions.sort()).toEqual(["EDIT_CONNECTIONS", "EDIT_FOLDERS"]);
-  expect(plan.sourcePermissions.sort()).toEqual(["EDIT_CONNECTIONS", "EDIT_FOLDERS"]);
+  expect(plan.sourcePermissions.sort()).toEqual(["COPY_SECRETS", "EDIT_CONNECTIONS", "EDIT_FOLDERS", "VIEW_SECRETS"]);
 });
 
 test("target is denied when destination lacks required dependency permission", () => {
