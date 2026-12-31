@@ -14,7 +14,7 @@ import { localSyncContext, usePlatform } from "@/utils/platform";
 import { AgreeToTerms, Input, MasterPasswordNote, OrDivider, emailError, newPasswordProblem } from "./authParts";
 import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { getAccountId } from "@/services/authTokens";
-import { tryAsTyped } from "@/services/recoveryKey";
+import { tryAsTyped } from "@/services/tryAsTyped";
 import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
 import { useLocalUpgrade } from "./useLocalUpgrade";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";

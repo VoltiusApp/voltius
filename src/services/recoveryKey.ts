@@ -1,5 +1,3 @@
-import { TwoFactorRequiredError } from "@/services/twoFactorProof";
-
 // Crockford's base32: no I, L, O or U, so a key copied by hand has one reading.
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const LENGTH = 32;
@@ -10,18 +8,6 @@ const grouped = (chars: string): string => chars.match(/.{4}/g)!.join("-");
 export function generateRecoveryKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));
   return grouped(Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join(""));
-}
-
-/** Runs `submit` with what was typed, then once more with the key it spells. */
-export async function tryAsTyped<T>(typed: string, submit: (password: string) => Promise<T>): Promise<T> {
-  try {
-    return await submit(typed);
-  } catch (e) {
-    // Tried second: a chosen password can look like a badly typed key.
-    const key = parseRecoveryKey(typed);
-    if (e instanceof TwoFactorRequiredError || !key || key === typed) throw e;
-    return submit(key);
-  }
 }
 
 /** The key as generated, from what someone typed or pasted; null when it cannot be one. */

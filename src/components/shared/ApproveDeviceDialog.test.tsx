@@ -9,7 +9,9 @@ const h = vi.hoisted(() => ({
   stored: "KEY" as string | null,
 }));
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k }), initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 vi.mock("@/hooks/usePasswordPrompt", () => ({ usePasswordPrompt: () => ({ placeholder: "password", read: (typed: string) => typed }) }));
 vi.mock("@/services/sync", () => ({ getSyncState: () => ({ cloudActive: true }) }));
 vi.mock("@/services/account", () => ({ isCurrentMasterPassword: async (typed: string) => typed === "right", getAccountMode: async () => "server" }));

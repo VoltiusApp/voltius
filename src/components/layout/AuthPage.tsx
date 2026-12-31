@@ -29,7 +29,7 @@ import { EnrollOutcome } from "@/components/enrollment/EnrollOutcome";
 import { EnrollTokenEntry } from "@/components/enrollment/EnrollTokenEntry";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";
 import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
-import { tryAsTyped } from "@/services/recoveryKey";
+import { tryAsTyped } from "@/services/tryAsTyped";
 import { getAccountId } from "@/services/authTokens";
 import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import type { EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
