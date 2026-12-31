@@ -383,7 +383,7 @@ describe("lapse principle (mirror of server lapse math)", () => {
   it("locked ignores allows and keeps denied bits off", () => {
     const p = effectivePermissions(
       { role_ids: ["member"], permission_allow: B.VIEW_AUDIT_LOG | B.EDIT_KEYS, permission_deny: B.VIEW_SECRETS }, roles, true);
-    expect(p).toBe(B.VIEW | B.CONNECT | B.EDIT_KEYS);
+    expect(p).toBe(B.VIEW | B.CONNECT);
   });
 
   it("locked object rules keep only deny layers", () => {
@@ -445,7 +445,7 @@ describe("lapse principle (mirror of server lapse math)", () => {
   });
 
   it("canEditConnectionsIn reads the team's plan", () => {
-    const editor = role("editor", B.VIEW | B.EDIT_CONNECTIONS);
+    const editor = role("editor", B.VIEW | B.CONNECT | B.VIEW_SECRETS | B.EDIT_CONNECTIONS);
     const s = {
       teams: [{ id: "t1", name: "t", owner_id: "o", owner_tier: "teams", created_at: "", role_ids: [] }],
       membersByTeam: { t1: [member("u1", ["editor"])] },
