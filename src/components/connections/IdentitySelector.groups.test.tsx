@@ -21,6 +21,19 @@ test("with own identities the list shows shared and own groups", () => {
   expect(screen.getByText("Alice")).toBeTruthy();
 });
 
+test("a blocked identity stays listed with its reason, except the current one", () => {
+  const onChange = vi.fn();
+  const blockedReason = () => "Needs View secrets";
+  render(<IdentitySelector value="b" identities={[ident("a", "ops-a"), ident("b", "ops-b")]} blockedReason={blockedReason} onChange={onChange} onGoToKeychain={() => {}} />);
+  fireEvent.click(screen.getByText("ops-b"));
+  const row = screen.getByText("ops-a").closest("button")!;
+  expect(row.disabled).toBe(true);
+  expect(row.textContent).toContain("Needs View secrets");
+  fireEvent.click(row);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getAllByText("Needs View secrets")).toHaveLength(1);
+});
+
 test("without own identities the list is unchanged", () => {
   render(<IdentitySelector value={null} identities={[ident("t", "ops-deploy")]} onChange={() => {}} onGoToKeychain={() => {}} />);
   fireEvent.click(screen.getByText("connections.identitySelector.noIdentityInline"));

@@ -5,10 +5,10 @@ import { appToast } from "@/services/appToast";
 import { auditContextForVaultId } from "@/services/auditContextResolver";
 import { reportAuditClientEvent } from "@/services/auditReporter";
 import { connectionLabel } from "@/services/credentialScope";
-import { resolveConnectionCredentials } from "@/services/credentials";
 import { findLoadedIdentity } from "@/services/loadedIdentities";
 import { canCopySecrets } from "@/services/permissions";
 import { canFromStoresAsync } from "@/services/permissionsFromStores";
+import { readLogin } from "@/services/readLogin";
 import { decodeSudoPassword, shellState } from "@/services/sudoPassword";
 import { sudoPasswordKey } from "@/services/teamVaultSecretKeys";
 import { typeText } from "@/services/typeText";
@@ -54,12 +54,10 @@ async function findIdentityPassword(identity: Identity, can: Can): Promise<Found
 
 /** The password this terminal signed in with: the host's own, or the one of the identity it used. */
 async function findLogin(connection: Connection, can: Can): Promise<Found> {
-  const creds = await resolveConnectionCredentials(connection);
-  const identity = creds.identityId ? findLoadedIdentity(creds.identityId) : undefined;
-  const owner = identity ?? connection;
+  const { creds, identity, denied } = await readLogin(connection, can);
   return {
-    ref: { kind: "login" }, name: connection.name?.trim() || connection.host, username: creds.username, vaultId: owner.vault_id,
-    denied: (!!creds.identityId && !identity) || !canCopySecrets(can, owner),
+    ref: { kind: "login" }, name: connection.name?.trim() || connection.host, username: creds.username, vaultId: (identity ?? connection).vault_id,
+    denied,
     password: creds.password ?? null,
     owner: identity
       ? { type: "identity", id: identity.id, name: identityName(identity) }

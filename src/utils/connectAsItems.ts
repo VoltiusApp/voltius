@@ -8,6 +8,7 @@ export function buildConnectAsItems({
   choices,
   current,
   isOwn,
+  blockedReason,
   hostLabel,
   hostIdentityId,
   hasPick,
@@ -19,6 +20,7 @@ export function buildConnectAsItems({
   choices: PickTarget[];
   current: ConnectAsCurrent;
   isOwn: (id: string) => boolean;
+  blockedReason?: (id: string) => string | undefined;
   hostLabel: string | null;
   hostIdentityId?: string;
   hasPick: boolean;
@@ -33,6 +35,7 @@ export function buildConnectAsItems({
     label: c.name ?? c.username,
     icon: current.kind === "pick" && c.id === current.id ? "lucide:check" : isOwn(c.id) ? "lucide:user-round" : "lucide:key-round",
     hint: isOwn(c.id) ? t("hosts.connectAs.yours") : undefined,
+    disabledReason: blockedReason?.(c.id),
     onClick: () => onPick(c.id),
   }));
   if (hostLabel) {

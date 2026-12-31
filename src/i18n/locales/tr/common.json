@@ -101,6 +101,7 @@
       "invalidSessionKey": "Oturum anahtarı 32 bayt olmalıdır",
       "sessionExpired": "Oturumun süresi doldu — lütfen yeniden oturum açın",
       "connectNotAllowed": "Bu sunucuya bağlanma izniniz yok",
+      "identityHidden": "{{identity}} kimliğinin gizli bilgilerini göremediğiniz için bu kimlik başka bir adrese gönderilemez",
       "hostNeedsNewerVersion": "Bu sunucu için Voltius'un daha yeni bir sürümü gerekiyor",
       "vaultLocked": "Kasa kilitli",
       "vaultUnreadable": "Bu cihazın kasası anahtarınızla açılamıyor",

@@ -101,6 +101,7 @@
       "invalidSessionKey": "Der Sitzungsschlüssel muss 32 Bytes lang sein",
       "sessionExpired": "Sitzung abgelaufen, bitte melde dich erneut an",
       "connectNotAllowed": "Du hast keine Berechtigung, dich mit diesem Host zu verbinden",
+      "identityHidden": "Du kannst die Geheimnisse von {{identity}} nicht ansehen, daher kann diese Identität nicht an eine andere Adresse gesendet werden",
       "hostNeedsNewerVersion": "Dieser Host erfordert eine neuere Version von Voltius",
       "vaultLocked": "Tresor ist gesperrt",
       "vaultUnreadable": "Der Tresor dieses Geräts lässt sich mit deinem Schlüssel nicht öffnen",

@@ -57,6 +57,7 @@ export function useCredentialPlan(conn: Connection) {
       choices: [...groups.own, ...groups.shared],
       hostIdentity: hostIdentityOf(conn, snapshot),
       hasSharedCredential: scope.hostHasSharedCredential,
+      isBlocked: (id: string) => typeof scope.lookup(id) === "string",
       isOwn: (id: string) => isOwnIdentityIn(snapshot, id),
       picksOffered: !!scope.teamId && picksLoaded && isSshConnection(conn) && can("CONNECT", scope.teamId, conn.id),
     };

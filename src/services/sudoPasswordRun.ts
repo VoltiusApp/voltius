@@ -12,13 +12,17 @@ import {
 
 // Lazy: these modules import the session store, which imports the snippet runners.
 async function liveDeps(): Promise<SudoDeps> {
-  const [{ getSecret }, { resolveConnectionCredentials }, { cursorAtPasswordPrompt, getCommandRegions }] = await Promise.all([
-    import("@/services/vault"), import("@/services/credentials"), import("@/hooks/useTerminal"),
+  const [{ getSecret }, { readLogin }, { canFromStoresAsync }, { cursorAtPasswordPrompt, getCommandRegions }] = await Promise.all([
+    import("@/services/vault"), import("@/services/readLogin"), import("@/services/permissionsFromStores"), import("@/hooks/useTerminal"),
   ]);
+  const can = await canFromStoresAsync();
   return {
     connectionOf: findAnyConnection,
     readStored: (id) => getSecret(sudoPasswordKey(id)),
-    loginPassword: async (connection) => (await resolveConnectionCredentials(connection, { skipPick: true })).password ?? null,
+    loginPassword: async (connection) => {
+      const { creds, denied } = await readLogin(connection, can, { skipPick: true });
+      return denied ? null : creds.password ?? null;
+    },
     shellStateOf: (id) => shellState(getCommandRegions(id), cursorAtPasswordPrompt(id)),
   };
 }

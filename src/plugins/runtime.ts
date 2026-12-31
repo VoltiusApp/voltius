@@ -54,6 +54,7 @@ import type {
   UIStatusBarSlot,
 } from "@/plugins/api";
 import * as connectionService from "@/services/connections";
+import { assertLoginsStayPut } from "@/services/identityGuard";
 import * as keyService from "@/services/keys";
 import * as identityService from "@/services/identities";
 import { addKeyToHost } from "@/services/keyExport";
@@ -258,6 +259,12 @@ async function requireKnockSequence(settings: PluginConnectionInput["settings"],
   if (!settings?.port_knock?.enabled) return;
   if (connectionId && await getSecret(knockSequenceKey(connectionId)).catch(() => null)) return;
   throw new Error("Port knocking needs a knock sequence, which can only be set in the host's settings in Voltius");
+}
+
+async function saveNewConnection(input: PluginConnectionInput): Promise<Connection> {
+  const data = connectionInputToFormData(input);
+  await assertLoginsStayPut(undefined, data);
+  return connectionService.saveConnection(data);
 }
 
 function refuseTeamWrite(connectionId: string, verb: string) {
@@ -1108,7 +1115,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "connections:write");
         const input = checkedConnectionInput(data);
         await requireKnockSequence(input.settings);
-        const conn = await connectionService.saveConnection(connectionInputToFormData(input));
+        const conn = await saveNewConnection(input);
         await useConnectionStore.getState().loadConnections();
         return pluginConnectionView(conn);
       },
@@ -1126,7 +1133,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         // connection_update is a near-total replace: every field absent from the
         // payload is wiped, so a partial patch has to ride the full record.
         const base = connectionToFormData(conn);
-        await connectionService.updateConnection(connId, applyConnectionSettings({
+        const next = applyConnectionSettings({
           ...base,
           name: data.name ?? base.name,
           host: data.host ?? base.host,
@@ -1137,7 +1144,9 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           identity_id: data.identity_id ?? base.identity_id,
           jump_hosts: data.jump_hosts ?? base.jump_hosts,
           database: base.connection_type === "database" ? data.database ?? base.database : base.database,
-        }, data.settings));
+        }, data.settings);
+        await assertLoginsStayPut(conn, next);
+        await connectionService.updateConnection(connId, next);
         await useConnectionStore.getState().loadConnections();
       },
       async delete(connId) {
@@ -1152,7 +1161,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         for (const { settings } of inputs) await requireKnockSequence(settings);
         const results: PluginConnection[] = [];
         for (const item of inputs) {
-          const conn = await connectionService.saveConnection(connectionInputToFormData(item));
+          const conn = await saveNewConnection(item);
           results.push(pluginConnectionView(conn));
         }
         await useConnectionStore.getState().loadConnections();

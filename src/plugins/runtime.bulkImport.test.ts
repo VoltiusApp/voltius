@@ -8,6 +8,11 @@ vi.mock("@/services/connections", () => ({
   listConnections: vi.fn(async () => []),
 }));
 
+const assertLoginsStayPut = vi.fn(async (_before: unknown, _after: unknown) => {});
+vi.mock("@/services/identityGuard", () => ({
+  assertLoginsStayPut: (before: unknown, after: unknown) => assertLoginsStayPut(before, after),
+}));
+
 const { loadPlugin } = await import("./runtime");
 
 function manifest(id: string, perms: string[]): PluginManifest {
@@ -50,6 +55,17 @@ describe("api.connections.bulkImport", () => {
     expect(ssh.connection_type).toBeUndefined();
     expect(ssh.database).toBeUndefined();
   });
+});
+
+test("a plugin cannot save a host that would send a hidden password elsewhere", async () => {
+  const api = load("agent-hidden", ["connections:write"]);
+  const input = { host: "h", port: 22, username: "u", auth_type: "password" as const, tags: [], identity_id: "i1" };
+  saveConnection.mockClear();
+  assertLoginsStayPut.mockRejectedValue(new Error("hidden"));
+  await expect(api.connections.create(input)).rejects.toThrow("hidden");
+  await expect(api.connections.bulkImport([input])).rejects.toThrow("hidden");
+  expect(saveConnection).not.toHaveBeenCalled();
+  assertLoginsStayPut.mockReset();
 });
 
 describe("settings of a new connection", () => {

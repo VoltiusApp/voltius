@@ -3,6 +3,7 @@ import type { Connection } from "@/types";
 import type { ContextMenuItem } from "@/components/shared/ContextMenu";
 import { useIdentityPickStore } from "@/stores/identityPickStore";
 import { useVaultIdentityDialogStore } from "@/stores/vaultIdentityDialogStore";
+import { needsPermission } from "@/components/members/roleChips";
 import { useTeamName } from "@/hooks/useTeamName";
 import type { CredentialPlanResult } from "@/hooks/useCredentialPlan";
 import { notifyError } from "@/utils/notifyError";
@@ -10,7 +11,7 @@ import { buildConnectAsItems, type ConnectAsCurrent } from "@/utils/connectAsIte
 
 export function useConnectAsMenuItem(conn: Connection | undefined, credential: CredentialPlanResult, afterPick?: () => void): ContextMenuItem | undefined {
   const { t } = useTranslation();
-  const { plan, teamId, choices, hostIdentity, hasSharedCredential, isOwn, picksOffered } = credential;
+  const { plan, teamId, choices, hostIdentity, hasSharedCredential, isBlocked, isOwn, picksOffered } = credential;
   const setHostPick = useIdentityPickStore((s) => s.setHostPick);
   const currentPickId = useIdentityPickStore((s) => (conn ? s.byObject[conn.id] ?? null : null));
   const vaultName = useTeamName(teamId);
@@ -33,6 +34,7 @@ export function useConnectAsMenuItem(conn: Connection | undefined, credential: C
       choices,
       current,
       isOwn,
+      blockedReason: (id) => (isBlocked(id) ? needsPermission(t, "VIEW_SECRETS") : undefined),
       hostLabel: hasSharedCredential ? (hostIdentity ? hostIdentity.name ?? hostIdentity.username : t("connections.form.connectAsHost")) : null,
       hostIdentityId: hostIdentity?.id,
       hasPick: !!currentPickId,

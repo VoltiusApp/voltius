@@ -1,5 +1,6 @@
 import type { Connection, Identity, SshKey } from "@/types";
 import type { Permission } from "@/services/permissions";
+import { mayPickIdentity } from "@/services/identityUse";
 import { resolveTeamIdFromCollections } from "@/services/resolveTeamId";
 import type { CredentialPlan, CredentialScope, IdentityPickIssue, PickIssueReason, PickTarget } from "./credentialPlan";
 
@@ -53,6 +54,16 @@ function lookupPickable(teamId: string, snapshot: CredentialSnapshot, can: Can):
   };
 }
 
+function lookupForHost(conn: ScopedConnection, teamId: string, snapshot: CredentialSnapshot, can: Can): CredentialScope["lookup"] {
+  const usable = lookupPickable(teamId, snapshot, can);
+  return (id) => {
+    const isShared = !isOwnIdentityIn(snapshot, id);
+    return isShared && !mayPickIdentity(can, { id, vault_id: teamId }, conn) ? unusable(usable(id)) : usable(id);
+  };
+}
+
+const unusable = (hit: PickTarget | PickIssueReason): PickIssueReason => (typeof hit === "string" ? hit : "forbidden");
+
 export type IdentityCollections = Pick<CredentialSnapshot, "ownIdentities" | "teamIdentities">;
 
 export function findIdentityIn(c: IdentityCollections, id: string): Identity | undefined {
@@ -87,7 +98,7 @@ export function buildCredentialScope(conn: ScopedConnection, snapshot: Credentia
     hostPickId: picks.byObject[conn.id] ?? null,
     vaultDefaultId: snapshot.secretsHydrated(teamId) ? picks.byTeam[teamId] ?? null : null,
     hostHasSharedCredential: hostHasSharedCredential(conn, teamId, snapshot),
-    lookup: lookupPickable(teamId, snapshot, can),
+    lookup: lookupForHost(conn, teamId, snapshot, can),
   };
 }
 
