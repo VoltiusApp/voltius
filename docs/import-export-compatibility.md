@@ -38,6 +38,7 @@ Not covered: the settings blocks of non-SSH hosts (database, VNC, RDP, NetBird, 
 | v0.50.0 | Port knocking. | restored |
 | v0.90.0 | Key certificates and TOTP secrets for hosts and identities. | restored |
 | v0.93.0 | Sudo passwords. | restored |
+| v0.101.0 | Automatic answers and their secrets on hosts, saved hosts on snippets. | restored |
 
 Every other release writes the same files for the fixture vault as the one before it, so it has no fixture of its own. `pnpm gen:export-fixtures --drop-unchanged $(git tag --list 'v*' --sort=v:refname)` rebuilds the whole set and finds these releases again.
 
