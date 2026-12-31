@@ -12,7 +12,7 @@ import { PROVIDER_NAMES, type Provider } from "@/services/providerNames";
 import { askProvider, providersOf, type ProviderResult } from "@/services/providerSignIn";
 import { generateRecoveryKey } from "@/services/recoveryKey";
 import { tryAsTyped } from "@/services/tryAsTyped";
-import { expectRecoveryKey, rememberRecoveryKey } from "@/services/recoveryKeyMemory";
+import { expectRecoveryKey, rememberRecoveryKey } from "@/services/recoveryKeyState";
 import { ExplainedInFormError } from "@/services/teamInvitation";
 import { getEffectiveLockSettings } from "@/hooks/useEffectiveLockSettings";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
@@ -160,6 +160,8 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
       const password = await asked.password;
       if (!current()) return;
       setStep({ kind: "working" });
+      // Nobody typed it here, so this may become the last device that has it.
+      expectRecoveryKey("received");
       await host.signIn(found.email, password);
     }, { kind: "enterKey", found });
   };
@@ -180,7 +182,7 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
       run(async () => (await create(from, password, false)).open(), from),
     release: (found: Taken) => void run(() => register(found.email, found.ticket, true)),
     signInWithKey: (found: Existing, typed: string) =>
-      withTyped(typed, (password) => host.signIn(found.email, password), { kind: "enterKey", found }),
+      withTyped(typed, (password) => { expectRecoveryKey("saved"); return host.signIn(found.email, password); }, { kind: "enterKey", found }),
     link: (found: Taken, typed: string) =>
       withTyped(typed, (password) => host.signIn(found.email, password, found.ticket), { kind: "taken", found }),
     leaveKey: (shown: Extract<Step, { kind: "showKey" }>, saved: boolean) => void run(async () => {

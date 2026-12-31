@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   /** Keychain keys whose read fails while every other one still answers. */
   failKeys: [] as string[],
   failWrites: [] as string[],
+  onlyCopies: [] as string[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
@@ -53,6 +54,8 @@ vi.mock("@/stores/persistedAccountUiState", () => ({
   writeParkedUiState: h.writeParkedUiState,
   dropAccountUiState: h.dropAccountUiState,
 }));
+
+vi.mock("./recoveryKeyState", () => ({ mayBeOnlyCopy: (id: string) => h.onlyCopies.includes(id) }));
 
 import { adoptServerMove, getSavedAccounts, getSwitchTargets, saveCurrentAccount, removeSavedAccount, addAccount, switchToAccount, forgetSavedPlainPasswords, type SavedAccount } from "./savedAccounts";
 import { AccountAlreadyActiveError, AccountNotSavedError } from "./accountErrors";
@@ -768,6 +771,15 @@ test("turning remembering off drops every saved account's plain password, the cu
   expect(JSON.parse(h.store[entryKey("a")]).master_password).toBeUndefined();
   expect(JSON.parse(h.store[entryKey("b")]).master_password).toBeUndefined();
   expect(JSON.parse(h.store[entryKey("b")]).jwt).toBe(CLOUD_B.jwt);
+});
+
+test("another account's recovery key that nobody saved survives, the current one's plain copy does not", async () => {
+  seed(CLOUD_A, CLOUD_B);
+  h.store.account_id = "a";
+  h.onlyCopies = ["a", "b"];
+  await forgetSavedPlainPasswords();
+  expect(JSON.parse(h.store[entryKey("a")]).master_password).toBeUndefined();
+  expect(JSON.parse(h.store[entryKey("b")]).master_password).toBe(CLOUD_B.master_password);
 });
 
 describe("adoptServerMove", () => {

@@ -5,9 +5,9 @@ import { SettingsDialog } from "@/components/settings/sections/shared";
 import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { isCurrentMasterPassword } from "@/services/account";
 import { getAccountId } from "@/services/authTokens";
-import { APPROVAL_DIGITS, answerApproval, refuseApproval, shownDeviceName, type AnsweredApproval, type ApprovalRequest } from "@/services/deviceApproval";
+import { APPROVAL_DIGITS, answerApproval, refuseApproval, type AnsweredApproval, type ApprovalRequest } from "@/services/deviceApproval";
 import { getSyncState } from "@/services/sync";
-import { platformName } from "@/utils/platform";
+import { knownPlatformName } from "@/utils/platform";
 import { readStoredPassword } from "@/services/recoveryKeyMemory";
 import { useDeviceApprovalStore } from "@/stores/deviceApprovalStore";
 
@@ -70,7 +70,9 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   const [error, setError] = useState("");
   const [over, setOver] = useState("");
 
-  const device = shownDeviceName(request.device_name) || (request.device_platform && platformName(request.device_platform)) || t("layout.approveDevice.unknownDevice");
+  // The server relays the name the new device gave, and could write a confirmation number of its own in it.
+  const platform = knownPlatformName(request.device_platform);
+  const device = t("layout.approveDevice.unknownDevice") + (platform ? ` (${platform})` : "");
   const opened = !!latest?.opening;
   // Closing the window later must not refuse a request that is already settled.
   const settled = confirmation !== null || !!over;
@@ -150,7 +152,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   if (confirmation) {
     body = (
       <>
-        {text(t("layout.approveDevice.confirmBody", { device }))}
+        {text(t("layout.approveDevice.confirmBody"))}
         <p className="text-center text-4xl font-semibold tabular-nums tracking-widest text-(--t-text-primary) py-2 select-text">{confirmation}</p>
         {done}
       </>
@@ -162,7 +164,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   } else {
     body = (
       <form onSubmit={approve} className="flex flex-col gap-4">
-        {text(t("layout.approveDevice.typeBody", { device }))}
+        {text(t("layout.approveDevice.typeBody"))}
         <Input type="text" placeholder={t("layout.approveDevice.digitsPlaceholder")} value={typed} onChange={setTyped} autoFocus
           className={`${INPUT_CLASS} font-mono tracking-wider`} />
         {asksPassword && <Input type="password" placeholder={passwordPrompt.placeholder} value={password} onChange={setPassword} autoFocus />}

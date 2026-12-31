@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { SettingsDialog } from "@/components/settings/sections/shared";
 import { RecoveryKeyToKeep } from "@/components/shared/SecretToKeep";
-import { rememberRecoveryKey } from "@/services/recoveryKeyMemory";
+import { rememberRecoveryKey } from "@/services/recoveryKeyState";
 import { useRecoveryKeyPrompt } from "@/stores/recoveryKeyPromptStore";
 
 /** Mounted once: shows the recovery key wherever something asked for it to be saved or seen again. */

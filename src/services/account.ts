@@ -26,7 +26,7 @@ import { joinRefusal, toEnrollmentOutcome, type EnrollmentCredential, type Enrol
 import { enrollmentErrorFrom } from "./enrollment/enrollmentApi";
 import { invitationRefusal, RegistrationClosedError } from "./teamInvitation";
 import { adoptSessionTokens, authDevice, refreshAccessToken } from "./authTokens";
-import { noteServerRecoveryKey } from "./recoveryKeyMemory";
+import { noteServerRecoveryKey } from "./recoveryKeyState";
 import { linkWithSession, providerRefusal } from "./providerSignIn";
 import { appToast } from "./appToast";
 import { fetchAuth } from "./authFetch";

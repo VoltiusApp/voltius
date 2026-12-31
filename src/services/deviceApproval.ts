@@ -117,10 +117,6 @@ function retriable(e: unknown): never {
   throw e instanceof ServerRefusal ? e : new ConnectionLost(e instanceof Error ? e.message : String(e));
 }
 
-/** The server relays the name the new device gave, so it can't be trusted to be one. */
-export const shownDeviceName = (name: string | null): string =>
-  (name ?? "").replace(/[^\p{L}\p{N} ._'()-]/gu, "").trim().slice(0, 32);
-
 const approvalsUrl = async (id = "") => `${await requireServerUrl()}/v1/auth/approvals${id}`;
 
 /** On a signed-in device: the request waiting for this account, if any. */

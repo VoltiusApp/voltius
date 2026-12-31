@@ -1,5 +1,7 @@
+import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { getAccountMode, lockVaultSession, type LockKind } from "@/services/account";
+import { appToast } from "@/services/appToast";
 import { getEffectiveLockSettings } from "@/hooks/useEffectiveLockSettings";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { useSecurityStore } from "@/stores/securityStore";
@@ -38,14 +40,21 @@ async function engage(kind: LockKind): Promise<void> {
   await lockVaultSession({ keepKeychainEntry: useSecurityStore.getState().systemAuthUnlock });
 }
 
-/** A key nobody saved can't be typed back in, so without system authentication a lock would be for good. */
-const wouldLockOut = async () => !useSecurityStore.getState().systemAuthUnlock && (await holdsUnsavedRecoveryKey());
+let saidLockWaits = false;
 
-/** An automatic lock never shows the key: nobody may be there. */
+/** A key nobody saved can't be typed back in. An automatic lock never shows it, nobody may be there: it waits. */
+async function mayLock(automatic: boolean): Promise<boolean> {
+  if (useSecurityStore.getState().systemAuthUnlock) return true;
+  if (!automatic) return keepRecoveryKeyFirst();
+  if (!(await holdsUnsavedRecoveryKey())) return true;
+  if (!saidLockWaits) appToast("warning", i18n.t("layout.recoveryKey.lockWaits"));
+  saidLockWaits = true;
+  return false;
+}
+
 export async function lockApp({ automatic = false }: { automatic?: boolean } = {}): Promise<void> {
-  if ((await wouldLockOut()) && (automatic || !(await keepRecoveryKeyFirst()))) return;
   const kind = await lockKind();
-  if (!kind) return;
+  if (!kind || !(await mayLock(automatic))) return;
   if (kind === "screen") return engage(kind);
   try {
     await engage(kind);
@@ -75,9 +84,9 @@ export async function lockOnLaunchIfIdle(): Promise<LockKind | null> {
   if (sessionStorage.getItem(LAUNCH_CHECKED_KEY)) return null;
   sessionStorage.setItem(LAUNCH_CHECKED_KEY, "1");
   if (!(await idleSinceLastRun())) return null;
-  if (await wouldLockOut()) return null;
   const kind = await lockKind();
-  if (kind) await engage(kind);
+  if (!kind || !(await mayLock(true))) return null;
+  await engage(kind);
   return kind;
 }
 

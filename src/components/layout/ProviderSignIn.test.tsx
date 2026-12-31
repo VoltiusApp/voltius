@@ -17,8 +17,8 @@ vi.mock("@/services/deviceApproval", () => ({ requestApproval: h.requestApproval
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.keeps }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string) => p === "ios" }));
 vi.mock("@/hooks/useEffectiveLockSettings", () => ({ getEffectiveLockSettings: () => ({ sessionTimeoutMinutes: h.timeout }) }));
-vi.mock("@/services/recoveryKeyMemory", () => ({
-  expectRecoveryKey: vi.fn(),
+vi.mock("@/services/recoveryKeyState", () => ({
+  expectRecoveryKey: (state: string) => localStorage.setItem("expected", state),
   rememberRecoveryKey: (id: string, state: string) => localStorage.setItem(id, state),
 }));
 vi.mock("@/services/saveFile", () => ({ saveTextFile: vi.fn() }));
@@ -145,6 +145,7 @@ test("a known account signs in with what the other device sent", async () => {
   expect(screen.getByText("482 915")).toBeTruthy();
   await act(async () => { approve("KEY"); });
   expect(signIn).toHaveBeenCalledWith("a@b.co", "KEY");
+  expect(localStorage.getItem("expected")).toBe("received");
 });
 
 test("a badly typed key is tried as typed, then in its exact form", async () => {

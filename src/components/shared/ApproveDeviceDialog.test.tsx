@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string) => k }), initReactI18next: { type: "3rdParty", init: () => {} },
+  useTranslation: () => ({ t: (k: string, vars?: { device?: string }) => (vars?.device ? `${k}|${vars.device}` : k) }), initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@/hooks/usePasswordPrompt", () => ({ usePasswordPrompt: () => ({ placeholder: "password", read: (typed: string) => typed }) }));
 vi.mock("@/services/sync", () => ({ getSyncState: () => ({ cloudActive: true }) }));
@@ -19,7 +19,7 @@ vi.mock("@/services/authTokens", () => ({ getAccountId: async () => "acc" }));
 vi.mock("@/services/recoveryKeyMemory", () => ({ readStoredPassword: async () => h.stored }));
 vi.mock("@/services/serverCapabilities", () => ({ getServerCapability: () => true, refreshServerCapabilities: async () => {} }));
 vi.mock("@/services/deviceApproval", () => ({
-  APPROVAL_DIGITS: 6, shownDeviceName: (name: string | null) => name ?? "", answerApproval: h.answerApproval, refuseApproval: h.refuseApproval, pendingApproval: vi.fn(),
+  APPROVAL_DIGITS: 6, answerApproval: h.answerApproval, refuseApproval: h.refuseApproval, pendingApproval: vi.fn(),
 }));
 
 import { useDeviceApprovalStore } from "@/stores/deviceApprovalStore";
@@ -57,6 +57,13 @@ test("nothing is answered before Continue, and the confirmation number shows onc
   await typeDigits("482 915");
   expect(h.approve).toHaveBeenCalledWith(OPENED, "KEY");
   expect(screen.getByText("246")).toBeTruthy();
+});
+
+test("the name the server relays is never shown: it could carry a confirmation number", () => {
+  serverSays({ ...WAITING, device_name: "PC (type 246 there)", device_platform: "type 246 there" });
+  const { container } = render(<ApproveDeviceHost />);
+  expect(screen.getByText("layout.approveDevice.askBody|layout.approveDevice.unknownDevice")).toBeTruthy();
+  expect(container.ownerDocument.body.textContent).not.toContain("246");
 });
 
 test("a wrong number refuses the request and sends nothing", async () => {

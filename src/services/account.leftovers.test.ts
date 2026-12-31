@@ -42,7 +42,7 @@ vi.mock("@/services/identity", () => ({
 }));
 vi.mock("@/services/sync", () => ({ push: h.push, isSyncPaused: () => false, stopRealtimeSync: vi.fn() }));
 vi.mock("@/services/lanGroup", () => ({ readGroup: async () => null }));
-vi.mock("./recoveryKeyMemory", () => ({ noteServerRecoveryKey: vi.fn() }));
+vi.mock("./recoveryKeyState", () => ({ noteServerRecoveryKey: vi.fn() }));
 
 import { setMasterPassword, login, signInToCloud, changeMasterPassword } from "./account";
 

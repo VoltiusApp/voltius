@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getAccountId } from "@/services/authTokens";
 import { parseRecoveryKey } from "@/services/recoveryKey";
-import { recoveryKeyState } from "@/services/recoveryKeyMemory";
+import { recoveryKeyState } from "@/services/recoveryKeyState";
 
 /** Asking for this device's account password: someone who signed up with Google has a recovery key instead. */
 export function usePasswordPrompt(label = "layout.auth.masterPasswordPlaceholder"): { placeholder: string; read: (typed: string) => string } {

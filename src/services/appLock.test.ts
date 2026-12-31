@@ -40,8 +40,8 @@ test("lock vault on a password account is today's lock: key deleted, reload", as
   expect(h.reload).toHaveBeenCalled();
 });
 
-test("a key nobody saved is shown before a lock the user asked for, and no automatic lock happens", async () => {
-  localStorage.setItem("voltius.recovery-key.acc", "unsaved");
+function withRecoveryKey(state: "unsaved" | "received") {
+  localStorage.setItem("voltius.recovery-key.acc", state);
   h.invoke.mockImplementation(async (...args) => {
     if (args[0] === "vault_secret_state") return "plain";
     if (args[0] === "keychain_get" && (args[1] as { key: string }).key === "account_id") return "acc";
@@ -49,6 +49,22 @@ test("a key nobody saved is shown before a lock the user asked for, and no autom
   });
   const ask = vi.fn(async () => false);
   useRecoveryKeyPrompt.setState({ ask });
+  return ask;
+}
+
+test("a key that came from another device is shown before a lock the user asked for, but still locks by itself", async () => {
+  const ask = withRecoveryKey("received");
+  await lockApp();
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(h.lockVaultSession).not.toHaveBeenCalled();
+  await lockApp({ automatic: true });
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(h.lockVaultSession).toHaveBeenCalled();
+  localStorage.clear();
+});
+
+test("a key nobody saved is shown before a lock the user asked for, and no automatic lock happens", async () => {
+  const ask = withRecoveryKey("unsaved");
 
   await lockApp({ automatic: true });
   expect(ask).not.toHaveBeenCalled();
