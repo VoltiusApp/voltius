@@ -7,6 +7,10 @@ vi.mock("@/utils/platform", async () => {
   const actual = await vi.importActual<typeof import("@/utils/platform")>("@/utils/platform");
   return { ...actual, getPlatformSync: () => platform.os, isMobileShell: () => actual.isMobilePlatform(platform.os) };
 });
+vi.mock("@/services/closeSession", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/closeSession")>()),
+  closeSessionTabs: vi.fn(),
+}));
 
 import { useShortcutStore } from "@/stores/shortcutStore";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -16,7 +20,8 @@ import { createWindowScope, disposeWindowScope } from "@/stores/workspaceWindowS
 import { useToggleSettingsStore } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { lastActiveSessionForHost, touchLastActiveByHost, useLastActiveByHostStore } from "@/stores/lastActiveByHostStore";
-import { activateTabIndex, handleTabHotkey, matchTabHotkey, windowTabItems } from "./tabHotkeys";
+import { closeSessionTabs } from "@/services/closeSession";
+import { activateTabIndex, handleTabActionShortcut, handleTabHotkey, matchTabHotkey, windowTabItems } from "./tabHotkeys";
 
 const session = (id: string, connectionId = id) => ({
   id, connectionId, connectionName: connectionId, status: "connected" as const, type: "ssh" as const,
@@ -36,6 +41,7 @@ const splitTab = (): SplitTab => ({
 
 beforeEach(() => {
   useShortcutStore.getState().resetAll();
+  vi.mocked(closeSessionTabs).mockClear();
   useTerminalWindows.setState({ windows: [] });
   useToggleSettingsStore.setState({ values: {} });
   useUIStore.setState({ activeNav: "hosts", sftpPanelOpen: false });
@@ -150,5 +156,92 @@ describe("Tab N hotkeys", () => {
 
   test("a non-matching chord is left alone", () => {
     expect(handleTabHotkey(key("q"))).toBe(false);
+  });
+});
+
+describe("Close / Next / Previous Tab", () => {
+  const close = (init: KeyboardEventInit = {}) => new KeyboardEvent("keydown", {
+    key: "w", ctrlKey: true, bubbles: true, cancelable: true, ...init,
+  });
+  const held = (init: KeyboardEventInit = {}) => {
+    const event = close(init);
+    Object.defineProperty(event, "repeat", { value: true });
+    return event;
+  };
+
+  test("closes the active tab outside a terminal on every platform", () => {
+    platform.os = "windows";
+    expect(handleTabActionShortcut(close())).toBe(true);
+    expect(closeSessionTabs).toHaveBeenCalledWith(["s1"]);
+  });
+
+  test("leaves the default Ctrl+W to the shell in a terminal on Windows and Linux", () => {
+    platform.os = "linux";
+    expect(handleTabActionShortcut(close(), null, { inTerminal: true })).toBe(false);
+    expect(closeSessionTabs).not.toHaveBeenCalled();
+  });
+
+  test("closes on Cmd+W in a terminal on macOS", () => {
+    platform.os = "macos";
+    expect(handleTabActionShortcut(close({ ctrlKey: false, metaKey: true }), null, { inTerminal: true })).toBe(true);
+    expect(closeSessionTabs).toHaveBeenCalledWith(["s1"]);
+  });
+
+  test("a chord the user picked closes the tab from a terminal too", () => {
+    platform.os = "linux";
+    useShortcutStore.getState().setKey("close-tab", "q", true, true, false);
+    expect(handleTabActionShortcut(key("q", { shiftKey: true }), null, { inTerminal: true })).toBe(true);
+    expect(closeSessionTabs).toHaveBeenCalledWith(["s1"]);
+  });
+
+  test("a second Close Tab binding is not handed to the shell", () => {
+    platform.os = "linux";
+    useShortcutStore.setState((state) => ({
+      shortcuts: state.shortcuts.map((sc) => sc.id === "close-tab"
+        ? { ...sc, secondary: { key: "q", ctrl: true, shift: false, alt: true } }
+        : sc),
+    }));
+    const second = new KeyboardEvent("keydown", { key: "q", ctrlKey: true, altKey: true });
+    expect(handleTabActionShortcut(second, null, { inTerminal: true })).toBe(true);
+    expect(closeSessionTabs).toHaveBeenCalledWith(["s1"]);
+  });
+
+  test("closes once while Close Tab is held", () => {
+    platform.os = "macos";
+    const chord = { ctrlKey: false, metaKey: true };
+    expect(handleTabActionShortcut(close(chord), null, { inTerminal: true })).toBe(true);
+    expect(handleTabActionShortcut(held(chord), null, { inTerminal: true })).toBe(true);
+    expect(closeSessionTabs).toHaveBeenCalledTimes(1);
+  });
+
+  test("Next Tab follows the titlebar order and leaves a split", () => {
+    useLayoutStore.setState({ splitTabs: [splitTab()], titlebarOrder: ["split:split-1", "session:s3"] });
+    expect(handleTabActionShortcut(key("Tab"))).toBe(true);
+    expect(useSessionStore.getState().activeSessionId).toBe("s3");
+    expect(useLayoutStore.getState().splitTabActive).toBe(false);
+  });
+
+  test("Previous Tab re-enters a split through its active pane", () => {
+    useLayoutStore.setState({ splitTabs: [splitTab()], titlebarOrder: ["split:split-1", "session:s3"] });
+    useSessionStore.setState({ activeSessionId: "s3" });
+    expect(handleTabActionShortcut(key("Tab", { shiftKey: true }))).toBe(true);
+    expect(useLayoutStore.getState().splitTabActive).toBe(true);
+    expect(useLayoutStore.getState().activeSplitTabId).toBe("split-1");
+    expect(useSessionStore.getState().activeSessionId).toBe("s2");
+  });
+
+  test("claims a released or repeated chord without switching again", () => {
+    useLayoutStore.setState({ titlebarOrder: ["session:s1", "session:s2", "session:s3"] });
+    expect(handleTabActionShortcut(key("Tab"))).toBe(true);
+    expect(useSessionStore.getState().activeSessionId).toBe("s2");
+    expect(handleTabActionShortcut(new KeyboardEvent("keyup", { key: "Tab", ctrlKey: true }))).toBe(true);
+    expect(handleTabActionShortcut(held({ key: "Tab" }))).toBe(true);
+    expect(useSessionStore.getState().activeSessionId).toBe("s2");
+  });
+
+  test("leaves other chords alone, and declines on mobile", () => {
+    expect(handleTabActionShortcut(key("q"))).toBe(false);
+    platform.os = "android";
+    expect(handleTabActionShortcut(key("Tab"))).toBe(false);
   });
 });

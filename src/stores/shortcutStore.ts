@@ -434,6 +434,19 @@ export function matchShortcut(id: string, e: KeyboardEvent): boolean {
     || (ALIASES[id]?.some((alias) => matchShortcutAlias(alias, e)) ?? false);
 }
 
+/**
+ * A focused terminal should leave this chord to the shell: the shortcut is
+ * unchanged from its shipped chord, that chord is Ctrl-based on this platform,
+ * and the event is that chord — not a second binding the user added. Cmd chords
+ * and chords the user picked stay with the app. Same rule as Omni Search's
+ * default Ctrl+K (#1271).
+ */
+export function defaultChordGoesToShell(id: string, e: KeyboardEvent): boolean {
+  if (e.shiftKey || e.metaKey) return false;
+  const sc = useShortcutStore.getState().shortcuts.find((s) => s.id === id);
+  return !!sc && atDefaultChord(sc) && sharesCtrlWithShell(sc.key) && matchShortcutAlias(sc, e);
+}
+
 /** Omni Search in a focused terminal: the default Ctrl+K and F1 go to the shell, a chord the user chose does not. */
 export function matchOmniInTerminal(e: KeyboardEvent): boolean {
   if (!matchShortcut("omni", e)) return false;
