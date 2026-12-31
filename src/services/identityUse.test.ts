@@ -38,7 +38,7 @@ describe("identitySentElsewhere", () => {
 
   test("a new link or a new host is refused, also through a gateway", () => {
     expect(moved({}, { ...host, identity_id: "i2" })).toBe("i1");
-    expect(moved({}, undefined)).toBe("i1");
+    expect(identitySentElsewhere(hidden, find, undefined, host)?.id).toBe("i1");
     expect(identitySentElsewhere(hidden, find, undefined, { host: "h", rdp_gateway: { host: "gw", identity_id: "i1" } })?.id).toBe("i1");
   });
 
