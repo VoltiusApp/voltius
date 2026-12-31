@@ -683,6 +683,7 @@
           "teamDenyLast": "{{name}}'s own team-wide deny wins over {{folder}}",
           "noView": "Hidden from {{name}}, so nothing else applies",
           "needsConnect": "Secrets need Connect, which {{name}} doesn't have here",
+          "needsViewSecrets": "Editing this needs View secrets, which {{name}} doesn't have here",
           "ruleNotShown": "Decided by a rule on {{folder}}"
         }
       },

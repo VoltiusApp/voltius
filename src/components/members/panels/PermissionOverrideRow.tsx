@@ -12,6 +12,7 @@ export interface PermissionOverrideRowProps {
   granted: boolean;
   exceptions?: boolean;
   disabled: boolean;
+  allowBlocked?: boolean;
   onChange: (next: OverrideState) => void;
   label?: string;
   note?: string;
@@ -19,7 +20,7 @@ export interface PermissionOverrideRowProps {
 }
 
 export function PermissionOverrideRow({
-  permission, state, inheritedFrom, granted, exceptions = false, disabled, onChange, label, note, toggleSize,
+  permission, state, inheritedFrom, granted, exceptions = false, disabled, allowBlocked, onChange, label, note, toggleSize,
 }: PermissionOverrideRowProps) {
   const { t } = useTranslation();
   const shown = label ?? permissionLabel(t, permission);
@@ -41,7 +42,7 @@ export function PermissionOverrideRow({
           )}
         </p>
       </div>
-      <TriStateToggle value={state} onChange={onChange} label={shown} disabled={disabled} size={toggleSize} />
+      <TriStateToggle value={state} onChange={onChange} label={shown} disabled={disabled} allowBlocked={allowBlocked} size={toggleSize} />
     </div>
   );
 }

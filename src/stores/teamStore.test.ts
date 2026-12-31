@@ -161,26 +161,26 @@ const cachedRoles = () => {
 // role with write permissions would be denied by a name match.
 test("loadTeams caches permission BITS per team, not role ids or names", async () => {
   api.listTeams.mockResolvedValue([team("t1", ["r-uuid-1"])]);
-  api.listRoles.mockResolvedValue([{ ...role("r-uuid-1", 8), name: "custom-writer" }]);
+  api.listRoles.mockResolvedValue([{ ...role("r-uuid-1", 13), name: "custom-writer" }]);
   await get().loadTeams();
-  expect(cachedRoles()).toEqual({ t1: 8 });
+  expect(cachedRoles()).toEqual({ t1: 13 });
 });
 
 test("loadTeams unions the bits of every role a member holds", async () => {
   api.listTeams.mockResolvedValue([team("t1", ["r1", "r2"])]);
-  api.listRoles.mockResolvedValue([role("r1", 4), role("r2", 8)]);
+  api.listRoles.mockResolvedValue([role("r1", 5), role("r2", 8)]);
   await get().loadTeams();
-  expect(cachedRoles()).toEqual({ t1: 12 });
+  expect(cachedRoles()).toEqual({ t1: 13 });
 });
 
 test("loadTeams caches freshly served override masks even when nothing else changed", async () => {
   const before = { ...team("t1", ["r1"]), permission_allow: 0, permission_deny: 0 };
   useTeamStore.setState({ teams: [before] });
   api.listTeams.mockResolvedValue([{ ...before, permission_deny: 8 }]);
-  api.listRoles.mockResolvedValue([role("r1", 12)]);
+  api.listRoles.mockResolvedValue([role("r1", 13)]);
   await get().loadTeams();
   expect(get().teams[0].permission_deny).toBe(8);
-  expect(cachedRoles()).toEqual({ t1: 4 });
+  expect(cachedRoles()).toEqual({ t1: 5 });
 });
 
 test("loadTeams omits a team whose roles cannot be resolved", async () => {

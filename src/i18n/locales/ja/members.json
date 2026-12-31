@@ -683,6 +683,7 @@
           "teamDenyLast": "{{name}} 本人のチーム全体での拒否が、{{folder}} より優先されます",
           "noView": "{{name}} には表示されないため、ほかの設定は適用されません",
           "needsConnect": "シークレットには「接続」が必要ですが、{{name}} はここで持っていません",
+          "needsViewSecrets": "この編集には「シークレットの表示」が必要ですが、{{name}} はここで持っていません",
           "ruleNotShown": "{{folder}} のルールで決定"
         }
       },

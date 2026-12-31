@@ -24,11 +24,13 @@ const SIZES = {
 
 export type TriStateToggleSize = keyof typeof SIZES;
 
-export function TriStateToggle({ value, onChange, label, disabled = false, size = "sm" }: {
+export function TriStateToggle({ value, onChange, label, disabled = false, allowBlocked = false, size = "sm" }: {
   value: OverrideState;
   onChange: (next: OverrideState) => void;
   label: string;
   disabled?: boolean;
+  /** Denying or clearing still has an effect where allowing cannot. */
+  allowBlocked?: boolean;
   size?: TriStateToggleSize;
 }) {
   const { t } = useTranslation();
@@ -40,6 +42,7 @@ export function TriStateToggle({ value, onChange, label, disabled = false, size 
     >
       {STATES.map((s) => {
         const active = s.value === value;
+        const off = disabled || (allowBlocked && !active && s.value === "allow");
         return (
           <button
             key={s.value}
@@ -47,15 +50,15 @@ export function TriStateToggle({ value, onChange, label, disabled = false, size 
             role="radio"
             aria-checked={active}
             aria-label={t(`members.permissions.state.${s.value}`)}
-            disabled={disabled}
-            onClick={() => { if (!disabled) onChange(s.value); }}
+            disabled={off}
+            onClick={() => { if (!off) onChange(s.value); }}
             className={`${SIZES[size].segment} transition-colors`}
             style={{
               background: active ? tint(ACTIVE_COLOR[s.value], 20) : "transparent",
               boxShadow: active ? `inset 0 0 0 1px ${tint(ACTIVE_COLOR[s.value], 55)}` : undefined,
               color: active ? ACTIVE_COLOR[s.value] : "var(--t-text-dim)",
-              opacity: disabled ? 0.5 : active ? 1 : 0.7,
-              cursor: disabled ? "not-allowed" : "pointer",
+              opacity: off ? (disabled ? 0.5 : 0.3) : active ? 1 : 0.7,
+              cursor: off ? "not-allowed" : "pointer",
             }}
           >
             <Icon icon={s.icon} width={SIZES[size].icon} />

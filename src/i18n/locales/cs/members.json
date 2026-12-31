@@ -733,6 +733,7 @@
           "teamDenyLast": "Vlastní celotýmový zákaz uživatele {{name}} má přednost před {{folder}}",
           "noView": "Skryto před {{name}}, takže nic jiného neplatí",
           "needsConnect": "Tajné údaje vyžadují Připojovat se, které zde {{name}} nemá",
+          "needsViewSecrets": "Tyto úpravy vyžadují Zobrazovat tajemství, které zde {{name}} nemá",
           "ruleNotShown": "Rozhodlo pravidlo na {{folder}}"
         }
       },

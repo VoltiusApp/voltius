@@ -328,11 +328,11 @@ test("permission overrides: renders one row per permission and sends the new mas
 
   expect(screen.getAllByRole("radiogroup")).toHaveLength(18);
 
-  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   fireEvent.click(within(row).getByRole("radio", { name: /deny/i }));
 
   await waitFor(() =>
-    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_KEYS),
+    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_SNIPPETS),
   );
 
   mockStore.membersByTeam = { t1: [targetMember] };
@@ -374,10 +374,10 @@ test("permission overrides: a filter matching nothing shows the no-results copy"
 test("permission overrides: undo throws instead of writing empty masks when the member is gone from the store", async () => {
   render(<MemberDetailPanel {...permProps()} />);
 
-  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   fireEvent.click(within(row).getByRole("radio", { name: /deny/i }));
   await waitFor(() =>
-    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_KEYS),
+    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_SNIPPETS),
   );
 
   const entry = h.push.mock.calls[0][0] as { undo: () => Promise<void> };
@@ -399,14 +399,14 @@ test("no permissions section at all when the server serves neither mask", () => 
 test("undo re-reads the masks so a concurrent change survives the full replace", async () => {
   render(<MemberDetailPanel {...permProps()} />);
 
-  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   fireEvent.click(within(row).getByRole("radio", { name: /deny/i }));
   await waitFor(() =>
-    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_KEYS),
+    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_SNIPPETS),
   );
 
   mockStore.membersByTeam = {
-    t1: [{ ...targetMember, permission_deny: PERM_BITS.EDIT_KEYS | PERM_BITS.CONNECT }],
+    t1: [{ ...targetMember, permission_deny: PERM_BITS.EDIT_SNIPPETS | PERM_BITS.CONNECT }],
   };
 
   const entry = h.push.mock.calls[0][0] as { undo: () => Promise<void> };
@@ -444,7 +444,7 @@ test("a notHeld lock enables exactly the offending row, not the others", async (
   expect((within(connectRow).getByRole("radio", { name: /allow/i }) as HTMLButtonElement).disabled).toBe(false);
   expect((within(connectRow).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(false);
 
-  const otherRow = screen.getByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  const otherRow = screen.getByRole("radiogroup", { name: "members.permission.EDIT_FOLDERS" });
   expect((within(otherRow).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(true);
 
   fireEvent.click(within(connectRow).getByRole("radio", { name: /inherit/i }));
@@ -488,7 +488,7 @@ test.each([
   render(<MemberDetailPanel {...permProps(overrides)} />);
 
   expect(screen.getByText(key)).toBeTruthy();
-  const row = screen.getByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_FOLDERS" });
   expect((within(row).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -496,7 +496,7 @@ test("hierarchy: a roleless target is not read-only", () => {
   render(<MemberDetailPanel {...permProps({ member: { ...targetMember, role_ids: [] } })} />);
 
   expect(screen.queryByText("members.permissions.readOnlyHigherRole")).toBeNull();
-  const row = screen.getByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_FOLDERS" });
   expect((within(row).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(false);
 });
 
@@ -515,7 +515,7 @@ test.each([
   render(<MemberDetailPanel {...permProps(overrides)} />);
 
   expect(screen.getByText("members.permissions.readOnlyHigherRole")).toBeTruthy();
-  const row = screen.getByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_FOLDERS" });
   expect((within(row).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -554,7 +554,7 @@ test("every row is inert while the revoke dialog is open", async () => {
   fireEvent.click(within(row).getByRole("radio", { name: /deny/i }));
   await screen.findByText("members.revokeKeyAccess.title");
 
-  const otherRow = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const otherRow = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   expect((within(otherRow).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -592,11 +592,11 @@ test("cancelling the dialog writes nothing and rotates nothing", async () => {
 test("a non-crossing change writes immediately with no dialog and no rotation", async () => {
   render(<MemberDetailPanel {...permProps({ member: keyMember, teamRoles: [viewerRole, keyRole] })} />);
 
-  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   fireEvent.click(within(row).getByRole("radio", { name: /deny/i }));
 
   await waitFor(() =>
-    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_KEYS),
+    expect(h.setPerms).toHaveBeenCalledWith("t1", "u2", 0, PERM_BITS.EDIT_SNIPPETS),
   );
   expect(screen.queryByText("members.revokeKeyAccess.title")).toBeNull();
   expect(h.rotate).not.toHaveBeenCalled();
@@ -632,8 +632,8 @@ test("a write in flight disables the other rows too", async () => {
   h.setPerms.mockImplementation(() => new Promise<void>((resolve) => { resolveSet = resolve; }));
 
   render(<MemberDetailPanel {...permProps()} />);
-  const row1 = screen.getByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
-  const row2 = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row1 = screen.getByRole("radiogroup", { name: "members.permission.EDIT_FOLDERS" });
+  const row2 = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
 
   fireEvent.click(within(row1).getByRole("radio", { name: /deny/i }));
 
@@ -649,9 +649,9 @@ test("a write in flight disables the other rows too", async () => {
 
 test("locked: override rows are disabled and Clear writes 0/0 without an undo entry", async () => {
   lock.value = { locked: true, isOwner: true };
-  const denied = { ...targetMember, permission_deny: PERM_BITS.EDIT_KEYS };
+  const denied = { ...targetMember, permission_deny: PERM_BITS.EDIT_SNIPPETS };
   render(<MemberDetailPanel {...permProps({ member: denied })} />);
-  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" });
+  const row = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" });
   expect((within(row).getByRole("radio", { name: /deny/i }) as HTMLButtonElement).disabled).toBe(true);
 
   clearRules();
@@ -663,15 +663,15 @@ test("locked: override rows are disabled and Clear writes 0/0 without an undo en
 test("locked: a custom role is not credited as a source", () => {
   lock.value = { locked: true, isOwner: true };
   const denied = { ...targetMember, permission_deny: PERM_BITS.VIEW_AUDIT_LOG };
-  render(<MemberDetailPanel {...permProps({ member: denied, teamRoles: [viewerRole, { ...targetRole, permissions: PERM_BITS.EDIT_KEYS }] })} />);
-  const text = screen.getByRole("radiogroup", { name: "members.permission.EDIT_KEYS" }).parentElement!.textContent;
+  render(<MemberDetailPanel {...permProps({ member: denied, teamRoles: [viewerRole, { ...targetRole, permissions: PERM_BITS.EDIT_SNIPPETS }] })} />);
+  const text = screen.getByRole("radiogroup", { name: "members.permission.EDIT_SNIPPETS" }).parentElement!.textContent;
   expect(text).toContain("members.permissions.notGranted");
   expect(text).toContain("members.permissions.effectiveDenied");
 });
 
 test("locked: no Clear when the viewer may not edit this member", () => {
   lock.value = { locked: true, isOwner: false };
-  const denied = { ...targetMember, permission_deny: PERM_BITS.EDIT_KEYS };
+  const denied = { ...targetMember, permission_deny: PERM_BITS.EDIT_SNIPPETS };
   render(<MemberDetailPanel {...permProps({ member: denied, canManageMembers: false })} />);
   expect(screen.getByText("shared.businessLock.memberLapsed")).toBeTruthy();
   expect(screen.queryByText("shared.businessLock.removeOverrides")).toBeNull();
@@ -729,10 +729,10 @@ const denyRow = (perm: string) =>
 test("warns_when_the_server_says_the_key_is_lost", async () => {
   gate.losesVaultKey.mockResolvedValue(true);
   render(<MemberDetailPanel {...serverGateProps()} />);
-  fireEvent.click(denyRow("EDIT_KEYS"));
+  fireEvent.click(denyRow("EDIT_SNIPPETS"));
 
   expect(await screen.findByText("members.revokeKeyAccess.title")).toBeTruthy();
-  expect(gate.losesVaultKey).toHaveBeenCalledWith("t1", "u2", { role_ids: ["r-key"], allow: 0, deny: PERM_BITS.EDIT_KEYS });
+  expect(gate.losesVaultKey).toHaveBeenCalledWith("t1", "u2", { role_ids: ["r-key"], allow: 0, deny: PERM_BITS.EDIT_SNIPPETS });
   expect(h.setPerms).not.toHaveBeenCalled();
 });
 

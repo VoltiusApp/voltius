@@ -2,7 +2,7 @@ import { test, expect, describe, it } from "vitest";
 import {
   resolveCan, PERM_BITS, effectivePermissions, isPrimaryOwner, dropsConnectSource, resolveMemberReadOnlyReason,
   PERMISSION_GROUPS, resolveObjectPermissions, ALL_PERMISSION_BITS, OBJECT_RULE_BITS, OBJECT_RULE_ROWS,
-  lostAccessToLapse, canEditConnectionsIn, planLapsedFor, hasNarrowerException,
+  lostAccessToLapse, canEditConnectionsIn, planLapsedFor, hasNarrowerException, unmetRequirement, withDependencies,
   type Permission, type PermissionSnapshot, type RuleEntry,
 } from "./permissions.ts";
 import type { Team, TeamRole } from "@/services/teamService";
@@ -172,6 +172,28 @@ describe("dropsConnectSource", () => {
   });
 });
 
+describe("View secrets dependency (mirror of server with_dependencies)", () => {
+  const edits = PERM_BITS.EDIT_CONNECTIONS | PERM_BITS.EDIT_IDENTITIES | PERM_BITS.EDIT_KEYS;
+  const others = PERM_BITS.VIEW | PERM_BITS.CONNECT | PERM_BITS.EDIT_FOLDERS | PERM_BITS.EDIT_SNIPPETS;
+
+  it("drops the edits of what holds a secret, and only those", () => {
+    expect(withDependencies(others | edits)).toBe(others);
+    expect(withDependencies(others | edits | PERM_BITS.VIEW_SECRETS)).toBe(others | edits | PERM_BITS.VIEW_SECRETS);
+  });
+
+  it("drops them with Connect, since View secrets goes too", () => {
+    expect(withDependencies(PERM_BITS.VIEW | PERM_BITS.VIEW_SECRETS | edits)).toBe(PERM_BITS.VIEW);
+  });
+
+  it("names what is missing", () => {
+    expect(unmetRequirement("EDIT_KEYS", others)).toBe("VIEW_SECRETS");
+    expect(unmetRequirement("VIEW_SECRETS", PERM_BITS.VIEW)).toBe("CONNECT");
+    expect(unmetRequirement("EDIT_KEYS", others | PERM_BITS.VIEW_SECRETS)).toBeNull();
+    expect(unmetRequirement("EDIT_SNIPPETS", 0)).toBeNull();
+    expect(unmetRequirement("VIEW_SECRETS", PERM_BITS.ADMINISTRATOR)).toBeNull();
+  });
+});
+
 describe("Connect dependency (mirror of server with_dependencies)", () => {
   it("View secrets and Copy secrets without Connect grant nothing", () => {
     const roles = [role("r1", PERM_BITS.VIEW | PERM_BITS.VIEW_SECRETS | PERM_BITS.COPY_SECRETS)];
@@ -313,7 +335,7 @@ test("View leads the data-access group and Administrator has its own group first
 describe("resolveCan with an object id", () => {
   const base = snap({
     vaults: [vault("t1", "t1")],
-    rolesByTeam: { t1: [role("r1", PERM_BITS.VIEW | PERM_BITS.EDIT_CONNECTIONS)] },
+    rolesByTeam: { t1: [role("r1", PERM_BITS.VIEW | PERM_BITS.CONNECT | PERM_BITS.VIEW_SECRETS | PERM_BITS.EDIT_CONNECTIONS)] },
     membersByTeam: { t1: [member("u1", ["r1"])] },
     objectAccess: {
       t1: {
@@ -362,7 +384,7 @@ describe("lapse principle (mirror of server lapse math)", () => {
   it("locked ignores allows and keeps denied bits off", () => {
     const p = effectivePermissions(
       { role_ids: ["member"], permission_allow: B.VIEW_AUDIT_LOG | B.EDIT_KEYS, permission_deny: B.VIEW_SECRETS }, roles, true);
-    expect(p).toBe(B.VIEW | B.CONNECT | B.EDIT_KEYS);
+    expect(p).toBe(B.VIEW | B.CONNECT);
   });
 
   it("locked object rules keep only deny layers", () => {
@@ -424,7 +446,7 @@ describe("lapse principle (mirror of server lapse math)", () => {
   });
 
   it("canEditConnectionsIn reads the team's plan", () => {
-    const editor = role("editor", B.VIEW | B.EDIT_CONNECTIONS);
+    const editor = role("editor", B.VIEW | B.CONNECT | B.VIEW_SECRETS | B.EDIT_CONNECTIONS);
     const s = {
       teams: [{ id: "t1", name: "t", owner_id: "o", owner_tier: "teams", created_at: "", role_ids: [] }],
       membersByTeam: { t1: [member("u1", ["editor"])] },
