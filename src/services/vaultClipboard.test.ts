@@ -340,6 +340,29 @@ test("a cross-vault undo with full permissions still moves everything back", asy
   expect(useHistoryStore.getState().canRedo).toBe(true);
 });
 
+const hidden = (...missing: string[]) => (permission: string, vaultId: string) =>
+  vaultId !== "team-1" || !missing.includes(permission);
+
+test.each(["VIEW_SECRETS", "COPY_SECRETS"])("a host cannot be copied out of a team vault without %s there", async (missing) => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden(missing) });
+  const r = await pasteFromClipboard({ ...cut, mode: "copy" }, a);
+  expect(a.duplicateItems).not.toHaveBeenCalled();
+  expect(r).toMatchObject({ created: 0, blocked: [missing] });
+});
+
+test("a host cannot be moved out of a team vault without its secrets being readable", async () => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden("VIEW_SECRETS") });
+  const r = await pasteFromClipboard(cut, a);
+  expect(a.moveItems).not.toHaveBeenCalled();
+  expect(r.blocked).toEqual(["VIEW_SECRETS"]);
+});
+
+test("a snippet leaves a team vault without any right to its secrets", async () => {
+  const a = adapter({ vaultIdOf: () => "team-1", can: hidden("VIEW_SECRETS", "COPY_SECRETS") });
+  const r = await pasteFromClipboard({ ...cut, mode: "copy", items: [{ id: "s1", kind: "snippet" }] }, a);
+  expect(r).toMatchObject({ created: 1 });
+});
+
 test("undo of a copy paste is refused when the destination vault permission is gone", async () => {
   resetHistory();
   const revoked = { vaultId: null as string | null };
