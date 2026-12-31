@@ -13,6 +13,7 @@ import { AccountAlreadyActiveError, AccountNotSavedError, ServerBlockedError } f
 import { ACCOUNT_CACHE_KEYS } from "./accountCacheKeys";
 import { clearAccountUiState, dropAccountProfile, lockVault, readLocalSecrets, swapAccountProfile } from "./vault";
 import { deviceScopedSecretKeys } from "./deviceScopedSecrets";
+import { mayBeOnlyCopy } from "./recoveryKeyState";
 import { clearSecret, exportSecret, importSecret, keepsPlainPassword } from "./vaultSecret";
 
 /**
@@ -288,11 +289,15 @@ async function stashUiStateForCurrentAccount(): Promise<string | null> {
   return account_id;
 }
 
-/** Every saved account's plain password, the current one's too; switching to one then asks for it. */
+/**
+ * Every saved account's plain password, the current one's too; switching to one then asks for it.
+ * Another account's recovery key that nobody confirmed saving stays: this may be its only copy.
+ */
 export async function forgetSavedPlainPasswords(): Promise<void> {
   const errors: unknown[] = [];
+  const active = await keychainGet("account_id").catch(() => null);
   for (const { master_password, ...rest } of await requireSavedAccounts()) {
-    if (!master_password) continue;
+    if (!master_password || (rest.account_id !== active && mayBeOnlyCopy(rest.account_id))) continue;
     await keychainSet(entryKey(rest.account_id), JSON.stringify(rest)).catch((e) => errors.push(e));
   }
   if (errors.length) throw errors[0];

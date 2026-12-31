@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { appFetch } from "@/services/http";
-import { getJwt, isJwtExpiredOrExpiring, tryRefreshJwt } from "@/services/authTokens";
+import { getJwt, getServerUrl, isJwtExpiredOrExpiring, tryRefreshJwt } from "@/services/authTokens";
 import { clientHeaders } from "@/services/clientHeaders";
 import { assertNotAborted } from "@/utils/abort";
 
@@ -49,6 +49,20 @@ export async function fetchAuth(
     throw new Error(i18n.t("common.error.rateLimited", { seconds: retryAfter }));
   }
   return res;
+}
+
+/** Posts to an account route once: there a 401 is a wrong password or code, which a retry would count twice. */
+export async function authRequestOnce(path: string, body?: unknown): Promise<Response> {
+  const serverUrl = await getServerUrl();
+  let jwt = await getJwt();
+  if (jwt && isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
+  if (!serverUrl || !jwt) throw new Error(i18n.t("common.error.notConnectedToServer"));
+
+  return appFetch(`${serverUrl}/v1/auth/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 }
 
 export const fetchAuthJson = (url: string, init: RequestInit = {}): Promise<Response> =>

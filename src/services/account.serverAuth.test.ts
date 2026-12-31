@@ -44,6 +44,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch, isAbortError: () => false }));
 vi.mock("@/services/sync", () => ({ push: h.push, isSyncPaused: h.isSyncPaused }));
+vi.mock("./lanGroup", () => ({ readGroup: async () => null }));
 vi.mock("./vault", () => ({
   setVaultKey: (key: number[]) => {
     h.sessionKey = key;
@@ -565,6 +566,19 @@ test("linkToCloud refuses no-password accounts", async () => {
   h.store.master_password = "pw";
   h.store.mode = "local-nopassword";
   await expect(linkToCloud("a@b.co", S)).rejects.toThrow("common.error.setMasterPasswordBeforeLinking");
+});
+
+test("a no-password vault takes its new password only once the server accepted the account", async () => {
+  Object.assign(h.store, { account_id: "acc", mode: "local-nopassword", master_password: "ab".repeat(32) });
+  h.http["/auth/register"] = err(409);
+  await expect(linkToCloud("a@b.co", S, undefined, "KEY")).rejects.toThrow("common.error.emailAlreadyRegistered");
+  expect(h.store.mode).toBe("local-nopassword");
+  expect(h.store.master_password).toBe("ab".repeat(32));
+
+  h.http["/auth/register"] = ok(TOKENS);
+  await linkToCloud("a@b.co", S, undefined, "KEY");
+  expect(h.store.mode).toBe("server");
+  expect(h.store.master_password).toBe("KEY");
 });
 
 test("linkToCloud requires a master password", async () => {

@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   startSessionSync: vi.fn(),
   openPasskey: vi.fn(),
   passkeyRoundTrip: vi.fn(),
-  cancelPasskeyRoundTrip: vi.fn(),
+  cancelBrowserRoundTrip: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -29,12 +29,12 @@ vi.mock("@/services/account", () => ({
   signInToCloud: h.signInToCloud,
 }));
 vi.mock("@/services/savedAccounts", () => ({ addAccount: vi.fn() }));
-vi.mock("@/services/passkeyRoundTrip", () => {
-  class PasskeyCancelledError extends Error {}
+vi.mock("@/services/browserRoundTrip", () => {
+  class BrowserCancelledError extends Error {}
   return {
-    PasskeyCancelledError,
+    BrowserCancelledError,
     passkeyRoundTrip: h.passkeyRoundTrip,
-    cancelPasskeyRoundTrip: h.cancelPasskeyRoundTrip,
+    cancelBrowserRoundTrip: h.cancelBrowserRoundTrip,
   };
 });
 vi.mock("@/services/lanSync", () => ({ startSessionSync: h.startSessionSync, leaveLanGroup: vi.fn(async () => {}) }));
@@ -165,17 +165,17 @@ test("a passkey finishes the sign-in through the browser, and the code field is 
   expect(h.passkeyRoundTrip).toHaveBeenCalledWith(h.openPasskey);
   expect(await screen.findByText("layout.twoFactor.passkeyWaiting")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
-  expect(h.cancelPasskeyRoundTrip).toHaveBeenCalled();
+  expect(h.cancelBrowserRoundTrip).toHaveBeenCalled();
 
   handBack("PASSKEY-CODE");
   await waitFor(() => expect(complete).toHaveBeenCalledWith({ passkeyCode: "PASSKEY-CODE" }));
 });
 
 test("giving up on the passkey returns to the form without an error", async () => {
-  const { PasskeyCancelledError } = await import("@/services/passkeyRoundTrip");
+  const { BrowserCancelledError } = await import("@/services/browserRoundTrip");
   const complete = vi.fn<Complete>(async () => {});
   h.signInToCloud.mockRejectedValue(asksForCode(complete, ["totp", "passkey", "recovery"]));
-  h.passkeyRoundTrip.mockRejectedValue(new PasskeyCancelledError());
+  h.passkeyRoundTrip.mockRejectedValue(new BrowserCancelledError());
   useUIStore.getState().openCloudAuth("signin", "link");
   render(<CloudAuthModal />);
   type("layout.auth.emailPlaceholder", "me@x.io");

@@ -8,6 +8,7 @@
 mod android_ctx;
 mod app_lock;
 pub mod auth;
+mod browser_return;
 pub mod cli;
 pub mod cli_state;
 mod clock;
@@ -15,6 +16,7 @@ mod commands;
 mod connect_cancel;
 mod crypto;
 mod database;
+mod device_approval;
 mod device_files;
 mod device_trust;
 mod docker;
@@ -40,7 +42,6 @@ mod main_window;
 pub mod mcp;
 mod metrics;
 mod network_watch;
-mod passkey_loopback;
 mod password_managers;
 pub mod policy;
 mod port_forward;
@@ -364,7 +365,7 @@ pub fn run() {
             app.manage(crate::password_managers::bitwarden::BwSession::default());
             app.manage(app_lock::AppLock::load());
             app.manage(app_lock::LastActive::load());
-            app.manage(passkey_loopback::PasskeyLoopback::default());
+            app.manage(browser_return::BrowserReturn::default());
             app.manage(Arc::new(PendingConflicts::new()));
             app.manage(PortForwardManager::new(app.handle().clone()));
             app.manage(Arc::new(mcp::McpState::new()));
@@ -417,9 +418,13 @@ pub fn run() {
             app_lock::app_lock_hide_in_recents,
             app_lock::app_lock_last_active,
             app_lock::app_lock_touch,
-            passkey_loopback::passkey_loopback_start,
-            passkey_loopback::passkey_loopback_wait,
-            passkey_loopback::passkey_loopback_stop,
+            browser_return::browser_return_start,
+            browser_return::browser_return_wait,
+            browser_return::browser_return_stop,
+            device_approval::device_approval_share,
+            device_approval::device_approval_numbers,
+            device_approval::device_approval_seal,
+            device_approval::device_approval_open,
             system_auth::system_auth_available,
             system_auth::system_auth_verify,
             system_bars::set_system_bars,

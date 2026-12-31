@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
-import type { PasskeyReturn } from "./passkeyRoundTrip";
+import type { ReturnTo } from "./browserRoundTrip";
 import { twoFactorCodeError, type TwoFactorMethod, type TwoFactorProof } from "./twoFactorProof";
 
 export interface LoginData {
@@ -48,7 +48,7 @@ export async function authSecondFactor(server: string, pendingToken: string, pro
   return loginData(await invoke<Session>("auth_second_factor", { server, pendingToken, proof }));
 }
 
-export function authPasskeyStart(server: string, pendingToken: string, returnTo: PasskeyReturn): Promise<string> {
+export function authPasskeyStart(server: string, pendingToken: string, returnTo: ReturnTo): Promise<string> {
   return invoke<string>("auth_passkey_start", { server, pendingToken, returnTo });
 }
 

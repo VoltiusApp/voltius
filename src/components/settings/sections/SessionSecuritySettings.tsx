@@ -20,6 +20,7 @@ import {
   bindNow, bindingStatus, disableBinding, disableWithPassword, enableBinding, type BindingStatus,
 } from "@/services/vaultBinding";
 import { startRememberingMasterPassword, stopRememberingMasterPassword } from "@/services/masterPasswordMemory";
+import { keepRecoveryKeyFirst, keepSwitcherRecoveryKeysFirst } from "@/services/recoveryKeyMemory";
 import { tpmPolicyAppliesTo, useRequiresTpm } from "@/services/tpmPolicy";
 import { keepsPlainPassword, keyProtection, type KeyProtection } from "@/services/vaultSecret";
 import { BindPasswordDialog } from "./BindPasswordDialog";
@@ -63,6 +64,7 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
     : "";
   const bindNowClicked = async () => {
     setBindError("");
+    if (!(await keepSwitcherRecoveryKeysFirst())) return;
     if (rememberPassword === false) return setDialog("enable");
     if ((await bindNow(reason)) === "not-hardware") setBindError(t("settings.account.sessionSecurity.systemAuth.tpmRequired"));
     refreshStatus();
@@ -71,9 +73,16 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   const onRememberToggle = async (on: boolean) => {
     setRememberError("");
     if (on) return setDialog("remember");
+    if (!(await keepRecoveryKeyFirst()) || !(await keepSwitcherRecoveryKeysFirst())) return;
     await stopRememberingMasterPassword().catch(() =>
       setRememberError(t("settings.account.sessionSecurity.rememberPassword.removeFailed")));
     refreshRemember();
+  };
+
+  const onTimeout = async (minutes: number | null) => {
+    const next = Number.isFinite(minutes) ? minutes : null;
+    if (next !== null && !systemAuthUnlock && !(await keepRecoveryKeyFirst())) return;
+    setSessionTimeoutMinutes(next);
   };
 
   const reason = t("layout.appLock.sealReason");
@@ -84,10 +93,11 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   };
   const onToggle = async (on: boolean) => {
     if (on) {
-      if (status === "unbound") setDialog("enable");
-      else setSystemAuthUnlock(true);
+      if (status !== "unbound") setSystemAuthUnlock(true);
+      else if (await keepSwitcherRecoveryKeysFirst()) setDialog("enable");
       return;
     }
+    if (sessionTimeoutMinutes !== null && !(await keepRecoveryKeyFirst())) return;
     if ((await disableBinding(reason)) === "ok") finish(false);
     else setDialog("disable");
   };
@@ -138,10 +148,7 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
           options={timeoutOptions}
           ariaLabel={t("settings.account.sessionSecurity.autoLockLabel")}
           disabled={!lockable}
-          onChange={(value) => {
-            const next = value === "never" ? null : Number(value);
-            setSessionTimeoutMinutes(Number.isFinite(next) ? next : null);
-          }}
+          onChange={(value) => void onTimeout(value === "never" ? null : Number(value))}
         />
         </ManagedWhen>
           );

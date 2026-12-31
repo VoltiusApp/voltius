@@ -26,6 +26,9 @@ import { joinRefusal, toEnrollmentOutcome, type EnrollmentCredential, type Enrol
 import { enrollmentErrorFrom } from "./enrollment/enrollmentApi";
 import { invitationRefusal, RegistrationClosedError } from "./teamInvitation";
 import { adoptSessionTokens, authDevice, refreshAccessToken } from "./authTokens";
+import { noteServerRecoveryKey } from "./recoveryKeyState";
+import { linkWithSession, providerRefusal } from "./providerSignIn";
+import { appToast } from "./appToast";
 import { fetchAuth } from "./authFetch";
 export { adoptSessionTokens } from "./authTokens";
 import { proofBody, twoFactorError, TwoFactorRequiredError, type TwoFactorProof } from "./twoFactorProof";
@@ -74,6 +77,8 @@ async function unwrapUserSecrets(kek: number[], wrappedB64: string): Promise<Unw
 export interface SignupCredential {
   enrollment?: EnrollmentCredential;
   invitation?: string;
+  /** A finished provider sign-in: the server takes the email from it. */
+  external?: { ticket: string; uses_recovery_key: boolean; release_unverified_email?: boolean };
 }
 
 async function registerOnServer(args: {
@@ -104,6 +109,7 @@ async function registerOnServer(args: {
       device,
       ...(args.credential.enrollment && { enrollment: args.credential.enrollment }),
       ...(args.credential.invitation && { invitation: args.credential.invitation }),
+      ...(args.credential.external && { external: args.credential.external }),
     }),
   });
 
@@ -116,6 +122,8 @@ async function registerOnServer(args: {
     const code = (body as { error?: unknown } | null)?.error;
     const invitationError = invitationRefusal(code);
     if (invitationError) throw invitationError;
+    const expired = providerRefusal(code);
+    if (expired) throw new Error(expired);
     if (code === "REGISTRATION_DISABLED") throw new RegistrationClosedError(i18n.t("common.error.registrationDisabled"));
     throw (await featureDisabledError(failed)) ?? new Error(i18n.t("common.error.registrationFailed", { status: res.status }));
   }
@@ -655,6 +663,7 @@ export interface MeResponse {
   email_undeliverable?: boolean;
   handle_managed?: boolean;
   two_factor_enabled?: boolean;
+  uses_recovery_key?: boolean;
 }
 
 export const EMAIL_CHANGED_EVENT = "voltius:email-changed";
@@ -672,6 +681,8 @@ export async function getMe(timeoutMs?: number): Promise<MeResponse | null> {
     if (!res.ok) return null;
     const me: MeResponse = await res.json();
     if (me.handle) await keychainSet("handle", me.handle);
+    const accountId = await keychainGet("account_id");
+    if (accountId && typeof me.uses_recovery_key === "boolean") noteServerRecoveryKey(accountId, me.uses_recovery_key);
     return me;
   } catch {
     return null;
@@ -783,6 +794,7 @@ async function signInServerAccount<T>(
   password: string,
   serverUrl: string,
   then: (signedIn: ServerSignIn) => Promise<T>,
+  linkTicket?: string,
 ): Promise<T> {
   const accountId = await accountIdFor(serverUrl, email);
 
@@ -791,8 +803,19 @@ async function signInServerAccount<T>(
   return serverLogin(
     serverUrl, accountId, auth_key,
     "common.error.invalidEmailOrPassword",
-    (data) => then({ accountId, kek, data }),
+    async (data) => {
+      if (linkTicket) await connectProvider(serverUrl, data.jwt_token, linkTicket, auth_key);
+      return then({ accountId, kek, data });
+    },
   );
+}
+
+// The password was right, so a refused link must not undo the sign-in: Settings can still connect it.
+async function connectProvider(serverUrl: string, jwt: string, ticket: string, authKey: string): Promise<void> {
+  await linkWithSession(serverUrl, jwt, ticket, authKey).catch((e) => {
+    logFailure("connect the sign-in provider")(e);
+    appToast("warning", i18n.t("layout.provider.linkLater"));
+  });
 }
 
 type BeforeKeyChange = () => Promise<void>;
@@ -807,6 +830,7 @@ export async function signInToCloud(
   password: string,
   serverUrl: string,
   beforeKeyChange?: BeforeKeyChange,
+  linkTicket?: string,
 ): Promise<void> {
   serverUrl = normalizeServerUrl(serverUrl);
   await signInServerAccount(email, password, serverUrl, async ({ accountId, kek, data }) => {
@@ -835,7 +859,7 @@ export async function signInToCloud(
     // config_wipe also clears the JSON entity files; clearLocalEntityState will repopulate
     // them with empty arrays so syncOnLogin starts from a clean slate.
     await wipeLocalConfig(carried);
-  });
+  }, linkTicket);
 }
 
 /** Sign in to, or register, another cloud account without touching the active session. */
@@ -845,6 +869,7 @@ export async function authenticateServerAccount(
   password: string,
   serverUrl: string,
   credential: SignupCredential = {},
+  linkTicket?: string,
 ): Promise<{ account: Omit<SavedAccount, "mode">; enrollment: EnrollmentOutcome | null }> {
   serverUrl = normalizeServerUrl(serverUrl);
   const saved = (accountId: string, data: { jwt_token: string; refresh_token: string }, wrapped: string | null) => {
@@ -866,7 +891,7 @@ export async function authenticateServerAccount(
   return signInServerAccount(email, password, serverUrl, async ({ accountId, data }) => ({
     account: saved(accountId, data, data.wrapped_user_secrets ?? null),
     enrollment: null,
-  }));
+  }), linkTicket);
 }
 
 /** Link an existing local account to a cloud server — registers and enables sync. */
@@ -884,9 +909,10 @@ export async function linkToCloud(
   const password = typedPassword || (read?.outcome === "ok" ? read.value : null);
 
   if (!accountId) throw new Error(i18n.t("common.error.noAccountFound"));
-  if (mode === "local-nopassword") throw new Error(i18n.t("common.error.setMasterPasswordBeforeLinking"));
+  const passwordless = mode === "local-nopassword";
+  if (passwordless && !typedPassword) throw new Error(i18n.t("common.error.setMasterPasswordBeforeLinking"));
   if (!password) throw new Error(i18n.t("common.error.masterPasswordRequired"));
-  if (typedPassword && !(await isCurrentMasterPassword(typedPassword))) {
+  if (typedPassword && !passwordless && !(await isCurrentMasterPassword(typedPassword))) {
     throw new Error(i18n.t("common.error.incorrectPassword"));
   }
   await unlockVaultIfNeeded();
@@ -902,6 +928,8 @@ export async function linkToCloud(
     publicKey: identity.public_key, wrappedUserSecrets: wrapped_user_secrets, credential,
   });
   await runBeforeKeyChange(beforeKeyChange);
+  // Only now: a refused registration must not leave a password nobody chose on a vault that had none.
+  if (passwordless) await setMasterPassword(password);
 
   useVaultKeysStore.getState().set({ dek, x25519Private, kek });
 
@@ -1207,6 +1235,7 @@ export async function changeMasterPassword(
   await adoptSessionTokens(data);
   await keychainSet("wrapped_user_secrets", new_wrapped_user_secrets);
   useVaultKeysStore.getState().set({ dek: cachedDek, x25519Private: cachedX25519, kek: new_kek });
+  noteServerRecoveryKey(accountId, false);
   if (undoMove) pushUnderNewVaultKey();
   reloadSubscription();
   return stored === "ok";

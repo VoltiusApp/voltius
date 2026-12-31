@@ -472,6 +472,22 @@
         "label": "允許任何人傳送邀請",
         "desc": "允許團隊以外的人透過 @handle 或電子郵件邀請您加入共享終端機。"
       },
+      "signInMethods": {
+        "title": "登入方式",
+        "notConnected": "未連結",
+        "connect": "連結",
+        "disconnect": "中斷連結",
+        "connectTitle": "連結 {{provider}}",
+        "disconnectTitle": "中斷連結 {{provider}}",
+        "connectBody": "您將可以使用 {{provider}} 登入。",
+        "disconnectBody": "您將無法再使用 {{provider}} 登入。您的帳號保持不變。",
+        "recoveryKey": "復原金鑰",
+        "recoveryKeySub": "遺失裝置時可開啟您的帳號",
+        "recoveryKeyUnsaved": "尚未儲存。請儲存，以免失去存取權。",
+        "recoveryKeyMissing": "此裝置無法讀取金鑰。",
+        "usePassword": "改用主密碼",
+        "usePasswordSub": "以您選擇的密碼取代復原金鑰"
+      },
       "changeMasterPassword": {
         "label": "變更主密碼",
         "sub": "更新密碼而不重新加密保險庫",

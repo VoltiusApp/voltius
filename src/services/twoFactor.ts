@@ -1,8 +1,7 @@
 import i18n from "@/i18n";
-import { appFetch } from "@/services/http";
-import { getJwt, getServerUrl, isJwtExpiredOrExpiring, tryRefreshJwt } from "@/services/authTokens";
+import { authRequestOnce } from "@/services/authFetch";
 import { adoptSessionTokens, deriveAuthKey } from "@/services/account";
-import { passkeyRoundTrip } from "@/services/passkeyRoundTrip";
+import { passkeyRoundTrip } from "@/services/browserRoundTrip";
 import { proofBody, twoFactorError, type TwoFactorMethod, type TwoFactorProof } from "@/services/twoFactorProof";
 
 interface SessionTokens {
@@ -10,20 +9,8 @@ interface SessionTokens {
   refresh_token: string;
 }
 
-async function request(path: string, body?: unknown): Promise<Response> {
-  const serverUrl = await getServerUrl();
-  let jwt = await getJwt();
-  if (jwt && isJwtExpiredOrExpiring(jwt)) jwt = await tryRefreshJwt();
-  if (!serverUrl || !jwt) throw new Error(i18n.t("common.error.notConnectedToServer"));
+const request = (path: string, body?: unknown) => authRequestOnce(`2fa${path}`, body);
 
-  return appFetch(`${serverUrl}/v1/auth/2fa${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-}
-
-// Not fetchAuth: it retries a 401, and here a 401 is a wrong code that must be counted once.
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await request(path, body);
   if (res.ok) return res.json();

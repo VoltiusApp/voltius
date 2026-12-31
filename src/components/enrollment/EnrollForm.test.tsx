@@ -28,8 +28,8 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
-vi.mock("@/services/passkeyRoundTrip", async (orig) => ({
-  ...(await orig<typeof import("@/services/passkeyRoundTrip")>()),
+vi.mock("@/services/browserRoundTrip", async (orig) => ({
+  ...(await orig<typeof import("@/services/browserRoundTrip")>()),
   passkeyRoundTrip: h.passkeyRoundTrip,
 }));
 vi.mock("@/services/account", () => ({

@@ -467,6 +467,22 @@
         "label": "Einladungen von allen erlauben",
         "desc": "Personen außerhalb deiner Teams dürfen dich per @Handle oder E-Mail zu einem geteilten Terminal einladen."
       },
+      "signInMethods": {
+        "title": "Anmeldemethoden",
+        "notConnected": "Nicht verbunden",
+        "connect": "Verbinden",
+        "disconnect": "Trennen",
+        "connectTitle": "{{provider}} verbinden",
+        "disconnectTitle": "{{provider}} trennen",
+        "connectBody": "Du kannst dich dann mit {{provider}} anmelden.",
+        "disconnectBody": "Du kannst dich dann nicht mehr mit {{provider}} anmelden. Dein Konto bleibt unverändert.",
+        "recoveryKey": "Wiederherstellungsschlüssel",
+        "recoveryKeySub": "Öffnet dein Konto, wenn du deine Geräte verlierst",
+        "recoveryKeyUnsaved": "Noch nicht gespeichert. Speichere ihn, damit du den Zugriff nicht verlierst.",
+        "recoveryKeyMissing": "Dieses Gerät konnte den Schlüssel nicht lesen.",
+        "usePassword": "Stattdessen ein Master-Passwort verwenden",
+        "usePasswordSub": "Ersetzt den Wiederherstellungsschlüssel durch ein Passwort deiner Wahl"
+      },
       "changeMasterPassword": {
         "label": "Masterpasswort ändern",
         "sub": "Passwort ändern, ohne den Tresor neu zu verschlüsseln",

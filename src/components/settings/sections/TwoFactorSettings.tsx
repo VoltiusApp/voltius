@@ -7,8 +7,9 @@ import {
   EMPTY_TWO_FACTOR_ENTRY, PasskeyWaiting, TwoFactorField, entryProof, usePasskeyCeremony, wasCancelled,
   type TwoFactorEntry,
 } from "@/components/shared/TwoFactorStep";
+import { SecretToKeep } from "@/components/shared/SecretToKeep";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
-import { saveTextFile } from "@/services/saveFile";
 import { useServerSecondFactors } from "@/services/serverCapabilities";
 import {
   addPasskey, beginTwoFactorSetup, enableTwoFactor, factorMethods, getFactors, passkeyStepUp, regenerateRecoveryCodes,
@@ -65,27 +66,11 @@ const firstView = (enabled: boolean, offered: Offered): View =>
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { t } = useTranslation();
-  const { copied, flash } = useCopiedFlash(1500);
-  const text = codes.join("\n");
   return (
     <div className="space-y-3">
       <p className="text-xs text-(--t-text-dim) leading-relaxed">{t("settings.account.twoFactor.codesBody")}</p>
-      <ul className="space-y-0.5 rounded-lg py-2 font-mono text-xs text-center bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary) select-text">
-        {codes.map((code) => <li key={code}>{code}</li>)}
-      </ul>
-      <div className="flex gap-2">
-        <button type="button" className="btn btn-secondary flex-1 py-1.5 rounded-lg text-sm"
-          onClick={() => void writeClipboard(text).then(() => flash()).catch(() => {})}>
-          {copied ? t("settings.account.twoFactor.copied") : t("settings.account.twoFactor.copy")}
-        </button>
-        <button type="button" className="btn btn-secondary flex-1 py-1.5 rounded-lg text-sm"
-          onClick={() => void saveTextFile("voltius-recovery-codes.txt", `${text}\n`)}>
-          {t("settings.account.twoFactor.save")}
-        </button>
-      </div>
-      <button type="button" onClick={onDone} className="btn btn-primary w-full py-1.5 rounded-lg text-sm font-medium">
-        {t("settings.account.twoFactor.saved")}
-      </button>
+      <SecretToKeep lines={codes} text={codes.join("\n")} fileName="voltius-recovery-codes.txt"
+        doneLabel={t("settings.account.twoFactor.saved")} onDone={onDone} />
     </div>
   );
 }
@@ -106,6 +91,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
   const [error, setError] = useState("");
   const { copied: keyCopied, flash: flashKey } = useCopiedFlash(1500);
   const passkey = usePasskeyCeremony();
+  const passwordPrompt = usePasswordPrompt();
 
   useEffect(() => {
     if (!enabled) return;
@@ -189,7 +175,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
 
   const hint = (text: string) => <p className="text-xs text-(--t-text-dim) leading-relaxed">{text}</p>;
   const passwordInput = (
-    <SettingsInput type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password}
+    <SettingsInput type="password" placeholder={passwordPrompt.placeholder} value={password}
       onChange={setPassword} autoFocus />
   );
   const signsOutOthers = !hasFactor && hint(t("settings.account.twoFactor.introDevices"));
@@ -210,7 +196,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
       break;
     case "totp":
       body = form(
-        async (proof) => go({ kind: "totpConfirm", setup: await beginTwoFactorSetup(password, proof) }),
+        async (proof) => go({ kind: "totpConfirm", setup: await beginTwoFactorSetup(passwordPrompt.read(password), proof) }),
         t("settings.account.twoFactor.continue"), leave,
         <>
           {hint(t("settings.account.twoFactor.authenticatorIntro"))}
@@ -244,7 +230,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
     case "passkey":
       body = form(
         async (proof) =>
-          settle(true, { kind: "passkeys" }, await passkey.track(() => addPasskey(password, proof, name))),
+          settle(true, { kind: "passkeys" }, await passkey.track(() => addPasskey(passwordPrompt.read(password), proof, name))),
         t("settings.account.twoFactor.passkeyCreate"), leave,
         <>
           {hint(t("settings.account.twoFactor.passkeyIntro"))}
@@ -343,7 +329,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
         (target.kind === "passkey" && !held.totp && held.passkeys.length === 1);
       body = form(
         async (proof) =>
-          settle(await removeFactor(target, password, proof), { kind: target.kind === "passkey" ? "passkeys" : "manage" }),
+          settle(await removeFactor(target, passwordPrompt.read(password), proof), { kind: target.kind === "passkey" ? "passkeys" : "manage" }),
         target.kind === "all" ? t("settings.account.twoFactor.turnOff") : t("settings.account.twoFactor.remove"),
         home,
         <>

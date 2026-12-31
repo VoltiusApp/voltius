@@ -69,7 +69,7 @@ test("link_to_cloud_leaves_group_once_the_server_accepts", async () => {
   await hookOf("linkToCloud", 2);
 });
 
-test("a no-password device sets its password, then links with the leave hook", async () => {
+test("a no-password device links with the leave hook", async () => {
   h.mode = "local-nopassword";
   useUIStore.getState().openCloudAuth("register");
   render(<CloudAuthModal />);
@@ -78,7 +78,7 @@ test("a no-password device sets its password, then links with the leave hook", a
   type("layout.cloudAuthModal.createMasterPasswordPlaceholder", "longpass");
   type("layout.cloudAuthModal.confirmMasterPasswordPlaceholder", "longpass");
   await submit();
-  await waitFor(() => expect(h.order).toEqual(["setMasterPassword", "linkToCloud"]));
+  await waitFor(() => expect(h.order).toEqual(["linkToCloud"]));
   await hookOf("linkToCloud", 2);
 });
 
@@ -120,7 +120,7 @@ test("a no-password device hands its new password to the link", async () => {
   type("layout.cloudAuthModal.createMasterPasswordPlaceholder", "longpass");
   type("layout.cloudAuthModal.confirmMasterPasswordPlaceholder", "longpass");
   await submit();
-  await waitFor(() => expect(h.order).toEqual(["setMasterPassword", "linkToCloud"]));
+  await waitFor(() => expect(h.order).toEqual(["linkToCloud"]));
   const account = await import("@/services/account");
   expect(vi.mocked(account.linkToCloud).mock.calls[0][3]).toBe("longpass");
 });

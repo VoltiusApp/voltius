@@ -335,6 +335,22 @@
         "label": "允许任何人邀请",
         "desc": "允许团队之外的人通过 @handle 或邮箱邀请您加入共享终端。"
       },
+      "signInMethods": {
+        "title": "登录方式",
+        "notConnected": "未关联",
+        "connect": "关联",
+        "disconnect": "取消关联",
+        "connectTitle": "关联 {{provider}}",
+        "disconnectTitle": "取消关联 {{provider}}",
+        "connectBody": "您将可以使用 {{provider}} 登录。",
+        "disconnectBody": "您将无法再使用 {{provider}} 登录。您的账户保持不变。",
+        "recoveryKey": "恢复密钥",
+        "recoveryKeySub": "丢失设备时可打开您的账户",
+        "recoveryKeyUnsaved": "尚未保存。请保存，以免失去访问权限。",
+        "recoveryKeyMissing": "此设备无法读取密钥。",
+        "usePassword": "改用主密码",
+        "usePasswordSub": "用您选择的密码替换恢复密钥"
+      },
       "changeMasterPassword": {
         "label": "更改主密码",
         "sub": "更新密码而无需重新加密保险库",

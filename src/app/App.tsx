@@ -47,6 +47,8 @@ import { DatabaseDiscoveryDialog } from "@/components/database/discovery/Databas
 import { TransactionCloseConfirm } from "@/components/database/TransactionCloseConfirm";
 import { UnsavedEditsCloseConfirm } from "@/components/panes/UnsavedEditsCloseConfirm";
 import { LanSyncIntroModal } from "@/components/shared/LanSyncIntroModal";
+import { ApproveDeviceHost } from "@/components/shared/ApproveDeviceDialog";
+import { RecoveryKeyPromptHost } from "@/components/shared/RecoveryKeyPrompt";
 import { PairDeviceDialog } from "@/components/shared/PairDeviceDialog";
 import { VaultHistoryDialog } from "@/components/vaultHistory/VaultHistoryDialog";
 import { RecentlyDeletedDialog } from "@/components/recentlyDeleted/RecentlyDeletedDialog";
@@ -107,7 +109,7 @@ function App() {
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
 
   if (!ready) {
-    return <SplashScreen onReady={() => setReady(true)} />;
+    return <><SplashScreen onReady={() => setReady(true)} /><RecoveryKeyPromptHost /></>;
   }
 
   if (platform === null) return null;
@@ -126,6 +128,8 @@ function App() {
       <SyncedPluginConsentHost />
       <LanSyncIntroModal />
       <PairDeviceDialog />
+      <ApproveDeviceHost />
+      <RecoveryKeyPromptHost />
       <VaultHistoryDialog />
       <RecentlyDeletedDialog />
       <DatabaseDiscoveryDialog />
