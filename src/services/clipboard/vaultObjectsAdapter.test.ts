@@ -248,6 +248,32 @@ describe("vaultObjectsAdapter", () => {
     expect(w.connections.map((c) => c.vault_id)).toEqual(["team", "team"]);
   });
 
+  describe("a personal folder holding a team host whose secrets are hidden", () => {
+    const world = () => memoryPorts({
+      folders: [folder("f"), folder("g")],
+      connections: [conn("mine", { folder_id: "f" }), conn("h", { folder_id: "f", vault_id: "team" })],
+    });
+    const can = (permission: string, vaultId: string) => !(vaultId === "team" && /^(VIEW|COPY)_SECRETS$/.test(permission));
+
+    it.each([
+      ["copy", null], ["copy", "personal"], ["copy", "private-2"], ["cut", "private-2"],
+    ] as const)("is refused whole on %s to %s", async (mode, vaultId) => {
+      const { w, ports } = world();
+      const r = await paste(adapterFor("hosts", ports, { vaultId }, undefined, can), mode, [], ["f"]);
+      expect(r.blocked).toEqual(["VIEW_SECRETS", "COPY_SECRETS"]);
+      expect(w.connections.map((c) => c.vault_id)).toEqual(["personal", "team"]);
+      expect(w.folders.map((f) => f.vault_id)).toEqual(["personal", "personal"]);
+    });
+
+    it("still moves within its vault, leaving the host in the team", async () => {
+      const { w, ports } = world();
+      const r = await paste(adapterFor("hosts", ports, { folderId: "g", vaultId: null }, undefined, can), "cut", [], ["f"]);
+      expect(r.moved).toBe(1);
+      expect(ports.moveFolder).toHaveBeenCalledWith("f", "g");
+      expect(w.connections.map((c) => c.vault_id)).toEqual(["personal", "team"]);
+    });
+  });
+
   it("leaves a host where it is while the identity it would carry along hides its secrets", async () => {
     const { w, ports } = memoryPorts({
       connections: [conn("a", { vault_id: "team", identity_id: "i" })],

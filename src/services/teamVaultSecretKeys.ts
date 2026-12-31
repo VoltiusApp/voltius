@@ -43,6 +43,9 @@ export const GLOBAL_PROXY_PASSWORD_KEY = proxyPasswordKey(GLOBAL_PROXY_SECRET_ID
 export type SecretObjectKind = "connection" | "key" | "identity";
 export const SECRET_OBJECT_KINDS: readonly SecretObjectKind[] = ["connection", "key", "identity"];
 
+export const isSecretKind = (kind: string): kind is SecretObjectKind =>
+  (SECRET_OBJECT_KINDS as readonly string[]).includes(kind);
+
 const SECRET_KEYS: Record<SecretObjectKind, (id: string) => string[]> = {
   connection: (id) => CONNECTION_SECRET_FIELDS.map((f) => CONNECTION_SECRET_KEYS[f](id)),
   key: (id) => [`key:${id}:private`, `key:${id}:public`, `key:${id}:passphrase`],

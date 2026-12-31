@@ -6,7 +6,7 @@ import i18n from "@/i18n";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
 import { missingSecretRights } from "@/services/permissions";
 import { permissionsMissingError } from "@/services/permissionsMissing";
-import { SECRET_OBJECT_KINDS } from "@/services/teamVaultSecretKeys";
+import { isSecretKind } from "@/services/teamVaultSecretKeys";
 
 export interface ClipboardItem {
   id: string;
@@ -136,17 +136,14 @@ const EDIT_PERMISSION: Record<string, string> = {
 interface VaultMove {
   /** Every permission the object carries across the boundary. */
   permissions: string[];
-  sourceVaultId: string | null;
+  sourceVaultId: string;
   destinationVaultId: string | null;
   /** A move also deletes from the source, so the source must authorize too. */
   removesFromSource: boolean;
-  objectId?: string;
-  /** Objects whose secrets reach the destination, moved or copied. */
-  secretsOf: string[];
+  objectId: string;
+  /** Its secrets reach the destination too, moved or copied. */
+  carriesSecrets: boolean;
 }
-
-const withSecrets = (items: { id: string; kind: string }[]): string[] =>
-  items.filter((i) => (SECRET_OBJECT_KINDS as readonly string[]).includes(i.kind)).map((i) => i.id);
 
 const itemPermissions = (kind: string): string[] => [EDIT_PERMISSION[kind] ?? "EDIT_CONNECTIONS"];
 
@@ -154,6 +151,44 @@ const itemPermissions = (kind: string): string[] => [EDIT_PERMISSION[kind] ?? "E
 const folderPermissions = (adapter: ClipboardAdapter, id: string): string[] => [
   "EDIT_FOLDERS",
   ...new Set(adapter.folderContents(id).flatMap(({ kind }) => itemPermissions(kind))),
+];
+
+interface PastedObjects {
+  items: { id: string; kind: string }[];
+  folderIds: string[];
+}
+
+const itemMove = (
+  { id, kind }: { id: string; kind: string },
+  sourceVaultId: string,
+  destinationVaultId: string | null,
+  removesFromSource: boolean,
+): VaultMove => ({
+  permissions: itemPermissions(kind), sourceVaultId, destinationVaultId, removesFromSource, objectId: id, carriesSecrets: isSecretKind(kind),
+});
+
+/** A folder can hold objects of other vaults, so each one is checked against its own. */
+function folderMoves(adapter: ClipboardAdapter, id: string, destination: string | null, removesFromSource: boolean): VaultMove[] {
+  const ownVault = adapter.vaultIdOf(id);
+  // Reparenting a folder within its vault leaves its contents alone; a copy puts them all in one vault.
+  const contentsTo = removesFromSource ? (ownVault === destination ? null : destination) : destination ?? ownVault;
+  return [
+    {
+      permissions: ["EDIT_FOLDERS"], sourceVaultId: ownVault, destinationVaultId: destination,
+      removesFromSource, objectId: id, carriesSecrets: false,
+    },
+    ...adapter.folderContents(id).map((item) => itemMove(item, adapter.vaultIdOf(item.id), contentsTo, removesFromSource)),
+  ];
+}
+
+const movesOf = (
+  adapter: ClipboardAdapter,
+  { items, folderIds }: PastedObjects,
+  destinationOf: (id: string) => string | null,
+  removesFromSource: boolean,
+): VaultMove[] => [
+  ...items.map((item) => itemMove(item, adapter.vaultIdOf(item.id), destinationOf(item.id), removesFromSource)),
+  ...folderIds.flatMap((id) => folderMoves(adapter, id, destinationOf(id), removesFromSource)),
 ];
 
 /**
@@ -176,14 +211,12 @@ function blockedForMoves(adapter: ClipboardAdapter, moves: VaultMove[]): string[
     const { sourceVaultId: source, destinationVaultId: destination } = move;
     // A null destination leaves every object in the vault it has.
     if (destination === null || source === destination) continue;
-    if (source !== null) {
-      for (const id of move.secretsOf) {
-        for (const permission of missingSecretRights(adapter.can, { id, vault_id: source })) blocked.add(permission);
-      }
+    if (move.carriesSecrets) {
+      for (const permission of missingSecretRights(adapter.can, { id: move.objectId, vault_id: source })) blocked.add(permission);
     }
     for (const permission of move.permissions) {
       if (!adapter.can(permission, destination)) blocked.add(permission);
-      if (move.removesFromSource && source !== null && !adapter.can(permission, source, move.objectId)) {
+      if (move.removesFromSource && !adapter.can(permission, source, move.objectId)) {
         blocked.add(permission);
       }
     }
@@ -226,34 +259,6 @@ function refuse(blocked: string[]): void {
  */
 const suppressed = <T>(fn: () => Promise<T>): Promise<T> =>
   useHistoryStore.getState().withoutHistory(fn);
-
-function pasteMoves(
-  clipboard: NonNullable<VaultClipboard>,
-  adapter: ClipboardAdapter,
-  liveItems: { id: string; kind: string }[],
-  liveFolders: string[],
-  destinationVaultId: string | null,
-): VaultMove[] {
-  const removesFromSource = clipboard.mode === "cut";
-  return [
-    ...liveItems.map((item) => ({
-      permissions: itemPermissions(item.kind),
-      sourceVaultId: adapter.vaultIdOf(item.id),
-      destinationVaultId,
-      removesFromSource,
-      objectId: item.id,
-      secretsOf: withSecrets([item]),
-    })),
-    ...liveFolders.map((id) => ({
-      permissions: folderPermissions(adapter, id),
-      sourceVaultId: adapter.vaultIdOf(id),
-      destinationVaultId,
-      removesFromSource,
-      objectId: id,
-      secretsOf: withSecrets(adapter.folderContents(id)),
-    })),
-  ];
-}
 
 /**
  * A root paste carries no destination vault, so every object keeps the one it has.
@@ -309,16 +314,13 @@ export async function pasteFromClipboard(
     targetVault === null
       ? []
       : adapter.planCascade?.(liveItems, liveFolders, targetVault, clipboard.mode) ?? [];
-  const cascadeMoves: VaultMove[] = cascade.map((entry) => ({
-    permissions: [EDIT_PERMISSION[entry.type] ?? "EDIT_KEYS"],
-    sourceVaultId: entry.sourceVaultId,
-    destinationVaultId: targetVault,
-    removesFromSource: entry.action === "move",
-    secretsOf: withSecrets([{ id: entry.id, kind: entry.type }]),
-  }));
+  const cascadeMoves = cascade.map((entry) =>
+    itemMove({ id: entry.id, kind: entry.type }, entry.sourceVaultId, targetVault, entry.action === "move"));
+  const pasteMoves = () =>
+    movesOf(adapter, { items: liveItems, folderIds: liveFolders }, () => targetVault, clipboard.mode === "cut");
 
   const blocked = blockedForMoves(adapter, [
-    ...pasteMoves(clipboard, adapter, liveItems, liveFolders, targetVault),
+    ...pasteMoves(),
     ...cascadeMoves,
   ]);
   if (blocked.length > 0) return { ...EMPTY, skipped, blocked };
@@ -359,27 +361,11 @@ export async function pasteFromClipboard(
       origins.set(id, { folderId: adapter.folderIdOf(id), vaultId: adapter.vaultIdOf(id) });
     }
     const originOf = (id: string) => origins.get(id) ?? { folderId: null, vaultId: null };
-    const kindOf = new Map(liveItems.map((i) => [i.id, i.kind]));
+    const movedItems = liveItems.filter((i) => itemIds.includes(i.id));
     // Read at undo/redo time, not paste time: the source is wherever the object
     // sits now, and the permission may have been revoked since.
-    const movesTo = (destination: (id: string) => string | null): VaultMove[] => [
-      ...itemIds.map((id) => ({
-        permissions: itemPermissions(kindOf.get(id) ?? "connection"),
-        sourceVaultId: adapter.vaultIdOf(id),
-        destinationVaultId: destination(id),
-        removesFromSource: true,
-        objectId: id,
-        secretsOf: withSecrets([{ id, kind: kindOf.get(id) ?? "connection" }]),
-      })),
-      ...folderIds.map((id) => ({
-        permissions: folderPermissions(adapter, id),
-        sourceVaultId: adapter.vaultIdOf(id),
-        destinationVaultId: destination(id),
-        removesFromSource: true,
-        objectId: id,
-        secretsOf: withSecrets(adapter.folderContents(id)),
-      })),
-    ];
+    const movesTo = (destinationOf: (id: string) => string | null) =>
+      movesOf(adapter, { items: movedItems, folderIds }, destinationOf, true);
 
     // Suppressed: each store method records its own entry, and undoing those
     // stale entries after the composite undo has already run throws on team
@@ -457,12 +443,7 @@ export async function pasteFromClipboard(
     // Redo re-creates under fresh ids, so the holders must be refreshed for the
     // next undo to delete the right objects.
     redo: async () => {
-      refuse(
-        blockedForMoves(
-          adapter,
-          pasteMoves(clipboard, adapter, liveItems, liveFolders, targetVault),
-        ),
-      );
+      refuse(blockedForMoves(adapter, pasteMoves()));
       adapter.beginPaste?.();
       const again = await duplicateAll();
       createdItemIds = again.items;

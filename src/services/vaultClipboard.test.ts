@@ -363,6 +363,24 @@ test("a snippet leaves a team vault without any right to its secrets", async () 
   expect(r).toMatchObject({ created: 1 });
 });
 
+test.each(["undo", "redo"] as const)("%s of a move out of a team vault is refused once its secrets are hidden", async (step) => {
+  resetHistory();
+  let vault = step === "undo" ? "personal" : "team-1";
+  let can: (permission: string, vaultId: string) => boolean = () => true;
+  const a = adapter({
+    targetVaultId: () => (step === "undo" ? "team-1" : "personal"),
+    vaultIdOf: () => vault,
+    moveItems: vi.fn(async (_ids: string[], _folderId, vaultId) => { vault = vaultId ?? vault; }),
+    can: (permission, vaultId) => can(permission, vaultId),
+  });
+  await pasteFromClipboard(cut, a);
+  if (step === "redo") await useHistoryStore.getState().undo();
+  expect(vault).toBe("team-1");
+  can = hidden("VIEW_SECRETS");
+  await useHistoryStore.getState()[step]();
+  expect(vault).toBe("team-1");
+});
+
 test("undo of a copy paste is refused when the destination vault permission is gone", async () => {
   resetHistory();
   const revoked = { vaultId: null as string | null };

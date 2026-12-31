@@ -159,6 +159,7 @@ export function buildTeamVaultTransferPlan(input: BuildTransferPlanInput): TeamV
   }
   const checkSource = (items: Iterable<{ id: string; vault_id?: string }>, edit: TeamVaultPermission, hasSecrets: boolean) => {
     for (const item of items) {
+      if (vaultIdOf(item) === input.targetVaultId) continue;
       for (const permission of sourcePermissions) {
         const applies = permission === edit || (hasSecrets && (permission === "VIEW_SECRETS" || permission === "COPY_SECRETS"));
         if (applies && !input.can(permission, vaultIdOf(item), item.id)) deniedReasons.push(`Missing ${permission} on ${item.id}`);
