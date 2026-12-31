@@ -4,7 +4,7 @@ import { useTeamStore } from "@/stores/teamStore";
 import type { TeamRole } from "@/stores/teamStore";
 import { useHistoryStore, type HistoryEntry } from "@/stores/historyStore";
 import { runTeamAction } from "@/services/teamActionFeedback";
-import { readOnlyReasonText, roleChangeCopy, rolesGranting } from "@/components/members/roleChips";
+import { permissionLabel, readOnlyReasonText, roleChangeCopy, rolesGranting } from "@/components/members/roleChips";
 import { roleChipBlockReason } from "@/components/members/panels/MemberRoleChips";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useAutosave, type SaveState } from "@/hooks/useAutosave";
@@ -12,7 +12,7 @@ import { isOwnerRole } from "@/components/vault-share/vaultShareModel";
 import type { DepartMode } from "@/services/teamOffboarding";
 import {
   PERM_BITS, PERM_META, PERMISSION_GROUPS, effectivePermissions, dropsConnectSource,
-  memberReadOnly, overrideRowLocked, isEditablePermission, type Permission,
+  basePermissions, maskFromLayers, memberReadOnly, overrideRowLocked, isEditablePermission, unmetRequirement, type Permission,
 } from "@/services/permissions";
 import { rotateTeamKeyNow } from "@/services/vaultKeyActions";
 import { losesVaultKey, type MemberDraft } from "@/services/permissionPreview";
@@ -31,7 +31,7 @@ import { appToast } from "@/services/appToast";
 import { isMobileShell } from "@/utils/platform";
 import type { MemberDetailPanelProps } from "./MemberDetailPanel";
 
-export type OverrideRowModel = Omit<PermissionOverrideRowProps, "onChange" | "label" | "note" | "toggleSize">;
+export type OverrideRowModel = Omit<PermissionOverrideRowProps, "onChange" | "label" | "toggleSize">;
 
 interface Confirm {
   confirm(): void;
@@ -218,6 +218,7 @@ export function useMemberDetailModel({
   const deny = member.permission_deny ?? 0;
   const viewerEffective = useHeldPermissionBits(teamId);
   const memberEffective = effectivePermissions(member, teamRoles, locked);
+  const teamMask = maskFromLayers(basePermissions(member, teamRoles, locked), null, deny, locked);
 
   // A server predating overrides omits both masks; a zero mask serializes as 0.
   const serverSupportsOverrides =
@@ -359,13 +360,18 @@ export function useMemberDetailModel({
       visible: serverSupportsOverrides,
       lockedEmpty: readOnly.lockedEmpty,
       hasOverrides,
-      rows: editablePermissions.map((permission) => ({
-        permission,
-        state: overrideStateOf(permission, allow, deny),
-        inheritedFrom: rolesGranting(t, teamRoles, member.role_ids, locked, permission),
-        granted: (memberEffective & PERM_BITS[permission]) !== 0,
-        disabled: rowDisabled(permission),
-      })),
+      rows: editablePermissions.map((permission) => {
+        const state = overrideStateOf(permission, allow, deny);
+        const unmet = unmetRequirement(permission, teamMask);
+        return {
+          permission,
+          state,
+          inheritedFrom: rolesGranting(t, teamRoles, member.role_ids, locked, permission),
+          granted: (memberEffective & PERM_BITS[permission]) !== 0,
+          note: unmet ? t("shared.permissions.section.requiresConnect", { connect: permissionLabel(t, unmet) }) : undefined,
+          disabled: rowDisabled(permission) || (unmet !== null && state === "inherit"),
+        };
+      }),
       setState: (permission, next) => void handleOverride(permission, next),
       clear: hasOverrides && readOnly.kind === null ? clearOverrides : undefined,
     },

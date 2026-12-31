@@ -706,6 +706,7 @@
           "teamDenyLast": "Le refus propre à {{name}} pour toute l'équipe l'emporte sur {{folder}}",
           "noView": "Masqué pour {{name}}, donc rien d'autre ne s'applique",
           "needsConnect": "Les secrets exigent Se connecter, que {{name}} n'a pas ici",
+          "needsViewSecrets": "Cette modification exige Voir les secrets, que {{name}} n'a pas ici",
           "ruleNotShown": "Décidé par une règle sur {{folder}}"
         }
       },

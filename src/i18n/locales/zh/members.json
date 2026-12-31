@@ -683,6 +683,7 @@
           "teamDenyLast": "{{name}} 自己的全团队拒绝优先于 {{folder}}",
           "noView": "对 {{name}} 隐藏，因此其他规则均不适用",
           "needsConnect": "密钥需要“连接”权限，而 {{name}} 在此没有",
+          "needsViewSecrets": "此编辑需要“查看密钥”权限，而 {{name}} 在此没有",
           "ruleNotShown": "由 {{folder}} 上的规则决定"
         }
       },

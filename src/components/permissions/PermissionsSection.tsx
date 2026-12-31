@@ -13,7 +13,7 @@ import { saveObjectRules, syncWithFolder, type RuleEdit } from "@/services/ruleS
 import { withControlAuthority } from "@/services/previewGuard";
 import { isSynced, rulesAvailable, setOfParent } from "@/services/ruleSetPointers";
 import {
-  OBJECT_RULE_ROWS, PERM_BITS, applyOverrideState, hasNarrowerException, overrideStateOf, resolveObjectPermissions, ruleSubjectKey, ruleSubjectOf,
+  OBJECT_RULE_ROWS, PERM_BITS, applyOverrideState, hasNarrowerException, overrideStateOf, requirementOf, resolveObjectPermissions, ruleSubjectKey, ruleSubjectOf,
   type OverrideState, type Permission, type RuleEntry, type RuleSubject,
 } from "@/services/permissions";
 import type { TeamObjectType } from "@/services/teamObjects";
@@ -220,9 +220,15 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
     : t(parentSet === null ? "shared.permissions.section.ownPermissions" : "shared.permissions.section.notSynced");
   const current = entryFor(draft, selected);
   const stateOf = (permission: Permission) => overrideStateOf(permission, current?.allow ?? 0, current?.deny ?? 0);
-  const connectState = stateOf("CONNECT");
-  const connectDenied = connectState === "deny" || (connectState === "inherit" && !preview("CONNECT", connectState).grants);
+  const unmetFor = (permission: Permission): Permission | null => {
+    const need = requirementOf(permission);
+    if (!need) return null;
+    const state = stateOf(need);
+    const held = state === "allow" || (state === "inherit" && preview(need, state).grants);
+    return held && !unmetFor(need) ? null : need;
+  };
   const connectLabel = isCredential ? t("shared.permissions.section.use") : permissionLabel(t, "CONNECT");
+  const labelOf = (permission: Permission) => (permission === "CONNECT" ? connectLabel : permissionLabel(t, permission));
 
   const hasRules = draft.length > 0 || ruleSet.status !== "ok";
 
@@ -264,18 +270,18 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
             {OBJECT_RULE_ROWS[type].map((permission) => {
               const state = stateOf(permission);
               const p = preview(permission, state);
-              const needsConnect = connectDenied && (permission === "VIEW_SECRETS" || permission === "COPY_SECRETS");
+              const unmet = unmetFor(permission);
               return (
                 <PermissionOverrideRow
                   key={permission}
                   permission={permission}
                   label={isCredential && permission === "CONNECT" ? connectLabel : undefined}
-                  note={needsConnect ? t("shared.permissions.section.requiresConnect", { connect: connectLabel }) : undefined}
+                  note={unmet ? t("shared.permissions.section.requiresConnect", { connect: labelOf(unmet) }) : undefined}
                   state={state}
                   inheritedFrom={p.from}
-                  granted={p.grants && !needsConnect}
+                  granted={p.grants && !unmet}
                   exceptions={p.exceptions}
-                  disabled={locked || ruleSet.status !== "ok" || needsConnect}
+                  disabled={locked || ruleSet.status !== "ok" || (unmet !== null && state === "inherit")}
                   onChange={(next) => change(permission, next)}
                 />
               );

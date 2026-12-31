@@ -683,6 +683,7 @@
           "teamDenyLast": "Das eigene teamweite Verweigern von {{name}} hat Vorrang vor {{folder}}",
           "noView": "Für {{name}} verborgen, daher gilt sonst nichts",
           "needsConnect": "Geheimnisse erfordern „Verbinden“, was {{name}} hier nicht hat",
+          "needsViewSecrets": "Diese Bearbeitung erfordert „Geheimnisse ansehen“, was {{name}} hier nicht hat",
           "ruleNotShown": "Durch eine Regel für {{folder}} entschieden"
         }
       },

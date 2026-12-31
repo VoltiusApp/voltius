@@ -706,6 +706,7 @@
           "teamDenyLast": "A negação própria de {{name}} em toda a equipe prevalece sobre {{folder}}",
           "noView": "Oculto para {{name}}, então nada mais se aplica",
           "needsConnect": "Os segredos exigem Conectar, que {{name}} não tem aqui",
+          "needsViewSecrets": "Esta edição exige Ver segredos, que {{name}} não tem aqui",
           "ruleNotShown": "Decidido por uma regra em {{folder}}"
         }
       },

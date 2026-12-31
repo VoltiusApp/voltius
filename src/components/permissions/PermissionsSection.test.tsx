@@ -299,7 +299,7 @@ test("a failed load shows the server's error, never empty brackets", async () =>
   expect(await screen.findByText("shared.permissions.section.loadFailed")).toBeTruthy();
 });
 
-test("denying Connect locks View secrets and Copy secrets, which depend on it", async () => {
+test("denying Connect locks the secrets, and the edit that needs them", async () => {
   seed();
   render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
   const viewSecrets = await screen.findByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
@@ -310,7 +310,18 @@ test("denying Connect locks View secrets and Copy secrets, which depend on it", 
   await waitFor(() => expect(within(viewSecrets).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true));
   const copySecrets = screen.getByRole("radiogroup", { name: "members.permission.COPY_SECRETS" });
   expect(within(copySecrets).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(2);
+  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(3);
+});
+
+test("denying View secrets locks the edit that depends on it", async () => {
+  h.roles = [{ id: "r1", name: "sysadmin", permissions: PERM_BITS.CONNECT | PERM_BITS.VIEW_SECRETS }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  const viewSecrets = await screen.findByRole("radiogroup", { name: "members.permission.VIEW_SECRETS" });
+  fireEvent.click(within(viewSecrets).getByRole("radio", { name: "members.permissions.state.deny" }));
+  const edit = screen.getByRole("radiogroup", { name: "members.permission.EDIT_CONNECTIONS" });
+  await waitFor(() => expect(within(edit).getByRole("radio", { name: "members.permissions.state.allow" }).hasAttribute("disabled")).toBe(true));
+  expect(screen.getAllByText("shared.permissions.section.requiresConnect")).toHaveLength(1);
 });
 
 test("locked + own rules: rows and add-subject disabled, Clear saves an empty set", async () => {

@@ -28,7 +28,7 @@ interface SentenceContext { name: string; folder: string; roles: (ids?: string[]
 interface ItemLabel { name: string; detail?: string }
 
 const STEP_ORDER: StepKind[] = [
-  "roles", "teamAllow", "teamDeny", "administrator", "ruleNotShown", ...RULE_LAYER_ORDER.map((l) => l.kind), "noView", "needsConnect",
+  "roles", "teamAllow", "teamDeny", "administrator", "ruleNotShown", ...RULE_LAYER_ORDER.map((l) => l.kind), "noView", "needsConnect", "needsViewSecrets",
 ];
 const ACTION_BUTTON = "btn btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50";
 const RULE_NOT_SHOWN: ExplainStep = { kind: "ruleNotShown", effect: "remove" };

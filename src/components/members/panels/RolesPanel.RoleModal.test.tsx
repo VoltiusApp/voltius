@@ -67,21 +67,21 @@ test("create: createRole(teamId, trimmed name, permissions=View, undefined color
 test("permission toggle flips exactly the clicked bit into the saved permissions", async () => {
   render(<RoleModal teamId="t1" role={null} onClose={vi.fn()} />);
   fireEvent.change(nameInput(), { target: { value: "Perms" } });
+  clickPerm("CONNECT");
   clickPerm("VIEW_SECRETS");
-  clickPerm("COPY_SECRETS");
   fireEvent.click(screen.getByText("settings.vaults.rolesPanel.createRole"));
 
   await waitFor(() => expect(api.createRole).toHaveBeenCalled());
   expect(api.createRole).toHaveBeenCalledWith(
-    "t1", "Perms", PERM_BITS.VIEW | PERM_BITS.VIEW_SECRETS | PERM_BITS.COPY_SECRETS, undefined,
+    "t1", "Perms", PERM_BITS.VIEW | PERM_BITS.CONNECT | PERM_BITS.VIEW_SECRETS, undefined,
   );
 });
 
 test("permission toggle twice on same bit clears it (XOR)", async () => {
   render(<RoleModal teamId="t1" role={null} onClose={vi.fn()} />);
   fireEvent.change(nameInput(), { target: { value: "Perms" } });
-  clickPerm("VIEW_SECRETS");
-  clickPerm("VIEW_SECRETS");
+  clickPerm("EDIT_SNIPPETS");
+  clickPerm("EDIT_SNIPPETS");
   fireEvent.click(screen.getByText("settings.vaults.rolesPanel.createRole"));
 
   await waitFor(() => expect(api.createRole).toHaveBeenCalled());
@@ -135,6 +135,19 @@ test("edit: toggling an already-set bit off is reflected in updateRole permissio
   expect(api.updateRole).toHaveBeenCalledWith("t1", "r1", expect.objectContaining({
     permissions: PERM_BITS.CONNECT,
   }));
+});
+
+test("an edit that needs View secrets cannot be turned on without it, but can still be turned off", async () => {
+  const rowOf = (perm: string) => screen.getByText(`members.permission.${perm}`).closest("label")!;
+  render(<RoleModal teamId="t1" role={{ ...existingRole, permissions: PERM_BITS.CONNECT | PERM_BITS.EDIT_KEYS }} onClose={vi.fn()} />);
+  expect(rowOf("EDIT_CONNECTIONS").getAttribute("aria-disabled")).toBe("true");
+  expect(rowOf("EDIT_CONNECTIONS").textContent).toContain("shared.permissions.section.requiresConnect");
+  expect(rowOf("EDIT_KEYS").getAttribute("aria-disabled")).toBeNull();
+  expect(rowOf("EDIT_KEYS").textContent).toContain("shared.permissions.section.requiresConnect");
+  clickPerm("EDIT_CONNECTIONS");
+  clickPerm("EDIT_KEYS");
+  fireEvent.click(screen.getByText("settings.vaults.rolesPanel.saveChanges"));
+  await waitFor(() => expect(api.updateRole).toHaveBeenCalledWith("t1", "r1", expect.objectContaining({ permissions: PERM_BITS.CONNECT })));
 });
 
 test("empty name via Enter: name-required error shown, no service call", async () => {

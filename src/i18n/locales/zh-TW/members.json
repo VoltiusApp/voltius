@@ -664,6 +664,7 @@
           "teamDenyLast": "{{name}} 的全團隊拒絕優先於 {{folder}}",
           "noView": "已對 {{name}} 隱藏，因此不適用其他規則",
           "needsConnect": "存取機密資料需要連線權限，而 {{name}} 在此處沒有該權限",
+          "needsViewSecrets": "此編輯需要檢視機密資料權限，而 {{name}} 在此處沒有該權限",
           "ruleNotShown": "由 {{folder}} 上的規則決定"
         }
       },
