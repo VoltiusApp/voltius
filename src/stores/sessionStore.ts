@@ -904,7 +904,7 @@ async function resolveOverrideAuth(connection: Connection, override: ConnectRetr
   if (override.identityId) {
     const identity = findLoadedIdentity(override.identityId);
     if (identity && !mayPickIdentity(await canFromStoresAsync(), identity, connection)) {
-      throw identityHiddenError(identity);
+      throw await identityHiddenError(identity);
     }
     if (identity) return identityCredentials(identity, tolerant, keyCertificate);
   } else if (override.keyId) {

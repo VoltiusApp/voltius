@@ -31,7 +31,13 @@ function canonical(value: unknown): unknown {
 
 const spell = (path: unknown[]) => JSON.stringify(canonical(path));
 
-const proxyOf = ({ proxy }: HostFields) => (proxy?.mode === "direct" && !proxy.command ? undefined : proxy);
+/** The proxy `firstHopProxy` picks: the first jump host's own, unless the host runs a proxy command. */
+function firstProxyOf(host: HostFields, hosts: readonly Connection[]) {
+  const first = host.jump_hosts?.[0];
+  const dialed = first && hosts.find((h) => h.id === first.connection_id);
+  const proxy = dialed?.proxy && host.proxy?.command === undefined ? dialed.proxy : host.proxy;
+  return proxy?.mode === "direct" && proxy.command === undefined ? undefined : proxy;
+}
 
 /** What else decides where or how the sign-in is sent once the address is reached. */
 const detailsOf = (host: HostFields): unknown[] => [
@@ -40,7 +46,7 @@ const detailsOf = (host: HostFields): unknown[] => [
 ];
 
 function hopsOf(host: HostFields, { hosts, identity }: LoadedHosts): { legs: Leg[]; path: unknown[] } {
-  const path: unknown[] = [proxyOf(host)];
+  const path: unknown[] = [firstProxyOf(host, hosts)];
   const legs = (host.jump_hosts ?? []).map((jump): Leg => {
     const saved = hosts.find((h) => h.id === jump.connection_id);
     const { host: address, port, identity_id } = saved ?? jump;

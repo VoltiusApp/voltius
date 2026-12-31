@@ -91,6 +91,15 @@ describe("jump hosts", () => {
     expect(loginSentElsewhere(hidden, all, hop, { ...hop, name: "Hop" })).toBeUndefined();
   });
 
+  test("the first jump host's own proxy decides, as when connecting", () => {
+    const proxy = { mode: "socks5", host: "mine.example" } as const;
+    const hop = { ...host, id: "k1", host: "hop", identity_id: undefined } as Connection;
+    const behind = { ...host, jump_hosts: via("k1") } as Connection;
+    expect(loginSentElsewhere(hidden, loaded(hop, behind), hop, { ...hop, proxy })?.id).toBe("i1");
+    const proxied = { ...bastion, proxy } as Connection;
+    expect(loginSentElsewhere(hidden, loaded(proxied), undefined, { host: "x", port: 22, jump_hosts: via("j1") })).toBeUndefined();
+  });
+
   test("tells whether a jump host keeps its own route", () => {
     const all = loaded(bastion, mine);
     expect(jumpKeepsItsRoute({ ...mine, jump_hosts: via("j1") } as Connection, 0, bastion, all)).toBe(true);

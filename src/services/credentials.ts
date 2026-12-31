@@ -75,7 +75,7 @@ async function assertPickMayJump(conn: Connection, index: number, jump: Connecti
   if (!identityId || identityId === jump.identity_id) return;
   const picked = findLoadedIdentity(identityId);
   if (!picked || mayPickIdentity(await canFromStoresAsync(), picked, conn)) return;
-  if (!jumpKeepsItsRoute(conn, index, jump, { hosts: allConnections(), identity: findLoadedIdentity })) throw identityHiddenError(picked);
+  if (!jumpKeepsItsRoute(conn, index, jump, { hosts: allConnections(), identity: findLoadedIdentity })) throw await identityHiddenError(picked);
 }
 
 export async function resolveJumpHosts(conn: Connection): Promise<ResolvedJumpHost[]> {
