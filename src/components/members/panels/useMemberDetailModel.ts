@@ -4,7 +4,7 @@ import { useTeamStore } from "@/stores/teamStore";
 import type { TeamRole } from "@/stores/teamStore";
 import { useHistoryStore, type HistoryEntry } from "@/stores/historyStore";
 import { runTeamAction } from "@/services/teamActionFeedback";
-import { permissionLabel, readOnlyReasonText, roleChangeCopy, rolesGranting } from "@/components/members/roleChips";
+import { needsPermission, readOnlyReasonText, roleChangeCopy, rolesGranting } from "@/components/members/roleChips";
 import { roleChipBlockReason } from "@/components/members/panels/MemberRoleChips";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useAutosave, type SaveState } from "@/hooks/useAutosave";
@@ -368,7 +368,7 @@ export function useMemberDetailModel({
           state,
           inheritedFrom: rolesGranting(t, teamRoles, member.role_ids, locked, permission),
           granted: (memberEffective & PERM_BITS[permission]) !== 0,
-          note: unmet ? t("shared.permissions.section.requiresConnect", { connect: permissionLabel(t, unmet) }) : undefined,
+          note: unmet ? needsPermission(t, unmet) : undefined,
           disabled: rowDisabled(permission) || (unmet !== null && state === "inherit"),
         };
       }),

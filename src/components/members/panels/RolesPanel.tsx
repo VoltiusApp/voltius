@@ -8,7 +8,7 @@ import { type Permission, PERM_BITS, usePermissions } from "@/hooks/usePermissio
 import { whenWritable } from "@/services/previewGuard";
 import { useGreyedUnless } from "@/hooks/useGreyedUnless";
 import { maskFromLayers, PERMISSION_GROUPS, unmetRequirement, type PermissionGroupKey } from "@/services/permissions";
-import { permissionLabel, roleLabel } from "@/components/members/roleChips";
+import { needsPermission, permissionLabel, roleLabel } from "@/components/members/roleChips";
 import { CheckboxBox } from "@/components/shared/Checkbox";
 import { BusinessLockCard } from "@/components/shared/BusinessLockBanner";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
@@ -52,7 +52,7 @@ function PermissionRow({
   const blocked = unmet !== null && !checked && !readOnly;
   const inert = readOnly || blocked;
   const tDesc = unmet && (checked || blocked)
-    ? t("shared.permissions.section.requiresConnect", { connect: permissionLabel(t, unmet) })
+    ? needsPermission(t, unmet)
     : t(`settings.vaults.rolesPanel.perm.${perm}`);
   return (
     <label

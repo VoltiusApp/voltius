@@ -87,6 +87,10 @@ export function permissionLabel(t: TFunction, permission: Permission): string {
   return t(`members.permission.${permission}`, { defaultValue: PERM_META[permission]?.label ?? permission });
 }
 
+/** Why a control that depends on `permission` is greyed out. */
+export const needsPermission = (t: TFunction, permission: Permission): string =>
+  t("shared.permissions.section.requiresConnect", { connect: permissionLabel(t, permission) });
+
 /**
  * The precise half of the role explanation: exactly which permissions a role
  * grants, derived from its bits. The plain-language counterpart is
