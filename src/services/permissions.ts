@@ -354,14 +354,15 @@ export interface PermissionSnapshot {
   teamBits?: Record<string, number>;
 }
 
+type CanCheck = (permission: Permission, vaultId: string, objectId?: string) => boolean;
+
 /** View and Copy Secrets together: what handing an object's secret out in the clear takes. */
-export function canCopySecrets(
-  can: (permission: Permission, vaultId: string, objectId?: string) => boolean,
-  object: { id: string; vault_id?: string },
-): boolean {
-  const vaultId = object.vault_id ?? "personal";
-  return can("VIEW_SECRETS", vaultId, object.id) && can("COPY_SECRETS", vaultId, object.id);
+export function missingSecretRights(can: CanCheck, object: { id: string; vault_id?: string | null }): Permission[] {
+  return (["VIEW_SECRETS", "COPY_SECRETS"] as const).filter((p) => !can(p, object.vault_id ?? "personal", object.id));
 }
+
+export const canCopySecrets = (can: CanCheck, object: { id: string; vault_id?: string }): boolean =>
+  missingSecretRights(can, object).length === 0;
 
 /**
  * Pure permission gate. Extracted from usePermissions() so it can be tested

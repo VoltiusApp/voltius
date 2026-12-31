@@ -4,6 +4,14 @@ import type { VaultClipboard, VaultClipboardKind } from "@/stores/vaultClipboard
 import { useHistoryStore } from "@/stores/historyStore";
 import i18n from "@/i18n";
 import { refuseWhilePreviewing } from "@/services/previewGuard";
+import { missingSecretRights } from "@/services/permissions";
+import { permissionsMissingError } from "@/services/permissionsMissing";
+import { SECRET_OBJECT_KINDS } from "@/services/teamVaultSecretKeys";
+
+export interface ClipboardItem {
+  id: string;
+  kind: VaultClipboardKind;
+}
 
 export interface ClipboardAdapter {
   navItem: NavItem;
@@ -27,15 +35,15 @@ export interface ClipboardAdapter {
   /** Current folder of an id, null when it sits at the root. */
   folderIdOf: (id: string) => string | null;
   /**
-   * Distinct kinds of object nested anywhere under a folder. A folder paste writes
-   * its contents too, so those kinds need authorizing alongside EDIT_FOLDERS.
-   * Contents only — a kind the subtree merely points at belongs in `danglingKinds`,
-   * which is not a permission question and must not be demanded of the source vault.
+   * The objects nested anywhere under a folder. A folder paste writes its contents
+   * too, so they need authorizing alongside EDIT_FOLDERS. Contents only — what the
+   * subtree merely points at belongs in `danglingKinds`, which is not a permission
+   * question and must not be demanded of the source vault.
    */
-  folderContentKinds: (folderId: string) => VaultClipboardKind[];
+  folderContents: (folderId: string) => ClipboardItem[];
   /** Kinds the pasted set references but does not move, which would be left outside `destinationVaultId`. */
   danglingKinds?: (
-    items: { id: string; kind: VaultClipboardKind }[],
+    items: ClipboardItem[],
     folderIds: string[],
     destinationVaultId: string,
   ) => VaultClipboardKind[];
@@ -45,7 +53,7 @@ export interface ClipboardAdapter {
    * Without it, what `danglingKinds` reports refuses the paste.
    */
   planCascade?: (
-    items: { id: string; kind: VaultClipboardKind }[],
+    items: ClipboardItem[],
     folderIds: string[],
     destinationVaultId: string,
     mode: "copy" | "cut",
@@ -56,7 +64,7 @@ export interface ClipboardAdapter {
    * paste does not thread one through.
    */
   applyCascade?: (
-    items: { id: string; kind: VaultClipboardKind }[],
+    items: ClipboardItem[],
     folderIds: string[],
     destinationVaultId: string,
     mode: "copy" | "cut",
@@ -133,14 +141,19 @@ interface VaultMove {
   /** A move also deletes from the source, so the source must authorize too. */
   removesFromSource: boolean;
   objectId?: string;
+  /** Objects whose secrets reach the destination, moved or copied. */
+  secretsOf: string[];
 }
+
+const withSecrets = (items: { id: string; kind: string }[]): string[] =>
+  items.filter((i) => (SECRET_OBJECT_KINDS as readonly string[]).includes(i.kind)).map((i) => i.id);
 
 const itemPermissions = (kind: string): string[] => [EDIT_PERMISSION[kind] ?? "EDIT_CONNECTIONS"];
 
 // The folder's contents cross the vault boundary with it.
 const folderPermissions = (adapter: ClipboardAdapter, id: string): string[] => [
   "EDIT_FOLDERS",
-  ...adapter.folderContentKinds(id).map((kind) => EDIT_PERMISSION[kind] ?? "EDIT_CONNECTIONS"),
+  ...new Set(adapter.folderContents(id).flatMap(({ kind }) => itemPermissions(kind))),
 ];
 
 /**
@@ -163,6 +176,11 @@ function blockedForMoves(adapter: ClipboardAdapter, moves: VaultMove[]): string[
     const { sourceVaultId: source, destinationVaultId: destination } = move;
     // A null destination leaves every object in the vault it has.
     if (destination === null || source === destination) continue;
+    if (source !== null) {
+      for (const id of move.secretsOf) {
+        for (const permission of missingSecretRights(adapter.can, { id, vault_id: source })) blocked.add(permission);
+      }
+    }
     for (const permission of move.permissions) {
       if (!adapter.can(permission, destination)) blocked.add(permission);
       if (move.removesFromSource && source !== null && !adapter.can(permission, source, move.objectId)) {
@@ -195,9 +213,7 @@ function blockedForDeletes(
  * the action retriable once the permission comes back.
  */
 function refuse(blocked: string[]): void {
-  if (blocked.length === 0) return;
-  const permissions = blocked.map((p) => i18n.t(`members.permission.${p}`)).join(", ");
-  throw new Error(i18n.t("common.clipboard.permissionsMissing", { permissions }));
+  if (blocked.length > 0) throw permissionsMissingError(blocked);
 }
 
 /**
@@ -226,6 +242,7 @@ function pasteMoves(
       destinationVaultId,
       removesFromSource,
       objectId: item.id,
+      secretsOf: withSecrets([item]),
     })),
     ...liveFolders.map((id) => ({
       permissions: folderPermissions(adapter, id),
@@ -233,6 +250,7 @@ function pasteMoves(
       destinationVaultId,
       removesFromSource,
       objectId: id,
+      secretsOf: withSecrets(adapter.folderContents(id)),
     })),
   ];
 }
@@ -296,6 +314,7 @@ export async function pasteFromClipboard(
     sourceVaultId: entry.sourceVaultId,
     destinationVaultId: targetVault,
     removesFromSource: entry.action === "move",
+    secretsOf: withSecrets([{ id: entry.id, kind: entry.type }]),
   }));
 
   const blocked = blockedForMoves(adapter, [
@@ -350,6 +369,7 @@ export async function pasteFromClipboard(
         destinationVaultId: destination(id),
         removesFromSource: true,
         objectId: id,
+        secretsOf: withSecrets([{ id, kind: kindOf.get(id) ?? "connection" }]),
       })),
       ...folderIds.map((id) => ({
         permissions: folderPermissions(adapter, id),
@@ -357,6 +377,7 @@ export async function pasteFromClipboard(
         destinationVaultId: destination(id),
         removesFromSource: true,
         objectId: id,
+        secretsOf: withSecrets(adapter.folderContents(id)),
       })),
     ];
 

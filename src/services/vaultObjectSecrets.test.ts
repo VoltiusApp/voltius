@@ -3,11 +3,12 @@ import type { SshKey, SshKeyFormData, Identity, IdentityFormData } from "@/types
 
 const h = vi.hoisted(() => ({
   read: vi.fn(), write: vi.fn(), remove: vi.fn(), teamOf: vi.fn(), addToast: vi.fn(), logged: vi.fn(),
-  enqueue: vi.fn(), resolve: vi.fn(), credentialsUnavailable: {} as Record<string, boolean>,
+  enqueue: vi.fn(), resolve: vi.fn(), can: vi.fn(), credentialsUnavailable: {} as Record<string, boolean>,
 }));
 vi.mock("@/services/secretRouting", () => ({
   readSecretAt: h.read, writeSecretAt: h.write, removeSecretAt: h.remove, teamIdOfVault: h.teamOf,
 }));
+vi.mock("@/services/permissionsFromStores", () => ({ canFromStoresAsync: async () => h.can }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/lib/logger", () => ({ logFailure: () => h.logged }));
 vi.mock("@/stores/notificationStore", () => ({ APP_SOURCE: { kind: "app" },
@@ -32,6 +33,8 @@ beforeEach(() => {
   h.enqueue.mockReset();
   h.resolve.mockReset();
   h.credentialsUnavailable = {};
+  h.can.mockReset();
+  h.can.mockReturnValue(true);
   h.teamOf.mockImplementation((v: string) => (v.startsWith("team") ? v : null));
   h.write.mockResolvedValue(undefined);
   h.remove.mockResolvedValue(undefined);
@@ -124,6 +127,24 @@ test("moveKeyToVault updates before transferring the key's secrets", async () =>
   expect(calls).toEqual(["update", "read", "read", "read"]);
   expect(updateKey).toHaveBeenCalledWith("k1", { vault_id: "team1" });
   expect(h.write.mock.calls.map((c) => c[0])).toEqual(["team1", "team1", "team1"]);
+});
+
+test.each(["personal", "team2"])("a host whose secrets are hidden stays in its team vault, for a move to %s", async (to) => {
+  h.can.mockImplementation((permission: string, vaultId: string, id?: string) =>
+    !(permission === "VIEW_SECRETS" && vaultId === "team1" && id === "c1"));
+  const update = vi.fn(async () => {});
+  await expect(moveWithSecrets("connection", { id: "c1", vault_id: "team1" }, to, update, [["password:c1", "new"]]))
+    .rejects.toThrow("common.clipboard.permissionsMissing");
+  expect(update).not.toHaveBeenCalled();
+  expect(h.read).not.toHaveBeenCalled();
+  expect(h.write).not.toHaveBeenCalled();
+});
+
+test("an edit inside a team vault asks for no secret rights", async () => {
+  h.can.mockReturnValue(false);
+  const update = vi.fn(async () => {});
+  await moveWithSecrets("connection", { id: "c1", vault_id: "team1" }, "team1", update);
+  expect(update).toHaveBeenCalled();
 });
 
 test("moveIdentityToVault updates before transferring the identity's secret", async () => {

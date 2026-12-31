@@ -148,7 +148,7 @@ export function buildTeamVaultTransferPlan(input: BuildTransferPlanInput): TeamV
     if (input.operation === "move") addPermission(sourcePermissions, "EDIT_SNIPPETS");
   }
 
-  if (input.operation === "copy" && (connections.size > 0 || identities.size > 0 || keys.size > 0)) {
+  if (connections.size > 0 || identities.size > 0 || keys.size > 0) {
     addPermission(sourcePermissions, "VIEW_SECRETS");
     addPermission(sourcePermissions, "COPY_SECRETS");
   }

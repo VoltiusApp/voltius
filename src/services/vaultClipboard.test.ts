@@ -11,7 +11,7 @@ function adapter(over: Partial<ClipboardAdapter> = {}): ClipboardAdapter {
     targetFolderId: () => "dest",
     targetVaultId: () => "personal",
     folderIdOf: () => null,
-    folderContentKinds: () => [],
+    folderContents: () => [],
     canMoveFolder: () => true,
     moveItems: vi.fn(async () => {}),
     moveFolder: vi.fn(async () => {}),
@@ -422,7 +422,7 @@ test("the source check covers folder contents, not kinds the folder only referen
   const a = adapter({
     vaultIdOf: () => "team-a",
     targetVaultId: () => "team-b",
-    folderContentKinds: () => ["connection"],
+    folderContents: () => [{ id: "c1", kind: "connection" }],
     danglingKinds: () => [],
     // Full rights over what actually moves; no EDIT_IDENTITIES anywhere.
     can: (permission, vaultId) =>
