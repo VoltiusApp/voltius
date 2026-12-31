@@ -20,6 +20,7 @@ import {
   bindNow, bindingStatus, disableBinding, disableWithPassword, enableBinding, type BindingStatus,
 } from "@/services/vaultBinding";
 import { startRememberingMasterPassword, stopRememberingMasterPassword } from "@/services/masterPasswordMemory";
+import { keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
 import { tpmPolicyAppliesTo, useRequiresTpm } from "@/services/tpmPolicy";
 import { keepsPlainPassword, keyProtection, type KeyProtection } from "@/services/vaultSecret";
 import { BindPasswordDialog } from "./BindPasswordDialog";
@@ -71,6 +72,7 @@ export function SessionSecuritySettings({ mode }: { mode: string | null }) {
   const onRememberToggle = async (on: boolean) => {
     setRememberError("");
     if (on) return setDialog("remember");
+    if (!(await keepRecoveryKeyFirst())) return;
     await stopRememberingMasterPassword().catch(() =>
       setRememberError(t("settings.account.sessionSecurity.rememberPassword.removeFailed")));
     refreshRemember();

@@ -467,6 +467,22 @@
         "label": "すべての人からの招待を許可",
         "desc": "チーム外の人が @handle またはメールアドレスで、共有ターミナルにあなたを招待できるようにします。"
       },
+      "signInMethods": {
+        "title": "サインイン方法",
+        "notConnected": "未接続",
+        "connect": "接続",
+        "disconnect": "接続解除",
+        "connectTitle": "{{provider}} を接続",
+        "disconnectTitle": "{{provider}} の接続を解除",
+        "connectBody": "{{provider}} でサインインできるようになります。",
+        "disconnectBody": "{{provider}} ではサインインできなくなります。アカウントはそのまま残ります。",
+        "recoveryKey": "回復キー",
+        "recoveryKeySub": "デバイスを失ったときにアカウントを開けます",
+        "recoveryKeyUnsaved": "まだ保存されていません。アクセスを失わないよう保存してください。",
+        "recoveryKeyMissing": "このデバイスはキーを読み取れませんでした。",
+        "usePassword": "代わりにマスターパスワードを使う",
+        "usePasswordSub": "回復キーを自分で選んだパスワードに置き換えます"
+      },
       "changeMasterPassword": {
         "label": "マスターパスワードを変更",
         "sub": "保管庫を再暗号化せずにパスワードを更新します",

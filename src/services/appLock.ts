@@ -5,6 +5,7 @@ import { useAppLockStore } from "@/stores/appLockStore";
 import { useSecurityStore } from "@/stores/securityStore";
 import { canLockApp, canLockVault } from "@/utils/accountMode";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
+import { holdsUnsavedRecoveryKey, keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
 import { IMMEDIATELY } from "@/utils/sessionTimeout";
 
 export type VerifyOutcome = "ok" | "cancelled" | "failed" | "unavailable";
@@ -38,6 +39,8 @@ async function engage(kind: LockKind): Promise<void> {
 }
 
 export async function lockApp(): Promise<void> {
+  // Locking drops the stored key, and a key nobody saved can't be typed back in.
+  if (!useSecurityStore.getState().systemAuthUnlock && !(await keepRecoveryKeyFirst())) return;
   const kind = await lockKind();
   if (!kind) return;
   if (kind === "screen") return engage(kind);
@@ -69,6 +72,7 @@ export async function lockOnLaunchIfIdle(): Promise<LockKind | null> {
   if (sessionStorage.getItem(LAUNCH_CHECKED_KEY)) return null;
   sessionStorage.setItem(LAUNCH_CHECKED_KEY, "1");
   if (!(await idleSinceLastRun())) return null;
+  if (!useSecurityStore.getState().systemAuthUnlock && (await holdsUnsavedRecoveryKey())) return null;
   const kind = await lockKind();
   if (kind) await engage(kind);
   return kind;

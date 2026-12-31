@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
 import { Icon } from "@iconify/react";
 import { RevealToggle } from "@/components/shared/vaultObjectForm";
@@ -186,6 +187,18 @@ export function SystemAuthButton({ auth, loading }: { auth: SystemAuthPrompt; lo
       {auth.outcome === "invalidated" && <ErrorMsg msg={t("layout.appLock.bindingLost")} />}
       {auth.outcome === "declined" && <ErrorMsg msg={t("layout.appLock.keychainEmpty")} />}
     </>
+  );
+}
+
+export function AgreeToTerms({ className = "mt-2" }: { className?: string }) {
+  const link = (url: string) => (
+    <button type="button" onClick={() => void openUrl(url)} className="text-(--t-accent) hover:underline" />
+  );
+  return (
+    <p className={`${className} text-xs text-center text-(--t-text-secondary) leading-relaxed`}>
+      <Trans i18nKey="layout.auth.agreeToTerms"
+        components={{ terms: link("https://voltius.app/terms"), privacy: link("https://voltius.app/privacy") }} />
+    </p>
   );
 }
 

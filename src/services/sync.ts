@@ -1472,6 +1472,12 @@ setTeamsLoadedHook((prev) => {
   offboardDroppedTeams(prev).catch(logFailure("offboard dropped teams"));
 });
 
+function refreshDeviceApproval(): void {
+  import("@/stores/deviceApprovalStore")
+    .then(({ useDeviceApprovalStore }) => useDeviceApprovalStore.getState().refresh())
+    .catch(logFailure("device approval refresh"));
+}
+
 export async function handleRealtimeEvent(eventData: string, myDeviceId: string): Promise<void> {
   if (eventData.startsWith("team:")) {
     const teamId = eventData.slice(5);
@@ -1506,6 +1512,8 @@ export async function handleRealtimeEvent(eventData: string, myDeviceId: string)
     useTeamStore.getState().loadJoinRequests(teamId).catch(logFailure(`join_requests: loadJoinRequests team=${teamId}`));
   } else if (eventData.startsWith("pending_invitations_changed:")) {
     useTeamStore.getState().loadMyPendingInvitations().catch(logFailure("pending_invitations_changed: loadMyPendingInvitations"));
+  } else if (eventData.startsWith("device_approval_changed:")) {
+    refreshDeviceApproval();
   } else if (eventData.startsWith("my_join_requests_changed:")) {
     void useEnrollmentStore.getState().loadMyRequests();
   } else if (eventData.startsWith("membership_changed:")) {
@@ -1567,6 +1575,7 @@ export async function handleRealtimeEvent(eventData: string, myDeviceId: string)
     if (eventData === "sync") {
       refetchActiveSessions().catch(logFailure("sync fallback: refetchActiveSessions"));
       catchUpTeamVaults({ refetchUnversioned: true });
+      refreshDeviceApproval();
     }
   }
 }
@@ -1589,6 +1598,7 @@ async function _sseConnect(signal: AbortSignal, hooks: { onOpen: () => void; onD
     // Catches any events missed while offline
     (_loginSyncOwed ? syncOnLogin() : syncInBackground()).catch(logFailure("syncNow on realtime connect"));
     void useEnrollmentStore.getState().loadMyRequests();
+    refreshDeviceApproval();
     // A session_shared push sent while this device was away is never replayed.
     refetchActiveSessions().catch(logFailure("refetchActiveSessions on realtime connect"));
 

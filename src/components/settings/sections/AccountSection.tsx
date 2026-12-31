@@ -5,6 +5,7 @@ import { getAccountMode, getCurrentUserEmail, getMe, setMasterPassword, type MeR
 import { useSignOutConfirm } from "@/hooks/useSignOutConfirm";
 import { lockApp } from "@/services/appLock";
 import { resetVault } from "@/services/vault";
+import { keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
 import { useSecurityStore } from "@/stores/securityStore";
 import { ActionItem, FormButtons, SETTINGS_SURFACE, SettingsInput } from "./shared";
 import { HandleCard } from "./HandleCard";
@@ -24,6 +25,7 @@ import EditEmailModal from "./EditEmailModal";
 import { SessionSecuritySettings } from "./SessionSecuritySettings";
 import ChangeMasterPasswordModal from "./ChangeMasterPasswordModal";
 import { TwoFactorSettings } from "./TwoFactorSettings";
+import { SignInMethodsSettings } from "./SignInMethodsSettings";
 import { ActiveSessionsSettings } from "./ActiveSessionsSettings";
 import { formatOptionalDate, SHORT_DATE } from "@/utils/localeFormat";
 import { DeleteAccountModal } from "@/components/shared/DeleteAccountModal";
@@ -185,6 +187,11 @@ export default function AccountSection() {
         <SessionSecuritySettings mode={mode} />
       </div>
 
+      {mode === "server" && step === "idle" && (
+        <SignInMethodsSettings usesRecoveryKey={!!me?.uses_recovery_key} twoFactorEnabled={!!twoFactorEnabled}
+          onPasswordChosen={() => setMe((held) => held && { ...held, uses_recovery_key: false })} />
+      )}
+
       {success && <p className="text-xs px-1 text-(--t-status-connected)">{success}</p>}
       {error && <p className="text-xs px-1 text-(--t-status-error)">{error}</p>}
 
@@ -198,7 +205,7 @@ export default function AccountSection() {
               onClick={() => setShowEditEmail(true)}
             />
           )}
-          {mode === "server" && (
+          {mode === "server" && !me?.uses_recovery_key && (
             <ActionItem
               icon="lucide:key-round"
               label={t("settings.account.changeMasterPassword.label")}
@@ -321,8 +328,12 @@ export default function AccountSection() {
               className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-status-error) text-white hover:opacity-80 transition-opacity font-medium"
               onClick={() => {
                 setStep("loading");
-                resetVault()
-                  .then(() => window.location.reload())
+                keepRecoveryKeyFirst()
+                  .then(async (kept) => {
+                    if (!kept) return setStep("idle");
+                    await resetVault();
+                    window.location.reload();
+                  })
                   .catch((e) => {
                     setError(e instanceof Error ? e.message : String(e));
                     setStep("idle");

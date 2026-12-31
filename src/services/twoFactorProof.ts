@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import type { OpenPasskey } from "@/services/passkeyRoundTrip";
+import type { OpenInBrowser } from "@/services/browserRoundTrip";
 
 export type TwoFactorMethod = "totp" | "passkey" | "recovery";
 
@@ -23,7 +23,7 @@ export class TwoFactorRequiredError<T = unknown> extends Error {
   constructor(
     readonly methods: TwoFactorMethod[],
     readonly complete: (proof: TwoFactorProof) => Promise<T>,
-    readonly openPasskey: OpenPasskey,
+    readonly openPasskey: OpenInBrowser,
   ) {
     super(i18n.t("common.error.twoFactorRequired"));
     this.name = "TwoFactorRequiredError";

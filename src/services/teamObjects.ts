@@ -80,7 +80,7 @@ async function ensureOk(res: Response, messageKey: string, opts?: { ignoreStatus
   throw apiError(i18n.t(messageKey, { status: res.status }), { status: res.status });
 }
 
-async function requireServerUrl(): Promise<string> {
+export async function requireServerUrl(): Promise<string> {
   const serverUrl = await getServerUrl();
   if (!serverUrl) throw apiError(i18n.t("common.error.notConnectedToServer"), { offline: true });
   return serverUrl;

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ActionButton, SwitchModeLink, ErrorMsg, INPUT_CLASS, Input, Layout, MasterPasswordNote, OrDivider, SubmitBtn, SystemAuthButton, emailError, newPasswordProblem } from "./authParts";
+import { ActionButton, AgreeToTerms, SwitchModeLink, ErrorMsg, INPUT_CLASS, Input, Layout, MasterPasswordNote, OrDivider, SubmitBtn, SystemAuthButton, emailError, newPasswordProblem } from "./authParts";
 import {
   authenticateServerAccount,
   createLocalAccountNoPassword,
   createServerAccount,
   isServerMode,
   login,
+  signInToCloud,
 } from "@/services/account";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { VaultUnreadableError } from "@/services/vaultErrors";
@@ -27,6 +28,9 @@ import { EnrollForm } from "@/components/enrollment/EnrollForm";
 import { EnrollOutcome } from "@/components/enrollment/EnrollOutcome";
 import { EnrollTokenEntry } from "@/components/enrollment/EnrollTokenEntry";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";
+import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
+import { getAccountId } from "@/services/authTokens";
+import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
 import type { EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
 import type { EnrollTarget } from "@/stores/uiStore";
 import { machineEnrollmentToken, takeEnrollLink } from "@/services/enrollment/machineToken";
@@ -178,6 +182,29 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
     }
   };
 
+  const passwordPlaceholder = usePasswordPlaceholder();
+  const providerServer = resolveServerUrl(serverUrl);
+  const provider = useProviderSignIn({
+    serverUrl: providerServer,
+    credential: invite.credential,
+    registering: view === "home" || cloudMode === "signup",
+    newPassword: "generated",
+    register: async (email, password, credential) => {
+      if (addOnly) {
+        const { account } = await invite.askOnClosed(() =>
+          authenticateServerAccount("register", email, password, providerServer, credential))();
+        return { accountId: account.account_id, open: () => addAccount(account, pendingSecret.current) };
+      }
+      await invite.askOnClosed(() => createServerAccount(email, password, providerServer, credential))();
+      return { accountId: await getAccountId(), open: async () => onReady() };
+    },
+    // Not login(): it prefers an account id left on this device over the one the provider named.
+    signIn: (email, password, linkTicket) => addOnly
+      ? twoFactor.run(() => authenticateServerAccount("signin", email, password, providerServer, {}, linkTicket),
+          ({ account }) => addAccount(account, pendingSecret.current))
+      : twoFactor.run(() => signInToCloud(email, password, providerServer, undefined, linkTicket), () => onReady()),
+  }, (!isLocked || addOnly) && view !== "enroll");
+
   const [bindingLost, setBindingLost] = useState(false);
   const auth = useSystemAuthPrompt(isLocked && !addOnly && !!systemAuth, async (reason) => {
     const r = await unlockWithSystemAuth(reason);
@@ -277,7 +304,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         </p>
         <SystemAuthButton auth={auth} loading={loading} />
         <form onSubmit={submit} className="w-full space-y-2">
-          <Input type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password}
+          <Input type="password" placeholder={passwordPlaceholder} value={password}
             onChange={setPassword} autoFocus={!systemAuth} inputRef={passwordInput} />
           <ErrorMsg msg={error} />
           <SubmitBtn loading={loading} label={t("layout.auth.unlock")} />
@@ -312,8 +339,19 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
     );
   }
 
+  // ── Google or GitHub, once the browser was opened ────────────────────────
+
+  if (provider.step) {
+    return (
+      <Layout onBack={canLeaveStep(provider) ? provider.cancel : undefined}>
+        <ProviderSteps flow={provider} />
+      </Layout>
+    );
+  }
+
   // ── Home (first launch) ──────────────────────────────────────────────────
 
+  const offersProviders = provider.providers.length > 0;
   if (view === "home") {
     return (
       <Layout>
@@ -355,9 +393,10 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
 
         <OrDivider />
 
+        {offersProviders && <div className="mb-2"><ProviderButtons flow={provider} compact disabled={loading} /></div>}
         <ActionButton
-          icon="lucide:cloud"
-          label={t("layout.auth.cloudAccount")}
+          icon={offersProviders ? "lucide:mail" : "lucide:cloud"}
+          label={t(offersProviders ? "layout.provider.continueWithEmail" : "layout.auth.cloudAccount")}
           sub={t("layout.auth.cloudAccountSub", { context: lanContext })}
           onClick={() => reset("cloud", "signup")}
         />
@@ -365,6 +404,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         <p className="mt-4 text-xs text-center text-(--t-text-secondary)">
           {t("layout.auth.addAccountLater")}
         </p>
+        {offersProviders && <AgreeToTerms />}
         <SwitchModeLink prompt={t("layout.auth.alreadyHaveAccount")} label={t("layout.auth.signIn")} onClick={() => reset("cloud", "signin")} />
         <EnrollTokenEntry onToken={(token) => { setEnroll({ token, source: "paste" }); setView("enroll"); }} />
       </Layout>
@@ -413,6 +453,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         <p className="text-xs mb-4 text-center text-(--t-text-secondary)">
           {isSignup ? t("layout.auth.signupPrompt", { context: lanContext }) : t("layout.auth.signinPrompt")}
         </p>
+        {offersProviders && <><ProviderButtons flow={provider} disabled={loading} /><OrDivider /></>}
         <form onSubmit={submit} className="w-full space-y-2">
           <Input type="email" placeholder={t("layout.auth.emailPlaceholder")} value={accountEmail}
             onChange={setEmail} autoFocus disabled={emailLocked} />
@@ -442,16 +483,9 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
               className="text-(--t-accent) hover:underline">
               {t("layout.auth.openSource")}
             </button>
-            <br />
-            <Trans
-              i18nKey="layout.auth.agreeToTerms"
-              components={{
-                terms: <button type="button" onClick={() => void openUrl("https://voltius.app/terms")} className="text-(--t-accent) hover:underline" />,
-                privacy: <button type="button" onClick={() => void openUrl("https://voltius.app/privacy")} className="text-(--t-accent) hover:underline" />,
-              }}
-            />
           </p>
         )}
+        {isSignup && <AgreeToTerms className="" />}
       </Layout>
     );
   }

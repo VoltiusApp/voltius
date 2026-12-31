@@ -567,6 +567,19 @@ test("linkToCloud refuses no-password accounts", async () => {
   await expect(linkToCloud("a@b.co", S)).rejects.toThrow("common.error.setMasterPasswordBeforeLinking");
 });
 
+test("a no-password vault takes its new password only once the server accepted the account", async () => {
+  Object.assign(h.store, { account_id: "acc", mode: "local-nopassword", master_password: "ab".repeat(32) });
+  h.http["/auth/register"] = err(409);
+  await expect(linkToCloud("a@b.co", S, undefined, "KEY")).rejects.toThrow("common.error.emailAlreadyRegistered");
+  expect(h.store.mode).toBe("local-nopassword");
+  expect(h.store.master_password).toBe("ab".repeat(32));
+
+  h.http["/auth/register"] = ok(TOKENS);
+  await linkToCloud("a@b.co", S, undefined, "KEY");
+  expect(h.store.mode).toBe("server");
+  expect(h.store.master_password).toBe("KEY");
+});
+
 test("linkToCloud requires a master password", async () => {
   h.store.account_id = "acc";
   h.store.mode = "local";

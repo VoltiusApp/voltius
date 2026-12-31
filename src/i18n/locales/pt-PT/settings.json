@@ -469,6 +469,22 @@
         "label": "Permitir convites de qualquer pessoa",
         "desc": "Permitir que pessoas fora das suas equipes o convidem para um terminal compartilhado por @identificador ou e-mail."
       },
+      "signInMethods": {
+        "title": "Métodos de início de sessão",
+        "notConnected": "Não associado",
+        "connect": "Associar",
+        "disconnect": "Desassociar",
+        "connectTitle": "Associar {{provider}}",
+        "disconnectTitle": "Desassociar {{provider}}",
+        "connectBody": "Poderá iniciar sessão com {{provider}}.",
+        "disconnectBody": "Deixará de poder iniciar sessão com {{provider}}. A sua conta mantém-se igual.",
+        "recoveryKey": "Chave de recuperação",
+        "recoveryKeySub": "Abre a sua conta se perder os dispositivos",
+        "recoveryKeyUnsaved": "Ainda não foi guardada. Guarde-a para não perder o acesso.",
+        "recoveryKeyMissing": "Este dispositivo não conseguiu ler a chave.",
+        "usePassword": "Usar antes uma palavra-passe mestra",
+        "usePasswordSub": "Substitui a chave de recuperação por uma palavra-passe à sua escolha"
+      },
       "changeMasterPassword": {
         "label": "Alterar palavra-passe mestra",
         "sub": "Atualize sua palavra-passe sem recriptografar seu cofre",

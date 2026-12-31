@@ -469,6 +469,22 @@
         "label": "Autoriser les invitations de tout le monde",
         "desc": "Permet aux personnes en dehors de vos équipes de vous inviter dans un terminal partagé par @pseudo ou e-mail."
       },
+      "signInMethods": {
+        "title": "Méthodes de connexion",
+        "notConnected": "Non associé",
+        "connect": "Associer",
+        "disconnect": "Dissocier",
+        "connectTitle": "Associer {{provider}}",
+        "disconnectTitle": "Dissocier {{provider}}",
+        "connectBody": "Vous pourrez vous connecter avec {{provider}}.",
+        "disconnectBody": "Vous ne pourrez plus vous connecter avec {{provider}}. Votre compte ne change pas.",
+        "recoveryKey": "Clé de récupération",
+        "recoveryKeySub": "Ouvre votre compte si vous perdez vos appareils",
+        "recoveryKeyUnsaved": "Pas encore enregistrée. Enregistrez-la pour ne pas perdre l'accès.",
+        "recoveryKeyMissing": "Cet appareil n'a pas pu lire la clé.",
+        "usePassword": "Utiliser plutôt un mot de passe maître",
+        "usePasswordSub": "Remplace la clé de récupération par un mot de passe de votre choix"
+      },
       "changeMasterPassword": {
         "label": "Changer le mot de passe maître",
         "sub": "Mettez à jour votre mot de passe sans rechiffrer votre coffre-fort",
