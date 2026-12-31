@@ -73,11 +73,12 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   useEffect(() => {
     if (settled) return;
     if (!latest) return setOver(t("common.error.approvalExpired"));
-    if (!answered && latest.state !== "waiting") return setOver(t("layout.approveDevice.elsewhere"));
+    // While busy, the answer the server already reports may be this device's own.
+    if (!answered && !busy && latest.state !== "waiting") return setOver(t("layout.approveDevice.elsewhere"));
     if (!answered || opened) return;
     const timer = setInterval(() => void refresh(), RECHECK_MS);
     return () => clearInterval(timer);
-  }, [latest, answered, opened, settled, refresh, t]);
+  }, [latest, answered, busy, opened, settled, refresh, t]);
 
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
