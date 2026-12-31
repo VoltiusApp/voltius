@@ -88,8 +88,11 @@ export function permissionLabel(t: TFunction, permission: Permission): string {
 }
 
 /** Why a control that depends on `permission` is greyed out. */
-export const needsPermission = (t: TFunction, permission: Permission): string =>
-  t("shared.permissions.section.requiresConnect", { connect: permissionLabel(t, permission) });
+export const needsPermission = (t: TFunction, permission: Permission, label = permissionLabel(t, permission)): string =>
+  t("shared.permissions.section.requiresConnect", { connect: label });
+
+export const requirementNote = (t: TFunction, unmet: Permission | null, label?: string) =>
+  ({ note: unmet ? needsPermission(t, unmet, label) : undefined, allowBlocked: unmet !== null });
 
 /**
  * The precise half of the role explanation: exactly which permissions a role

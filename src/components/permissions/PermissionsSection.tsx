@@ -6,7 +6,7 @@ import { PickerSurface } from "@/components/shared/PickerSurface";
 import { PickerOption, PickerSearch } from "@/components/shared/pickerParts";
 import { choiceHover, selectableChipStyle } from "@/components/shared/selectableChip";
 import { PermissionOverrideRow } from "@/components/members/panels/PermissionOverrideRow";
-import { permissionLabel, roleLabel, ruleSubjectLabel } from "@/components/members/roleChips";
+import { permissionLabel, requirementNote, roleLabel, ruleSubjectLabel } from "@/components/members/roleChips";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { useRuleSet } from "@/hooks/useRuleSet";
 import { saveObjectRules, syncWithFolder, type RuleEdit } from "@/services/ruleSetEditing";
@@ -220,12 +220,15 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
     : t(parentSet === null ? "shared.permissions.section.ownPermissions" : "shared.permissions.section.notSynced");
   const current = entryFor(draft, selected);
   const stateOf = (permission: Permission) => overrideStateOf(permission, current?.allow ?? 0, current?.deny ?? 0);
+  const everyone = selected.type === "role" ? entryFor(draft, { type: "everyone" }) : undefined;
+  const isAdminRole = selected.type === "role" && ((roles.find((r) => r.id === selected.id)?.permissions ?? 0) & PERM_BITS.ADMINISTRATOR) !== 0;
+  const holds = (permission: Permission): boolean => {
+    const own = stateOf(permission);
+    return preview(permission, own === "inherit" ? overrideStateOf(permission, everyone?.allow ?? 0, everyone?.deny ?? 0) : own).grants;
+  };
   const unmetFor = (permission: Permission): Permission | null => {
     const need = requirementOf(permission);
-    if (!need) return null;
-    const state = stateOf(need);
-    const held = state === "allow" || (state === "inherit" && preview(need, state).grants);
-    return held && !unmetFor(need) ? null : need;
+    return !need || isAdminRole || (holds(need) && !unmetFor(need)) ? null : need;
   };
   const connectLabel = isCredential ? t("shared.permissions.section.use") : permissionLabel(t, "CONNECT");
   const labelOf = (permission: Permission) => (permission === "CONNECT" ? connectLabel : permissionLabel(t, permission));
@@ -276,12 +279,12 @@ function ObjectPermissions({ objectId, vaultId, type, controlAuthority = false }
                   key={permission}
                   permission={permission}
                   label={isCredential && permission === "CONNECT" ? connectLabel : undefined}
-                  note={unmet ? t("shared.permissions.section.requiresConnect", { connect: labelOf(unmet) }) : undefined}
+                  {...requirementNote(t, unmet, unmet ? labelOf(unmet) : undefined)}
                   state={state}
                   inheritedFrom={p.from}
                   granted={p.grants && !unmet}
                   exceptions={p.exceptions}
-                  disabled={locked || ruleSet.status !== "ok" || (unmet !== null && state === "inherit")}
+                  disabled={locked || ruleSet.status !== "ok"}
                   onChange={(next) => change(permission, next)}
                 />
               );

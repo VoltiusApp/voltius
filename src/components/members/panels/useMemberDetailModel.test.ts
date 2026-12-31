@@ -195,3 +195,10 @@ test("a failed rename reads as failed, also after the stored name is put back", 
     vi.useRealTimers();
   }
 });
+
+test("an_edit_without_view_secrets_can_still_be_denied_but_not_allowed", () => {
+  const editRow = (allow: number) =>
+    model({ ...U1, permission_allow: allow }).current.overrides.rows.find((r) => r.permission === "EDIT_CONNECTIONS");
+  expect(editRow(0)).toMatchObject({ disabled: false, allowBlocked: true, note: "shared.permissions.section.requiresConnect" });
+  expect(editRow(PERM_BITS.VIEW_SECRETS)).toMatchObject({ disabled: false, allowBlocked: false, note: undefined });
+});

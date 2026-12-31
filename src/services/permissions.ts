@@ -185,17 +185,17 @@ const REQUIRES: Partial<Record<Permission, Permission>> = {
 
 export const requirementOf = (permission: Permission): Permission | null => REQUIRES[permission] ?? null;
 
-/** The permission `permission` depends on, when an effective mask lacks it. */
-export function unmetRequirement(permission: Permission, effective: number): Permission | null {
+/** The permission `permission` depends on, when a mask lacks it. An Administrator needs no Connect. */
+export function unmetRequirement(permission: Permission, mask: number): Permission | null {
   const need = requirementOf(permission);
-  return need && !(effective & PERM_BITS[need]) ? need : null;
+  if (!need) return null;
+  const enough = PERM_BITS[need] | (need === "CONNECT" ? PERM_BITS.ADMINISTRATOR : 0);
+  return mask & enough ? null : need;
 }
 
 export function withDependencies(p: number): number {
-  return (Object.entries(REQUIRES) as [Permission, Permission][]).reduce((mask, [permission, need]) => {
-    const enough = PERM_BITS[need] | (need === "CONNECT" ? PERM_BITS.ADMINISTRATOR : 0);
-    return mask & enough ? mask : mask & ~PERM_BITS[permission];
-  }, p);
+  return (Object.keys(REQUIRES) as Permission[])
+    .reduce((mask, permission) => (unmetRequirement(permission, mask) ? mask & ~PERM_BITS[permission] : mask), p);
 }
 
 export const EDIT_PERMISSION_OF: Record<TeamObjectType, Permission> = {

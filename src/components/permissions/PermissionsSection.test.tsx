@@ -391,3 +391,36 @@ test("locked: Sync now still works", async () => {
   fireEvent.click(await screen.findByText("shared.permissions.section.syncNow"));
   expect(syncWithFolder).toHaveBeenCalledWith({ teamId: "t1", objectId: "c1", type: "connection" });
 });
+
+test("a role's edit follows the secrets @everyone gets, and can be denied without them", async () => {
+  h.roles = [{ id: "r1", name: "ops", permissions: PERM_BITS.VIEW | PERM_BITS.EDIT_CONNECTIONS }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  const pick = async (row: string, state: string) =>
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: `members.permission.${row}` })).getByRole("radio", { name: `members.permissions.state.${state}` }));
+  const note = () => screen.queryAllByText("shared.permissions.section.requiresConnect").length;
+  const editRadio = (state: string) =>
+    within(screen.getByRole("radiogroup", { name: "members.permission.EDIT_CONNECTIONS" })).getByRole("radio", { name: `members.permissions.state.${state}` }) as HTMLButtonElement;
+
+  fireEvent.click(await screen.findByText("shared.permissions.section.addSubject"));
+  fireEvent.click(await screen.findByText("ops"));
+  expect(editRadio("allow").disabled).toBe(true);
+  expect(editRadio("deny").disabled).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "shared.permissions.everyone" }));
+  await pick("CONNECT", "allow");
+  await pick("VIEW_SECRETS", "allow");
+  await waitFor(() => expect(note()).toBe(0));
+  fireEvent.click(screen.getByRole("button", { name: "ops" }));
+  expect(note()).toBe(0);
+  expect(editRadio("allow").disabled).toBe(false);
+});
+
+test("an Administrator role needs nothing", async () => {
+  h.roles = [{ id: "r1", name: "ops", permissions: PERM_BITS.VIEW | PERM_BITS.ADMINISTRATOR }];
+  seed();
+  render(<PermissionsSection objectId="c1" vaultId="t1" type="connection" />);
+  fireEvent.click(await screen.findByText("shared.permissions.section.addSubject"));
+  fireEvent.click(await screen.findByText("ops"));
+  expect(screen.queryByText("shared.permissions.section.requiresConnect")).toBeNull();
+});

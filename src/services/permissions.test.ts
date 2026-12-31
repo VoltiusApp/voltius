@@ -190,6 +190,7 @@ describe("View secrets dependency (mirror of server with_dependencies)", () => {
     expect(unmetRequirement("VIEW_SECRETS", PERM_BITS.VIEW)).toBe("CONNECT");
     expect(unmetRequirement("EDIT_KEYS", others | PERM_BITS.VIEW_SECRETS)).toBeNull();
     expect(unmetRequirement("EDIT_SNIPPETS", 0)).toBeNull();
+    expect(unmetRequirement("VIEW_SECRETS", PERM_BITS.ADMINISTRATOR)).toBeNull();
   });
 });
 

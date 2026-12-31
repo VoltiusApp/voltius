@@ -39,3 +39,15 @@ test("touch_size_segments_are_44_by_40", () => {
   rerender(<TriStateToggle value="inherit" onChange={() => {}} label="x" />);
   for (const r of screen.getAllByRole("radio")) expect(r.className).toContain("px-2.5 py-1");
 });
+
+test("a blocked allow leaves deny and clear available, and an existing allow stays shown", () => {
+  const onChange = vi.fn();
+  const { rerender } = render(<TriStateToggle value="inherit" onChange={onChange} label="x" allowBlocked />);
+  fireEvent.click(screen.getByRole("radio", { name: "members.permissions.state.allow" }));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("radio", { name: "members.permissions.state.deny" }));
+  expect(onChange).toHaveBeenCalledWith("deny");
+  rerender(<TriStateToggle value="allow" onChange={onChange} label="x" allowBlocked />);
+  fireEvent.click(screen.getByRole("radio", { name: "members.permissions.state.inherit" }));
+  expect(onChange).toHaveBeenLastCalledWith("inherit");
+});
