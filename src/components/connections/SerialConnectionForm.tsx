@@ -81,7 +81,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
 
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
-  const hostCommands = useHostCommandFields(initial, vaultId);
+  const hostCommands = useHostCommandFields(initial, vaultId, "custom");
   const loginScripts = useLoginScriptsField(initial, vaultId);
   const storedSecrets = useStoredSecrets(
     initial?.id,

@@ -39,7 +39,7 @@
         "preScopeLabel": "Session pre-command",
         "followGlobal": "Follow global",
         "custom": "Custom",
-        "globalHint": "Saved once and run on every host that follows it. Set a host to Custom to run its own command instead."
+        "globalHint": "Set once in Settings > Hosts. Every host on Follow global runs it; on a team host, the connecting device's global command is used."
       }
     },
     "loginScripts": {

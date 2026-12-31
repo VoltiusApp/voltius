@@ -13,6 +13,18 @@ import type { SettingState } from "./registry/useSettingState";
 const STEP_BUTTON = "w-8 h-8 rounded-lg flex items-center justify-center transition-colors bg-(--t-bg-input) text-(--t-text-muted) border border-(--t-border) disabled:opacity-40";
 const clamp = (v: number, min: number, max = Infinity) => Math.min(max, Math.max(min, v));
 
+/** Text a control holds until blur or Enter, so one write happens instead of one per key. */
+function useDraft() {
+  const [draft, setDraft] = useState<string | null>(null);
+  /** The typed text once, then cleared; null when nothing was typed. */
+  const take = () => {
+    const typed = draft;
+    if (typed !== null) setDraft(null);
+    return typed;
+  };
+  return { draft, setDraft, take };
+}
+
 function SelectControl({ state, label }: { state: SettingState; label: string }) {
   const { t } = useTranslation();
   const control = state.def.control;
@@ -42,14 +54,14 @@ function NumberControl({ state, label }: { state: SettingState; label: string })
   const { t } = useTranslation();
   const control = state.def.control;
   const range = usePolicyRange(state.def.policyKey ?? "");
-  const [draft, setDraft] = useState<string | null>(null);
+  const { draft, setDraft, take } = useDraft();
   if (control.kind !== "number") return null;
   const toDisplay = (v: unknown) => (control.toDisplay ? control.toDisplay(v) : Number(v));
   const fromDisplay = (n: number) => (control.fromDisplay ? control.fromDisplay(n) : n);
   const commit = () => {
-    if (draft === null) return;
-    const n = parseFloat(draft);
-    setDraft(null);
+    const typed = take();
+    if (typed === null) return;
+    const n = parseFloat(typed);
     if (!Number.isFinite(n) || n < control.min) return;
     state.set(clampToRange(range, fromDisplay(clamp(n, control.min, control.max)) as number));
   };
@@ -101,12 +113,12 @@ function StepperControl({ state, label }: { state: SettingState; label: string }
 function TextControl({ state, label }: { state: SettingState; label: string }) {
   const { t } = useTranslation();
   const control = state.def.control;
-  const [draft, setDraft] = useState<string | null>(null);
+  const { draft, setDraft, take } = useDraft();
   if (control.kind !== "text") return null;
   const commit = () => {
-    if (draft === null) return;
-    setDraft(null);
-    state.set(control.maxLength === undefined ? draft : draft.slice(0, control.maxLength));
+    const typed = take();
+    if (typed === null) return;
+    state.set(control.maxLength === undefined ? typed : typed.slice(0, control.maxLength));
   };
   return (
     <input

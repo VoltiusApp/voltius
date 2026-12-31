@@ -90,6 +90,13 @@ describe("the global session pre-command", () => {
     expect(resolveHostCommand(mkConn({}), "post", "cd /apps")).toBeNull();
   });
 
+  it("is opt-in on a serial host, where a shell command does no good", () => {
+    const serial = mkConn({ connection_type: "serial" });
+    expect(resolveHostCommand(serial, "pre", "cd /apps")).toBeNull();
+    expect(resolveHostCommand({ ...serial, pre_command_mode: "inherit" }, "pre", "cd /apps"))
+      .toEqual({ kind: "inline", text: "cd /apps" });
+  });
+
   it("trims it, and treats a blank one as unset", () => {
     expect(resolveHostCommand(mkConn({}), "pre", "  cd /apps  ")).toEqual({ kind: "inline", text: "cd /apps" });
     expect(resolveHostCommand(mkConn({}), "pre", "   ")).toBeNull();

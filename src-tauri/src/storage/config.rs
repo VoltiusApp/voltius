@@ -378,6 +378,9 @@ pub struct Connection {
     pub post_command: Option<String>,
     #[serde(default)]
     pub pre_snippet_id: Option<String>,
+    /// `inherit` runs the global pre-command; absent on a host saved before it existed.
+    #[serde(default)]
+    pub pre_command_mode: Option<String>,
     #[serde(default)]
     pub post_snippet_id: Option<String>,
     #[serde(default)]
@@ -515,6 +518,9 @@ pub struct ConnectionFormData {
     pub post_command: Option<String>,
     #[serde(default)]
     pub pre_snippet_id: Option<String>,
+    /// `inherit` runs the global pre-command; absent on a host saved before it existed.
+    #[serde(default)]
+    pub pre_command_mode: Option<String>,
     #[serde(default)]
     pub post_snippet_id: Option<String>,
     #[serde(default)]
@@ -1549,6 +1555,7 @@ mod tests {
             pre_command: Some("echo hi".into()),
             post_command: Some("echo bye".into()),
             pre_snippet_id: None,
+            pre_command_mode: Some("custom".into()),
             post_snippet_id: None,
             ask_vars_each_time: false,
             login_scripts: None,

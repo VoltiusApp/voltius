@@ -1722,8 +1722,8 @@ pub struct TerminalOptions {
     pub env_vars: Vec<(String, String)>,
     pub agent_forwarding: bool,
     pub pre_command: Option<String>,
-    /// Login scripts are armed for this session, so a persistent dial needs to know
-    /// whether it creates a shell or attaches to an existing multiplexer session.
+    /// Login scripts are armed, or a pre-command is set, so a persistent dial needs
+    /// to know whether it creates a shell or attaches to an existing multiplexer session.
     pub need_fresh_shell: bool,
     pub shell_integration: bool,
     pub persist: bool,
@@ -2166,7 +2166,11 @@ pub async fn open_terminal(
         }
     }
     if let Some(cmd) = pre_command {
-        startup.push_str(&format!("{}\n", cmd));
+        // Only a shell created now may run it: typing into an attached session
+        // would put the command into whatever is running there, such as vim.
+        if fresh_shell {
+            startup.push_str(&format!("{}\n", cmd));
+        }
     }
 
     let control = if wrapped {

@@ -39,7 +39,7 @@
         "preScopeLabel": "Comando pré-sessão",
         "followGlobal": "Seguir global",
         "custom": "Personalizado",
-        "globalHint": "Guardado uma vez e executado em todos os anfitriões que o seguem. Um anfitrião em «Personalizado» executa o seu próprio comando."
+        "globalHint": "Definido uma vez em Definições > Anfitriões. Todos os anfitriões em «Seguir global» executam-no; num anfitrião de equipa, é usado o comando global do dispositivo que se liga."
       }
     },
     "loginScripts": {

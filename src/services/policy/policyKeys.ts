@@ -65,6 +65,8 @@ const keyExtras = (): Record<string, KeyExtras> => ({
   },
   "themes.location": { domain: { shape: "location" } },
   "appSettings.plugins.overrides": { lock: "never" },
+  // Runs on every host that follows it: not a value an admin policy should pin.
+  "appSettings.preCommand": { lock: "never" },
   "appSettings.terminal.extraKeys": { lock: "never" },
 });
 

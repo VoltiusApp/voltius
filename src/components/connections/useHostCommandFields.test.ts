@@ -42,3 +42,10 @@ test("a host saved with a command is custom unless it says otherwise", () => {
   ));
   expect(forced.current.preCommandMode).toBe("inherit");
 });
+
+test("a new serial host starts on Custom; anything else starts on Follow global", () => {
+  const { result: serial } = renderHook(() => useHostCommandFields(undefined, "personal", "custom"));
+  expect(serial.current.preCommandMode).toBe("custom");
+  const { result: ssh } = renderHook(() => useHostCommandFields(undefined, "personal"));
+  expect(ssh.current.preCommandMode).toBe("inherit");
+});

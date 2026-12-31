@@ -39,7 +39,7 @@
         "preScopeLabel": "Befehl vor der Sitzung",
         "followGlobal": "Globalem folgen",
         "custom": "Eigener",
-        "globalHint": "Wird einmal gespeichert und auf jedem Host ausgeführt, der ihm folgt. Ein Host auf „Eigener“ führt stattdessen seinen eigenen Befehl aus."
+        "globalHint": "Wird unter Einstellungen > Hosts einmal gesetzt. Jeder Host auf „Globalem folgen“ führt ihn aus; bei einem Team-Host gilt der globale Befehl des verbindenden Geräts."
       }
     },
     "loginScripts": {

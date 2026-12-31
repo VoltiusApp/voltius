@@ -39,7 +39,7 @@
         "preScopeLabel": "Commande préalable de session",
         "followGlobal": "Suivre la commande globale",
         "custom": "Personnalisée",
-        "globalHint": "Enregistrée une fois et exécutée sur chaque hôte qui la suit. Un hôte réglé sur « Personnalisée » exécute sa propre commande."
+        "globalHint": "Définie une fois dans Paramètres > Hôtes. Chaque hôte sur « Suivre la commande globale » l'exécute ; sur un hôte d'équipe, la commande globale de l'appareil qui se connecte est utilisée."
       }
     },
     "loginScripts": {

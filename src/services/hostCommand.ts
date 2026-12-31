@@ -7,9 +7,12 @@ export type HostCommand =
   | { kind: "snippet"; id: string }
   | null;
 
-/** Hosts saved before the global pre-command keep their own; the rest follow it. */
+/** Hosts saved before the global pre-command keep their own; the rest follow it. A
+ *  serial port is often a login prompt or a bootloader, where a shell command does no
+ *  good, so serial hosts opt in rather than following it by default. */
 export function preCommandMode(conn: Connection): HostCommandMode {
   if (conn.pre_command_mode) return conn.pre_command_mode;
+  if (conn.connection_type === "serial") return "custom";
   return conn.pre_command?.trim() || conn.pre_snippet_id ? "custom" : "inherit";
 }
 

@@ -18,9 +18,11 @@ export interface HostCommandFieldProps {
   connectionId?: string;
   /** Hide the snippet picker: a global command has no vault of its own. */
   snippetPicker?: boolean;
+  /** Show the command without letting it be edited here. */
+  readOnly?: boolean;
 }
 
-export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId, connectionId, snippetPicker = true }: HostCommandFieldProps) {
+export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId, connectionId, snippetPicker = true, readOnly = false }: HostCommandFieldProps) {
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState("");
@@ -58,6 +60,7 @@ export function HostCommandField({ slot, text, snippetId, onChangeText, onChange
       value={text}
       onChange={(e) => onChangeText(e.target.value)}
       placeholder={placeholder}
+      readOnly={readOnly}
       className="form-input flex-1 px-2.5 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
     />
   );

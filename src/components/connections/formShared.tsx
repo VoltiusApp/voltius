@@ -215,7 +215,12 @@ export function GreyedGroup({ reason, children }: { reason?: string; children: R
 }
 
 /** The pre/post command state both forms keep and submit. A vault change drops snippets left outside it. */
-export function useHostCommandFields(initial: Connection | undefined, formVaultId: string): HostCommandFieldsState {
+export function useHostCommandFields(
+  initial: Connection | undefined,
+  formVaultId: string,
+  /** What a new host starts on: serial hosts opt in, everything else follows. */
+  defaultPreCommandMode: HostCommandMode = "inherit",
+): HostCommandFieldsState {
   const vaultId = resolveVaultIdForSave(formVaultId);
   const snippets = useRunnableSnippets();
   const [preCommand, setPreCommand] = useState(initial?.pre_command ?? "");
@@ -223,7 +228,7 @@ export function useHostCommandFields(initial: Connection | undefined, formVaultI
   const [preSnippetId, setPreSnippetId] = useState(initial?.pre_snippet_id);
   const [postSnippetId, setPostSnippetId] = useState(initial?.post_snippet_id);
   const [preCommandMode, setPreCommandMode] = useState<HostCommandMode>(() =>
-    initial ? preCommandModeOf(initial) : "inherit");
+    initial ? preCommandModeOf(initial) : defaultPreCommandMode);
   const [askVarsEachTime, setAskVarsEachTime] = useState(initial?.ask_vars_each_time ?? false);
   const [terminalEncoding, setTerminalEncoding] = useState(initial?.terminal_encoding ?? "");
   const prevVaultIdRef = useRef(vaultId);
@@ -262,7 +267,6 @@ interface HostCommandFieldsProps {
 export function HostCommandFields({ connectionId, fields, markDirty }: HostCommandFieldsProps) {
   const { t } = useTranslation();
   const globalPre = useHostCommandSettingsStore((s) => s.globalPreCommand);
-  const setGlobalPre = useHostCommandSettingsStore((s) => s.setGlobalPreCommand);
   const inherit = fields.preCommandMode === "inherit";
   return (
     <>
@@ -282,15 +286,16 @@ export function HostCommandFields({ connectionId, fields, markDirty }: HostComma
         </div>
       </SettingRow>
       {inherit ? (
-        // Editing the shared command, which applies to every host that follows it,
-        // so it is saved right away and not with this host.
+        // Edited in Settings > Hosts: changing the shared command from one host's
+        // form would silently apply it to every host that follows it.
         <HostCommandField
           slot="pre"
           text={globalPre}
           snippetId={undefined}
-          onChangeText={setGlobalPre}
+          onChangeText={() => {}}
           onChangeSnippetId={() => {}}
           snippetPicker={false}
+          readOnly
         />
       ) : (
         <HostCommandField

@@ -39,7 +39,7 @@
         "preScopeLabel": "Oturum öncesi komut",
         "followGlobal": "Geneli izle",
         "custom": "Özel",
-        "globalHint": "Bir kez kaydedilir ve onu izleyen her ana makinede çalışır. «Özel» seçilen ana makine kendi komutunu çalıştırır."
+        "globalHint": "Ayarlar > Ana Makineler'de bir kez ayarlanır. «Geneli izle» seçili her ana makine bunu çalıştırır; ekip ana makinesinde bağlanan aygıtın genel komutu kullanılır."
       }
     },
     "loginScripts": {

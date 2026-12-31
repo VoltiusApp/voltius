@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A session pre-command can be set once and run on every host that follows it, so a fleet of hosts needs one edit instead of one per host. A host can keep its own command instead, under Advanced > Session commands.
+- A session pre-command can be set once in Settings, under Hosts, and run on every host that follows it, so a fleet of hosts needs one edit instead of one per host. A host can keep its own command instead, under Advanced > Session commands; serial ports keep their own by default.
 - Save the hosts a snippet runs on, by host, by tag or both, then run it on all of them in one click. It is refused everywhere else, with the reason. Snippets without saved hosts work as before. Editing such a snippet on a device with an older version removes its saved hosts, so update your devices first.
 - A snippet with saved hosts can run in the background instead of in terminals. No tab opens, and a list shows each host's result and output, also later from the snippet's menu.
 - Expand and collapse all snippet folders at once, with two buttons at the top of the Snippets panel in the terminal (#1324).

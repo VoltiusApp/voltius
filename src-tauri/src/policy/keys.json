@@ -589,6 +589,7 @@
   {
     "id": "appSettings.preCommand",
     "type": "string",
+    "lock": "never",
     "enforced": false,
     "defaultApplied": true
   },

@@ -45,6 +45,19 @@ describe("PluginAPI settings", () => {
     const view = await api().account.subscription();
     expect(typeof view.tier).toBe("string");
   });
+
+  // It runs a command on every host that follows it, so settings:write alone is not enough.
+  test("the global pre-command takes host:exec as well", async () => {
+    const writer = createHostPluginAPI("__mcp_settings_nohost__", ["settings:read", "settings:write"]);
+    expect(() => writer.settings.set("connectivity.preCommand", "cd /srv"))
+      .toThrow(/requires permission "host:exec"/);
+
+    const host = createHostPluginAPI("__mcp_settings_host__", ["settings:read", "settings:write", "host:exec"]);
+    expect(host.settings.set("connectivity.preCommand", "cd /srv").ok).toBe(true);
+    const { useHostCommandSettingsStore } = await import("@/stores/hostCommandSettingsStore");
+    expect(useHostCommandSettingsStore.getState().globalPreCommand).toBe("cd /srv");
+    useHostCommandSettingsStore.setState({ globalPreCommand: "" });
+  });
 });
 
 describe("settings et account suivent le cycle de vie du plugin", () => {
