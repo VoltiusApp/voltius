@@ -27,7 +27,7 @@ import { enrollmentErrorFrom } from "./enrollment/enrollmentApi";
 import { invitationRefusal, RegistrationClosedError } from "./teamInvitation";
 import { adoptSessionTokens, authDevice, refreshAccessToken } from "./authTokens";
 import { noteServerRecoveryKey } from "./recoveryKeyState";
-import { linkWithSession, providerRefusal } from "./providerSignIn";
+import { providerRefusal } from "./providerSignIn";
 import { appToast } from "./appToast";
 import { fetchAuth } from "./authFetch";
 export { adoptSessionTokens } from "./authTokens";
@@ -306,13 +306,14 @@ async function serverLogin<T>(
   authKey: string,
   refused: string | Refused,
   then: (data: LoginData) => Promise<T>,
+  linkTicket?: string,
 ): Promise<T> {
-  const step = await authLogin(serverUrl, accountId, authKey).catch(failWith(refused));
+  const step = await authLogin(serverUrl, accountId, authKey, linkTicket).catch(failWith(refused));
   if (step.kind === "signed") return then(step.data);
   const second = <R>(call: Promise<R>) => call.catch(failWith(refused, "second"));
   throw new TwoFactorRequiredError<T>(
     step.methods,
-    async (proof) => then(await second(authSecondFactor(serverUrl, step.pendingToken, proof))),
+    async (proof) => then(await second(authSecondFactor(serverUrl, step.pendingToken, proof, linkTicket))),
     async (returnTo) => ({ url: await second(authPasskeyStart(serverUrl, step.pendingToken, returnTo)) }),
   );
 }
@@ -804,18 +805,11 @@ async function signInServerAccount<T>(
     serverUrl, accountId, auth_key,
     "common.error.invalidEmailOrPassword",
     async (data) => {
-      if (linkTicket) await connectProvider(serverUrl, data.jwt_token, linkTicket, auth_key);
+      if (linkTicket && !data.external_linked) appToast("warning", i18n.t("layout.provider.linkLater"));
       return then({ accountId, kek, data });
     },
+    linkTicket,
   );
-}
-
-// The password was right, so a refused link must not undo the sign-in: Settings can still connect it.
-async function connectProvider(serverUrl: string, jwt: string, ticket: string, authKey: string): Promise<void> {
-  await linkWithSession(serverUrl, jwt, ticket, authKey).catch((e) => {
-    logFailure("connect the sign-in provider")(e);
-    appToast("warning", i18n.t("layout.provider.linkLater"));
-  });
 }
 
 type BeforeKeyChange = () => Promise<void>;
