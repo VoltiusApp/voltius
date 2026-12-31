@@ -57,6 +57,11 @@ beforeEach(() => {
 });
 
 describe("list", () => {
+  test("returns the appearance it can set", () => {
+    general = [Object.assign({}, general[0], { color: "#f00", icon: "server", pinned: true })];
+    expect(api().list("connection")).toMatchObject([{ color: "#f00", icon: "server", pinned: true }]);
+  });
+
   test("spans both stores and projects the contract", () => {
     const all = api().list();
     expect(all.map((f) => f.id).sort()).toEqual(["f-conn", "f-key", "f-pf", "f-snip", "f-team"]);

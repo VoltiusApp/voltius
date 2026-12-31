@@ -2,28 +2,12 @@ import { z } from "zod";
 import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import type { PluginPortForwardInput } from "@/plugins/api";
+import { PORT_FORWARD } from "@/plugins/objectTables";
 import { makeGate, objectOp, toPatch } from "./helpers";
 
 export const PORT_FORWARD_PERMISSIONS = [
   "port_forwarding:read", "port_forwarding:write", "ports:forward", "sessions:read", "audit",
 ] as const;
-
-const port = z.number().int().min(1).max(65535);
-
-const RULE_INPUT = {
-  name: z.string(),
-  local_port: port,
-  /** 0 for a local rule whose remote_host is a Unix socket path on the server. */
-  remote_port: z.number().int().min(0).max(65535),
-  remote_host: z.string(),
-  tunnel_type: z.enum(["local", "remote", "dynamic"]),
-  bind_host: z.string().optional(),
-  target_host: z.string().optional(),
-  description: z.string().optional(),
-  connection_ids: z.array(z.string()).optional(),
-  folder_id: z.string().optional(),
-  vault_id: z.string().optional(),
-};
 
 export function buildPortForwardTools(ports: ToolSurfacePorts): Tool[] {
   const gate = makeGate(ports);
@@ -50,7 +34,7 @@ export function buildPortForwardTools(ports: ToolSurfacePorts): Tool[] {
         + "(like ssh -L 2375:/var/run/docker.sock); `remote_port` is then 0. "
         + "Saving does not open anything — use port_forward_start. Returns the new rule.",
       risk: "prompt",
-      schema: z.object(RULE_INPUT),
+      schema: z.object(PORT_FORWARD.create),
       execute: async (raw) =>
         op("port_forward_create", "agent.object_created", { objectType: "port_forward" }, raw, (a) =>
           ports.api.portForwards.create(a as unknown as PluginPortForwardInput)),
@@ -61,16 +45,7 @@ export function buildPortForwardTools(ports: ToolSurfacePorts): Tool[] {
         "Change fields on a saved port forwarding rule. Only the fields given are altered. A rule in "
         + "a team vault cannot be changed. A tunnel already open keeps the shape it started with.",
       risk: "prompt",
-      // The required fields of a create are optional in a patch.
-      schema: z.object({
-        ...RULE_INPUT,
-        id: z.string(),
-        name: z.string().optional(),
-        local_port: port.optional(),
-        remote_port: port.optional(),
-        remote_host: z.string().optional(),
-        tunnel_type: z.enum(["local", "remote", "dynamic"]).optional(),
-      }),
+      schema: z.object({ ...PORT_FORWARD.patch, id: z.string() }),
       execute: async (raw) =>
         op("port_forward_update", "agent.object_updated", { objectType: "port_forward", objectId: String(raw.id) }, raw, (a) =>
           ports.api.portForwards.update(String(a.id), toPatch<PluginPortForwardInput>(a))),

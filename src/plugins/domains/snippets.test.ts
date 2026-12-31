@@ -23,6 +23,7 @@ function makePorts(over: Partial<SnippetPorts> = {}, items: Snippet[] = [snippet
     update: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     isTeamVault: (id) => id === "team-1",
+    isShellHost: (id) => id === "h1" || id === "h2",
     resolveTargets: vi.fn(() => ({
       targets: [{ kind: "session" as const, sessionId: "sess-1", sessionType: "ssh" as const, label: "web-01" }],
       unknown: [],
@@ -72,12 +73,40 @@ describe("snippets domain", () => {
     }));
   });
 
-  it("keeps the saved hosts and database a plugin cannot see", async () => {
+  it("keeps the saved hosts and database an update does not name", async () => {
     const update = vi.fn(async () => {});
     const hidden = { targets: { connection_ids: ["h1"], tags: [{ tag: "prod" }] }, database: { connection_id: "d1" } };
     const { api } = makePorts({ update }, [snippet(hidden)]);
     await api.update("s1", { name: "x" });
     expect(update).toHaveBeenCalledWith("s1", expect.objectContaining(hidden));
+  });
+
+  it("reads the saved hosts", async () => {
+    const targets = { connection_ids: ["h1"], tags: [], background: true };
+    const { api } = makePorts({}, [snippet({ targets })]);
+    expect(await api.list()).toMatchObject([{ targets }]);
+  });
+
+  it("saves hosts, with each tag tied to the snippet's vault", async () => {
+    const { api, ports } = makePorts({}, [snippet({ vault_id: "v1" })]);
+    await api.update("s1", { targets: { connection_ids: ["h1"], tags: [{ tag: "prod" }, { tag: "lab", vault_id: "v2" }], background: true } });
+    expect(ports.update).toHaveBeenCalledWith("s1", expect.objectContaining({
+      targets: { connection_ids: ["h1"], tags: [{ tag: "prod", vault_id: "v1" }, { tag: "lab", vault_id: "v2" }], background: true },
+    }));
+  });
+
+  it("removes the saved hosts with null", async () => {
+    const { api, ports } = makePorts({}, [snippet({ targets: { connection_ids: ["h1"], tags: [] } })]);
+    await api.update("s1", { targets: null });
+    expect(vi.mocked(ports.update).mock.calls[0][1].targets).toBeUndefined();
+  });
+
+  it("refuses a host that does not exist, but keeps one deleted since it was saved", async () => {
+    const { api, ports } = makePorts({}, [snippet({ targets: { connection_ids: ["gone"], tags: [] } })]);
+    await expect(api.update("s1", { targets: { connection_ids: ["nope"], tags: [] } })).rejects.toThrow(/nope/);
+    expect(ports.update).not.toHaveBeenCalled();
+    await api.update("s1", { targets: { connection_ids: ["gone", "h2"], tags: [] } });
+    expect(ports.update).toHaveBeenCalled();
   });
 
   it("refuses to change a snippet in a team vault", async () => {

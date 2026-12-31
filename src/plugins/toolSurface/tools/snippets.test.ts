@@ -81,6 +81,14 @@ describe("snippet verbs", () => {
     expect(api.snippets.update).toHaveBeenCalledWith("s1", { name: "Reload" });
   });
 
+  it("takes saved hosts on create and update, and null to remove them", () => {
+    const { ports } = makePorts();
+    const targets = { connection_ids: ["h1"], tags: [{ tag: "prod" }], background: true };
+    expect(tool(ports, "snippet_create").schema.parse({ name: "x", steps: [], targets })).toMatchObject({ targets });
+    expect(tool(ports, "snippet_update").schema.parse({ id: "s1", targets })).toMatchObject({ targets });
+    expect(tool(ports, "snippet_update").schema.parse({ id: "s1", targets: null })).toEqual({ id: "s1", targets: null });
+  });
+
   it("surfaces a team-vault refusal as a marked refusal, not a throw", async () => {
     const { ports } = makePorts({
       delete: vi.fn(async () => { throw new Error("Snippet \"x\" is in a team vault"); }),
@@ -97,6 +105,6 @@ describe("snippet verbs", () => {
   });
 
   it("declares exactly the permissions its verbs reach", () => {
-    expect([...SNIPPET_PERMISSIONS].sort()).toEqual(["audit", "snippets:read", "snippets:write"]);
+    expect([...SNIPPET_PERMISSIONS].sort()).toEqual(["audit", "snippets:read", "snippets:run", "snippets:write"]);
   });
 });

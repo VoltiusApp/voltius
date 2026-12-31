@@ -1,6 +1,8 @@
 import type { ActiveTunnel, PortForwardingRule, PortForwardingRuleFormData } from "@/types";
 import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
 import type { PluginActiveTunnel, PluginPortForward, PluginPortForwardInput } from "../api";
+import type { NoExtra } from "../objectFields";
+import { PORT_FORWARD } from "../objectTables";
 import { vaultOf } from "./vaultOf";
 
 export interface PortForwardPorts {
@@ -29,20 +31,7 @@ export interface PortForwardPorts {
   close(sessionId: string, tunnelId: string): Promise<void>;
 }
 
-const project = (r: PortForwardingRule): PluginPortForward => ({
-  id: r.id,
-  name: r.name,
-  local_port: r.local_port,
-  remote_port: r.remote_port,
-  remote_host: r.remote_host,
-  tunnel_type: r.tunnel_type,
-  bind_host: r.bind_host,
-  target_host: r.target_host,
-  description: r.description,
-  connection_ids: r.connection_ids,
-  vault_id: vaultOf(r),
-  folder_id: r.folder_id ?? null,
-});
+const project = (r: PortForwardingRule): NoExtra<PluginPortForward, ReturnType<typeof PORT_FORWARD.view>> => PORT_FORWARD.view(r);
 
 /** `origin` is dropped: it names the rule the caller already passed, and a live
  *  tunnel's identity to a consumer is its id and its ports. */
@@ -56,27 +45,6 @@ const projectTunnel = (t: ActiveTunnel): PluginActiveTunnel => ({
   target_host: t.target_host,
   state: t.state,
   bytes_transferred: t.bytes_transferred,
-});
-
-/**
- * The full record a store write wants, from a partial patch — `updateRule` takes
- * a whole form, so a patch naming one field would blank the rest.
- */
-const formFrom = (
-  base: PortForwardingRule | null,
-  input: Partial<PluginPortForwardInput>,
-): PortForwardingRuleFormData => ({
-  name: input.name ?? base?.name ?? "",
-  local_port: input.local_port ?? base?.local_port ?? 0,
-  remote_port: input.remote_port ?? base?.remote_port ?? 0,
-  remote_host: input.remote_host ?? base?.remote_host ?? "localhost",
-  tunnel_type: input.tunnel_type ?? base?.tunnel_type ?? "local",
-  bind_host: input.bind_host ?? base?.bind_host ?? "127.0.0.1",
-  target_host: input.target_host ?? base?.target_host ?? "localhost",
-  description: input.description ?? base?.description,
-  connection_ids: input.connection_ids ?? base?.connection_ids ?? [],
-  folder_id: input.folder_id ?? base?.folder_id,
-  vault_id: input.vault_id ?? (base ? vaultOf(base) : undefined),
 });
 
 const isPort = (value: number) => Number.isInteger(value) && value >= 1 && value <= 65535;
@@ -129,7 +97,7 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
 
     create: async (input: PluginPortForwardInput): Promise<PluginPortForward> => {
       if (!input.name?.trim()) throw new Error("A rule name cannot be empty");
-      const form = formFrom(null, input);
+      const form = PORT_FORWARD.merge(null, input);
       checkInput(input, form);
       return project(await ports.create(form));
     },
@@ -137,7 +105,7 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
     update: async (id: string, patch: Partial<PluginPortForwardInput>): Promise<void> => {
       const current = await find(id);
       refuseTeam(current, "changed");
-      const form = formFrom(current, patch);
+      const form = PORT_FORWARD.merge(current, patch);
       checkInput(patch, form);
       await ports.update(id, form);
     },
