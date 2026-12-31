@@ -264,6 +264,7 @@
       "approvalRefused": "The other device refused.",
       "approvalFailed": "The other device did not answer correctly. Try again.",
       "approvalMismatch": "The numbers do not match, so nothing was sent. Start again on the new device.",
+      "approvalWrongNumber": "The number does not match the one on your other device. Start again.",
       "passkeyLimit": "This account already has as many passkeys as it can hold.",
       "teamPolicyConflict": "Someone else changed the team policy. Review it and import again.",
       "teamPolicyRefused": "The server refused this policy: {{reason}}",

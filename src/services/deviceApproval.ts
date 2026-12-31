@@ -25,6 +25,7 @@ export interface ApprovalRequest {
 
 export const APPROVAL_DIGITS = 6;
 const POLL_TIMEOUT_MS = 40_000;
+const LIFETIME_MS = 5 * 60_000;
 const RETRY_MS = 2_000;
 const MAX_ANSWERS_PER_HOUR = 5;
 const HOUR_MS = 3_600_000;
@@ -70,13 +71,13 @@ export function requestApproval(target: { serverUrl: string; accountId: string; 
 
   const run = async (): Promise<string> => {
     const share = await newShare(target.accountId);
-    const { id, secret, expires_at } = await call<{ id: string; secret: string; expires_at: string }>("", {
+    const { id, secret } = await call<{ id: string; secret: string }>("", {
       ticket: target.ticket, commitment: share.commitment, device: await authDevice(),
     });
     withdraw = () => void call(`/${id}/cancel`, { secret }).catch(() => {});
     if (cancelled) withdraw();
-    // The server's clock can be ahead of this one, so the wait is measured here.
-    const expiresAt = Math.min(Date.parse(expires_at), Date.now() + 5 * 60_000);
+    // Measured here: the two clocks can differ by more than the whole wait.
+    const expiresAt = Date.now() + LIFETIME_MS;
     const step = <T,>(path: string, body: object, timeoutMs?: number) =>
       untilExpiry(expiresAt, () => cancelled, () => call<T>(`/${id}/${path}`, { secret, ...body }, timeoutMs).catch(retriable));
     const past = async (seen: Stage): Promise<Progress> => {
@@ -84,6 +85,7 @@ export function requestApproval(target: { serverUrl: string; accountId: string; 
         const progress = await step<Progress>("wait", { seen }, POLL_TIMEOUT_MS);
         if (progress.state === "refused") throw new ApprovalRefusedError();
         if (progress.state !== seen) return progress;
+        await pause(RETRY_MS / 4);
       }
     };
 
@@ -97,7 +99,7 @@ export function requestApproval(target: { serverUrl: string; accountId: string; 
     const { sealed } = await past("opened");
     if (!sealed) throw new Error(i18n.t("common.error.approvalFailed"));
     // Without this, a server could have answered itself and sent a password of its choice.
-    if ((await screen.askConfirmation()) !== confirmation) throw new Error(i18n.t("common.error.approvalMismatch"));
+    if ((await screen.askConfirmation()) !== confirmation) throw new Error(i18n.t("common.error.approvalWrongNumber"));
     return invoke<string>("device_approval_open", { exchange, private: share.private, sealed });
   };
 
@@ -114,6 +116,10 @@ export function requestApproval(target: { serverUrl: string; accountId: string; 
 function retriable(e: unknown): never {
   throw e instanceof ServerRefusal ? e : new ConnectionLost(e instanceof Error ? e.message : String(e));
 }
+
+/** The server relays the name the new device gave, so it can't be trusted to be one. */
+export const shownDeviceName = (name: string | null): string =>
+  (name ?? "").replace(/[^\p{L}\p{N} ._'()-]/gu, "").trim().slice(0, 32);
 
 const approvalsUrl = async (id = "") => `${await requireServerUrl()}/v1/auth/approvals${id}`;
 

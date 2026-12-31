@@ -131,7 +131,7 @@
       "localPasswordTitle": "輸入主密碼",
       "localPasswordBody": "它已在保護此裝置，也會用來開啟您的帳號。",
       "takenTitle": "您已有帳號",
-      "takenBody": "{{email}} 已有 Voltius 帳號。輸入一次其主密碼即可連結 {{provider}}。",
+      "takenBody": "{{email}} 已有 Voltius 帳號。輸入一次其主密碼或復原金鑰即可連結 {{provider}}。",
       "connect": "連結 {{provider}}",
       "notMine": "這不是我的帳號",
       "approveTitle": "核准此裝置",
@@ -153,7 +153,8 @@
       "cannotWait": "此裝置不會記住金鑰，請立即儲存。",
       "placeholder": "復原金鑰",
       "reason": "顯示復原金鑰",
-      "openAccountFirst": "移除前，請先開啟此帳號並儲存其復原金鑰。"
+      "unreadable": "此裝置無法讀取您的復原金鑰。如果您從未儲存過它，也沒有其他已登入的裝置，您的同步資料將會遺失。",
+      "continueAnyway": "仍要繼續"
     },
     "approveDevice": {
       "title": "核准新裝置？",

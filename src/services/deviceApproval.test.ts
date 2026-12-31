@@ -43,7 +43,7 @@ beforeEach(() => {
   h.fetchWithTimeout.mockImplementation(async (url: string, init: RequestInit) => {
     const path = url.replace(`${S}/v1/auth/external/approvals`, "");
     calls.push({ path, body: JSON.parse(init.body as string) });
-    if (path === "") return json({ id: "id", secret: "secret", expires_at: new Date(Date.now() + 300_000).toISOString() }, 201);
+    if (path === "") return json({ id: "id", secret: "secret", expires_at: "2020-01-01T00:00:00Z" }, 201);
     return path.endsWith("/wait") ? waits.shift()!() : json(null, 204);
   });
 });
@@ -63,7 +63,7 @@ test("the password is only opened once the number from the other device was type
 
 test("a wrong confirmation number leaves the password sealed", async () => {
   const asked = requestApproval(TARGET, { showDigits: vi.fn(), askConfirmation: async () => "111" });
-  await expect(asked.password).rejects.toThrow("common.error.approvalMismatch");
+  await expect(asked.password).rejects.toThrow("common.error.approvalWrongNumber");
   expect(h.invoke).not.toHaveBeenCalledWith("device_approval_open", expect.anything());
 });
 

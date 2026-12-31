@@ -131,7 +131,7 @@
       "localPasswordTitle": "Gib dein Master-Passwort ein",
       "localPasswordBody": "Es schützt bereits dieses Gerät und öffnet auch dein Konto.",
       "takenTitle": "Du hast bereits ein Konto",
-      "takenBody": "{{email}} hat bereits ein Voltius-Konto. Gib einmal dessen Master-Passwort ein, um {{provider}} damit zu verbinden.",
+      "takenBody": "{{email}} hat bereits ein Voltius-Konto. Gib einmal dessen Master-Passwort oder Wiederherstellungsschlüssel ein, um {{provider}} damit zu verbinden.",
       "connect": "{{provider}} verbinden",
       "notMine": "Das ist nicht mein Konto",
       "approveTitle": "Dieses Gerät bestätigen",
@@ -153,7 +153,8 @@
       "cannotWait": "Dieses Gerät merkt sich den Schlüssel nicht, speichere ihn also jetzt.",
       "placeholder": "Wiederherstellungsschlüssel",
       "reason": "deinen Wiederherstellungsschlüssel anzeigen",
-      "openAccountFirst": "Öffne dieses Konto und speichere seinen Wiederherstellungsschlüssel, bevor du es entfernst."
+      "unreadable": "Dieses Gerät konnte deinen Wiederherstellungsschlüssel nicht lesen. Wenn du ihn nie gespeichert hast und kein anderes angemeldetes Gerät besitzt, gehen deine synchronisierten Daten verloren.",
+      "continueAnyway": "Trotzdem fortfahren"
     },
     "approveDevice": {
       "title": "Neues Gerät bestätigen?",

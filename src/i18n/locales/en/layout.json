@@ -131,7 +131,7 @@
       "localPasswordTitle": "Enter your master password",
       "localPasswordBody": "It already protects this device, and it will open your account too.",
       "takenTitle": "You already have an account",
-      "takenBody": "{{email}} already has a Voltius account. Enter its master password once to connect {{provider}} to it.",
+      "takenBody": "{{email}} already has a Voltius account. Enter its master password or recovery key once to connect {{provider}} to it.",
       "connect": "Connect {{provider}}",
       "notMine": "This isn't my account",
       "approveTitle": "Approve this device",
@@ -153,7 +153,8 @@
       "cannotWait": "This device does not remember the key, so save it now.",
       "placeholder": "Recovery key",
       "reason": "show your recovery key",
-      "openAccountFirst": "Open this account and save its recovery key before removing it."
+      "unreadable": "This device could not read your recovery key. If you never saved it and have no other signed-in device, your synced data will be lost.",
+      "continueAnyway": "Continue anyway"
     },
     "approveDevice": {
       "title": "Approve a new device?",

@@ -109,7 +109,7 @@ function App() {
   const setGlobalPendingInject = useSnippetStore((s) => s.setGlobalPendingInject);
 
   if (!ready) {
-    return <SplashScreen onReady={() => setReady(true)} />;
+    return <><SplashScreen onReady={() => setReady(true)} /><RecoveryKeyPromptHost /></>;
   }
 
   if (platform === null) return null;

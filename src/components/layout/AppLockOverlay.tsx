@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { ErrorMsg, Input, Layout, SubmitBtn, SystemAuthButton } from "./authParts";
 import { getAccountMode, isCurrentMasterPassword } from "@/services/account";
 import { resetVault } from "@/services/vault";
@@ -42,7 +42,7 @@ export default function AppLockOverlay() {
 
 function LockedScreen() {
   const { t } = useTranslation();
-  const passwordPlaceholder = usePasswordPlaceholder();
+  const passwordPrompt = usePasswordPrompt();
   const rootRef = useRef<HTMLDivElement>(null);
   const unlock = useAppLockStore((s) => s.unlock);
   const systemAuthUnlock = useSecurityStore((s) => s.systemAuthUnlock);
@@ -80,7 +80,7 @@ function LockedScreen() {
     setLoading(true);
     setError("");
     try {
-      if (await isCurrentMasterPassword(password)) await unlock();
+      if (await isCurrentMasterPassword(passwordPrompt.read(password))) await unlock();
       else setError(t("layout.appLock.wrongPassword"));
     } catch {
       setError(t("layout.appLock.systemAuthFailed"));
@@ -106,7 +106,7 @@ function LockedScreen() {
         <SystemAuthButton auth={auth} />
         {hasPassword && (
           <form onSubmit={submit} className="w-full space-y-2">
-            <Input type="password" placeholder={passwordPlaceholder} value={password}
+            <Input type="password" placeholder={passwordPrompt.placeholder} value={password}
               onChange={setPassword} autoFocus={!systemAuthUnlock} />
             <ErrorMsg msg={error} />
             <SubmitBtn loading={loading} label={t("layout.auth.unlock")} />

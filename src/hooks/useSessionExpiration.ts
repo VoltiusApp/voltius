@@ -43,7 +43,7 @@ export function useSessionExpiration(ready = true): void {
     const lockNow = () => {
       if (lockInProgress || disposed || !lockable || useAppLockStore.getState().kind) return;
       lockInProgress = true;
-      lockApp()
+      lockApp({ automatic: true })
         .catch(() => {})
         .finally(() => {
           lockInProgress = false;

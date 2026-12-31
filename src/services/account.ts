@@ -27,7 +27,7 @@ import { enrollmentErrorFrom } from "./enrollment/enrollmentApi";
 import { invitationRefusal, RegistrationClosedError } from "./teamInvitation";
 import { adoptSessionTokens, authDevice, refreshAccessToken } from "./authTokens";
 import { noteServerRecoveryKey } from "./recoveryKeyMemory";
-import { linkWithSession } from "./providerSignIn";
+import { linkWithSession, providerRefusal } from "./providerSignIn";
 import { appToast } from "./appToast";
 import { fetchAuth } from "./authFetch";
 export { adoptSessionTokens } from "./authTokens";
@@ -122,6 +122,8 @@ async function registerOnServer(args: {
     const code = (body as { error?: unknown } | null)?.error;
     const invitationError = invitationRefusal(code);
     if (invitationError) throw invitationError;
+    const expired = providerRefusal(code);
+    if (expired) throw new Error(expired);
     if (code === "REGISTRATION_DISABLED") throw new RegistrationClosedError(i18n.t("common.error.registrationDisabled"));
     throw (await featureDisabledError(failed)) ?? new Error(i18n.t("common.error.registrationFailed", { status: res.status }));
   }
@@ -1233,6 +1235,7 @@ export async function changeMasterPassword(
   await adoptSessionTokens(data);
   await keychainSet("wrapped_user_secrets", new_wrapped_user_secrets);
   useVaultKeysStore.getState().set({ dek: cachedDek, x25519Private: cachedX25519, kek: new_kek });
+  noteServerRecoveryKey(accountId, false);
   if (undoMove) pushUnderNewVaultKey();
   reloadSubscription();
   return stored === "ok";

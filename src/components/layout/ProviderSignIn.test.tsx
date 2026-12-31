@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   askProvider: vi.fn(),
   requestApproval: vi.fn(),
   keeps: true,
+  timeout: null as number | null,
+  platform: "linux",
 }));
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }), Trans: () => null }));
@@ -13,7 +15,10 @@ vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => ["google", "github"] }));
 vi.mock("@/services/deviceApproval", () => ({ requestApproval: h.requestApproval }));
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.keeps }));
+vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string) => p === "ios" }));
+vi.mock("@/hooks/useEffectiveLockSettings", () => ({ getEffectiveLockSettings: () => ({ sessionTimeoutMinutes: h.timeout }) }));
 vi.mock("@/services/recoveryKeyMemory", () => ({
+  expectRecoveryKey: vi.fn(),
   rememberRecoveryKey: (id: string, state: string) => localStorage.setItem(id, state),
 }));
 vi.mock("@/services/saveFile", () => ({ saveTextFile: vi.fn() }));
@@ -21,16 +26,18 @@ vi.mock("@/services/browserRoundTrip", () => ({
   BrowserCancelledError: class extends Error {}, cancelBrowserRoundTrip: vi.fn(), passkeyRoundTrip: vi.fn(),
 }));
 
+import { ExplainedInFormError } from "@/services/teamInvitation";
 import { ProviderButtons, ProviderSteps, useProviderSignIn, type ProviderHost } from "./ProviderSignIn";
 
 const open = vi.fn(async () => {});
 const register = vi.fn(async (_email: string, _password: string, _credential: unknown) => ({ accountId: "acc", open }));
 const signIn = vi.fn(async (_email: string, _password: string, _ticket?: string) => {});
+const showForm = vi.fn();
 const KEY = /^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/;
 
 function Host(props: Partial<ProviderHost>) {
   const flow = useProviderSignIn({
-    serverUrl: "https://s", credential: {}, registering: true, newPassword: "generated", register, signIn, ...props,
+    serverUrl: "https://s", credential: {}, registering: true, newPassword: "generated", register, signIn, showForm, ...props,
   });
   return flow.step ? <ProviderSteps flow={flow} /> : <ProviderButtons flow={flow} />;
 }
@@ -51,29 +58,58 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   h.keeps = true;
+  h.timeout = null;
+  h.platform = "linux";
   h.requestApproval.mockReturnValue({ password: new Promise(() => {}), cancel: vi.fn() });
 });
 
-test("a new account gets a recovery key, shown before the app opens", async () => {
+test("the recovery key is shown before the account exists, then used for it", async () => {
   await start({ outcome: "new", email: "a@b.co", ticket: "T" });
   await screen.findByText("layout.recoveryKey.title");
+  expect(register).not.toHaveBeenCalled();
+  const shown = [...document.querySelectorAll("li")].map((li) => li.textContent).join("");
+
+  await press("layout.recoveryKey.saved");
   const [email, key, credential] = register.mock.calls[0];
   expect(email).toBe("a@b.co");
   expect(key).toMatch(KEY);
+  expect(key).toBe(shown);
   expect(credential).toEqual({ external: { ticket: "T", uses_recovery_key: true } });
-  expect(open).not.toHaveBeenCalled();
-  expect(localStorage.getItem("acc")).toBe("unsaved");
-
-  await press("layout.recoveryKey.saved");
-  expect(open).toHaveBeenCalled();
   expect(localStorage.getItem("acc")).toBe("saved");
+  expect(open).toHaveBeenCalled();
 });
 
-test("saving can't be put off on a device that keeps no copy", async () => {
-  h.keeps = false;
+test("a sign-up that fails shows the same key again", async () => {
+  await start({ outcome: "new", email: "a@b.co", ticket: "T" });
+  await screen.findByText("layout.recoveryKey.title");
+  register.mockRejectedValueOnce(new Error("offline"));
+  await press("layout.recoveryKey.later");
+  expect(screen.getByText("offline")).toBeTruthy();
+  await press("layout.recoveryKey.later");
+  expect(register.mock.calls[1][1]).toBe(register.mock.calls[0][1]);
+  expect(localStorage.getItem("acc")).toBe("unsaved");
+});
+
+test("closed registration goes to the form that explains it", async () => {
+  await start({ outcome: "new", email: "a@b.co", ticket: "T" });
+  register.mockRejectedValueOnce(new ExplainedInFormError());
+  await press("layout.recoveryKey.saved");
+  expect(showForm).toHaveBeenCalled();
+});
+
+test.each([["keeps no copy", false, null], ["locks by itself", true, 15]])("saving can't be put off on a device that %s", async (_, keeps, timeout) => {
+  h.keeps = keeps;
+  h.timeout = timeout;
   await start({ outcome: "new", email: "a@b.co", ticket: "T" });
   const later = await screen.findByText("layout.recoveryKey.later");
   expect((later as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("phones don't show the buttons yet", async () => {
+  h.platform = "ios";
+  const { container } = render(<Host />);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(container.textContent).toBe("");
 });
 
 test("someone who came to sign in confirms before an account is created", async () => {
@@ -81,7 +117,7 @@ test("someone who came to sign in confirms before an account is created", async 
   await screen.findByText("layout.provider.createTitle");
   expect(register).not.toHaveBeenCalled();
   await press("layout.auth.createAccount");
-  expect(register).toHaveBeenCalled();
+  await screen.findByText("layout.recoveryKey.title");
 });
 
 test("a device with its own master password keeps it for the new account", async () => {

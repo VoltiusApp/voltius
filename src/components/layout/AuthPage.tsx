@@ -29,8 +29,9 @@ import { EnrollOutcome } from "@/components/enrollment/EnrollOutcome";
 import { EnrollTokenEntry } from "@/components/enrollment/EnrollTokenEntry";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";
 import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
+import { tryAsTyped } from "@/services/recoveryKey";
 import { getAccountId } from "@/services/authTokens";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import type { EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
 import type { EnrollTarget } from "@/stores/uiStore";
 import { machineEnrollmentToken, takeEnrollLink } from "@/services/enrollment/machineToken";
@@ -116,9 +117,33 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
 
   const [enrollBusy, setEnrollBusy] = useState(false);
 
+  const passwordPrompt = usePasswordPrompt();
+  const providerServer = resolveServerUrl(serverUrl);
+  const provider = useProviderSignIn({
+    serverUrl: providerServer,
+    credential: invite.credential,
+    registering: view === "home" || cloudMode === "signup",
+    newPassword: "generated",
+    register: async (email, password, credential) => {
+      if (addOnly) {
+        const { account } = await invite.askOnClosed(() =>
+          authenticateServerAccount("register", email, password, providerServer, credential))();
+        return { accountId: account.account_id, open: () => addAccount(account, pendingSecret.current) };
+      }
+      await invite.askOnClosed(() => createServerAccount(email, password, providerServer, credential))();
+      return { accountId: await getAccountId(), open: async () => onReady() };
+    },
+    // Not login(): it prefers an account id left on this device over the one the provider named.
+    signIn: (email, password, linkTicket) => addOnly
+      ? twoFactor.run(() => authenticateServerAccount("signin", email, password, providerServer, {}, linkTicket),
+          ({ account }) => addAccount(account, pendingSecret.current))
+      : twoFactor.run(() => signInToCloud(email, password, providerServer, undefined, linkTicket), () => onReady()),
+    showForm: () => reset("cloud", "signup"),
+  }, (!isLocked || addOnly) && view !== "enroll");
+
   // The splash took what was queued when it chose this screen; a link landing later is taken here, or left for the modal.
   const seenMachineToken = useRef(lockedString("enrollment.token"));
-  const takesLinks = !isLocked && !addOnly && !enrolled && !loading && !enrollBusy && !twoFactor.challenge;
+  const takesLinks = !isLocked && !addOnly && !enrolled && !loading && !enrollBusy && !twoFactor.challenge && !provider.step;
   useEffect(() => {
     if (!takesLinks) return;
     const take = () => {
@@ -181,29 +206,6 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
       setLoading(false);
     }
   };
-
-  const passwordPlaceholder = usePasswordPlaceholder();
-  const providerServer = resolveServerUrl(serverUrl);
-  const provider = useProviderSignIn({
-    serverUrl: providerServer,
-    credential: invite.credential,
-    registering: view === "home" || cloudMode === "signup",
-    newPassword: "generated",
-    register: async (email, password, credential) => {
-      if (addOnly) {
-        const { account } = await invite.askOnClosed(() =>
-          authenticateServerAccount("register", email, password, providerServer, credential))();
-        return { accountId: account.account_id, open: () => addAccount(account, pendingSecret.current) };
-      }
-      await invite.askOnClosed(() => createServerAccount(email, password, providerServer, credential))();
-      return { accountId: await getAccountId(), open: async () => onReady() };
-    },
-    // Not login(): it prefers an account id left on this device over the one the provider named.
-    signIn: (email, password, linkTicket) => addOnly
-      ? twoFactor.run(() => authenticateServerAccount("signin", email, password, providerServer, {}, linkTicket),
-          ({ account }) => addAccount(account, pendingSecret.current))
-      : twoFactor.run(() => signInToCloud(email, password, providerServer, undefined, linkTicket), () => onReady()),
-  }, (!isLocked || addOnly) && view !== "enroll");
 
   const [bindingLost, setBindingLost] = useState(false);
   const auth = useSystemAuthPrompt(isLocked && !addOnly && !!systemAuth, async (reason) => {
@@ -278,7 +280,7 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
       <Layout>
         <TwoFactorStep
           challenge={{ ...twoFactor.challenge, resume: (proof) => unlessUnreadable(() => resume(proof)) }}
-          onCancel={twoFactor.cancel}
+          onCancel={() => { twoFactor.cancel(); provider.cancel(); }}
           inputClassName={INPUT_CLASS}
         />
       </Layout>
@@ -290,10 +292,11 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
   if (isLocked && !addOnly) {
     const submit = async (e: React.FormEvent) => {
       e.preventDefault();
-      await wrap(() => login(password), async () => {
+      const typed = passwordPrompt.read(password);
+      await wrap(() => login(typed), async () => {
         // Without a remembered copy there is nothing to seal later, so seal the typed one now.
         if (bindingLost || !(await keepsPlainPassword())) {
-          await rebindAfterPassword(password, t("layout.appLock.sealReason"));
+          await rebindAfterPassword(typed, t("layout.appLock.sealReason"));
         }
       });
     };
@@ -304,18 +307,14 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
         </p>
         <SystemAuthButton auth={auth} loading={loading} />
         <form onSubmit={submit} className="w-full space-y-2">
-          <Input type="password" placeholder={passwordPlaceholder} value={password}
+          <Input type="password" placeholder={passwordPrompt.placeholder} value={password}
             onChange={setPassword} autoFocus={!systemAuth} inputRef={passwordInput} />
           <ErrorMsg msg={error} />
           <SubmitBtn loading={loading} label={t("layout.auth.unlock")} />
         </form>
         <button
           type="button"
-          onClick={async () => {
-            const { resetVault } = await import("@/services/vault");
-            await resetVault();
-            window.location.reload();
-          }}
+          onClick={() => void import("@/services/resetDevice").then((m) => m.resetDevice())}
           className="mt-1 text-xs w-full text-center transition-colors text-(--t-text-dim) hover:text-(--t-status-error)"
         >
           {t("layout.auth.resetVault")}
@@ -436,12 +435,14 @@ export default function AuthPage({ isLocked, vaultUnreadable, systemAuth, cloudO
           });
         }));
       } else if (!addOnly) {
-        await wrap(() => login(password, email, normalizedUrl));
+        await wrap(() => tryAsTyped(password, (typed) => login(typed, email, normalizedUrl)));
       }
       if (addOnly) {
         await wrap(
           invite.askOnClosed(() =>
-            authenticateServerAccount(isSignup ? "register" : "signin", accountEmail, password, normalizedUrl, invite.credential)),
+            isSignup
+              ? authenticateServerAccount("register", accountEmail, password, normalizedUrl, invite.credential)
+              : tryAsTyped(password, (typed) => authenticateServerAccount("signin", accountEmail, typed, normalizedUrl))),
           ({ account }) => addAccount(account, pendingSecret.current),
           false,
         );

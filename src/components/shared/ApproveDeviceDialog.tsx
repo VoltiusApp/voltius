@@ -2,14 +2,17 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useTranslation } from "react-i18next";
 import { INPUT_CLASS, Input } from "@/components/layout/authParts";
 import { SettingsDialog } from "@/components/settings/sections/shared";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { isCurrentMasterPassword } from "@/services/account";
 import { getAccountId } from "@/services/authTokens";
-import { APPROVAL_DIGITS, answerApproval, refuseApproval, type AnsweredApproval, type ApprovalRequest } from "@/services/deviceApproval";
+import { APPROVAL_DIGITS, answerApproval, refuseApproval, shownDeviceName, type AnsweredApproval, type ApprovalRequest } from "@/services/deviceApproval";
+import { getSyncState } from "@/services/sync";
+import { platformName } from "@/utils/platform";
 import { readStoredPassword } from "@/services/recoveryKeyMemory";
 import { useDeviceApprovalStore } from "@/stores/deviceApprovalStore";
 
 const RECHECK_MS = 2_000;
+const IDLE_RECHECK_MS = 30_000;
 const FOCUS_RECHECK_MS = 10_000;
 
 /** Mounted once in the main window: shows a request as soon as the stream, a reconnect or a refocus reveals one. */
@@ -23,6 +26,8 @@ export function ApproveDeviceHost() {
   useEffect(() => {
     let last = 0;
     const look = () => {
+      // The open stream already tells.
+      if (getSyncState().cloudActive) return;
       if (document.visibilityState !== "visible" || Date.now() - last < FOCUS_RECHECK_MS) return;
       last = Date.now();
       void refresh();
@@ -55,7 +60,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const passwordPlaceholder = usePasswordPlaceholder();
+  const passwordPrompt = usePasswordPrompt();
   const [answered, setAnswered] = useState<AnsweredApproval | null>(null);
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
@@ -65,20 +70,21 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   const [error, setError] = useState("");
   const [over, setOver] = useState("");
 
-  const device = request.device_name ?? request.device_platform ?? t("layout.approveDevice.unknownDevice");
+  const device = shownDeviceName(request.device_name) || (request.device_platform && platformName(request.device_platform)) || t("layout.approveDevice.unknownDevice");
   const opened = !!latest?.opening;
   // Closing the window later must not refuse a request that is already settled.
   const settled = confirmation !== null || !!over;
+  // Set once an approval was sent: its reply can get lost, and the new device then waits for this number.
+  const sent = useRef<string | null>(null);
 
   useEffect(() => {
-    if (settled) return;
-    if (!latest) return setOver(t("common.error.approvalExpired"));
-    // While busy, the answer the server already reports may be this device's own.
-    if (!answered && !busy && latest.state !== "waiting") return setOver(t("layout.approveDevice.elsewhere"));
-    if (!answered || opened) return;
-    const timer = setInterval(() => void refresh(), RECHECK_MS);
+    // While busy, what the server reports may be this device's own doing.
+    if (settled || busy) return;
+    if (!latest) return sent.current ? setConfirmation(sent.current) : answered ? setOver(t("common.error.approvalExpired")) : onClose();
+    if (!answered && latest.state !== "waiting") return setOver(t("layout.approveDevice.elsewhere"));
+    const timer = setInterval(() => void refresh(), answered && (!opened || sent.current) ? RECHECK_MS : IDLE_RECHECK_MS);
     return () => clearInterval(timer);
-  }, [latest, answered, busy, opened, settled, refresh, t]);
+  }, [latest, answered, busy, opened, settled, refresh, t, onClose]);
 
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -113,9 +119,10 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
         await refuseApproval(request.id).catch(() => {});
         return setOver(t("common.error.approvalMismatch"));
       }
-      const secret = asksPassword ? password : await readStoredPassword();
+      const secret = asksPassword ? passwordPrompt.read(password) : await readStoredPassword();
       if (!secret) return setAsksPassword(true);
       if (asksPassword && !(await isCurrentMasterPassword(secret))) throw new Error(t("common.error.incorrectPassword"));
+      sent.current = numbers.confirmation;
       await answered.approve(latest, secret);
       setConfirmation(numbers.confirmation);
     });
@@ -140,9 +147,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   );
 
   let body: ReactNode;
-  if (over) {
-    body = <>{text(over)}{done}</>;
-  } else if (confirmation) {
+  if (confirmation) {
     body = (
       <>
         {text(t("layout.approveDevice.confirmBody", { device }))}
@@ -150,6 +155,8 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
         {done}
       </>
     );
+  } else if (over) {
+    body = <>{text(over)}{done}</>;
   } else if (!answered) {
     body = <>{text(t("layout.approveDevice.askBody", { device }))}{error && <Problem>{error}</Problem>}{actions(t("layout.approveDevice.continue"), () => void proceed())}</>;
   } else {
@@ -158,7 +165,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
         {text(t("layout.approveDevice.typeBody", { device }))}
         <Input type="text" placeholder={t("layout.approveDevice.digitsPlaceholder")} value={typed} onChange={setTyped} autoFocus
           className={`${INPUT_CLASS} font-mono tracking-wider`} />
-        {asksPassword && <Input type="password" placeholder={passwordPlaceholder} value={password} onChange={setPassword} autoFocus />}
+        {asksPassword && <Input type="password" placeholder={passwordPrompt.placeholder} value={password} onChange={setPassword} autoFocus />}
         {error && <Problem>{error}</Problem>}
         {actions(t("layout.approveDevice.approve"), undefined, !opened || typed.replace(/\D/g, "").length !== APPROVAL_DIGITS || (asksPassword && !password))}
       </form>
@@ -166,7 +173,7 @@ function ApproveDeviceDialog({ request, latest, refresh, onClose }: {
   }
 
   return (
-    <SettingsDialog title={t("layout.approveDevice.title")} onClose={settled ? onClose : refuse}>
+    <SettingsDialog title={t("layout.approveDevice.title")} onClose={settled ? onClose : undefined}>
       <div className="flex flex-col gap-4">{body}</div>
     </SettingsDialog>
   );

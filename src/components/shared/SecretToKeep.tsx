@@ -34,8 +34,8 @@ export function SecretToKeep({ lines, text, fileName, large = false, doneLabel, 
 
 export function RecoveryKeyToKeep({ recoveryKey, onDone }: { recoveryKey: string; onDone: () => void }) {
   const { t } = useTranslation();
-  // Three groups per line; the copied and saved text stays on one, the only form older apps accept.
-  const lines = recoveryKey.match(/.{1,14}(-|$)/g)?.map((line) => line.replace(/-$/, "")) ?? [recoveryKey];
+  // Copied and saved on one line, the only form older apps accept.
+  const lines = recoveryKey.match(/.{1,14}(-|$)/g) ?? [recoveryKey];
   return (
     <SecretToKeep lines={lines} text={recoveryKey} fileName="voltius-recovery-key.txt" large
       doneLabel={t("layout.recoveryKey.saved")} onDone={onDone} />

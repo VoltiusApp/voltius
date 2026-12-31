@@ -33,14 +33,19 @@ const DENIED_KEYS: Record<string, string> = {
 /** The server answered and said no, as opposed to not being reachable. */
 export class ServerRefusal extends Error {}
 
-export async function providerError(res: Response): Promise<ServerRefusal> {
-  return new ServerRefusal(await refusalText(res));
+export async function providerError(res: Response): Promise<Error> {
+  const text = await refusalText(res);
+  return res.status >= 500 ? new Error(text) : new ServerRefusal(text);
 }
+
+export const providerRefusal = (code: unknown): string | null =>
+  typeof code === "string" && code in CODE_KEYS ? i18n.t(CODE_KEYS[code]) : null;
 
 async function refusalText(res: Response): Promise<string> {
   const body: unknown = await res.json().catch(() => null);
   const code = (body as { error?: unknown } | null)?.error;
-  if (typeof code === "string" && code in CODE_KEYS) return i18n.t(CODE_KEYS[code]);
+  const known = providerRefusal(code);
+  if (known) return known;
   const refusal = twoFactorCodeError(code);
   if (refusal) return refusal.message;
   if (res.status === 429) return i18n.t("common.error.tooManyAttempts");

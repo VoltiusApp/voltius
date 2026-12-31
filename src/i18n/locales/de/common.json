@@ -264,6 +264,7 @@
       "approvalRefused": "Das andere Gerät hat abgelehnt.",
       "approvalFailed": "Das andere Gerät hat nicht richtig geantwortet. Versuche es erneut.",
       "approvalMismatch": "Die Zahlen stimmen nicht überein, es wurde nichts gesendet. Beginne auf dem neuen Gerät von vorn.",
+      "approvalWrongNumber": "Die Zahl stimmt nicht mit der auf deinem anderen Gerät überein. Beginne von vorn.",
       "passkeyLimit": "Dieses Konto hat bereits so viele Passkeys, wie es aufnehmen kann.",
       "teamPolicyConflict": "Jemand anderes hat die Team-Richtlinie geändert. Prüfe sie und importiere erneut.",
       "teamPolicyRefused": "Der Server hat diese Richtlinie abgelehnt: {{reason}}",

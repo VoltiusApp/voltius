@@ -5,7 +5,7 @@ import { ProviderIcon } from "@/components/shared/ProviderIcon";
 import {
   EMPTY_TWO_FACTOR_ENTRY, PasskeyWaiting, TwoFactorField, entryProof, usePasskeyCeremony, wasCancelled, type TwoFactorEntry,
 } from "@/components/shared/TwoFactorStep";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { deriveAuthKey } from "@/services/account";
 import { getAccountId } from "@/services/authTokens";
 import { PROVIDER_NAMES, type Provider } from "@/services/providerNames";
@@ -98,7 +98,7 @@ function RecoveryKeyRows({ twoFactorEnabled, onPasswordChosen }: { twoFactorEnab
   const show = async () => {
     const key = await readStoredPassword();
     setMissing(!key);
-    if (key && accountId) void useRecoveryKeyPrompt.getState().ask(accountId, key);
+    if (key && accountId) void useRecoveryKeyPrompt.getState().ask({ accountId, key });
   };
 
   return (
@@ -127,7 +127,7 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
   onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const placeholder = usePasswordPlaceholder();
+  const passwordPrompt = usePasswordPrompt();
   const [asksPassword, setAsksPassword] = useState(!usesRecoveryKey);
   const [password, setPassword] = useState("");
   const [entry, setEntry] = useState<TwoFactorEntry>(EMPTY_TWO_FACTOR_ENTRY);
@@ -145,7 +145,7 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
     setBusy(true);
     setError("");
     try {
-      const secret = asksPassword ? password : await readStoredPassword();
+      const secret = asksPassword ? passwordPrompt.read(password) : await readStoredPassword();
       if (!secret) return setAsksPassword(true);
       const authKey = await deriveAuthKey(secret);
       const proof = twoFactorEnabled ? await getProof() : null;
@@ -164,7 +164,7 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
         <p className="text-xs leading-relaxed text-(--t-text-dim)">
           {t(ticket ? "settings.account.signInMethods.connectBody" : "settings.account.signInMethods.disconnectBody", { provider: name })}
         </p>
-        {asksPassword && <SettingsInput type="password" placeholder={placeholder} value={password} onChange={setPassword} autoFocus />}
+        {asksPassword && <SettingsInput type="password" placeholder={passwordPrompt.placeholder} value={password} onChange={setPassword} autoFocus />}
         {twoFactorEnabled && (
           <TwoFactorField entry={entry} onChange={setEntry} inputClassName={INPUT_CLASS} methods={methods}
             passkey={{ start: () => void submit(() => passkey.track(passkeyStepUp)), waiting: passkey.waiting }} />

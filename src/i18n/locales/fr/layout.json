@@ -131,7 +131,7 @@
       "localPasswordTitle": "Saisissez votre mot de passe maître",
       "localPasswordBody": "Il protège déjà cet appareil et ouvrira aussi votre compte.",
       "takenTitle": "Vous avez déjà un compte",
-      "takenBody": "{{email}} a déjà un compte Voltius. Saisissez une fois son mot de passe maître pour y associer {{provider}}.",
+      "takenBody": "{{email}} a déjà un compte Voltius. Saisissez une fois son mot de passe maître ou sa clé de récupération pour y associer {{provider}}.",
       "connect": "Associer {{provider}}",
       "notMine": "Ce n'est pas mon compte",
       "approveTitle": "Approuver cet appareil",
@@ -153,7 +153,8 @@
       "cannotWait": "Cet appareil ne garde pas la clé : enregistrez-la maintenant.",
       "placeholder": "Clé de récupération",
       "reason": "afficher votre clé de récupération",
-      "openAccountFirst": "Ouvrez ce compte et enregistrez sa clé de récupération avant de le retirer."
+      "unreadable": "Cet appareil n'a pas pu lire votre clé de récupération. Si vous ne l'avez jamais enregistrée et n'avez aucun autre appareil connecté, vos données synchronisées seront perdues.",
+      "continueAnyway": "Continuer quand même"
     },
     "approveDevice": {
       "title": "Approuver un nouvel appareil ?",

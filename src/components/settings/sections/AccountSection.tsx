@@ -4,8 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { getAccountMode, getCurrentUserEmail, getMe, setMasterPassword, type MeResponse } from "@/services/account";
 import { useSignOutConfirm } from "@/hooks/useSignOutConfirm";
 import { lockApp } from "@/services/appLock";
-import { resetVault } from "@/services/vault";
-import { keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
+import { resetDevice } from "@/services/resetDevice";
 import { useSecurityStore } from "@/stores/securityStore";
 import { ActionItem, FormButtons, SETTINGS_SURFACE, SettingsInput } from "./shared";
 import { HandleCard } from "./HandleCard";
@@ -328,12 +327,8 @@ export default function AccountSection() {
               className="flex-1 text-xs px-3 py-1.5 rounded-sm bg-(--t-status-error) text-white hover:opacity-80 transition-opacity font-medium"
               onClick={() => {
                 setStep("loading");
-                keepRecoveryKeyFirst()
-                  .then(async (kept) => {
-                    if (!kept) return setStep("idle");
-                    await resetVault();
-                    window.location.reload();
-                  })
+                resetDevice()
+                  .then((reset) => { if (!reset) setStep("idle"); })
                   .catch((e) => {
                     setError(e instanceof Error ? e.message : String(e));
                     setStep("idle");

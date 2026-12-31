@@ -264,6 +264,7 @@
       "approvalRefused": "O outro dispositivo recusou.",
       "approvalFailed": "O outro dispositivo não respondeu corretamente. Tente novamente.",
       "approvalMismatch": "Os números não coincidem, então nada foi enviado. Recomece no novo dispositivo.",
+      "approvalWrongNumber": "O número não coincide com o do seu outro dispositivo. Recomece.",
       "passkeyLimit": "Esta conta já tem tantas chaves de acesso quanto pode conter.",
       "teamPolicyConflict": "Outra pessoa alterou a política da equipe. Revise-a e importe novamente.",
       "teamPolicyRefused": "O servidor recusou esta política: {{reason}}",

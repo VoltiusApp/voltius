@@ -264,6 +264,7 @@
       "approvalRefused": "Diğer cihaz reddetti.",
       "approvalFailed": "Diğer cihaz doğru yanıt vermedi. Yeniden deneyin.",
       "approvalMismatch": "Sayılar eşleşmiyor, bu yüzden hiçbir şey gönderilmedi. Yeni cihazda baştan başlayın.",
+      "approvalWrongNumber": "Sayı diğer cihazınızdakiyle eşleşmiyor. Baştan başlayın.",
       "passkeyLimit": "Bu hesap zaten en fazla sayıda geçiş anahtarına sahip.",
       "teamPolicyConflict": "Ekip politikasını başka biri değiştirdi. Gözden geçirip yeniden içe aktarın.",
       "teamPolicyRefused": "Sunucu bu politikayı reddetti: {{reason}}",

@@ -20,6 +20,7 @@ import { lockApp, lockOnLaunchIfIdle, systemAuthVerify } from "./appLock";
 import { isLeaveLockSuppressed, withLeaveLockSuppressed } from "./leaveLockSuppression";
 import { useSecurityStore } from "@/stores/securityStore";
 import { useAppLockStore } from "@/stores/appLockStore";
+import { useRecoveryKeyPrompt } from "@/stores/recoveryKeyPromptStore";
 import { resetPolicy, withPolicy } from "@/test/policy";
 
 beforeEach(() => {
@@ -37,6 +38,24 @@ test("lock vault on a password account is today's lock: key deleted, reload", as
   await lockApp();
   expect(h.lockVaultSession).toHaveBeenCalledWith({ keepKeychainEntry: false });
   expect(h.reload).toHaveBeenCalled();
+});
+
+test("a key nobody saved is shown before a lock the user asked for, and no automatic lock happens", async () => {
+  localStorage.setItem("voltius.recovery-key.acc", "unsaved");
+  h.invoke.mockImplementation(async (...args) => {
+    if (args[0] === "vault_secret_state") return "plain";
+    if (args[0] === "keychain_get" && (args[1] as { key: string }).key === "account_id") return "acc";
+    return undefined;
+  });
+  const ask = vi.fn(async () => false);
+  useRecoveryKeyPrompt.setState({ ask });
+
+  await lockApp({ automatic: true });
+  expect(ask).not.toHaveBeenCalled();
+  await lockApp();
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(h.lockVaultSession).not.toHaveBeenCalled();
+  localStorage.clear();
 });
 
 test("lock vault with system auth keeps the keychain entry", async () => {

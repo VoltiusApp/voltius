@@ -38,9 +38,12 @@ async function engage(kind: LockKind): Promise<void> {
   await lockVaultSession({ keepKeychainEntry: useSecurityStore.getState().systemAuthUnlock });
 }
 
-export async function lockApp(): Promise<void> {
-  // Locking drops the stored key, and a key nobody saved can't be typed back in.
-  if (!useSecurityStore.getState().systemAuthUnlock && !(await keepRecoveryKeyFirst())) return;
+/** A key nobody saved can't be typed back in, so without system authentication a lock would be for good. */
+const wouldLockOut = async () => !useSecurityStore.getState().systemAuthUnlock && (await holdsUnsavedRecoveryKey());
+
+/** An automatic lock never shows the key: nobody may be there. */
+export async function lockApp({ automatic = false }: { automatic?: boolean } = {}): Promise<void> {
+  if ((await wouldLockOut()) && (automatic || !(await keepRecoveryKeyFirst()))) return;
   const kind = await lockKind();
   if (!kind) return;
   if (kind === "screen") return engage(kind);
@@ -72,7 +75,7 @@ export async function lockOnLaunchIfIdle(): Promise<LockKind | null> {
   if (sessionStorage.getItem(LAUNCH_CHECKED_KEY)) return null;
   sessionStorage.setItem(LAUNCH_CHECKED_KEY, "1");
   if (!(await idleSinceLastRun())) return null;
-  if (!useSecurityStore.getState().systemAuthUnlock && (await holdsUnsavedRecoveryKey())) return null;
+  if (await wouldLockOut()) return null;
   const kind = await lockKind();
   if (kind) await engage(kind);
   return kind;

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { changeEmail } from "@/services/account";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { APP_SOURCE, useNotificationStore } from "@/stores/notificationStore";
 import { FormButtons, SettingsDialog, SettingsInput } from "./shared";
 
@@ -17,7 +17,7 @@ export default function EditEmailModal({ currentEmail, onClose }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const passwordPlaceholder = usePasswordPlaceholder();
+  const passwordPrompt = usePasswordPrompt("settings.account.editEmail.passwordPlaceholder");
   const addToast = useNotificationStore((s) => s.addToast);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -38,7 +38,7 @@ export default function EditEmailModal({ currentEmail, onClose }: Props) {
     setLoading(true);
     setError("");
     try {
-      await changeEmail(newEmail, password);
+      await changeEmail(newEmail, passwordPrompt.read(password));
       setDone(true);
       addToast({
         source: APP_SOURCE,
@@ -90,7 +90,7 @@ export default function EditEmailModal({ currentEmail, onClose }: Props) {
           />
           <SettingsInput
             type="password"
-            placeholder={passwordPlaceholder}
+            placeholder={passwordPrompt.placeholder}
             value={password}
             onChange={setPassword}
           />

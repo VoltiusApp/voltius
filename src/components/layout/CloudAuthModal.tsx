@@ -12,7 +12,9 @@ import { accountErrorText } from "@/services/accountErrors";
 import { usePolicyLock } from "@/stores/policyStore";
 import { localSyncContext, usePlatform } from "@/utils/platform";
 import { AgreeToTerms, Input, MasterPasswordNote, OrDivider, emailError, newPasswordProblem } from "./authParts";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { getAccountId } from "@/services/authTokens";
+import { tryAsTyped } from "@/services/recoveryKey";
 import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
 import { useLocalUpgrade } from "./useLocalUpgrade";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";
@@ -42,6 +44,7 @@ export default function CloudAuthModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const twoFactor = useTwoFactorChallenge();
+  const passwordPrompt = usePasswordPrompt();
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +79,7 @@ export default function CloudAuthModal() {
       ? twoFactor.run(() => authenticateServerAccount("signin", address, secret, providerServer, {}, linkTicket),
           async ({ account }) => { await addAccount(account); onClose(); })
       : twoFactor.run(() => upgrade.signIn(address, providerServer, secret, linkTicket), finished),
+    showForm: () => setMode("register"),
   }, open && !isReauth && upgrade.ready);
 
   useEffect(() => { if (!open) provider.cancel(); }, [open]);
@@ -108,12 +112,14 @@ export default function CloudAuthModal() {
     setError("");
     try {
       if (isReauth) {
-        await twoFactor.run(() => login(password), async () => { await upgrade.connected(syncNow); finished(); });
+        await twoFactor.run(() => login(passwordPrompt.read(password)), async () => { await upgrade.connected(syncNow); finished(); });
       } else if (isAdd) {
         // Nothing of the current session is touched until the server accepts these.
         await twoFactor.run(
           invite.askOnClosed(() =>
-            authenticateServerAccount(isRegister ? "register" : "signin", accountEmail, password, normalizedUrl, invite.credential)),
+            isRegister
+              ? authenticateServerAccount("register", accountEmail, password, normalizedUrl, invite.credential)
+              : tryAsTyped(password, (typed) => authenticateServerAccount("signin", accountEmail, typed, normalizedUrl))),
           async ({ account }) => {
             await addAccount(account);
             onClose();
@@ -123,7 +129,7 @@ export default function CloudAuthModal() {
         await invite.askOnClosed(() => upgrade.link(accountEmail, normalizedUrl, password, invite.credential))();
         finished();
       } else {
-        await twoFactor.run(() => upgrade.signIn(email, normalizedUrl, password), finished);
+        await twoFactor.run(() => tryAsTyped(password, (typed) => upgrade.signIn(email, normalizedUrl, typed)), finished);
       }
     } catch (err) {
       setError(accountErrorText(err, t));
@@ -155,7 +161,7 @@ export default function CloudAuthModal() {
       {twoFactor.challenge ? (
         <TwoFactorStep
           challenge={twoFactor.challenge}
-          onCancel={twoFactor.cancel}
+          onCancel={() => { twoFactor.cancel(); provider.cancel(); }}
           inputClassName={AUTH_INPUT_CLASS}
           buttonClassName="py-2.5"
         />
@@ -196,7 +202,7 @@ export default function CloudAuthModal() {
         <AuthInput type="email" placeholder={t("layout.auth.emailPlaceholder")} value={accountEmail} onChange={setEmail}
           autoFocus={!isReauth} disabled={isReauth || emailLocked} />
         {(!isRegister || needsCurrentPassword) && (
-          <AuthInput type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
+          <AuthInput type="password" placeholder={isReauth ? passwordPrompt.placeholder : t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
             autoFocus={isReauth} />
         )}
         {needsNewPassword && (

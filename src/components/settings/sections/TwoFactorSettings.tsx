@@ -8,7 +8,7 @@ import {
   type TwoFactorEntry,
 } from "@/components/shared/TwoFactorStep";
 import { SecretToKeep } from "@/components/shared/SecretToKeep";
-import { usePasswordPlaceholder } from "@/hooks/usePasswordPlaceholder";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { useCopiedFlash } from "@/hooks/useCopiedFlash";
 import { useServerSecondFactors } from "@/services/serverCapabilities";
 import {
@@ -91,7 +91,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
   const [error, setError] = useState("");
   const { copied: keyCopied, flash: flashKey } = useCopiedFlash(1500);
   const passkey = usePasskeyCeremony();
-  const passwordPlaceholder = usePasswordPlaceholder();
+  const passwordPrompt = usePasswordPrompt();
 
   useEffect(() => {
     if (!enabled) return;
@@ -175,7 +175,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
 
   const hint = (text: string) => <p className="text-xs text-(--t-text-dim) leading-relaxed">{text}</p>;
   const passwordInput = (
-    <SettingsInput type="password" placeholder={passwordPlaceholder} value={password}
+    <SettingsInput type="password" placeholder={passwordPrompt.placeholder} value={password}
       onChange={setPassword} autoFocus />
   );
   const signsOutOthers = !hasFactor && hint(t("settings.account.twoFactor.introDevices"));
@@ -196,7 +196,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
       break;
     case "totp":
       body = form(
-        async (proof) => go({ kind: "totpConfirm", setup: await beginTwoFactorSetup(password, proof) }),
+        async (proof) => go({ kind: "totpConfirm", setup: await beginTwoFactorSetup(passwordPrompt.read(password), proof) }),
         t("settings.account.twoFactor.continue"), leave,
         <>
           {hint(t("settings.account.twoFactor.authenticatorIntro"))}
@@ -230,7 +230,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
     case "passkey":
       body = form(
         async (proof) =>
-          settle(true, { kind: "passkeys" }, await passkey.track(() => addPasskey(password, proof, name))),
+          settle(true, { kind: "passkeys" }, await passkey.track(() => addPasskey(passwordPrompt.read(password), proof, name))),
         t("settings.account.twoFactor.passkeyCreate"), leave,
         <>
           {hint(t("settings.account.twoFactor.passkeyIntro"))}
@@ -329,7 +329,7 @@ function TwoFactorDialog({ enabled, offered, onChange, onClose }: {
         (target.kind === "passkey" && !held.totp && held.passkeys.length === 1);
       body = form(
         async (proof) =>
-          settle(await removeFactor(target, password, proof), { kind: target.kind === "passkey" ? "passkeys" : "manage" }),
+          settle(await removeFactor(target, passwordPrompt.read(password), proof), { kind: target.kind === "passkey" ? "passkeys" : "manage" }),
         target.kind === "all" ? t("settings.account.twoFactor.turnOff") : t("settings.account.twoFactor.remove"),
         home,
         <>

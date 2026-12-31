@@ -131,7 +131,7 @@
       "localPasswordTitle": "Ana parolanızı girin",
       "localPasswordBody": "Bu cihazı zaten koruyor, hesabınızı da açacak.",
       "takenTitle": "Zaten bir hesabınız var",
-      "takenBody": "{{email}} adresinin bir Voltius hesabı var. {{provider}} bağlamak için ana parolasını bir kez girin.",
+      "takenBody": "{{email}} adresinin bir Voltius hesabı var. {{provider}} bağlamak için ana parolasını veya kurtarma anahtarını bir kez girin.",
       "connect": "{{provider}} bağla",
       "notMine": "Bu benim hesabım değil",
       "approveTitle": "Bu cihazı onaylayın",
@@ -153,7 +153,8 @@
       "cannotWait": "Bu cihaz anahtarı hatırlamıyor, bu yüzden şimdi kaydedin.",
       "placeholder": "Kurtarma anahtarı",
       "reason": "kurtarma anahtarınızı gösterme",
-      "openAccountFirst": "Kaldırmadan önce bu hesabı açıp kurtarma anahtarını kaydedin."
+      "unreadable": "Bu cihaz kurtarma anahtarınızı okuyamadı. Hiç kaydetmediyseniz ve oturumu açık başka bir cihazınız yoksa eşitlenen verileriniz kaybolur.",
+      "continueAnyway": "Yine de devam et"
     },
     "approveDevice": {
       "title": "Yeni cihaz onaylansın mı?",

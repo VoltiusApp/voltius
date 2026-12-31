@@ -264,6 +264,7 @@
       "approvalRefused": "Druhé zařízení žádost odmítlo.",
       "approvalFailed": "Druhé zařízení neodpovědělo správně. Zkuste to znovu.",
       "approvalMismatch": "Čísla se neshodují, nic nebylo odesláno. Začněte znovu na novém zařízení.",
+      "approvalWrongNumber": "Číslo se neshoduje s číslem na druhém zařízení. Začněte znovu.",
       "passkeyLimit": "Tento účet už má nejvyšší možný počet přístupových klíčů.",
       "teamPolicyConflict": "Týmovou zásadu mezitím změnil někdo jiný. Zkontrolujte ji a importujte znovu.",
       "teamPolicyRefused": "Server tuto zásadu odmítl: {{reason}}",

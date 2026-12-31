@@ -10,13 +10,14 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
-vi.mock("@/hooks/usePasswordPlaceholder", () => ({ usePasswordPlaceholder: () => "password" }));
+vi.mock("@/hooks/usePasswordPrompt", () => ({ usePasswordPrompt: () => ({ placeholder: "password", read: (typed: string) => typed }) }));
+vi.mock("@/services/sync", () => ({ getSyncState: () => ({ cloudActive: true }) }));
 vi.mock("@/services/account", () => ({ isCurrentMasterPassword: async (typed: string) => typed === "right", getAccountMode: async () => "server" }));
 vi.mock("@/services/authTokens", () => ({ getAccountId: async () => "acc" }));
 vi.mock("@/services/recoveryKeyMemory", () => ({ readStoredPassword: async () => h.stored }));
 vi.mock("@/services/serverCapabilities", () => ({ getServerCapability: () => true, refreshServerCapabilities: async () => {} }));
 vi.mock("@/services/deviceApproval", () => ({
-  APPROVAL_DIGITS: 6, answerApproval: h.answerApproval, refuseApproval: h.refuseApproval, pendingApproval: vi.fn(),
+  APPROVAL_DIGITS: 6, shownDeviceName: (name: string | null) => name ?? "", answerApproval: h.answerApproval, refuseApproval: h.refuseApproval, pendingApproval: vi.fn(),
 }));
 
 import { useDeviceApprovalStore } from "@/stores/deviceApprovalStore";
@@ -83,6 +84,21 @@ test("this device's own answer is not taken for another device's", async () => {
   expect(screen.queryByText("layout.approveDevice.elsewhere")).toBeNull();
   await act(async () => finish({ numbers: vi.fn(), approve: h.approve }));
   expect(screen.getByPlaceholderText("layout.approveDevice.digitsPlaceholder")).toBeTruthy();
+});
+
+test("Escape neither refuses nor closes a request nobody answered", () => {
+  render(<ApproveDeviceHost />);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(h.refuseApproval).not.toHaveBeenCalled();
+  expect(screen.getByText("layout.approveDevice.continue")).toBeTruthy();
+});
+
+test("the confirmation number shows even when the reply to the approval got lost", async () => {
+  h.approve.mockRejectedValueOnce(new Error("offline"));
+  await typeDigits("482915");
+  expect(screen.getByText("offline")).toBeTruthy();
+  serverSays(null);
+  expect(screen.getByText("246")).toBeTruthy();
 });
 
 test("a request another device answered closes with a word about it", () => {

@@ -131,7 +131,7 @@
       "localPasswordTitle": "Zadejte hlavní heslo",
       "localPasswordBody": "Už chrání toto zařízení a otevře i váš účet.",
       "takenTitle": "Už máte účet",
-      "takenBody": "{{email}} už má účet Voltius. Zadejte jednou jeho hlavní heslo a propojte s ním {{provider}}.",
+      "takenBody": "{{email}} už má účet Voltius. Zadejte jednou jeho hlavní heslo nebo obnovovací klíč a propojte s ním {{provider}}.",
       "connect": "Propojit {{provider}}",
       "notMine": "Tento účet není můj",
       "approveTitle": "Schvalte toto zařízení",
@@ -153,7 +153,8 @@
       "cannotWait": "Toto zařízení si klíč nepamatuje, uložte ho proto hned.",
       "placeholder": "Obnovovací klíč",
       "reason": "zobrazit obnovovací klíč",
-      "openAccountFirst": "Před odebráním účet otevřete a uložte jeho obnovovací klíč."
+      "unreadable": "Toto zařízení nedokázalo přečíst váš obnovovací klíč. Pokud jste si ho nikdy neuložili a nemáte jiné přihlášené zařízení, o synchronizovaná data přijdete.",
+      "continueAnyway": "Přesto pokračovat"
     },
     "approveDevice": {
       "title": "Schválit nové zařízení?",

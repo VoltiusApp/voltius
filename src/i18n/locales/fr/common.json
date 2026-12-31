@@ -264,6 +264,7 @@
       "approvalRefused": "L'autre appareil a refusé.",
       "approvalFailed": "L'autre appareil n'a pas répondu correctement. Réessayez.",
       "approvalMismatch": "Les nombres ne correspondent pas, rien n'a été envoyé. Recommencez sur le nouvel appareil.",
+      "approvalWrongNumber": "Le nombre ne correspond pas à celui de votre autre appareil. Recommencez.",
       "passkeyLimit": "Ce compte a déjà le nombre maximal de clés d'accès.",
       "teamPolicyConflict": "Quelqu'un d'autre a modifié la règle d'équipe. Vérifiez-la et importez à nouveau.",
       "teamPolicyRefused": "Le serveur a refusé cette règle : {{reason}}",

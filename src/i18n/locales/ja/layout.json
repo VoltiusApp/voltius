@@ -131,7 +131,7 @@
       "localPasswordTitle": "マスターパスワードを入力",
       "localPasswordBody": "このデバイスを保護しているパスワードで、アカウントも開けるようになります。",
       "takenTitle": "すでにアカウントをお持ちです",
-      "takenBody": "{{email}} には Voltius アカウントがあります。{{provider}} を接続するには、マスターパスワードを一度入力してください。",
+      "takenBody": "{{email}} には Voltius アカウントがあります。{{provider}} を接続するには、マスターパスワードまたは回復キーを一度入力してください。",
       "connect": "{{provider}} を接続",
       "notMine": "自分のアカウントではありません",
       "approveTitle": "このデバイスを承認",
@@ -153,7 +153,8 @@
       "cannotWait": "このデバイスはキーを記憶しないため、今すぐ保存してください。",
       "placeholder": "回復キー",
       "reason": "回復キーを表示する",
-      "openAccountFirst": "削除する前に、このアカウントを開いて回復キーを保存してください。"
+      "unreadable": "このデバイスは回復キーを読み取れませんでした。キーを保存しておらず、サインイン済みの別のデバイスもない場合、同期データは失われます。",
+      "continueAnyway": "それでも続ける"
     },
     "approveDevice": {
       "title": "新しいデバイスを承認しますか?",

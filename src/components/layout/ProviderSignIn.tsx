@@ -10,9 +10,11 @@ import { cancelBrowserRoundTrip } from "@/services/browserRoundTrip";
 import { requestApproval } from "@/services/deviceApproval";
 import { PROVIDER_NAMES, type Provider } from "@/services/providerNames";
 import { askProvider, providersOf, type ProviderResult } from "@/services/providerSignIn";
-import { generateRecoveryKey, parseRecoveryKey } from "@/services/recoveryKey";
-import { rememberRecoveryKey } from "@/services/recoveryKeyMemory";
-import { TwoFactorRequiredError } from "@/services/twoFactorProof";
+import { generateRecoveryKey, tryAsTyped } from "@/services/recoveryKey";
+import { expectRecoveryKey, rememberRecoveryKey } from "@/services/recoveryKeyMemory";
+import { ExplainedInFormError } from "@/services/teamInvitation";
+import { getEffectiveLockSettings } from "@/hooks/useEffectiveLockSettings";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { keepsPlainPassword } from "@/services/vaultSecret";
 import { AgreeToTerms, ErrorMsg, INPUT_CLASS, Input, SubmitBtn } from "./authParts";
 
@@ -27,7 +29,7 @@ type Step =
   | { kind: "taken"; found: Taken }
   | { kind: "approve"; found: Existing; digits: string | null; confirm: ((typed: string) => void) | null }
   | { kind: "enterKey"; found: Existing }
-  | { kind: "showKey"; recoveryKey: string; accountId: string | null; canWait: boolean; open: () => Promise<void> };
+  | { kind: "showKey"; email: string; ticket: string; release: boolean; recoveryKey: string; canWait: boolean };
 
 export interface ProviderHost {
   serverUrl: string;
@@ -39,6 +41,8 @@ export interface ProviderHost {
   register: (email: string, password: string, credential: SignupCredential) => Promise<{ accountId: string | null; open: () => Promise<void> }>;
   /** Resolves once signed in, or once the host shows its two-factor step. */
   signIn: (email: string, password: string, linkTicket?: string) => Promise<void>;
+  /** Shows the sign-up form, whose invitation field explains why the server turned the sign-up away. */
+  showForm: () => void;
 }
 
 const SERVER_TYPING_MS = 400;
@@ -62,13 +66,16 @@ function useProviders(serverUrl: string, enabled: boolean): Provider[] {
 
 export function useProviderSignIn(host: ProviderHost, enabled = true) {
   const { t } = useTranslation();
-  const providers = useProviders(host.serverUrl, enabled);
+  const platform = usePlatform();
+  const providers = useProviders(host.serverUrl, enabled && platform !== null && !isMobilePlatform(platform));
   const [provider, setProvider] = useState<Provider>("google");
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
   // Bumped when the user leaves, so whatever was still running ends quietly.
   const attempt = useRef(0);
   const approval = useRef<{ cancel: () => void } | null>(null);
+  // One per screen: after a failed attempt, the key the user already saved is the one that gets used.
+  const recoveryKey = useRef("");
 
   const stop = () => {
     attempt.current += 1;
@@ -96,31 +103,32 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
       await work(current);
     } catch (e) {
       if (!current()) return;
+      if (e instanceof ExplainedInFormError) {
+        setStep(null);
+        return host.showForm();
+      }
       setStep(onFailure);
       if (!wasCancelled(e)) setError(accountErrorText(e, t));
     }
   };
 
-  const create = async (email: string, ticket: string, typed = "", release = false) => {
+  const create = async (from: { email: string; ticket: string; release: boolean }, password: string, usesKey: boolean) => {
     setStep({ kind: "working" });
-    const generated = host.newPassword === "generated";
-    const password = generated ? generateRecoveryKey() : typed;
-    const created = await host.register(email, password, {
+    return host.register(from.email, password, {
       ...host.credential,
-      external: { ticket, uses_recovery_key: generated, ...(release && { release_unverified_email: true }) },
-    });
-    if (!generated) return created.open();
-    if (created.accountId) rememberRecoveryKey(created.accountId, "unsaved");
-    setStep({
-      kind: "showKey", recoveryKey: password, accountId: created.accountId, open: created.open,
-      // A device that keeps no copy would lose the key with this screen.
-      canWait: await keepsPlainPassword(),
+      external: { ticket: from.ticket, uses_recovery_key: usesKey, ...(from.release && { release_unverified_email: true }) },
     });
   };
 
+  /** The key is shown before the account exists, so nothing that goes wrong later can take it away. */
   const register = async (email: string, ticket: string, release = false) => {
-    if (host.newPassword === "typed") return setStep({ kind: "localPassword", email, ticket, release });
-    await create(email, ticket, "", release);
+    const from = { email, ticket, release };
+    if (host.newPassword === "typed") return setStep({ kind: "localPassword", ...from });
+    if (host.newPassword === "stored") return (await create(from, "", false)).open();
+    recoveryKey.current ||= generateRecoveryKey();
+    // Without a copy here, or with a lock that asks for it, putting it off would lose it.
+    const canWait = (await keepsPlainPassword()) && getEffectiveLockSettings().sessionTimeoutMinutes === null;
+    setStep({ kind: "showKey", ...from, recoveryKey: recoveryKey.current, canWait });
   };
 
   const start = (chosen: Provider) => {
@@ -161,31 +169,26 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
     setStep({ kind: "enterKey", found });
   };
 
-  const withTyped = (typed: string, submit: (password: string) => Promise<void>, back: Step) => run(async () => {
-    try {
-      await submit(typed);
-    } catch (e) {
-      // Tried second: a chosen password can look like a badly typed key.
-      const key = parseRecoveryKey(typed);
-      if (e instanceof TwoFactorRequiredError || !key || key === typed) throw e;
-      await submit(key);
-    }
-  }, back);
+  const withTyped = (typed: string, submit: (password: string) => Promise<void>, back: Step) =>
+    run(() => tryAsTyped(typed, submit), back);
 
   return {
     providers, provider, step, error, start, cancel, enterKey, approve,
     create: (from: Extract<Step, { kind: "create" }>) => void run(() => register(from.email, from.ticket)),
     createWithLocalPassword: (from: Extract<Step, { kind: "localPassword" }>, password: string) =>
-      run(() => create(from.email, from.ticket, password, from.release), from),
+      run(async () => (await create(from, password, false)).open(), from),
     release: (found: Taken) => void run(() => register(found.email, found.ticket, true)),
     signInWithKey: (found: Existing, typed: string) =>
       withTyped(typed, (password) => host.signIn(found.email, password), { kind: "enterKey", found }),
     link: (found: Taken, typed: string) =>
       withTyped(typed, (password) => host.signIn(found.email, password, found.ticket), { kind: "taken", found }),
-    leaveKey: (shown: Extract<Step, { kind: "showKey" }>, saved: boolean) => {
-      if (saved && shown.accountId) rememberRecoveryKey(shown.accountId, "saved");
-      void run(shown.open, shown);
-    },
+    leaveKey: (shown: Extract<Step, { kind: "showKey" }>, saved: boolean) => void run(async () => {
+      const state = saved ? "saved" : "unsaved";
+      expectRecoveryKey(state);
+      const { accountId, open } = await create(shown, shown.recoveryKey, true);
+      if (accountId) rememberRecoveryKey(accountId, state);
+      await open();
+    }, shown),
   };
 }
 
@@ -351,5 +354,5 @@ export function ProviderSteps({ flow, inputClassName = INPUT_CLASS }: { flow: Fl
   }
 }
 
-/** Steps that finished something can't be backed out of. */
-export const canLeaveStep = (flow: Flow): boolean => !!flow.step && !["working", "showKey"].includes(flow.step.kind);
+/** The server may already be creating the account or the session. */
+export const canLeaveStep = (flow: Flow): boolean => !!flow.step && flow.step.kind !== "working";

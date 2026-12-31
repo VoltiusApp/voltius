@@ -131,7 +131,7 @@
       "localPasswordTitle": "Introduza a palavra-passe mestra",
       "localPasswordBody": "Já protege este dispositivo e também abrirá a sua conta.",
       "takenTitle": "Já tem uma conta",
-      "takenBody": "{{email}} já tem uma conta Voltius. Introduza uma vez a palavra-passe mestra para lhe associar {{provider}}.",
+      "takenBody": "{{email}} já tem uma conta Voltius. Introduza uma vez a palavra-passe mestra ou a chave de recuperação para lhe associar {{provider}}.",
       "connect": "Associar {{provider}}",
       "notMine": "Esta conta não é minha",
       "approveTitle": "Aprove este dispositivo",
@@ -153,7 +153,8 @@
       "cannotWait": "Este dispositivo não memoriza a chave, por isso guarde-a agora.",
       "placeholder": "Chave de recuperação",
       "reason": "mostrar a sua chave de recuperação",
-      "openAccountFirst": "Abra esta conta e guarde a chave de recuperação antes de a remover."
+      "unreadable": "Este dispositivo não conseguiu ler a sua chave de recuperação. Se nunca a guardou e não tem outro dispositivo com sessão iniciada, perderá os seus dados sincronizados.",
+      "continueAnyway": "Continuar mesmo assim"
     },
     "approveDevice": {
       "title": "Aprovar um novo dispositivo?",

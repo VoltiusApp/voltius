@@ -264,6 +264,7 @@
       "approvalRefused": "另一台裝置已拒絕。",
       "approvalFailed": "另一台裝置的回應不正確。請再試一次。",
       "approvalMismatch": "數字不一致，未傳送任何內容。請在新裝置上重新開始。",
+      "approvalWrongNumber": "數字與另一台裝置上的不一致。請重新開始。",
       "passkeyLimit": "此帳號的通行金鑰數量已達上限。",
       "teamPolicyConflict": "已有其他人修改了團隊原則。請檢視後重新匯入。",
       "teamPolicyRefused": "伺服器拒絕了此原則：{{reason}}",

@@ -264,6 +264,7 @@
       "approvalRefused": "另一台设备已拒绝。",
       "approvalFailed": "另一台设备的响应不正确。请重试。",
       "approvalMismatch": "数字不一致，未发送任何内容。请在新设备上重新开始。",
+      "approvalWrongNumber": "数字与另一台设备上的不一致。请重新开始。",
       "passkeyLimit": "此账户的通行密钥数量已达上限。",
       "teamPolicyConflict": "其他人修改了团队策略。请查看后重新导入。",
       "teamPolicyRefused": "服务器拒绝了此策略：{{reason}}",
