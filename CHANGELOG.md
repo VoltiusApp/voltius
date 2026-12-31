@@ -7,9 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Moving a folder within its vault no longer takes identities, keys or snippets of team hosts inside it out of the team.
+## [0.101.0] - 2026-12-31
 
 ### Added
 
@@ -20,10 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic answers can send the host's saved user name or password, or a secret of their own such as an enable password, which is stored encrypted. An answer can also press Enter alone (#1331).
 - The SecureCRT import brings over Logon Actions as automatic answers, with passwords stored encrypted. Importing again can add them to hosts you already have, without changing anything else. Sessions it can't do this for are listed (#1331).
 - The command palette can open Home, Hosts, Keychain and Snippets, like the other pages.
+- On Android tablets, the app uses the wide screen: a navigation rail instead of the bottom bar, dialogs instead of bottom sheets, and on large windows the host or snippet list next to the terminal and both SFTP panes side by side (#1313).
 - The MCP connection tools can set a host's other settings, such as its startup command, proxy and environment variables. New tools change saved identities, keys and folders (#1321).
 
 ### Changed
 
+- In team vaults, editing hosts, identities and keys now needs the View secrets permission. Without it, the edit permissions have no effect, also on hosted accounts using an older version. This affects custom roles and member overrides that allow edits without View secrets, and anyone who is denied View secrets on an item. The permission editors say so. When self-hosting, update the server together with the app.
+- Changing the plan now opens your account page in the browser. When a payment for added seats doesn't go through or needs a confirmation from your bank, the app opens the invoice instead of only showing an error (#1339).
 - Rolling back or deleting a Proxmox snapshot on desktop now asks first, as phones already did.
 - Snippet folders now start collapsed each time the Snippets panel in the terminal opens. To start expanded, turn off Collapse snippet folders under Settings > Terminal (#1324).
 - Automatic answers now end with the same key code as pressing Enter, so more menus accept them.
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the sign-in and user name prompts, pressing Enter on a button now does what the button says. Enter on Cancel used to connect and save the password.
 - Confirming a dialog with Enter no longer opens the same dialog again.
 - Serial hosts now use the terminal encoding set in their settings.
+- Moving a folder within its vault no longer takes identities, keys or snippets of team hosts inside it out of the team.
 - Moving a snippet folder to another vault now moves the folder itself too. Before, only its snippets moved, and a folder moved to a team also stayed in the old vault.
 - Proxmox container and snapshot selections now reset when switching or disconnecting SSH sessions, so actions never use a previous host’s selection (#1333).
 - Searching snippets in the terminal panel now shows matches in collapsed folders too (#1324).
@@ -44,9 +46,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Android, changing the display size, turning on bold text or attaching a keyboard with navigation keys no longer restarts the app's screen.
 - Plugins that start OpenSSH programs, such as Local SFTP Tab, now reach hosts that sign in with one chosen key of the SSH agent, even when the agent holds many.
 - With an agent path set under Settings > Hosts, OpenSSH programs that plugins start for a host now ask that agent too, not the system's.
+- Phones no longer install plugins that only work on desktop.
 - Deleting an SSH key that hosts or identities still use now asks first and names them.
 - Pinning or moving a folder no longer removes its color and icon, and a pinned snippet folder stays pinned after a restart.
 - The MCP tools refuse a key certificate that is not one, negative delays, and port knocking on a host without a saved knock sequence, which could no longer connect.
+
+### Security
+
+- Copying or moving a host, identity or key out of a team vault, on its own or inside a folder, now needs View secrets and Copy secrets. Before, a member without them could take the saved password into a personal vault.
+- A member who can't view an identity's secrets can no longer link it to another host, or change where a host that uses it connects. The identity stays in the list, greyed out with the reason, and hosts that already use it keep connecting.
+- The sudo password snippet no longer types a login password the member isn't allowed to view and copy.
 
 ## [0.100.0] - 2026-12-29
 
