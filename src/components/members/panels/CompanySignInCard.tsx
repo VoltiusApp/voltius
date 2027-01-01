@@ -330,7 +330,7 @@ function Domains({ domains, busy, locked, onAdd, onCheck, onRemove }: {
           <div className="flex-1 min-w-0">
             <TextField label={t(domains.length > 0 ? `${P}.anotherDomain` : `${P}.emailDomain`)} value={value} onChange={setValue} placeholder="example.com" autoFocus={adding} />
           </div>
-          <DialogButton tone="primary" compact type="submit" disabled={busy || locked || !value.trim()} className="mb-0.5">{t("common.action.add")}</DialogButton>
+          <DialogButton tone="primary" type="submit" disabled={busy || locked || !value.trim()}>{t("common.action.add")}</DialogButton>
         </form>
       ) : (
         <button type="button" disabled={busy || locked} onClick={() => setAdding(true)}

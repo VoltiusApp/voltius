@@ -30,6 +30,7 @@ function CompanySignInNeeded({ team, company }: { team: Team; company: NonNullab
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
   const P = "layout.mainPanel.teamVault";
+  const elsewhere = platform !== null && isMobilePlatform(platform) ? t(`${P}.companyOnComputer`) : null;
 
   const signIn = async () => {
     setError("");
@@ -48,12 +49,12 @@ function CompanySignInNeeded({ team, company }: { team: Team; company: NonNullab
       <EmptyState
         icon="lucide:building-2"
         title={t(`${P}.companyTitle`, { company: company.name })}
-        body={t(company.max_age_days === DAILY ? `${P}.companyBodyDaily` : `${P}.companyBodyWeekly`)}
+        body={elsewhere ?? t(company.max_age_days === DAILY ? `${P}.companyBodyDaily` : `${P}.companyBodyWeekly`)}
         action={waiting ? undefined : {
           icon: "lucide:log-in",
           label: t("layout.provider.continueWith", { provider: company.name }),
           onClick: () => void signIn(),
-          disabledReason: platform !== null && isMobilePlatform(platform) ? t(`${P}.companyOnComputer`) : null,
+          disabledReason: elsewhere,
         }}
       >
         {waiting && <PasskeyWaiting />}
