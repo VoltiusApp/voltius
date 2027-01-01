@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A session pre-command can be set once in Settings, under Hosts, and run on every host that follows it, so a fleet of hosts needs one edit instead of one per host. A host can keep its own command instead, under Advanced > Session commands; serial ports keep their own by default.
 - On desktop, self-hosted servers can offer sign-in with their own OpenID Connect provider, such as Keycloak, Authentik or Microsoft Entra ID. The server sets the name on the button (#1347).
+- The Hosts page can show the hosts from all folders at its top level, below the folders, each with the name of its folder. A button next to the sort menu turns it on (#1381).
 
 ### Fixed
 
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Turning persistent sessions off for a host while its tab is disconnected no longer leaves bracketed paste and focus reporting on after reconnecting, and programs can ask the terminal for its cursor position and colors again.
 - On macOS, quitting with Cmd+Q while a web tab is open now remembers whether the window was zoomed.
 - Disconnecting a remote desktop with the toolbar button now shows that it is disconnected, with a button to reconnect, instead of a failed connection (#1379).
+- Searching at the top level of the Hosts page now also finds hosts that are in folders (#1381).
 
 ## [0.102.0] - 2027-01-01
 

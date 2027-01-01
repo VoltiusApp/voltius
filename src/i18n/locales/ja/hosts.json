@@ -12,6 +12,8 @@
       "newHost": "新規ホスト",
       "newSerialHost": "新規シリアルホスト",
       "newFolder": "新規フォルダー",
+      "allFolders": "すべてのフォルダーのホストを表示",
+      "allFoldersReorder": "並べ替えるには「すべてのフォルダーのホストを表示」をオフにしてください",
       "systemShell": "システム既定"
     },
     "shortcut": {

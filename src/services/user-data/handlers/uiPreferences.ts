@@ -12,6 +12,7 @@ interface UIPrefsData {
   uiScale: number;
   homeLayoutMode: LayoutMode;
   homeSortMode: SortMode;
+  homeAllFolders: boolean;
   keychainLayoutMode: LayoutMode;
   keychainSortMode: SortMode;
   portForwardingLayoutMode: LayoutMode;
@@ -29,6 +30,7 @@ export const uiPreferencesHandler: UserDataHandler = {
       uiScale: s.uiScale,
       homeLayoutMode: s.homeLayoutMode,
       homeSortMode: s.homeSortMode,
+      homeAllFolders: s.homeAllFolders,
       keychainLayoutMode: s.keychainLayoutMode,
       keychainSortMode: s.keychainSortMode,
       portForwardingLayoutMode: s.portForwardingLayoutMode,
@@ -43,6 +45,7 @@ export const uiPreferencesHandler: UserDataHandler = {
     if (d.uiScale != null) s.setUiScale(d.uiScale);
     if (d.homeLayoutMode) s.setHomeLayoutMode(d.homeLayoutMode);
     if (d.homeSortMode) s.setHomeSortMode(d.homeSortMode);
+    if (d.homeAllFolders != null) s.setHomeAllFolders(d.homeAllFolders);
     if (d.keychainLayoutMode) s.setKeychainLayoutMode(d.keychainLayoutMode);
     if (d.keychainSortMode) s.setKeychainSortMode(d.keychainSortMode);
     if (d.portForwardingLayoutMode) s.setPortForwardingLayoutMode(d.portForwardingLayoutMode);

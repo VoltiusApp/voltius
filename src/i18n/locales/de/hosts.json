@@ -12,6 +12,8 @@
       "newHost": "Neuer Host",
       "newSerialHost": "Neuer serieller Host",
       "newFolder": "Neuer Ordner",
+      "allFolders": "Hosts aus allen Ordnern anzeigen",
+      "allFoldersReorder": "„Hosts aus allen Ordnern anzeigen“ ausschalten, um die Reihenfolge zu ändern",
       "systemShell": "Systemstandard"
     },
     "shortcut": {

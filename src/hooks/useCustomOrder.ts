@@ -13,6 +13,8 @@ import type { SortMode } from "@/utils/sortMode";
 export interface OrderList {
   type: TeamObjectType;
   items: readonly (Orderable & { vault_id?: string })[];
+  /** Why this list cannot be reordered as it is shown. */
+  blocked?: string;
 }
 
 interface CustomOrderInput {
@@ -33,6 +35,7 @@ export function useCustomOrder({ sortMode, filtering, layout, lists, onError }: 
       if (filtering) return t("shared.reorder.clearSearch");
       const list = lists[listId];
       if (!list) return null;
+      if (list.blocked) return list.blocked;
       const permission = EDIT_PERMISSION_OF[list.type];
       const readOnly = list.items.some((o) => ids.includes(o.id) && !can(permission, o.vault_id ?? "personal", o.id));
       return readOnly ? t("shared.reorder.readOnly") : null;

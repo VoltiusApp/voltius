@@ -12,6 +12,8 @@
       "newHost": "New Host",
       "newSerialHost": "New Serial Host",
       "newFolder": "New Folder",
+      "allFolders": "Show hosts from all folders",
+      "allFoldersReorder": "Turn off “Show hosts from all folders” to reorder",
       "systemShell": "System default"
     },
     "shortcut": {

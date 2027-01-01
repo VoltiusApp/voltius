@@ -186,6 +186,8 @@ interface UIStore {
   terminalFontSize: number | null;
   homeLayoutMode: LayoutMode;
   homeSortMode: SortMode;
+  /** The top level of the Hosts page also lists the hosts filed in folders. */
+  homeAllFolders: boolean;
   keychainLayoutMode: LayoutMode;
   keychainSortMode: SortMode;
   homePendingAction: HomePendingAction;
@@ -255,6 +257,7 @@ interface UIStore {
   setTerminalFontSize: (value: number | null) => void;
   setHomeLayoutMode: (v: LayoutMode) => void;
   setHomeSortMode: (v: SortMode) => void;
+  setHomeAllFolders: (value: boolean) => void;
   setKeychainLayoutMode: (v: LayoutMode) => void;
   setKeychainSortMode: (v: SortMode) => void;
   setHomePendingAction: (action: HomePendingAction) => void;
@@ -347,6 +350,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         terminalFontSize: null as number | null,
         homeLayoutMode: "grid" as LayoutMode,
         homeSortMode: "newest" as SortMode,
+        homeAllFolders: false,
         keychainLayoutMode: "list" as LayoutMode,
         keychainSortMode: "newest" as SortMode,
         homePendingAction: null as HomePendingAction,
@@ -438,6 +442,7 @@ const createUiState: StateCreator<UIStore> = (set) => {
         setTerminalFontSize: (value) => setPref({ terminalFontSize: value === null ? null : clampTerminalFontSize(value) }),
         setHomeLayoutMode: (v) => setPref({ homeLayoutMode: v }),
         setHomeSortMode: (v) => setPref({ homeSortMode: v }),
+        setHomeAllFolders: (v) => setPref({ homeAllFolders: v }),
         setKeychainLayoutMode: (v) => setPref({ keychainLayoutMode: v }),
         setKeychainSortMode: (v) => setPref({ keychainSortMode: v }),
         setHomePendingAction: (action) => refusePending(action, "connection") || set({ homePendingAction: action }),
@@ -480,6 +485,7 @@ function sharedPreferences(state: UIStore) {
     pluginsNavExpanded: state.pluginsNavExpanded,
     homeLayoutMode: state.homeLayoutMode,
     homeSortMode: state.homeSortMode,
+    homeAllFolders: state.homeAllFolders,
     keychainLayoutMode: state.keychainLayoutMode,
     keychainSortMode: state.keychainSortMode,
     portForwardingLayoutMode: state.portForwardingLayoutMode,

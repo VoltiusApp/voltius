@@ -12,6 +12,8 @@
       "newHost": "新增主機",
       "newSerialHost": "新增序列主機",
       "newFolder": "新增資料夾",
+      "allFolders": "顯示所有資料夾中的主機",
+      "allFoldersReorder": "關閉「顯示所有資料夾中的主機」後才能調整順序",
       "systemShell": "系統預設"
     },
     "shortcut": {

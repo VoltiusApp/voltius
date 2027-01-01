@@ -2,7 +2,7 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, cleanup } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { usePageClipboard } from "./usePageClipboard";
+import { clipboardOf, usePageClipboard } from "./usePageClipboard";
 import { useVaultClipboardStore } from "@/stores/vaultClipboardStore";
 import { useUIStore } from "@/stores/uiStore";
 import { createWindowScope, disposeWindowScope, WorkspaceWindowContext } from "@/stores/workspaceWindowScope";
@@ -416,4 +416,21 @@ test("the SFTP panel's own copy, cut and paste do not reach the page behind it",
   expect(useVaultClipboardStore.getState().clipboard).toBeNull();
   expect(adapter.moveItems).not.toHaveBeenCalled();
   expect(adapter.duplicateItems).not.toHaveBeenCalled();
+});
+
+test("an item selected together with the folder it is in goes with the folder only", () => {
+  const adapter = baseAdapter({ folderContents: () => [{ id: "inside", kind: "connection" }] });
+  const clipboard = clipboardOf(adapter, ["f1", "inside", "outside"], "copy");
+  expect(clipboard?.folderIds).toEqual(["f1"]);
+  expect(clipboard?.items.map((i) => i.id)).toEqual(["outside"]);
+});
+
+test("cutting a folder with an item of another vault in it keeps that item, which the folder may leave behind", () => {
+  const adapter = baseAdapter({
+    folderContents: () => [{ id: "same", kind: "connection" }, { id: "other", kind: "connection" }],
+    vaultIdOf: (id: string) => (id === "other" ? "team-1" : "personal"),
+  });
+  const ids = (mode: "copy" | "cut") => clipboardOf(adapter, ["f1", "same", "other"], mode)?.items.map((i) => i.id);
+  expect(ids("cut")).toEqual(["other"]);
+  expect(ids("copy")).toEqual([]);
 });

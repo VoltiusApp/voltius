@@ -139,10 +139,15 @@ export function clipboardOf(
     else if (kind) items.push({ id, kind });
   }
   if (items.length === 0 && folderIds.length === 0) return null;
+  // A folder brings its contents along, so an item selected together with its folder would go twice.
+  // Not so when cutting contents of another vault: those stay behind if the folder is only reparented.
+  const carried = new Set(folderIds.flatMap((folderId) => a.folderContents(folderId)
+    .map((item) => item.id)
+    .filter((id) => mode === "copy" || a.vaultIdOf(id) === a.vaultIdOf(folderId))));
   return {
     tab: a.navItem,
     mode,
-    items,
+    items: items.filter((item) => !carried.has(item.id)),
     folderIds,
     sourceVaultIds: [...new Set(ids.map((id) => a.vaultIdOf(id)))],
   };

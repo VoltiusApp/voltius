@@ -30,7 +30,7 @@ const NONE = { policy: {}, defaults: {} };
 const policy = (p: Record<string, unknown>) => usePolicyStore.setState({ machine: { policy: p, defaults: {} }, server: NONE });
 const onOpenLocalTerminal = vi.fn();
 
-const renderToolbar = () =>
+const renderToolbar = (over: { allFolders?: boolean; onAllFoldersChange?: (value: boolean) => void } = {}) =>
   render(
     <HomeToolbar
       search=""
@@ -44,6 +44,7 @@ const renderToolbar = () =>
       onLayoutModeChange={() => {}}
       sortMode="name-asc"
       onSortModeChange={() => {}}
+      {...over}
     />,
   );
 
@@ -106,4 +107,17 @@ test("toolbar menu lists the allowed shells and names them in a note", async () 
   expect(await screen.findByText("zsh")).toBeTruthy();
   expect(screen.queryByText("bash")).toBeNull();
   expect(screen.getByText('common.policy.rangeAllowed {"values":"zsh, fish"}')).toBeTruthy();
+});
+
+test("the all-folders button shows its state and flips it, and is left out without a handler", () => {
+  const onAllFoldersChange = vi.fn();
+  renderToolbar({ allFolders: true, onAllFoldersChange });
+  const button = screen.getByRole("button", { name: "hosts.toolbar.allFolders" });
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button);
+  expect(onAllFoldersChange).toHaveBeenCalledWith(false);
+  cleanup();
+
+  renderToolbar();
+  expect(screen.queryByRole("button", { name: "hosts.toolbar.allFolders" })).toBeNull();
 });
