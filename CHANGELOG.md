@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The same goes for the other secrets of a host form (passwords, keys, passphrases, second factors, sudo and proxy passwords, knock sequences) and for the identity and key forms: once a change is saved, the form doesn't store it again over a newer one from another device (#1369).
 - On Android, unlocking with a fingerprint, face or screen lock now opens its prompt when the app starts, without a tap first (#1365).
 - On Android, the Copy menu now shows after selecting terminal text down past the bottom of the screen (#1364).
+- On Android, a hardware keyboard types in the terminal again right after a selection ends, without a tap first.
 
 ## [0.102.0] - 2027-01-01
 
