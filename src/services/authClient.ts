@@ -1,12 +1,14 @@
 import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
-import type { PasskeyReturn } from "./passkeyRoundTrip";
+import type { ReturnTo } from "./browserRoundTrip";
 import { twoFactorCodeError, type TwoFactorMethod, type TwoFactorProof } from "./twoFactorProof";
 
 export interface LoginData {
   jwt_token: string;
   refresh_token: string;
   wrapped_user_secrets?: string | null;
+  /** Answers a sign-in that brought a provider ticket: whether that provider is now connected. */
+  external_linked?: boolean;
 }
 
 export type LoginStep =
@@ -23,6 +25,7 @@ interface Session {
   jwt: string;
   refresh_token: string;
   wrapped_user_secrets: string | null;
+  external_linked?: boolean;
 }
 
 type WireStep = ({ kind: "signed" } & Session) | { kind: "secondFactor"; pending_token: string; methods: TwoFactorMethod[] };
@@ -31,24 +34,29 @@ const loginData = (s: Session): LoginData => ({
   jwt_token: s.jwt,
   refresh_token: s.refresh_token,
   wrapped_user_secrets: s.wrapped_user_secrets,
+  external_linked: s.external_linked,
 });
 
 export function authChallenge(server: string, email: string): Promise<string> {
   return invoke<string>("auth_challenge", { server, email });
 }
 
-export async function authLogin(server: string, accountId: string, authKey: string): Promise<LoginStep> {
-  const step = await invoke<WireStep>("auth_login", { server, accountId, authKey });
+export async function authLogin(
+  server: string, accountId: string, authKey: string, externalTicket?: string,
+): Promise<LoginStep> {
+  const step = await invoke<WireStep>("auth_login", { server, accountId, authKey, externalTicket });
   return step.kind === "signed"
     ? { kind: "signed", data: loginData(step) }
     : { kind: "secondFactor", pendingToken: step.pending_token, methods: step.methods };
 }
 
-export async function authSecondFactor(server: string, pendingToken: string, proof: TwoFactorProof): Promise<LoginData> {
-  return loginData(await invoke<Session>("auth_second_factor", { server, pendingToken, proof }));
+export async function authSecondFactor(
+  server: string, pendingToken: string, proof: TwoFactorProof, externalTicket?: string,
+): Promise<LoginData> {
+  return loginData(await invoke<Session>("auth_second_factor", { server, pendingToken, proof, externalTicket }));
 }
 
-export function authPasskeyStart(server: string, pendingToken: string, returnTo: PasskeyReturn): Promise<string> {
+export function authPasskeyStart(server: string, pendingToken: string, returnTo: ReturnTo): Promise<string> {
   return invoke<string>("auth_passkey_start", { server, pendingToken, returnTo });
 }
 

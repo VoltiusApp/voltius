@@ -44,6 +44,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@/services/http", () => ({ appFetch: h.appFetch, isAbortError: () => false }));
 vi.mock("@/services/sync", () => ({ push: h.push, isSyncPaused: h.isSyncPaused }));
+vi.mock("./lanGroup", () => ({ readGroup: async () => null }));
 vi.mock("./vault", () => ({
   setVaultKey: (key: number[]) => {
     h.sessionKey = key;
@@ -567,6 +568,19 @@ test("linkToCloud refuses no-password accounts", async () => {
   await expect(linkToCloud("a@b.co", S)).rejects.toThrow("common.error.setMasterPasswordBeforeLinking");
 });
 
+test("a no-password vault takes its new password only once the server accepted the account", async () => {
+  Object.assign(h.store, { account_id: "acc", mode: "local-nopassword", master_password: "ab".repeat(32) });
+  h.http["/auth/register"] = err(409);
+  await expect(linkToCloud("a@b.co", S, undefined, "KEY")).rejects.toThrow("common.error.emailAlreadyRegistered");
+  expect(h.store.mode).toBe("local-nopassword");
+  expect(h.store.master_password).toBe("ab".repeat(32));
+
+  h.http["/auth/register"] = ok(TOKENS);
+  await linkToCloud("a@b.co", S, undefined, "KEY");
+  expect(h.store.mode).toBe("server");
+  expect(h.store.master_password).toBe("KEY");
+});
+
 test("linkToCloud requires a master password", async () => {
   h.store.account_id = "acc";
   h.store.mode = "local";
@@ -1006,6 +1020,17 @@ test("login stops at the code step without touching the keychain, then finishes 
   expect(sentProof()).toEqual({ server: S, pendingToken: "PENDING", proof: { code: " 123456 " } });
   expect(h.store).toMatchObject({ mode: "server", account_id: "acc", jwt: "JWT", refresh_token: "RT" });
   expect(h.setVaultKey).toHaveBeenLastCalledWith([1, 1, 1]);
+});
+
+test("a provider ticket goes with both steps of a sign-in", async () => {
+  h.auth.auth_challenge = authAnswer.accountId("acc");
+  secondStep(authAnswer.session({ ...TOKENS, wrapped_user_secrets: "WRAPPED", external_linked: true }));
+
+  const challenge = await challengeFrom(signInToCloud("a@b.co", "pw", S, undefined, "TICKET"));
+  expect(h.invoke).toHaveBeenCalledWith("auth_login", { server: S, accountId: "acc", authKey: "AUTH", externalTicket: "TICKET" });
+  await challenge.complete({ code: "123456" });
+  expect(sentProof()).toMatchObject({ externalTicket: "TICKET" });
+  expect(h.store.jwt).toBe("JWT");
 });
 
 test("a recovery code is sent under its own name", async () => {

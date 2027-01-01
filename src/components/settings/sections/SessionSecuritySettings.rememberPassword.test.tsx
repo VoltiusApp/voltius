@@ -113,5 +113,6 @@ test("Bind now asks for the password when there is no remembered copy to seal", 
   render(<SessionSecuritySettings mode="local" />);
   await flush();
   fireEvent.click(screen.getByText("settings.account.sessionSecurity.systemAuth.bindNow"));
+  await flush();
   expect(screen.getByText("settings.account.sessionSecurity.systemAuth.enableTitle")).toBeTruthy();
 });

@@ -17,12 +17,15 @@ import { FormButtons, SettingsDialog, SettingsInput } from "./shared";
 interface Props {
   /** The server asks for a code with the change once the account has a second factor. */
   twoFactorEnabled?: boolean;
+  /** Set for an account that has a recovery key instead of a password; empty when this device could not read it. */
+  recoveryKey?: string;
+  onChanged?: () => void;
   onClose: () => void;
 }
 
-export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }: Props) {
+export default function ChangeMasterPasswordModal({ twoFactorEnabled, recoveryKey, onChanged, onClose }: Props) {
   const { t } = useTranslation();
-  const [currentPassword, setCurrentPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState(recoveryKey ?? "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [twoFactor, setTwoFactor] = useState<TwoFactorEntry>(EMPTY_TWO_FACTOR_ENTRY);
@@ -103,6 +106,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
     try {
       setDeviceKeptPassword(await changeMasterPassword(currentPassword, newPassword, twoFactorEnabled ? await getProof() : null));
       setDone(true);
+      onChanged?.();
     } catch (e) {
       if (!wasCancelled(e)) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -111,7 +115,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
   };
 
   return (
-    <SettingsDialog title={t("settings.account.changeMasterPassword.title")} onClose={onClose}>
+    <SettingsDialog title={t(recoveryKey === undefined ? "settings.account.changeMasterPassword.title" : "settings.account.signInMethods.usePassword")} onClose={onClose}>
       {done ? (
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-(--t-status-connected)">
@@ -138,7 +142,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-2">
-          {deviceVerified ? (
+          {recoveryKey ? null : deviceVerified ? (
             <div className="flex items-center gap-2 px-1 py-2 text-(--t-status-connected)">
               <Icon icon="lucide:shield-check" width={14} />
               <p className="text-xs font-medium">{t("settings.account.changeMasterPassword.verifiedWithDevice")}</p>
@@ -147,7 +151,7 @@ export default function ChangeMasterPasswordModal({ twoFactorEnabled, onClose }:
             <>
               <SettingsInput
                 type="password"
-                placeholder={t("settings.account.changeMasterPassword.currentPlaceholder")}
+                placeholder={t(recoveryKey === undefined ? "settings.account.changeMasterPassword.currentPlaceholder" : "layout.recoveryKey.placeholder")}
                 value={currentPassword}
                 onChange={setCurrentPassword}
                 autoFocus

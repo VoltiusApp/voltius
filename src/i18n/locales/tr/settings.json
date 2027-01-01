@@ -473,6 +473,22 @@
         "label": "Herkesten gelen davetlere izin ver",
         "desc": "Ekipleriniz dışındaki kişilerin @kullanıcı adı veya e-posta ile sizi paylaşılan bir terminale davet etmesine izin verin."
       },
+      "signInMethods": {
+        "title": "Oturum açma yöntemleri",
+        "notConnected": "Bağlı değil",
+        "connect": "Bağla",
+        "disconnect": "Bağlantıyı kes",
+        "connectTitle": "{{provider}} bağla",
+        "disconnectTitle": "{{provider}} bağlantısını kes",
+        "connectBody": "{{provider}} ile oturum açabileceksiniz.",
+        "disconnectBody": "Artık {{provider}} ile oturum açamayacaksınız. Hesabınız aynı kalır.",
+        "recoveryKey": "Kurtarma anahtarı",
+        "recoveryKeySub": "Cihazlarınızı kaybederseniz hesabınızı açar",
+        "recoveryKeyUnsaved": "Henüz kaydedilmedi. Erişimi kaybetmemek için kaydedin.",
+        "recoveryKeyMissing": "Bu cihaz anahtarı okuyamadı.",
+        "usePassword": "Bunun yerine ana parola kullan",
+        "usePasswordSub": "Kurtarma anahtarını seçtiğiniz bir parolayla değiştirir"
+      },
       "changeMasterPassword": {
         "label": "Ana parolayı değiştir",
         "sub": "Kasanızı yeniden şifrelemeden parolanızı güncelleyin",

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection, LoginScript } from "@/types";
 import type { StoredSecretsState } from "@/hooks/useStoredSecrets";
@@ -54,7 +54,8 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   // changes the key, which has them read then. For any protocol, as the user can switch to SSH later.
   const secretsKey = initial && !inTeam(initial.vault_id) ? loginSecretsKey(initial.id) : null;
   const known = stored && stored.key === secretsKey ? stored.secrets : createdHere ? NO_SECRETS : null;
-  const secrets = new Map([...(known ?? NO_SECRETS), ...edits]);
+  // The host forms save again whenever this changes.
+  const secrets = useMemo(() => new Map([...(known ?? NO_SECRETS), ...edits]), [known, edits]);
   const secretsReady = (state: StoredSecretsState) =>
     known !== null && state === "ok" && !teamVault && (!initial || secretsKey !== null);
   const toSave = loginScriptFields(scripts);

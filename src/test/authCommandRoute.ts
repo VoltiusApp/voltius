@@ -10,9 +10,12 @@ interface Tokens {
   jwt_token: string;
   refresh_token: string;
   wrapped_user_secrets?: string;
+  external_linked?: boolean;
 }
 
-const session = (t: Tokens) => ({ jwt: t.jwt_token, refresh_token: t.refresh_token, wrapped_user_secrets: t.wrapped_user_secrets ?? null });
+const session = ({ jwt_token, wrapped_user_secrets, ...rest }: Tokens) => ({
+  ...rest, jwt: jwt_token, wrapped_user_secrets: wrapped_user_secrets ?? null,
+});
 
 export const authWireError = {
   refused: (status: number, code?: string): AuthWireError => ({ kind: "status", status, ...(code ? { code } : {}) }),

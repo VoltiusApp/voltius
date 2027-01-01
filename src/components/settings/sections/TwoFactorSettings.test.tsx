@@ -25,9 +25,9 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/serverCapabilities", () => ({ useServerSecondFactors: () => h.offered }));
-vi.mock("@/services/passkeyRoundTrip", () => {
-  class PasskeyCancelledError extends Error {}
-  return { PasskeyCancelledError, cancelPasskeyRoundTrip: vi.fn(), passkeyRoundTrip: vi.fn() };
+vi.mock("@/services/browserRoundTrip", () => {
+  class BrowserCancelledError extends Error {}
+  return { BrowserCancelledError, cancelBrowserRoundTrip: vi.fn(), passkeyRoundTrip: vi.fn() };
 });
 vi.mock("@/services/twoFactor", () => ({
   beginTwoFactorSetup: h.beginTwoFactorSetup,
@@ -43,7 +43,7 @@ vi.mock("@/services/saveFile", () => ({ saveTextFile: h.saveTextFile }));
 vi.mock("@/utils/clipboard", () => ({ writeClipboard: h.writeClipboard }));
 
 import { TwoFactorSettings } from "./TwoFactorSettings";
-import { PasskeyCancelledError } from "@/services/passkeyRoundTrip";
+import { BrowserCancelledError } from "@/services/browserRoundTrip";
 
 const CODES = ["aaaa-bbbb-cccc-dddd", "eeee-ffff-gggg-hhhh"];
 const LAPTOP = { id: "pk-1", name: "Laptop", created_at: "2026-10-11T08:00:00Z", last_used_at: null };
@@ -189,7 +189,7 @@ test("a passkey can confirm removing the authenticator, and the account keeps tw
 test("removing the only passkey warns that it turns two-factor off, and a cancelled prompt is not an error", async () => {
   h.offered = { totp: true, passkeys: true };
   h.held = { totp: false, passkeys: [LAPTOP] };
-  h.passkeyStepUp.mockRejectedValueOnce(new PasskeyCancelledError());
+  h.passkeyStepUp.mockRejectedValueOnce(new BrowserCancelledError());
   h.removeFactor.mockResolvedValue(false);
   render(<TwoFactorSettings enabled onChange={onChange} />);
   await manage(/settings\.account\.twoFactor\.passkeys /);

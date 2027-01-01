@@ -4,7 +4,8 @@ import { claimWebglRenderer } from "@/utils/webglAddon";
 import { isStrayEscape } from "@/utils/strayEscape";
 import { suppressTerminalQueries } from "@/components/terminal/terminalQueries";
 import { activateTerminal, disposeClosedTerminals, PaneFitAddon, reattachTerminal, setTerminalVisible, useTerminalMount } from "@/components/terminal/terminalContainer";
-import { notifyScrollListeners, relayedTerminals, type RelayedTerminal } from "@/hooks/useTerminal";
+import { claimChord, notifyScrollListeners, relayedTerminals, type RelayedTerminal } from "@/hooks/useTerminal";
+import { claimTerminalTabChord } from "@/services/tabHotkeys";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { attachGuestOutput, useTeamSessionStore } from "@/stores/teamSessionStore";
@@ -59,7 +60,14 @@ function mountGuestTerminal(localSessionId: string, container: HTMLDivElement): 
     send: (data) => sendGuestInput(localSessionId, data),
     dispose: () => {},
   };
-  term.attachCustomKeyEventHandler((e) => !isStrayEscape(e) && (entry.clip?.handleKeyEvent(e) ?? true));
+  term.attachCustomKeyEventHandler((e) => {
+    if (isStrayEscape(e)) return false;
+    const clipResult = entry.clip?.handleKeyEvent(e);
+    if (clipResult != null) return clipResult;
+    // A guest has its own xterm handler, so tab chords have to be claimed here too.
+    if (claimTerminalTabChord(e, localSessionId)) return claimChord(e);
+    return true;
+  });
 
   const onDataDispose = term.onData(entry.send);
   const onScrollDispose = term.onScroll(notifyScrollListeners);

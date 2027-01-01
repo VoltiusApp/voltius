@@ -1,10 +1,13 @@
+import i18n from "@/i18n";
 import { invoke } from "@/lib/invoke";
 import { getAccountMode, lockVaultSession, type LockKind } from "@/services/account";
+import { appToast } from "@/services/appToast";
 import { getEffectiveLockSettings } from "@/hooks/useEffectiveLockSettings";
 import { useAppLockStore } from "@/stores/appLockStore";
 import { useSecurityStore } from "@/stores/securityStore";
 import { canLockApp, canLockVault } from "@/utils/accountMode";
 import { withLeaveLockSuppressed } from "@/services/leaveLockSuppression";
+import { holdsUnsavedRecoveryKey, keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
 import { IMMEDIATELY } from "@/utils/sessionTimeout";
 
 export type VerifyOutcome = "ok" | "cancelled" | "failed" | "unavailable";
@@ -37,9 +40,21 @@ async function engage(kind: LockKind): Promise<void> {
   await lockVaultSession({ keepKeychainEntry: useSecurityStore.getState().systemAuthUnlock });
 }
 
-export async function lockApp(): Promise<void> {
+let saidLockWaits = false;
+
+/** A key nobody saved can't be typed back in. An automatic lock never shows it, nobody may be there: it waits. */
+async function mayLock(automatic: boolean): Promise<boolean> {
+  if (useSecurityStore.getState().systemAuthUnlock) return true;
+  if (!automatic) return keepRecoveryKeyFirst();
+  if (!(await holdsUnsavedRecoveryKey())) return true;
+  if (!saidLockWaits) appToast("warning", i18n.t("layout.recoveryKey.lockWaits"));
+  saidLockWaits = true;
+  return false;
+}
+
+export async function lockApp({ automatic = false }: { automatic?: boolean } = {}): Promise<void> {
   const kind = await lockKind();
-  if (!kind) return;
+  if (!kind || !(await mayLock(automatic))) return;
   if (kind === "screen") return engage(kind);
   try {
     await engage(kind);
@@ -70,7 +85,8 @@ export async function lockOnLaunchIfIdle(): Promise<LockKind | null> {
   sessionStorage.setItem(LAUNCH_CHECKED_KEY, "1");
   if (!(await idleSinceLastRun())) return null;
   const kind = await lockKind();
-  if (kind) await engage(kind);
+  if (!kind || !(await mayLock(true))) return null;
+  await engage(kind);
   return kind;
 }
 

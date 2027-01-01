@@ -1,8 +1,9 @@
-//! One-shot listener on 127.0.0.1 for the code a passkey ceremony in the browser hands back.
+//! One-shot listener on 127.0.0.1 for what a step in the browser (passkey, provider sign-in) hands back.
 
 use std::sync::Mutex;
 use std::time::Duration;
 
+use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::State;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -14,15 +15,23 @@ const WAIT: Duration = Duration::from_secs(300);
 const READ_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_REQUEST_BYTES: usize = 4096;
 
+/// The one-time code, or why the browser step ended without one.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Returned {
+    Code(String),
+    Denied(String),
+}
+
 struct Waiting {
-    code: Option<oneshot::Receiver<String>>,
+    returned: Option<oneshot::Receiver<Returned>>,
     task: JoinHandle<()>,
 }
 
 #[derive(Default)]
-pub struct PasskeyLoopback(Mutex<Option<Waiting>>);
+pub struct BrowserReturn(Mutex<Option<Waiting>>);
 
-impl PasskeyLoopback {
+impl BrowserReturn {
     fn replace(&self, next: Option<Waiting>) {
         let previous =
             std::mem::replace(&mut *self.0.lock().unwrap_or_else(|e| e.into_inner()), next);
@@ -39,12 +48,12 @@ fn is_token(value: &str, min: usize, max: usize) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// The code in `GET /passkey?c=<code>&s=<state>`, when the state is the one this ceremony was opened with.
-fn code_for(request_line: &str, state: &str) -> Option<String> {
+/// What `GET /<step>?c=<code>&s=<state>` or `?e=<reason>&s=<state>` returns, when the state is this step's own.
+fn returned_by(request_line: &str, step: &str, state: &str) -> Option<Returned> {
     let mut parts = request_line.split(' ');
     let (method, target) = (parts.next()?, parts.next()?);
     let url = url::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
-    if method != "GET" || url.path() != "/passkey" {
+    if method != "GET" || url.path().strip_prefix('/') != Some(step) {
         return None;
     }
     let param = |name: &str| {
@@ -52,8 +61,15 @@ fn code_for(request_line: &str, state: &str) -> Option<String> {
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.into_owned())
     };
-    let code = param("c")?;
-    (param("s")? == state && is_token(&code, 16, 128)).then_some(code)
+    if param("s")? != state {
+        return None;
+    }
+    match param("e") {
+        Some(reason) => is_token(&reason, 1, 32).then_some(Returned::Denied(reason)),
+        None => param("c")
+            .filter(|code| is_token(code, 16, 128))
+            .map(Returned::Code),
+    }
 }
 
 fn escape(text: &str) -> String {
@@ -84,7 +100,13 @@ async fn respond(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.shutdown().await;
 }
 
-async fn serve(listener: TcpListener, state: String, page: String, found: oneshot::Sender<String>) {
+async fn serve(
+    listener: TcpListener,
+    step: String,
+    state: String,
+    page: String,
+    found: oneshot::Sender<Returned>,
+) {
     loop {
         let Ok((mut stream, _)) = listener.accept().await else {
             return;
@@ -95,10 +117,10 @@ async fn serve(listener: TcpListener, state: String, page: String, found: onesho
             continue;
         };
         let request = String::from_utf8_lossy(&request[..length]);
-        match code_for(request.lines().next().unwrap_or_default(), &state) {
-            Some(code) => {
+        match returned_by(request.lines().next().unwrap_or_default(), &step, &state) {
+            Some(returned) => {
                 respond(&mut stream, "200 OK", &page).await;
-                let _ = found.send(code);
+                let _ = found.send(returned);
                 return;
             }
             None => respond(&mut stream, "404 Not Found", "").await,
@@ -106,48 +128,50 @@ async fn serve(listener: TcpListener, state: String, page: String, found: onesho
     }
 }
 
-/// Starts listening and returns the port to name in the ceremony's return address.
+/// Starts listening and returns the port to name in the return address.
 #[tauri::command]
-pub async fn passkey_loopback_start(
-    loopback: State<'_, PasskeyLoopback>,
+pub async fn browser_return_start(
+    loopback: State<'_, BrowserReturn>,
+    step: String,
     state: String,
     title: String,
     message: String,
 ) -> Result<u16, String> {
-    if !is_token(&state, 16, 64) {
-        return Err("invalid state".to_string());
+    if !is_token(&state, 16, 64) || !is_token(&step, 1, 32) {
+        return Err("invalid step or state".to_string());
     }
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .await
         .map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let (found, code) = oneshot::channel();
-    let task = tauri::async_runtime::spawn(serve(listener, state, page(&title, &message), found));
+    let (found, returned) = oneshot::channel();
+    let page = page(&title, &message);
+    let task = tauri::async_runtime::spawn(serve(listener, step, state, page, found));
     loopback.replace(Some(Waiting {
-        code: Some(code),
+        returned: Some(returned),
         task,
     }));
     Ok(port)
 }
 
-/// Resolves with the code, or fails once the listener is stopped or the wait runs out.
+/// Resolves with what came back, or fails once the listener is stopped or the wait runs out.
 #[tauri::command]
-pub async fn passkey_loopback_wait(loopback: State<'_, PasskeyLoopback>) -> Result<String, String> {
-    let code = loopback
+pub async fn browser_return_wait(loopback: State<'_, BrowserReturn>) -> Result<Returned, String> {
+    let returned = loopback
         .0
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
-        .and_then(|waiting| waiting.code.take())
-        .ok_or("no passkey ceremony is waiting")?;
-    match timeout(WAIT, code).await {
-        Ok(Ok(code)) => Ok(code),
-        _ => Err("the passkey ceremony was not completed".to_string()),
+        .and_then(|waiting| waiting.returned.take())
+        .ok_or("nothing is waiting for the browser")?;
+    match timeout(WAIT, returned).await {
+        Ok(Ok(returned)) => Ok(returned),
+        _ => Err("the browser step was not completed".to_string()),
     }
 }
 
 #[tauri::command]
-pub fn passkey_loopback_stop(loopback: State<'_, PasskeyLoopback>) {
+pub fn browser_return_stop(loopback: State<'_, BrowserReturn>) {
     loopback.replace(None);
 }
 
@@ -159,40 +183,36 @@ mod tests {
     const CODE: &str = "c0de-0123456789abcdef";
 
     #[test]
-    fn only_the_ceremonys_own_return_carries_a_code() {
-        let line = |target: &str| format!("GET {target} HTTP/1.1");
+    fn only_the_steps_own_return_counts() {
+        let returned =
+            |step: &str, target: &str| returned_by(&format!("GET {target} HTTP/1.1"), step, STATE);
+        let code = Some(Returned::Code(CODE.to_string()));
         assert_eq!(
-            code_for(&line(&format!("/passkey?c={CODE}&s={STATE}")), STATE).as_deref(),
-            Some(CODE)
+            returned("passkey", &format!("/passkey?c={CODE}&s={STATE}")),
+            code
         );
         assert_eq!(
-            code_for(
-                &line(&format!("/passkey?c={CODE}&s=someone-elses-state")),
-                STATE
-            ),
-            None
-        );
-        assert_eq!(code_for(&line(&format!("/passkey?c={CODE}")), STATE), None);
-        assert_eq!(
-            code_for(&line(&format!("/other?c={CODE}&s={STATE}")), STATE),
-            None
+            returned("external", &format!("/external?s={STATE}&c={CODE}")),
+            code
         );
         assert_eq!(
-            code_for(&line(&format!("/passkey?c=short&s={STATE}")), STATE),
-            None
+            returned("external", &format!("/external?s={STATE}&e=cancelled")),
+            Some(Returned::Denied("cancelled".to_string()))
         );
-        assert_eq!(
-            code_for(
-                &line(&format!("/passkey?c={CODE}%3Cscript%3E&s={STATE}")),
-                STATE
-            ),
-            None
-        );
-        assert_eq!(
-            code_for(&format!("POST /passkey?c={CODE}&s={STATE} HTTP/1.1"), STATE),
-            None
-        );
-        assert_eq!(code_for("", STATE), None);
+        for target in [
+            format!("/passkey?c={CODE}&s=someone-elses-state"),
+            "/passkey?e=cancelled&s=someone-elses-state".to_string(),
+            format!("/passkey?c={CODE}"),
+            format!("/other?c={CODE}&s={STATE}"),
+            format!("/passkey?c=short&s={STATE}"),
+            format!("/passkey?c={CODE}%3Cscript%3E&s={STATE}"),
+            format!("/passkey?e=%3Cscript%3E&s={STATE}"),
+        ] {
+            assert_eq!(returned("passkey", &target), None, "{target}");
+        }
+        let post = format!("POST /passkey?c={CODE}&s={STATE} HTTP/1.1");
+        assert_eq!(returned_by(&post, "passkey", STATE), None);
+        assert_eq!(returned_by("", "passkey", STATE), None);
     }
 
     #[test]
@@ -220,6 +240,7 @@ mod tests {
         let (found, code) = oneshot::channel();
         let serving = tokio::spawn(serve(
             listener,
+            "passkey".to_string(),
             STATE.to_string(),
             page("Done", "Close this tab"),
             found,
@@ -232,7 +253,7 @@ mod tests {
         let accepted = get(port, &format!("/passkey?c={CODE}&s={STATE}")).await;
         assert!(accepted.starts_with("HTTP/1.1 200") && accepted.contains("Close this tab"));
 
-        assert_eq!(code.await.unwrap(), CODE);
+        assert_eq!(code.await.unwrap(), Returned::Code(CODE.to_string()));
         serving.await.unwrap();
         assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
     }

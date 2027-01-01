@@ -43,6 +43,9 @@ pub struct Session {
     pub jwt: String,
     pub refresh_token: String,
     pub wrapped_user_secrets: Option<String>,
+    /// Answers a login that brought a provider ticket: whether that provider is now connected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub external_linked: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -121,6 +124,8 @@ struct LoginData {
     refresh_token: String,
     #[serde(default)]
     wrapped_user_secrets: Option<String>,
+    #[serde(default)]
+    external_linked: Option<bool>,
 }
 
 impl From<LoginData> for Session {
@@ -129,6 +134,7 @@ impl From<LoginData> for Session {
             jwt: d.jwt_token,
             refresh_token: d.refresh_token,
             wrapped_user_secrets: d.wrapped_user_secrets,
+            external_linked: d.external_linked,
         }
     }
 }
@@ -211,8 +217,12 @@ pub async fn login(
     account_id: &str,
     auth_key: &str,
     device: &DeviceInfo,
+    external_ticket: Option<&str>,
 ) -> Result<LoginStep, AuthError> {
-    let body = json!({ "account_id": account_id, "auth_key": auth_key, "device": device });
+    let mut body = json!({ "account_id": account_id, "auth_key": auth_key, "device": device });
+    if let Some(ticket) = external_ticket {
+        body["external_ticket"] = json!(ticket);
+    }
     let answer = send(post(client, format!("{server}/v1/auth/login"), body)).await?;
     if answer.status == 428 && answer.error_code().as_deref() == Some("TWO_FACTOR_REQUIRED") {
         let body = answer.body.as_ref();
@@ -239,12 +249,16 @@ async fn second_step(
     server: &str,
     path: &str,
     pending_token: &str,
-    (field, value): (&str, Value),
+    fields: Vec<(&str, Value)>,
     device: &DeviceInfo,
 ) -> Result<Answer, AuthError> {
     let mut body = serde_json::Map::new();
     body.insert("pending_token".into(), json!(pending_token));
-    body.insert(field.into(), value);
+    body.extend(
+        fields
+            .into_iter()
+            .map(|(field, value)| (field.into(), value)),
+    );
     body.insert("device".into(), json!(device));
     let body = Value::Object(body);
     send(post(
@@ -261,17 +275,12 @@ pub async fn second_factor(
     pending_token: &str,
     proof: &Proof,
     device: &DeviceInfo,
+    external_ticket: Option<&str>,
 ) -> Result<Session, AuthError> {
     let (field, value) = proof.field();
-    let answer = second_step(
-        client,
-        server,
-        "",
-        pending_token,
-        (field, json!(value)),
-        device,
-    )
-    .await?;
+    let mut fields = vec![(field, json!(value))];
+    fields.extend(external_ticket.map(|ticket| ("external_ticket", json!(ticket))));
+    let answer = second_step(client, server, "", pending_token, fields, device).await?;
     Ok(answer.ok_body::<LoginData>()?.into())
 }
 
@@ -291,7 +300,7 @@ pub async fn passkey_start(
         server,
         "/passkey",
         pending_token,
-        ("return_to", return_to),
+        vec![("return_to", return_to)],
         device,
     )
     .await?;
@@ -317,8 +326,17 @@ pub async fn auth_login(
     server: String,
     account_id: String,
     auth_key: String,
+    external_ticket: Option<String>,
 ) -> Result<LoginStep, AuthError> {
-    login(&client()?, &server, &account_id, &auth_key, &auth_device()).await
+    login(
+        &client()?,
+        &server,
+        &account_id,
+        &auth_key,
+        &auth_device(),
+        external_ticket.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -326,8 +344,17 @@ pub async fn auth_second_factor(
     server: String,
     pending_token: String,
     proof: Proof,
+    external_ticket: Option<String>,
 ) -> Result<Session, AuthError> {
-    second_factor(&client()?, &server, &pending_token, &proof, &auth_device()).await
+    second_factor(
+        &client()?,
+        &server,
+        &pending_token,
+        &proof,
+        &auth_device(),
+        external_ticket.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -439,13 +466,16 @@ mod tests {
     #[tokio::test]
     async fn login_signed_with_and_without_wrapped_secrets() {
         let (url, seen) = fake(200, SIGNED).await;
-        let step = login(&http(), &url, "acc", "key", &dev()).await.unwrap();
+        let step = login(&http(), &url, "acc", "key", &dev(), None)
+            .await
+            .unwrap();
         assert_eq!(
             step,
             LoginStep::Signed(Session {
                 jwt: "j".into(),
                 refresh_token: "r".into(),
-                wrapped_user_secrets: Some("w".into())
+                wrapped_user_secrets: Some("w".into()),
+                external_linked: None,
             })
         );
         let raw = seen.await.unwrap();
@@ -456,13 +486,16 @@ mod tests {
         );
 
         let (url, _) = fake(200, r#"{"jwt_token":"j","refresh_token":"r"}"#).await;
-        let step = login(&http(), &url, "acc", "key", &dev()).await.unwrap();
+        let step = login(&http(), &url, "acc", "key", &dev(), None)
+            .await
+            .unwrap();
         assert_eq!(
             step,
             LoginStep::Signed(Session {
                 jwt: "j".into(),
                 refresh_token: "r".into(),
-                wrapped_user_secrets: None
+                wrapped_user_secrets: None,
+                external_linked: None,
             })
         );
     }
@@ -475,7 +508,7 @@ mod tests {
         )
         .await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await.unwrap(),
+            login(&http(), &url, "a", "k", &dev(), None).await.unwrap(),
             LoginStep::SecondFactor {
                 pending_token: "p".into(),
                 methods: vec!["totp".into(), "passkey".into()]
@@ -487,7 +520,7 @@ mod tests {
         )
         .await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await.unwrap(),
+            login(&http(), &url, "a", "k", &dev(), None).await.unwrap(),
             LoginStep::SecondFactor {
                 pending_token: "p".into(),
                 methods: vec!["totp".into()]
@@ -495,7 +528,7 @@ mod tests {
         );
         let (url, _) = fake(428, r#"{"error":"TWO_FACTOR_REQUIRED"}"#).await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await,
+            login(&http(), &url, "a", "k", &dev(), None).await,
             Err(AuthError::Status {
                 status: 428,
                 code: Some("TWO_FACTOR_REQUIRED".into())
@@ -521,7 +554,7 @@ mod tests {
         ];
         for (proof, expected) in cases {
             let (url, seen) = fake(200, SIGNED).await;
-            let session = second_factor(&http(), &url, "p", &proof, &dev())
+            let session = second_factor(&http(), &url, "p", &proof, &dev(), None)
                 .await
                 .unwrap();
             assert_eq!(session.jwt, "j");
@@ -535,7 +568,7 @@ mod tests {
     async fn second_factor_error_keeps_server_code() {
         let (url, _) = fake(401, r#"{"error":"INVALID_TWO_FACTOR_CODE"}"#).await;
         assert_eq!(
-            second_factor(&http(), &url, "p", &Proof::Code("1".into()), &dev()).await,
+            second_factor(&http(), &url, "p", &Proof::Code("1".into()), &dev(), None).await,
             Err(AuthError::Status {
                 status: 401,
                 code: Some("INVALID_TWO_FACTOR_CODE".into())
@@ -547,7 +580,7 @@ mod tests {
     async fn second_factor_bare_401_has_no_code() {
         let (url, _) = fake(401, "").await;
         assert_eq!(
-            second_factor(&http(), &url, "p", &Proof::Code("1".into()), &dev()).await,
+            second_factor(&http(), &url, "p", &Proof::Code("1".into()), &dev(), None).await,
             Err(AuthError::Status {
                 status: 401,
                 code: None
@@ -563,12 +596,37 @@ mod tests {
         )
         .await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await.unwrap(),
+            login(&http(), &url, "a", "k", &dev(), None).await.unwrap(),
             LoginStep::SecondFactor {
                 pending_token: "p".into(),
                 methods: vec!["totp".into()]
             }
         );
+    }
+
+    #[tokio::test]
+    async fn a_provider_ticket_goes_with_either_step_and_the_answer_says_if_it_was_connected() {
+        const LINKED: &str = r#"{"jwt_token":"j","refresh_token":"r","external_linked":true}"#;
+        let (url, seen) = fake(200, LINKED).await;
+        let step = login(&http(), &url, "acc", "key", &dev(), Some("T"))
+            .await
+            .unwrap();
+        assert!(matches!(
+            step,
+            LoginStep::Signed(Session {
+                external_linked: Some(true),
+                ..
+            })
+        ));
+        assert_eq!(request_body(&seen.await.unwrap())["external_ticket"], "T");
+
+        let (url, seen) = fake(200, LINKED).await;
+        let proof = Proof::Code("123456".into());
+        let session = second_factor(&http(), &url, "p", &proof, &dev(), Some("T"))
+            .await
+            .unwrap();
+        assert_eq!(session.external_linked, Some(true));
+        assert_eq!(request_body(&seen.await.unwrap())["external_ticket"], "T");
     }
 
     #[tokio::test]
@@ -590,7 +648,7 @@ mod tests {
     async fn rate_limit_is_status_429() {
         let (url, _) = fake(429, "slow down").await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await,
+            login(&http(), &url, "a", "k", &dev(), None).await,
             Err(AuthError::Status {
                 status: 429,
                 code: None
@@ -616,7 +674,7 @@ mod tests {
     async fn malformed_200_is_bad_answer() {
         let (url, _) = fake(200, "<html>").await;
         assert_eq!(
-            login(&http(), &url, "a", "k", &dev()).await,
+            login(&http(), &url, "a", "k", &dev(), None).await,
             Err(AuthError::BadAnswer)
         );
     }
@@ -643,6 +701,7 @@ mod tests {
             jwt: "J".into(),
             refresh_token: "R".into(),
             wrapped_user_secrets: None,
+            external_linked: None,
         });
         assert_eq!(
             serde_json::to_value(signed).unwrap(),

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
-import { PasskeyCancelledError, cancelPasskeyRoundTrip, passkeyRoundTrip } from "@/services/passkeyRoundTrip";
+import { BrowserCancelledError, cancelBrowserRoundTrip, passkeyRoundTrip } from "@/services/browserRoundTrip";
 import { TwoFactorRequiredError, type TwoFactorMethod, type TwoFactorProof } from "@/services/twoFactorProof";
 
 export interface TwoFactorEntry {
@@ -40,9 +40,9 @@ const PROMPTS = {
   passkey: { code: "layout.twoFactor.passkeyOrCodePrompt", recovery: "layout.twoFactor.passkeyOrRecoveryPrompt" },
 } as const;
 
-export const wasCancelled = (err: unknown): boolean => err instanceof PasskeyCancelledError;
+export const wasCancelled = (err: unknown): boolean => err instanceof BrowserCancelledError;
 
-export function PasskeyWaiting() {
+export function PasskeyWaiting({ onCancel = cancelBrowserRoundTrip }: { onCancel?: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center gap-2 py-2">
@@ -50,7 +50,7 @@ export function PasskeyWaiting() {
         <Icon icon="lucide:loader-circle" width={14} className="animate-spin shrink-0" />
         {t("layout.twoFactor.passkeyWaiting")}
       </p>
-      <button type="button" onClick={cancelPasskeyRoundTrip} className="text-xs text-(--t-accent) hover:underline">
+      <button type="button" onClick={onCancel} className="text-xs text-(--t-accent) hover:underline">
         {t("common.action.cancel")}
       </button>
     </div>

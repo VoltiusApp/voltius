@@ -467,6 +467,22 @@
         "label": "Allow invites from anyone",
         "desc": "Let people outside your teams invite you to a shared terminal by @handle or email."
       },
+      "signInMethods": {
+        "title": "Sign-in methods",
+        "notConnected": "Not connected",
+        "connect": "Connect",
+        "disconnect": "Disconnect",
+        "connectTitle": "Connect {{provider}}",
+        "disconnectTitle": "Disconnect {{provider}}",
+        "connectBody": "You will be able to sign in with {{provider}}.",
+        "disconnectBody": "You will no longer be able to sign in with {{provider}}. Your account stays as it is.",
+        "recoveryKey": "Recovery key",
+        "recoveryKeySub": "Opens your account if you lose your devices",
+        "recoveryKeyUnsaved": "Not saved yet. Save it so you can't lose access.",
+        "recoveryKeyMissing": "This device could not read the key.",
+        "usePassword": "Use a master password instead",
+        "usePasswordSub": "Replaces the recovery key with a password you choose"
+      },
       "changeMasterPassword": {
         "label": "Change master password",
         "sub": "Update your password without re-encrypting your vault",

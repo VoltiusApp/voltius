@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { DropdownMenuItem } from "@/components/shared/DropdownMenuItem";
 import { serverAllowed } from "@/services/policy/serverPolicy";
+import { keepRecoveryKeyFirst } from "@/services/recoveryKeyMemory";
 import { removeSavedAccount, type SavedAccount } from "@/services/savedAccounts";
 import { instanceLabel } from "@/utils/serverInstance";
 
@@ -51,10 +52,11 @@ export function useSavedAccountRemoval(onRemoved: (account_id: string) => void) 
   const { t } = useTranslation();
   const [pending, setPending] = useState<SavedAccount | null>(null);
 
-  const remove = async (account_id: string) => {
+  const remove = async (account: SavedAccount) => {
     setPending(null);
-    await removeSavedAccount(account_id);
-    onRemoved(account_id);
+    if (!(await keepRecoveryKeyFirst(account))) return;
+    await removeSavedAccount(account.account_id);
+    onRemoved(account.account_id);
   };
 
   const removeModal = pending && (
@@ -64,7 +66,7 @@ export function useSavedAccountRemoval(onRemoved: (account_id: string) => void) 
         account: pending.email ?? t("layout.sidebarAccount.localAccountFallback"),
       })}
       confirmLabel={t("layout.sidebarAccount.removeConfirm")}
-      onConfirm={() => void remove(pending.account_id)}
+      onConfirm={() => void remove(pending)}
       onCancel={() => setPending(null)}
     />
   );

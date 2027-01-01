@@ -1,17 +1,20 @@
 import {
+  defaultChordGoesToShell,
   getAliases,
   isTabShortcutId,
+  matchShortcut,
   matchShortcutAlias,
   matchShortcutAliasExact,
   pluginShortcutAlias,
   useShortcutStore,
 } from "@/stores/shortcutStore";
-import { useLayoutStore, windowSplitTabs } from "@/stores/layoutStore";
+import { getPaneSessionIds, useLayoutStore, windowSplitTabs } from "@/stores/layoutStore";
 import { useSessionStore } from "@/stores/sessionStore";
-import { sessionsOfWindow, useTerminalWindows } from "@/stores/terminalWindowStore";
+import { sessionsOfWindow, sessionWindowScope, useTerminalWindows } from "@/stores/terminalWindowStore";
 import { lastActiveSessionForHost } from "@/stores/lastActiveByHostStore";
 import { getToggle } from "@/stores/toggleSettingsStore";
 import { activateSessionTab, activateSplitTabPane } from "@/services/tabActivation";
+import { closeSessionTabs } from "@/services/closeSession";
 import { shownMember, windowTitlebarItems, type TitlebarItem } from "@/utils/titlebarItems";
 import type { WindowScope } from "@/stores/workspaceWindowScope";
 import { isMobileShell } from "@/utils/platform";
@@ -94,4 +97,71 @@ export function handleTabHotkey(e: KeyboardEvent, scope: WindowScope | null = nu
   if (!item) return false;
   if (e.type === "keydown" && !e.repeat) activateTitlebarItem(item, scope);
   return true;
+}
+
+/** The titlebar item showing `sessionId` — a solo tab, a stack member or a split pane. */
+function itemHoldingSession(items: TitlebarItem[], sessionId: string | null): TitlebarItem | undefined {
+  if (!sessionId) return undefined;
+  return items.find((item) => {
+    if (item.type === "session") return item.session.id === sessionId;
+    if (item.type === "stack") return item.members.some((member) => member.id === sessionId);
+    return getPaneSessionIds(item.tab.root).includes(sessionId);
+  });
+}
+
+/** Activate the titlebar item `step` places away from the active one. */
+function stepTabItem(step: 1 | -1, scope: WindowScope | null): void {
+  const items = windowTabItems(scope);
+  if (items.length < 2) return;
+  const activeId = useSessionStore.forWindow(scope).getState().activeSessionId;
+  const current = itemHoldingSession(items, activeId);
+  const index = current ? items.indexOf(current) : -1;
+  activateTitlebarItem(items[(index + step + items.length) % items.length], scope);
+}
+
+interface TabActionOptions {
+  /** A focused terminal is asking: its unchanged Ctrl-based chord belongs to the shell. */
+  inTerminal?: boolean;
+  /** False when a text field on a page that covers the terminal owns the close chord. */
+  allowClose?: boolean;
+}
+
+/**
+ * Close / next / previous tab chords; true when the chord was claimed.
+ *
+ * Called both from the window listener and from a focused terminal's custom key
+ * handler: xterm cancels Ctrl+Tab itself and stops it from bubbling, so the
+ * window listener alone never sees it. Actions run on keydown only; repeats,
+ * keyup and keypress are still claimed so xterm does not encode them.
+ */
+export function handleTabActionShortcut(
+  e: KeyboardEvent,
+  scope: WindowScope | null = null,
+  { inTerminal = false, allowClose = true }: TabActionOptions = {},
+): boolean {
+  if (isMobileShell()) return false;
+
+  if (matchShortcut("close-tab", e)) {
+    // A text field on a page that covers the terminal keeps the chord for itself.
+    if (!allowClose) return false;
+    // Ctrl+W is the shell's word-erase on Windows and Linux. Only Cmd+W on
+    // macOS and a chord the user picked may close a tab from a terminal.
+    if (inTerminal && defaultChordGoesToShell("close-tab", e)) return false;
+    if (e.type === "keydown" && !e.repeat) {
+      const { activeSessionId } = useSessionStore.getState();
+      if (activeSessionId) closeSessionTabs([activeSessionId]);
+    }
+    return true;
+  }
+
+  const step = matchShortcut("next-tab", e) ? 1 : matchShortcut("prev-tab", e) ? -1 : 0;
+  if (step === 0) return false;
+  if (e.type === "keydown" && !e.repeat) stepTabItem(step, scope);
+  return true;
+}
+
+/** Claim a tab chord inside a terminal pane, where xterm would otherwise cancel it. */
+export function claimTerminalTabChord(e: KeyboardEvent, sessionId: string): boolean {
+  const scope = sessionWindowScope(sessionId) ?? null;
+  return handleTabHotkey(e, scope) || handleTabActionShortcut(e, scope, { inTerminal: true });
 }

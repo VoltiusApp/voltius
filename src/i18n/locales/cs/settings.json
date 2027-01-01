@@ -471,6 +471,22 @@
         "label": "Povolit pozvánky od kohokoli",
         "desc": "Umožní lidem mimo vaše týmy pozvat vás do sdíleného terminálu pomocí @přezdívky nebo e-mailu."
       },
+      "signInMethods": {
+        "title": "Způsoby přihlášení",
+        "notConnected": "Nepropojeno",
+        "connect": "Propojit",
+        "disconnect": "Odpojit",
+        "connectTitle": "Propojit {{provider}}",
+        "disconnectTitle": "Odpojit {{provider}}",
+        "connectBody": "Budete se moci přihlašovat přes {{provider}}.",
+        "disconnectBody": "Přes {{provider}} se už nepřihlásíte. Váš účet zůstane beze změny.",
+        "recoveryKey": "Obnovovací klíč",
+        "recoveryKeySub": "Otevře váš účet, když přijdete o svá zařízení",
+        "recoveryKeyUnsaved": "Zatím neuloženo. Uložte ho, abyste neztratili přístup.",
+        "recoveryKeyMissing": "Toto zařízení klíč nedokázalo přečíst.",
+        "usePassword": "Použít místo toho hlavní heslo",
+        "usePasswordSub": "Nahradí obnovovací klíč heslem, které si zvolíte"
+      },
       "changeMasterPassword": {
         "label": "Změnit hlavní heslo",
         "sub": "Změní heslo bez opětovného šifrování trezoru",

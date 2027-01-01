@@ -54,6 +54,7 @@ test("turning it on for a bindable account asks for the password, then binds", a
   render(<SessionSecuritySettings mode="local" />);
   await flush();
   fireEvent.click(toggle());
+  await flush();
   expect(useSecurityStore.getState().systemAuthUnlock).toBe(false);
   typeText("pw");
   confirm();
@@ -67,6 +68,7 @@ test("a wrong password leaves it off", async () => {
   render(<SessionSecuritySettings mode="local" />);
   await flush();
   fireEvent.click(toggle());
+  await flush();
   typeText("nope");
   confirm();
   await flush();

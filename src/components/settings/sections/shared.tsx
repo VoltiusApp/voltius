@@ -482,23 +482,26 @@ export function FormButtons({ onCancel, submitLabel, submitting }: {
 
 export function SettingsDialog({ title, onClose, children }: {
   title: string;
-  onClose: () => void;
+  /** Left out while one of the dialog's own buttons has to be used: Escape and the backdrop then do nothing. */
+  onClose?: () => void;
   children: ReactNode;
 }) {
   return (
     <AdaptiveDialog
-      onClose={onClose}
+      onClose={onClose ?? (() => {})}
       title={title}
       className="w-80 p-5"
       desktopHeader={
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-(--t-text-primary)">{title}</h2>
-          <button
-            onClick={onClose}
-            className="text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors"
-          >
-            <Icon icon="lucide:x" width={14} />
-          </button>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="text-(--t-text-dim) hover:text-(--t-text-primary) transition-colors"
+            >
+              <Icon icon="lucide:x" width={14} />
+            </button>
+          )}
         </div>
       }
     >

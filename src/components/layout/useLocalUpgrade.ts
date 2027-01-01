@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAccountMode, linkToCloud, setMasterPassword, signInToCloud, type SignupCredential } from "@/services/account";
+import { getAccountMode, linkToCloud, signInToCloud, type SignupCredential } from "@/services/account";
 import type { EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
 import { leaveLanGroup, startSessionSync } from "@/services/lanSync";
 import { syncOnLogin, syncOnLoginReplace } from "@/services/sync";
@@ -47,14 +47,13 @@ export function useLocalUpgrade(open: boolean) {
   };
 
   const link = async (email: string, serverUrl: string, password: string, credential?: SignupCredential): Promise<EnrollmentOutcome | null> => {
-    if (passwordMode === "new") await setMasterPassword(password);
     const outcome = await linkToCloud(email, serverUrl, leaveLanGroup, passwordMode === "none" ? undefined : password, credential);
     await connected(syncOnLogin);
     return outcome;
   };
 
-  const signIn = (email: string, serverUrl: string, password: string): Promise<void> =>
-    afterSecondFactor(() => signInToCloud(email, password, serverUrl, leaveLanGroup), () => connected(syncOnLoginReplace));
+  const signIn = (email: string, serverUrl: string, password: string, linkTicket?: string): Promise<void> =>
+    afterSecondFactor(() => signInToCloud(email, password, serverUrl, leaveLanGroup, linkTicket), () => connected(syncOnLoginReplace));
 
   return { ready, accountMode, passwordMode, connected, link, signIn };
 }

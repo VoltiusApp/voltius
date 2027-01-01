@@ -11,7 +11,11 @@ import { resolveServerUrl, startingServerUrl } from "@/services/policy/serverPol
 import { accountErrorText } from "@/services/accountErrors";
 import { usePolicyLock } from "@/stores/policyStore";
 import { localSyncContext, usePlatform } from "@/utils/platform";
-import { Input, MasterPasswordNote, emailError, newPasswordProblem } from "./authParts";
+import { AgreeToTerms, Input, MasterPasswordNote, OrDivider, emailError, newPasswordProblem } from "./authParts";
+import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
+import { getAccountId } from "@/services/authTokens";
+import { tryAsTyped } from "@/services/tryAsTyped";
+import { ProviderButtons, ProviderSteps, canLeaveStep, useProviderSignIn } from "./ProviderSignIn";
 import { useLocalUpgrade } from "./useLocalUpgrade";
 import { InvitationEntry, useInvitationSignup } from "./InvitationEntry";
 
@@ -40,6 +44,7 @@ export default function CloudAuthModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const twoFactor = useTwoFactorChallenge();
+  const passwordPrompt = usePasswordPrompt();
 
   useEffect(() => {
     if (!open) return;
@@ -48,9 +53,39 @@ export default function CloudAuthModal() {
     twoFactor.cancel();
   }, [open, isReauth]);
 
+  const isRegister = mode === "register";
+  const finished = () => {
+    onClose();
+    setEmail("");
+    setPassword("");
+    setConfirm("");
+  };
+  const providerServer = resolveServerUrl(serverUrl);
+  const provider = useProviderSignIn({
+    serverUrl: providerServer,
+    credential: invite.credential,
+    registering: isRegister,
+    newPassword: isAdd || upgrade.passwordMode === "new" ? "generated" : upgrade.passwordMode === "none" ? "stored" : "typed",
+    register: async (address, secret, credential) => {
+      if (isAdd) {
+        const { account } = await invite.askOnClosed(() =>
+          authenticateServerAccount("register", address, secret, providerServer, credential))();
+        return { accountId: account.account_id, open: async () => { await addAccount(account); onClose(); } };
+      }
+      await invite.askOnClosed(() => upgrade.link(address, providerServer, secret, credential))();
+      return { accountId: await getAccountId(), open: async () => finished() };
+    },
+    signIn: (address, secret, linkTicket) => isAdd
+      ? twoFactor.run(() => authenticateServerAccount("signin", address, secret, providerServer, {}, linkTicket),
+          async ({ account }) => { await addAccount(account); onClose(); })
+      : twoFactor.run(() => upgrade.signIn(address, providerServer, secret, linkTicket), finished),
+    showForm: () => setMode("register"),
+  }, open && !isReauth && upgrade.ready);
+
+  useEffect(() => { if (!open) provider.cancel(); }, [open]);
+
   if (!open) return null;
 
-  const isRegister = mode === "register";
   // Adding creates an account from nothing, so it needs a password of its own.
   const needsNewPassword = isRegister && (isAdd || upgrade.passwordMode === "new");
   const needsCurrentPassword = isRegister && !isAdd && upgrade.passwordMode === "current";
@@ -73,23 +108,18 @@ export default function CloudAuthModal() {
     const invalidPassword = needsNewPassword ? newPasswordProblem(password, confirm, t) : "";
     if (invalidPassword) { setError(invalidPassword); return; }
 
-    const finished = () => {
-      onClose();
-      setEmail("");
-      setPassword("");
-      setConfirm("");
-    };
-
     setLoading(true);
     setError("");
     try {
       if (isReauth) {
-        await twoFactor.run(() => login(password), async () => { await upgrade.connected(syncNow); finished(); });
+        await twoFactor.run(() => login(passwordPrompt.read(password)), async () => { await upgrade.connected(syncNow); finished(); });
       } else if (isAdd) {
         // Nothing of the current session is touched until the server accepts these.
         await twoFactor.run(
           invite.askOnClosed(() =>
-            authenticateServerAccount(isRegister ? "register" : "signin", accountEmail, password, normalizedUrl, invite.credential)),
+            isRegister
+              ? authenticateServerAccount("register", accountEmail, password, normalizedUrl, invite.credential)
+              : tryAsTyped(password, (typed) => authenticateServerAccount("signin", accountEmail, typed, normalizedUrl))),
           async ({ account }) => {
             await addAccount(account);
             onClose();
@@ -99,7 +129,7 @@ export default function CloudAuthModal() {
         await invite.askOnClosed(() => upgrade.link(accountEmail, normalizedUrl, password, invite.credential))();
         finished();
       } else {
-        await twoFactor.run(() => upgrade.signIn(email, normalizedUrl, password), finished);
+        await twoFactor.run(() => tryAsTyped(password, (typed) => upgrade.signIn(email, normalizedUrl, typed)), finished);
       }
     } catch (err) {
       setError(accountErrorText(err, t));
@@ -121,7 +151,7 @@ export default function CloudAuthModal() {
 
   return (
     <HeroDialog
-      onClose={onClose}
+      onClose={provider.step && !canLeaveStep(provider) ? () => {} : onClose}
       icon="lucide:cloud"
       title={title}
       body={description}
@@ -131,10 +161,17 @@ export default function CloudAuthModal() {
       {twoFactor.challenge ? (
         <TwoFactorStep
           challenge={twoFactor.challenge}
-          onCancel={twoFactor.cancel}
+          onCancel={() => { twoFactor.cancel(); provider.cancel(); }}
           inputClassName={AUTH_INPUT_CLASS}
           buttonClassName="py-2.5"
         />
+      ) : provider.step ? (
+        <div>
+          <ProviderSteps flow={provider} inputClassName={AUTH_INPUT_CLASS} />
+          {canLeaveStep(provider) && provider.step.kind !== "browser" && (
+            <DialogButton tone="ghost" onClick={provider.cancel} className="w-full mt-2">{t("layout.auth.back")}</DialogButton>
+          )}
+        </div>
       ) : (<>
       {!isReauth && <div className="flex rounded-lg overflow-hidden border border-(--t-border)">
         {(["signin", "register"] as CloudAuthMode[]).map((next) => {
@@ -153,11 +190,19 @@ export default function CloudAuthModal() {
         })}
       </div>}
 
+      {provider.providers.length > 0 && !isReauth && (
+        <div className="-mb-4">
+          <ProviderButtons flow={provider} compact disabled={loading} />
+          {isRegister && <AgreeToTerms />}
+          <OrDivider />
+        </div>
+      )}
+
       <form onSubmit={submit} className="space-y-2">
         <AuthInput type="email" placeholder={t("layout.auth.emailPlaceholder")} value={accountEmail} onChange={setEmail}
           autoFocus={!isReauth} disabled={isReauth || emailLocked} />
         {(!isRegister || needsCurrentPassword) && (
-          <AuthInput type="password" placeholder={t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
+          <AuthInput type="password" placeholder={isReauth ? passwordPrompt.placeholder : t("layout.auth.masterPasswordPlaceholder")} value={password} onChange={setPassword}
             autoFocus={isReauth} />
         )}
         {needsNewPassword && (

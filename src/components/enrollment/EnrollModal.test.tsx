@@ -67,8 +67,8 @@ vi.mock("@/services/sync", () => ({
 vi.mock("@/stores/subscriptionStore", () => ({
   useSubscriptionStore: (sel: (s: unknown) => unknown) => sel({ load: vi.fn(async () => {}) }),
 }));
-vi.mock("@/services/passkeyRoundTrip", async (orig) => ({
-  ...(await orig<typeof import("@/services/passkeyRoundTrip")>()),
+vi.mock("@/services/browserRoundTrip", async (orig) => ({
+  ...(await orig<typeof import("@/services/browserRoundTrip")>()),
   passkeyRoundTrip: h.passkeyRoundTrip,
 }));
 vi.mock("@/services/enrollment/enrollmentPublic", async (orig) => ({
@@ -283,7 +283,7 @@ test("closing before submit adds nothing", async () => {
   expectNothingSent();
 });
 
-test("passwordless local account sets a master password then links with the credential", async () => {
+test("passwordless local account links with its new password and the credential", async () => {
   h.mode = "local-nopassword";
   h.secret = "none";
   h.linkToCloud.mockImplementation(async () => { h.order.push("linkToCloud"); return PENDING; });
@@ -293,8 +293,7 @@ test("passwordless local account sets a master password then links with the cred
   type("layout.auth.confirmPasswordPlaceholder", PASSWORD);
   submit();
   await approvalShown();
-  expect(h.order).toEqual(["setMasterPassword", "linkToCloud"]);
-  expect(h.setMasterPassword).toHaveBeenCalledWith(PASSWORD);
+  expect(h.order).toEqual(["linkToCloud"]);
   expect(h.linkToCloud).toHaveBeenCalledWith("jdoe@acme.com", TOKEN.serverUrl, h.leaveLanGroup, PASSWORD, { enrollment: CREDENTIAL });
   expect(h.redeemEnrollment).not.toHaveBeenCalled();
   expect(h.addAccount).not.toHaveBeenCalled();
@@ -344,7 +343,7 @@ test("local account sign in shows replace confirm first", async () => {
   submit();
   fireEvent.click(await screen.findByText("layout.enroll.replace.confirm"));
   await approvalShown();
-  expect(h.signInToCloud).toHaveBeenCalledWith("jdoe@acme.com", PASSWORD, TOKEN.serverUrl, h.leaveLanGroup);
+  expect(h.signInToCloud).toHaveBeenCalledWith("jdoe@acme.com", PASSWORD, TOKEN.serverUrl, h.leaveLanGroup, undefined);
   expect(h.redeemEnrollment).toHaveBeenCalledWith(TOKEN, "active");
   expect(h.linkToCloud).not.toHaveBeenCalled();
 });

@@ -87,8 +87,10 @@ export function useIsMobile(): boolean {
 
 const PLATFORM_NAMES: Record<string, string> = { linux: "Linux", macos: "macOS", windows: "Windows", android: "Android", ios: "iOS" };
 
+export const knownPlatformName = (platform: string | null): string | undefined => PLATFORM_NAMES[platform ?? ""];
+
 export function platformName(platform: string): string {
-  return PLATFORM_NAMES[platform] ?? platform;
+  return knownPlatformName(platform) ?? platform;
 }
 
 const HW_KEYBOARD_ATTR = "data-hw-keyboard";

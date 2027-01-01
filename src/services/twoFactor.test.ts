@@ -22,7 +22,7 @@ vi.mock("@/services/account", () => ({
   deriveAuthKey: async (password: string) => `AUTH(${password})`,
 }));
 
-vi.mock("@/services/passkeyRoundTrip", () => ({ passkeyRoundTrip: h.passkeyRoundTrip }));
+vi.mock("@/services/browserRoundTrip", () => ({ passkeyRoundTrip: h.passkeyRoundTrip }));
 
 import {
   addPasskey, beginTwoFactorSetup, enableTwoFactor, factorMethods, getFactors, passkeyStepUp, regenerateRecoveryCodes,
