@@ -70,6 +70,7 @@ const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
   pre_command: text,
   post_command: text,
   pre_snippet_id: text,
+  pre_command_mode: hidden("set along with pre_command or pre_snippet_id"),
   post_snippet_id: text,
   ask_vars_each_time: flag,
   login_scripts: narrowed(

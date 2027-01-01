@@ -58,6 +58,7 @@ fn merge_form_into_connection(existing: &Connection, data: ConnectionFormData) -
         pre_command: data.pre_command,
         post_command: data.post_command,
         pre_snippet_id: data.pre_snippet_id,
+        pre_command_mode: data.pre_command_mode,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
         login_scripts: data.login_scripts,
@@ -154,7 +155,7 @@ connection_clocks! {
     simple: [
         name, host, port, username, auth_type, tags, identity_id, key_id,
         folder_id, vault_id, agent_forwarding, legacy_algorithms, pre_command, post_command,
-        pre_snippet_id, post_snippet_id, ask_vars_each_time, login_scripts, login_steps,
+        pre_snippet_id, pre_command_mode, post_snippet_id, ask_vars_each_time, login_scripts, login_steps,
         terminal_encoding, distro, icon, ping_disabled, share_connection,
         shell_integration, keepalive_preset, auth_timeout_secs, detected_ports, forward_ports, persist_session, proxy, port_knock, netbird, wake_on_lan, ssh_agent, connection_type, serial_port, serial_baud,
         serial_data_bits, serial_parity, serial_stop_bits, serial_flow_control,
@@ -216,6 +217,7 @@ fn build_connection(
         pre_command: data.pre_command,
         post_command: data.post_command,
         pre_snippet_id: data.pre_snippet_id,
+        pre_command_mode: data.pre_command_mode,
         post_snippet_id: data.post_snippet_id,
         ask_vars_each_time: data.ask_vars_each_time,
         login_scripts: data.login_scripts,
@@ -400,6 +402,7 @@ mod tests {
             pre_command: Some("pre".into()),
             post_command: Some("post".into()),
             pre_snippet_id: None,
+            pre_command_mode: Some("custom".into()),
             post_snippet_id: None,
             ask_vars_each_time: false,
             login_scripts: Some(vec![LoginScript {
@@ -481,6 +484,7 @@ mod tests {
             pre_command: Some("pre2".into()),
             post_command: Some("post2".into()),
             pre_snippet_id: Some("snip-pre".into()),
+            pre_command_mode: Some("inherit".into()),
             post_snippet_id: Some("snip-post".into()),
             ask_vars_each_time: true,
             login_scripts: None,
@@ -621,6 +625,30 @@ mod tests {
         bump_changed_clocks(&merged, &mut next, "2026-03-03T00:00:00Z");
         assert_eq!(next.port_knock.as_ref().unwrap().window_secs, Some(30));
         assert_eq!(next.clocks["port_knock"], "2026-03-03T00:00:00Z");
+    }
+
+    #[test]
+    fn pre_command_mode_round_trips_and_bumps_its_clock() {
+        let existing = sample_connection();
+        assert_eq!(existing.pre_command_mode.as_deref(), Some("custom"));
+
+        let mut form = sample_form();
+        form.pre_command = None;
+        form.pre_snippet_id = None;
+        form.pre_command_mode = Some("inherit".into());
+        let mut merged = merge_form_into_connection(&existing, form);
+        assert_eq!(merged.pre_command_mode.as_deref(), Some("inherit"));
+        bump_changed_clocks(&existing, &mut merged, "2026-04-04T00:00:00Z");
+        assert_eq!(merged.clocks["pre_command_mode"], "2026-04-04T00:00:00Z");
+
+        let built = build_connection(
+            "c".into(),
+            every_field_form(),
+            "2026-04-04T00:00:00Z",
+            None,
+            None,
+        );
+        assert_eq!(built.pre_command_mode, every_field_form().pre_command_mode);
     }
 
     // ── merge_form_into_connection ──────────────────────────────────────────
@@ -880,6 +908,7 @@ mod tests {
             "post_command",
             "post_snippet_id",
             "pre_command",
+            "pre_command_mode",
             "pre_snippet_id",
             "port_knock",
             "proxy",
@@ -908,7 +937,7 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(keys, expected);
-        assert_eq!(keys.len(), 56);
+        assert_eq!(keys.len(), 57);
     }
 
     /// Phase 1 reconciliation: the clocks seeded for a brand-new connection
@@ -929,6 +958,6 @@ mod tests {
         let bumpable: HashSet<String> = new.clocks.into_keys().collect();
 
         assert_eq!(seeded, bumpable);
-        assert_eq!(seeded.len(), 56);
+        assert_eq!(seeded.len(), 57);
     }
 }

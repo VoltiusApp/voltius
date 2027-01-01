@@ -4,6 +4,7 @@ import { useConnectivitySettingsStore } from "@/stores/connectivitySettingsStore
 import { useLocaleStore } from "@/stores/localeStore";
 import { adminDefault, isLocked } from "@/stores/policyStore";
 import { usePluginRegistryStore } from "@/stores/pluginRegistryStore";
+import { useHostCommandSettingsStore } from "@/stores/hostCommandSettingsStore";
 import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { useTerminalSettingsStore } from "@/stores/terminalSettingsStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -20,6 +21,7 @@ const BUILT_IN: Record<string, () => unknown> = {
   "appSettings.sftp.autoRefreshIntervalMs": () => useSftpSettingsStore.getInitialState().autoRefreshIntervalMs,
   "appSettings.plugins.overrides": () => usePluginRegistryStore.getInitialState().overrides,
   "appSettings.keepalivePreset": () => useConnectivitySettingsStore.getInitialState().keepalivePreset,
+  "appSettings.preCommand": () => useHostCommandSettingsStore.getInitialState().globalPreCommand,
   "appSettings.authTimeoutSecs": () => useConnectivitySettingsStore.getInitialState().authTimeoutSecs,
   "appSettings.detachedTtlHours": () => useConnectivitySettingsStore.getInitialState().detachedTtlHours,
   "appSettings.detectedPorts": () => useConnectivitySettingsStore.getInitialState().detectedPorts,

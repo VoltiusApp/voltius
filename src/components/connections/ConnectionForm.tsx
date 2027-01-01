@@ -271,7 +271,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const [detectingDistro, setDetectingDistro] = useState(false);
   const [distroError, setDistroError] = useState("");
   const [distroRefusedCommand, setDistroRefusedCommand] = useState<string>();
-  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || savedLoginScripts(initial).length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
+  const hasAdvanced = !!(initial?.jump_hosts?.length || initial?.env_vars?.length || initial?.pre_command || initial?.post_command || initial?.pre_snippet_id || initial?.post_snippet_id || initial?.pre_command_mode === "custom" || savedLoginScripts(initial).length || initial?.terminal_encoding || initial?.agent_forwarding || initial?.legacy_algorithms || initial?.ping_disabled || initial?.share_connection || initial?.shell_integration !== undefined || initial?.keepalive_preset || initial?.auth_timeout_secs || initial?.detected_ports || initial?.persist_session !== undefined || initial?.proxy || initial?.port_knock?.enabled || initial?.netbird || initial?.wake_on_lan);
   const [showAdvanced, setShowAdvanced] = useState(hasAdvanced);
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -468,6 +468,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       post_command: hostCommands.postCommand.trim() || undefined,
       pre_snippet_id: hostCommands.preSnippetId,
       post_snippet_id: hostCommands.postSnippetId,
+      pre_command_mode: hostCommands.preCommandMode,
       ask_vars_each_time: hostCommands.askVarsEachTime,
       ...loginScripts.toSave,
       terminal_encoding: hostCommands.terminalEncoding || undefined,
@@ -558,7 +559,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.preCommandMode, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {

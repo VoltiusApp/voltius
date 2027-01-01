@@ -35,7 +35,11 @@
         "missingSnippet": "Snippet nicht gefunden",
         "askEachTime": "Jedes Mal nach Variablen fragen",
         "pickerTitle": "Snippet auswählen",
-        "searchPlaceholder": "Snippets durchsuchen…"
+        "searchPlaceholder": "Snippets durchsuchen…",
+        "preScopeLabel": "Befehl vor der Sitzung",
+        "followGlobal": "Globalem folgen",
+        "custom": "Eigener",
+        "globalHint": "Wird unter Einstellungen > Hosts einmal gesetzt. Jeder Host auf „Globalem folgen“ führt ihn aus; bei einem Team-Host gilt der globale Befehl des verbindenden Geräts."
       }
     },
     "loginScripts": {

@@ -35,7 +35,11 @@
         "missingSnippet": "未找到代码片段",
         "askEachTime": "每次都询问变量",
         "pickerTitle": "选择代码片段",
-        "searchPlaceholder": "搜索代码片段…"
+        "searchPlaceholder": "搜索代码片段…",
+        "preScopeLabel": "会话前置命令",
+        "followGlobal": "跟随全局",
+        "custom": "自定义",
+        "globalHint": "在“设置 → 主机 → 全局会话前置命令”中统一修改。选择“跟随全局”的主机都会运行它；团队主机上使用各连接设备自己的全局命令。"
       }
     },
     "loginScripts": {

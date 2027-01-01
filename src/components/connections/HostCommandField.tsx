@@ -16,9 +16,13 @@ export interface HostCommandFieldProps {
   onChangeSnippetId: (v: string | undefined) => void;
   vaultId?: string;
   connectionId?: string;
+  /** Hide the snippet picker: a global command has no vault of its own. */
+  snippetPicker?: boolean;
+  /** Show the command without letting it be edited here. */
+  readOnly?: boolean;
 }
 
-export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId, connectionId }: HostCommandFieldProps) {
+export function HostCommandField({ slot, text, snippetId, onChangeText, onChangeSnippetId, vaultId, connectionId, snippetPicker = true, readOnly = false }: HostCommandFieldProps) {
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [search, setSearch] = useState("");
@@ -51,15 +55,25 @@ export function HostCommandField({ slot, text, snippetId, onChangeText, onChange
     );
   }
 
+  const input = (
+    <input
+      value={text}
+      onChange={(e) => onChangeText(e.target.value)}
+      placeholder={placeholder}
+      disabled={readOnly}
+      className="form-input flex-1 px-2.5 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary) disabled:opacity-50"
+    />
+  );
+
+  // A global command has no vault of its own, so there is no snippet to pick.
+  if (!snippetPicker) {
+    return <div className="flex items-center gap-1.5">{input}</div>;
+  }
+
   return (
     <>
       <div ref={rowRef} className="flex items-center gap-1.5">
-        <input
-          value={text}
-          onChange={(e) => onChangeText(e.target.value)}
-          placeholder={placeholder}
-          className="form-input flex-1 px-2.5 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
-        />
+        {input}
         <button
           type="button"
           title={t("connections.common.hostCommand.useSnippet")}

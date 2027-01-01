@@ -236,6 +236,9 @@ export interface LoginScript {
   source?: LoginScriptSource;
 }
 
+/** Where a host's session pre-command comes from: the global default, or its own fields. */
+export type HostCommandMode = "inherit" | "custom";
+
 export interface Connection {
   id: string;
   name?: string;
@@ -260,6 +263,8 @@ export interface Connection {
   pre_command?: string;
   post_command?: string;
   pre_snippet_id?: string;
+  /** `inherit` runs the global session pre-command; absent on a host saved before it existed. */
+  pre_command_mode?: HostCommandMode;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
   login_scripts?: LoginScript[];
@@ -325,6 +330,8 @@ export interface ConnectionFormData {
   pre_command?: string;
   post_command?: string;
   pre_snippet_id?: string;
+  /** `inherit` runs the global session pre-command; absent on a host saved before it existed. */
+  pre_command_mode?: HostCommandMode;
   post_snippet_id?: string;
   ask_vars_each_time?: boolean;
   login_scripts?: LoginScript[];

@@ -198,6 +198,7 @@ export default function HostsSection() {
           id="connectivity.keepalivePreset"
           desc={t("settings.hosts.keepalive.desc", { detail: t(KEEPALIVE_PRESETS[keepalivePreset].detailKey) })}
         />
+        <Setting id="connectivity.preCommand" />
         <Setting id="connectivity.authTimeoutSecs" />
         <div>
           <ProxyFields

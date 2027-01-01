@@ -81,7 +81,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
 
   const shell = useConnectionFormShell(initial, placement);
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
-  const hostCommands = useHostCommandFields(initial, vaultId);
+  const hostCommands = useHostCommandFields(initial, vaultId, "custom");
   const loginScripts = useLoginScriptsField(initial, vaultId);
   const storedSecrets = useStoredSecrets(
     initial?.id,
@@ -118,6 +118,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
         post_command: hostCommands.postCommand.trim() || undefined,
         pre_snippet_id: hostCommands.preSnippetId,
         post_snippet_id: hostCommands.postSnippetId,
+        pre_command_mode: hostCommands.preCommandMode,
         ask_vars_each_time: hostCommands.askVarsEachTime,
         ...loginScripts.toSave,
         terminal_encoding: hostCommands.terminalEncoding || undefined,
@@ -145,7 +146,7 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
   }, [_markDirty]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, tags, folderId, vaultId, notes]);
+  useEffect(() => schedule(), [name, serialPort, baud, customBaud, useCustomBaud, dataBits, parity, stopBits, flowControl, autoReconnect, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.preCommandMode, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, tags, folderId, vaultId, notes]);
 
   useImperativeHandle(ref, () => ({ flush, isDirty: () => userEditedRef.current }), [flush]);
 

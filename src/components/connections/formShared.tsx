@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
-import type { Connection, NewObjectPlacement } from "@/types";
+import type { Connection, HostCommandMode, NewObjectPlacement } from "@/types";
 import { useConnectionStore } from "@/stores/connectionStore";
+import { useHostCommandSettingsStore } from "@/stores/hostCommandSettingsStore";
+import { preCommandMode as preCommandModeOf } from "@/services/hostCommand";
 import { clearRememberedVars } from "@/stores/hostCommandVarsStore";
 import { useRunnableSnippets } from "@/hooks/useAllSnippets";
 import { resolveVaultIdForSave } from "@/hooks/useWritableVaultIds";
@@ -97,12 +99,15 @@ export interface HostCommandFieldsState {
   postCommand: string;
   preSnippetId?: string;
   postSnippetId?: string;
+  /** Whether the pre-command is the host's own or the shared one every inheriting host runs. */
+  preCommandMode: HostCommandMode;
   askVarsEachTime: boolean;
   terminalEncoding: string;
   setPreCommand: (v: string) => void;
   setPostCommand: (v: string) => void;
   setPreSnippetId: (v: string | undefined) => void;
   setPostSnippetId: (v: string | undefined) => void;
+  setPreCommandMode: (v: HostCommandMode) => void;
   setAskVarsEachTime: (v: boolean) => void;
   setTerminalEncoding: (v: string) => void;
 }
@@ -210,13 +215,20 @@ export function GreyedGroup({ reason, children }: { reason?: string; children: R
 }
 
 /** The pre/post command state both forms keep and submit. A vault change drops snippets left outside it. */
-export function useHostCommandFields(initial: Connection | undefined, formVaultId: string): HostCommandFieldsState {
+export function useHostCommandFields(
+  initial: Connection | undefined,
+  formVaultId: string,
+  /** What a new host starts on: serial hosts opt in, everything else follows. */
+  defaultPreCommandMode: HostCommandMode = "inherit",
+): HostCommandFieldsState {
   const vaultId = resolveVaultIdForSave(formVaultId);
   const snippets = useRunnableSnippets();
   const [preCommand, setPreCommand] = useState(initial?.pre_command ?? "");
   const [postCommand, setPostCommand] = useState(initial?.post_command ?? "");
   const [preSnippetId, setPreSnippetId] = useState(initial?.pre_snippet_id);
   const [postSnippetId, setPostSnippetId] = useState(initial?.post_snippet_id);
+  const [preCommandMode, setPreCommandMode] = useState<HostCommandMode>(() =>
+    initial ? preCommandModeOf(initial) : defaultPreCommandMode);
   const [askVarsEachTime, setAskVarsEachTime] = useState(initial?.ask_vars_each_time ?? false);
   const [terminalEncoding, setTerminalEncoding] = useState(initial?.terminal_encoding ?? "");
   const prevVaultIdRef = useRef(vaultId);
@@ -229,8 +241,8 @@ export function useHostCommandFields(initial: Connection | undefined, formVaultI
     if (outside(postSnippetId)) setPostSnippetId(undefined);
   }, [vaultId, snippets, preSnippetId, postSnippetId]);
   return {
-    vaultId, preCommand, postCommand, preSnippetId, postSnippetId, askVarsEachTime, terminalEncoding,
-    setPreCommand, setPostCommand, setPreSnippetId, setPostSnippetId, setAskVarsEachTime, setTerminalEncoding,
+    vaultId, preCommand, postCommand, preSnippetId, postSnippetId, preCommandMode, askVarsEachTime, terminalEncoding,
+    setPreCommand, setPostCommand, setPreSnippetId, setPostSnippetId, setPreCommandMode, setAskVarsEachTime, setTerminalEncoding,
   };
 }
 
@@ -254,18 +266,49 @@ interface HostCommandFieldsProps {
 /** Pre/post host commands, the ask-vars-each-time opt-in, and the encoding picker. */
 export function HostCommandFields({ connectionId, fields, markDirty }: HostCommandFieldsProps) {
   const { t } = useTranslation();
+  const globalPre = useHostCommandSettingsStore((s) => s.globalPreCommand);
+  const inherit = fields.preCommandMode === "inherit";
   return (
     <>
       <SectionLabel className="pt-1">{t("connections.common.sessionCommands")}</SectionLabel>
-      <HostCommandField
-        slot="pre"
-        text={fields.preCommand}
-        snippetId={fields.preSnippetId}
-        onChangeText={(v) => { markDirty(); fields.setPreCommand(v); }}
-        onChangeSnippetId={(v) => { markDirty(); fields.setPreSnippetId(v); }}
-        vaultId={fields.vaultId}
-        connectionId={connectionId}
-      />
+      <SettingRow icon="lucide:terminal" label={t("connections.common.hostCommand.preScopeLabel")}>
+        <div className="w-40">
+          <FormSelect
+            compact
+            value={fields.preCommandMode}
+            options={[
+              { value: "inherit", label: t("connections.common.hostCommand.followGlobal") },
+              { value: "custom", label: t("connections.common.hostCommand.custom") },
+            ]}
+            onChange={(v) => { markDirty(); fields.setPreCommandMode(v as HostCommandMode); }}
+            ariaLabel={t("connections.common.hostCommand.preScopeLabel")}
+          />
+        </div>
+      </SettingRow>
+      {inherit ? (
+        // Edited in Settings > Hosts: changing the shared command from one host's
+        // form would silently apply it to every host that follows it.
+        <HostCommandField
+          slot="pre"
+          text={globalPre}
+          snippetId={undefined}
+          onChangeText={() => {}}
+          onChangeSnippetId={() => {}}
+          snippetPicker={false}
+          readOnly
+        />
+      ) : (
+        <HostCommandField
+          slot="pre"
+          text={fields.preCommand}
+          snippetId={fields.preSnippetId}
+          onChangeText={(v) => { markDirty(); fields.setPreCommand(v); }}
+          onChangeSnippetId={(v) => { markDirty(); fields.setPreSnippetId(v); }}
+          vaultId={fields.vaultId}
+          connectionId={connectionId}
+        />
+      )}
+      {inherit && <FormHint>{t("connections.common.hostCommand.globalHint")}</FormHint>}
       <HostCommandField
         slot="post"
         text={fields.postCommand}
@@ -276,7 +319,7 @@ export function HostCommandFields({ connectionId, fields, markDirty }: HostComma
         connectionId={connectionId}
       />
       <FormHint>{t("connections.common.sessionCommandsHint")}</FormHint>
-      {(fields.preSnippetId || fields.postSnippetId) && (
+      {((!inherit && fields.preSnippetId) || fields.postSnippetId) && (
         <label className="flex items-center gap-2 text-xs text-(--t-text-dim)">
           <input
             type="checkbox"

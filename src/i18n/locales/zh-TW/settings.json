@@ -946,7 +946,8 @@
       "settingKey": {
         "preferredShell": "預設 Shell",
         "pluginOverrides": "已啟用的外掛程式",
-        "themeLocation": "日出／日落位置"
+        "themeLocation": "日出／日落位置",
+        "preCommand": "全域工作階段前置命令"
       },
       "keyButton": {
         "hold": "將此設定保留在此裝置",
@@ -1595,6 +1596,11 @@
       "keepalive": {
         "title": "連線保持",
         "desc": "當伺服器停止回應時，判定工作階段中斷的速度。{{detail}}。可依個別主機覆寫。"
+      },
+      "preCommand": {
+        "title": "全域工作階段前置命令",
+        "desc": "每台跟隨全域的主機在工作階段開啟後執行它。需要個別設定的主機，請把「工作階段前置命令」改為「自訂」。",
+        "placeholder": "例如 cd /srv"
       },
       "authTimeout": {
         "title": "SSH 驗證逾時",

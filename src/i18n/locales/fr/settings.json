@@ -933,7 +933,8 @@
       "settingKey": {
         "preferredShell": "Shell par défaut",
         "pluginOverrides": "Plugins activés",
-        "themeLocation": "Position pour lever/coucher du soleil"
+        "themeLocation": "Position pour lever/coucher du soleil",
+        "preCommand": "Commande préalable de session globale"
       },
       "keyButton": {
         "hold": "Garder ce réglage sur cet appareil",
@@ -1366,6 +1367,11 @@
       "keepalive": {
         "title": "Keepalive",
         "desc": "Délai avant qu'une session soit considérée comme perdue lorsque le serveur cesse de répondre. {{detail}}. Peut être remplacé par hôte."
+      },
+      "preCommand": {
+        "title": "Commande préalable de session globale",
+        "desc": "S'exécute dans le shell de chaque hôte après son ouverture. Un hôte exécute sa propre commande dès que sa commande préalable est réglée sur « Personnalisée ».",
+        "placeholder": "Par exemple cd /srv"
       },
       "authTimeout": {
         "title": "Délai d'authentification SSH",

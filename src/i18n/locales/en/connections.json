@@ -35,7 +35,11 @@
         "missingSnippet": "Snippet not found",
         "askEachTime": "Ask for variables each time",
         "pickerTitle": "Choose a snippet",
-        "searchPlaceholder": "Search snippets…"
+        "searchPlaceholder": "Search snippets…",
+        "preScopeLabel": "Session pre-command",
+        "followGlobal": "Follow global",
+        "custom": "Custom",
+        "globalHint": "Set once in Settings > Hosts. Every host on Follow global runs it; on a team host, the connecting device's global command is used."
       }
     },
     "loginScripts": {

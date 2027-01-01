@@ -35,7 +35,11 @@
         "missingSnippet": "Kod parçacığı bulunamadı",
         "askEachTime": "Değişkenleri her seferinde sor",
         "pickerTitle": "Kod parçacığı seçin",
-        "searchPlaceholder": "Kod parçacıklarında ara…"
+        "searchPlaceholder": "Kod parçacıklarında ara…",
+        "preScopeLabel": "Oturum öncesi komut",
+        "followGlobal": "Geneli izle",
+        "custom": "Özel",
+        "globalHint": "Ayarlar > Ana Makineler'de bir kez ayarlanır. «Geneli izle» seçili her ana makine bunu çalıştırır; ekip ana makinesinde bağlanan aygıtın genel komutu kullanılır."
       }
     },
     "loginScripts": {

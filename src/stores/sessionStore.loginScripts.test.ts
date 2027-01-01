@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, test, expect, vi, beforeEach } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Connection } from "@/types";
+import { useHostCommandSettingsStore } from "@/stores/hostCommandSettingsStore";
 
 const own = { id: "c1", name: "box", host: "10.0.0.1", port: 22, username: "u", connection_type: "ssh", vault_id: "personal",
   login_scripts: [{ id: "1", expect: "\\$ ", send: "tmux a" }] } as unknown as Connection;
@@ -264,5 +265,54 @@ describe("serial login scripts", () => {
     await settle();
     expect(h.serialConnect).not.toHaveBeenCalled();
     expect(h.run.cancel).toHaveBeenCalled();
+  });
+});
+
+describe("global session pre-command", () => {
+  const saved = () => ({ scripts: own.login_scripts, mode: own.pre_command_mode, pre: own.pre_command });
+  const restore = (before: ReturnType<typeof saved>) => {
+    own.login_scripts = before.scripts;
+    own.pre_command_mode = before.mode;
+    own.pre_command = before.pre;
+  };
+
+  beforeEach(() => {
+    useHostCommandSettingsStore.setState({ globalPreCommand: "cd /srv" });
+  });
+
+  afterEach(() => {
+    useHostCommandSettingsStore.setState({ globalPreCommand: "" });
+  });
+
+  test("an inheriting host dials with the global command and probes for a fresh shell", async () => {
+    const before = saved();
+    own.login_scripts = undefined;
+    own.pre_command = undefined;
+    own.pre_command_mode = undefined;
+    try {
+      await useSessionStore.getState().connect("c1");
+      await settle();
+      expect(h.sshConnect).toHaveBeenCalledWith(
+        expect.objectContaining({ preCommand: "cd /srv", needFreshShell: true }),
+      );
+    } finally {
+      restore(before);
+    }
+  });
+
+  test("a host set to custom dials with its own command, not the global one", async () => {
+    const before = saved();
+    own.login_scripts = undefined;
+    own.pre_command = "uptime";
+    own.pre_command_mode = "custom";
+    try {
+      await useSessionStore.getState().connect("c1");
+      await settle();
+      expect(h.sshConnect).toHaveBeenCalledWith(
+        expect.objectContaining({ preCommand: "uptime", needFreshShell: true }),
+      );
+    } finally {
+      restore(before);
+    }
   });
 });
