@@ -1,19 +1,22 @@
+import type { ReactNode } from "react";
 import { Icon } from "@iconify/react";
+import { GREYED_CLASS, reasonTitle } from "@/components/shared/greyed";
 
 const SIZES = {
   page: { wrap: "flex-1 min-h-[320px] gap-5", tile: "w-16 h-16 rounded-2xl", icon: 28, button: "px-4 py-2 text-sm", plus: 14 },
   section: { wrap: "py-12 gap-3", tile: "w-12 h-12 rounded-xl", icon: 20, button: "px-3 py-1.5 text-xs", plus: 12 },
 };
 
-export interface EmptyStateAction { label: string; onClick: () => void; icon?: string }
+export interface EmptyStateAction { label: string; onClick: () => void; icon?: string; disabledReason?: string | null }
 
-export function EmptyState({ icon, title, body, action, links, size = "page" }: {
+export function EmptyState({ icon, title, body, action, links, size = "page", children }: {
   icon: string;
   title: string;
   body?: string;
   action?: EmptyStateAction | EmptyStateAction[];
   links?: { label: string; onClick: () => void; hint?: string }[];
   size?: keyof typeof SIZES;
+  children?: ReactNode;
 }) {
   const s = SIZES[size];
   const actions = action ? [action].flat() : [];
@@ -33,7 +36,9 @@ export function EmptyState({ icon, title, body, action, links, size = "page" }: 
               key={a.label}
               type="button"
               onClick={a.onClick}
-              className={`flex items-center gap-2 rounded-lg font-medium transition-colors bg-(--t-bg-elevated) hover:bg-(--t-bg-input-hover) text-(--t-accent) border border-(--t-border-hover) ${s.button}`}
+              disabled={!!a.disabledReason}
+              {...reasonTitle(a.disabledReason)}
+              className={`${GREYED_CLASS} flex items-center gap-2 rounded-lg font-medium transition-colors bg-(--t-bg-elevated) hover:bg-(--t-bg-input-hover) text-(--t-accent) border border-(--t-border-hover) ${s.button}`}
             >
               <Icon icon={a.icon ?? "lucide:plus"} width={s.plus} />
               {a.label}
@@ -51,6 +56,7 @@ export function EmptyState({ icon, title, body, action, links, size = "page" }: 
           ))}
         </div>
       )}
+      {children}
     </div>
   );
 }

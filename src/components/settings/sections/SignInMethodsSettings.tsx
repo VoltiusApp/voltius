@@ -8,7 +8,7 @@ import {
 import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { deriveAuthKey } from "@/services/account";
 import { getAccountId } from "@/services/authTokens";
-import type { OfferedProvider } from "@/services/providerNames";
+import { isCompanyProvider, type OfferedProvider } from "@/services/providerNames";
 import { askProvider, linkProvider, linkedProviders, unlinkProvider, type LinkedProvider } from "@/services/providerSignIn";
 import { readStoredPassword } from "@/services/recoveryKeyMemory";
 import { recoveryKeyState } from "@/services/recoveryKeyState";
@@ -39,6 +39,9 @@ export function SignInMethodsSettings({ usesRecoveryKey, twoFactorEnabled, onPas
   const reload = () => linkedProviders().then(setLinked).catch((e) => setError(messageOf(e)));
   useEffect(() => { if (offered.length) void reload(); }, [offered.length]);
 
+  // A company's provider is only connected from the sign-in screen, but can be let go here.
+  const companies = (linked ?? []).filter((l) => isCompanyProvider(l.provider)).map((l) => ({ id: l.provider, name: l.name ?? l.email }));
+
   const connect = async (provider: OfferedProvider) => {
     setError("");
     setWaiting(true);
@@ -58,7 +61,7 @@ export function SignInMethodsSettings({ usesRecoveryKey, twoFactorEnabled, onPas
     <div className="space-y-2">
       {offered.length > 0 && (
         <SettingsGroup title={t("settings.account.signInMethods.title")} divided>
-          {offered.map((provider) => {
+          {[...offered, ...companies].map((provider) => {
             const held = linked?.find((l) => l.provider === provider.id);
             return (
               <SettingRow key={provider.id} title={<span className="flex items-center gap-2"><ProviderIcon provider={provider.id} />{provider.name}</span>}

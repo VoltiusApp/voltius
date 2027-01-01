@@ -11,6 +11,7 @@ export type TeamVaultStatus =
   | "payment_required"
   | "update_required"
   | "awaiting_key"
+  | "company_sign_in"
   | "key_mismatch"
   | "undecryptable"
   | "error";
@@ -27,6 +28,7 @@ const BLOCKED_STATUSES = new Set<TeamVaultStatus>([
   "payment_required",
   "update_required",
   "awaiting_key",
+  "company_sign_in",
   "key_mismatch",
   "undecryptable",
   "error",

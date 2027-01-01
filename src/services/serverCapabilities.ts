@@ -27,6 +27,7 @@ interface ServerCapabilities {
   emailDelivery: boolean;
   signInProviders: OfferedProvider[];
   deviceApprovals: boolean;
+  companySignIn: boolean;
 }
 
 const UNKNOWN: ServerCapabilities = {
@@ -41,6 +42,7 @@ const UNKNOWN: ServerCapabilities = {
   emailDelivery: true,
   signInProviders: [],
   deviceApprovals: false,
+  companySignIn: false,
 };
 const useServerCapabilities = create<ServerCapabilities>(() => UNKNOWN);
 
@@ -50,7 +52,7 @@ let inFlight: Promise<void> | null = null;
 async function loadCapabilities(): Promise<void> {
   try {
     const meta = await fetchServerMeta("common.error.failedToLoadServerCapabilities");
-    const { team_secret_types: types, two_factor, passkeys, wrapped_secrets_cas, billing_enabled, multi_owner, permission_preview, email_delivery, external_sign_in } = meta;
+    const { team_secret_types: types, two_factor, passkeys, wrapped_secrets_cas, billing_enabled, multi_owner, permission_preview, email_delivery, external_sign_in, company_sign_in } = meta;
     fetchedAt = Date.now();
     useServerCapabilities.setState({
       twoFactor: two_factor === true,
@@ -62,6 +64,7 @@ async function loadCapabilities(): Promise<void> {
       emailDelivery: email_delivery !== false,
       signInProviders: offeredProviders(meta),
       deviceApprovals: Array.isArray(external_sign_in) && external_sign_in.length > 0,
+      companySignIn: company_sign_in === true,
       ...(Array.isArray(types)
         ? { advertisedSecretTypes: types.filter((t): t is string => typeof t === "string"), refusedSecretTypes: [] }
         : { advertisedSecretTypes: null }),

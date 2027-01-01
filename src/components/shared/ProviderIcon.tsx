@@ -1,5 +1,5 @@
 import { Icon } from "@iconify/react";
-import type { Provider } from "@/services/providerNames";
+import { isCompanyProvider, type Provider } from "@/services/providerNames";
 
 // Google's sign-in rules ask for its own four colours, so this one ignores the theme.
 const GOOGLE_PATHS = [
@@ -10,6 +10,7 @@ const GOOGLE_PATHS = [
 ] as const;
 
 export function ProviderIcon({ provider, size = 16 }: { provider: Provider; size?: number }) {
+  if (isCompanyProvider(provider)) return <Icon icon="lucide:building-2" width={size} className="shrink-0" aria-hidden="true" />;
   if (provider === "oidc") return <Icon icon="lucide:shield-check" width={size} className="shrink-0" aria-hidden="true" />;
   if (provider === "github") return <Icon icon="simple-icons:github" width={size} aria-hidden="true" />;
   return (

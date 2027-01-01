@@ -51,9 +51,9 @@ export const teamSecretCache = {
     byTeam.set(teamId, new Map(entries));
     markTeam(teamId, "hydrated");
   },
-  clearTeam: (teamId: string): void => {
+  clearTeam: (teamId: string, { keepUnsent = false } = {}): void => {
     byTeam.delete(teamId);
-    unsent.delete(teamId);
+    if (!keepUnsent) unsent.delete(teamId);
     markTeam(teamId, "cleared");
   },
   clearAll: (): void => {

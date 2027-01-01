@@ -18,6 +18,8 @@ const FILTER_ACTIONS = [
   "port_forward.updated", "port_forward.deleted", "vault.renamed", "vault.key_rotated", "role.created",
   "role.updated", "role.deleted", "connection.started", "connection.ended", "secret.viewed",
   "session.started", "session.ended", "session.joined", "team.lock_policy_set", "team.lock_policy_removed",
+  "team.company_sign_in_set", "team.company_sign_in_changed", "team.company_sign_in_removed",
+  "team.company_domain_verified", "team.company_domain_removed", "team.company_domain_lost",
 ];
 
 function getActionOptions(t: TFunction) {

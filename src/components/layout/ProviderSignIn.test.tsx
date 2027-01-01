@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 
 const h = vi.hoisted(() => ({
   askProvider: vi.fn(),
+  findCompany: vi.fn(),
+  company: false,
   requestApproval: vi.fn(),
   keeps: true,
   timeout: null as number | null,
@@ -13,7 +15,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }), Trans: () => null }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => h.offered }));
+vi.mock("@/services/providerSignIn", () => ({
+  askProvider: h.askProvider, findCompany: h.findCompany, signInOffer: async () => ({ providers: h.offered, company: h.company }),
+}));
 vi.mock("@/services/deviceApproval", () => ({ requestApproval: h.requestApproval }));
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.keeps }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string) => p === "ios" }));
@@ -27,6 +31,7 @@ vi.mock("@/services/browserRoundTrip", () => ({
   BrowserCancelledError: class extends Error {}, cancelBrowserRoundTrip: vi.fn(), passkeyRoundTrip: vi.fn(),
 }));
 
+import { expectedCompanyEntry } from "@/services/companyEntry";
 import { ExplainedInFormError } from "@/services/teamInvitation";
 import { ProviderButtons, ProviderSteps, useProviderSignIn, type ProviderHost } from "./ProviderSignIn";
 
@@ -61,6 +66,7 @@ beforeEach(() => {
   h.keeps = true;
   h.timeout = null;
   h.platform = "linux";
+  h.company = false;
   h.requestApproval.mockReturnValue({ password: new Promise(() => {}), cancel: vi.fn() });
 });
 
@@ -125,6 +131,38 @@ test("phones don't show the buttons yet", async () => {
   const { container } = render(<Host />);
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   expect(container.textContent).toBe("");
+});
+
+const ACME = { id: "team:5b0c", name: "Acme" };
+const askCompany = async () => {
+  h.company = true;
+  render(<Host />);
+  await screen.findByText("layout.provider.withCompany");
+  await press("layout.provider.withCompany");
+  type("layout.provider.workEmailPlaceholder", "jo@acme.example");
+  await press("layout.provider.continue");
+};
+
+test("a work address leads to its company, and the team waits for the account to open", async () => {
+  h.findCompany.mockResolvedValue(ACME);
+  h.askProvider.mockResolvedValue({ outcome: "new", email: "jo@acme.example", ticket: "T" });
+  await askCompany();
+  expect(h.findCompany).toHaveBeenCalledWith("https://s", "jo@acme.example");
+  await waitFor(() => expect(h.askProvider).toHaveBeenCalledWith("https://s", ACME));
+  await screen.findByText("layout.recoveryKey.title");
+  expect(expectedCompanyEntry()).toMatchObject({ teamId: "5b0c", name: "Acme", serverUrl: "https://s", email: "jo@acme.example" });
+});
+
+test("an address without a company keeps the form open", async () => {
+  h.findCompany.mockRejectedValue(new Error("unknown"));
+  await askCompany();
+  expect(await screen.findByText("unknown")).toBeTruthy();
+  expect(screen.getByPlaceholderText("layout.provider.workEmailPlaceholder")).toBeTruthy();
+});
+
+test("Google and GitHub sign-ins join no team", async () => {
+  await start({ outcome: "new", email: "a@b.co", ticket: "T" });
+  expect(expectedCompanyEntry()).toBeNull();
 });
 
 test("someone who came to sign in confirms before an account is created", async () => {

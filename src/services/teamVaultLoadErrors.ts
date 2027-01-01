@@ -33,7 +33,11 @@ export function classifyTeamObjectListError(err: unknown): TeamObjectListErrorAc
 const REVOKED_CODES = new Set(["forbidden", "payment_required", "awaiting_key", "key_mismatch"]);
 const REVOKED_STATUSES = new Set([402, 403, 404]);
 
+/** A 403 that ends with the member's next company sign-in. */
+export const isCompanySignInNeeded = (err: unknown): boolean => (err as { companySignIn?: boolean } | null)?.companySignIn === true;
+
 export function isAccessRevoked(err: unknown): boolean {
+  if (isCompanySignInNeeded(err)) return false;
   if (typeof err === "string") return REVOKED_CODES.has(err);
   const status = (err as { status?: number } | null)?.status;
   return status !== undefined && REVOKED_STATUSES.has(status);

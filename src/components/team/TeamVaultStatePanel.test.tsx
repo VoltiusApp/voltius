@@ -1,6 +1,8 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 
+const h = vi.hoisted(() => ({ platform: "linux", reopen: vi.fn(async () => {}) }));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (k: string, o?: Record<string, string>) => (o?.owner ? `${k} ${o.owner}` : k),
@@ -10,6 +12,12 @@ vi.mock("react-i18next", () => ({
 vi.mock("@iconify/react", () => ({ Icon: () => null }));
 vi.mock("@/services/teamVaultSync", () => ({ fetchTeamData: vi.fn(async () => {}) }));
 vi.mock("@/services/updater", () => ({ checkForUpdate: vi.fn(async () => {}) }));
+
+vi.mock("@/services/companySignIn", () => ({ reopenWithCompany: h.reopen }));
+vi.mock("@/utils/platform", async (orig) => ({
+  ...(await orig<typeof import("@/utils/platform")>()),
+  usePlatform: () => h.platform,
+}));
 
 import TeamVaultStatePanel from "./TeamVaultStatePanel";
 import { checkForUpdate } from "@/services/updater";
@@ -83,4 +91,30 @@ test("forbidden keeps the generic copy even for a lapsed member", () => {
   render(<TeamVaultStatePanel status="forbidden" teamId="t1" />);
   expect(screen.getByText("layout.mainPanel.teamVault.forbiddenTitle")).toBeTruthy();
   expect(screen.queryByText("layout.mainPanel.teamVault.planLapsedTitle")).toBeNull();
+});
+
+const WAITING: Team = {
+  ...TEAM,
+  company_sign_in: { provider: "team:t1", name: "Acme", required: true, max_age_days: 7, signed_in_at: null, open: false },
+};
+const companyButton = () => screen.getByText("layout.provider.continueWith").closest("button")!;
+
+test("a vault waiting for the company opens from its button, and a refusal is shown", async () => {
+  h.platform = "linux";
+  useTeamStore.setState({ teams: [WAITING] });
+  render(<TeamVaultStatePanel status="company_sign_in" teamId="t1" />);
+  expect(screen.getByText("layout.mainPanel.teamVault.companyBodyWeekly")).toBeTruthy();
+
+  h.reopen.mockRejectedValueOnce(new Error("refused"));
+  fireEvent.click(companyButton());
+  expect(h.reopen).toHaveBeenCalledWith(WAITING);
+  expect(await screen.findByText("refused")).toBeTruthy();
+});
+
+test("phones say where to sign in with the company", () => {
+  h.platform = "android";
+  useTeamStore.setState({ teams: [WAITING] });
+  render(<TeamVaultStatePanel status="company_sign_in" teamId="t1" />);
+  expect(companyButton().disabled).toBe(true);
+  expect(companyButton().title).toBe("layout.mainPanel.teamVault.companyOnComputer");
 });

@@ -8,8 +8,9 @@ import type { SignupCredential } from "@/services/account";
 import { accountErrorText } from "@/services/accountErrors";
 import { cancelBrowserRoundTrip } from "@/services/browserRoundTrip";
 import { requestApproval } from "@/services/deviceApproval";
-import type { OfferedProvider } from "@/services/providerNames";
-import { askProvider, providersOf, type ProviderResult } from "@/services/providerSignIn";
+import { expectCompanyEntry } from "@/services/companyEntry";
+import { isCompanyProvider, type OfferedProvider } from "@/services/providerNames";
+import { askProvider, findCompany, signInOffer, type ProviderResult, type SignInOffer } from "@/services/providerSignIn";
 import { generateRecoveryKey } from "@/services/recoveryKey";
 import { tryAsTyped } from "@/services/tryAsTyped";
 import { expectRecoveryKey, rememberRecoveryKey } from "@/services/recoveryKeyState";
@@ -17,12 +18,13 @@ import { ExplainedInFormError } from "@/services/teamInvitation";
 import { getEffectiveLockSettings } from "@/hooks/useEffectiveLockSettings";
 import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { keepsPlainPassword } from "@/services/vaultSecret";
-import { AgreeToTerms, ErrorMsg, INPUT_CLASS, Input, SubmitBtn } from "./authParts";
+import { AgreeToTerms, ErrorMsg, FormNote, INPUT_CLASS, Input, SubmitBtn } from "./authParts";
 
 type Existing = Extract<ProviderResult, { outcome: "known" }>;
 type Taken = Extract<ProviderResult, { outcome: "email_taken" }>;
 
 type Step =
+  | { kind: "company" }
   | { kind: "browser" }
   | { kind: "working" }
   | { kind: "create"; email: string; ticket: string }
@@ -50,13 +52,15 @@ const SERVER_TYPING_MS = 400;
 
 const hasMasterPassword = (found: Existing) => found.uses_recovery_key === false;
 
-function useProviders(serverUrl: string, enabled: boolean): OfferedProvider[] {
-  const [found, setFound] = useState<{ serverUrl: string; providers: OfferedProvider[] } | null>(null);
+const NOTHING_OFFERED: SignInOffer = { providers: [], company: false };
+
+function useSignInOffer(serverUrl: string, enabled: boolean): SignInOffer {
+  const [found, setFound] = useState<{ serverUrl: string; offer: SignInOffer } | null>(null);
   const first = useRef(true);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    const look = () => void providersOf(serverUrl).then((providers) => alive && setFound({ serverUrl, providers }));
+    const look = () => void signInOffer(serverUrl).then((offer) => alive && setFound({ serverUrl, offer }));
     const timer = setTimeout(look, first.current ? 0 : SERVER_TYPING_MS);
     first.current = false;
     return () => {
@@ -64,13 +68,13 @@ function useProviders(serverUrl: string, enabled: boolean): OfferedProvider[] {
       clearTimeout(timer);
     };
   }, [serverUrl, enabled]);
-  return found?.serverUrl === serverUrl ? found.providers : [];
+  return found?.serverUrl === serverUrl ? found.offer : NOTHING_OFFERED;
 }
 
 export function useProviderSignIn(host: ProviderHost, enabled = true) {
   const { t } = useTranslation();
   const platform = usePlatform();
-  const providers = useProviders(host.serverUrl, enabled && platform !== null && !isMobilePlatform(platform));
+  const { providers, company } = useSignInOffer(host.serverUrl, enabled && platform !== null && !isMobilePlatform(platform));
   const [provider, setProvider] = useState<OfferedProvider | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
@@ -140,6 +144,9 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
     void run(async (current) => {
       const found = await askProvider(host.serverUrl, chosen);
       if (!current()) return;
+      if (isCompanyProvider(chosen.id) && found.outcome !== "recently_deleted") {
+        expectCompanyEntry(chosen, { serverUrl: host.serverUrl, email: found.email });
+      }
       switch (found.outcome) {
         case "recently_deleted": throw new Error(t("layout.provider.recentlyDeleted"));
         case "new": return host.registering ? register(found.email, found.ticket) : setStep({ kind: "create", ...found });
@@ -148,6 +155,17 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
       }
     });
   };
+
+  const chooseCompany = () => {
+    setError("");
+    setStep({ kind: "company" });
+  };
+
+  const startCompany = (email: string) =>
+    run(async (current) => {
+      const found = await findCompany(host.serverUrl, email);
+      if (current()) start(found);
+    }, { kind: "company" });
 
   const approve = (found: Existing) => {
     setStep({ kind: "approve", found, digits: null, confirm: null });
@@ -178,7 +196,7 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
     run(() => tryAsTyped(typed, submit), back);
 
   return {
-    providers, provider, step, error, start, cancel, enterKey, approve,
+    providers, company, provider, step, error, start, chooseCompany, startCompany, cancel, enterKey, approve,
     create: (from: Extract<Step, { kind: "create" }>) => void run(() => register(from.email, from.ticket)),
     createWithLocalPassword: (from: Extract<Step, { kind: "localPassword" }>, password: string) =>
       run(async () => (await create(from, password, false)).open(), from),
@@ -220,6 +238,7 @@ export function ProviderButtons({ flow, compact = false, disabled = false }: { f
           );
         })}
       </div>
+      {flow.company && <AltLink label={t("layout.provider.withCompany")} onClick={flow.chooseCompany} disabled={disabled} />}
       <ErrorMsg msg={flow.error} />
     </div>
   );
@@ -252,8 +271,8 @@ function AltLink({ label, onClick, title, disabled }: { label: string; onClick: 
   );
 }
 
-function OneField({ secret = true, digits, placeholder, submitLabel, error, inputClassName, onSubmit }: {
-  secret?: boolean;
+function OneField({ type = "password", digits, placeholder, submitLabel, error, inputClassName, onSubmit }: {
+  type?: "password" | "text" | "email";
   /** Exactly this many digits. */
   digits?: number;
   placeholder: string;
@@ -274,7 +293,7 @@ function OneField({ secret = true, digits, placeholder, submitLabel, error, inpu
   };
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-2">
-      <Input type={secret ? "password" : "text"} placeholder={placeholder} value={value} onChange={setValue} autoFocus
+      <Input type={type} placeholder={placeholder} value={value} onChange={setValue} autoFocus
         className={digits ? `${inputClassName} font-mono tracking-wider` : inputClassName} />
       <ErrorMsg msg={error} />
       <SubmitBtn loading={busy} label={submitLabel} disabled={digits ? clean.length !== digits : !clean} />
@@ -289,6 +308,14 @@ export function ProviderSteps({ flow, inputClassName = INPUT_CLASS }: { flow: Fl
   const provider = flow.provider?.name;
   if (!step) return null;
   switch (step.kind) {
+    case "company":
+      return (
+        <>
+          <OneField type="email" placeholder={t("layout.provider.workEmailPlaceholder")} submitLabel={t("layout.provider.continue")} error={error}
+            inputClassName={inputClassName} onSubmit={flow.startCompany} />
+          <div className="mt-2"><FormNote icon="lucide:key-round">{t("layout.provider.companyNote")}</FormNote></div>
+        </>
+      );
     case "browser":
       return <PasskeyWaiting onCancel={flow.cancel} />;
     case "working":
@@ -334,7 +361,7 @@ export function ProviderSteps({ flow, inputClassName = INPUT_CLASS }: { flow: Fl
             </p>
           )}
           {step.confirm
-            ? <OneField secret={false} digits={3} placeholder={t("layout.provider.confirmPlaceholder")} submitLabel={t("layout.auth.signIn")}
+            ? <OneField type="text" digits={3} placeholder={t("layout.provider.confirmPlaceholder")} submitLabel={t("layout.auth.signIn")}
                 error={error} inputClassName={inputClassName} onSubmit={step.confirm} />
             : <Waiting label={t("layout.provider.waitingOther")} />}
           <AltLink label={t(hasMasterPassword(step.found) ? "layout.provider.usePassword" : "layout.provider.useKey")} onClick={() => flow.enterKey(step.found)} />

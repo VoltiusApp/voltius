@@ -10,7 +10,8 @@ import { FormSelect } from "@/components/shared/FormSelect";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { useLoadSchemas } from "../../shared/useLoadSchemas";
 import { ToolOption } from "../shared/ToolFrame";
-import { Field, TextField, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
+import { Field, TextField } from "@/components/shared/TextField";
+import { UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
 import { U, nameOf } from "./usersParts";
 
 const FIND_FROM = 12;

@@ -95,6 +95,14 @@ test.each([400, 402, 403, 404, 413, 426])("an upload the server refused (%s) sho
   expect(teamSecretCache.unsent("t1").size).toBe(0);
 });
 
+test("a value refused until the next company sign-in waits for it, also while the vault is closed", async () => {
+  h.saveTeamVaultSecret.mockRejectedValue(Object.assign(failing(403), { companySignIn: true }));
+  const err = await writeSecretAt("t1", "password:c1", "pw").catch((e) => e);
+  expect(err.pending).toBe(true);
+  teamSecretCache.clearTeam("t1", { keepUnsent: true });
+  expect([...teamSecretCache.unsent("t1")]).toEqual([["password:c1", "pw"]]);
+});
+
 test("a refused value the server never held is gone", async () => {
   h.saveTeamVaultSecret.mockRejectedValue(failing(403));
   await expect(writeSecretAt("t1", "password:c1", "pw")).rejects.toBeInstanceOf(TeamSecretUploadError);

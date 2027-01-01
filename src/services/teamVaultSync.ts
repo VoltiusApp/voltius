@@ -18,6 +18,7 @@
  * into a deletion for the whole team.
  */
 
+import { waitsForCompany } from "@/services/companyStanding";
 import { invoke } from "@/lib/invoke";
 import i18n from "@/i18n";
 import { wrapSessionKeyForUser, unwrapSessionKey, publishMyPublicKey } from "@/services/multiplayerService";
@@ -38,7 +39,7 @@ import {
   TeamVaultRefreshQueue,
   type TeamVaultRefreshOptions,
 } from "@/services/teamVaultRefresh";
-import { classifyTeamObjectListError, isAccessRevoked, isTeamKeyError } from "@/services/teamVaultLoadErrors";
+import { classifyTeamObjectListError, isAccessRevoked, isCompanySignInNeeded, isTeamKeyError } from "@/services/teamVaultLoadErrors";
 import {
   base64ToByteArray,
   bytesToBase64,
@@ -569,16 +570,30 @@ export async function fetchTeamData(teamId: string, options: TeamVaultRefreshOpt
 const ANSWERED_STATUSES = new Set<TeamVaultStatus>(["loaded", "forbidden", "plan_lapsed", "payment_required"]);
 
 async function _fetchTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
-  const { beginTeamAnswer, closeConnectionsLost } = await import("@/services/revokedConnections");
+  const { beginTeamAnswer, closeConnectionsLost, rememberConnections } = await import("@/services/revokedConnections");
   const before = beginTeamAnswer(teamId);
   const ok = await _loadTeamData(teamId, options);
   const status = useTeamVaultStateStore.getState().statusByTeamId[teamId];
   if (status && ANSWERED_STATUSES.has(status)) closeConnectionsLost(teamId, before);
+  // Open sessions outlast a company sign-in that ran out, but not a removal from the team while the vault is closed.
+  if (status === "company_sign_in") rememberConnections(teamId, before);
   return ok;
+}
+
+async function _waitsForCompany(teamId: string): Promise<boolean> {
+  const { useTeamStore } = await import("@/stores/teamStore");
+  return waitsForCompany(useTeamStore.getState().teams.find((t) => t.id === teamId));
 }
 
 async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
   const stateStore = useTeamVaultStateStore.getState();
+  const closeForCompany = async () => {
+    deleteTeamKey(teamId);
+    await clearTeamStoresAndSecrets(teamId, { keepUnsent: true });
+    stateStore.setStatus(teamId, "company_sign_in");
+    return false;
+  };
+  if (await _waitsForCompany(teamId)) return closeForCompany();
   const blockingLoad = shouldShowBlockingTeamVaultLoad(options);
   if (blockingLoad) stateStore.setStatus(teamId, "loading");
 
@@ -624,6 +639,7 @@ async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): 
       return true;
     }
   } catch (err) {
+    if (isCompanySignInNeeded(err)) return closeForCompany();
     if (options.background) {
       if (isAccessRevoked(err)) teamSecretCache.clearTeam(teamId);
       return false;
@@ -966,7 +982,7 @@ export async function teamIdsWithLocalData(): Promise<Set<string>> {
   return ids;
 }
 
-export async function clearTeamStoresAndSecrets(teamId: string): Promise<string[]> {
+export async function clearTeamStoresAndSecrets(teamId: string, { keepUnsent = false } = {}): Promise<string[]> {
   const {
     useConnectionStore, useIdentityStore, useKeyStore, useFolderStore,
     useSnippetStore, useSnippetFolderStore, usePortForwardingStore,
@@ -976,7 +992,7 @@ export async function clearTeamStoresAndSecrets(teamId: string): Promise<string[
   const pendingUploads = new Set(usePendingTeamSecretUploadStore.getState().keysByTeamId[teamId] ?? []);
   // Purge before clearing the stores: the key names come from the objects still in them.
   const failedKeys = await purgeTeamObjectSecrets(teamId, pendingUploads);
-  teamSecretCache.clearTeam(teamId);
+  teamSecretCache.clearTeam(teamId, { keepUnsent });
   const { useTeamObjectAccessStore } = await import("@/stores/teamObjectAccessStore");
   useTeamObjectAccessStore.getState().clearTeam(teamId);
 

@@ -5,9 +5,16 @@ import { emitConnectionsRevoked } from "@/services/connectionRevocations";
 import type { TeamObjectRecord } from "@/services/teamObjects";
 
 const listedByTeam = new Map<string, Set<string>>();
+const rememberedByTeam = new Map<string, string[]>();
 
 export function teamConnectionIds(teamId: string): string[] {
-  return (useConnectionStore.getState().teamConnections[teamId] ?? []).map((c) => c.id);
+  const listed = (useConnectionStore.getState().teamConnections[teamId] ?? []).map((c) => c.id);
+  return [...new Set([...listed, ...(rememberedByTeam.get(teamId) ?? [])])];
+}
+
+/** Keeps the hosts of a vault that closes without an answer about them, for the next `closeConnectionsLost`. */
+export function rememberConnections(teamId: string, ids: string[]): void {
+  rememberedByTeam.set(teamId, ids);
 }
 
 /** Call before asking the server; pass the result to `closeConnectionsLost` once it answers. */
@@ -43,5 +50,6 @@ function stillConnectable(teamId: string, connectionId: string): boolean {
 export function closeConnectionsLost(teamId: string, before: string[]): void {
   const revoked = new Set(before.filter((id) => !stillConnectable(teamId, id)));
   listedByTeam.delete(teamId);
+  rememberedByTeam.delete(teamId);
   if (revoked.size > 0) emitConnectionsRevoked(revoked);
 }

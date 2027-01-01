@@ -6,7 +6,8 @@ import { mysqlFamily, nameProblem, passwordProblem } from "@/lib/database/usersM
 import { FormSelect } from "@/components/shared/FormSelect";
 import { CARD_PANE } from "@/components/shared/paneFrame";
 import { ToolChoice, ToolOption } from "../shared/ToolFrame";
-import { Field, PasswordFields, TextField, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
+import { Field, TextField } from "@/components/shared/TextField";
+import { PasswordFields, UsersDialog, useConfirmStep, type DialogBase } from "./UsersDialog";
 import { U } from "./usersParts";
 
 export type CreateKind = "user" | "role" | "login" | "existing";
