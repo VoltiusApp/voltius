@@ -84,6 +84,16 @@ describe("connection mutation verbs", () => {
     });
   });
 
+  it.each([
+    ["port_knock", { enabled: true }, ["delay_ms", "settle_ms", "window_secs"]],
+    ["wake_on_lan", { mac: "00:11:22:33:44:55" }, ["wait_secs"]],
+  ])("refuses a negative duration in %s", (key, base, durations) => {
+    const { schema } = tool(makePorts().ports, "connection_update");
+    const parse = (extra: object) => schema.safeParse({ connectionId: "c1", settings: { [key]: { ...base, ...extra } } }).success;
+    expect(parse({})).toBe(true);
+    for (const name of durations) expect(parse({ [name]: -1 })).toBe(false);
+  });
+
   it("projects away fields outside the PluginConnection contract", async () => {
     const RAW = {
       ...MINE, id: "c3",

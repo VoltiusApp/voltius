@@ -252,13 +252,15 @@ async function listAllConnections(): Promise<PluginConnection[]> {
   return [...merged.values()];
 }
 
-/** Team connections are owned by a team vault, not the personal store that
- * `connectionService` writes to. Sending one through that path would write to a
- * record the server never sees, so plugin writes fail loudly instead. */
 /** A host that knocks without a saved sequence refuses every connection. */
 async function requireKnockSequence(settings: PluginConnectionInput["settings"], connectionId?: string) {
   if (!settings?.port_knock?.enabled) return;
-  if (connectionId && await getSecret(knockSequenceKey(connectionId)).catch(() => null)) return;
+  if (connectionId) {
+    const saved = await getSecret(knockSequenceKey(connectionId)).catch(() => {
+      throw new Error("The host's knock sequence could not be read, so port knocking was not turned on");
+    });
+    if (saved) return;
+  }
   throw new Error("Port knocking needs a knock sequence, which can only be set in the host's settings in Voltius");
 }
 
@@ -272,6 +274,9 @@ async function saveNewConnection(input: PluginConnectionInput): Promise<Connecti
   return connectionService.saveConnection(data);
 }
 
+/** Team connections are owned by a team vault, not the personal store that
+ * `connectionService` writes to. Sending one through that path would write to a
+ * record the server never sees, so plugin writes fail loudly instead. */
 function refuseTeamWrite(connectionId: string, verb: string) {
   if (teamConnectionList().some((c) => c.id === connectionId)) {
     throw new Error(`Connection ${connectionId} belongs to a team vault and cannot be ${verb} by a plugin`);
@@ -1129,7 +1134,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         if (ownedFieldsChanged(conn, { ...data, ...data.settings } as Partial<ConnectionFormData>, managedOwnedOf(connId)).length > 0) {
           throw new Error("Managed by ~/.ssh/config; detach it first");
         }
-        await requireKnockSequence(data.settings, connId);
+        if (!conn.port_knock?.enabled) await requireKnockSequence(data.settings, connId);
         // connection_update is a near-total replace: every field absent from the
         // payload is wiped, so a partial patch has to ride the full record.
         const base = connectionToFormData(conn);

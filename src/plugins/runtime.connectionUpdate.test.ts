@@ -37,9 +37,11 @@ const dbStored = {
   database: { engine: "postgres", database: "shop", read_only: true, ca_pem: "PEM" },
 };
 
+const knockStored = { ...stored, id: "k1", port_knock: { enabled: true } };
+
 const updateConnection = vi.fn(async (_id: string, _data: Record<string, unknown>) => {});
 vi.mock("@/services/connections", () => ({
-  listConnections: vi.fn(async () => [stored, dbStored]),
+  listConnections: vi.fn(async () => [stored, dbStored, knockStored]),
   updateConnection: (id: string, data: Record<string, unknown>) => updateConnection(id, data),
   saveConnection: vi.fn(async () => stored),
 }));
@@ -99,6 +101,21 @@ describe("api.connections.update", () => {
     await api.connections.update("c1", { settings });
     expect(getSecret).toHaveBeenLastCalledWith("knock_sequence:c1");
     expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
+  });
+
+  test("a host that already knocks can be changed without reading its sequence", async () => {
+    getSecret.mockClear();
+    const settings = { port_knock: { enabled: true, delay_ms: 200 } };
+    await load("agent-knock-on").connections.update("k1", { settings });
+    expect(getSecret).not.toHaveBeenCalled();
+    expect(updateConnection.mock.calls[0][1]).toMatchObject(settings);
+  });
+
+  test("a knock sequence that can't be read is not reported as missing", async () => {
+    getSecret.mockRejectedValueOnce(new Error("locked"));
+    await expect(load("agent-knock-unread").connections.update("c1", { settings: { port_knock: { enabled: true } } }))
+      .rejects.toThrow("could not be read");
+    expect(updateConnection).not.toHaveBeenCalled();
   });
 
   test("patches settings over the record, null clearing one", async () => {
