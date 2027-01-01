@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A session pre-command can be set once in Settings, under Hosts, and run on every host that follows it, so a fleet of hosts needs one edit instead of one per host. A host can keep its own command instead, under Advanced > Session commands; serial ports keep their own by default.
 
+### Fixed
+
+- A host form left open no longer puts back an older secret of an automatic answer when another device has changed it since (#1366).
+
 ## [0.102.0] - 2027-01-01
 
 ### Added

@@ -243,6 +243,7 @@ const { useTeamObjectAccessStore } = await import("@/stores/teamObjectAccessStor
 const { PERM_BITS } = await import("@/services/permissions");
 const { default: SerialConnectionForm } = await import("./SerialConnectionForm");
 const { RuleSetMoveCancelled } = await import("@/services/teamObjectPersistence");
+const { useSecretsRevisionStore } = await import("@/stores/secretsRevisionStore");
 type FormHandle = { flush: () => void; isDirty: () => boolean };
 
 globalThis.ResizeObserver ??= class {
@@ -917,12 +918,20 @@ describe.each([
 
   async function openForm(stored: () => Promise<string | null>) {
     const { getSecret } = await import("@/services/vault");
-    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "login_secrets:c1" ? stored() : null));
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => {
+      // Knock steps too, as they are read again together with the answers.
+      if (k === "knock_sequence:c1") return "666/tcp";
+      return k === "login_secrets:c1" ? stored() : null;
+    });
     const { onSubmit, ref } = open({ initial: conn({ ...fields, login_steps: [step("a"), step("b")] }) as Connection });
     await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
     const save = async () => { await act(async () => { ref.current!.flush(); }); return onSubmit.mock.lastCall![1].login_secrets; };
-    return { save };
+    return { save, onSubmit };
   }
+  const sync = async () => {
+    await act(async () => { useSecretsRevisionStore.getState().bump(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  };
   afterEach(async () => {
     const { getSecret } = await import("@/services/vault");
     (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
@@ -943,6 +952,54 @@ describe.each([
     expect(await save()).toBe(encoded({ b: "two" }));
     fireEvent.click(screen.getByLabelText("connections.loginScripts.remove"));
     expect(await save()).toBe("");
+  });
+
+  test.each(["theirs", "one"])("leaves a saved edit to a later sync that brings %s", async (remote) => {
+    let stored = encoded({ a: "one", b: "two" });
+    const { save, onSubmit } = await openForm(async () => stored);
+    onSubmit.mockImplementation(async (_data, secrets) => { stored = secrets.login_secrets ?? stored; });
+    type("one", "mine");
+    await save();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    stored = encoded({ a: remote, b: "two" });
+    await sync();
+    expect(screen.getByDisplayValue(remote)).toBeTruthy();
+    expect(screen.queryByDisplayValue("mine")).toBeNull();
+    expect(stored).toBe(encoded({ a: remote, b: "two" }));
+    type("two", "2");
+    await save();
+    expect(stored).toBe(encoded({ a: remote, b: "2" }));
+  });
+
+  test("keeps a saved edit when a read from before the save comes back after it", async () => {
+    let stored = encoded({ a: "one", b: "two" });
+    let read = async () => stored;
+    const { save, onSubmit } = await openForm(() => read());
+    onSubmit.mockImplementation(async (_data, secrets) => { stored = secrets.login_secrets ?? stored; });
+    type("one", "mine");
+    let answer!: (value: string) => void;
+    read = () => new Promise((resolve) => { answer = resolve; });
+    await act(async () => { useSecretsRevisionStore.getState().bump(); });
+    for (let i = 0; i < 20 && !answer; i++) await act(async () => {});
+    read = async () => stored;
+    await save();
+    await act(async () => { answer(encoded({ a: "old", b: "two" })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByDisplayValue("mine")).toBeTruthy();
+    expect(stored).toBe(encoded({ a: "mine", b: "two" }));
+  });
+
+  test("keeps an edit through a sync when its save was cancelled", async () => {
+    let stored = encoded({ a: "one", b: "two" });
+    const { save, onSubmit } = await openForm(async () => stored);
+    onSubmit.mockRejectedValue(new RuleSetMoveCancelled());
+    type("one", "mine");
+    await save();
+    stored = encoded({ a: "theirs", b: "rotated" });
+    await sync();
+    expect(screen.getByDisplayValue("mine")).toBeTruthy();
+    expect(onSubmit.mock.lastCall![1].login_secrets).toBe(encoded({ a: "mine", b: "rotated" }));
   });
 
   test("leaves the stored value alone when it couldn't be read", async () => {

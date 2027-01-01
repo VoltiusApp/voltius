@@ -6,6 +6,7 @@ import { loginScriptFields, loginScriptIssue, savedLoginScripts } from "@/servic
 import { decodeLoginSecrets, encodeLoginSecrets, type LoginSecrets } from "@/services/loginSecrets";
 import { loginSecretsKey } from "@/services/teamVaultSecretKeys";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
+import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
 import { SlideOver } from "@/components/shared/slideOver";
 import { DrillInRow } from "./formShared";
 import LoginScriptsPanel, { type LoginScriptsProtocol } from "./LoginScriptsPanel";
@@ -31,6 +32,8 @@ export interface LoginScriptsField {
   secretsReady: (state: StoredSecretsState) => boolean;
   /** What to save: null leaves the stored value alone, "" removes it. */
   editedSecrets: (state: StoredSecretsState) => string | null;
+  /** Follows the save of what `editedSecrets` returned. Once it went through, a sync may replace those edits. */
+  trackSave: (submitted: string | null, result: void | Promise<void>) => Promise<void>;
 }
 
 const NO_SECRETS: LoginSecrets = new Map();
@@ -44,9 +47,13 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   // What was read under which key; null for a value this version can't read.
   const [stored, setStored] = useState<{ key: string | null; secrets: LoginSecrets | null }>();
   // Kept apart from the stored ones, so that a sync can still change those not edited here.
-  const [edits, setEdits] = useState<LoginSecrets>(NO_SECRETS);
+  // `change` is the count of `changes` each was made at.
+  const [edits, setEdits] = useState<ReadonlyMap<string, { secret: string; change: number }>>(new Map());
   const [open, setOpen] = useState(false);
-  const touched = useRef(false);
+  // How often the answers or their secrets were changed here, and how many of those changes are saved.
+  const [changes, setChanges] = useState(0);
+  const savedChanges = useRef(0);
+  const touch = () => setChanges((n) => n + 1);
 
   const inTeam = (id: string | null | undefined) => resolveTeamIdForVaultId(id) !== null;
   const teamVault = inTeam(vaultId);
@@ -54,8 +61,12 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   // changes the key, which has them read then. For any protocol, as the user can switch to SSH later.
   const secretsKey = initial && !inTeam(initial.vault_id) ? loginSecretsKey(initial.id) : null;
   const known = stored && stored.key === secretsKey ? stored.secrets : createdHere ? NO_SECRETS : null;
-  // The host forms save again whenever this changes.
-  const secrets = useMemo(() => new Map([...(known ?? NO_SECRETS), ...edits]), [known, edits]);
+  const merged = new Map(known ?? NO_SECRETS);
+  for (const [id, { secret }] of edits) merged.set(id, secret);
+  // The host forms save again whenever this changes, so reading back the same secrets must not change it.
+  // A new key does: an edit not saved under the old one still has to be.
+  const content = JSON.stringify([...merged].filter(([, secret]) => secret).sort());
+  const secrets = useMemo<LoginSecrets>(() => new Map(JSON.parse(content) as [string, string][]), [content, secretsKey]);
   const secretsReady = (state: StoredSecretsState) =>
     known !== null && state === "ok" && !teamVault && (!initial || secretsKey !== null);
   const toSave = loginScriptFields(scripts);
@@ -70,23 +81,33 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
     teamVault,
     secretsKey,
     setScripts: (updated) => {
-      touched.current = true;
+      touch();
       setScripts(updated);
     },
     setSecret: (scriptId, secret) => {
-      touched.current = true;
-      setEdits((prev) => new Map(prev).set(scriptId, secret));
+      touch();
+      setEdits((prev) => new Map(prev).set(scriptId, { secret, change: changes + 1 }));
     },
     setOpen,
     loadSecrets: (value) => {
       // Absent when nothing is stored, and also when it couldn't be read, which `StoredSecretsState` says.
       setStored({ key: secretsKey, secrets: decodeLoginSecrets(value) });
+      // A saved edit is part of the stored value by now, or another device has changed it since.
+      const upTo = savedChanges.current;
+      setEdits((prev) => new Map([...prev].filter(([, { change }]) => change > upTo)));
     },
     secretsReady,
     editedSecrets: (state) => {
-      if (!secretsReady(state) || !touched.current) return null;
+      if (!secretsReady(state) || changes <= savedChanges.current) return null;
       const edited = encodeLoginSecrets(scripts, secrets);
       return edited || edits.size > 0 || known?.size ? edited : null;
+    },
+    trackSave: async (submitted, result) => {
+      await result;
+      if (submitted === null) return;
+      savedChanges.current = Math.max(savedChanges.current, changes);
+      // Has the form read what it saved, so that it notices any later change, even one back to the value it opened with.
+      useSecretsRevisionStore.getState().bump();
     },
   };
 }

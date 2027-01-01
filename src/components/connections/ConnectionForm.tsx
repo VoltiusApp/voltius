@@ -343,7 +343,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       loginScripts.loadSecrets(v.loginSecrets);
       if (v.knockSequence !== undefined && !knockDirty.current) {
         try {
-          setKnockSteps((v.knockSequence ? parseKnockSequence(v.knockSequence) : []).map((step) => ({ ...step, id: crypto.randomUUID() })));
+          const steps = v.knockSequence ? parseKnockSequence(v.knockSequence) : [];
+          // Other secrets may be what changed; new rows would save the host again.
+          setKnockSteps((shown) => formatKnockSequence(shown) === formatKnockSequence(steps) ? shown : steps.map((step) => ({ ...step, id: crypto.randomUUID() })));
         } catch { /* an unparseable stored sequence loads as empty */ }
       }
     },
@@ -543,7 +545,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
-    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
+    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(loginScripts.trackSave(secrets.login_secrets, onSubmit(data, secrets))); },
     // A host saved with a security key before the check can still be edited.
     canSave: () => readyToSave && !(usesSecurityKey && privateKeyDirty.current),
     readOnly,
