@@ -542,6 +542,10 @@ impl ControlSession {
         }
     }
 
+    pub fn is_raw(&self) -> bool {
+        matches!(self.phase, Phase::Raw)
+    }
+
     pub fn osc7_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.osc7)
     }
@@ -1237,6 +1241,8 @@ mod tests {
     #[test]
     fn raw_session_passes_everything_straight_through() {
         let mut s = ControlSession::raw();
+        assert!(s.is_raw());
+        assert!(!ControlSession::new("voltius_s1".into(), 80, 24, None).is_raw());
         assert_eq!(
             s.on_output(b"hello\x1bP1000p"),
             vec![Action::Emit(b"hello\x1bP1000p".to_vec())]

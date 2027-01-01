@@ -908,7 +908,7 @@ pub fn run() {
                 voltius_desktop::rdp::remove_unfinished();
                 crate::local::session::sweep_stale_key_files(app);
                 #[cfg(target_os = "macos")]
-                main_window::drop_fullscreen_bounds(app);
+                main_window::correct_saved_bounds(app);
                 #[cfg(desktop)]
                 updater::install_pending_on_exit(app);
             }
