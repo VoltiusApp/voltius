@@ -68,6 +68,15 @@ describe("MobileTerminalGestures long-press contextmenu", () => {
     const { overlay } = mount();
     expect(fireEvent.contextMenu(overlay)).toBe(true);
   });
+
+  test("keeps its default off the overlay during a selection, so releasing a handle can show the Copy menu", () => {
+    vi.mocked(createNativeSelection).mockImplementationOnce(() => ({
+      arm() {}, disarm() {}, hitsText: () => false, isSelecting: () => true, finger() {}, dispose() {},
+    }));
+    const { terminal, paste } = mount();
+    expect(fireEvent.contextMenu(terminal)).toBe(true);
+    expect(paste).not.toHaveBeenCalled();
+  });
 });
 
 describe("MobileTerminalGestures long-press on text with the keyboard up", () => {

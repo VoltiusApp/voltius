@@ -76,6 +76,13 @@ export function textBetween(getLine: (i: number) => LineLike | undefined, start:
   return out;
 }
 
+/** First selected cell at or below row `top`. */
+export function firstSelectedCell(a: Boundary, b: Boundary, top: number, cols: number): Boundary {
+  const start = a.line < b.line || (a.line === b.line && a.col <= b.col) ? a : b;
+  const from = start.col < cols ? start : { line: start.line + 1, col: 0 };
+  return from.line < top ? { line: top, col: 0 } : from;
+}
+
 export function splitScroll(scrollTop: number, cellH: number): { line: number; frac: number } {
   const line = Math.floor(scrollTop / cellH + 1e-6);
   return { line, frac: Math.max(0, scrollTop - line * cellH) };

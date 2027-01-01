@@ -1,4 +1,4 @@
-import { autoscrollRate, autoscrollStep, edgeLine, hasTextAt, segmentsEnd, segmentsForLine, splitScroll, textBetween, type Boundary, type LineLike } from "./nativeSelectionCore";
+import { autoscrollRate, autoscrollStep, edgeLine, firstSelectedCell, hasTextAt, segmentsEnd, segmentsForLine, splitScroll, textBetween, type Boundary, type LineLike } from "./nativeSelectionCore";
 
 export interface OverlayTerm {
   rows(): number;
@@ -95,6 +95,7 @@ export function createNativeSelection(
   host: HTMLElement,
   getTerm: () => OverlayTerm | null,
   onSelecting?: (on: boolean) => void,
+  anchorMenu = false,
 ): NativeSelection {
   const el = document.createElement("div");
   el.dataset.nativeSelection = "";
@@ -111,6 +112,14 @@ export function createNativeSelection(
     touchAction: "pan-y",
   });
   host.appendChild(el);
+
+  // Chromium asks for the Copy menu at the focused element, or else at the selection start, and drops
+  // it when that start has scrolled away. This keeps the focus on a selected cell that is visible.
+  const menuAnchor = document.createElement("div");
+  menuAnchor.tabIndex = -1;
+  menuAnchor.dataset.selectionMenuAnchor = "";
+  Object.assign(menuAnchor.style, { position: "absolute", width: "2px", height: "2px", outline: "none", pointerEvents: "none" });
+  let focusedBefore: Element | null = null;
 
   let armed = false;
   let selecting = false;
@@ -245,6 +254,26 @@ export function createNativeSelection(
     const { top, bottom } = edges();
     const lines = [top, bottom, prevAnchor?.line, prevFocus?.line].filter((l): l is number => l !== undefined);
     setSelectable(Math.min(...lines), Math.max(...lines));
+    placeMenuAnchor(top);
+  };
+
+  const placeMenuAnchor = (top: number) => {
+    if (!anchorMenu || !prevAnchor || !prevFocus) return;
+    const { line, col } = firstSelectedCell(prevAnchor, prevFocus, top, cols);
+    menuAnchor.style.left = `${el.offsetLeft + (col + 0.5) * cellW - 1}px`;
+    menuAnchor.style.top = `${el.offsetTop + (line - first + 0.5) * cellH - el.scrollTop - 1}px`;
+    if (menuAnchor.isConnected) return;
+    focusedBefore = document.activeElement;
+    host.appendChild(menuAnchor);
+    menuAnchor.focus({ preventScroll: true });
+  };
+
+  const dropMenuAnchor = () => {
+    if (!menuAnchor.isConnected) return;
+    const held = document.activeElement === menuAnchor;
+    menuAnchor.remove();
+    if (held && focusedBefore instanceof HTMLElement) focusedBefore.focus({ preventScroll: true });
+    focusedBefore = null;
   };
 
   const expand = () => {
@@ -328,6 +357,7 @@ export function createNativeSelection(
     prevAnchor = null;
     prevFocus = null;
     selHi = -1;
+    dropMenuAnchor();
     delete document.body.dataset.nativeTermSelecting;
     setShift(getTerm()?.screenEl(), 0);
     disarm();
