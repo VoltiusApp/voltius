@@ -30,7 +30,7 @@ export async function saveKeyFromForm(
 }
 
 /** `inlineKeyId` carries the key a previous autosave pass created, so repeated
- *  saves of one draft update that key instead of minting a new one. */
+ *  saves of one draft update that key instead of minting a new one. Picking another key ends that. */
 export async function saveIdentityFromForm(
   editing: Identity | null,
   data: IdentityFormData,
@@ -44,6 +44,7 @@ export async function saveIdentityFromForm(
   const { saveIdentity, updateIdentity } = useIdentityStore.getState();
   let resolvedData = data;
 
+  if (!inlineKeyMaterial) inlineKeyId.current = null;
   if (inlineKeyMaterial && (inlineKeyMaterial.privateKey || inlineKeyId.current)) {
     const { saveKey, updateKey } = useKeyStore.getState();
     const { label, privateKey, publicKey } = inlineKeyMaterial;

@@ -83,9 +83,6 @@ export default function KeychainPage() {
   const editingKey = editingKeyId ? (keys.find((k) => k.id === editingKeyId) ?? null) : null;
   const [editingIdentityId, setEditingIdentityId] = useState<string | null>(null);
   const editingIdentity = editingIdentityId ? (identities.find((i) => i.id === editingIdentityId) ?? null) : null;
-  // One holder per open form: a save still waiting after a close keeps its own.
-  const inlineKeyIdRef = useRef<{ current: string | null }>({ current: null });
-  const inlineKeyId = inlineKeyIdRef.current;
   const keyFormFlushRef = useRef<(() => void) | null>(null);
   const identityFormFlushRef = useRef<(() => void) | null>(null);
   const keyFormIsDirtyRef = useRef(false);
@@ -98,7 +95,12 @@ export default function KeychainPage() {
   const keyFormVersion = useSyncedFormKey(editingKey?.updated_at, showKeyForm, () => keyFormIsDirtyRef.current);
   const identityFormVersion = useSyncedFormKey(editingIdentity?.updated_at, showIdentityForm, () => identityFormIsDirtyRef.current);
   const saveKeyOnce = useCreateOnce<SshKey>(showKeyForm ? keyFormSessionKeyRef.current : "", (created) => setEditingKeyId(created.id));
-  const saveIdentityOnce = useCreateOnce<Identity>(showIdentityForm ? identityFormSessionKeyRef.current : "", (created) => setEditingIdentityId(created.id));
+  const identitySession = showIdentityForm ? identityFormSessionKeyRef.current : "";
+  const saveIdentityOnce = useCreateOnce<Identity>(identitySession, (created) => setEditingIdentityId(created.id));
+  // One holder per open form: a save still waiting after a close or a switch keeps its own.
+  const inlineKeyIdRef = useRef<{ session: string; current: string | null }>({ session: identitySession, current: null });
+  if (inlineKeyIdRef.current.session !== identitySession) inlineKeyIdRef.current = { session: identitySession, current: null };
+  const inlineKeyId = inlineKeyIdRef.current;
   const [exportingKey, setExportingKey] = useState<SshKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportSaveError = reportSaveFailure(setError);
@@ -520,7 +522,6 @@ export default function KeychainPage() {
     setShowIdentityForm(false);
     setExportingKey(null);
     setEditingKeyId(null);
-    inlineKeyIdRef.current = { current: null };
     setEditingIdentityId(null);
   };
 
