@@ -113,7 +113,7 @@ describe("saveIdentityFromForm", () => {
     const holder = { current: null as string | null };
     const save = (material?: { privateKey: string; publicKey: string }) =>
       saveIdentityFromForm({ id: "i1", vault_id: "personal" } as Identity, { username: "root", tags: [] }, null, material, holder, "personal", () => {});
-    saveKey.mockResolvedValueOnce({ id: "k-first" }).mockResolvedValueOnce({ id: "k-second" });
+    saveKey.mockResolvedValueOnce({ id: "k-first", vault_id: "personal" }).mockResolvedValueOnce({ id: "k-second", vault_id: "personal" });
     await save({ privateKey: "FIRST", publicKey: "" });
     await save();
     await save({ privateKey: "SECOND", publicKey: "" });
