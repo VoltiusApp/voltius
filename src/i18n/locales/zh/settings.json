@@ -773,7 +773,8 @@
       "settingKey": {
         "preferredShell": "默认 Shell",
         "pluginOverrides": "已启用的插件",
-        "themeLocation": "日出/日落位置"
+        "themeLocation": "日出/日落位置",
+        "preCommand": "全局会话前置命令"
       },
       "keyButton": {
         "hold": "仅在本设备保留此设置",
@@ -1407,6 +1408,11 @@
       "keepalive": {
         "title": "保持连接",
         "desc": "当服务器停止响应时，多快声明会话已丢失。{{detail}}。可以在每台主机上覆盖。"
+      },
+      "preCommand": {
+        "title": "全局会话前置命令",
+        "desc": "每台“跟随全局”的主机在 shell 打开后运行它。需要单独设置的主机，把主机表单里“高级 → 会话命令”的范围改为“自定义”。",
+        "placeholder": "例如 cd /srv"
       },
       "authTimeout": {
         "title": "SSH 认证超时",

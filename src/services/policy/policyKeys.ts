@@ -65,6 +65,8 @@ const keyExtras = (): Record<string, KeyExtras> => ({
   },
   "themes.location": { domain: { shape: "location" } },
   "appSettings.plugins.overrides": { lock: "never" },
+  // Runs on every host that follows it: not a value an admin policy should pin.
+  "appSettings.preCommand": { lock: "never" },
   "appSettings.terminal.extraKeys": { lock: "never" },
 });
 
@@ -76,6 +78,7 @@ const SETTING_TYPES: Record<string, PolicyKeyType> = {
   "appSettings.sftp.autoRefreshIntervalMs": "number",
   "appSettings.plugins.overrides": "json",
   "appSettings.keepalivePreset": "string",
+  "appSettings.preCommand": "string",
   "appSettings.authTimeoutSecs": "number",
   "appSettings.detachedTtlHours": "number",
   "appSettings.detectedPorts": "string",

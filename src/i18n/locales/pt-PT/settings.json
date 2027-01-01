@@ -951,7 +951,8 @@
       "settingKey": {
         "preferredShell": "Shell padrão",
         "pluginOverrides": "Plugins habilitados",
-        "themeLocation": "Localização do nascer/pôr do sol"
+        "themeLocation": "Localização do nascer/pôr do sol",
+        "preCommand": "Comando pré-sessão global"
       },
       "keyButton": {
         "hold": "Manter esta configuração neste dispositivo",
@@ -1597,6 +1598,11 @@
       "keepalive": {
         "title": "Keepalive",
         "desc": "Com que rapidez uma sessão é declarada perdida quando o servidor para de responder. {{detail}}. Pode ser substituído por host."
+      },
+      "preCommand": {
+        "title": "Comando pré-sessão global",
+        "desc": "Executa na shell de cada anfitrião depois de abrir. Um anfitrião passa a executar o seu próprio comando quando o seu comando pré-sessão está em «Personalizado».",
+        "placeholder": "Por exemplo cd /srv"
       },
       "authTimeout": {
         "title": "Tempo limite de autenticação SSH",

@@ -35,7 +35,11 @@
         "missingSnippet": "Úryvek nenalezen",
         "askEachTime": "Pokaždé se ptát na hodnoty proměnných",
         "pickerTitle": "Vyberte úryvek",
-        "searchPlaceholder": "Hledat úryvky…"
+        "searchPlaceholder": "Hledat úryvky…",
+        "preScopeLabel": "Příkaz před relací",
+        "followGlobal": "Podle globálního",
+        "custom": "Vlastní",
+        "globalHint": "Nastaví se jednou v Nastavení > Hostitelé. Každý hostitel s „Podle globálního“ jej spustí; u týmového hostitele se použije globální příkaz připojovaného zařízení."
       }
     },
     "loginScripts": {

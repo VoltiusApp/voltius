@@ -1722,6 +1722,9 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         return settingConsequence(key, value);
       },
       set(key, value) {
+        // The global pre-command runs on every host that follows it, so it takes
+        // the same gate as writing a host's own pre-command.
+        if (key === "connectivity.preCommand") requireGated("host:exec");
         requireGated("settings:write");
         if (!whileActive("settings.set")) return { ok: false, error: inactiveError(id) };
         return setSetting(key, value);

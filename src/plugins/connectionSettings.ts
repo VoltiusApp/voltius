@@ -38,6 +38,11 @@ export function applyConnectionSettings(base: ConnectionFormData, settings: Plug
       }
       next.login_steps = undefined;
     }
+    if (key === "pre_command" || key === "pre_snippet_id") {
+      // A command written here must run even on a host that follows the global one;
+      // a null clears the marker so the host falls back to its remaining fields.
+      next.pre_command_mode = value == null ? undefined : "custom";
+    }
     // An absent icon keeps the saved one; only an empty string clears it.
     next[key] = value ?? (key === "icon" ? "" : undefined);
   }

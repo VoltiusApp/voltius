@@ -927,7 +927,8 @@
       "settingKey": {
         "preferredShell": "Default shell",
         "pluginOverrides": "Enabled plugins",
-        "themeLocation": "Sunrise/sunset location"
+        "themeLocation": "Sunrise/sunset location",
+        "preCommand": "Global session pre-command"
       },
       "keyButton": {
         "hold": "Keep this setting on this device",
@@ -1357,6 +1358,11 @@
       "keepalive": {
         "title": "Keepalive",
         "desc": "How quickly a session is declared lost when the server stops responding. {{detail}}. Can be overridden per host."
+      },
+      "preCommand": {
+        "title": "Global session pre-command",
+        "desc": "Runs in each host's shell after it opens. A host runs its own command instead once its Session pre-command is set to Custom.",
+        "placeholder": "For example cd /srv"
       },
       "authTimeout": {
         "title": "SSH authentication timeout",

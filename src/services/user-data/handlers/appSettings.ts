@@ -4,6 +4,7 @@ import { useSftpSettingsStore } from "@/stores/sftpSettingsStore";
 import { CURSOR_STYLES, useTerminalSettingsStore, type TerminalCursorStyle } from "@/stores/terminalSettingsStore";
 import { usePluginRegistryStore } from "@/stores/pluginRegistryStore";
 import { useToggleSettingsStore, TOGGLE_DEFS, type ToggleId } from "@/stores/toggleSettingsStore";
+import { useHostCommandSettingsStore, globalPreCommand } from "@/stores/hostCommandSettingsStore";
 import { leavesOf, useAppSettingsTimestampStore } from "@/stores/appSettingsTimestampStore";
 import { useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { remoteApplyTimestamp } from "@/stores/remoteApplyGuard";
@@ -32,6 +33,8 @@ interface AppSettingsData {
   plugins?: { overrides?: Record<string, boolean> };
   toggles?: Partial<Record<string, boolean>>;
   keepalivePreset?: KeepalivePreset;
+  /** The session pre-command every host that follows the global one runs. */
+  preCommand?: string;
   authTimeoutSecs?: number;
   detachedTtlHours?: DetachedTtlHours;
   detectedPorts?: DetectedPortsMode;
@@ -132,6 +135,7 @@ export const appSettingsHandler: UserDataHandler = {
       plugins: { overrides: plugins.overrides },
       toggles: { ...values },
       keepalivePreset: useConnectivitySettingsStore.getState().keepalivePreset,
+      preCommand: globalPreCommand(),
       authTimeoutSecs: useConnectivitySettingsStore.getState().authTimeoutSecs,
       detachedTtlHours: useConnectivitySettingsStore.getState().detachedTtlHours,
       detectedPorts: useConnectivitySettingsStore.getState().detectedPorts,
@@ -179,6 +183,9 @@ export const appSettingsHandler: UserDataHandler = {
     }
     if (d.keepalivePreset && d.keepalivePreset in KEEPALIVE_PRESETS) {
       useConnectivitySettingsStore.setState({ keepalivePreset: d.keepalivePreset });
+    }
+    if (typeof d.preCommand === "string") {
+      useHostCommandSettingsStore.getState().setGlobalPreCommand(d.preCommand);
     }
     const authTimeout = d.authTimeoutSecs;
     if (typeof authTimeout === "number" && Number.isInteger(authTimeout) && authTimeout >= MIN_AUTH_TIMEOUT_SECS && authTimeout <= MAX_AUTH_TIMEOUT_SECS) {

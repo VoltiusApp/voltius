@@ -1,5 +1,6 @@
 import { TOGGLE_DEFS, type ToggleId } from "@/stores/toggleDefs";
 import { getToggle, useToggle, useToggleSettingsStore } from "@/stores/toggleSettingsStore";
+import { globalPreCommand, MAX_GLOBAL_PRE_COMMAND, useHostCommandSettingsStore } from "@/stores/hostCommandSettingsStore";
 import { SYNC_OBJECT_TYPES, useSyncPrefsStore } from "@/stores/syncPrefsStore";
 import { usePluginStore } from "@/stores/pluginStore";
 import {
@@ -378,6 +379,19 @@ function explicitDefs(): SettingDef[] {
       get: () => getGlobalKeepalivePreset(),
       use: () => useGlobalKeepalivePreset()[0],
       set: (v) => useConnectivitySettingsStore.getState().setKeepalivePreset(v as never),
+    },
+    {
+      key: "connectivity.preCommand",
+      type: "string", default: "",
+      section: "hosts", labelKey: "settings.hosts.preCommand.title", descKey: "settings.hosts.preCommand.desc",
+      keywords: ["login", "command", "session", "pre", "startup", "global", "ssh", "fleet", "after"],
+      writable: true,
+      policyKey: "appSettings.preCommand",
+      syncKey: "appSettings.preCommand",
+      control: { kind: "text", width: "w-72", placeholderKey: "settings.hosts.preCommand.placeholder", maxLength: MAX_GLOBAL_PRE_COMMAND },
+      get: () => globalPreCommand(),
+      use: () => useHostCommandSettingsStore((s) => s.globalPreCommand),
+      set: (v) => useHostCommandSettingsStore.getState().setGlobalPreCommand(String(v ?? "")),
     },
     {
       key: "connectivity.authTimeoutSecs",

@@ -957,7 +957,8 @@
       "settingKey": {
         "preferredShell": "Výchozí shell",
         "pluginOverrides": "Zapnuté pluginy",
-        "themeLocation": "Poloha pro východ/západ slunce"
+        "themeLocation": "Poloha pro východ/západ slunce",
+        "preCommand": "Globální příkaz před relací"
       },
       "keyButton": {
         "hold": "Ponechat toto nastavení na tomto zařízení",
@@ -1606,6 +1607,11 @@
       "keepalive": {
         "title": "Keepalive",
         "desc": "Jak rychle se relace prohlásí za ztracenou, když server přestane odpovídat. {{detail}}. Lze přepsat u jednotlivých hostů."
+      },
+      "preCommand": {
+        "title": "Globální příkaz před relací",
+        "desc": "Spustí se v shellu každého hostitele po jeho otevření. Hostitel, jehož příkaz před relací je „Vlastní“, spustí místo toho svůj vlastní příkaz.",
+        "placeholder": "Například cd /srv"
       },
       "authTimeout": {
         "title": "Časový limit ověření SSH",

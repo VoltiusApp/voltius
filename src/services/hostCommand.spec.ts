@@ -61,3 +61,44 @@ describe("inlineCommandForBackend", () => {
     expect(inlineCommandForBackend(mkConn({}), "post")).toBeUndefined();
   });
 });
+
+describe("the global session pre-command", () => {
+  it("runs on a host that follows it", () => {
+    expect(resolveHostCommand(mkConn({}), "pre", "cd /apps")).toEqual({ kind: "inline", text: "cd /apps" });
+    expect(inlineCommandForBackend(mkConn({}), "pre", "cd /apps")).toBe("cd /apps");
+  });
+
+  it("gives way to a host saved with its own command", () => {
+    expect(resolveHostCommand(mkConn({ pre_command: "uptime" }), "pre", "cd /apps"))
+      .toEqual({ kind: "inline", text: "uptime" });
+    expect(resolveHostCommand(mkConn({ pre_snippet_id: "s1" }), "pre", "cd /apps"))
+      .toEqual({ kind: "snippet", id: "s1" });
+  });
+
+  it("follows the global one on a host set to inherit, even with stale fields saved", () => {
+    expect(resolveHostCommand(mkConn({ pre_command: "old", pre_command_mode: "inherit" }), "pre", "cd /apps"))
+      .toEqual({ kind: "inline", text: "cd /apps" });
+  });
+
+  it("lets a host set to custom stay empty instead of inheriting", () => {
+    expect(resolveHostCommand(mkConn({ pre_command_mode: "custom" }), "pre", "cd /apps")).toBeNull();
+  });
+
+  it("never reaches the post slot", () => {
+    expect(resolveHostCommand(mkConn({ post_command: "sync" }), "post", "cd /apps"))
+      .toEqual({ kind: "inline", text: "sync" });
+    expect(resolveHostCommand(mkConn({}), "post", "cd /apps")).toBeNull();
+  });
+
+  it("is opt-in on a serial host, where a shell command does no good", () => {
+    const serial = mkConn({ connection_type: "serial" });
+    expect(resolveHostCommand(serial, "pre", "cd /apps")).toBeNull();
+    expect(resolveHostCommand({ ...serial, pre_command_mode: "inherit" }, "pre", "cd /apps"))
+      .toEqual({ kind: "inline", text: "cd /apps" });
+  });
+
+  it("trims it, and treats a blank one as unset", () => {
+    expect(resolveHostCommand(mkConn({}), "pre", "  cd /apps  ")).toEqual({ kind: "inline", text: "cd /apps" });
+    expect(resolveHostCommand(mkConn({}), "pre", "   ")).toBeNull();
+  });
+});

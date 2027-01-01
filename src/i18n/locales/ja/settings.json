@@ -927,7 +927,8 @@
       "settingKey": {
         "preferredShell": "既定のシェル",
         "pluginOverrides": "有効なプラグイン",
-        "themeLocation": "日の出 / 日の入りの場所"
+        "themeLocation": "日の出 / 日の入りの場所",
+        "preCommand": "グローバル セッション前コマンド"
       },
       "keyButton": {
         "hold": "この設定をこのデバイスにのみ保持",
@@ -1357,6 +1358,11 @@
       "keepalive": {
         "title": "キープアライブ",
         "desc": "サーバーが応答しなくなってから、セッションが失われたと判断するまでの速さです。{{detail}}。ホストごとに上書きできます。"
+      },
+      "preCommand": {
+        "title": "グローバル セッション前コマンド",
+        "desc": "各ホストのシェルが開いた後に実行されます。ホストのセッション前コマンドを「カスタム」にすると、そのホスト独自のコマンドが使われます。",
+        "placeholder": "例: cd /srv"
       },
       "authTimeout": {
         "title": "SSH 認証タイムアウト",

@@ -45,6 +45,7 @@ import { formatLocalShellTitle } from "@/utils/localShellTitle";
 import { encodeTerminalInput } from "@/utils/terminalEncoding";
 import { cancelBackoff, isSessionEnded, strandedByNetwork, type ReconnectAttemptResult, type ReconnectWait } from "./reconnectBackoffCore";
 import { inlineCommandForBackend, resolveHostCommand } from "@/services/hostCommand";
+import { globalPreCommand } from "@/stores/hostCommandSettingsStore";
 import { runHostCommand } from "@/services/hostCommandRun";
 import { loginScriptsOf } from "@/services/loginScripts";
 import { armLoginScriptRun, type LoginScriptRun } from "@/services/loginScriptRun";
@@ -226,6 +227,7 @@ async function buildSshConnectOptions(
     dims = {};
   }
 
+  const preCommand = inlineCommandForBackend(connection, "pre", globalPreCommand());
   return {
     onVerification: (tailscaleAuth) => patchSession(useSessionStore.setState, sessionId, { tailscaleAuth }),
     netbird: connection.netbird,
@@ -235,8 +237,10 @@ async function buildSshConnectOptions(
     agentForwarding: connection.agent_forwarding ?? false,
     legacyAlgorithms: connection.legacy_algorithms ?? false,
     authTimeoutSecs: resolveHostAuthTimeout(connection.auth_timeout_secs),
-    preCommand: inlineCommandForBackend(connection, "pre"),
-    needFreshShell: loginScriptsOf(connection).length > 0,
+    preCommand,
+    // A persistent dial must know whether it creates the shell this command goes
+    // into, rather than attaching to one that is still running something.
+    needFreshShell: loginScriptsOf(connection).length > 0 || preCommand !== undefined,
     detectedPorts: resolveHostDetectedPorts(connection.detected_ports),
     forwardPorts: resolveHostForwardPorts(connection),
     shellIntegration: hostToggle("shell-integration", connection.shell_integration),

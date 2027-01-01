@@ -927,7 +927,8 @@
       "settingKey": {
         "preferredShell": "Standard-Shell",
         "pluginOverrides": "Aktivierte Plugins",
-        "themeLocation": "Standort für Sonnenaufgang/Sonnenuntergang"
+        "themeLocation": "Standort für Sonnenaufgang/Sonnenuntergang",
+        "preCommand": "Globaler Befehl vor der Sitzung"
       },
       "keyButton": {
         "hold": "Diese Einstellung nur auf diesem Gerät behalten",
@@ -1357,6 +1358,11 @@
       "keepalive": {
         "title": "Keepalive",
         "desc": "Wie schnell eine Sitzung als verloren gilt, wenn der Server nicht mehr antwortet. {{detail}}. Lässt sich pro Host überschreiben."
+      },
+      "preCommand": {
+        "title": "Globaler Befehl vor der Sitzung",
+        "desc": "Läuft in der Shell jedes Hosts, nachdem sie geöffnet wurde. Ein Host führt seinen eigenen Befehl aus, sobald sein Befehl vor der Sitzung auf „Eigener“ steht.",
+        "placeholder": "Zum Beispiel cd /srv"
       },
       "authTimeout": {
         "title": "SSH-Anmeldezeitlimit",
