@@ -259,6 +259,7 @@
       "providerUnavailable": "此服务器不提供这种登录方式。",
       "providerCancelled": "登录已在浏览器中取消。",
       "providerEmailUnverified": "{{provider}} 尚未验证您的邮箱地址。请先在那里验证，然后重试。",
+      "providerUnreachable": "目前无法连接登录提供方。请稍后重试。",
       "providerFailed": "使用 {{provider}} 登录失败。请重试。",
       "approvalExpired": "请求已过期。请重试。",
       "approvalRefused": "另一台设备已拒绝。",

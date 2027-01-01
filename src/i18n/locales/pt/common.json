@@ -259,6 +259,7 @@
       "providerUnavailable": "Este servidor não oferece este login.",
       "providerCancelled": "O login foi cancelado no navegador.",
       "providerEmailUnverified": "{{provider}} ainda não verificou seu e-mail. Verifique-o lá e tente novamente.",
+      "providerUnreachable": "O provedor de login está indisponível no momento. Tente novamente mais tarde.",
       "providerFailed": "O login com {{provider}} falhou. Tente novamente.",
       "approvalExpired": "A solicitação expirou. Tente novamente.",
       "approvalRefused": "O outro dispositivo recusou.",

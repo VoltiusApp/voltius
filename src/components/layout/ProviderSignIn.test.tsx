@@ -8,11 +8,12 @@ const h = vi.hoisted(() => ({
   keeps: true,
   timeout: null as number | null,
   platform: "linux",
+  offered: [{ id: "google", name: "Google" }, { id: "github", name: "GitHub" }],
 }));
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }), Trans: () => null }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => ["google", "github"] }));
+vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => h.offered }));
 vi.mock("@/services/deviceApproval", () => ({ requestApproval: h.requestApproval }));
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.keeps }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string) => p === "ios" }));
@@ -103,6 +104,11 @@ test.each([["keeps no copy", false, null], ["locks by itself", true, 15]])("savi
   await start({ outcome: "new", email: "a@b.co", ticket: "T" });
   const later = await screen.findByText("layout.recoveryKey.later");
   expect((later as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("the button asks for the provider it stands for", async () => {
+  await start({ outcome: "new", email: "a@b.co", ticket: "T" });
+  expect(h.askProvider).toHaveBeenCalledWith("https://s", h.offered[0]);
 });
 
 test("phones don't show the buttons yet", async () => {

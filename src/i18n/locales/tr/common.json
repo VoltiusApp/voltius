@@ -259,6 +259,7 @@
       "providerUnavailable": "Bu sunucu bu oturum açma yöntemini sunmuyor.",
       "providerCancelled": "Oturum açma tarayıcıda iptal edildi.",
       "providerEmailUnverified": "{{provider}} e-posta adresinizi henüz doğrulamadı. Orada doğrulayıp yeniden deneyin.",
+      "providerUnreachable": "Oturum açma sağlayıcısına şu anda ulaşılamıyor. Daha sonra yeniden deneyin.",
       "providerFailed": "{{provider}} ile oturum açılamadı. Yeniden deneyin.",
       "approvalExpired": "İsteğin süresi doldu. Yeniden deneyin.",
       "approvalRefused": "Diğer cihaz reddetti.",

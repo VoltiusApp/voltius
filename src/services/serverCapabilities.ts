@@ -4,7 +4,7 @@ import { fetchServerMeta } from "@/services/teamObjects";
 import { logFailure } from "@/lib/logger";
 import { getServerUrl } from "@/services/authTokens";
 import { isDefaultServer } from "@/utils/serverInstance";
-import { offeredProviders, type Provider } from "@/services/providerNames";
+import { offeredProviders, type OfferedProvider } from "@/services/providerNames";
 import type { TeamSecretType } from "@/services/teamVaultSecretKeys";
 
 // Shipped before servers advertised `team_secret_types`: only a refused upload reveals a server too old for one.
@@ -25,7 +25,7 @@ interface ServerCapabilities {
   multiOwner: boolean;
   permissionPreview: boolean;
   emailDelivery: boolean;
-  signInProviders: Provider[];
+  signInProviders: OfferedProvider[];
   deviceApprovals: boolean;
 }
 
@@ -49,9 +49,8 @@ let inFlight: Promise<void> | null = null;
 
 async function loadCapabilities(): Promise<void> {
   try {
-    const { team_secret_types: types, two_factor, passkeys, wrapped_secrets_cas, billing_enabled, multi_owner, permission_preview, email_delivery, external_sign_in } = await fetchServerMeta(
-      "common.error.failedToLoadServerCapabilities",
-    );
+    const meta = await fetchServerMeta("common.error.failedToLoadServerCapabilities");
+    const { team_secret_types: types, two_factor, passkeys, wrapped_secrets_cas, billing_enabled, multi_owner, permission_preview, email_delivery, external_sign_in } = meta;
     fetchedAt = Date.now();
     useServerCapabilities.setState({
       twoFactor: two_factor === true,
@@ -61,7 +60,7 @@ async function loadCapabilities(): Promise<void> {
       multiOwner: multi_owner === true,
       permissionPreview: permission_preview === true,
       emailDelivery: email_delivery !== false,
-      signInProviders: offeredProviders(external_sign_in),
+      signInProviders: offeredProviders(meta),
       deviceApprovals: Array.isArray(external_sign_in) && external_sign_in.length > 0,
       ...(Array.isArray(types)
         ? { advertisedSecretTypes: types.filter((t): t is string => typeof t === "string"), refusedSecretTypes: [] }
@@ -136,7 +135,7 @@ export const useServerPermissionPreview = (): boolean => useServerCapability("pe
 export const useServerEmailDelivery = (): boolean => useServerCapability("emailDelivery");
 
 /** Which providers the signed-in account's server lets it connect. */
-export const useServerSignInProviders = (): Provider[] => useCapabilities((s) => s.signInProviders);
+export const useServerSignInProviders = (): OfferedProvider[] => useCapabilities((s) => s.signInProviders);
 
 export async function serverSupportsWrappedSecretsCas(): Promise<boolean> {
   await refreshServerCapabilities();

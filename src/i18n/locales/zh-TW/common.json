@@ -259,6 +259,7 @@
       "providerUnavailable": "此伺服器不提供這種登入方式。",
       "providerCancelled": "登入已在瀏覽器中取消。",
       "providerEmailUnverified": "{{provider}} 尚未驗證您的電子郵件地址。請先在那裡驗證，然後再試一次。",
+      "providerUnreachable": "目前無法連線至登入提供者。請稍後再試。",
       "providerFailed": "使用 {{provider}} 登入失敗。請再試一次。",
       "approvalExpired": "要求已過期。請再試一次。",
       "approvalRefused": "另一台裝置已拒絕。",

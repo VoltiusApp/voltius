@@ -10,6 +10,7 @@ const GOOGLE_PATHS = [
 ] as const;
 
 export function ProviderIcon({ provider, size = 16 }: { provider: Provider; size?: number }) {
+  if (provider === "oidc") return <Icon icon="lucide:shield-check" width={size} className="shrink-0" aria-hidden="true" />;
   if (provider === "github") return <Icon icon="simple-icons:github" width={size} aria-hidden="true" />;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
