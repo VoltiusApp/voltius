@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Connection, LoginScript } from "@/types";
 import type { StoredSecretsState } from "@/hooks/useStoredSecrets";
@@ -6,7 +6,7 @@ import { loginScriptFields, loginScriptIssue, savedLoginScripts } from "@/servic
 import { decodeLoginSecrets, encodeLoginSecrets, type LoginSecrets } from "@/services/loginSecrets";
 import { loginSecretsKey } from "@/services/teamVaultSecretKeys";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
-import { useSecretsRevisionStore } from "@/stores/secretsRevisionStore";
+import { useSecretEdits } from "@/hooks/useSecretEdits";
 import { SlideOver } from "@/components/shared/slideOver";
 import { DrillInRow } from "./formShared";
 import LoginScriptsPanel, { type LoginScriptsProtocol } from "./LoginScriptsPanel";
@@ -37,6 +37,8 @@ export interface LoginScriptsField {
 }
 
 const NO_SECRETS: LoginSecrets = new Map();
+/** Tracks a change to the answers themselves, beside the secrets tracked under their answer's id. */
+const ANSWERS = "";
 
 /** The automatic answers a host form keeps and submits. All their secrets are one stored value, so it is
  *  only saved while the rest of it is known. */
@@ -47,13 +49,9 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   // What was read under which key; null for a value this version can't read.
   const [stored, setStored] = useState<{ key: string | null; secrets: LoginSecrets | null }>();
   // Kept apart from the stored ones, so that a sync can still change those not edited here.
-  // `change` is the count of `changes` each was made at.
-  const [edits, setEdits] = useState<ReadonlyMap<string, { secret: string; change: number }>>(new Map());
+  const [typed, setTyped] = useState<LoginSecrets>(NO_SECRETS);
+  const edits = useSecretEdits<string>();
   const [open, setOpen] = useState(false);
-  // How often the answers or their secrets were changed here, and how many of those changes are saved.
-  const [changes, setChanges] = useState(0);
-  const savedChanges = useRef(0);
-  const touch = () => setChanges((n) => n + 1);
 
   const inTeam = (id: string | null | undefined) => resolveTeamIdForVaultId(id) !== null;
   const teamVault = inTeam(vaultId);
@@ -62,7 +60,7 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   const secretsKey = initial && !inTeam(initial.vault_id) ? loginSecretsKey(initial.id) : null;
   const known = stored && stored.key === secretsKey ? stored.secrets : createdHere ? NO_SECRETS : null;
   const merged = new Map(known ?? NO_SECRETS);
-  for (const [id, { secret }] of edits) merged.set(id, secret);
+  for (const [id, secret] of typed) merged.set(id, secret);
   // The host forms save again whenever this changes, so reading back the same secrets must not change it.
   // A new key does: an edit not saved under the old one still has to be.
   const content = JSON.stringify([...merged].filter(([, secret]) => secret).sort());
@@ -81,34 +79,27 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
     teamVault,
     secretsKey,
     setScripts: (updated) => {
-      touch();
+      edits.mark(ANSWERS);
       setScripts(updated);
     },
     setSecret: (scriptId, secret) => {
-      touch();
-      setEdits((prev) => new Map(prev).set(scriptId, { secret, change: changes + 1 }));
+      edits.mark(scriptId);
+      setTyped((prev) => new Map(prev).set(scriptId, secret));
     },
     setOpen,
     loadSecrets: (value) => {
       // Absent when nothing is stored, and also when it couldn't be read, which `StoredSecretsState` says.
       setStored({ key: secretsKey, secrets: decodeLoginSecrets(value) });
       // A saved edit is part of the stored value by now, or another device has changed it since.
-      const upTo = savedChanges.current;
-      setEdits((prev) => new Map([...prev].filter(([, { change }]) => change > upTo)));
+      setTyped((prev) => new Map([...prev].filter(([id]) => edits.edited(id))));
     },
     secretsReady,
     editedSecrets: (state) => {
-      if (!secretsReady(state) || changes <= savedChanges.current) return null;
+      if (!secretsReady(state) || !edits.pending.size) return null;
       const edited = encodeLoginSecrets(scripts, secrets);
-      return edited || edits.size > 0 || known?.size ? edited : null;
+      return edited || typed.size > 0 || known?.size ? edited : null;
     },
-    trackSave: async (submitted, result) => {
-      await result;
-      if (submitted === null) return;
-      savedChanges.current = Math.max(savedChanges.current, changes);
-      // Has the form read what it saved, so that it notices any later change, even one back to the value it opened with.
-      useSecretsRevisionStore.getState().bump();
-    },
+    trackSave: (submitted, result) => edits.trackSave(submitted === null ? [] : [...edits.pending.keys()], result),
   };
 }
 

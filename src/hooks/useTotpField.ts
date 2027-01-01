@@ -1,4 +1,5 @@
 import { usePersonalSecretField } from "@/hooks/usePersonalSecretField";
+import type { SecretEdits } from "@/hooks/useSecretEdits";
 import { decodeStoredTotp, editedTotp } from "@/services/totpSecret";
 
 const TOTP_CODEC = {
@@ -10,8 +11,8 @@ const TOTP_CODEC = {
 };
 
 /** A host's or identity's TOTP field: state, loading from the store, and what a save writes. */
-export function useTotpField(vaultId: string) {
-  const field = usePersonalSecretField(vaultId, TOTP_CODEC);
+export function useTotpField<K extends string>(vaultId: string, edits: SecretEdits<K | "totp">) {
+  const field = usePersonalSecretField(vaultId, TOTP_CODEC, edits, "totp");
   return {
     secret: field.secret,
     autofill: field.flag,

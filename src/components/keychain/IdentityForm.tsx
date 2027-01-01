@@ -20,8 +20,9 @@ import {
   vaultPickHandler,
 } from "@/components/shared/vaultObjectForm";
 import { VaultPicker } from "@/components/shared/VaultPicker";
-import { unlinkIdentityFromHost } from "@/services/keychainForm";
+import { unlinkIdentityFromHost, type InlineKeyMaterial } from "@/services/keychainForm";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
+import { submittedSecrets, useSecretEdits } from "@/hooks/useSecretEdits";
 import { StoredSecretsNote } from "@/components/shared/VaultUnavailableNote";
 import { ReadOnlyFields, withEditAccess, type EditAccessProps } from "@/components/shared/editAccess";
 import {
@@ -123,7 +124,7 @@ export interface IdentityFormProps extends MobileEditFormProps {
   onSubmit: (
     data: IdentityFormData,
     password: string | null,
-    inlineKeyMaterial?: { label?: string; privateKey: string; publicKey: string },
+    inlineKeyMaterial?: InlineKeyMaterial,
     /** The stored TOTP value to save (see totpSecret.ts): null leaves it, "" removes it. */
     totp?: string | null,
   ) => void | Promise<void>;
@@ -158,8 +159,8 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const [inlineKeyLabel, setInlineKeyLabel] = useState("");
   const [inlinePrivKey, setInlinePrivKey] = useState("");
   const [inlinePublicKey, setInlinePublicKey] = useState("");
-  const passwordDirty = useRef(false);
-  const totp = useTotpField(vaultId);
+  const secretEdits = useSecretEdits<"password" | "totp" | "inlinePrivateKey" | "inlinePublicKey">();
+  const totp = useTotpField(vaultId, secretEdits);
 
   const allConnections = useAllConnections();
   const linkedHosts = useMemo(
@@ -198,22 +199,28 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
     vaultId,
     { password: initial ? `identity:${initial.id}:password` : null, totp: initial ? identityTotpKey(initial.id) : null },
     (v) => {
-      if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
+      if (v.password !== undefined && !secretEdits.edited("password")) setPassword(v.password);
       totp.load(v.totp);
     },
   );
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => {
+      const secrets = {
+        password: secretEdits.toSave("password", password),
+        totp: totp.edited(),
+        inlinePrivateKey: isInline ? secretEdits.toSave("inlinePrivateKey", inlinePrivKey) : null,
+        inlinePublicKey: isInline ? secretEdits.toSave("inlinePublicKey", inlinePublicKey) : null,
+      };
       const keyMaterial = isInline
-        ? { label: inlineKeyLabel || undefined, privateKey: inlinePrivKey, publicKey: inlinePublicKey }
+        ? { label: inlineKeyLabel || undefined, privateKey: secrets.inlinePrivateKey, publicKey: secrets.inlinePublicKey }
         : undefined;
-      return keepSavedOnCancel(onSubmit(
+      return keepSavedOnCancel(secretEdits.trackSave(submittedSecrets(secrets), onSubmit(
         { name: name.trim() || undefined, username, key_id: isInline ? undefined : (keyId ?? undefined), tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
-        passwordDirty.current ? password : null,
+        secrets.password,
         keyMaterial,
-        totp.edited(),
-      ));
+        secrets.totp,
+      )));
     },
     // Same rules as KeyForm: an inline public half that is not a key and a
     // security key file are never persisted, and the inline error says why.
@@ -234,13 +241,16 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const inlineKeyField = useRequiredField(inlinePrivKey, { enabled: !!hideChrome && isInline, reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey, totp.secret, totp.autofill]);
+  useEffect(() => schedule(), [name, tags, username, secretEdits.changes, keyId, folderId, vaultId, inlineKeyLabel]);
 
   useDerivedPublicKey({
     privateKey: inlinePrivKey,
     publicKey: inlinePublicKey,
-    onDerived: (derived) => { markDirty(); setInlinePublicKey(derived); },
+    onDerived: (derived) => editInlinePublicKey(derived),
   });
+
+  const editInlinePrivateKey = (value: string) => { markDirty(); secretEdits.mark("inlinePrivateKey"); setInlinePrivKey(value); };
+  const editInlinePublicKey = (value: string) => { markDirty(); secretEdits.mark("inlinePublicKey"); setInlinePublicKey(value); };
 
   const handleClose = () => flushAndClose(onClose);
 
@@ -332,7 +342,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
             <label className={formLabelClass} style={formLabelStyle}>{t("keychain.common.password")}</label>
             <SecretInput
               value={password}
-              onChange={(v) => { markDirty(); passwordDirty.current = true; setPassword(v); }}
+              onChange={(v) => { markDirty(); secretEdits.mark("password"); setPassword(v); }}
               placeholder="••••••••"
               show={showPassword}
               onToggleShow={handleTogglePassword}
@@ -348,7 +358,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
             <label className={formLabelClass} style={formLabelStyle}>{t("keychain.identityForm.sshKeyLabel")}</label>
             <KeySelector
               value={keyId}
-              onChange={(v) => { markDirty(); setKeyId(v); setInlinePrivKey(""); setInlinePublicKey(""); setInlineKeyLabel(""); }}
+              onChange={(v) => { setKeyId(v); editInlinePrivateKey(""); editInlinePublicKey(""); setInlineKeyLabel(""); }}
               vaultId={vaultId}
             />
           </div>
@@ -374,7 +384,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
                 className={`${formInputClass} font-mono text-xs h-28 resize-none`}
                 style={formInputStyle}
                 value={inlinePrivKey}
-                onChange={(e) => { markDirty(); setInlinePrivKey(e.target.value); }}
+                onChange={(e) => editInlinePrivateKey(e.target.value)}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
                 {...formIdentifierProps}
                 {...inlineKeyField.fieldProps}
@@ -384,12 +394,12 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
             </div>
             <PublicKeyField
               value={inlinePublicKey}
-              onChange={(v) => { markDirty(); setInlinePublicKey(v); }}
+              onChange={editInlinePublicKey}
               heightClass="h-16"
             />
             <KeyFileDropZone
-              onPrivateKey={(v) => { markDirty(); setInlinePrivKey(v); }}
-              onPublicKey={(v) => { markDirty(); setInlinePublicKey(v); }}
+              onPrivateKey={editInlinePrivateKey}
+              onPublicKey={editInlinePublicKey}
             />
           </FormSection>
         )}

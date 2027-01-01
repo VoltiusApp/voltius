@@ -41,7 +41,7 @@ import { KeyForm } from "./KeyForm";
 import { IdentityForm } from "./IdentityForm";
 import { KeyExportPanel } from "./KeyExportPanel";
 import { sortByMode } from "@/utils/sortMode";
-import { saveIdentityFromForm, saveKeyFromForm } from "@/services/keychainForm";
+import { saveIdentityFromForm, saveKeyFromForm, type InlineKeyMaterial } from "@/services/keychainForm";
 import type { Folder, Identity, IdentityFormData, SshKey, SshKeyFormData } from "@/types";
 import { SidePanelLayout } from "@/components/shared/SidePanelLayout";
 import { useSyncedFormKey } from "@/hooks/useSyncedFormKey";
@@ -443,7 +443,7 @@ export default function KeychainPage() {
   const handleIdentitySubmit = async (
     data: IdentityFormData,
     password: string | null,
-    inlineKeyMaterial?: { label?: string; privateKey: string; publicKey: string },
+    inlineKeyMaterial?: InlineKeyMaterial,
     totp?: string | null,
   ) => {
     try {

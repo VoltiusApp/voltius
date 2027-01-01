@@ -1,4 +1,5 @@
 import { usePersonalSecretField } from "@/hooks/usePersonalSecretField";
+import type { SecretEdits } from "@/hooks/useSecretEdits";
 import { decodeSudoPassword, editedSudoPassword } from "@/services/sudoPassword";
 
 const SUDO_CODEC = {
@@ -9,8 +10,8 @@ const SUDO_CODEC = {
   edited: editedSudoPassword,
 };
 
-export function useSudoPasswordField(vaultId: string) {
-  const field = usePersonalSecretField(vaultId, SUDO_CODEC);
+export function useSudoPasswordField<K extends string>(vaultId: string, edits: SecretEdits<K | "sudo_password">) {
+  const field = usePersonalSecretField(vaultId, SUDO_CODEC, edits, "sudo_password");
   return {
     password: field.secret,
     useLogin: field.flag,
