@@ -1009,6 +1009,146 @@ describe.each([
   });
 });
 
+describe("ssh form and a secret another device changes after it was saved here", () => {
+  const totp = (secret: string) => JSON.stringify({ v: 1, secret, autofill: false });
+  const sudo = (password: string) => JSON.stringify({ v: 1, password });
+  const knock = (port: string) => `${port}/tcp`;
+  const plain = (value: string) => value;
+  const KINDS = [
+    ["password", "password:c1", plain, ["one", "mine", "theirs"]],
+    ["private_key", "key:c1", plain, ["key one", "key mine", "key theirs"]],
+    ["passphrase", "passphrase:c1", plain, ["one", "mine", "theirs"]],
+    ["totp", "totp:c1", totp, ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "MFRGGZDFMZTWQ2LK"]],
+    ["sudo_password", "sudo_password:c1", sudo, ["one", "mine", "theirs"]],
+    ["knock_sequence", "knock_sequence:c1", knock, ["1001", "1002", "1003"]],
+  ] as const;
+
+  async function openForm(stored: Record<string, string>, over: Partial<Connection> = {}) {
+    const { getSecret } = await import("@/services/vault");
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => stored[k] || null);
+    const { onSubmit, ref } = renderSsh({ initial: conn({ port_knock: { enabled: true }, ...over }) });
+    await settle();
+    return { onSubmit, save: () => act(async () => { ref.current!.flush(); }) };
+  }
+  const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  const sync = async () => {
+    await act(async () => { useSecretsRevisionStore.getState().bump(); });
+    await settle();
+  };
+  // The database certificate panel shows the private key too.
+  const shown = (value: string) => screen.getAllByDisplayValue(value)[0];
+  const type = (from: string, to: string) => fireEvent.change(shown(from), { target: { value: to } });
+  const rename = (value: string) => fireEvent.change(screen.getByPlaceholderText("connections.form.hostPlaceholder"), { target: { value } });
+  const submitted = (onSubmit: ReturnType<typeof vi.fn>, field: string) => onSubmit.mock.lastCall![1][field];
+  afterEach(async () => {
+    const { getSecret } = await import("@/services/vault");
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
+  });
+
+  test.each(KINDS.flatMap(([field, key, encode, [one, mine, theirs]]) => [
+    [field, "a new value", key, encode, one, mine, theirs],
+    [field, "the value from before", key, encode, one, mine, one],
+  ] as const))("%s: shows and keeps %s", async (field, _what, key, encode, one, mine, remote) => {
+    const stored: Record<string, string> = { [key]: encode(one) };
+    const { onSubmit, save } = await openForm(stored);
+    onSubmit.mockImplementation(async (_data, secrets) => { stored[key] = secrets[field] ?? stored[key]; });
+    type(one, mine);
+    await save();
+    await settle();
+    expect(stored[key]).toBe(encode(mine));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    stored[key] = encode(remote);
+    await sync();
+    expect(shown(remote)).toBeTruthy();
+    expect(screen.queryAllByDisplayValue(mine)).toEqual([]);
+    // Saving now would put this form's other fields over the synced ones.
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    rename("srv");
+    await save();
+    expect(submitted(onSubmit, field)).toBeNull();
+    expect(stored[key]).toBe(encode(remote));
+  });
+
+  test.each(KINDS)("%s: an edit whose save failed survives the sync and is saved again", async (field, key, encode, [one, mine, theirs]) => {
+    const stored: Record<string, string> = { [key]: encode(one) };
+    const { onSubmit, save } = await openForm(stored);
+    onSubmit.mockRejectedValue(new RuleSetMoveCancelled());
+    type(one, mine);
+    await save();
+    stored[key] = encode(theirs);
+    await sync();
+    expect(shown(mine)).toBeTruthy();
+    rename("srv");
+    await save();
+    expect(submitted(onSubmit, field)).toBe(encode(mine));
+  });
+
+  test("keeps what is typed while the save is still running", async () => {
+    const stored: Record<string, string> = { "password:c1": "one" };
+    const { onSubmit, save } = await openForm(stored);
+    let finish!: () => void;
+    onSubmit.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = () => { stored["password:c1"] = "mine"; resolve(); }; }));
+    type("one", "mine");
+    await save();
+    type("mine", "mine, longer");
+    await act(async () => { finish(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.getByDisplayValue("mine, longer")).toBeTruthy();
+    await save();
+    expect(submitted(onSubmit, "password")).toBe("mine, longer");
+  });
+
+  test("a client key saved before its certificate is left to a later sync too", async () => {
+    const stored: Record<string, string> = {};
+    const pem = (body: string) => `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`;
+    const { onSubmit, save } = await openForm(stored, { connection_type: "database", host: "db", database: { engine: "postgres", tls_mode: "verify" } });
+    onSubmit.mockImplementation(async (_data, secrets) => { stored["key:c1"] = secrets.private_key ?? stored["key:c1"]; });
+    const field = () => screen.getByLabelText("database.form.clientKey") as HTMLTextAreaElement;
+    fireEvent.change(field(), { target: { value: pem("bWluZQ==") } });
+    await save();
+    await settle();
+    stored["key:c1"] = pem("dGhlaXJz");
+    await sync();
+    expect(field().value).toBe(pem("dGhlaXJz"));
+    fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "db2" } });
+    await save();
+    expect(submitted(onSubmit, "private_key")).toBeNull();
+  });
+
+  test("a client key another device saves before its certificate isn't dropped", async () => {
+    const stored: Record<string, string> = {};
+    const { onSubmit, save } = await openForm(stored, { connection_type: "database", host: "db", database: { engine: "postgres", tls_mode: "verify" } });
+    fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "db2" } });
+    await save();
+    stored["key:c1"] = "-----BEGIN PRIVATE KEY-----";
+    await sync();
+    expect((screen.getByLabelText("database.form.clientKey") as HTMLTextAreaElement).value).toBe(stored["key:c1"]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test("a proxy password is saved once", async () => {
+    const { onSubmit, save } = await openForm({}, { proxy: { mode: "socks5", host: "p.example", port: 1080 } });
+    fireEvent.change(screen.getByLabelText("connections.form.proxy.password"), { target: { value: "pw" } });
+    await save();
+    expect(submitted(onSubmit, "proxy_password")).toBe("pw");
+    rename("srv");
+    await save();
+    expect(submitted(onSubmit, "proxy_password")).toBeNull();
+  });
+
+  test("a second factor saved with a space at its end keeps it in the field", async () => {
+    const stored: Record<string, string> = { "totp:c1": totp("JBSWY3DPEHPK3PXP") };
+    const { onSubmit, save } = await openForm(stored);
+    onSubmit.mockImplementation(async (_data, secrets) => { stored["totp:c1"] = secrets.totp ?? stored["totp:c1"]; });
+    type("JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ ");
+    await save();
+    await settle();
+    expect(stored["totp:c1"]).toBe(totp("GEZDGNBVGY3TQOJQ"));
+    expect(screen.getByDisplayValue("GEZDGNBVGY3TQOJQ ", { normalizer: (v) => v })).toBeTruthy();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
 test("telnet form says the saved login is not sent once the host has automatic answers", () => {
   renderSsh({ initial: conn({ connection_type: "telnet", host: "olt.lab", port: 23, login_scripts: [{ id: "1", expect: "Account:", send: "ops" }] }) });
   expect(screen.getByText("connections.form.telnetLoginReplaced")).toBeTruthy();
