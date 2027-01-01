@@ -259,6 +259,7 @@
       "providerUnavailable": "Ce serveur ne propose pas cette connexion.",
       "providerCancelled": "La connexion a été annulée dans le navigateur.",
       "providerEmailUnverified": "{{provider}} n'a pas encore vérifié votre adresse e-mail. Vérifiez-la, puis réessayez.",
+      "providerEmailMissing": "{{provider}} n'a pas transmis votre adresse e-mail. Contactez la personne qui gère ce serveur.",
       "providerUnreachable": "Le fournisseur de connexion est injoignable pour le moment. Réessayez plus tard.",
       "providerFailed": "La connexion avec {{provider}} a échoué. Réessayez.",
       "approvalExpired": "La demande a expiré. Réessayez.",

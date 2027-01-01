@@ -259,6 +259,7 @@
       "providerUnavailable": "Dieser Server bietet diese Anmeldung nicht an.",
       "providerCancelled": "Die Anmeldung wurde im Browser abgebrochen.",
       "providerEmailUnverified": "{{provider}} hat deine E-Mail-Adresse noch nicht bestätigt. Bestätige sie dort und versuche es erneut.",
+      "providerEmailMissing": "{{provider}} hat deine E-Mail-Adresse nicht mitgeteilt. Wende dich an die Person, die diesen Server betreibt.",
       "providerUnreachable": "Der Anmeldeanbieter ist gerade nicht erreichbar. Versuche es später erneut.",
       "providerFailed": "Die Anmeldung mit {{provider}} ist fehlgeschlagen. Versuche es erneut.",
       "approvalExpired": "Die Anfrage ist abgelaufen. Versuche es erneut.",

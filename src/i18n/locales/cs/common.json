@@ -259,6 +259,7 @@
       "providerUnavailable": "Tento server toto přihlášení nenabízí.",
       "providerCancelled": "Přihlášení bylo v prohlížeči zrušeno.",
       "providerEmailUnverified": "{{provider}} zatím neověřil vaši e-mailovou adresu. Ověřte ji tam a zkuste to znovu.",
+      "providerEmailMissing": "{{provider}} nesdělil vaši e-mailovou adresu. Obraťte se na správce tohoto serveru.",
       "providerUnreachable": "Poskytovatel přihlášení teď není dostupný. Zkuste to později.",
       "providerFailed": "Přihlášení přes {{provider}} se nezdařilo. Zkuste to znovu.",
       "approvalExpired": "Platnost žádosti vypršela. Zkuste to znovu.",

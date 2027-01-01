@@ -30,6 +30,7 @@ const CODE_KEYS: Record<string, string> = {
 const DENIED_KEYS: Record<string, string> = {
   cancelled: "common.error.providerCancelled",
   email_unverified: "common.error.providerEmailUnverified",
+  email_missing: "common.error.providerEmailMissing",
 };
 
 /** The server answered and said no, as opposed to not being reachable. */
