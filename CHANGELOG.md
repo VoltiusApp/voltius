@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Creating a key inside an identity's form, then opening another identity and creating a key there, no longer overwrites the first key. Both keys are kept.
 - A host form left open no longer puts back an older secret of an automatic answer when another device has changed it since (#1366).
 - On Android, unlocking with a fingerprint, face or screen lock now opens its prompt when the app starts, without a tap first (#1365).
 - On Android, the Copy menu now shows after selecting terminal text down past the bottom of the screen (#1364).
