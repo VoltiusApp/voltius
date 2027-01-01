@@ -5,6 +5,8 @@ import { hostAndPort } from "@/utils/connectionType";
 
 export function needsConnectionOverlay(session: TerminalSession): boolean {
   if (session.type === "multiplayer") return false;
+  // A terminal keeps its scrollback; a remote desktop that was disconnected has nothing left to show.
+  if (session.status === "disconnected") return session.type === "desktop";
   return session.status === "connecting" || session.status === "error";
 }
 

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  desktopClose, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
+  disconnectDesktop, getDesktop, remoteSize, subscribeDesktops, unencrypted, type DesktopOpened, type DesktopScale, type DesktopSession,
   type DesktopState,
 } from "@/services/remoteDesktop";
-import { useSessionStore } from "@/stores/sessionStore";
 import { useTransferQueueStore } from "@/stores/transferQueueStore";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
 import { useHardwareKeyboard, usePlatform } from "@/utils/platform";
@@ -131,10 +130,6 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
     if (doc.fullscreenElement) void doc.exitFullscreen().catch(() => {});
     else void rootRef.current?.requestFullscreen().catch(() => {});
   };
-  const disconnect = () => {
-    void desktopClose(desk.id).catch(() => {});
-    useSessionStore.getState().markError(desk.id, t("desktop.disconnected"));
-  };
   const dismissWarning = () => {
     desk.warningDismissed = true;
     setWarningDismissed(true);
@@ -183,7 +178,7 @@ function DesktopScreen({ desk, state, info, visible, active, compact = false }: 
         onCtrlAltDel={refocus(() => batcher.push(...CTRL_ALT_DEL))}
         onSuper={refocus(() => batcher.push(...SUPER_TAP))}
         onFullscreen={refocus(toggleFullscreen)}
-        onDisconnect={disconnect}
+        onDisconnect={() => disconnectDesktop(desk.id)}
       />
       {unencrypted(info) && !warningDismissed && (
         <div className="flex items-center gap-2 px-2 pt-2 shrink-0">

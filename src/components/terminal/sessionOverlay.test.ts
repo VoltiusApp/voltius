@@ -17,6 +17,10 @@ describe("needsConnectionOverlay", () => {
     expect(needsConnectionOverlay(session(type, "disconnected"))).toBe(false);
   });
 
+  test("a disconnected remote desktop gets the overlay: nothing of its picture is left to show", () => {
+    expect(needsConnectionOverlay(session("desktop", "disconnected"))).toBe(true);
+  });
+
   test("a connected session has no overlay", () => {
     expect(needsConnectionOverlay(session("ssh", "connected"))).toBe(false);
   });

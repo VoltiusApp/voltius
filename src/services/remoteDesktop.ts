@@ -563,6 +563,12 @@ export function desktopClose(sessionId: string, reconnecting = false): Promise<v
   return invoke("desktop_close", { sessionId, reconnecting });
 }
 
+/** Ends the session because the user asked to. The tab stays, so they can connect again. */
+export function disconnectDesktop(sessionId: string): void {
+  void desktopClose(sessionId).catch(() => {});
+  useSessionStore.getState().markDisconnected(sessionId);
+}
+
 function desktopGateway(conn: Connection, own: ResolvedCredentials | undefined) {
   const endpoint = conn.rdp_gateway?.host.trim();
   if (!endpoint || desktopProtocol(conn) !== "rdp") return undefined;

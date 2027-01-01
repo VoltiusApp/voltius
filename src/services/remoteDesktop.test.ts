@@ -6,8 +6,8 @@ vi.mock("@/services/sftpTarget", () => ({ prepareSshDial: vi.fn() }));
 vi.mock("@/services/credentials", () => ({ resolveGatewayCredentials: vi.fn(async () => undefined) }));
 vi.mock("@/services/authPrompt", () => ({ withConnectPrompts: vi.fn() }));
 vi.mock("@/utils/clipboard", () => ({ readClipboard: vi.fn(), writeClipboard: vi.fn() }));
-const h = vi.hoisted(() => ({ markError: vi.fn(), sessionClosed: vi.fn() }));
-vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ markError: h.markError }) } }));
+const h = vi.hoisted(() => ({ markError: vi.fn(), markDisconnected: vi.fn(), sessionClosed: vi.fn() }));
+vi.mock("@/stores/sessionStore", () => ({ useSessionStore: { getState: () => ({ markError: h.markError, markDisconnected: h.markDisconnected }) } }));
 vi.mock("@/stores/reconnectBackoff", () => ({ sessionClosed: h.sessionClosed }));
 vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("@/services/appToast", () => ({ appToast: vi.fn() }));
@@ -53,7 +53,7 @@ import type { Connection } from "@/types";
 import { onTransferProgress } from "@/services/sftp";
 import { BackendError } from "@/services/backendErrors";
 import { AUTO_FETCH_MAX_BYTES } from "@/lib/desktop/remoteFiles";
-import { DesktopSession, desktopClose, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, unencrypted, type DesktopOpened } from "./remoteDesktop";
+import { DesktopSession, desktopClose, disconnectDesktop, frameBytes, getDesktop, openDesktop, parseFrame, remoteSize, unencrypted, type DesktopOpened } from "./remoteDesktop";
 
 interface TestRect { x: number; y: number; w: number; h: number; fill?: number }
 
@@ -381,6 +381,19 @@ describe("a closed desktop session", () => {
     expect(h.markError).not.toHaveBeenCalled();
     expect(getDesktop(id)).toBeUndefined();
     await desktopClose(id);
+  });
+
+  it("marks a session the user disconnected as disconnected, whatever the server still reports", async () => {
+    const id = await openDesktop(conn, { sessionId: "d1" });
+    const { events } = getDesktop(id)!;
+    vi.mocked(invoke).mockClear();
+    disconnectDesktop(id);
+    for (const dropped of [false, true]) events.onmessage({ kind: "closed", reason: "Connection reset", dropped });
+    await settle();
+    expect(calls("desktop_close")).toEqual([["desktop_close", { sessionId: "d1", reconnecting: false }]]);
+    expect(h.markDisconnected).toHaveBeenCalledWith("d1");
+    expect(h.markError).not.toHaveBeenCalled();
+    expect(h.sessionClosed).not.toHaveBeenCalled();
   });
 
   it("shows the reason when the server ended the session", async () => {
