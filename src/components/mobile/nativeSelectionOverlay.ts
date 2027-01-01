@@ -119,7 +119,7 @@ export function createNativeSelection(
   menuAnchor.tabIndex = -1;
   menuAnchor.dataset.selectionMenuAnchor = "";
   Object.assign(menuAnchor.style, { position: "absolute", width: "2px", height: "2px", outline: "none", pointerEvents: "none" });
-  let focusedBefore: Element | null = null;
+  let focusedBefore: HTMLElement | null = null;
 
   let armed = false;
   let selecting = false;
@@ -203,6 +203,9 @@ export function createNativeSelection(
     armed = true;
     const screen = term.screenEl();
     if (screen) resizeObserver.observe(screen);
+    // Read before the long press, which takes the focus away.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && screen?.contains(active)) focusedBefore = active;
   };
 
   const disarm = () => {
@@ -262,9 +265,8 @@ export function createNativeSelection(
     const { line, col } = firstSelectedCell(prevAnchor, prevFocus, top, cols);
     menuAnchor.style.left = `${el.offsetLeft + (col + 0.5) * cellW - 1}px`;
     menuAnchor.style.top = `${el.offsetTop + (line - first + 0.5) * cellH - el.scrollTop - 1}px`;
-    if (menuAnchor.isConnected) return;
-    focusedBefore = document.activeElement;
-    host.appendChild(menuAnchor);
+    if (!menuAnchor.isConnected) host.appendChild(menuAnchor);
+    else if (document.activeElement !== document.body) return;
     menuAnchor.focus({ preventScroll: true });
   };
 
@@ -272,7 +274,7 @@ export function createNativeSelection(
     if (!menuAnchor.isConnected) return;
     const held = document.activeElement === menuAnchor;
     menuAnchor.remove();
-    if (held && focusedBefore instanceof HTMLElement) focusedBefore.focus({ preventScroll: true });
+    if (held) focusedBefore?.focus({ preventScroll: true });
     focusedBefore = null;
   };
 

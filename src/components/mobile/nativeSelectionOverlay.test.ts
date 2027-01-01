@@ -195,12 +195,13 @@ describe("Copy menu anchor", () => {
   });
   afterEach(() => { document.body.replaceChildren(); });
 
-  function start(anchorMenu: boolean) {
+  function start(anchorMenu: boolean, longPress = () => {}) {
     const field = document.createElement("textarea");
     const host = document.createElement("div");
     const screen = document.createElement("div");
     screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 80, height: 160 } as DOMRect);
-    document.body.append(field, screen, host);
+    screen.append(field);
+    document.body.append(screen, host);
     field.focus();
     const term: OverlayTerm = {
       rows: () => 10, cols: () => 10, viewportTop: () => 0, bufferLength: () => 40,
@@ -209,10 +210,14 @@ describe("Copy menu anchor", () => {
     };
     const sel = createNativeSelection(host, () => term, undefined, anchorMenu);
     sel.arm();
+    longPress();
     const row = host.querySelector('[data-line="2"] [data-col]')!.firstChild!;
-    document.getSelection()!.setBaseAndExtent(row, 1, row, 4);
-    document.dispatchEvent(new Event("selectionchange"));
-    return { field, host, sel, anchor: () => host.querySelector("[data-selection-menu-anchor]") };
+    const select = (to: number) => {
+      document.getSelection()!.setBaseAndExtent(row, 1, row, to);
+      document.dispatchEvent(new Event("selectionchange"));
+    };
+    select(4);
+    return { field, host, sel, select, anchor: () => host.querySelector("[data-selection-menu-anchor]") };
   }
 
   test("holds the focus during a selection and gives it back afterwards", () => {
@@ -223,6 +228,29 @@ describe("Copy menu anchor", () => {
     document.dispatchEvent(new Event("selectionchange"));
     expect(anchor()).toBeNull();
     expect(document.activeElement).toBe(field);
+    sel.dispose();
+  });
+
+  test("gives the focus back to the terminal when the long press had already taken it away", () => {
+    const { field, sel, anchor } = start(true, () => (document.activeElement as HTMLElement).blur());
+    expect(document.activeElement).toBe(anchor());
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(document.activeElement).toBe(field);
+    sel.dispose();
+  });
+
+  test("takes the focus again when it was lost during the selection, but not from another field", () => {
+    const { sel, select, anchor } = start(true);
+    (anchor() as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    select(5);
+    expect(document.activeElement).toBe(anchor());
+    const other = document.createElement("input");
+    document.body.append(other);
+    other.focus();
+    select(6);
+    expect(document.activeElement).toBe(other);
     sel.dispose();
   });
 
