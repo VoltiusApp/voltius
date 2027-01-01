@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { systemAuthAvailable } from "@/services/appLock";
 import type { UnlockOutcome } from "@/services/vaultBinding";
+import { getPlatform } from "@/utils/platform";
 
 export function systemAuthMethodKey(platform: string | null): string {
   switch (platform) {
@@ -44,15 +45,18 @@ export function useSystemAuthPrompt(
     if (!enabled) return;
     let alive = true;
     let ready = false;
+    let needsFocus = true;
     // An OS prompt raised while the app is hidden or unfocused is never seen, or never returns.
     const promptWhenPresent = () => {
       if (!alive || !ready || autoPrompted.current) return;
-      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+      if (document.visibilityState !== "visible" || (needsFocus && !document.hasFocus())) return;
       autoPrompted.current = true;
       prompt();
     };
-    void systemAuthAvailable().then((ok) => {
+    void Promise.all([systemAuthAvailable(), getPlatform()]).then(([ok, platform]) => {
       if (!alive) return;
+      // An Android WebView has no focus until the first touch.
+      needsFocus = platform !== "android";
       setAvailable(ok);
       setChecked(true);
       ready = ok;
