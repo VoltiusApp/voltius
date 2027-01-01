@@ -173,7 +173,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const privateKeyField = useRequiredField(privateKey, { enabled: !!hideChrome && (isNew || secretEdits.edited("privateKey")), reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, secretEdits.changes, certificate, folderId, vaultId]);
+  useEffect(() => schedule(), [name, tags, secretEdits.changes, isPublicKeyInvalid(publicKey), certificate, folderId, vaultId]);
 
   useDerivedPublicKey({
     privateKey,

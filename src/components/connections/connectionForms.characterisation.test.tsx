@@ -1115,6 +1115,17 @@ describe("ssh form and a secret another device changes after it was saved here",
     expect(submitted(onSubmit, "private_key")).toBeNull();
   });
 
+  test("a client key another device saves before its certificate isn't dropped", async () => {
+    const stored: Record<string, string> = {};
+    const { onSubmit, save } = await openForm(stored, { connection_type: "database", host: "db", database: { engine: "postgres", tls_mode: "verify" } });
+    fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "db2" } });
+    await save();
+    stored["key:c1"] = "-----BEGIN PRIVATE KEY-----";
+    await sync();
+    expect((screen.getByLabelText("database.form.clientKey") as HTMLTextAreaElement).value).toBe(stored["key:c1"]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   test("a proxy password is saved once", async () => {
     const { onSubmit, save } = await openForm({}, { proxy: { mode: "socks5", host: "p.example", port: 1080 } });
     fireEvent.change(screen.getByLabelText("connections.form.proxy.password"), { target: { value: "pw" } });

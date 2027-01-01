@@ -285,6 +285,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const sudo = useSudoPasswordField(vaultId, secretEdits);
   // Unlike an edit, not over with its save.
   const knockTouched = useRef(false);
+  const secretsRead = useRef(false);
   // Anchor the icon picker to the whole tile+label row so the desktop float matches the
   // row width (as the old inline picker did) instead of overflowing from the 40px tile.
   const iconRowRef = useRef<HTMLDivElement>(null);
@@ -331,10 +332,12 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       loginSecrets: loginScripts.secretsKey,
     },
     (v) => {
+      const opening = !secretsRead.current;
+      secretsRead.current = true;
       if (v.password !== undefined && !secretEdits.edited("password")) setPassword(v.password);
       if (v.privateKey !== undefined && !secretEdits.edited("private_key")) {
-        // A key already in the field was put there as the client key.
-        if (storedKeyFits || privateKey || !v.privateKey) setPrivateKey(v.privateKey);
+        // Only a key found on opening can be a leftover; one a sync brings is a client key whose certificate may follow.
+        if (storedKeyFits || !opening || !v.privateKey) setPrivateKey(v.privateKey);
         else secretEdits.mark("private_key");
       }
       if (v.passphrase !== undefined && !secretEdits.edited("passphrase")) setPassphrase(v.passphrase);
@@ -559,6 +562,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
 
   // Secrets count by their edits: saving because a sync filled one in would put this form's other fields over the synced ones.
+  // The automatic answers still go by value, as they are saved again under a new key.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, secretEdits.changes, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.preCommandMode, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, portKnock, netbird, wakeOnLan, notes]);
 
