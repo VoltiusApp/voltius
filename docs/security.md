@@ -26,6 +26,10 @@ If you set a host's key to **SSH agent**, the agent on your device signs the log
 
 You can also register and log in at [app.voltius.app](https://app.voltius.app). The portal runs the same `voltius-crypto` crate as the app, compiled to WebAssembly, and derives the keys in your browser with Argon2id and HKDF-SHA256. The server only receives an `auth_key`, never your password or encryption key.
 
+## Terminal sharing
+
+What you type and see in a shared terminal is end-to-end encrypted. Its name is not: the Voltius server gets it as plain text. That is the name of the tab or the host, or `user@host:port` if the host has no name. You can change it in the share menu before you share.
+
 ## Sync
 
 Your devices can sync through Voltius Cloud, directly over the local network, or through a plugin that uses your own storage (Gist, Cloudflare or S3). Vault data is encrypted before it leaves the device in all three cases. The Voltius server, which handles both login and sync, can't read what is in your vault, and neither can GitHub, Cloudflare or your storage provider.

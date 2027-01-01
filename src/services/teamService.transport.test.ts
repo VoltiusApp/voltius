@@ -53,10 +53,11 @@ test("valid unexpired jwt is used directly — no refresh, Bearer header + json 
 });
 
 test("missing jwt triggers refresh, then uses refreshed token", async () => {
+  const refreshed = jwt(3600, "u9");
   keychain({ jwt: null, server_url: "https://s", refresh_token: "rt" });
   h.appFetch
-    .mockResolvedValueOnce(okJson({ jwt_token: jwt(3600, "u9") })) // /auth/refresh
-    .mockResolvedValueOnce(okJson([{ user_id: "u9" }]));           // /members
+    .mockResolvedValueOnce(okJson({ jwt_token: refreshed }))  // /auth/refresh
+    .mockResolvedValueOnce(okJson([{ user_id: "u9" }])); // /members
 
   const out = await listMembers("t1");
 
@@ -65,7 +66,7 @@ test("missing jwt triggers refresh, then uses refreshed token", async () => {
   expect(refreshUrl).toBe("https://s/v1/auth/refresh");
   expect(JSON.parse(refreshInit.body)).toEqual({ refresh_token: "rt" });
   // refreshed jwt was persisted + subscription reloaded:
-  expect(h.invoke).toHaveBeenCalledWith("keychain_set", { key: "jwt", value: jwt(3600, "u9") });
+  expect(h.invoke).toHaveBeenCalledWith("keychain_set", { key: "jwt", value: refreshed });
   expect(h.load).toHaveBeenCalledTimes(1);
 });
 
@@ -103,10 +104,11 @@ test("refresh endpoint !ok → sessionExpired", async () => {
 });
 
 test("401 on first call → refresh once + retry with new token", async () => {
+  const refreshed = jwt(3600, "fresh");
   keychain({ jwt: jwt(3600), server_url: "https://s", refresh_token: "rt" });
   h.appFetch
     .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) }) // members → 401
-    .mockResolvedValueOnce(okJson({ jwt_token: jwt(3600, "fresh") }))          // refresh
+    .mockResolvedValueOnce(okJson({ jwt_token: refreshed }))                   // refresh
     .mockResolvedValueOnce(okJson([{ user_id: "fresh" }]));                    // members retry
 
   const out = await listMembers("t1");
@@ -115,7 +117,7 @@ test("401 on first call → refresh once + retry with new token", async () => {
   expect(h.appFetch).toHaveBeenCalledTimes(3);
   // retry used the refreshed token:
   const retryInit = h.appFetch.mock.calls[2][1];
-  expect(retryInit.headers.Authorization).toBe("Bearer " + jwt(3600, "fresh"));
+  expect(retryInit.headers.Authorization).toBe("Bearer " + refreshed);
 });
 
 test("401 then refresh returns null → sessionExpired", async () => {

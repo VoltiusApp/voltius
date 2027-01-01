@@ -8,7 +8,7 @@ Everything on this page is free. You only need an account for My Devices, and th
 
 Voltius connects through jump hosts, SOCKS and HTTP proxies or a ProxyCommand, and can knock on ports first. You can sign in through your SSH agent, including with FIDO2 security keys, and forward the agent to the host. Keyword highlighting colors the output.
 
-Sessions can run in tmux or screen on the host, so tabs, splits and scrollback survive an app restart. [This post](https://voltius.app/blog/cross-device-session-pickup) shows how to pick one up on another device.
+Sessions can run in tmux or screen on the host, so tabs, splits and scrollback survive an app restart. [This post](https://voltius.app/blog/cross-device-session-pickup) shows how to pick one up on another device. That is free between devices that sync over the local network. Over Voltius Cloud it needs a paid plan.
 
 Port forwarding works locally, remotely and dynamically (SOCKS), to a TCP port or a Unix socket.
 
