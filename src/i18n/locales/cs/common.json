@@ -258,6 +258,7 @@
       "companyJoinOff": "Tato firma neumožňuje novým lidem přidat se sami. Požádejte vlastníka týmu o pozvánku.",
       "companyIssuerInvalid": "Tato adresa poskytovatele nefunguje. Zkontrolujte, že jde o adresu vydavatele a začíná na https.",
       "companySecretNeeded": "Zadejte tajný klíč klienta znovu.",
+      "companyDomainInvalid": "To není platná doména. Zadejte ji například jako example.com.",
       "companyDomainInUse": "Tuto doménu už ověřil jiný tým.",
       "companyDomainNeeded": "Nejprve ověřte e-mailovou doménu.",
       "companyTooManyDomains": "Tento tým má příliš mnoho domén. Nejprve jednu odeberte.",

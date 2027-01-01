@@ -258,6 +258,7 @@
       "companyJoinOff": "Bu şirkette yeni kişiler kendileri katılamaz. Bir ekip sahibinden davet isteyin.",
       "companyIssuerInvalid": "Bu sağlayıcı adresi çalışmıyor. Yayımcı (issuer) adresi olduğunu ve https ile başladığını denetleyin.",
       "companySecretNeeded": "İstemci gizli anahtarını yeniden girin.",
+      "companyDomainInvalid": "Bu geçerli bir alan adı değil. example.com biçiminde girin.",
       "companyDomainInUse": "Bu alan adı başka bir ekip tarafından zaten doğrulandı.",
       "companyDomainNeeded": "Önce bir e-posta alan adı doğrulayın.",
       "companyTooManyDomains": "Bu ekibin çok fazla alan adı var. Önce birini kaldırın.",

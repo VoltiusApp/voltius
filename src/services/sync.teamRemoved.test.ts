@@ -44,6 +44,8 @@ import { useConnectionStore } from "@/stores/connectionStore";
 import { useKeyStore } from "@/stores/keyStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useTeamStore } from "@/stores/teamStore";
+import { useTeamVaultStateStore } from "@/stores/teamVaultStateStore";
+import { makeTeam } from "@/test/team";
 
 beforeEach(async () => {
   await offboardingSettled();
@@ -114,6 +116,21 @@ test("wipes the keychain before onTeamRemoved empties the stores", async () => {
     ),
   );
   expect(useConnectionStore.getState().teamConnections.t1 ?? []).toEqual([]);
+});
+
+test.each([
+  ["closes", "loaded", false],
+  ["opens", "company_sign_in", true],
+] as const)("a vault %s by what the list says, even when the list said so before", async (_, status, open) => {
+  const standing = { provider: "team:t1", name: "Acme", required: true, max_age_days: 1, signed_in_at: null, open } as const;
+  const team = { ...makeTeam("t1"), company_sign_in: standing };
+  h.listed = [team];
+  useTeamStore.setState({ teams: [team] });
+  useTeamVaultStateStore.setState({ statusByTeamId: { t1: status } });
+
+  await useTeamStore.getState().loadTeams();
+
+  await vi.waitFor(() => expect(useTeamVaultStateStore.getState().statusByTeamId.t1 === "company_sign_in").toBe(!open));
 });
 
 test("removal from a team drops its cached secrets and purges local copies in one call", async () => {

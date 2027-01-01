@@ -258,6 +258,7 @@
       "companyJoinOff": "Bei dieser Firma können neue Personen nicht selbst beitreten. Bitte einen Team-Eigentümer um eine Einladung.",
       "companyIssuerInvalid": "Diese Anbieteradresse funktioniert nicht. Prüfe, ob es die Issuer-Adresse ist und mit https beginnt.",
       "companySecretNeeded": "Gib das Client-Secret erneut ein.",
+      "companyDomainInvalid": "Das ist keine gültige Domain. Geben Sie sie so ein: example.com.",
       "companyDomainInUse": "Diese Domain wurde bereits von einem anderen Team bestätigt.",
       "companyDomainNeeded": "Bestätige zuerst eine E-Mail-Domain.",
       "companyTooManyDomains": "Dieses Team hat zu viele Domains. Entferne zuerst eine.",

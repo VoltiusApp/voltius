@@ -40,6 +40,7 @@ const CODE_KEYS: Record<string, string> = {
   COMPANY_JOIN_OFF: "common.error.companyJoinOff",
   COMPANY_ISSUER_INVALID: "common.error.companyIssuerInvalid",
   COMPANY_SECRET_NEEDED: "common.error.companySecretNeeded",
+  COMPANY_DOMAIN_INVALID: "common.error.companyDomainInvalid",
   COMPANY_DOMAIN_IN_USE: "common.error.companyDomainInUse",
   COMPANY_DOMAIN_NEEDED: "common.error.companyDomainNeeded",
   COMPANY_TOO_MANY_DOMAINS: "common.error.companyTooManyDomains",

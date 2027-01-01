@@ -258,6 +258,7 @@
       "companyJoinOff": "This company does not let new people join by themselves. Ask a team owner for an invite.",
       "companyIssuerInvalid": "This provider address does not work. Check that it is the issuer address and starts with https.",
       "companySecretNeeded": "Enter the client secret again.",
+      "companyDomainInvalid": "This is not a valid domain. Enter it like example.com.",
       "companyDomainInUse": "This domain is already verified by another team.",
       "companyDomainNeeded": "Verify an email domain first.",
       "companyTooManyDomains": "This team has too many domains. Remove one first.",

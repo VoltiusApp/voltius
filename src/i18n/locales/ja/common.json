@@ -258,6 +258,7 @@
       "companyJoinOff": "この会社では、新しい人が自分で参加できません。チームの所有者に招待を依頼してください。",
       "companyIssuerInvalid": "このプロバイダーのアドレスは使えません。発行者（issuer）のアドレスで、https で始まることを確認してください。",
       "companySecretNeeded": "クライアントシークレットをもう一度入力してください。",
+      "companyDomainInvalid": "有効なドメインではありません。example.com のように入力してください。",
       "companyDomainInUse": "このドメインは別のチームが確認済みです。",
       "companyDomainNeeded": "先にメールドメインを確認してください。",
       "companyTooManyDomains": "このチームのドメインが多すぎます。先に 1 つ削除してください。",

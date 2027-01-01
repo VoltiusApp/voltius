@@ -258,6 +258,7 @@
       "companyJoinOff": "此公司不允許新成員自行加入。請向團隊擁有者索取邀請。",
       "companyIssuerInvalid": "此提供者位址無法使用。請檢查它是否為簽發者（issuer）位址並以 https 開頭。",
       "companySecretNeeded": "請再次輸入用戶端密鑰。",
+      "companyDomainInvalid": "這不是有效的網域。請以 example.com 的格式輸入。",
       "companyDomainInUse": "此網域已由另一個團隊驗證。",
       "companyDomainNeeded": "請先驗證電子郵件網域。",
       "companyTooManyDomains": "此團隊的網域過多。請先移除一個。",

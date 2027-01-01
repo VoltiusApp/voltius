@@ -23,6 +23,8 @@ import { formatList, formatNumber, formatRelative } from "@/utils/localeFormat";
 
 const P = "members.companySignIn";
 const MAX_AGE_DAYS = [1, 7];
+// The server's limit.
+const MAX_NAME_CHARS = 40;
 const DIM = "text-xs text-(--t-text-dim)";
 
 type Provider = NonNullable<CompanySetup["provider"]>;
@@ -104,14 +106,19 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
 
   if (!isOwner || !setup) {
     const reason = !isOwner && t(`${P}.ownerOnly`);
-    return frame(standing ? t(`${P}.throughName`, { name: standing.name }) : t(`${P}.intro`), (
+    return frame(standing ? t(`${P}.throughName`, { name: standing.name }) : t(`${P}.intro`), loadFailed ? (
       <>
-        <button type="button" className={CARD_BTN} disabled {...reasonTitle(reason)}>
-          <Icon icon={standing ? "lucide:pencil" : "lucide:plus"} width={13} />
-          {t(standing ? "common.action.edit" : `${P}.setUp`)}
+        <p className={DIM}>{t(`${P}.loadFailed`)}</p>
+        <button type="button" className={CARD_BTN} onClick={() => void reload()}>
+          <Icon icon="lucide:refresh-cw" width={13} />
+          {t("common.action.retry")}
         </button>
-        {loadFailed && <p className={DIM}>{t(`${P}.loadFailed`)}</p>}
       </>
+    ) : (
+      <button type="button" className={CARD_BTN} disabled {...reasonTitle(reason)}>
+        <Icon icon={standing ? "lucide:pencil" : "lucide:plus"} width={13} />
+        {t(standing ? "common.action.edit" : `${P}.setUp`)}
+      </button>
     ));
   }
 
@@ -177,7 +184,7 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
         onRemove={(domain) => setAsking({ kind: "removeDomain", domain })}
       />
       {(verified.length > 0 || provider.required) && (
-        <Settings provider={provider} disabled={busy || locked} canTurnOff={!busy} onSave={save} onRequire={() => setAsking({ kind: "require" })} />
+        <Settings provider={provider} disabled={busy || locked} canTurnOff={!busy} onSave={save} onRequire={() => void reload().then(() => setAsking({ kind: "require" }))} />
       )}
       {asking?.kind === "require" && (
         <ConfirmModal
@@ -280,7 +287,7 @@ function ProviderForm({ setup, busy, onCancel, onRemove, onSave, children }: {
       <TextField label={t(`${P}.providerAddress`)} value={issuer} onChange={setIssuer} placeholder="https://" autoFocus />
       <TextField label={t(`${P}.clientId`)} value={clientId} onChange={setClientId} />
       <TextField label={t(`${P}.clientSecret`)} value={secret} onChange={setSecret} secret placeholder={provider ? t(`${P}.secretKept`) : undefined} />
-      <TextField label={t(`${P}.buttonName`)} value={name} onChange={setName} />
+      <TextField label={t(`${P}.buttonName`)} value={name} onChange={setName} maxLength={MAX_NAME_CHARS} />
       <DialogActions>
         {provider && (
           <button type="button" disabled={busy} onClick={onRemove} className="mr-auto text-xs px-2 py-1.5 text-(--t-status-error) disabled:opacity-40">

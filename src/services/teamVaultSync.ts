@@ -570,11 +570,13 @@ export async function fetchTeamData(teamId: string, options: TeamVaultRefreshOpt
 const ANSWERED_STATUSES = new Set<TeamVaultStatus>(["loaded", "forbidden", "plan_lapsed", "payment_required"]);
 
 async function _fetchTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
-  const { beginTeamAnswer, closeConnectionsLost } = await import("@/services/revokedConnections");
+  const { beginTeamAnswer, closeConnectionsLost, rememberConnections } = await import("@/services/revokedConnections");
   const before = beginTeamAnswer(teamId);
   const ok = await _loadTeamData(teamId, options);
   const status = useTeamVaultStateStore.getState().statusByTeamId[teamId];
   if (status && ANSWERED_STATUSES.has(status)) closeConnectionsLost(teamId, before);
+  // Open sessions outlast a company sign-in that ran out, but not a removal from the team while the vault is closed.
+  if (status === "company_sign_in") rememberConnections(teamId, before);
   return ok;
 }
 
@@ -586,6 +588,7 @@ async function _waitsForCompany(teamId: string): Promise<boolean> {
 async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
   const stateStore = useTeamVaultStateStore.getState();
   const closeForCompany = async () => {
+    deleteTeamKey(teamId);
     await clearTeamStoresAndSecrets(teamId, { keepUnsent: true });
     stateStore.setStatus(teamId, "company_sign_in");
     return false;

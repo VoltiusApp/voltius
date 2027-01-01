@@ -258,6 +258,7 @@
       "companyJoinOff": "Esta empresa não permite que novas pessoas entrem sozinhas. Peça um convite a um proprietário da equipa.",
       "companyIssuerInvalid": "Este endereço de fornecedor não funciona. Confirme que é o endereço do emissor e que começa por https.",
       "companySecretNeeded": "Introduza novamente o segredo do cliente.",
+      "companyDomainInvalid": "Este domínio não é válido. Introduza-o como example.com.",
       "companyDomainInUse": "Este domínio já foi verificado por outra equipa.",
       "companyDomainNeeded": "Verifique primeiro um domínio de e-mail.",
       "companyTooManyDomains": "Esta equipa tem demasiados domínios. Remova um primeiro.",

@@ -88,6 +88,7 @@ export const ACTION_META: Record<string, ActionMeta> = {
   "team.company_sign_in_changed":  { icon: "lucide:building-2", color: "#f59e0b", label: () => i18n.t("logs.eventLabels.companySignInChanged") },
   "team.company_sign_in_removed":  { icon: "lucide:building-2", color: "#ef4444", label: () => i18n.t("logs.eventLabels.companySignInRemoved") },
   "team.company_domain_verified":  { icon: "lucide:globe",      color: "#f59e0b", label: (l) => i18n.t("logs.eventLabels.companyDomainVerified", { domain: l.metadata?.domain ?? "" }) },
+  "team.company_domain_lost":      { icon: "lucide:globe",      color: "#ef4444", label: (l) => i18n.t("logs.eventLabels.companyDomainLost", { domain: l.metadata?.domain ?? "" }) },
   "team.company_domain_removed":   { icon: "lucide:globe",      color: "#ef4444", label: (l) => i18n.t("logs.eventLabels.companyDomainRemoved", { domain: l.metadata?.domain ?? "" }) },
 };
 

@@ -89,6 +89,21 @@ test("requiring the sign-in asks first, letting go of it does not", async () => 
   expect(h.api.change).toHaveBeenLastCalledWith("t", { required: false });
 });
 
+test("the question counts the members as they are now", async () => {
+  await show(setup());
+  h.api.get.mockResolvedValue(setup({ not_signed_in: 0 }));
+  await flip(`${P}.require`);
+  expect(screen.getByText(`${P}.requireBodyAll`)).toBeTruthy();
+});
+
+test("a card that could not load can be tried again", async () => {
+  h.api.get.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { render(<CompanySignInCard teamId="t" />); });
+  h.api.get.mockResolvedValue(setup());
+  await press("common.action.retry");
+  expect(screen.getByText("Acme")).toBeTruthy();
+});
+
 test("a lapsed plan can still stop requiring it", async () => {
   h.locked = true;
   await show(setup({ provider: { ...setup().provider!, required: true } }));

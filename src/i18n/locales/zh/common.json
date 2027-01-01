@@ -258,6 +258,7 @@
       "companyJoinOff": "此公司不允许新成员自行加入。请向团队所有者索取邀请。",
       "companyIssuerInvalid": "此提供商地址无法使用。请检查它是否为颁发者（issuer）地址并以 https 开头。",
       "companySecretNeeded": "请再次输入客户端密钥。",
+      "companyDomainInvalid": "这不是有效的域名。请按 example.com 的格式输入。",
       "companyDomainInUse": "此域名已由另一个团队验证。",
       "companyDomainNeeded": "请先验证邮箱域名。",
       "companyTooManyDomains": "此团队的域名过多。请先移除一个。",

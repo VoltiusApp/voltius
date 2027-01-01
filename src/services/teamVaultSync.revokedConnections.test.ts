@@ -87,6 +87,29 @@ test("losing the vault outright revokes every host in it", async () => {
   expect(revoked).toEqual([["c1", "c2"]]);
 });
 
+const closedForCompany = () => Object.assign(new Error("sign in"), { status: 403, companySignIn: true });
+
+test("a vault that closes for the company sign-in keeps its open sessions, and checks them when it opens again", async () => {
+  h.list = async () => { throw closedForCompany(); };
+  await fetchTeamData("t1");
+  expect(useTeamVaultStateStore.getState().statusByTeamId.t1).toBe("company_sign_in");
+  expect(useConnectionStore.getState().teamConnections.t1 ?? []).toEqual([]);
+  expect(revoked).toEqual([]);
+
+  h.list = async () => [row("c1")];
+  await fetchTeamData("t1");
+  expect(revoked).toEqual([["c2"]]);
+});
+
+test("losing the team while its vault is closed still revokes every host in it", async () => {
+  h.list = async () => { throw closedForCompany(); };
+  await fetchTeamData("t1");
+  await fetchTeamData("t1");
+  h.list = async () => { throw Object.assign(new Error("gone"), { status: 403 }); };
+  await fetchTeamData("t1");
+  expect(revoked).toEqual([["c1", "c2"]]);
+});
+
 test("a host that moved to another team the user can still reach is not revoked", async () => {
   useConnectionStore.setState({ teamConnections: { t1: [host("c1"), host("c2")], t2: [host("c2")] } });
   h.list = async () => [row("c1")];

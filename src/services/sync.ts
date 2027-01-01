@@ -1473,19 +1473,17 @@ async function offboardDroppedTeams(prev: Team[]): Promise<void> {
 }
 
 /** Closes or opens the vaults whose company sign-in ran out or was made, here or on another device. */
-async function followCompanySignIns(prev: Team[]): Promise<void> {
+async function followCompanySignIns(): Promise<void> {
   const { statusByTeamId } = useTeamVaultStateStore.getState();
-  const waited = new Map(prev.map((team) => [team.id, waitsForCompany(team)]));
   const changed = useTeamStore.getState().teams.filter((team) =>
-    waitsForCompany(team) !== (waited.get(team.id) ?? false)
-    && statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in"));
+    statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in"));
   if (changed.length === 0) return;
   const { fetchTeamData } = await import("@/services/teamVaultSync");
   await Promise.all(changed.map((team) => fetchTeamData(team.id)));
 }
 
 setTeamsLoadedHook((prev) => {
-  followCompanySignIns(prev).catch(logFailure("follow company sign-ins"));
+  followCompanySignIns().catch(logFailure("follow company sign-ins"));
   offboardDroppedTeams(prev).catch(logFailure("offboard dropped teams"));
 });
 
