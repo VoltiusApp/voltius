@@ -172,8 +172,11 @@ test("back from paying: the new seats are found and the invite goes out without 
 
   // Not paid yet: looking again changes nothing.
   h.load.mockClear();
-  fireEvent.focus(window);
-  await waitFor(() => expect(h.load).toHaveBeenCalledTimes(1));
+  // The focus listener is added a moment after the button shows.
+  await waitFor(() => {
+    fireEvent.focus(window);
+    expect(h.load).toHaveBeenCalledTimes(1);
+  });
   expect(screen.getByText("settings.account.buySeats.openInvoice")).toBeTruthy();
 
   h.load.mockImplementation(async () => {
