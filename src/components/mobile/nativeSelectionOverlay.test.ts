@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import { autoscrollRate, autoscrollStep, edgeLine, firstSelectedCell, hasTextAt, segmentsForLine, splitScroll, textBetween, type LineLike } from "./nativeSelectionCore";
-import { boundaryFromDom, createNativeSelection, renderLine, type OverlayTerm } from "./nativeSelectionOverlay";
+import { boundaryFromDom, createNativeSelection, renderLine, type NativeSelection, type OverlayTerm } from "./nativeSelectionOverlay";
 
 type Cell = { ch: string; w: number };
 
@@ -195,7 +195,7 @@ describe("Copy menu anchor", () => {
   });
   afterEach(() => { document.body.replaceChildren(); });
 
-  function start(anchorMenu: boolean, longPress = () => {}) {
+  function start(anchorMenu: boolean, longPress: (sel: NativeSelection) => void = () => {}) {
     const field = document.createElement("textarea");
     const host = document.createElement("div");
     const screen = document.createElement("div");
@@ -210,7 +210,7 @@ describe("Copy menu anchor", () => {
     };
     const sel = createNativeSelection(host, () => term, undefined, anchorMenu);
     sel.arm();
-    longPress();
+    longPress(sel);
     const row = host.querySelector('[data-line="2"] [data-col]')!.firstChild!;
     const select = (to: number) => {
       document.getSelection()!.setBaseAndExtent(row, 1, row, to);
@@ -237,6 +237,30 @@ describe("Copy menu anchor", () => {
     document.getSelection()!.removeAllRanges();
     document.dispatchEvent(new Event("selectionchange"));
     expect(document.activeElement).toBe(field);
+    sel.dispose();
+  });
+
+  test("gives the focus back to the terminal when a tap took it before the selection ended", () => {
+    const { field, sel, anchor } = start(true);
+    (anchor() as HTMLElement).blur();
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(document.activeElement).toBe(field);
+    sel.dispose();
+  });
+
+  test("forgets the terminal once another field has the focus", () => {
+    const { field, sel } = start(true, (overlay) => {
+      const other = document.createElement("input");
+      document.body.append(other);
+      other.focus();
+      overlay.disarm();
+      overlay.arm();
+      other.blur();
+    });
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(document.activeElement).not.toBe(field);
     sel.dispose();
   });
 

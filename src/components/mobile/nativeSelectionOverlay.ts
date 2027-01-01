@@ -205,7 +205,7 @@ export function createNativeSelection(
     if (screen) resizeObserver.observe(screen);
     // Read before the long press, which takes the focus away.
     const active = document.activeElement;
-    if (active instanceof HTMLElement && screen?.contains(active)) focusedBefore = active;
+    if (active instanceof HTMLElement && active !== document.body) focusedBefore = screen?.contains(active) ? active : null;
   };
 
   const disarm = () => {
@@ -272,9 +272,9 @@ export function createNativeSelection(
 
   const dropMenuAnchor = () => {
     if (!menuAnchor.isConnected) return;
-    const held = document.activeElement === menuAnchor;
+    const active = document.activeElement;
     menuAnchor.remove();
-    if (held) focusedBefore?.focus({ preventScroll: true });
+    if (active === menuAnchor || active === document.body) focusedBefore?.focus({ preventScroll: true });
     focusedBefore = null;
   };
 
