@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   folderCardProps: [] as Record<string, unknown>[],
   keySectionProps: [] as Record<string, unknown>[],
   identitySectionProps: [] as Record<string, unknown>[],
+  identityFormProps: {} as Record<string, unknown>,
   panels: [] as string[],
   deleteKey: vi.fn(async () => {}),
   deleteIdentity: vi.fn(async () => {}),
@@ -71,7 +72,7 @@ vi.mock("@/hooks/useCrossVaultPasteConfirm", () => ({
 }));
 
 vi.mock("@/components/shared/SidePanelLayout", () => ({
-  SidePanelLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  SidePanelLayout: ({ children, panel }: { children: React.ReactNode; panel: React.ReactNode }) => <div>{children}{panel}</div>,
 }));
 vi.mock("@/components/shared/DragSelectSurface", () => ({
   DragSelectSurface: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -88,7 +89,7 @@ vi.mock("./KeyCards", () => ({
   IdentitySection: (p: Record<string, unknown>) => { h.identitySectionProps.push(p); return <div data-test-identities />; },
 }));
 vi.mock("./KeyForm", () => ({ KeyForm: () => { h.panels.push("key"); return null; } }));
-vi.mock("./IdentityForm", () => ({ IdentityForm: () => { h.panels.push("identity"); return null; } }));
+vi.mock("./IdentityForm", () => ({ IdentityForm: (props: Record<string, unknown>) => { h.panels.push("identity"); h.identityFormProps = props; return null; } }));
 vi.mock("./KeyExportPanel", () => ({ KeyExportPanel: () => { h.panels.push("export"); return null; }, sortByMode: <T,>(items: T[]) => items }));
 vi.mock("@/components/shared/ConfirmModal", () => ({
   ConfirmModal: (props: Record<string, unknown>) => { h.confirmModals.push(props); return null; },
@@ -234,6 +235,9 @@ vi.mock("@/services/vaultObjectSecrets", () => ({
   moveWithSecrets: vi.fn(async (_k: string, _o: unknown, _t: string, update: () => Promise<unknown>) => {
     await update();
   }),
+  createWithSecrets: vi.fn(async (create: () => Promise<unknown>, _edits: unknown, onCreated: (created: unknown) => void) => {
+    onCreated(await create());
+  }),
 }));
 vi.mock("@/services/teamVaultPermissions", () => ({ buildTeamVaultTransferPlan: () => ({ allowed: true }) }));
 
@@ -315,6 +319,24 @@ test("the eject zone appears only inside a folder and names the parent when ther
   h.folderPath = [folder("parent", { name: "Parent" }), folder("child")];
   h.ejectTargetFolderId = "parent";
   render(<KeychainPage />).getByText('keychain.page.ejectMoveTo:{"name":"Parent"}');
+});
+
+test("a key made in one identity's form is left alone by the next identity opened", async () => {
+  h.identities = [identity("i1"), identity("i2")];
+  render(<KeychainPage />);
+  const open = (i: number) => act(() => { (h.identitySectionProps[h.identitySectionProps.length - 1].onEdit as (i: unknown) => void)(h.identities[i]); });
+  const addKey = (label: string) => act(async () => {
+    await (h.identityFormProps.onSubmit as (...args: unknown[]) => Promise<void>)({ username: "root", tags: [] }, null, { label, privateKey: label, publicKey: "" });
+  });
+
+  open(0);
+  await addKey("first");
+  open(1);
+  await addKey("second");
+
+  expect(h.saveKey.mock.calls.map(([data]) => data.name)).toEqual(["first", "second"]);
+  expect(h.updateKey).not.toHaveBeenCalled();
+  expect(h.updateIdentity).toHaveBeenLastCalledWith("i2", expect.objectContaining({ key_id: "new-second" }));
 });
 
 test("moving a folder to a vault cascades over the whole subtree, parents before children", async () => {
