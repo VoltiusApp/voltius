@@ -2,7 +2,7 @@ import i18n from "@/i18n";
 import { authRequestOnce } from "@/services/authFetch";
 import { BrowserDeniedError, providerRoundTrip } from "@/services/browserRoundTrip";
 import { fetchWithTimeout } from "@/services/fetchWithTimeout";
-import { offeredProviders, PROVIDER_NAMES, type Provider } from "@/services/providerNames";
+import { offeredProviders, type OfferedProvider, type Provider } from "@/services/providerNames";
 import { proofBody, twoFactorCodeError, type TwoFactorProof } from "@/services/twoFactorProof";
 import { bytesToHex, bytesToBase64Url } from "@/utils/base64";
 
@@ -24,11 +24,13 @@ const CODE_KEYS: Record<string, string> = {
   EXTERNAL_ACCOUNT_IN_USE: "common.error.providerInUse",
   EXTERNAL_PROVIDER_ALREADY_LINKED: "common.error.providerAlreadyLinked",
   EXTERNAL_PROVIDER_UNAVAILABLE: "common.error.providerUnavailable",
+  EXTERNAL_PROVIDER_UNREACHABLE: "common.error.providerUnreachable",
   DEVICE_APPROVAL_EXPIRED: "common.error.approvalExpired",
 };
 const DENIED_KEYS: Record<string, string> = {
   cancelled: "common.error.providerCancelled",
   email_unverified: "common.error.providerEmailUnverified",
+  email_missing: "common.error.providerEmailMissing",
 };
 
 /** The server answered and said no, as opposed to not being reachable. */
@@ -66,10 +68,10 @@ export async function postPublic<T>(serverUrl: string, path: string, body: unkno
 }
 
 /** Which providers a server offers before anyone is signed in; none when it can't say. */
-export async function providersOf(serverUrl: string): Promise<Provider[]> {
+export async function providersOf(serverUrl: string): Promise<OfferedProvider[]> {
   try {
     const res = await fetchWithTimeout(`${serverUrl}/v1/meta`);
-    return res.ok ? offeredProviders((await res.json()).external_sign_in) : [];
+    return res.ok ? offeredProviders(await res.json()) : [];
   } catch {
     return [];
   }
@@ -80,17 +82,17 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** Sends the user to the provider in the system browser and returns what the server found. */
-export async function askProvider(serverUrl: string, provider: Provider): Promise<ProviderResult> {
+export async function askProvider(serverUrl: string, provider: OfferedProvider): Promise<ProviderResult> {
   // Never leaves the app until the end, so whoever else catches the browser's return can't use its code.
   const appSecret = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const app_secret_hash = await sha256Hex(appSecret);
   try {
     const code = await providerRoundTrip((return_to) =>
-      postPublic<{ url: string }>(serverUrl, "start", { provider, app_secret_hash, return_to }));
+      postPublic<{ url: string }>(serverUrl, "start", { provider: provider.id, app_secret_hash, return_to }));
     return await postPublic<ProviderResult>(serverUrl, "finish", { code, app_secret: appSecret });
   } catch (e) {
     if (!(e instanceof BrowserDeniedError)) throw e;
-    throw new Error(i18n.t(DENIED_KEYS[e.reason] ?? "common.error.providerFailed", { provider: PROVIDER_NAMES[provider] }));
+    throw new Error(i18n.t(DENIED_KEYS[e.reason] ?? "common.error.providerFailed", { provider: provider.name }));
   }
 }
 

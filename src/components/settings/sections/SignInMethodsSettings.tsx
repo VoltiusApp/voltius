@@ -8,7 +8,7 @@ import {
 import { usePasswordPrompt } from "@/hooks/usePasswordPrompt";
 import { deriveAuthKey } from "@/services/account";
 import { getAccountId } from "@/services/authTokens";
-import { PROVIDER_NAMES, type Provider } from "@/services/providerNames";
+import type { OfferedProvider } from "@/services/providerNames";
 import { askProvider, linkProvider, linkedProviders, unlinkProvider, type LinkedProvider } from "@/services/providerSignIn";
 import { readStoredPassword } from "@/services/recoveryKeyMemory";
 import { recoveryKeyState } from "@/services/recoveryKeyState";
@@ -27,19 +27,19 @@ interface Props {
   onPasswordChosen: () => void;
 }
 
-/** Google and GitHub on the signed-in account, and the recovery key of one that never chose a password. */
+/** The sign-in providers connected to the account, and the recovery key of one that never chose a password. */
 export function SignInMethodsSettings({ usesRecoveryKey, twoFactorEnabled, onPasswordChosen }: Props) {
   const { t } = useTranslation();
   const offered = useServerSignInProviders();
   const [linked, setLinked] = useState<LinkedProvider[] | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [change, setChange] = useState<{ provider: Provider; ticket: string | null } | null>(null);
+  const [change, setChange] = useState<{ provider: OfferedProvider; ticket: string | null } | null>(null);
   const [error, setError] = useState("");
 
   const reload = () => linkedProviders().then(setLinked).catch((e) => setError(messageOf(e)));
   useEffect(() => { if (offered.length) void reload(); }, [offered.length]);
 
-  const connect = async (provider: Provider) => {
+  const connect = async (provider: OfferedProvider) => {
     setError("");
     setWaiting(true);
     try {
@@ -59,9 +59,9 @@ export function SignInMethodsSettings({ usesRecoveryKey, twoFactorEnabled, onPas
       {offered.length > 0 && (
         <SettingsGroup title={t("settings.account.signInMethods.title")} divided>
           {offered.map((provider) => {
-            const held = linked?.find((l) => l.provider === provider);
+            const held = linked?.find((l) => l.provider === provider.id);
             return (
-              <SettingRow key={provider} title={<span className="flex items-center gap-2"><ProviderIcon provider={provider} />{PROVIDER_NAMES[provider]}</span>}
+              <SettingRow key={provider.id} title={<span className="flex items-center gap-2"><ProviderIcon provider={provider.id} />{provider.name}</span>}
                 desc={held?.email ?? (linked ? t("settings.account.signInMethods.notConnected") : "…")}>
                 <button type="button" disabled={!linked || waiting}
                   onClick={() => (held ? setChange({ provider, ticket: null }) : void connect(provider))}
@@ -119,7 +119,7 @@ function RecoveryKeyRows({ twoFactorEnabled, onPasswordChosen }: { twoFactorEnab
 }
 
 function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, onClose, onDone }: {
-  provider: Provider;
+  provider: OfferedProvider;
   /** Set when connecting; null when disconnecting. */
   ticket: string | null;
   usesRecoveryKey: boolean;
@@ -136,7 +136,6 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const passkey = usePasskeyCeremony();
-  const name = PROVIDER_NAMES[provider];
 
   useEffect(() => {
     if (twoFactorEnabled) void getFactors(true).then((held) => setMethods(factorMethods(held))).catch(() => {});
@@ -150,7 +149,7 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
       if (!secret) return setAsksPassword(true);
       const authKey = await deriveAuthKey(secret);
       const proof = twoFactorEnabled ? await getProof() : null;
-      await (ticket ? linkProvider(ticket, authKey, proof) : unlinkProvider(provider, authKey, proof));
+      await (ticket ? linkProvider(ticket, authKey, proof) : unlinkProvider(provider.id, authKey, proof));
       onDone();
     } catch (e) {
       if (!wasCancelled(e)) setError(messageOf(e));
@@ -160,10 +159,10 @@ function ConfirmChange({ provider, ticket, usesRecoveryKey, twoFactorEnabled, on
   };
 
   return (
-    <SettingsDialog title={t(ticket ? "settings.account.signInMethods.connectTitle" : "settings.account.signInMethods.disconnectTitle", { provider: name })} onClose={onClose}>
+    <SettingsDialog title={t(ticket ? "settings.account.signInMethods.connectTitle" : "settings.account.signInMethods.disconnectTitle", { provider: provider.name })} onClose={onClose}>
       <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); void submit(async () => entryProof(entry)); }}>
         <p className="text-xs leading-relaxed text-(--t-text-dim)">
-          {t(ticket ? "settings.account.signInMethods.connectBody" : "settings.account.signInMethods.disconnectBody", { provider: name })}
+          {t(ticket ? "settings.account.signInMethods.connectBody" : "settings.account.signInMethods.disconnectBody", { provider: provider.name })}
         </p>
         {asksPassword && <SettingsInput type="password" placeholder={passwordPrompt.placeholder} value={password} onChange={setPassword} autoFocus />}
         {twoFactorEnabled && (

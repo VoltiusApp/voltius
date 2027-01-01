@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A session pre-command can be set once in Settings, under Hosts, and run on every host that follows it, so a fleet of hosts needs one edit instead of one per host. A host can keep its own command instead, under Advanced > Session commands; serial ports keep their own by default.
+- On desktop, self-hosted servers can offer sign-in with their own OpenID Connect provider, such as Keycloak, Authentik or Microsoft Entra ID. The server sets the name on the button (#1347).
 
 ### Fixed
 

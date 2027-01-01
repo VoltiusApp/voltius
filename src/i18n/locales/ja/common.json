@@ -259,6 +259,8 @@
       "providerUnavailable": "このサーバーはこのサインイン方法に対応していません。",
       "providerCancelled": "ブラウザーでサインインがキャンセルされました。",
       "providerEmailUnverified": "{{provider}} でメールアドレスがまだ確認されていません。確認してからもう一度お試しください。",
+      "providerEmailMissing": "{{provider}} からメールアドレスを取得できませんでした。このサーバーの管理者にお問い合わせください。",
+      "providerUnreachable": "現在、サインインプロバイダーに接続できません。後でもう一度お試しください。",
       "providerFailed": "{{provider}} でのサインインに失敗しました。もう一度お試しください。",
       "approvalExpired": "リクエストの有効期限が切れました。もう一度お試しください。",
       "approvalRefused": "もう一方のデバイスで拒否されました。",

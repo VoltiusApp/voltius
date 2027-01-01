@@ -259,6 +259,8 @@
       "providerUnavailable": "Este servidor não oferece este início de sessão.",
       "providerCancelled": "O início de sessão foi cancelado no navegador.",
       "providerEmailUnverified": "{{provider}} ainda não verificou o seu e-mail. Verifique-o lá e tente novamente.",
+      "providerEmailMissing": "{{provider}} não partilhou o seu endereço de e-mail. Contacte a pessoa que gere este servidor.",
+      "providerUnreachable": "O fornecedor de início de sessão está indisponível neste momento. Tente novamente mais tarde.",
       "providerFailed": "O início de sessão com {{provider}} falhou. Tente novamente.",
       "approvalExpired": "O pedido expirou. Tente novamente.",
       "approvalRefused": "O outro dispositivo recusou.",

@@ -259,6 +259,8 @@
       "providerUnavailable": "This server does not offer this sign-in.",
       "providerCancelled": "The sign-in was cancelled in the browser.",
       "providerEmailUnverified": "{{provider}} has not verified your email address yet. Verify it there, then try again.",
+      "providerEmailMissing": "{{provider}} did not share your email address. Ask the person who runs this server.",
+      "providerUnreachable": "The sign-in provider can't be reached right now. Try again later.",
       "providerFailed": "{{provider}} sign-in failed. Try again.",
       "approvalExpired": "The request expired. Try again.",
       "approvalRefused": "The other device refused.",

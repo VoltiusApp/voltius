@@ -8,11 +8,12 @@ const h = vi.hoisted(() => ({
   keeps: true,
   timeout: null as number | null,
   platform: "linux",
+  offered: [{ id: "google", name: "Google" }, { id: "github", name: "GitHub" }],
 }));
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }), Trans: () => null }));
 vi.mock("@/i18n", () => ({ default: { t: (k: string) => k } }));
-vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => ["google", "github"] }));
+vi.mock("@/services/providerSignIn", () => ({ askProvider: h.askProvider, providersOf: async () => h.offered }));
 vi.mock("@/services/deviceApproval", () => ({ requestApproval: h.requestApproval }));
 vi.mock("@/services/vaultSecret", () => ({ keepsPlainPassword: async () => h.keeps }));
 vi.mock("@/utils/platform", () => ({ usePlatform: () => h.platform, isMobilePlatform: (p: string) => p === "ios" }));
@@ -35,11 +36,11 @@ const signIn = vi.fn(async (_email: string, _password: string, _ticket?: string)
 const showForm = vi.fn();
 const KEY = /^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/;
 
-function Host(props: Partial<ProviderHost>) {
+function Host({ compact, ...props }: Partial<ProviderHost> & { compact?: boolean }) {
   const flow = useProviderSignIn({
     serverUrl: "https://s", credential: {}, registering: true, newPassword: "generated", register, signIn, showForm, ...props,
   });
-  return flow.step ? <ProviderSteps flow={flow} /> : <ProviderButtons flow={flow} />;
+  return flow.step ? <ProviderSteps flow={flow} /> : <ProviderButtons flow={flow} compact={compact} />;
 }
 
 const start = async (found: unknown, props: Partial<ProviderHost> = {}) => {
@@ -103,6 +104,20 @@ test.each([["keeps no copy", false, null], ["locks by itself", true, 15]])("savi
   await start({ outcome: "new", email: "a@b.co", ticket: "T" });
   const later = await screen.findByText("layout.recoveryKey.later");
   expect((later as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("the button asks for the provider it stands for", async () => {
+  await start({ outcome: "new", email: "a@b.co", ticket: "T" });
+  expect(h.askProvider).toHaveBeenCalledWith("https://s", h.offered[0]);
+});
+
+test.each([[1, true], [2, false], [3, true]])("with %i providers side by side, the first fills its row: %s", async (count, fills) => {
+  const { offered } = h;
+  h.offered = [{ id: "oidc", name: "Acme" }, ...offered].slice(0, count);
+  render(<Host compact />);
+  const [first] = await screen.findAllByRole("button");
+  h.offered = offered;
+  expect(first.classList.contains("col-span-2")).toBe(fills);
 });
 
 test("phones don't show the buttons yet", async () => {

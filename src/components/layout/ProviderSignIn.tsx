@@ -8,7 +8,7 @@ import type { SignupCredential } from "@/services/account";
 import { accountErrorText } from "@/services/accountErrors";
 import { cancelBrowserRoundTrip } from "@/services/browserRoundTrip";
 import { requestApproval } from "@/services/deviceApproval";
-import { PROVIDER_NAMES, type Provider } from "@/services/providerNames";
+import type { OfferedProvider } from "@/services/providerNames";
 import { askProvider, providersOf, type ProviderResult } from "@/services/providerSignIn";
 import { generateRecoveryKey } from "@/services/recoveryKey";
 import { tryAsTyped } from "@/services/tryAsTyped";
@@ -50,8 +50,8 @@ const SERVER_TYPING_MS = 400;
 
 const hasMasterPassword = (found: Existing) => found.uses_recovery_key === false;
 
-function useProviders(serverUrl: string, enabled: boolean): Provider[] {
-  const [found, setFound] = useState<{ serverUrl: string; providers: Provider[] } | null>(null);
+function useProviders(serverUrl: string, enabled: boolean): OfferedProvider[] {
+  const [found, setFound] = useState<{ serverUrl: string; providers: OfferedProvider[] } | null>(null);
   const first = useRef(true);
   useEffect(() => {
     if (!enabled) return;
@@ -71,7 +71,7 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
   const { t } = useTranslation();
   const platform = usePlatform();
   const providers = useProviders(host.serverUrl, enabled && platform !== null && !isMobilePlatform(platform));
-  const [provider, setProvider] = useState<Provider>("google");
+  const [provider, setProvider] = useState<OfferedProvider | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
   // Bumped when the user leaves, so whatever was still running ends quietly.
@@ -134,7 +134,7 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
     setStep({ kind: "showKey", ...from, recoveryKey: recoveryKey.current, canWait });
   };
 
-  const start = (chosen: Provider) => {
+  const start = (chosen: OfferedProvider) => {
     setProvider(chosen);
     setStep({ kind: "browser" });
     void run(async (current) => {
@@ -208,14 +208,17 @@ export function ProviderButtons({ flow, compact = false, disabled = false }: { f
   return (
     <div>
       <div className={compact ? "grid grid-cols-2 gap-2" : "space-y-2"}>
-        {flow.providers.map((provider) => (
-          <button key={provider} type="button" disabled={disabled} onClick={() => flow.start(provider)}
-            aria-label={t("layout.provider.continueWith", { provider: PROVIDER_NAMES[provider] })}
-            className="btn btn-secondary w-full py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-60">
-            <ProviderIcon provider={provider} />
-            {compact ? PROVIDER_NAMES[provider] : t("layout.provider.continueWith", { provider: PROVIDER_NAMES[provider] })}
-          </button>
-        ))}
+        {flow.providers.map((provider, i) => {
+          const full = t("layout.provider.continueWith", { provider: provider.name });
+          const fillsRow = compact && i === 0 && flow.providers.length % 2 === 1;
+          return (
+            <button key={provider.id} type="button" disabled={disabled} onClick={() => flow.start(provider)} aria-label={full}
+              className={`btn btn-secondary w-full min-w-0 px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-60 ${fillsRow ? "col-span-2" : ""}`}>
+              <ProviderIcon provider={provider.id} />
+              <span className="truncate">{compact && !fillsRow ? provider.name : full}</span>
+            </button>
+          );
+        })}
       </div>
       <ErrorMsg msg={flow.error} />
     </div>
@@ -283,7 +286,7 @@ function OneField({ secret = true, digits, placeholder, submitLabel, error, inpu
 export function ProviderSteps({ flow, inputClassName = INPUT_CLASS }: { flow: Flow; inputClassName?: string }) {
   const { t } = useTranslation();
   const { step, error } = flow;
-  const provider = PROVIDER_NAMES[flow.provider];
+  const provider = flow.provider?.name;
   if (!step) return null;
   switch (step.kind) {
     case "browser":
