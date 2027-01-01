@@ -13,11 +13,12 @@ const h = vi.hoisted(() => ({
   moveWithSecrets: vi.fn(),
   realMove: null as unknown as (...a: never[]) => Promise<void>,
   getSecret: vi.fn(),
+  keys: [] as { id: string; vault_id: string }[],
 }));
 const { storeSecret, deleteSecret, saveKey, updateKey } = h;
 
 vi.mock("@/services/vault", () => ({ storeSecret: h.storeSecret, deleteSecret: h.deleteSecret, getSecret: h.getSecret }));
-vi.mock("@/stores/keyStore", () => ({ useKeyStore: { getState: () => ({ saveKey: h.saveKey, updateKey: h.updateKey }) } }));
+vi.mock("@/stores/keyStore", () => ({ useKeyStore: { getState: () => ({ saveKey: h.saveKey, updateKey: h.updateKey }) }, findAnyKey: (id: string) => h.keys.find((k) => k.id === id) }));
 vi.mock("@/stores/identityStore", () => ({
   useIdentityStore: { getState: () => ({ updateIdentity: h.updateIdentity, saveIdentity: h.saveIdentity }) },
 }));
@@ -36,6 +37,7 @@ const existing = { id: "k1", vault_id: "personal" } as SshKey;
 beforeEach(() => {
   vi.clearAllMocks();
   h.calls.length = 0;
+  h.keys = [];
   h.moveWithSecrets.mockImplementation(async (...a: never[]) => {
     h.calls.push("move");
     await h.realMove(...a);
@@ -105,6 +107,15 @@ describe("saveIdentityFromForm", () => {
     expect(saveKey).not.toHaveBeenCalled();
     expect(storeSecret).not.toHaveBeenCalled();
     expect(h.saveIdentity).toHaveBeenCalledWith(expect.objectContaining({ key_id: "k-inline" }));
+  });
+
+  test("an inline key follows its identity to another vault with its stored halves", async () => {
+    const made = { id: "k-inline", vault_id: "personal" };
+    h.keys = [made];
+    await saveIdentityFromForm({ id: "i1", vault_id: "personal" } as Identity, { username: "root", tags: [], vault_id: "v-other" }, null, { privateKey: null, publicKey: "" }, { current: "k-inline" }, "personal", () => {});
+    expect(h.moveWithSecrets).toHaveBeenCalledWith("key", made, "v-other", expect.any(Function), [["key:k-inline:private", null], ["key:k-inline:public", ""]]);
+    expect(updateKey).toHaveBeenCalledWith("k-inline", expect.objectContaining({ vault_id: "v-other" }));
+    expect(deleteSecret.mock.calls).toEqual([["key:k-inline:public"]]);
   });
 });
 

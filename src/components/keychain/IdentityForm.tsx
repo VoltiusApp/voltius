@@ -207,10 +207,10 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => {
       const secrets = {
-        password: secretEdits.edited("password") ? password : null,
+        password: secretEdits.toSave("password", password),
         totp: totp.edited(),
-        inlinePrivateKey: isInline && secretEdits.edited("inlinePrivateKey") ? inlinePrivKey : null,
-        inlinePublicKey: isInline && secretEdits.edited("inlinePublicKey") ? inlinePublicKey : null,
+        inlinePrivateKey: isInline ? secretEdits.toSave("inlinePrivateKey", inlinePrivKey) : null,
+        inlinePublicKey: isInline ? secretEdits.toSave("inlinePublicKey", inlinePublicKey) : null,
       };
       const keyMaterial = isInline
         ? { label: inlineKeyLabel || undefined, privateKey: secrets.inlinePrivateKey, publicKey: secrets.inlinePublicKey }
@@ -241,7 +241,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
   const inlineKeyField = useRequiredField(inlinePrivKey, { enabled: !!hideChrome && isInline, reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, username, password, keyId, folderId, vaultId, inlineKeyLabel, inlinePrivKey, inlinePublicKey, totp.secret, totp.autofill]);
+  useEffect(() => schedule(), [name, tags, username, secretEdits.changes, keyId, folderId, vaultId, inlineKeyLabel]);
 
   useDerivedPublicKey({
     privateKey: inlinePrivKey,
@@ -358,7 +358,7 @@ function IdentityFormEditor({ initial, onSubmit, onClose, onDelete, flushRef, is
             <label className={formLabelClass} style={formLabelStyle}>{t("keychain.identityForm.sshKeyLabel")}</label>
             <KeySelector
               value={keyId}
-              onChange={(v) => { markDirty(); setKeyId(v); setInlinePrivKey(""); setInlinePublicKey(""); setInlineKeyLabel(""); }}
+              onChange={(v) => { setKeyId(v); editInlinePrivateKey(""); editInlinePublicKey(""); setInlineKeyLabel(""); }}
               vaultId={vaultId}
             />
           </div>

@@ -139,9 +139,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
     onSave: () => {
       const secrets = {
-        privateKey: secretEdits.edited("privateKey") ? privateKey : null,
-        publicKey: secretEdits.edited("publicKey") ? publicKey : null,
-        passphrase: secretEdits.edited("passphrase") ? passphrase : null,
+        privateKey: secretEdits.toSave("privateKey", privateKey),
+        publicKey: secretEdits.toSave("publicKey", publicKey),
+        passphrase: secretEdits.toSave("passphrase", passphrase),
       };
       return keepSavedOnCancel(secretEdits.trackSave(submittedSecrets(secrets), onSubmit(
         { name: name.trim() || defaultName, key_type: keyInfo.type ?? undefined, certificate: certificate.trim() || undefined, tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
@@ -173,7 +173,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const privateKeyField = useRequiredField(privateKey, { enabled: !!hideChrome && (isNew || secretEdits.edited("privateKey")), reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, tags, privateKey, publicKey, passphrase, certificate, folderId, vaultId]);
+  useEffect(() => schedule(), [name, tags, secretEdits.changes, certificate, folderId, vaultId]);
 
   useDerivedPublicKey({
     privateKey,

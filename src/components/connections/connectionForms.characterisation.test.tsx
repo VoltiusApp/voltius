@@ -1061,6 +1061,8 @@ describe("ssh form and a secret another device changes after it was saved here",
     await sync();
     expect(shown(remote)).toBeTruthy();
     expect(screen.queryAllByDisplayValue(mine)).toEqual([]);
+    // Saving now would put this form's other fields over the synced ones.
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     rename("srv");
     await save();
     expect(submitted(onSubmit, field)).toBeNull();
@@ -1094,6 +1096,23 @@ describe("ssh form and a secret another device changes after it was saved here",
     expect(screen.getByDisplayValue("mine, longer")).toBeTruthy();
     await save();
     expect(submitted(onSubmit, "password")).toBe("mine, longer");
+  });
+
+  test("a client key saved before its certificate is left to a later sync too", async () => {
+    const stored: Record<string, string> = {};
+    const pem = (body: string) => `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`;
+    const { onSubmit, save } = await openForm(stored, { connection_type: "database", host: "db", database: { engine: "postgres", tls_mode: "verify" } });
+    onSubmit.mockImplementation(async (_data, secrets) => { stored["key:c1"] = secrets.private_key ?? stored["key:c1"]; });
+    const field = () => screen.getByLabelText("database.form.clientKey") as HTMLTextAreaElement;
+    fireEvent.change(field(), { target: { value: pem("bWluZQ==") } });
+    await save();
+    await settle();
+    stored["key:c1"] = pem("dGhlaXJz");
+    await sync();
+    expect(field().value).toBe(pem("dGhlaXJz"));
+    fireEvent.change(screen.getByPlaceholderText("database.form.hostPlaceholder"), { target: { value: "db2" } });
+    await save();
+    expect(submitted(onSubmit, "private_key")).toBeNull();
   });
 
   test("a proxy password is saved once", async () => {

@@ -74,7 +74,7 @@ import {
   useGlobalKeepalivePreset,
   useGlobalProxy,
 } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey, type ConnectionSecretField } from "@/services/teamVaultSecretKeys";
+import { CONNECTION_SECRET_KEYS, knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey, type ConnectionSecretField } from "@/services/teamVaultSecretKeys";
 import { savedLoginScripts } from "@/services/loginScripts";
 import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
@@ -333,7 +333,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     (v) => {
       if (v.password !== undefined && !secretEdits.edited("password")) setPassword(v.password);
       if (v.privateKey !== undefined && !secretEdits.edited("private_key")) {
-        if (storedKeyFits || !v.privateKey) setPrivateKey(v.privateKey);
+        // A key already in the field was put there as the client key.
+        if (storedKeyFits || privateKey || !v.privateKey) setPrivateKey(v.privateKey);
         else secretEdits.mark("private_key");
       }
       if (v.passphrase !== undefined && !secretEdits.edited("passphrase")) setPassphrase(v.passphrase);
@@ -410,7 +411,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
     };
     const routeSecrets = {
-      proxy_password: secretEdits.edited("proxy_password") ? proxyPassword : null,
+      proxy_password: secretEdits.toSave("proxy_password", proxyPassword),
       knock_sequence: editedKnockSequence(),
     };
     const submitAuthType: AuthType = identityId && selectedIdentity
@@ -428,8 +429,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         } as ConnectionFormData,
         secrets: {
           ...emptyHostSecrets(),
-          password: secretEdits.edited("password") ? password : null,
-          private_key: secretEdits.edited("private_key") ? privateKey : null,
+          password: secretEdits.toSave("password", password),
+          private_key: secretEdits.toSave("private_key", privateKey),
         },
       };
     }
@@ -445,7 +446,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         secrets: {
           ...emptyHostSecrets(),
           ...routeSecrets,
-          password: secretEdits.edited("password") ? password : null,
+          password: secretEdits.toSave("password", password),
           login_secrets: isTelnet ? loginScripts.editedSecrets(storedSecrets) : null,
         },
       };
@@ -513,8 +514,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         } as ConnectionFormData,
         secrets: {
           ...emptyHostSecrets(),
-          password: secretEdits.edited("password") ? password : null,
-          proxy_password: isWebdav && secretEdits.edited("proxy_password") ? proxyPassword : null,
+          password: secretEdits.toSave("password", password),
+          proxy_password: isWebdav ? secretEdits.toSave("proxy_password", proxyPassword) : null,
         },
       };
     }
@@ -522,9 +523,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       data: sshData,
       secrets: {
         ...emptyHostSecrets(),
-        password: secretEdits.edited("password") ? password : null,
-        private_key: (typedKey && secretEdits.edited("private_key")) ? privateKey : null,
-        passphrase: (typedKey && secretEdits.edited("passphrase")) ? passphrase : null,
+        password: secretEdits.toSave("password", password),
+        private_key: typedKey ? secretEdits.toSave("private_key", privateKey) : null,
+        passphrase: typedKey ? secretEdits.toSave("passphrase", passphrase) : null,
         ...routeSecrets,
         totp: totp.edited(),
         sudo_password: sudo.edited(),
@@ -557,8 +558,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const webdavField = useRequiredField(webdavUrl, { enabled: !!hideChrome && isWebdav, reveal: revealErrors });
 
 
+  // Secrets count by their edits: saving because a sync filled one in would put this form's other fields over the synced ones.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, password, privateKey, passphrase, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.preCommandMode, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, proxyPassword, portKnock, knockSteps, netbird, wakeOnLan, notes, totp.secret, totp.autofill, sudo.password, sudo.useLogin]);
+  useEffect(() => schedule(), [name, host, port, username, protocol, ftpSecure, webSecure, viewOnly, domain, kdc, gateway, gatewayIdentityId, webdavUrl, db, secretEdits.changes, identityId, keyId, agentLogin, folderId, tags, vaultId, jumpHosts, envVars, agentForwarding, legacyAlgorithms, hostCommands.preCommand, hostCommands.postCommand, hostCommands.preSnippetId, hostCommands.postSnippetId, hostCommands.preCommandMode, hostCommands.askVarsEachTime, hostCommands.terminalEncoding, loginScripts.scripts, loginScripts.secrets, localEcho, distro, icon, localShell, localCwd, localStartupCommand, pingDisabled, shareConnection, shellIntegration, keepalivePreset, authTimeoutSecs, detectedPorts, forwardPorts, persistSession, proxyOverride, portKnock, netbird, wakeOnLan, notes]);
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
@@ -699,6 +701,10 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       let detectPassword = password || undefined;
       let detectPrivateKey = privateKey || undefined;
       let detectPassphrase = passphrase || undefined;
+      const typedOrStored = async (field: "password" | "private_key" | "passphrase", typed: string) => {
+        const value = secretEdits.edited(field) || !initial ? typed : await getSecret(CONNECTION_SECRET_KEYS[field](initial.id)).catch(() => null);
+        return value || undefined;
+      };
 
       if (identityId && selectedIdentity) {
         await assertLoginsStayPut(initial ?? undefined, {
@@ -713,15 +719,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       } else if (keyId) {
         detectPrivateKey = await keyMaterial(keyId, (k) => getSecret(k).catch(() => null), keyCertificate);
         detectPassphrase = undefined;
-        if (initial) {
-          detectPassword = secretEdits.edited("password") ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
-        } else {
-          detectPassword = password || undefined;
-        }
+        detectPassword = await typedOrStored("password", password);
       } else if (initial) {
-        detectPassword = secretEdits.edited("password") ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
-        detectPrivateKey = secretEdits.edited("private_key") ? (privateKey || undefined) : ((await getSecret(`key:${initial.id}`).catch(() => null)) ?? undefined);
-        detectPassphrase = secretEdits.edited("passphrase") ? (passphrase || undefined) : ((await getSecret(`passphrase:${initial.id}`).catch(() => null)) ?? undefined);
+        detectPassword = await typedOrStored("password", password);
+        detectPrivateKey = await typedOrStored("private_key", privateKey);
+        detectPassphrase = await typedOrStored("passphrase", passphrase);
       }
       if (!identityId && agentLogin) {
         detectPrivateKey = agentKeyMaterial(agentLogin);

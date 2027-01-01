@@ -354,6 +354,8 @@ test.each([
   h.secrets[stored] = encode(theirs);
   await act(async () => { useSecretsRevisionStore.getState().bump(); });
   await screen.findByDisplayValue(theirs);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 700)); });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
   fireEvent.click(document.querySelector("[data-tag-selector]")!);
   await save();
   expect(onSubmit.mock.lastCall![arg]).toBeNull();

@@ -1,4 +1,4 @@
-import { useKeyStore } from "@/stores/keyStore";
+import { findAnyKey, useKeyStore } from "@/stores/keyStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { identityTotpKey } from "@/services/teamVaultSecretKeys";
 import { connectionToFormData } from "@/stores/connectionStore";
@@ -48,11 +48,15 @@ export async function saveIdentityFromForm(
     const { saveKey, updateKey } = useKeyStore.getState();
     const { label, privateKey, publicKey } = inlineKeyMaterial;
     const keyData: SshKeyFormData = { name: label || undefined, tags: [], vault_id: data.vault_id ?? editing?.vault_id ?? fallbackVaultId };
-    if (inlineKeyId.current) await updateKey(inlineKeyId.current, keyData);
-    else inlineKeyId.current = (await saveKey(keyData)).id;
-    if (privateKey) await storeSecret(`key:${inlineKeyId.current}:private`, privateKey);
-    if (publicKey) await storeSecret(`key:${inlineKeyId.current}:public`, publicKey);
-    resolvedData = { ...data, key_id: inlineKeyId.current };
+    const halves = (id: string): SecretEdit[] => [[`key:${id}:private`, privateKey || null], [`key:${id}:public`, publicKey]];
+    const madeId = inlineKeyId.current;
+    if (madeId) {
+      // Through the move, as the identity may have changed vaults since the key was made.
+      await moveWithSecrets("key", findAnyKey(madeId) ?? { id: madeId, vault_id: keyData.vault_id }, keyData.vault_id, () => updateKey(madeId, keyData), halves(madeId));
+    } else {
+      await createWithSecrets(() => saveKey(keyData), halves, (created) => { inlineKeyId.current = created.id; });
+    }
+    resolvedData = { ...data, key_id: inlineKeyId.current ?? undefined };
   }
 
   const edits = (id: string): SecretEdit[] => [[`identity:${id}:password`, password], [identityTotpKey(id), totp]];
