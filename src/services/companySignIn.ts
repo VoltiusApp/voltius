@@ -1,12 +1,14 @@
 import i18n from "@/i18n";
 import { appToast } from "@/services/appToast";
 import { toEnrollmentOutcome, type EnrollmentOutcome } from "@/services/enrollment/enrollmentPublic";
-import { keepCompanyEntry, takeCompanyEntry } from "@/services/companyEntry";
+import { getServerUrl } from "@/services/authTokens";
+import { expectedCompanyEntry, forgetCompanyEntry } from "@/services/companyEntry";
 import { assertNotPreviewing } from "@/services/previewGuard";
 import { refuseIfPlanRequired } from "@/services/planRequired";
-import { askForTicket, providerError, providerRefusal, ServerRefusal } from "@/services/providerSignIn";
+import { askForTicket, providerError, ServerRefusal } from "@/services/providerSignIn";
 import { requireServerUrl } from "@/services/teamObjects";
 import { serverFetch, type Team } from "@/services/teamService";
+import { sameServer } from "@/utils/serverInstance";
 
 export interface CompanyDomain {
   domain: string;
@@ -79,17 +81,23 @@ export async function reopenWithCompany(team: Pick<Team, "id" | "company_sign_in
   await fetchTeamData(team.id);
 }
 
-/** Joins the team of the company that just signed this account in, before its teams are listed. */
+const PASSES_WITH_TIME = 429;
+
+/** Joins the team of the company that signed this account in, before its teams are listed. */
 export async function enterExpectedCompany(): Promise<void> {
-  const entry = takeCompanyEntry();
+  const entry = expectedCompanyEntry();
   if (!entry) return;
+  const { getCurrentUserEmail } = await import("@/services/account");
+  const [email, serverUrl] = await Promise.all([getCurrentUserEmail(), getServerUrl()]);
+  if (email?.toLowerCase() !== entry.email.toLowerCase() || !sameServer(serverUrl, entry.serverUrl)) return;
   try {
     const outcome = await enterTeam(entry.teamId);
     if (outcome?.status === "admitted") appToast("success", i18n.t("layout.provider.companyJoined", { company: entry.name }));
     if (outcome?.status === "pending") appToast("info", i18n.t("layout.provider.companyPending", { company: entry.name }));
   } catch (e) {
-    if (!(e instanceof ServerRefusal)) return keepCompanyEntry(entry);
-    // Anything else means another account was opened than the one the company signed in.
-    if (providerRefusal(e.code)) appToast("warning", e.message);
+    const planEnded = (e as { status?: number }).status === 402;
+    if (!planEnded && (!(e instanceof ServerRefusal) || e.status === PASSES_WITH_TIME)) return;
+    appToast("warning", (e as Error).message);
   }
+  forgetCompanyEntry();
 }

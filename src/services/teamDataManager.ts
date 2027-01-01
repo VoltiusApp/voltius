@@ -89,6 +89,7 @@ export function startIdentityPickRefresh(): () => void {
 export async function onVaultSelect(teamId: string): Promise<void> {
   const status = useTeamVaultStateStore.getState().statusByTeamId[teamId];
   if (status === "loading" || status === "loaded") return;
+  if (status === "company_sign_in") await useTeamStore.getState().loadTeams().catch(logFailure("company sign-in: loadTeams"));
   await fetchTeamData(teamId);
 }
 
@@ -166,6 +167,8 @@ export async function refreshAwaitingKeyTeams(): Promise<void> {
   const { statusByTeamId, undecryptableByTeamId } = useTeamVaultStateStore.getState();
   const teamsIn = (status: TeamVaultStatus) =>
     Object.keys(statusByTeamId).filter((teamId) => statusByTeamId[teamId] === status);
+  // The team list says whether a company sign-in was made; its hook opens the vaults again.
+  if (teamsIn("company_sign_in").length > 0) await useTeamStore.getState().loadTeams().catch(logFailure("company sign-in: loadTeams"));
   const waiting = teamsIn("awaiting_key");
   const unreadable = teamsIn("undecryptable");
   // Cached keys are revalidated by revalidateCachedTeamKeys; a loaded vault keeps its pages on a background re-read.

@@ -39,7 +39,7 @@ import {
   TeamVaultRefreshQueue,
   type TeamVaultRefreshOptions,
 } from "@/services/teamVaultRefresh";
-import { classifyTeamObjectListError, isAccessRevoked, isTeamKeyError } from "@/services/teamVaultLoadErrors";
+import { classifyTeamObjectListError, isAccessRevoked, isCompanySignInNeeded, isTeamKeyError } from "@/services/teamVaultLoadErrors";
 import {
   base64ToByteArray,
   bytesToBase64,
@@ -586,7 +586,7 @@ async function _waitsForCompany(teamId: string): Promise<boolean> {
 async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
   const stateStore = useTeamVaultStateStore.getState();
   const closeForCompany = async () => {
-    await clearTeamStoresAndSecrets(teamId);
+    await clearTeamStoresAndSecrets(teamId, { keepUnsent: true });
     stateStore.setStatus(teamId, "company_sign_in");
     return false;
   };
@@ -636,7 +636,7 @@ async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): 
       return true;
     }
   } catch (err) {
-    if ((err as { companySignIn?: boolean } | null)?.companySignIn) return closeForCompany();
+    if (isCompanySignInNeeded(err)) return closeForCompany();
     if (options.background) {
       if (isAccessRevoked(err)) teamSecretCache.clearTeam(teamId);
       return false;
@@ -979,7 +979,7 @@ export async function teamIdsWithLocalData(): Promise<Set<string>> {
   return ids;
 }
 
-export async function clearTeamStoresAndSecrets(teamId: string): Promise<string[]> {
+export async function clearTeamStoresAndSecrets(teamId: string, { keepUnsent = false } = {}): Promise<string[]> {
   const {
     useConnectionStore, useIdentityStore, useKeyStore, useFolderStore,
     useSnippetStore, useSnippetFolderStore, usePortForwardingStore,
@@ -989,7 +989,7 @@ export async function clearTeamStoresAndSecrets(teamId: string): Promise<string[
   const pendingUploads = new Set(usePendingTeamSecretUploadStore.getState().keysByTeamId[teamId] ?? []);
   // Purge before clearing the stores: the key names come from the objects still in them.
   const failedKeys = await purgeTeamObjectSecrets(teamId, pendingUploads);
-  teamSecretCache.clearTeam(teamId);
+  teamSecretCache.clearTeam(teamId, { keepUnsent });
   const { useTeamObjectAccessStore } = await import("@/stores/teamObjectAccessStore");
   useTeamObjectAccessStore.getState().clearTeam(teamId);
 

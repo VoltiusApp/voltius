@@ -4,6 +4,7 @@ import { teamSecretCache } from "@/services/teamSecretCache";
 import { PERSONAL_ONLY_SECRET_TYPES, teamSecretFromLocalKey, type TeamSecretType } from "@/services/teamVaultSecretKeys";
 import { resolveTeamIdForVaultId, saveTeamVaultSecret } from "@/services/teamVaultSecrets";
 import { deleteTeamSecret } from "@/services/teamObjects";
+import { isCompanySignInNeeded } from "@/services/teamVaultLoadErrors";
 import { refreshServerCapabilities, serverLacksSecretType, noteRefusedSecretType } from "@/services/serverCapabilities";
 import { clientVersion } from "@/services/clientHeaders";
 import { log, logFailure } from "@/lib/logger";
@@ -73,6 +74,7 @@ const RETRYABLE_STATUSES = new Set([401, 408, 429]);
 
 function isRefusal(e: unknown): boolean {
   if (e instanceof TeamSecretUnsupportedError) return true;
+  if (isCompanySignInNeeded(e)) return false;
   const status = (e as { status?: number } | null)?.status;
   return status !== undefined && status >= 400 && status < 500 && !RETRYABLE_STATUSES.has(status);
 }

@@ -144,7 +144,9 @@ export function useProviderSignIn(host: ProviderHost, enabled = true) {
     void run(async (current) => {
       const found = await askProvider(host.serverUrl, chosen);
       if (!current()) return;
-      if (isCompanyProvider(chosen.id)) expectCompanyEntry(chosen);
+      if (isCompanyProvider(chosen.id) && found.outcome !== "recently_deleted") {
+        expectCompanyEntry(chosen, { serverUrl: host.serverUrl, email: found.email });
+      }
       switch (found.outcome) {
         case "recently_deleted": throw new Error(t("layout.provider.recentlyDeleted"));
         case "new": return host.registering ? register(found.email, found.ticket) : setStep({ kind: "create", ...found });

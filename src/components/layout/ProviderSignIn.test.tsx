@@ -31,7 +31,7 @@ vi.mock("@/services/browserRoundTrip", () => ({
   BrowserCancelledError: class extends Error {}, cancelBrowserRoundTrip: vi.fn(), passkeyRoundTrip: vi.fn(),
 }));
 
-import { takeCompanyEntry } from "@/services/companyEntry";
+import { expectedCompanyEntry } from "@/services/companyEntry";
 import { ExplainedInFormError } from "@/services/teamInvitation";
 import { ProviderButtons, ProviderSteps, useProviderSignIn, type ProviderHost } from "./ProviderSignIn";
 
@@ -137,7 +137,8 @@ const ACME = { id: "team:5b0c", name: "Acme" };
 const askCompany = async () => {
   h.company = true;
   render(<Host />);
-  await act(async () => { fireEvent.click(await screen.findByText("layout.provider.withCompany")); });
+  await screen.findByText("layout.provider.withCompany");
+  await press("layout.provider.withCompany");
   type("layout.provider.workEmailPlaceholder", "jo@acme.example");
   await press("layout.provider.continue");
 };
@@ -149,8 +150,7 @@ test("a work address leads to its company, and the team waits for the account to
   expect(h.findCompany).toHaveBeenCalledWith("https://s", "jo@acme.example");
   await waitFor(() => expect(h.askProvider).toHaveBeenCalledWith("https://s", ACME));
   await screen.findByText("layout.recoveryKey.title");
-  expect(takeCompanyEntry()).toMatchObject({ teamId: "5b0c", name: "Acme" });
-  expect(takeCompanyEntry()).toBeNull();
+  expect(expectedCompanyEntry()).toMatchObject({ teamId: "5b0c", name: "Acme", serverUrl: "https://s", email: "jo@acme.example" });
 });
 
 test("an address without a company keeps the form open", async () => {
@@ -162,7 +162,7 @@ test("an address without a company keeps the form open", async () => {
 
 test("Google and GitHub sign-ins join no team", async () => {
   await start({ outcome: "new", email: "a@b.co", ticket: "T" });
-  expect(takeCompanyEntry()).toBeNull();
+  expect(expectedCompanyEntry()).toBeNull();
 });
 
 test("someone who came to sign in confirms before an account is created", async () => {

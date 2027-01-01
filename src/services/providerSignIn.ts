@@ -54,7 +54,7 @@ const DENIED_KEYS: Record<string, string> = {
 
 /** The server answered and said no, as opposed to not being reachable. */
 export class ServerRefusal extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -63,7 +63,7 @@ export async function providerError(res: Response): Promise<Error> {
   const body: unknown = await res.json().catch(() => null);
   const code = (body as { error?: unknown } | null)?.error;
   const text = refusalText(res.status, code);
-  return res.status >= 500 ? new Error(text) : new ServerRefusal(text, typeof code === "string" ? code : undefined);
+  return res.status >= 500 ? new Error(text) : new ServerRefusal(text, res.status, typeof code === "string" ? code : undefined);
 }
 
 export const providerRefusal = (code: unknown): string | null =>

@@ -147,7 +147,7 @@ export default function TeamVaultStatePanel({
   };
 
   if (status === "company_sign_in" && team?.company_sign_in) {
-    return <CompanySignInNeeded team={team} company={team.company_sign_in} />;
+    return <CompanySignInNeeded key={team.id} team={team} company={team.company_sign_in} />;
   }
 
   const cfg = configs[status] ?? configs.error;

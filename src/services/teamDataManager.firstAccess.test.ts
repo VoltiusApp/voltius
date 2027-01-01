@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   reconcileTeamVaultKeys: vi.fn(async () => {}),
   loadMembers: vi.fn(async () => {}),
   loadRoles: vi.fn(async () => {}),
+  loadTeams: vi.fn(async () => {}),
   setActiveNav: vi.fn(),
   setHomeView: vi.fn(),
   setTab: vi.fn(),
@@ -34,7 +35,7 @@ vi.mock("@/stores/teamStore", () => ({
   useTeamStore: {
     getState: () => ({
       teams: h.teams, rolesByTeam: h.rolesByTeam,
-      loadMembers: h.loadMembers, loadRoles: h.loadRoles,
+      loadMembers: h.loadMembers, loadRoles: h.loadRoles, loadTeams: h.loadTeams,
     }),
   },
 }));
@@ -92,6 +93,12 @@ test("only teams still waiting on a key are re-read", async () => {
   h.statusByTeamId = { t1: "awaiting_key", t2: "loaded", t3: "offline", t4: "awaiting_key" };
   await refreshAwaitingKeyTeams();
   expect(h.fetchTeamData.mock.calls.map((c) => c[0])).toEqual(["t1", "t4"]);
+});
+
+test.each([["company_sign_in", 1], ["loaded", 0]])("with a vault in %s, the team list is read %i times to see a sign-in made on another device", async (status, times) => {
+  h.statusByTeamId = { t1: status };
+  await refreshAwaitingKeyTeams();
+  expect(h.loadTeams).toHaveBeenCalledTimes(times);
 });
 
 test("a new key re-reads vaults that hid undecryptable rows", async () => {
