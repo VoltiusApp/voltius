@@ -1,4 +1,5 @@
 const PROVIDER_NAMES = { oidc: "SSO", google: "Google", github: "GitHub" } as const;
+const MAX_NAME_LENGTH = 40;
 export type Provider = keyof typeof PROVIDER_NAMES;
 export interface OfferedProvider {
   id: Provider;
@@ -10,6 +11,6 @@ export function offeredProviders({ external_sign_in: advertised, oidc_name }: { 
   if (!Array.isArray(advertised)) return [];
   return (Object.keys(PROVIDER_NAMES) as Provider[]).filter((id) => advertised.includes(id)).map((id) => ({
     id,
-    name: (id === "oidc" && typeof oidc_name === "string" && oidc_name.trim()) || PROVIDER_NAMES[id],
+    name: (id === "oidc" && typeof oidc_name === "string" && [...oidc_name.trim()].slice(0, MAX_NAME_LENGTH).join("")) || PROVIDER_NAMES[id],
   }));
 }

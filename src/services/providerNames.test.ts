@@ -7,5 +7,6 @@ test("the operator's provider comes first, under the name they gave it", () => {
   for (const oidc_name of [null, undefined, " ", 4]) {
     expect(offeredProviders({ external_sign_in, oidc_name })[0]).toEqual({ id: "oidc", name: "SSO" });
   }
+  expect(offeredProviders({ external_sign_in, oidc_name: "x".repeat(99) })[0].name).toHaveLength(40);
   expect(offeredProviders({})).toEqual([]);
 });
