@@ -109,6 +109,18 @@ describe("saveIdentityFromForm", () => {
     expect(h.saveIdentity).toHaveBeenCalledWith(expect.objectContaining({ key_id: "k-inline" }));
   });
 
+  test("an inline key made after another choice was saved is a new key", async () => {
+    const holder = { current: null as string | null };
+    const save = (material?: { privateKey: string; publicKey: string }) =>
+      saveIdentityFromForm({ id: "i1", vault_id: "personal" } as Identity, { username: "root", tags: [] }, null, material, holder, "personal", () => {});
+    saveKey.mockResolvedValueOnce({ id: "k-first" }).mockResolvedValueOnce({ id: "k-second" });
+    await save({ privateKey: "FIRST", publicKey: "" });
+    await save();
+    await save({ privateKey: "SECOND", publicKey: "" });
+    expect(storeSecret.mock.calls).toEqual([["key:k-first:private", "FIRST"], ["key:k-second:private", "SECOND"]]);
+    expect(updateKey).not.toHaveBeenCalled();
+  });
+
   test("an inline key follows its identity to another vault with its stored halves", async () => {
     const made = { id: "k-inline", vault_id: "personal" };
     h.keys = [made];
