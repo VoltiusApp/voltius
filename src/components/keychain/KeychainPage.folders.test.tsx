@@ -324,7 +324,7 @@ test("the eject zone appears only inside a folder and names the parent when ther
 test("a key made in one identity's form is left alone by the next identity opened", async () => {
   h.identities = [identity("i1"), identity("i2")];
   render(<KeychainPage />);
-  const open = (i: number) => act(() => { (h.identitySectionProps.at(-1)!.onEdit as (i: unknown) => void)(h.identities[i]); });
+  const open = (i: number) => act(() => { (h.identitySectionProps[h.identitySectionProps.length - 1].onEdit as (i: unknown) => void)(h.identities[i]); });
   const addKey = (label: string) => act(async () => {
     await (h.identityFormProps.onSubmit as (...args: unknown[]) => Promise<void>)({ username: "root", tags: [] }, null, { label, privateKey: label, publicKey: "" });
   });
