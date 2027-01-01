@@ -894,7 +894,11 @@ describe.each([
 
   async function openForm(stored: () => Promise<string | null>) {
     const { getSecret } = await import("@/services/vault");
-    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => (k === "login_secrets:c1" ? stored() : null));
+    (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) => {
+      // Knock steps too, as they are read again together with the answers.
+      if (k === "knock_sequence:c1") return "666/tcp";
+      return k === "login_secrets:c1" ? stored() : null;
+    });
     const { onSubmit, ref } = open({ initial: conn({ ...fields, login_steps: [step("a"), step("b")] }) as Connection });
     await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
     const save = async () => { await act(async () => { ref.current!.flush(); }); return onSubmit.mock.lastCall![1].login_secrets; };

@@ -343,7 +343,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       loginScripts.loadSecrets(v.loginSecrets);
       if (v.knockSequence !== undefined && !knockDirty.current) {
         try {
-          setKnockSteps((v.knockSequence ? parseKnockSequence(v.knockSequence) : []).map((step) => ({ ...step, id: crypto.randomUUID() })));
+          const steps = v.knockSequence ? parseKnockSequence(v.knockSequence) : [];
+          // Other secrets may be what changed; new rows would save the host again.
+          setKnockSteps((shown) => formatKnockSequence(shown) === formatKnockSequence(steps) ? shown : steps.map((step) => ({ ...step, id: crypto.randomUUID() })));
         } catch { /* an unparseable stored sequence loads as empty */ }
       }
     },

@@ -64,8 +64,9 @@ export function useLoginScriptsField(initial: Connection | undefined, vaultId: s
   const merged = new Map(known ?? NO_SECRETS);
   for (const [id, { secret }] of edits) merged.set(id, secret);
   // The host forms save again whenever this changes, so reading back the same secrets must not change it.
+  // A new key does: an edit not saved under the old one still has to be.
   const content = JSON.stringify([...merged].filter(([, secret]) => secret).sort());
-  const secrets = useMemo<LoginSecrets>(() => new Map(JSON.parse(content) as [string, string][]), [content]);
+  const secrets = useMemo<LoginSecrets>(() => new Map(JSON.parse(content) as [string, string][]), [content, secretsKey]);
   const secretsReady = (state: StoredSecretsState) =>
     known !== null && state === "ok" && !teamVault && (!initial || secretsKey !== null);
   const toSave = loginScriptFields(scripts);

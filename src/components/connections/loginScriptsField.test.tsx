@@ -119,6 +119,17 @@ test("a host created here can save its secrets at once, and again after its firs
   expect(result.current.editedSecrets("ok")).toBe(first);
 });
 
+test("a secret that couldn't be saved with its new host makes the form save again", () => {
+  const { result, rerender } = renderHook(({ initial }) => useLoginScriptsField(initial, "personal"), { initialProps: { initial: undefined as Connection | undefined } });
+  act(() => result.current.setScripts(host.login_steps!));
+  act(() => result.current.setSecret("a", "one"));
+  const before = result.current.secrets;
+  rerender({ initial: host });
+  act(() => result.current.loadSecrets(undefined));
+  expect(result.current.secrets).not.toBe(before);
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "one"]]));
+});
+
 test("an untouched form saves nothing", () => {
   const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
   act(() => result.current.loadSecrets(stored));
