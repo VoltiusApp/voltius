@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConnectionHeader } from "./ConnectionHeader";
-import { ConnectionErrorPanel, ReconnectBanner, ReconnectWaitPanel } from "./ConnectionStatusPanel";
+import { ConnectionErrorPanel, DisconnectedPanel, ReconnectBanner, ReconnectWaitPanel } from "./ConnectionStatusPanel";
 import { ConnectionSteps } from "./ConnectionSteps";
 import { NetbirdSetupPanel } from "./NetbirdSetupPanel";
 import { HostKeyConflictPanel } from "./HostKeyConflictPanel";
@@ -189,6 +189,8 @@ export default function ConnectionOverlay({
               onSubmit={(override, save) => onRetryWithAuth?.(override, save)}
               onCancel={onDismiss}
             />
+          ) : status === "disconnected" ? (
+            <DisconnectedPanel onReconnect={onRetry} onDismiss={onDismiss} />
           ) : (
             <>
               <ConnectionSteps steps={progressSteps} authPrompt={checking && (

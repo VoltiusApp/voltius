@@ -9,11 +9,13 @@ function PanelActions({
   retryLabel,
   retryDisabled,
   onRetry,
+  dismissLabel,
   onDismiss,
 }: {
   retryLabel: string;
   retryDisabled?: boolean;
   onRetry?: () => void;
+  dismissLabel?: string;
   onDismiss?: () => void;
 }) {
   const { t } = useTranslation();
@@ -35,7 +37,7 @@ function PanelActions({
         {...reasonTitle(dismissBlocked)}
         className="text-xs text-text-muted hover:text-text-primary transition-colors underline disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        {t("terminal.overlay.connectionError.dismiss")}
+        {dismissLabel ?? t("terminal.overlay.connectionError.dismiss")}
       </button>
     </div>
   );
@@ -60,6 +62,22 @@ export function ReconnectWaitPanel({
       <PanelActions
         retryLabel={t("terminal.overlay.reconnectWait.retryNow")}
         onRetry={wait === "slow" ? onRetryNow : undefined}
+        onDismiss={onDismiss}
+      />
+    </div>
+  );
+}
+
+/** A session the user ended themselves, so nothing here looks like a failure. */
+export function DisconnectedPanel({ onReconnect, onDismiss }: { onReconnect?: () => void; onDismiss?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="w-full p-3 rounded-lg border bg-(--t-bg-elevated) border-(--t-border)">
+      <p className="text-(--t-text-bright) text-sm font-medium">{t("desktop.disconnected")}</p>
+      <PanelActions
+        retryLabel={t("panes.header.reconnect")}
+        onRetry={onReconnect}
+        dismissLabel={t("terminal.overlay.reconnectBanner.closeTab")}
         onDismiss={onDismiss}
       />
     </div>

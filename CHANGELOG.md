@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Android, a hardware keyboard types in the terminal again right after a selection ends, without a tap first.
 - Turning persistent sessions off for a host while its tab is disconnected no longer leaves bracketed paste and focus reporting on after reconnecting, and programs can ask the terminal for its cursor position and colors again.
 - On macOS, quitting with Cmd+Q while a web tab is open now remembers whether the window was zoomed.
+- Disconnecting a remote desktop with the toolbar button now shows that it is disconnected, with a button to reconnect, instead of a failed connection (#1379).
 
 ## [0.102.0] - 2027-01-01
 
