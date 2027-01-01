@@ -74,6 +74,14 @@ describe("settings of a new connection", () => {
   const host = (settings?: PluginConnectionInput["settings"]): PluginConnectionInput =>
     ({ host: "h", port: 22, username: "u", auth_type: "key", tags: [], settings });
 
+  test("port knocking is refused, and a bulk import with it saves nothing", async () => {
+    const api = load("new-knock", ["connections:write"]);
+    const knocking = host({ port_knock: { enabled: true } });
+    await expect(api.connections.create(knocking)).rejects.toThrow(/knock sequence/);
+    await expect(api.connections.bulkImport([host(), knocking])).rejects.toThrow(/knock sequence/);
+    expect(saveConnection).not.toHaveBeenCalled();
+  });
+
   test.each([
     ["pre_command", { pre_command: "id" }, "host:exec"],
     ["agent_forwarding", { agent_forwarding: true }, "host:exec"],
