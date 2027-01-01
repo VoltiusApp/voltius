@@ -133,7 +133,8 @@ const SerialConnectionFormEditor = forwardRef<ConnectionFormHandle, ConnectionFo
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState } = useAutosave({
     onSave: () => {
-      return keepSavedOnCancel(onSubmit(buildSubmit().data, { ...emptyHostSecrets(), login_secrets: loginScripts.editedSecrets(storedSecrets) }));
+      const login_secrets = loginScripts.editedSecrets(storedSecrets);
+      return keepSavedOnCancel(loginScripts.trackSave(login_secrets, onSubmit(buildSubmit().data, { ...emptyHostSecrets(), login_secrets })));
     },
     canSave: () => !!serialPort.trim() && loginScripts.valid,
     readOnly,

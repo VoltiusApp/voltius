@@ -41,6 +41,51 @@ test("a sync still changes the secrets not edited here", () => {
   expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "rotated"]]));
 });
 
+test("only the edits already saved give way to a sync", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  let finish!: () => void;
+  const saving = result.current.trackSave(result.current.editedSecrets("ok"), new Promise<void>((resolve) => { finish = resolve; }));
+  act(() => result.current.setSecret("b", "typed while saving"));
+  await act(async () => { finish(); await saving; });
+  act(() => result.current.loadSecrets(JSON.stringify({ v: 1, values: { a: "theirs", b: "theirs" } })));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "theirs"], ["b", "typed while saving"]]));
+});
+
+test("an edit typed again after a sync isn't taken for the saved one", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  const theirs = (b: string) => JSON.stringify({ v: 1, values: { a: "theirs", b } });
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  await act(() => result.current.trackSave(result.current.editedSecrets("ok"), undefined));
+  act(() => result.current.loadSecrets(theirs("two")));
+  act(() => result.current.setSecret("a", "new"));
+  act(() => result.current.loadSecrets(theirs("rotated")));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "rotated"]]));
+});
+
+test("a slower earlier save doesn't make a later saved edit pending again", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "x"));
+  let finish!: () => void;
+  const first = result.current.trackSave(result.current.editedSecrets("ok"), new Promise<void>((resolve) => { finish = resolve; }));
+  act(() => result.current.setSecret("a", "y"));
+  await act(() => result.current.trackSave(result.current.editedSecrets("ok"), undefined));
+  await act(async () => { finish(); await first; });
+  expect(result.current.editedSecrets("ok")).toBeNull();
+});
+
+test("an edit whose save failed is kept and saved again", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  await act(async () => { await result.current.trackSave(result.current.editedSecrets("ok"), Promise.reject(new Error("locked"))).catch(() => {}); });
+  act(() => result.current.loadSecrets(JSON.stringify({ v: 1, values: { a: "theirs", b: "two" } })));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "two"]]));
+});
+
 test("a stored value from a newer version is left alone", () => {
   const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
   act(() => result.current.loadSecrets('{"v":2}'));
@@ -72,6 +117,17 @@ test("a host created here can save its secrets at once, and again after its firs
   expect(decodeLoginSecrets(first)).toEqual(new Map([["a", "one"]]));
   rerender({ initial: host });
   expect(result.current.editedSecrets("ok")).toBe(first);
+});
+
+test("a secret that couldn't be saved with its new host makes the form save again", () => {
+  const { result, rerender } = renderHook(({ initial }) => useLoginScriptsField(initial, "personal"), { initialProps: { initial: undefined as Connection | undefined } });
+  act(() => result.current.setScripts(host.login_steps!));
+  act(() => result.current.setSecret("a", "one"));
+  const before = result.current.secrets;
+  rerender({ initial: host });
+  act(() => result.current.loadSecrets(undefined));
+  expect(result.current.secrets).not.toBe(before);
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "one"]]));
 });
 
 test("an untouched form saves nothing", () => {

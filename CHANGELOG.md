@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A host form left open no longer puts back an older secret of an automatic answer when another device has changed it since (#1366).
+
 ## [0.102.0] - 2027-01-01
 
 ### Added
