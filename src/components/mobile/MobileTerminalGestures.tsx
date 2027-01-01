@@ -68,7 +68,7 @@ export default function MobileTerminalGestures({ sessionId, active }: { sessionI
     const sel = createNativeSelection(root, () => getTerminalApi(sessionId), (on) => {
       if (isAndroid) setSelectionTouchFeed(on);
       if (!on) holdSessionFit(sessionId, false);
-    });
+    }, isAndroid);
     const disarmUnlessSelecting = () => {
       sel.disarm();
       if (!sel.isSelecting()) holdSessionFit(sessionId, false);
@@ -339,6 +339,8 @@ export default function MobileTerminalGestures({ sessionId, active }: { sessionI
     // A WebView long-press fires contextmenu, which the terminal container turns into a paste.
     const onContextMenu = (e: Event) => {
       e.stopPropagation();
+      // The Copy menu is asked for at the overlay's menu anchor, which is not part of the overlay.
+      if (sel.isSelecting()) return;
       if (!(e.target as Element | null)?.closest?.("[data-native-selection]")) e.preventDefault();
     };
 

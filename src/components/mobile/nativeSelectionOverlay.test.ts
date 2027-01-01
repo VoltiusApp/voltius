@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from "vitest";
-import { autoscrollRate, autoscrollStep, edgeLine, hasTextAt, segmentsForLine, splitScroll, textBetween, type LineLike } from "./nativeSelectionCore";
-import { boundaryFromDom, renderLine } from "./nativeSelectionOverlay";
+import { afterEach, beforeAll, describe, expect, test } from "vitest";
+import { autoscrollRate, autoscrollStep, edgeLine, firstSelectedCell, hasTextAt, segmentsForLine, splitScroll, textBetween, type LineLike } from "./nativeSelectionCore";
+import { boundaryFromDom, createNativeSelection, renderLine, type OverlayTerm } from "./nativeSelectionOverlay";
 
 type Cell = { ch: string; w: number };
 
@@ -171,5 +171,66 @@ describe("autoscrollStep", () => {
   test("never scrolls backwards when the end is already past the edge", () => {
     expect(autoscrollStep(8, 400, 160, 16, 100, 95, 110)).toBe(0);
     expect(autoscrollStep(-8, 0, 160, 16, 100, 110, 130)).toBe(0);
+  });
+});
+
+describe("firstSelectedCell", () => {
+  test("is the selection start while that row is visible, whichever end was dragged", () => {
+    expect(firstSelectedCell({ line: 12, col: 3 }, { line: 20, col: 1 }, 10, 80)).toEqual({ line: 12, col: 3 });
+    expect(firstSelectedCell({ line: 20, col: 1 }, { line: 12, col: 3 }, 10, 80)).toEqual({ line: 12, col: 3 });
+  });
+
+  test("moves to the top visible row once the start has scrolled away", () => {
+    expect(firstSelectedCell({ line: 2, col: 30 }, { line: 20, col: 1 }, 10, 80)).toEqual({ line: 10, col: 0 });
+  });
+
+  test("skips a start that sits after the last column", () => {
+    expect(firstSelectedCell({ line: 12, col: 80 }, { line: 13, col: 4 }, 10, 80)).toEqual({ line: 13, col: 0 });
+  });
+});
+
+describe("Copy menu anchor", () => {
+  beforeAll(() => {
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+  });
+  afterEach(() => { document.body.replaceChildren(); });
+
+  function start(anchorMenu: boolean) {
+    const field = document.createElement("textarea");
+    const host = document.createElement("div");
+    const screen = document.createElement("div");
+    screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 80, height: 160 } as DOMRect);
+    document.body.append(field, screen, host);
+    field.focus();
+    const term: OverlayTerm = {
+      rows: () => 10, cols: () => 10, viewportTop: () => 0, bufferLength: () => 40,
+      line: () => lineOf(ascii("0123456789")), font: () => ({ family: "monospace", size: 12 }),
+      screenEl: () => screen, scrollToLine() {},
+    };
+    const sel = createNativeSelection(host, () => term, undefined, anchorMenu);
+    sel.arm();
+    const row = host.querySelector('[data-line="2"] [data-col]')!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(row, 1, row, 4);
+    document.dispatchEvent(new Event("selectionchange"));
+    return { field, host, sel, anchor: () => host.querySelector("[data-selection-menu-anchor]") };
+  }
+
+  test("holds the focus during a selection and gives it back afterwards", () => {
+    const { field, sel, anchor } = start(true);
+    expect(sel.isSelecting()).toBe(true);
+    expect(document.activeElement).toBe(anchor());
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(anchor()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    sel.dispose();
+  });
+
+  test("leaves the focus alone where it is not asked for", () => {
+    const { field, sel, anchor } = start(false);
+    expect(sel.isSelecting()).toBe(true);
+    expect(anchor()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    sel.dispose();
   });
 });

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A host form left open no longer puts back an older secret of an automatic answer when another device has changed it since (#1366).
 - The same goes for the other secrets of a host form (passwords, keys, passphrases, second factors, sudo and proxy passwords, knock sequences) and for the identity and key forms: once a change is saved, the form doesn't store it again over a newer one from another device.
 - On Android, unlocking with a fingerprint, face or screen lock now opens its prompt when the app starts, without a tap first (#1365).
+- On Android, the Copy menu now shows after selecting terminal text down past the bottom of the screen (#1364).
 
 ## [0.102.0] - 2027-01-01
 
