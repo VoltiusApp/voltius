@@ -7,7 +7,7 @@ import { cardGridProps } from "@/components/shared/cardGrid";
 import { useEffectivePinnedPredicate } from "@/hooks/useEffectivePinned";
 import { pinnedThenRecent } from "@/utils/recentHosts";
 
-const MAX_ROWS = 2;
+const MAX_ROWS = 4;
 
 interface Props {
   onSeeAll: () => void;
@@ -32,7 +32,7 @@ export function RecentHostsSection({ onSeeAll }: Props) {
   const connections = useAllConnections();
   const handleConnect = useConnectFromHome();
   const isPinnedFn = useEffectivePinnedPredicate();
-  const [gridRef, columns] = useGridColumnCount(6);
+  const [gridRef, columns] = useGridColumnCount(3);
 
   const hosts = pinnedThenRecent(connections, (c) => isPinnedFn(c, "connection"), true);
   if (hosts.length === 0) return null;
@@ -54,7 +54,7 @@ export function RecentHostsSection({ onSeeAll }: Props) {
         </button>
       </div>
 
-      <div ref={gridRef} {...cardGridProps("grid", "tile")}>
+      <div ref={gridRef} {...cardGridProps("grid", "card")}>
         {hosts.slice(0, columns * MAX_ROWS).map((conn) => (
           <DashboardHostCard key={conn.id} connection={conn} onConnect={handleConnect} />
         ))}

@@ -40,7 +40,7 @@ export function AllHostsView({ onBack }: Props) {
             {t("home.allHosts.empty")}
           </p>
         ) : (
-          <div {...cardGridProps("grid", "tile")}>
+          <div {...cardGridProps("grid", "card")}>
             {hosts.map((conn) => (
               <DashboardHostCard
                 key={conn.id}

@@ -47,19 +47,21 @@ export function DashboardHostCard({ connection, onConnect }: Props) {
       <button
         type="button"
         disabled={!canConnect}
-        className="surface-glass surface-glass-interactive flex flex-col items-center gap-2 w-full px-2 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+        className="surface-glass surface-glass-interactive flex items-center gap-3 w-full pl-3 pr-7 py-2.5 rounded-xl text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
         {...reasonTitle(!canConnect && t("common.error.connectNotAllowed"))}
         onClick={() => onConnect(connection)}
       >
-        <span className="relative">
+        <span className="relative shrink-0">
           <ConnectionAvatar connection={connection} size={36} />
           <HostPingDot connection={connection} />
         </span>
-        <span className="text-sm font-medium text-center w-full truncate text-(--t-text-primary)">
-          {name}
-        </span>
-        <span className="font-mono text-xs w-full truncate text-(--t-text-dim)" title={hostAddress(connection)}>
-          {hostAddress(connection)}
+        <span className="flex flex-1 flex-col gap-0.5 min-w-0">
+          <span className="text-sm font-medium truncate text-(--t-text-primary)" title={canConnect ? name : undefined}>
+            {name}
+          </span>
+          <span className="font-mono text-xs truncate text-(--t-text-dim)" title={hostAddress(connection)}>
+            {hostAddress(connection)}
+          </span>
         </span>
       </button>
       <button
