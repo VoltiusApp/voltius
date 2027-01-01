@@ -243,6 +243,7 @@ const { useTeamObjectAccessStore } = await import("@/stores/teamObjectAccessStor
 const { PERM_BITS } = await import("@/services/permissions");
 const { default: SerialConnectionForm } = await import("./SerialConnectionForm");
 const { RuleSetMoveCancelled } = await import("@/services/teamObjectPersistence");
+const { useSecretsRevisionStore } = await import("@/stores/secretsRevisionStore");
 type FormHandle = { flush: () => void; isDirty: () => boolean };
 
 globalThis.ResizeObserver ??= class {
@@ -897,8 +898,12 @@ describe.each([
     const { onSubmit, ref } = open({ initial: conn({ ...fields, login_steps: [step("a"), step("b")] }) as Connection });
     await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
     const save = async () => { await act(async () => { ref.current!.flush(); }); return onSubmit.mock.lastCall![1].login_secrets; };
-    return { save };
+    return { save, onSubmit };
   }
+  const sync = async () => {
+    await act(async () => { useSecretsRevisionStore.getState().bump(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  };
   afterEach(async () => {
     const { getSecret } = await import("@/services/vault");
     (getSecret as ReturnType<typeof vi.fn>).mockImplementation(async () => null);
@@ -919,6 +924,30 @@ describe.each([
     expect(await save()).toBe(encoded({ b: "two" }));
     fireEvent.click(screen.getByLabelText("connections.loginScripts.remove"));
     expect(await save()).toBe("");
+  });
+
+  test("leaves a saved edit to a later sync", async () => {
+    let stored = encoded({ a: "one", b: "two" });
+    const { save, onSubmit } = await openForm(async () => stored);
+    type("one", "mine");
+    await save();
+    stored = encoded({ a: "theirs", b: "two" });
+    await sync();
+    expect(screen.getByDisplayValue("theirs")).toBeTruthy();
+    expect(screen.queryByDisplayValue("mine")).toBeNull();
+    expect(onSubmit.mock.calls.slice(1).every(([, secrets]) => secrets.login_secrets === null)).toBe(true);
+  });
+
+  test("keeps an edit through a sync when its save was cancelled", async () => {
+    let stored = encoded({ a: "one", b: "two" });
+    const { save, onSubmit } = await openForm(async () => stored);
+    onSubmit.mockRejectedValue(new RuleSetMoveCancelled());
+    type("one", "mine");
+    await save();
+    stored = encoded({ a: "theirs", b: "rotated" });
+    await sync();
+    expect(screen.getByDisplayValue("mine")).toBeTruthy();
+    expect(onSubmit.mock.lastCall![1].login_secrets).toBe(encoded({ a: "mine", b: "rotated" }));
   });
 
   test("leaves the stored value alone when it couldn't be read", async () => {

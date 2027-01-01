@@ -41,6 +41,27 @@ test("a sync still changes the secrets not edited here", () => {
   expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "rotated"]]));
 });
 
+test("only the edits already saved give way to a sync", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  let finish!: () => void;
+  const saving = result.current.trackSave(result.current.editedSecrets("ok"), new Promise<void>((resolve) => { finish = resolve; }));
+  act(() => result.current.setSecret("b", "typed while saving"));
+  await act(async () => { finish(); await saving; });
+  act(() => result.current.loadSecrets(JSON.stringify({ v: 1, values: { a: "theirs", b: "theirs" } })));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "theirs"], ["b", "typed while saving"]]));
+});
+
+test("an edit whose save failed is kept and saved again", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  await act(async () => { await result.current.trackSave(result.current.editedSecrets("ok"), Promise.reject(new Error("locked"))).catch(() => {}); });
+  act(() => result.current.loadSecrets(JSON.stringify({ v: 1, values: { a: "theirs", b: "two" } })));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "two"]]));
+});
+
 test("a stored value from a newer version is left alone", () => {
   const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
   act(() => result.current.loadSecrets('{"v":2}'));

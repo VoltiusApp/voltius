@@ -542,7 +542,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
-    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(onSubmit(data, secrets)); },
+    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(loginScripts.trackSave(secrets.login_secrets, onSubmit(data, secrets))); },
     // A host saved with a security key before the check can still be edited.
     canSave: () => readyToSave && !(usesSecurityKey && privateKeyDirty.current),
     readOnly,
