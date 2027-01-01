@@ -35,7 +35,8 @@ beforeEach(() => {
 });
 
 test("valid unexpired jwt is used directly — no refresh, Bearer header + json content-type", async () => {
-  keychain({ jwt: jwt(3600), server_url: "https://s" });
+  const token = jwt(3600);
+  keychain({ jwt: token, server_url: "https://s" });
   h.appFetch.mockResolvedValue(okJson([{ user_id: "u1" }]));
 
   const out = await listMembers("t1");
@@ -44,7 +45,7 @@ test("valid unexpired jwt is used directly — no refresh, Bearer header + json 
   expect(h.appFetch).toHaveBeenCalledTimes(1);
   const [url, init] = h.appFetch.mock.calls[0];
   expect(url).toBe("https://s/v1/teams/t1/members");
-  expect(init.headers.Authorization).toBe("Bearer " + jwt(3600));
+  expect(init.headers.Authorization).toBe("Bearer " + token);
   expect(init.headers.Authorization.startsWith("Bearer ")).toBe(true);
   expect(init.headers["Content-Type"]).toBe("application/json");
   // NO auth/refresh call was made:
