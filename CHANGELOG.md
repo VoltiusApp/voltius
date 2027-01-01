@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.102.0] - 2027-01-01
+
 ### Added
 
-- The MCP snippet tools can read and change the hosts a snippet runs on, and whether it runs in the background. The key, identity and folder tools now also show the pin, certificate, color and icon they can set, and a new key or identity can be pinned or given its certificate right away. `null` clears the description of a snippet or a port forward.
-- Plugins can set the hosts a snippet runs on. This needs the permission to run snippets, on top of the one to change them.
+- Sign in or create an account with Google or GitHub, on desktop. A new account gets a recovery key to save. On another device, approve the sign-in from a device already signed in, or use the recovery key. Accounts with a master password still enter it, and can connect Google or GitHub under Settings > Account (#1347).
+- MCP snippet tools: saved hosts and background runs. Key, identity and folder tools show more settings.
+- Plugins can set the hosts a snippet runs on, with the permission to run snippets.
+
+### Fixed
+
+- A host form left open after an edit no longer saves the host again every second, which held back cloud sync and filled the activity log (#1361).
+- Close Tab, Next Tab and Previous Tab now work while a terminal has focus. On Windows and Linux, Ctrl+W still goes to the shell, where it deletes a word (#1348).
 
 ## [0.101.0] - 2026-12-31
 
@@ -37,7 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Close Tab, Next Tab and Previous Tab now work while a terminal has focus. On Windows and Linux, Ctrl+W still goes to the shell, where it deletes a word (#1348).
 - Opening a page from the command palette now works from the SFTP page too, instead of staying behind it.
 - In a dialog, pressing Enter with Cancel focused now cancels, instead of confirming the action.
 - In the sign-in and user name prompts, pressing Enter on a button now does what the button says. Enter on Cancel used to connect and save the password.
