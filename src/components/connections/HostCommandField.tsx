@@ -60,8 +60,8 @@ export function HostCommandField({ slot, text, snippetId, onChangeText, onChange
       value={text}
       onChange={(e) => onChangeText(e.target.value)}
       placeholder={placeholder}
-      readOnly={readOnly}
-      className="form-input flex-1 px-2.5 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary)"
+      disabled={readOnly}
+      className="form-input flex-1 px-2.5 h-8 rounded-lg text-xs outline-hidden bg-(--t-bg-input) border border-(--t-border) text-(--t-text-primary) disabled:opacity-50"
     />
   );
 
