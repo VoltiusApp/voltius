@@ -72,7 +72,7 @@ vi.mock("@/hooks/useCrossVaultPasteConfirm", () => ({
 }));
 
 vi.mock("@/components/shared/SidePanelLayout", () => ({
-  SidePanelLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  SidePanelLayout: ({ children, panel }: { children: React.ReactNode; panel: React.ReactNode }) => <div>{children}{panel}</div>,
 }));
 vi.mock("@/components/shared/DragSelectSurface", () => ({
   DragSelectSurface: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
