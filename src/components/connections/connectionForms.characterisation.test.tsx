@@ -926,16 +926,40 @@ describe.each([
     expect(await save()).toBe("");
   });
 
-  test("leaves a saved edit to a later sync", async () => {
+  test.each(["theirs", "one"])("leaves a saved edit to a later sync that brings %s", async (remote) => {
     let stored = encoded({ a: "one", b: "two" });
     const { save, onSubmit } = await openForm(async () => stored);
+    onSubmit.mockImplementation(async (_data, secrets) => { stored = secrets.login_secrets ?? stored; });
     type("one", "mine");
     await save();
-    stored = encoded({ a: "theirs", b: "two" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    stored = encoded({ a: remote, b: "two" });
     await sync();
-    expect(screen.getByDisplayValue("theirs")).toBeTruthy();
+    expect(screen.getByDisplayValue(remote)).toBeTruthy();
     expect(screen.queryByDisplayValue("mine")).toBeNull();
-    expect(onSubmit.mock.calls.slice(1).every(([, secrets]) => secrets.login_secrets === null)).toBe(true);
+    expect(stored).toBe(encoded({ a: remote, b: "two" }));
+    type("two", "2");
+    await save();
+    expect(stored).toBe(encoded({ a: remote, b: "2" }));
+  });
+
+  test("keeps a saved edit when a read from before the save comes back after it", async () => {
+    let stored = encoded({ a: "one", b: "two" });
+    let read = async () => stored;
+    const { save, onSubmit } = await openForm(() => read());
+    onSubmit.mockImplementation(async (_data, secrets) => { stored = secrets.login_secrets ?? stored; });
+    type("one", "mine");
+    let answer!: (value: string) => void;
+    read = () => new Promise((resolve) => { answer = resolve; });
+    await act(async () => { useSecretsRevisionStore.getState().bump(); });
+    for (let i = 0; i < 20 && !answer; i++) await act(async () => {});
+    read = async () => stored;
+    await save();
+    await act(async () => { answer(encoded({ a: "old", b: "two" })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByDisplayValue("mine")).toBeTruthy();
+    expect(stored).toBe(encoded({ a: "mine", b: "two" }));
   });
 
   test("keeps an edit through a sync when its save was cancelled", async () => {

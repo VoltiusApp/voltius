@@ -53,6 +53,30 @@ test("only the edits already saved give way to a sync", async () => {
   expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "theirs"], ["b", "typed while saving"]]));
 });
 
+test("an edit typed again after a sync isn't taken for the saved one", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  const theirs = (b: string) => JSON.stringify({ v: 1, values: { a: "theirs", b } });
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "new"));
+  await act(() => result.current.trackSave(result.current.editedSecrets("ok"), undefined));
+  act(() => result.current.loadSecrets(theirs("two")));
+  act(() => result.current.setSecret("a", "new"));
+  act(() => result.current.loadSecrets(theirs("rotated")));
+  expect(decodeLoginSecrets(result.current.editedSecrets("ok"))).toEqual(new Map([["a", "new"], ["b", "rotated"]]));
+});
+
+test("a slower earlier save doesn't make a later saved edit pending again", async () => {
+  const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
+  act(() => result.current.loadSecrets(stored));
+  act(() => result.current.setSecret("a", "x"));
+  let finish!: () => void;
+  const first = result.current.trackSave(result.current.editedSecrets("ok"), new Promise<void>((resolve) => { finish = resolve; }));
+  act(() => result.current.setSecret("a", "y"));
+  await act(() => result.current.trackSave(result.current.editedSecrets("ok"), undefined));
+  await act(async () => { finish(); await first; });
+  expect(result.current.editedSecrets("ok")).toBeNull();
+});
+
 test("an edit whose save failed is kept and saved again", async () => {
   const { result } = renderHook(() => useLoginScriptsField(host, "personal"));
   act(() => result.current.loadSecrets(stored));
