@@ -28,7 +28,7 @@ You can also register and log in at [app.voltius.app](https://app.voltius.app). 
 
 ## Terminal sharing
 
-When you share a terminal, the host's name as you saved it goes to the Voltius server unencrypted.
+What you type and see in a shared terminal is end-to-end encrypted. Its name is not: the Voltius server gets it as plain text. That is the name of the tab or the host, or `user@host:port` if the host has no name. You can change it in the share menu before you share.
 
 ## Sync
 
