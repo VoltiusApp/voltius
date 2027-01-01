@@ -1306,7 +1306,10 @@ export function useTerminal({ sessionId, sessionType, onClosed, inputGate, encod
           onSshMuxMode(sessionId, (mode) => {
             if (entry.tmuxControl && !mode.control) term.write(FOCUS_AND_PASTE_RESET);
             entry.tmuxControl = mode.control;
-            if (mode.control && !queryGuard) queryGuard = suppressTerminalQueries(term);
+            if (!mode.control) {
+              queryGuard?.dispose();
+              queryGuard = null;
+            } else if (!queryGuard) queryGuard = suppressTerminalQueries(term);
             const session = useSessionStore.getState().sessions.find((s) => s.id === sessionId);
             if (isPlainSsh(session)) tmuxOnConnect(sessionId, session.connectionId, session.connectionName, mode);
           }),

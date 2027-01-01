@@ -114,7 +114,7 @@ describe("api.connections.update", () => {
   test("a knock sequence that can't be read is not reported as missing", async () => {
     getSecret.mockRejectedValueOnce(new Error("locked"));
     await expect(load("agent-knock-unread").connections.update("c1", { settings: { port_knock: { enabled: true } } }))
-      .rejects.toThrow("could not be read");
+      .rejects.toThrow(/could not be read.*locked/);
     expect(updateConnection).not.toHaveBeenCalled();
   });
 

@@ -140,7 +140,7 @@ pub fn correct_saved_bounds(app: &AppHandle) {
             std::fs::write(&path, fixed).map_err(|e| e.to_string())
         });
     if let Err(e) = result {
-        log::warn!("saving the window size from before fullscreen failed: {e}");
+        log::warn!("correcting the saved window state failed: {e}");
     }
 }
 

@@ -30,7 +30,8 @@ vi.mock("@/components/terminal/terminalClipboard", () => ({
   attachTerminalClipboard: () => ({ dispose() {} }),
 }));
 
-vi.mock("@/components/terminal/terminalQueries", () => ({ suppressTerminalQueries: () => ({ dispose() {} }) }));
+const releaseQueries = vi.hoisted(() => vi.fn());
+vi.mock("@/components/terminal/terminalQueries", () => ({ suppressTerminalQueries: () => ({ dispose: releaseQueries }) }));
 vi.mock("@/services/tmuxOnConnect", () => ({ isPlainSsh: () => false, tmuxOnConnect: vi.fn() }));
 
 globalThis.ResizeObserver ??= class {
@@ -223,9 +224,11 @@ describe("terminal mode reset on disconnect/reconnect", () => {
       expect(TMUX_DISCONNECT_MODE_RESET).not.toMatch(/\?(1004|2004)/);
 
       write.mockClear();
+      releaseQueries.mockClear();
       setStatus("tmux-drop", "connected");
       muxMode({ control: false, tmux: "", fallback: "none" });
       expect(write.mock.calls).toEqual([[FOCUS_AND_PASTE_RESET]]);
+      expect(releaseQueries).toHaveBeenCalledTimes(1);
     } finally {
       write.mockRestore();
     }

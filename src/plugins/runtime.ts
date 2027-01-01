@@ -13,6 +13,7 @@ import { writeClipboard } from "@/utils/clipboard";
 import { createTextDecoder, encodeTerminalInput } from "@/utils/terminalEncoding";
 import { log as appLog } from "@/lib/logger";
 import i18n from "@/i18n";
+import { describeError } from "@/services/backendErrors";
 import { useConnectionStore, connectionToFormData, findAnyConnection } from "@/stores/connectionStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useKeyStore } from "@/stores/keyStore";
@@ -256,8 +257,8 @@ async function listAllConnections(): Promise<PluginConnection[]> {
 async function requireKnockSequence(settings: PluginConnectionInput["settings"], connectionId?: string) {
   if (!settings?.port_knock?.enabled) return;
   if (connectionId) {
-    const saved = await getSecret(knockSequenceKey(connectionId)).catch(() => {
-      throw new Error("The host's knock sequence could not be read, so port knocking was not turned on");
+    const saved = await getSecret(knockSequenceKey(connectionId)).catch((e) => {
+      throw new Error(`The host's knock sequence could not be read, so port knocking was not turned on: ${describeError(e, i18n.t)}`);
     });
     if (saved) return;
   }
