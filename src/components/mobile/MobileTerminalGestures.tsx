@@ -339,6 +339,8 @@ export default function MobileTerminalGestures({ sessionId, active }: { sessionI
     // A WebView long-press fires contextmenu, which the terminal container turns into a paste.
     const onContextMenu = (e: Event) => {
       e.stopPropagation();
+      // Releasing a selection handle asks for the Copy menu at a point that can lie just off the overlay.
+      if (sel.isSelecting()) return;
       if (!(e.target as Element | null)?.closest?.("[data-native-selection]")) e.preventDefault();
     };
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A host form left open no longer puts back an older secret of an automatic answer when another device has changed it since (#1366).
+- On Android, the Copy menu comes back after dragging a selection handle to the edge of the terminal (#1364).
 
 ## [0.102.0] - 2027-01-01
 
