@@ -5,6 +5,7 @@ import { Icon } from "@iconify/react";
 import { useAutosave } from "@/hooks/useAutosave";
 import { FieldError, useReportBlocked, useRequiredField, type MobileEditFormProps } from "@/components/shared/fieldValidation";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
+import { submittedSecrets, useSecretEdits } from "@/hooks/useSecretEdits";
 import { StoredSecretsNote } from "@/components/shared/VaultUnavailableNote";
 import {
   PanelShell, PanelHeader, FormSection,
@@ -109,9 +110,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   // Saved as the key's name when the field is left empty, so it is written in
   // the language the key was created in, like any name the user types.
   const defaultName = `${keyInfo.type ?? t("connections.common.sshKey")} · ${formatDate(new Date())}`;
-  const privateKeyDirty = useRef(false);
-  const publicKeyDirty = useRef(false);
-  const passphraseDirty = useRef(false);
+  const secretEdits = useSecretEdits<"privateKey" | "publicKey" | "passphrase">();
+  // Unlike an edit, not over with its save: a public half emptied here must not be derived again.
+  const publicKeyTouched = useRef(false);
   const pinKey = useKeyStore((s) => s.pinKey);
   const shell = useVaultObjectFormShell({ initial, folderType: "keychain", objectType: "key", pin: pinKey });
   const { vaultId, pickVault, folderId, keepSavedOnCancel, isPinned, togglePin } = shell;
@@ -125,9 +126,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
       passphrase: initial ? `key:${initial.id}:passphrase` : null,
     },
     (v) => {
-      if (v.privateKey !== undefined && !privateKeyDirty.current) setPrivateKey(v.privateKey);
-      if (v.publicKey !== undefined && !publicKeyDirty.current) setPublicKey(v.publicKey);
-      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.privateKey !== undefined && !secretEdits.edited("privateKey")) setPrivateKey(v.privateKey);
+      if (v.publicKey !== undefined && !secretEdits.edited("publicKey")) setPublicKey(v.publicKey);
+      if (v.passphrase !== undefined && !secretEdits.edited("passphrase")) setPassphrase(v.passphrase);
     },
   );
 
@@ -136,16 +137,23 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   const isSynced = initial ? isObjectSynced(initial.id, "key") : true;
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
-    onSave: () => keepSavedOnCancel(onSubmit(
-      { name: name.trim() || defaultName, key_type: keyInfo.type ?? undefined, certificate: certificate.trim() || undefined, tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
-      privateKeyDirty.current ? privateKey : null,
-      publicKeyDirty.current ? publicKey : null,
-      passphraseDirty.current ? passphrase : null,
-    )),
+    onSave: () => {
+      const secrets = {
+        privateKey: secretEdits.edited("privateKey") ? privateKey : null,
+        publicKey: secretEdits.edited("publicKey") ? publicKey : null,
+        passphrase: secretEdits.edited("passphrase") ? passphrase : null,
+      };
+      return keepSavedOnCancel(secretEdits.trackSave(submittedSecrets(secrets), onSubmit(
+        { name: name.trim() || defaultName, key_type: keyInfo.type ?? undefined, certificate: certificate.trim() || undefined, tags, folder_id: folderId ?? undefined, vault_id: resolveVaultIdForSave(vaultId) },
+        secrets.privateKey,
+        secrets.publicKey,
+        secrets.passphrase,
+      )));
+    },
     // A public half that is not a key is never persisted: autosave holds until
     // the field is emptied or corrected, and the inline error says why. The same
     // goes for a security key file, but one already stored can still be renamed.
-    canSave: () => (!!privateKey.trim() || (!isNew && !privateKeyDirty.current)) && !(privateKeyDirty.current && isSecurityKeyFile(privateKey)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
+    canSave: () => (!!privateKey.trim() || (!isNew && !secretEdits.edited("privateKey"))) && !(secretEdits.edited("privateKey") && isSecurityKeyFile(privateKey)) && !isPublicKeyInvalid(publicKey) && !isCertificateInvalid(certificate),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -154,9 +162,15 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
     _markDirty();
   }, [_markDirty, isDirtyRef]);
 
+  const editPublicKey = (value: string) => {
+    publicKeyTouched.current = true;
+    secretEdits.mark("publicKey");
+    setPublicKey(value);
+  };
+
   if (flushRef) flushRef.current = flush;
   useReportBlocked(blocked, onBlockedChange);
-  const privateKeyField = useRequiredField(privateKey, { enabled: !!hideChrome && (isNew || privateKeyDirty.current), reveal: revealErrors });
+  const privateKeyField = useRequiredField(privateKey, { enabled: !!hideChrome && (isNew || secretEdits.edited("privateKey")), reveal: revealErrors });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => schedule(), [name, tags, privateKey, publicKey, passphrase, certificate, folderId, vaultId]);
@@ -165,11 +179,10 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
     privateKey,
     publicKey,
     passphrase,
-    enabled: !publicKeyDirty.current && !readOnly,
+    enabled: !publicKeyTouched.current && !readOnly,
     onDerived: (derived) => {
       markDirty();
-      publicKeyDirty.current = true;
-      setPublicKey(derived);
+      editPublicKey(derived);
     },
   });
 
@@ -183,11 +196,9 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
   // autosave persist it like any other key.
   const handleGenerated = (priv: string, pub: string, pass: string) => {
     markDirty();
-    privateKeyDirty.current = true;
-    publicKeyDirty.current = true;
-    passphraseDirty.current = true;
+    secretEdits.mark("privateKey", "passphrase");
     setPrivateKey(priv);
-    setPublicKey(pub);
+    editPublicKey(pub);
     setPassphrase(pass);
     setMode("import");
   };
@@ -263,7 +274,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
                 className={`${formInputClass} font-mono text-xs h-32 resize-none`}
                 style={formInputStyle}
                 value={privateKey}
-                onChange={(e) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(e.target.value); }}
+                onChange={(e) => { markDirty(); secretEdits.mark("privateKey"); setPrivateKey(e.target.value); }}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
                 {...formIdentifierProps}
                 {...privateKeyField.fieldProps}
@@ -300,7 +311,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
               </label>
               <SecretInput
                 value={passphrase}
-                onChange={(v) => { markDirty(); passphraseDirty.current = true; setPassphrase(v); }}
+                onChange={(v) => { markDirty(); secretEdits.mark("passphrase"); setPassphrase(v); }}
                 placeholder={t("keychain.keyForm.keyPassphrasePlaceholder")}
                 show={showPassphrase}
                 onToggleShow={() => setShowPassphrase((v) => !v)}
@@ -309,7 +320,7 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
             </div>
             <PublicKeyField
               value={publicKey}
-              onChange={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
+              onChange={(v) => { markDirty(); editPublicKey(v); }}
               heightClass="h-20"
             />
             <CertificateField
@@ -321,8 +332,8 @@ function KeyFormEditor({ initial, initialMode, onSubmit, onClose, onExport, onDe
 
           <FormSection label={t("keychain.keyForm.sectionImportFromFile")}>
             <KeyFileDropZone
-              onPrivateKey={(v) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(v); }}
-              onPublicKey={(v) => { markDirty(); publicKeyDirty.current = true; setPublicKey(v); }}
+              onPrivateKey={(v) => { markDirty(); secretEdits.mark("privateKey"); setPrivateKey(v); }}
+              onPublicKey={(v) => { markDirty(); editPublicKey(v); }}
               onCertificate={(v) => { markDirty(); setCertificate(v); }}
             />
           </FormSection>

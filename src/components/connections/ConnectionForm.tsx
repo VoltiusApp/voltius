@@ -30,6 +30,7 @@ import { sshDetectDistroDirect } from "@/services/ssh";
 import { PROXY_COMMAND_MODE, isCustomProxyMode, proxyCommandWithJumpHosts, proxyFormValue, proxyOverrideOf, resolveDirectHop } from "@/services/proxy";
 import { refusedProxyCommandOf } from "@/services/proxyCommandTrust";
 import { useStoredSecrets } from "@/hooks/useStoredSecrets";
+import { submittedSecrets, useSecretEdits } from "@/hooks/useSecretEdits";
 import { useServerLacksSecretType } from "@/services/serverCapabilities";
 import { resolveTeamIdForVaultId } from "@/services/teamVaultSecrets";
 import { StoredSecretsNote } from "@/components/shared/VaultUnavailableNote";
@@ -73,7 +74,7 @@ import {
   useGlobalKeepalivePreset,
   useGlobalProxy,
 } from "@/stores/connectivitySettingsStore";
-import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey } from "@/services/teamVaultSecretKeys";
+import { knockSequenceKey, proxyPasswordKey, sudoPasswordKey, totpKey, type ConnectionSecretField } from "@/services/teamVaultSecretKeys";
 import { savedLoginScripts } from "@/services/loginScripts";
 import { PortListInput } from "@/components/shared/PortListInput";
 import { useTotpField } from "@/hooks/useTotpField";
@@ -279,13 +280,11 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const loginScripts = useLoginScriptsField(initial, vaultId);
   const userEditedRef = useRef(false);
   const prevVaultIdRef = useRef(vaultId);
-  const passwordDirty = useRef(false);
-  const totp = useTotpField(vaultId);
-  const sudo = useSudoPasswordField(vaultId);
-  const privateKeyDirty = useRef(false);
-  const passphraseDirty = useRef(false);
-  const proxyPasswordDirty = useRef(false);
-  const knockDirty = useRef(false);
+  const secretEdits = useSecretEdits<ConnectionSecretField>();
+  const totp = useTotpField(vaultId, secretEdits);
+  const sudo = useSudoPasswordField(vaultId, secretEdits);
+  // Unlike an edit, not over with its save.
+  const knockTouched = useRef(false);
   // Anchor the icon picker to the whole tile+label row so the desktop float matches the
   // row width (as the old inline picker did) instead of overflowing from the 40px tile.
   const iconRowRef = useRef<HTMLDivElement>(null);
@@ -332,16 +331,16 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       loginSecrets: loginScripts.secretsKey,
     },
     (v) => {
-      if (v.password !== undefined && !passwordDirty.current) setPassword(v.password);
-      if (v.privateKey !== undefined && !privateKeyDirty.current) {
-        if (storedKeyFits) setPrivateKey(v.privateKey);
-        else privateKeyDirty.current = true;
+      if (v.password !== undefined && !secretEdits.edited("password")) setPassword(v.password);
+      if (v.privateKey !== undefined && !secretEdits.edited("private_key")) {
+        if (storedKeyFits || !v.privateKey) setPrivateKey(v.privateKey);
+        else secretEdits.mark("private_key");
       }
-      if (v.passphrase !== undefined && !passphraseDirty.current) setPassphrase(v.passphrase);
+      if (v.passphrase !== undefined && !secretEdits.edited("passphrase")) setPassphrase(v.passphrase);
       totp.load(v.totp);
       sudo.load(v.sudo);
       loginScripts.loadSecrets(v.loginSecrets);
-      if (v.knockSequence !== undefined && !knockDirty.current) {
+      if (v.knockSequence !== undefined && !secretEdits.edited("knock_sequence")) {
         try {
           const steps = v.knockSequence ? parseKnockSequence(v.knockSequence) : [];
           // Other secrets may be what changed; new rows would save the host again.
@@ -368,7 +367,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const knockServerTooOld = useServerLacksSecretType("connection_knock_sequence") && resolveTeamIdForVaultId(vaultId) !== null;
 
   const editedKnockSequence = () => {
-    if (!knockDirty.current || knockServerTooOld) return null;
+    if (!secretEdits.edited("knock_sequence") || knockServerTooOld) return null;
     const issues = knockPanelIssues({ enabled: true }, knockSteps, "direct");
     if (issues.includes("port") || (portKnock.enabled && issues.includes("empty"))) return null;
     return formatKnockSequence(knockSteps);
@@ -411,7 +410,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       wake_on_lan: submittedSetting(wakeOnLan, initial?.wake_on_lan, normalizeWakeOnLan),
     };
     const routeSecrets = {
-      proxy_password: proxyPasswordDirty.current ? proxyPassword : null,
+      proxy_password: secretEdits.edited("proxy_password") ? proxyPassword : null,
       knock_sequence: editedKnockSequence(),
     };
     const submitAuthType: AuthType = identityId && selectedIdentity
@@ -429,8 +428,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         } as ConnectionFormData,
         secrets: {
           ...emptyHostSecrets(),
-          password: passwordDirty.current ? password : null,
-          private_key: privateKeyDirty.current ? privateKey : null,
+          password: secretEdits.edited("password") ? password : null,
+          private_key: secretEdits.edited("private_key") ? privateKey : null,
         },
       };
     }
@@ -446,7 +445,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         secrets: {
           ...emptyHostSecrets(),
           ...routeSecrets,
-          password: passwordDirty.current ? password : null,
+          password: secretEdits.edited("password") ? password : null,
           login_secrets: isTelnet ? loginScripts.editedSecrets(storedSecrets) : null,
         },
       };
@@ -514,8 +513,8 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         } as ConnectionFormData,
         secrets: {
           ...emptyHostSecrets(),
-          password: passwordDirty.current ? password : null,
-          proxy_password: isWebdav && proxyPasswordDirty.current ? proxyPassword : null,
+          password: secretEdits.edited("password") ? password : null,
+          proxy_password: isWebdav && secretEdits.edited("proxy_password") ? proxyPassword : null,
         },
       };
     }
@@ -523,9 +522,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
       data: sshData,
       secrets: {
         ...emptyHostSecrets(),
-        password: passwordDirty.current ? password : null,
-        private_key: (typedKey && privateKeyDirty.current) ? privateKey : null,
-        passphrase: (typedKey && passphraseDirty.current) ? passphrase : null,
+        password: secretEdits.edited("password") ? password : null,
+        private_key: (typedKey && secretEdits.edited("private_key")) ? privateKey : null,
+        passphrase: (typedKey && secretEdits.edited("passphrase")) ? passphrase : null,
         ...routeSecrets,
         totp: totp.edited(),
         sudo_password: sudo.edited(),
@@ -545,9 +544,9 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
   const usesSecurityKey = protocol === "ssh" && typedKey && isSecurityKeyFile(privateKey);
 
   const { schedule, markDirty: _markDirty, flushAndClose, flush, saveState, blocked } = useAutosave({
-    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(loginScripts.trackSave(secrets.login_secrets, onSubmit(data, secrets))); },
+    onSave: () => { const { data, secrets } = buildSubmit(); return keepSavedOnCancel(loginScripts.trackSave(secrets.login_secrets, secretEdits.trackSave(submittedSecrets(secrets), onSubmit(data, secrets)))); },
     // A host saved with a security key before the check can still be edited.
-    canSave: () => readyToSave && !(usesSecurityKey && privateKeyDirty.current),
+    canSave: () => readyToSave && !(usesSecurityKey && secretEdits.edited("private_key")),
     readOnly,
     flushOnUnmount: hideChrome,
   });
@@ -563,7 +562,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
 
   // Left on, a switch whose sequence the server refused fails every teammate's connect.
   useEffect(() => {
-    if (!knockServerTooOld || !knockDirty.current) return;
+    if (!knockServerTooOld || !knockTouched.current) return;
     markDirty();
     setPortKnock((current) => (current.enabled ? { ...current, enabled: false } : current));
   }, [knockServerTooOld, markDirty]);
@@ -597,7 +596,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     setPort(c.port ?? defaultPortOf("database", c.engine));
     if (c.user || c.password) setIdentityId(null);
     if (c.user) setUsername(c.user);
-    passwordDirty.current = true;
+    secretEdits.mark("password");
     setPassword(c.password ?? "");
   };
   const urlPaste = useConnectionUrlPaste(applyConnection);
@@ -715,14 +714,14 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         detectPrivateKey = await keyMaterial(keyId, (k) => getSecret(k).catch(() => null), keyCertificate);
         detectPassphrase = undefined;
         if (initial) {
-          detectPassword = passwordDirty.current ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
+          detectPassword = secretEdits.edited("password") ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
         } else {
           detectPassword = password || undefined;
         }
       } else if (initial) {
-        detectPassword = passwordDirty.current ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
-        detectPrivateKey = privateKeyDirty.current ? (privateKey || undefined) : ((await getSecret(`key:${initial.id}`).catch(() => null)) ?? undefined);
-        detectPassphrase = passphraseDirty.current ? (passphrase || undefined) : ((await getSecret(`passphrase:${initial.id}`).catch(() => null)) ?? undefined);
+        detectPassword = secretEdits.edited("password") ? (password || undefined) : ((await getSecret(`password:${initial.id}`).catch(() => null)) ?? undefined);
+        detectPrivateKey = secretEdits.edited("private_key") ? (privateKey || undefined) : ((await getSecret(`key:${initial.id}`).catch(() => null)) ?? undefined);
+        detectPassphrase = secretEdits.edited("passphrase") ? (passphrase || undefined) : ((await getSecret(`passphrase:${initial.id}`).catch(() => null)) ?? undefined);
       }
       if (!identityId && agentLogin) {
         detectPrivateKey = agentKeyMaterial(agentLogin);
@@ -740,7 +739,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
         authTimeoutSecs: resolveHostAuthTimeout(parseAuthTimeout(authTimeoutSecs)),
         ...(await resolveDirectHop(
           { id: initial?.id ?? "", proxy: initial?.proxy, port_knock: initial?.port_knock },
-          { proxy: proxyOverride, password: proxyPasswordDirty.current ? proxyPassword || undefined : undefined, knock: knockOverride() },
+          { proxy: proxyOverride, password: secretEdits.edited("proxy_password") ? proxyPassword || undefined : undefined, knock: knockOverride() },
         )),
       });
       applyDetectedDistro(detected);
@@ -750,7 +749,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     } finally {
       setDetectingDistro(false);
     }
-  }, [applyDetectedDistro, host, identityId, keyId, agentLogin, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, selectedIdentity, username, portKnock, knockSteps]);
+  }, [applyDetectedDistro, host, identityId, keyId, agentLogin, initial, legacyAlgorithms, authTimeoutSecs, passphrase, password, port, privateKey, proxyOverride, proxyPassword, secretEdits.pending, selectedIdentity, username, portKnock, knockSteps]);
 
   const canConnect = useCanConnect({ id: initial?.id ?? "", vault_id: initial?.vault_id ?? "" });
   const credential = useCredentialPlan(initial ?? NO_CONNECTION);
@@ -807,7 +806,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
     commandError={proxyCommandWithJumpHosts(proxyOverride, jumpHosts.length) ? t("connections.form.proxy.commandWithJumpHosts") : undefined}
     password={proxyPassword}
     passwordSaved={proxyPasswordSaved}
-    onPasswordChange={(pw) => { markDirty(); proxyPasswordDirty.current = true; setProxyPassword(pw); }}
+    onPasswordChange={(pw) => { markDirty(); secretEdits.mark("proxy_password"); setProxyPassword(pw); }}
     disabled={readOnly}
     className="pb-1"
     scope="host"
@@ -875,7 +874,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   const next = v as Protocol;
                   setProtocol(next);
                   if (keyFamily(next) !== keyFamily(protocol)) {
-                    privateKeyDirty.current = true;
+                    secretEdits.mark("private_key");
                     setPrivateKey("");
                   }
                   if (next !== "database" && isUnixSocketPath(host)) routeTo(false, "");
@@ -1246,7 +1245,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   <label className={formLabelClass} style={formLabelStyle}>{t("connections.common.password")}</label>
                   <SecretInput
                     value={password}
-                    onChange={(v) => { markDirty(); passwordDirty.current = true; setPassword(v); }}
+                    onChange={(v) => { markDirty(); secretEdits.mark("password"); setPassword(v); }}
                     placeholder="••••••••"
                     show={showPassword}
                     onToggleShow={handleTogglePassword}
@@ -1275,7 +1274,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                   <KeySelector
                     value={keyId}
                     keys={relevantKeys}
-                    onChange={(id) => { markDirty(); setAgentLogin(undefined); setKeyId(id); if (id) { privateKeyDirty.current = false; setPrivateKey(""); } }}
+                    onChange={(id) => { markDirty(); setAgentLogin(undefined); setKeyId(id); if (id) { secretEdits.discard("private_key"); setPrivateKey(""); } }}
                     onGoToKeychain={() => setActiveNav("keychain")}
                     agent={protocol === "ssh" && (!isMobile || agentLogin) ? {
                       chosen: !!agentLogin,
@@ -1292,7 +1291,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                         className={`${formInputClass} font-mono text-xs h-28 resize-none mt-2`}
                         style={formInputStyle}
                         value={privateKey}
-                        onChange={(e) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(e.target.value); }}
+                        onChange={(e) => { markDirty(); secretEdits.mark("private_key"); setPrivateKey(e.target.value); }}
                         placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
                         {...formIdentifierProps}
                       />
@@ -1303,7 +1302,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
                         </label>
                         <SecretInput
                           value={passphrase}
-                          onChange={(v) => { markDirty(); passphraseDirty.current = true; setPassphrase(v); }}
+                          onChange={(v) => { markDirty(); secretEdits.mark("passphrase"); setPassphrase(v); }}
                           placeholder={t("connections.form.keyPassphrasePlaceholder")}
                           show={showPassphrase}
                           onToggleShow={() => setShowPassphrase((v) => !v)}
@@ -1471,7 +1470,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           cert={db.client_cert_pem}
           onCertChange={(client_cert_pem) => patchDb({ client_cert_pem })}
           privateKey={secretsHidden ? undefined : privateKey}
-          onKeyChange={(key) => { markDirty(); privateKeyDirty.current = true; setPrivateKey(key ?? ""); }}
+          onKeyChange={(key) => { markDirty(); secretEdits.mark("private_key"); setPrivateKey(key ?? ""); }}
           onBack={() => setShowClientCert(false)}
         />
       </SlideOver>
@@ -1493,7 +1492,7 @@ const ConnectionFormEditor = forwardRef<ConnectionFormHandle, Props & EditAccess
           sequenceState={storedSecrets}
           serverTooOld={knockServerTooOld}
           onSettingsChange={(next) => { markDirty(); setPortKnock(next); }}
-          onStepsChange={(next) => { markDirty(); knockDirty.current = true; setKnockSteps(next); }}
+          onStepsChange={(next) => { markDirty(); knockTouched.current = true; secretEdits.mark("knock_sequence"); setKnockSteps(next); }}
           effectiveProxyMode={hasProxyCommand ? PROXY_COMMAND_MODE : proxyOverride?.mode ?? globalProxy.mode}
           bastionName={bastionName}
           onBack={() => setShowKnock(false)}

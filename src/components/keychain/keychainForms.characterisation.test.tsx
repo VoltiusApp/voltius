@@ -161,6 +161,7 @@ const { IdentityForm } = await import("./IdentityForm");
 const { useTeamObjectAccessStore } = await import("@/stores/teamObjectAccessStore");
 const { PERM_BITS } = await import("@/services/permissions");
 const { RuleSetMoveCancelled } = await import("@/services/teamObjectPersistence");
+const { useSecretsRevisionStore } = await import("@/stores/secretsRevisionStore");
 
 beforeEach(() => {
   h.folders = [
@@ -331,6 +332,58 @@ test("the identity form submits the username and only a dirty password", async (
     flushRef.current!();
   });
   expect(onSubmit.mock.calls[1][1]).toBe("s3cret");
+});
+
+const storedTotp = (secret: string) => JSON.stringify({ v: 1, secret, autofill: false });
+const asIs = (value: string) => value;
+test.each([
+  ["key", "private key", "key:k1:private", 1, asIs, ["key one", "key mine", "key theirs"]],
+  ["key", "public key", "key:k1:public", 2, asIs, ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 one", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 mine", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 theirs"]],
+  ["key", "passphrase", "key:k1:passphrase", 3, asIs, ["one", "mine", "theirs"]],
+  ["identity", "password", "identity:i1:password", 1, asIs, ["one", "mine", "theirs"]],
+  ["identity", "second factor", "identity:i1:totp", 3, storedTotp, ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "MFRGGZDFMZTWQ2LK"]],
+] as const)("the %s form leaves its saved %s to a later sync", async (kind, _what, stored, arg, encode, [one, mine, theirs]) => {
+  h.secrets[stored] = encode(one);
+  const { onSubmit, flushRef } = kind === "key" ? renderKey({ initial: key() }) : renderIdentity({ initial: identity() });
+  onSubmit.mockImplementation(async (...args: (string | null)[]) => { h.secrets[stored] = args[arg] ?? h.secrets[stored]; });
+  await screen.findByDisplayValue(one);
+  const save = () => act(async () => { flushRef.current!(); });
+  fireEvent.change(screen.getByDisplayValue(one), { target: { value: mine } });
+  await save();
+  expect(h.secrets[stored]).toBe(encode(mine));
+  h.secrets[stored] = encode(theirs);
+  await act(async () => { useSecretsRevisionStore.getState().bump(); });
+  await screen.findByDisplayValue(theirs);
+  fireEvent.click(document.querySelector("[data-tag-selector]")!);
+  await save();
+  expect(onSubmit.mock.lastCall![arg]).toBeNull();
+  expect(h.secrets[stored]).toBe(encode(theirs));
+});
+
+test("the key form doesn't fill in a public half again that was emptied and saved", async () => {
+  h.secrets = { "key:k1:private": COMPLETE_PRIV, "key:k1:public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 one" };
+  h.derivePublicKey.mockResolvedValue({ publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 derived" } as never);
+  const { onSubmit, flushRef } = renderKey({ initial: key() });
+  onSubmit.mockImplementation(async (_data: unknown, _private: string | null, pub: string | null) => { if (pub !== null) h.secrets["key:k1:public"] = pub; });
+  fireEvent.change(await screen.findByDisplayValue(/ one$/), { target: { value: "" } });
+  await act(async () => { flushRef.current!(); });
+  await act(async () => {});
+  expect(onSubmit.mock.lastCall![2]).toBe("");
+  expect(h.derivePublicKey).not.toHaveBeenCalled();
+});
+
+test("the identity form sends inline key material once and then keeps the key it made", async () => {
+  const { onSubmit, flushRef } = renderIdentity();
+  const save = () => act(async () => { flushRef.current!(); });
+  fireEvent.change(screen.getByPlaceholderText("root"), { target: { value: "deploy" } });
+  fireEvent.click(screen.getByText("keychain.identityForm.noKey"));
+  fireEvent.click(screen.getByText("keychain.identityForm.newKeyInline"));
+  act(() => { h.dropZone!.onPrivateKey("key mine"); h.dropZone!.onPublicKey("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 mine"); });
+  await save();
+  expect(onSubmit.mock.lastCall![2]).toMatchObject({ privateKey: "key mine", publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 mine" });
+  fireEvent.click(document.querySelector("[data-tag-selector]")!);
+  await save();
+  expect(onSubmit.mock.lastCall![2]).toMatchObject({ privateKey: null, publicKey: null });
 });
 
 test("revealing an existing identity password reports a secret.viewed audit event", async () => {

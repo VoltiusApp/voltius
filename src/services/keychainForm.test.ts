@@ -98,6 +98,14 @@ describe("saveIdentityFromForm", () => {
     await saveIdentityFromForm(null, { username: "root", tags: [] }, null, { privateKey: "PRIV", publicKey: "" }, { current: null }, "team-1", () => {});
     expect(saveKey).toHaveBeenCalledWith(expect.objectContaining({ vault_id: "team-1" }));
   });
+
+  test("an inline key not edited since its last save is linked, but not stored again", async () => {
+    h.saveIdentity.mockResolvedValue({ id: "i-new" });
+    await saveIdentityFromForm(null, { username: "root", tags: [] }, null, { privateKey: null, publicKey: null }, { current: "k-inline" }, "personal", () => {});
+    expect(saveKey).not.toHaveBeenCalled();
+    expect(storeSecret).not.toHaveBeenCalled();
+    expect(h.saveIdentity).toHaveBeenCalledWith(expect.objectContaining({ key_id: "k-inline" }));
+  });
 });
 
 describe("a new object whose secret save fails", () => {

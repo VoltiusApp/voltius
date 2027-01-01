@@ -7,7 +7,8 @@ import { reportUploadFailure } from "@/services/secretRouting";
 import { moveWithSecrets, createWithSecrets, type SecretEdit } from "@/services/vaultObjectSecrets";
 import type { AuthType, Connection, ConnectionFormData, Identity, IdentityFormData, SshKey, SshKeyFormData } from "@/types";
 
-type InlineKeyMaterial = { label?: string; privateKey: string; publicKey: string };
+/** null leaves a half of the key as it was last saved. */
+export type InlineKeyMaterial = { label?: string; privateKey: string | null; publicKey: string | null };
 
 export async function saveKeyFromForm(
   editing: SshKey | null,
@@ -43,13 +44,13 @@ export async function saveIdentityFromForm(
   const { saveIdentity, updateIdentity } = useIdentityStore.getState();
   let resolvedData = data;
 
-  if (inlineKeyMaterial?.privateKey) {
+  if (inlineKeyMaterial && (inlineKeyMaterial.privateKey || inlineKeyId.current)) {
     const { saveKey, updateKey } = useKeyStore.getState();
     const { label, privateKey, publicKey } = inlineKeyMaterial;
     const keyData: SshKeyFormData = { name: label || undefined, tags: [], vault_id: data.vault_id ?? editing?.vault_id ?? fallbackVaultId };
     if (inlineKeyId.current) await updateKey(inlineKeyId.current, keyData);
     else inlineKeyId.current = (await saveKey(keyData)).id;
-    await storeSecret(`key:${inlineKeyId.current}:private`, privateKey);
+    if (privateKey) await storeSecret(`key:${inlineKeyId.current}:private`, privateKey);
     if (publicKey) await storeSecret(`key:${inlineKeyId.current}:public`, publicKey);
     resolvedData = { ...data, key_id: inlineKeyId.current };
   }
