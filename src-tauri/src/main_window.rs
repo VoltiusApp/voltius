@@ -119,12 +119,14 @@ pub fn watch_fullscreen(app: &AppHandle) {
     });
 }
 
-/// The state plugin has just saved the fullscreen bounds as the normal ones: put the real ones back.
+/// The state plugin has just saved the fullscreen bounds as the normal ones, or skipped the
+/// window because a web tab gave it a second webview: write the real ones.
 #[cfg(target_os = "macos")]
-pub fn drop_fullscreen_bounds(app: &AppHandle) {
+pub fn correct_saved_bounds(app: &AppHandle) {
     use tauri_plugin_window_state::AppHandleExt;
     let state = BEFORE_FULLSCREEN.lock().unwrap();
-    let (true, Some(bounds)) = (state.fullscreen, state.bounds) else {
+    let wrong = state.fullscreen || app.get_webview_window(LABEL).is_none();
+    let (true, Some(bounds)) = (wrong, state.bounds) else {
         return;
     };
     let result = app

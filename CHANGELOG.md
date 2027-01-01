@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Android, unlocking with a fingerprint, face or screen lock now opens its prompt when the app starts, without a tap first (#1365).
 - On Android, the Copy menu now shows after selecting terminal text down past the bottom of the screen (#1364).
 - On Android, a hardware keyboard types in the terminal again right after a selection ends, without a tap first.
+- Turning persistent sessions off for a host while its tab is disconnected no longer leaves bracketed paste and focus reporting on after reconnecting.
+- On macOS, quitting with Cmd+Q while a web tab is open now remembers whether the window was zoomed.
 
 ## [0.102.0] - 2027-01-01
 

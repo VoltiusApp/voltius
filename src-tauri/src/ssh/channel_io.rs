@@ -81,6 +81,11 @@ pub fn spawn_channel_io_split(
     let session_id = session_id.to_string();
     let mux_event = format!("ssh-mux-mode-{}", session_id);
 
+    // A raw session prints no marker, and the tab may have run tmux before this reconnect.
+    if session.is_raw() {
+        let _ = app.emit(&mux_event, MuxMode::fallback(String::new()));
+    }
+
     // Writes wait on russh's session loop, which waits on this read loop while
     // output is paused, so the read loop must never await a write.
     tokio::spawn(async move {
