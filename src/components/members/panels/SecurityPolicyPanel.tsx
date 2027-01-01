@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { FormSelect } from "@/components/shared/FormSelect";
 import { Toggle } from "@/components/shared/Toggle";
 import { BusinessLapseNotice, BusinessLockCard } from "@/components/shared/BusinessLockBanner";
+import { CompanySignInCard } from "@/components/members/panels/CompanySignInCard";
 import { DevicePolicyCard } from "@/components/members/panels/DevicePolicyCard";
+import { SwitchRow } from "@/components/members/panels/SecurityCard";
 import { TpmPolicyToggle } from "@/components/members/panels/TpmPolicyToggle";
 import { VaultKeyHealthCard } from "@/components/members/panels/VaultKeyHealthCard";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
@@ -38,11 +40,16 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
     }
   });
 
-  const health = <VaultKeyHealthCard key={`health-${teamId}`} teamId={teamId} />;
+  const cards = (
+    <>
+      <CompanySignInCard key={`company-${teamId}`} teamId={teamId} />
+      <VaultKeyHealthCard key={`health-${teamId}`} teamId={teamId} />
+    </>
+  );
   if (locked && !policy && !team?.policy) {
     return (
       <div className="space-y-4">
-        {health}
+        {cards}
         <BusinessLockCard teamId={teamId} body={t("members.security.lockBody")} />
       </div>
     );
@@ -51,7 +58,7 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
   const disabled = busy || locked;
   return (
     <div className="space-y-4">
-      {health}
+      {cards}
       {policy && (
         <BusinessLapseNotice
           teamId={teamId}
@@ -60,18 +67,14 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
           onRemove={() => save(null)}
         />
       )}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-(--t-text-primary)">{t("members.security.enforce")}</p>
-          <p className="text-xs mt-0.5 text-(--t-text-dim)">{t("members.security.enforceDesc")}</p>
-        </div>
+      <SwitchRow title={t("members.security.enforce")} desc={t("members.security.enforceDesc")}>
         <Toggle
           checked={policy !== null}
           disabled={disabled}
           onChange={(on) => void save(on ? { max_minutes: DEFAULT_MAX_MINUTES, force_vault: false } : null)}
           aria-label={t("members.security.enforce")}
         />
-      </div>
+      </SwitchRow>
       {policy && (
         <>
           <div className="space-y-1.5">
@@ -84,18 +87,14 @@ export function SecurityPolicyPanel({ teamId }: { teamId: string }) {
               onChange={(value) => void save({ ...policy, max_minutes: Number(value) })}
             />
           </div>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium text-(--t-text-primary)">{t("members.security.forceVault")}</p>
-              <p className="text-xs mt-0.5 text-(--t-text-dim)">{t("members.security.forceVaultDesc")}</p>
-            </div>
+          <SwitchRow title={t("members.security.forceVault")} desc={t("members.security.forceVaultDesc")}>
             <Toggle
               checked={policy.force_vault}
               disabled={disabled}
               onChange={(on) => void save({ ...policy, force_vault: on })}
               aria-label={t("members.security.forceVault")}
             />
-          </div>
+          </SwitchRow>
           {policy.max_minutes === IMMEDIATELY && policy.force_vault && (
             <p className="text-xs text-(--t-status-warning)">{t("members.security.immediateVaultWarning")}</p>
           )}

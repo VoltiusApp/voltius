@@ -18,6 +18,7 @@
  * into a deletion for the whole team.
  */
 
+import { waitsForCompany } from "@/services/companyStanding";
 import { invoke } from "@/lib/invoke";
 import i18n from "@/i18n";
 import { wrapSessionKeyForUser, unwrapSessionKey, publishMyPublicKey } from "@/services/multiplayerService";
@@ -577,8 +578,19 @@ async function _fetchTeamData(teamId: string, options: TeamVaultRefreshOptions):
   return ok;
 }
 
+async function _waitsForCompany(teamId: string): Promise<boolean> {
+  const { useTeamStore } = await import("@/stores/teamStore");
+  return waitsForCompany(useTeamStore.getState().teams.find((t) => t.id === teamId));
+}
+
 async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): Promise<boolean> {
   const stateStore = useTeamVaultStateStore.getState();
+  const closeForCompany = async () => {
+    await clearTeamStoresAndSecrets(teamId);
+    stateStore.setStatus(teamId, "company_sign_in");
+    return false;
+  };
+  if (await _waitsForCompany(teamId)) return closeForCompany();
   const blockingLoad = shouldShowBlockingTeamVaultLoad(options);
   if (blockingLoad) stateStore.setStatus(teamId, "loading");
 
@@ -624,6 +636,7 @@ async function _loadTeamData(teamId: string, options: TeamVaultRefreshOptions): 
       return true;
     }
   } catch (err) {
+    if ((err as { companySignIn?: boolean } | null)?.companySignIn) return closeForCompany();
     if (options.background) {
       if (isAccessRevoked(err)) teamSecretCache.clearTeam(teamId);
       return false;

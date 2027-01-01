@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { CARD_BTN, CardTitle } from "@/components/members/panels/SecurityCard";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { SETTINGS_SURFACE } from "@/components/settings/sections/shared";
@@ -20,7 +21,6 @@ import { formatRelative } from "@/utils/localeFormat";
 import type { StatusTone } from "@/utils/statusTone";
 import { reasonTitle } from "@/components/shared/greyed";
 
-const BTN = "btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium";
 const P = "members.keyHealth";
 
 const TONE: Record<VaultKeyHealthState, StatusTone> = {
@@ -126,16 +126,14 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
 
   return (
     <div data-vault-key-health={state ?? "loading"} className="space-y-3 pb-4 border-b border-(--t-border)">
-      <div className="flex items-center gap-1.5">
-        <Icon icon="lucide:key-round" width={14} className="shrink-0 text-(--t-text-dim)" />
-        <p className="text-sm font-medium text-(--t-text-primary)">{t(`${P}.title`)}</p>
+      <CardTitle icon="lucide:key-round" title={t(`${P}.title`)}>
         {state && (
           <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-(--t-text-secondary)">
             <StatusDot tone={TONE[state]} size="sm" />
             {t(`${P}.state.${state}`)}
           </span>
         )}
-      </div>
+      </CardTitle>
 
       {loadFailed && <p className="text-xs text-(--t-text-dim)">{t(`${P}.loadFailed`)}</p>}
 
@@ -205,7 +203,7 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={BTN}
+          className={CARD_BTN}
           disabled={busy || !status || state === "upToDate" || retryDenied}
           {...reasonTitle(retryDenied && t(`${P}.retryDenied`))}
           onClick={() => void retry()}
@@ -213,7 +211,7 @@ export function VaultKeyHealthCard({ teamId }: { teamId: string }) {
           <Icon icon={busy ? "lucide:loader-circle" : "lucide:rotate-cw"} width={13} className={busy ? "animate-spin" : ""} />
           {busy ? t(`${P}.retrying`) : t(`${P}.retry`)}
         </button>
-        <button type="button" className={BTN} disabled={busy} onClick={() => void reload()}>
+        <button type="button" className={CARD_BTN} disabled={busy} onClick={() => void reload()}>
           <Icon icon="lucide:refresh-cw" width={13} />
           {t(`${P}.refresh`)}
         </button>

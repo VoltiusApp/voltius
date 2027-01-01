@@ -4,7 +4,7 @@
  * the copy, the statuses and the recovery actions exist once.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@iconify/react";
 import { useTeamStore } from "@/stores/teamStore";
@@ -14,8 +14,54 @@ import { ownerLabel } from "@/services/teamVaultFirstAccess";
 import { checkForUpdate } from "@/services/updater";
 import { useUpdateChecksOff } from "@/services/updatePolicy";
 import { ManagedWhen } from "@/components/shared/ManagedNote";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PasskeyWaiting, wasCancelled } from "@/components/shared/TwoFactorStep";
+import { reopenWithCompany } from "@/services/companySignIn";
+import type { Team } from "@/services/teamService";
+import { isMobilePlatform, usePlatform } from "@/utils/platform";
 import { isPrimaryOwner } from "@/services/permissions";
 import { useMyUserId } from "@/hooks/useMyUserId";
+
+const DAILY = 1;
+
+function CompanySignInNeeded({ team, company }: { team: Team; company: NonNullable<Team["company_sign_in"]> }) {
+  const { t } = useTranslation();
+  const platform = usePlatform();
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState("");
+  const P = "layout.mainPanel.teamVault";
+
+  const signIn = async () => {
+    setError("");
+    setWaiting(true);
+    try {
+      await reopenWithCompany(team);
+    } catch (e) {
+      if (!wasCancelled(e)) setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWaiting(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col px-4 bg-(--t-bg-base)">
+      <EmptyState
+        icon="lucide:building-2"
+        title={t(`${P}.companyTitle`, { company: company.name })}
+        body={t(company.max_age_days === DAILY ? `${P}.companyBodyDaily` : `${P}.companyBodyWeekly`)}
+        action={waiting ? undefined : {
+          icon: "lucide:log-in",
+          label: t("layout.provider.continueWith", { provider: company.name }),
+          onClick: () => void signIn(),
+          disabledReason: platform !== null && isMobilePlatform(platform) ? t(`${P}.companyOnComputer`) : null,
+        }}
+      >
+        {waiting && <PasskeyWaiting />}
+        {error && <p role="alert" className="text-xs max-w-[22rem] text-(--t-status-error)">{error}</p>}
+      </EmptyState>
+    </div>
+  );
+}
 
 export default function TeamVaultStatePanel({
   status,
@@ -98,6 +144,10 @@ export default function TeamVaultStatePanel({
       body: t("layout.mainPanel.teamVault.updateRequiredBody"),
     },
   };
+
+  if (status === "company_sign_in" && team?.company_sign_in) {
+    return <CompanySignInNeeded team={team} company={team.company_sign_in} />;
+  }
 
   const cfg = configs[status] ?? configs.error;
 

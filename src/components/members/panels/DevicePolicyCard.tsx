@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { CARD_BTN, CardTitle } from "@/components/members/panels/SecurityCard";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { DisclosureToggle } from "@/components/shared/DisclosureToggle";
 import { BusinessLockLine } from "@/components/shared/BusinessLockBanner";
@@ -27,7 +28,6 @@ import type { PolicyIssue } from "@/stores/policyStore";
 import { useTeamStore } from "@/stores/teamStore";
 import { formatRelative } from "@/utils/localeFormat";
 
-const BTN = "btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium";
 const FILE_NAME = "policy.json";
 const MAX_FILE_BYTES = 64 * 1024;
 const ERROR_KINDS = new Set(["file", "type", "range", "notForTeam", "newerVersion"]);
@@ -150,10 +150,7 @@ export function DevicePolicyCard({ teamId }: { teamId: string }) {
   return (
     <div data-device-policy className="space-y-3 pt-4 border-t border-(--t-border)">
       <div>
-        <div className="flex items-center gap-1.5">
-          <Icon icon="lucide:building-2" width={14} className="shrink-0 text-(--t-text-dim)" />
-          <p className="text-sm font-medium text-(--t-text-primary)">{t("members.devicePolicy.title")}</p>
-        </div>
+        <CardTitle icon="lucide:building-2" title={t("members.devicePolicy.title")} />
         {doc ? (
           <>
             <p className="text-xs mt-0.5 text-(--t-text-primary)">{counts(doc.policy, t)}</p>
@@ -207,14 +204,14 @@ export function DevicePolicyCard({ teamId }: { teamId: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         {!lapsed && (
-          <button type="button" className={BTN} disabled={busy} onClick={whenWritable(() => input.current && pickWithFileInput(input.current))}>
+          <button type="button" className={CARD_BTN} disabled={busy} onClick={whenWritable(() => input.current && pickWithFileInput(input.current))}>
             <Icon icon="lucide:upload" width={13} />
             {t("members.devicePolicy.import")}
           </button>
         )}
         {doc && (
           <>
-            <button type="button" className={BTN} onClick={() => void saveTextFile(FILE_NAME, `${JSON.stringify(doc, null, 2)}\n`)}>
+            <button type="button" className={CARD_BTN} onClick={() => void saveTextFile(FILE_NAME, `${JSON.stringify(doc, null, 2)}\n`)}>
               <Icon icon="lucide:download" width={13} />
               {t("members.devicePolicy.export")}
             </button>

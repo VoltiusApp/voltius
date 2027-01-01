@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useTranslation } from "react-i18next";
 import { Modal, ModalCard } from "@/components/shared/Modal";
-import { formIdentifierProps, formInputClass, formInputStyle, formLabelClass, formLabelStyle } from "@/components/shared/Panel";
+import { TextField } from "@/components/shared/TextField";
 import MobileEditScreen from "@/components/mobile/MobileEditScreen";
 import { useBackInterceptor } from "@/hooks/useBackInterceptor";
 import type { Connection } from "@/types";
@@ -85,42 +85,6 @@ export function UsersDialog({ mobile, title, icon, submitLabel, problem, onSubmi
         </div>
       </ModalCard>
     </Modal>
-  );
-}
-
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <span className={formLabelClass} style={formLabelStyle}>{label}</span>
-      {children}
-    </div>
-  );
-}
-
-export function TextField({ label, value, onChange, secret, autoFocus, placeholder, ...data }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  secret?: boolean;
-  autoFocus?: boolean;
-  placeholder?: string;
-} & DataAttributes) {
-  return (
-    <label className="block">
-      <span className={formLabelClass} style={formLabelStyle}>{label}</span>
-      <input
-        {...data}
-        type={secret ? "password" : "text"}
-        autoComplete={secret ? "new-password" : "off"}
-        {...formIdentifierProps}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={formInputClass}
-        style={formInputStyle}
-      />
-    </label>
   );
 }
 

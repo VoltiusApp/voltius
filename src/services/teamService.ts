@@ -6,6 +6,7 @@ import { assertNotPreviewing } from "@/services/previewGuard";
 import { getJwt, getServerUrl } from "@/services/authTokens";
 import { parseJwtPayload } from "@/utils/jwtPayload";
 import type { OwnerSeats } from "@/services/seatMath";
+import type { CompanyStanding } from "@/services/companyStanding";
 import { translateWith } from "@/i18n/translate";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -36,6 +37,8 @@ export interface Team {
   joined_at?: string;
   /** The team owner's seats; null when an older server omits `owner_seats`. */
   ownerSeats?: OwnerSeats | null;
+  /** Missing from older servers; null when the team has no provider of its own. */
+  company_sign_in?: CompanyStanding | null;
 }
 
 export type CreatedTeam = Pick<Team, "id" | "name" | "owner_id" | "created_at">;

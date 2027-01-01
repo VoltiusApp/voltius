@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SwitchRow } from "@/components/members/panels/SecurityCard";
 import { Toggle } from "@/components/shared/Toggle";
 import { useBusinessLock } from "@/hooks/useBusinessLock";
 import { whenWritable } from "@/services/previewGuard";
@@ -53,17 +54,13 @@ export function TpmPolicyToggle({ teamId }: { teamId: string }) {
   });
 
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <p className="text-sm font-medium text-(--t-text-primary)">{t("members.security.requireTpm")}</p>
-        <p className="text-xs mt-0.5 text-(--t-text-dim)">{t("members.security.requireTpmDesc")}</p>
-      </div>
+    <SwitchRow title={t("members.security.requireTpm")} desc={t("members.security.requireTpmDesc")}>
       <Toggle
         checked={stored?.policy?.policy[TPM_POLICY_KEY] === true}
         disabled={busy || locked || !stored}
         onChange={(on) => void save(on)}
         aria-label={t("members.security.requireTpm")}
       />
-    </div>
+    </SwitchRow>
   );
 }

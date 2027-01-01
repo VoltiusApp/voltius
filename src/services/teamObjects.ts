@@ -3,6 +3,7 @@ import { appFetch } from "@/services/http";
 import { refuseIfPlanRequired } from "@/services/planRequired";
 import { currentJwt, getServerUrl, tryRefreshJwt } from "@/services/authTokens";
 import { clientHeaders } from "@/services/clientHeaders";
+import { logFailure } from "@/lib/logger";
 import type { RuleEntry } from "@/services/permissions";
 
 export type TeamObjectType =
@@ -60,7 +61,7 @@ export interface UpsertTeamSecret {
  * on `status`/`offline` rather than matching translated message text, which
  * breaks under non-English locales.
  */
-export type TeamObjectApiError = Error & { status?: number; offline?: boolean };
+export type TeamObjectApiError = Error & { status?: number; offline?: boolean; companySignIn?: boolean };
 
 function apiError(message: string, opts?: { status?: number; offline?: boolean }): TeamObjectApiError {
   const err = new Error(message) as TeamObjectApiError;
@@ -86,6 +87,14 @@ export async function requireServerUrl(): Promise<string> {
   return serverUrl;
 }
 
+/** The team's vaults wait for this member's company sign-in; listing the teams again closes them here too. */
+async function companySignInError(res: Response): Promise<TeamObjectApiError | null> {
+  const body = await Promise.resolve(res.json?.()).catch(() => null);
+  if ((body as { error?: unknown } | null)?.error !== "COMPANY_SIGN_IN_NEEDED") return null;
+  void import("@/stores/teamStore").then(({ useTeamStore }) => useTeamStore.getState().loadTeams()).catch(logFailure("company sign-in: loadTeams"));
+  return Object.assign(apiError(i18n.t("common.error.companySignInNeeded"), { status: res.status }), { companySignIn: true });
+}
+
 async function fetchTeamApi(path: string, init: RequestInit, opts?: { passPaymentRequired?: boolean }): Promise<Response> {
   const serverUrl = await requireServerUrl();
 
@@ -105,7 +114,7 @@ async function fetchTeamApi(path: string, init: RequestInit, opts?: { passPaymen
     if (!newJwt) throw new Error(i18n.t("common.error.sessionExpired"));
     res = await appFetch(`${serverUrl}${path}`, { ...init, headers: makeHeaders(newJwt) });
   }
-  if (res.status === 403) throw apiError(i18n.t("common.error.noPermissionTeamVaultOp"), { status: res.status });
+  if (res.status === 403) throw (await companySignInError(res)) ?? apiError(i18n.t("common.error.noPermissionTeamVaultOp"), { status: res.status });
   if (res.status === 402 && !opts?.passPaymentRequired) throw apiError(i18n.t("common.error.teamVaultRequiresSubscription"), { status: res.status });
   if (res.status === 426) throw apiError(i18n.t("common.error.clientTooOldForTeamVault"), { status: res.status });
   if (res.status === 429) {

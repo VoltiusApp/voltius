@@ -377,7 +377,7 @@ function TeamVaultBadge({ teamId }: { teamId: string }) {
     // Benign, self-healing wait (issue #41) — not an error, so no alert triangle.
     icon = "lucide:clock";
     opacity = 0.5;
-  } else if (status === "plan_lapsed") {
+  } else if (status === "plan_lapsed" || status === "company_sign_in") {
     icon = "lucide:lock";
     opacity = 0.5;
   } else if (isError) {

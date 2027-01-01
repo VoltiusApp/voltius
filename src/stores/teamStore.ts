@@ -161,6 +161,7 @@ export const useTeamStore = create<TeamStore>()(
           t.joined_at === prev[i].joined_at &&
           sameValue(t.policy, prev[i].policy) &&
           sameValue(t.ownerSeats, prev[i].ownerSeats) &&
+          sameValue(t.company_sign_in, prev[i].company_sign_in) &&
           sameValue(t.role_ids, prev[i].role_ids));
       const teams = same ? prev : fresh;
       set({ teams, loading: false, teamsLoaded: true });

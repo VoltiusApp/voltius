@@ -19,6 +19,9 @@ import { useFolderStore } from "@/stores/folderStore";
 import { useTeamStore, type Team } from "@/stores/teamStore";
 import { useEnrollmentStore } from "@/stores/enrollmentStore";
 import { setTeamsLoadedHook } from "@/stores/teamsLoadedHook";
+import { useTeamVaultStateStore } from "@/stores/teamVaultStateStore";
+import { enterExpectedCompany } from "@/services/companySignIn";
+import { waitsForCompany } from "@/services/companyStanding";
 import { seatTeamName } from "@/services/planDisplay";
 import { useSnippetStore } from "@/stores/snippetStore";
 import { useSnippetFolderStore } from "@/stores/snippetFolderStore";
@@ -274,6 +277,7 @@ async function setUpTeamsOnly(): Promise<boolean> {
 }
 
 async function loadTeamsForCurrentUser(): Promise<boolean> {
+  await enterExpectedCompany().catch(logFailure("enter the company's team"));
   await useTeamStore.getState().loadTeams().catch(logFailure("loadTeams"));
   return useTeamStore.getState().teams.length > 0;
 }
@@ -1468,7 +1472,20 @@ async function offboardDroppedTeams(prev: Team[]): Promise<void> {
   }));
 }
 
+/** Closes or opens the vaults whose company sign-in ran out or was made, here or on another device. */
+async function followCompanySignIns(prev: Team[]): Promise<void> {
+  const { statusByTeamId } = useTeamVaultStateStore.getState();
+  const waited = new Map(prev.map((team) => [team.id, waitsForCompany(team)]));
+  const changed = useTeamStore.getState().teams.filter((team) =>
+    waitsForCompany(team) !== (waited.get(team.id) ?? false)
+    && statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in"));
+  if (changed.length === 0) return;
+  const { fetchTeamData } = await import("@/services/teamVaultSync");
+  await Promise.all(changed.map((team) => fetchTeamData(team.id)));
+}
+
 setTeamsLoadedHook((prev) => {
+  followCompanySignIns(prev).catch(logFailure("follow company sign-ins"));
   offboardDroppedTeams(prev).catch(logFailure("offboard dropped teams"));
 });
 

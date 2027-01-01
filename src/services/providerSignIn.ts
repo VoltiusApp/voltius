@@ -16,7 +16,16 @@ export type ProviderResult =
 
 export interface LinkedProvider {
   provider: Provider;
+  /** What a company calls its own provider. */
+  name?: string | null;
   email: string;
+}
+
+/** How a server lets people in before anyone is signed in. */
+export interface SignInOffer {
+  providers: OfferedProvider[];
+  /** People can sign in with the provider of their own company. */
+  company: boolean;
 }
 
 const CODE_KEYS: Record<string, string> = {
@@ -26,34 +35,48 @@ const CODE_KEYS: Record<string, string> = {
   EXTERNAL_PROVIDER_UNAVAILABLE: "common.error.providerUnavailable",
   EXTERNAL_PROVIDER_UNREACHABLE: "common.error.providerUnreachable",
   DEVICE_APPROVAL_EXPIRED: "common.error.approvalExpired",
+  COMPANY_SIGN_IN_UNAVAILABLE: "common.error.providerUnavailable",
+  COMPANY_NOT_FOUND: "common.error.companyNotFound",
+  COMPANY_JOIN_OFF: "common.error.companyJoinOff",
+  COMPANY_ISSUER_INVALID: "common.error.companyIssuerInvalid",
+  COMPANY_SECRET_NEEDED: "common.error.companySecretNeeded",
+  COMPANY_DOMAIN_IN_USE: "common.error.companyDomainInUse",
+  COMPANY_DOMAIN_NEEDED: "common.error.companyDomainNeeded",
+  COMPANY_TOO_MANY_DOMAINS: "common.error.companyTooManyDomains",
+  DNS_UNAVAILABLE: "common.error.companyDnsUnavailable",
 };
 const DENIED_KEYS: Record<string, string> = {
   cancelled: "common.error.providerCancelled",
   email_unverified: "common.error.providerEmailUnverified",
   email_missing: "common.error.providerEmailMissing",
+  email_domain: "common.error.providerEmailDomain",
 };
 
 /** The server answered and said no, as opposed to not being reachable. */
-export class ServerRefusal extends Error {}
+export class ServerRefusal extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
 
 export async function providerError(res: Response): Promise<Error> {
-  const text = await refusalText(res);
-  return res.status >= 500 ? new Error(text) : new ServerRefusal(text);
+  const body: unknown = await res.json().catch(() => null);
+  const code = (body as { error?: unknown } | null)?.error;
+  const text = refusalText(res.status, code);
+  return res.status >= 500 ? new Error(text) : new ServerRefusal(text, typeof code === "string" ? code : undefined);
 }
 
 export const providerRefusal = (code: unknown): string | null =>
   typeof code === "string" && code in CODE_KEYS ? i18n.t(CODE_KEYS[code]) : null;
 
-async function refusalText(res: Response): Promise<string> {
-  const body: unknown = await res.json().catch(() => null);
-  const code = (body as { error?: unknown } | null)?.error;
+function refusalText(status: number, code: unknown): string {
   const known = providerRefusal(code);
   if (known) return known;
   const refusal = twoFactorCodeError(code);
   if (refusal) return refusal.message;
-  if (res.status === 429) return i18n.t("common.error.tooManyAttempts");
-  if (res.status === 401) return i18n.t("common.error.incorrectPassword");
-  return i18n.t("common.error.serverError", { status: res.status });
+  if (status === 429) return i18n.t("common.error.tooManyAttempts");
+  if (status === 401) return i18n.t("common.error.incorrectPassword");
+  return i18n.t("common.error.serverError", { status });
 }
 
 /** For the calls made before there is a session. */
@@ -67,14 +90,18 @@ export async function postPublic<T>(serverUrl: string, path: string, body: unkno
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
-/** Which providers a server offers before anyone is signed in; none when it can't say. */
-export async function providersOf(serverUrl: string): Promise<OfferedProvider[]> {
+/** What a server offers; nothing when it can't say. */
+export async function signInOffer(serverUrl: string): Promise<SignInOffer> {
   try {
     const res = await fetchWithTimeout(`${serverUrl}/v1/meta`);
-    return res.ok ? offeredProviders(await res.json()) : [];
+    if (res.ok) {
+      const meta = await res.json();
+      return { providers: offeredProviders(meta), company: meta.company_sign_in === true };
+    }
   } catch {
-    return [];
+    // Unreachable: the form below still works once it answers.
   }
+  return { providers: [], company: false };
 }
 
 async function sha256Hex(text: string): Promise<string> {
@@ -96,6 +123,19 @@ export async function askProvider(serverUrl: string, provider: OfferedProvider):
   }
 }
 
+/** The provider of the company this work address belongs to. */
+export async function findCompany(serverUrl: string, email: string): Promise<OfferedProvider> {
+  const { provider, name } = await postPublic<{ provider: Provider; name: string }>(serverUrl, "company", { email });
+  return { id: provider, name };
+}
+
+/** A provider sign-in for an account that is already open; whose it is, the server checks when the ticket is spent. */
+export async function askForTicket(serverUrl: string, provider: OfferedProvider): Promise<string> {
+  const found = await askProvider(serverUrl, provider);
+  if (found.outcome === "recently_deleted") throw new Error(i18n.t("layout.provider.recentlyDeleted"));
+  return found.ticket;
+}
+
 async function changeLink(path: string, body: Record<string, unknown>, proof?: TwoFactorProof | null): Promise<void> {
   const res = await authRequestOnce(`external/${path}`, { ...body, ...proofBody(proof) });
   if (!res.ok) throw await providerError(res);
@@ -105,7 +145,7 @@ export const linkProvider = (ticket: string, authKey: string, proof?: TwoFactorP
   changeLink("link", { ticket, auth_key: authKey }, proof);
 
 export const unlinkProvider = (provider: Provider, authKey: string, proof?: TwoFactorProof | null) =>
-  changeLink(`${provider}/unlink`, { auth_key: authKey }, proof);
+  changeLink(`${encodeURIComponent(provider)}/unlink`, { auth_key: authKey }, proof);
 
 export async function linkedProviders(): Promise<LinkedProvider[]> {
   const res = await authRequestOnce("external");
