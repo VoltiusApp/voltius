@@ -64,7 +64,10 @@ test("a plugin creates a host of another type, but none that runs a local shell"
   await expect(api.connections.create({ ...base, connection_type: "local" as never })).rejects.toThrow("local");
   await expect(api.connections.create({ ...base, settings: { vnc: { view_only: true } } })).rejects.toThrow("vnc");
   await expect(api.connections.bulkImport([base, { ...base, connection_type: "local" as never }])).rejects.toThrow("local");
+  await expect(api.connections.create({ ...base, connection_type: "ftp", identity_id: "i1" })).rejects.toThrow("identity");
   expect(saveConnection).not.toHaveBeenCalled();
+  await api.connections.create({ ...base, connection_type: "web" });
+  expect(saveConnection).toHaveBeenLastCalledWith(expect.objectContaining({ connection_type: "web", web_secure: true }));
   await api.connections.create({ ...base, connection_type: "telnet", settings: { telnet_local_echo: "on" } });
   expect(saveConnection).toHaveBeenCalledWith(expect.objectContaining({ connection_type: "telnet", telnet_local_echo: "on" }));
 });
@@ -76,6 +79,8 @@ test("a plugin cannot save a host that would send a hidden password elsewhere", 
   assertLoginsStayPut.mockRejectedValue(new Error("hidden"));
   await expect(api.connections.create(input)).rejects.toThrow("hidden");
   await expect(api.connections.bulkImport([input])).rejects.toThrow("hidden");
+  assertLoginsStayPut.mockReset().mockResolvedValueOnce().mockRejectedValue(new Error("hidden"));
+  await expect(api.connections.bulkImport([{ ...input, identity_id: undefined }, input])).rejects.toThrow("hidden");
   expect(saveConnection).not.toHaveBeenCalled();
   assertLoginsStayPut.mockReset();
 });

@@ -61,6 +61,11 @@ describe("loginSentElsewhere", () => {
   });
 });
 
+test.each([["ftp", "ftp_secure"], ["web", "web_secure"]])("a hidden password is not sent in the clear by an %s host", (connection_type, secure) => {
+  const saved = { ...host, connection_type, [secure]: true } as Connection;
+  expect(moved({ ...saved, [secure]: false }, saved)).toBe("i1");
+});
+
 describe("jump hosts", () => {
   const bastion = { ...host, id: "j1", host: "bastion", identity_id: "i1" } as Connection;
   const mine = { ...host, id: "m1", host: "mine.example", identity_id: undefined, vault_id: "personal" } as Connection;
