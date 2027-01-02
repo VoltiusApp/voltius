@@ -1293,6 +1293,7 @@ async function _sseLoop(signal: AbortSignal): Promise<void> {
           healthy = true;
           _doubtStream = doubt;
           armReconcile();
+          enterExpectedCompany().catch(logFailure("enter the company's team"));
           // The first open follows the login sync, which already loaded every team vault.
           if (reopened && !_loginSyncOwed) catchUpTeamVaults({ refetchUnversioned: true });
           reopened = true;
@@ -1472,14 +1473,25 @@ async function offboardDroppedTeams(prev: Team[]): Promise<void> {
   }));
 }
 
+// A vault that stays closed although the list calls it open is not asked for again until the list changes:
+// each refusal lists the teams once more.
+const refusedStandings = new Map<string, string>();
+
 /** Closes or opens the vaults whose company sign-in ran out or was made, here or on another device. */
 async function followCompanySignIns(): Promise<void> {
   const { statusByTeamId } = useTeamVaultStateStore.getState();
+  const standing = (team: Team) => JSON.stringify(team.company_sign_in ?? null);
   const changed = useTeamStore.getState().teams.filter((team) =>
-    statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in"));
+    statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in")
+    && refusedStandings.get(team.id) !== standing(team));
   if (changed.length === 0) return;
+  for (const team of changed) refusedStandings.set(team.id, standing(team));
   const { fetchTeamData } = await import("@/services/teamVaultSync");
-  await Promise.all(changed.map((team) => fetchTeamData(team.id)));
+  await Promise.all(changed.map(async (team) => {
+    await fetchTeamData(team.id);
+    const closed = useTeamVaultStateStore.getState().statusByTeamId[team.id] === "company_sign_in";
+    if (closed === waitsForCompany(team)) refusedStandings.delete(team.id);
+  }));
 }
 
 setTeamsLoadedHook((prev) => {
