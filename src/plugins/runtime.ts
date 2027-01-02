@@ -20,7 +20,7 @@ import { useKeyStore } from "@/stores/keyStore";
 import { localSendInput } from "@/services/local";
 import { openLocalCommandTab as openLocalCommandTabApi } from "@/services/localCommandTab";
 import { toPluginSession, pluginConnectionView } from "./projection";
-import { applyConnectionSettings, settingPermissions } from "./connectionSettings";
+import { applyConnectionSettings, PLUGIN_CONNECTION_TYPES, settingPermissions } from "./connectionSettings";
 import { onSessionOutput, sendSessionInput } from "@/services/sessionInput";
 import { readTerminalSnapshot, readTerminalSelection, getAppCursorMode } from "@/hooks/useTerminal";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -210,7 +210,10 @@ interface SessionSnapshot {
 }
 
 function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormData {
-  const database = data.connection_type === "database" ? data.database : undefined;
+  const type = data.connection_type ?? "ssh";
+  if (!PLUGIN_CONNECTION_TYPES.includes(type)) throw new Error(`A plugin cannot create ${type} hosts`);
+  if (type === "database" && !data.database) throw new Error("A database host needs its database settings");
+  const database = type === "database" ? data.database : undefined;
   return applyConnectionSettings({
     name: data.name,
     host: data.host,
@@ -220,7 +223,8 @@ function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormD
     tags: data.tags ?? [],
     identity_id: data.identity_id,
     jump_hosts: data.jump_hosts,
-    ...(database ? { connection_type: "database", database } : {}),
+    ...(type !== "ssh" ? { connection_type: type } : {}),
+    ...(database ? { database } : {}),
   }, data.settings);
 }
 
@@ -269,8 +273,7 @@ function requireCertificateText(certificate?: string | null) {
   if (certificate && !isCertificateText(certificate)) throw new Error("certificate is not an OpenSSH certificate");
 }
 
-async function saveNewConnection(input: PluginConnectionInput): Promise<Connection> {
-  const data = connectionInputToFormData(input);
+async function saveNewConnection(data: ConnectionFormData): Promise<Connection> {
   await assertLoginsStayPut(undefined, data);
   return connectionService.saveConnection(data);
 }
@@ -1121,7 +1124,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         requirePerm(manifest, "connections:write");
         const input = checkedConnectionInput(data);
         await requireKnockSequence(input.settings);
-        const conn = await saveNewConnection(input);
+        const conn = await saveNewConnection(connectionInputToFormData(input));
         await useConnectionStore.getState().loadConnections();
         return pluginConnectionView(conn);
       },
@@ -1164,10 +1167,11 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       async bulkImport(items) {
         requirePerm(manifest, "connections:write");
         const inputs = Array.from(items, (item) => checkedConnectionInput(item));
+        const rows = inputs.map(connectionInputToFormData);
         for (const { settings } of inputs) await requireKnockSequence(settings);
         const results: PluginConnection[] = [];
-        for (const item of inputs) {
-          const conn = await saveNewConnection(item);
+        for (const row of rows) {
+          const conn = await saveNewConnection(row);
           results.push(pluginConnectionView(conn));
         }
         await useConnectionStore.getState().loadConnections();

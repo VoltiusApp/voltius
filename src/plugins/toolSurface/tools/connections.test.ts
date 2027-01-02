@@ -308,6 +308,50 @@ describe("connection mutation verbs", () => {
     });
   });
 
+  describe("hosts of another type", () => {
+    const base = { host: "h", port: 3389, username: "u", authType: "password" };
+
+    it("creates one with its own settings", async () => {
+      const { ports, api } = makePorts();
+      await tool(ports, "connection_create").execute({ ...base, connectionType: "rdp", settings: { rdp: { domain: "CORP" } } });
+      expect(api.connections.create).toHaveBeenCalledWith({
+        host: "h", port: 3389, username: "u", auth_type: "password", tags: [], connection_type: "rdp", settings: { rdp: { domain: "CORP" } },
+      });
+    });
+
+    it.each([
+      ["a key", { connectionType: "telnet", authType: "key" }],
+      ["an identity", { connectionType: "ftp", identityId: "i1" }],
+      ["a jump host", { connectionType: "web", jumpHostIds: ["c1"] }],
+      ["database settings", { connectionType: "vnc", database: { engine: "mysql" } }],
+      ["a setting of another type", { connectionType: "ftp", settings: { web_secure: true } }],
+      ["a setting SSH hosts don't have", { settings: { ftp_secure: true } }],
+    ])("refuses %s where it does not apply", async (_, extra) => {
+      const { ports, api } = makePorts();
+      expect(await tool(ports, "connection_create").execute({ ...base, ...extra })).toMatchObject({ refused: true });
+      expect(api.connections.create).not.toHaveBeenCalled();
+    });
+
+    it("checks an update against the saved type", async () => {
+      const ftp = { ...MINE, id: "f1", connection_type: "ftp" };
+      const { ports, api } = makePorts({ get: vi.fn(async () => ftp) });
+      const update = (settings: object) => tool(ports, "connection_update").execute({ connectionId: "f1", settings });
+      expect(await update({ web_secure: true })).toMatchObject({ refused: true });
+      expect(api.connections.update).not.toHaveBeenCalled();
+      expect(await update({ ftp_secure: true })).toMatchObject({ ok: true });
+    });
+
+    it("reads back only the switches of the host's own type", async () => {
+      const saved = { ...MINE, ftp_secure: false, web_secure: true };
+      const read = async (connection_type: string) => {
+        const { ports } = makePorts({ get: vi.fn(async () => ({ ...saved, connection_type })) });
+        return (await tool(ports, "connection_get").execute({ connectionId: "c1" }) as { settings?: object }).settings;
+      };
+      expect(await read("ssh")).toBeUndefined();
+      expect(await read("web")).toEqual({ web_secure: true });
+    });
+  });
+
   it("declares exactly the permissions its verbs reach", () => {
     expect([...CONNECTION_PERMISSIONS].sort()).toEqual([
       "audit", "connections:read", "connections:write", "host:exec", "port_forwarding:write",

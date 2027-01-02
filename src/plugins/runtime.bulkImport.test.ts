@@ -57,6 +57,18 @@ describe("api.connections.bulkImport", () => {
   });
 });
 
+test("a plugin creates a host of another type, but none that runs a local shell", async () => {
+  const api = load("agent-types", ["connections:write"]);
+  const base = { host: "h", port: 23, username: "u", auth_type: "password" as const };
+  saveConnection.mockClear();
+  await expect(api.connections.create({ ...base, connection_type: "local" as never })).rejects.toThrow("local");
+  await expect(api.connections.create({ ...base, settings: { vnc: { view_only: true } } })).rejects.toThrow("vnc");
+  await expect(api.connections.bulkImport([base, { ...base, connection_type: "local" as never }])).rejects.toThrow("local");
+  expect(saveConnection).not.toHaveBeenCalled();
+  await api.connections.create({ ...base, connection_type: "telnet", settings: { telnet_local_echo: "on" } });
+  expect(saveConnection).toHaveBeenCalledWith(expect.objectContaining({ connection_type: "telnet", telnet_local_echo: "on" }));
+});
+
 test("a plugin cannot save a host that would send a hidden password elsewhere", async () => {
   const api = load("agent-hidden", ["connections:write"]);
   const input = { host: "h", port: 22, username: "u", auth_type: "password" as const, tags: [], identity_id: "i1" };

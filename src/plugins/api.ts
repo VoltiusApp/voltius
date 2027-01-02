@@ -98,7 +98,7 @@ export interface PluginConnectionInput {
   identity_id?: string;
   jump_hosts?: import("@/types").JumpHost[];
   /** Omitted, an SSH host. */
-  connection_type?: "ssh" | "database";
+  connection_type?: import("./connectionSettings").PluginConnectionType;
   database?: import("@/types").DatabaseSettings;
   /** A setting that runs something or forwards the SSH agent also needs host:exec, a port
    *  setting port_forwarding:write. */
