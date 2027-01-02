@@ -549,6 +549,8 @@
       "requireBody_other": "尚未通过 {{name}} 登录：{{members}} 名成员中的 {{count}} 名。在登录之前，此团队的保险库将对他们保持关闭。已在其设备上的主机无法收回。",
       "requireBodyAll": "所有成员都已通过 {{name}} 登录。从现在起，此团队的保险库只有在公司登录后才能打开。",
       "requireConfirm": "要求登录",
+      "shortenTitle": "将间隔缩短为 {{days}}？",
+      "shortenBody": "在此期限内未通过 {{name}} 登录的成员将无法访问此团队的保险库，直到他们登录为止。",
       "removeTitle": "移除公司登录？",
       "removeBody": "将无法再通过 {{name}} 登录。大家会保留自己的账户和团队席位，并使用恢复密钥或主密码登录。",
       "removeDomainTitle": "移除 {{domain}}？",

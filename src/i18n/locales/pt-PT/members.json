@@ -567,6 +567,8 @@
       "requireBody_other": "Ainda não iniciaram sessão com {{name}}: {{count}} de {{members}} membros. Os cofres desta equipa ficam fechados para eles até lá. Os hosts que já estão nos dispositivos deles não podem ser recuperados.",
       "requireBodyAll": "Todos os membros já iniciaram sessão com {{name}}. A partir de agora, os cofres desta equipa só abrem após o início de sessão da empresa.",
       "requireConfirm": "Exigir",
+      "shortenTitle": "Pedir novamente após {{days}}?",
+      "shortenBody": "Os membros que não iniciaram sessão com {{name}} nesse período perdem o acesso aos cofres desta equipa até o fazerem.",
       "removeTitle": "Remover o início de sessão da empresa?",
       "removeBody": "Deixará de ser possível iniciar sessão com {{name}}. Todos mantêm a conta e o lugar na equipa, e iniciam sessão com a chave de recuperação ou a palavra-passe mestra.",
       "removeDomainTitle": "Remover {{domain}}?",

@@ -28,7 +28,7 @@ const MAX_NAME_CHARS = 40;
 const DIM = "text-xs text-(--t-text-dim)";
 
 type Provider = NonNullable<CompanySetup["provider"]>;
-type Asking = { kind: "require" } | { kind: "remove" } | { kind: "removeDomain"; domain: string };
+type Asking = { kind: "require" } | { kind: "remove" } | { kind: "removeDomain"; domain: string } | { kind: "shorten"; maxAgeDays: number };
 type Change = <T>(run: () => Promise<T>, warning?: (result: T) => string | null) => Promise<boolean>;
 
 const days = (count: number) => formatNumber(count, { style: "unit", unit: "day", unitDisplay: "long" });
@@ -91,6 +91,7 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
     return true;
   };
 
+  const dialog = { busy, onCancel: () => setAsking(null) };
   const provider = setup?.provider ?? null;
   if (!supported || (locked && !provider && !standing)) return null;
 
@@ -138,8 +139,7 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
             title={t(`${P}.removeTitle`)}
             message={t(`${P}.removeBody`, { name: provider.name })}
             confirmLabel={t("common.action.remove")}
-            busy={busy}
-            onCancel={() => setAsking(null)}
+            {...dialog}
             onConfirm={() => void change(() => companySignInApi.remove(teamId)).then((done) => done && setEditing(false))}
           />
         )}
@@ -184,7 +184,8 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
         onRemove={(domain) => setAsking({ kind: "removeDomain", domain })}
       />
       {(verified.length > 0 || provider.required) && (
-        <Settings provider={provider} disabled={busy || locked} canTurnOff={!busy} onSave={save} onRequire={() => void reload().then(() => setAsking({ kind: "require" }))} />
+        <Settings provider={provider} disabled={busy || locked} canTurnOff={!busy} onSave={save} onRequire={() => void reload().then(() => setAsking({ kind: "require" }))}
+          onShorten={(maxAgeDays) => setAsking({ kind: "shorten", maxAgeDays })} />
       )}
       {asking?.kind === "require" && (
         <ConfirmModal
@@ -195,9 +196,19 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
             ? t(`${P}.requireBody`, { count: setup.not_signed_in, members: setup.members, name })
             : t(`${P}.requireBodyAll`, { name })}
           confirmLabel={t(`${P}.requireConfirm`)}
-          busy={busy}
-          onCancel={() => setAsking(null)}
+          {...dialog}
           onConfirm={() => save({ required: true })}
+        />
+      )}
+      {asking?.kind === "shorten" && (
+        <ConfirmModal
+          tone="warning"
+          icon="lucide:clock"
+          title={t(`${P}.shortenTitle`, { days: days(asking.maxAgeDays) })}
+          message={t(`${P}.shortenBody`, { name })}
+          confirmLabel={t("common.action.save")}
+          {...dialog}
+          onConfirm={() => save({ max_age_days: asking.maxAgeDays })}
         />
       )}
       {asking?.kind === "removeDomain" && (
@@ -205,8 +216,7 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
           title={t(`${P}.removeDomainTitle`, { domain: asking.domain })}
           message={t(`${P}.removeDomainBody`, { domain: asking.domain, name })}
           confirmLabel={t("common.action.remove")}
-          busy={busy}
-          onCancel={() => setAsking(null)}
+          {...dialog}
           onConfirm={() => void change(() => companySignInApi.removeDomain(teamId, asking.domain))}
         />
       )}
@@ -214,13 +224,14 @@ export function CompanySignInCard({ teamId }: { teamId: string }) {
   );
 }
 
-function Settings({ provider, disabled, canTurnOff, onSave, onRequire }: {
+function Settings({ provider, disabled, canTurnOff, onSave, onRequire, onShorten }: {
   provider: Provider;
   disabled: boolean;
   /** Stays true when the plan ended, so nobody is kept out by a setting that can't be changed back. */
   canTurnOff: boolean;
   onSave: (settings: Partial<CompanySettings>) => void;
   onRequire: () => void;
+  onShorten: (maxAgeDays: number) => void;
 }) {
   const { t } = useTranslation();
   const { name } = provider;
@@ -245,7 +256,11 @@ function Settings({ provider, disabled, canTurnOff, onSave, onRequire }: {
               options={MAX_AGE_DAYS.map((count) => ({ value: String(count), label: days(count) }))}
               ariaLabel={t(`${P}.askAgain`)}
               disabled={disabled}
-              onChange={(value) => onSave({ max_age_days: Number(value) })}
+              onChange={whenWritable((value: string) => {
+                const next = Number(value);
+                if (next < provider.max_age_days) onShorten(next);
+                else onSave({ max_age_days: next });
+              })}
             />
           </Field>
           <p className={DIM}>{t(`${P}.ownerKeepsAccess`)}</p>

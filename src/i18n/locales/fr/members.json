@@ -563,6 +563,8 @@
       "requireBody_other": "Pas encore connectés avec {{name}} : {{count}} membres sur {{members}}. Les coffres de cette équipe leur restent fermés d'ici là. Les hôtes déjà présents sur leurs appareils ne peuvent pas être repris.",
       "requireBodyAll": "Tous les membres se sont connectés avec {{name}}. Désormais, les coffres de cette équipe ne s'ouvrent qu'après une connexion d'entreprise.",
       "requireConfirm": "Exiger",
+      "shortenTitle": "Redemander après {{days}} ?",
+      "shortenBody": "Les membres qui ne se sont pas connectés avec {{name}} pendant cette durée perdent l'accès aux coffres de cette équipe jusqu'à leur prochaine connexion.",
       "removeTitle": "Supprimer la connexion d'entreprise ?",
       "removeBody": "Il ne sera plus possible de se connecter avec {{name}}. Chacun garde son compte et sa place dans l'équipe, et se connecte avec sa clé de récupération ou son mot de passe maître.",
       "removeDomainTitle": "Supprimer {{domain}} ?",

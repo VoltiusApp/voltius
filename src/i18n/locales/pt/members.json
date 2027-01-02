@@ -563,6 +563,8 @@
       "requireBody_other": "Ainda não entraram com {{name}}: {{count}} de {{members}} membros. Os cofres desta equipe ficam fechados para eles até lá. Os hosts que já estão nos dispositivos deles não podem ser recolhidos.",
       "requireBodyAll": "Todos os membros já entraram com {{name}}. A partir de agora, os cofres desta equipe só abrem depois do login da empresa.",
       "requireConfirm": "Exigir",
+      "shortenTitle": "Pedir de novo após {{days}}?",
+      "shortenBody": "Os membros que não entraram com {{name}} nesse período perdem o acesso aos cofres desta equipe até entrarem.",
       "removeTitle": "Remover o login da empresa?",
       "removeBody": "Não será mais possível entrar com {{name}}. Todos mantêm a conta e o lugar na equipe, e entram com a chave de recuperação ou a senha mestra.",
       "removeDomainTitle": "Remover {{domain}}?",
