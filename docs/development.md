@@ -24,6 +24,16 @@ sudo apt install -y build-essential libssl-dev pkg-config libgtk-3-dev libwebkit
 LIBGL_ALWAYS_SOFTWARE=1 pnpm tauri dev
 ```
 
+## Run the tests
+
+```bash
+pnpm test                # frontend
+pnpm build               # the Rust crates embed dist/, so build it once first
+cargo test --workspace   # Rust
+```
+
+CI runs both on every pull request, with `cargo fmt`, `cargo clippy`, builds for each platform, CodeQL, and tests against real SSH, database, VNC and RDP servers. The encryption code is also fuzzed every week.
+
 ## Cross-compiling in Docker
 
 `Dockerfile.cross-compile` builds Windows (x64/ARM64) and Linux (x64/ARM64) binaries without setting up a toolchain on your machine. Tauri requires `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_KEY_PASSWORD` to be set even without code signing. Any non-empty value works.
