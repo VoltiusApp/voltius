@@ -539,6 +539,8 @@
       "requireBody_other": "尚未透過 {{name}} 登入：{{members}} 位成員中的 {{count}} 位。在登入之前，此團隊的保險庫將對他們保持關閉。已在其裝置上的主機無法收回。",
       "requireBodyAll": "所有成員都已透過 {{name}} 登入。從現在起，此團隊的保險庫必須在公司登入後才能開啟。",
       "requireConfirm": "要求登入",
+      "shortenTitle": "將間隔縮短為 {{days}}？",
+      "shortenBody": "在此期限內未透過 {{name}} 登入的成員將無法存取此團隊的保險庫，直到他們登入為止。",
       "removeTitle": "移除公司登入？",
       "removeBody": "將無法再透過 {{name}} 登入。大家會保留自己的帳號和團隊席位，並使用復原金鑰或主密碼登入。",
       "removeDomainTitle": "移除 {{domain}}？",

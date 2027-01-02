@@ -549,6 +549,8 @@
       "requireBody_other": "Noch nicht über {{name}} angemeldet: {{count}} von {{members}} Mitgliedern. Bis dahin bleiben die Tresore dieses Teams für sie geschlossen. Hosts, die schon auf ihren Geräten sind, lassen sich nicht zurückholen.",
       "requireBodyAll": "Alle Mitglieder haben sich über {{name}} angemeldet. Ab jetzt öffnen sich die Tresore dieses Teams nur nach einer Firmenanmeldung.",
       "requireConfirm": "Verlangen",
+      "shortenTitle": "Schon nach {{days}} erneut fragen?",
+      "shortenBody": "Mitglieder, die sich in dieser Zeit nicht über {{name}} angemeldet haben, verlieren den Zugriff auf die Tresore dieses Teams, bis sie sich anmelden.",
       "removeTitle": "Firmenanmeldung entfernen?",
       "removeBody": "Die Anmeldung über {{name}} ist dann nicht mehr möglich. Alle behalten ihr Konto und ihren Platz im Team und melden sich mit Wiederherstellungsschlüssel oder Master-Passwort an.",
       "removeDomainTitle": "{{domain}} entfernen?",

@@ -549,6 +549,8 @@
       "requireBody_other": "{{count}} of {{members}} members have not signed in through {{name}} yet. This team's vaults stay closed for them until they do. Hosts already on their devices can't be taken back.",
       "requireBodyAll": "Every member has signed in through {{name}}. From now on this team's vaults open only after a company sign-in.",
       "requireConfirm": "Require it",
+      "shortenTitle": "Ask again after {{days}}?",
+      "shortenBody": "Members who have not signed in through {{name}} within that time lose access to this team's vaults until they do.",
       "removeTitle": "Remove the company sign-in?",
       "removeBody": "People can no longer sign in through {{name}}. They keep their accounts and their place in the team, and sign in with their recovery key or master password.",
       "removeDomainTitle": "Remove {{domain}}?",

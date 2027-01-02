@@ -89,6 +89,17 @@ test("requiring the sign-in asks first, letting go of it does not", async () => 
   expect(h.api.change).toHaveBeenLastCalledWith("t", { required: false });
 });
 
+test.each([[7, "1 day", 1, true], [1, "7 days", 7, false]])("asked again after %i days, choosing %s asks first: %s", async (from, label, to, asks) => {
+  await show(setup({ provider: { ...setup().provider!, required: true, max_age_days: from } }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: `${P}.askAgain` })); });
+  await press(label);
+  if (asks) {
+    expect(h.api.change).not.toHaveBeenCalled();
+    await press("common.action.save");
+  }
+  expect(h.api.change).toHaveBeenCalledExactlyOnceWith("t", { max_age_days: to });
+});
+
 test("the question counts the members as they are now", async () => {
   await show(setup());
   h.api.get.mockResolvedValue(setup({ not_signed_in: 0 }));

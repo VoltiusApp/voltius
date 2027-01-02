@@ -553,6 +553,8 @@
       "requireBody_other": "{{name}} ile henüz oturum açmayan: {{members}} üyeden {{count}}. Oturum açana kadar bu ekibin kasaları onlara kapalı kalır. Cihazlarında zaten bulunan ana bilgisayarlar geri alınamaz.",
       "requireBodyAll": "Tüm üyeler {{name}} ile oturum açtı. Bundan sonra bu ekibin kasaları yalnızca şirket oturumundan sonra açılır.",
       "requireConfirm": "Zorunlu kıl",
+      "shortenTitle": "{{days}} sonra yeniden sorulsun mu?",
+      "shortenBody": "Bu süre içinde {{name}} ile oturum açmamış üyeler, oturum açana kadar bu ekibin kasalarına erişemez.",
       "removeTitle": "Şirket oturumu kaldırılsın mı?",
       "removeBody": "Artık {{name}} ile oturum açılamaz. Herkes hesabını ve ekipteki yerini korur, kurtarma anahtarı veya ana parola ile oturum açar.",
       "removeDomainTitle": "{{domain}} kaldırılsın mı?",

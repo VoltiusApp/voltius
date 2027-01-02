@@ -581,6 +581,8 @@
       "requireBody_other": "Zatím nepřihlášení přes {{name}}: {{count}} z {{members}} členů. Trezory tohoto týmu pro ně do té doby zůstanou zavřené. Hostitele, které už mají na svých zařízeních, nelze vzít zpět.",
       "requireBodyAll": "Všichni členové se už přihlásili přes {{name}}. Odteď se trezory tohoto týmu otevřou jen po firemním přihlášení.",
       "requireConfirm": "Vyžadovat",
+      "shortenTitle": "Zkrátit interval na {{days}}?",
+      "shortenBody": "Členové, kteří se v této době nepřihlásili přes {{name}}, ztratí přístup k trezorům tohoto týmu, dokud se nepřihlásí.",
       "removeTitle": "Odebrat firemní přihlášení?",
       "removeBody": "Přes {{name}} se už nepůjde přihlásit. Všem zůstane účet i místo v týmu a přihlásí se klíčem pro obnovení nebo hlavním heslem.",
       "removeDomainTitle": "Odebrat {{domain}}?",
