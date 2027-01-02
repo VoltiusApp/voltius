@@ -3,7 +3,7 @@ import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
 import { makeGate, objectOp } from "./helpers";
 import { refusal } from "../refusal";
-import { placement } from "../placement";
+import { filedIn, placement } from "../placement";
 import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
@@ -35,7 +35,7 @@ const duration = z.number().int().min(0).optional();
 const text = z.string();
 const flag = z.boolean();
 const ARGUMENT = hidden("an argument of its own");
-const MOVED = hidden("object_move files a host");
+const MOVED = hidden("an argument on create; object_move files a saved host");
 const NOT_YET = hidden("not covered yet (#1320)");
 
 const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
@@ -247,6 +247,8 @@ async function toInput(ports: ToolSurfacePorts, a: Record<string, unknown>) {
     auth_type: a.authType as "password" | "key",
     identity_id: a.identityId as string | undefined,
     tags: (a.tags as string[] | undefined) ?? [],
+    folder_id: a.folderId as string | undefined,
+    vault_id: a.vaultId as string | undefined,
     ...(jump_hosts ? { jump_hosts } : {}),
     ...(a.settings !== undefined ? { settings: toSettings(a.settings) } : {}),
     ...(type !== "ssh" ? { connection_type: type } : {}),
@@ -267,6 +269,7 @@ const CONNECTION_INPUT = {
   database: z.object(DATABASE_FIELDS).optional().describe(DATABASE_DESCRIPTION),
   jumpHostIds: z.array(z.string()).optional()
     .describe("Saved connections to hop through, in order (ids from list_connections)."),
+  ...filedIn("connection"),
   settings: SETTINGS,
 };
 

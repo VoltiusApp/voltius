@@ -35,10 +35,10 @@ describe("identity verbs", () => {
   it("creates an identity linked to a key", async () => {
     const { ports, api, audit } = makePorts();
     const result = await tool(ports, "identity_create").execute({
-      name: "deploy", username: "deploy", keyId: "k1",
+      name: "deploy", username: "deploy", keyId: "k1", folderId: "f1", vaultId: "v1",
     });
     expect(api.identities.create).toHaveBeenCalledWith({
-      name: "deploy", username: "deploy", key_id: "k1", tags: [],
+      name: "deploy", username: "deploy", key_id: "k1", tags: [], folder_id: "f1", vault_id: "v1",
     });
     expect(audit).toHaveBeenCalledWith(
       "mcp",

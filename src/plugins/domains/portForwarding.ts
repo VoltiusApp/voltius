@@ -1,8 +1,9 @@
 import type { ActiveTunnel, PortForwardingRule, PortForwardingRuleFormData } from "@/types";
 import { isSocketTarget, unixSocketPathProblem } from "@/utils/tunnelFormat";
-import type { PluginActiveTunnel, PluginPortForward, PluginPortForwardInput } from "../api";
+import type { PluginActiveTunnel, PluginObjectPlacement, PluginPortForward, PluginPortForwardInput } from "../api";
 import type { NoExtra } from "../objectFields";
 import { PORT_FORWARD } from "../objectTables";
+import { checkRefiled, type Placement } from "./folders";
 import { vaultOf } from "./vaultOf";
 
 export interface PortForwardPorts {
@@ -14,6 +15,8 @@ export interface PortForwardPorts {
   update(id: string, data: PortForwardingRuleFormData): Promise<void>;
   remove(id: string): Promise<void>;
   isTeamVault(vaultId: string): boolean;
+  /** Where a rule goes, or a refusal. */
+  place(input: PluginObjectPlacement): Promise<Placement>;
   /** A session that is open right now, or undefined. */
   sessionExists(sessionId: string): boolean;
   tunnels(sessionId: string): Promise<ActiveTunnel[]>;
@@ -78,9 +81,6 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
     const problem = socket ? unixSocketPathProblem(form.remote_host.trim()) : null;
     if (problem === "length") throw new Error("remote_host is longer than the 107 bytes a Unix socket path allows");
     if (problem === "control") throw new Error("remote_host cannot contain line breaks or control characters");
-    if (input.vault_id && ports.isTeamVault(input.vault_id)) {
-      throw new Error(`Vault "${input.vault_id}" is a team vault and cannot be written from here`);
-    }
   };
 
   const requireSession = (sessionId: string): void => {
@@ -97,8 +97,9 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
 
     create: async (input: PluginPortForwardInput): Promise<PluginPortForward> => {
       if (!input.name?.trim()) throw new Error("A rule name cannot be empty");
-      const form = PORT_FORWARD.merge(null, input);
-      checkInput(input, form);
+      const placed = { ...input, ...(await ports.place(input)) };
+      const form = PORT_FORWARD.merge(null, placed);
+      checkInput(placed, form);
       return project(await ports.create(form));
     },
 
@@ -107,6 +108,7 @@ export function createPortForwardsAPI(ports: PortForwardPorts) {
       refuseTeam(current, "changed");
       const form = PORT_FORWARD.merge(current, patch);
       checkInput(patch, form);
+      await checkRefiled(ports.place, current, form);
       await ports.update(id, form);
     },
 

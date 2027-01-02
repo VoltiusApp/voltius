@@ -1,9 +1,10 @@
 import type { Snippet, SnippetFormData } from "@/types";
 import type { RunTarget } from "@/services/sftpTarget";
 import type { SequencePreview, SequencePrompt, SequenceRunResult } from "@/services/snippetSequence";
-import type { PluginSnippet, PluginSnippetInput, PluginSnippetRunResult, PluginSnippetTargetRef } from "../api";
+import type { PluginObjectPlacement, PluginSnippet, PluginSnippetInput, PluginSnippetRunResult, PluginSnippetTargetRef } from "../api";
 import type { NoExtra } from "../objectFields";
 import { SNIPPET } from "../objectTables";
+import { checkRefiled, type Placement } from "./folders";
 import { vaultOf } from "./vaultOf";
 
 export interface SnippetPorts {
@@ -18,6 +19,8 @@ export interface SnippetPorts {
   update(id: string, data: SnippetFormData): Promise<void>;
   remove(id: string): Promise<void>;
   isTeamVault(vaultId: string): boolean;
+  /** Where a snippet goes, or a refusal. */
+  place(input: PluginObjectPlacement): Promise<Placement>;
   /** Whether a snippet can run on this host; false for an id that matches none. */
   isShellHost(connectionId: string): boolean;
   /** Resolve target references to the engine's RunTargets. `unknown` names the
@@ -62,9 +65,6 @@ export function createSnippetsAPI(ports: SnippetPorts) {
     if (input.name !== undefined && !input.name.trim()) {
       throw new Error("A snippet name cannot be empty");
     }
-    if (input.vault_id && ports.isTeamVault(input.vault_id)) {
-      throw new Error(`Vault "${input.vault_id}" is a team vault and cannot be written from here`);
-    }
   };
 
   /** The record to save, with its saved hosts checked and tied to their vault as the form does. */
@@ -88,14 +88,17 @@ export function createSnippetsAPI(ports: SnippetPorts) {
     create: async (input: PluginSnippetInput): Promise<PluginSnippet> => {
       if (!input.name?.trim()) throw new Error("A snippet name cannot be empty");
       checkInput(input);
-      return project(await ports.create(formFrom(null, input)));
+      const placed = { ...input, ...(await ports.place(input)) };
+      return project(await ports.create(formFrom(null, placed)));
     },
 
     update: async (id: string, patch: Partial<PluginSnippetInput>): Promise<void> => {
       const current = await find(id);
       refuseTeam(current, "changed");
       checkInput(patch);
-      await ports.update(id, formFrom(current, patch));
+      const form = formFrom(current, patch);
+      await checkRefiled(ports.place, current, form);
+      await ports.update(id, form);
     },
 
     delete: async (id: string): Promise<void> => {

@@ -66,6 +66,12 @@ function load(id: string, permissions = ["connections:write"]): PluginAPI {
 describe("api.connections.update", () => {
   beforeEach(() => updateConnection.mockClear());
 
+  test("refuses a setting that does not apply to the host's type", async () => {
+    const api = load("agent-unfit-update");
+    await expect(api.connections.update("c1", { settings: { vnc: { view_only: true } } })).rejects.toThrow("vnc");
+    expect(updateConnection).not.toHaveBeenCalled();
+  });
+
   test("a partial update keeps every field it does not name", async () => {
     const api = load("agent-partial-update");
     await api.connections.update("c1", { host: "moved.example" });

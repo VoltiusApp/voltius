@@ -105,6 +105,10 @@ export interface PluginConnectionInput {
   settings?: import("./connectionSettings").PluginConnectionSettings;
 }
 
+/** A folder given alone brings its vault; neither files it at the personal vault's root.
+ *  Rejects a team vault. `objects.move` files it elsewhere later. */
+export type PluginNewConnection = PluginConnectionInput & PluginObjectPlacement;
+
 export interface PluginKey extends PluginObjectPlacement {
   id: string;
   name?: string;
@@ -992,7 +996,7 @@ export interface PluginAPI {
   keys: {
     list(): Promise<PluginKey[]>;
     /** Creates a key entry and stores private/public content in the vault. */
-    create(data: { name?: string; key_type?: string; certificate?: string; tags?: string[]; pinned?: boolean }, privateKey: string, publicKey?: string): Promise<PluginKey>;
+    create(data: { name?: string; key_type?: string; certificate?: string; tags?: string[]; pinned?: boolean } & PluginObjectPlacement, privateKey: string, publicKey?: string): Promise<PluginKey>;
     /** Metadata only; key material is never changed. certificate null removes it. */
     update(id: string, data: { name?: string; tags?: string[]; certificate?: string | null; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
@@ -1004,7 +1008,7 @@ export interface PluginAPI {
   // Identities (requires identities:*)
   identities: {
     list(): Promise<PluginIdentity[]>;
-    create(data: { name?: string; username: string; key_id?: string; tags?: string[]; pinned?: boolean }): Promise<PluginIdentity>;
+    create(data: { name?: string; username: string; key_id?: string; tags?: string[]; pinned?: boolean } & PluginObjectPlacement): Promise<PluginIdentity>;
     /** Personal and local vaults only. key_id null detaches the key. */
     update(id: string, data: { name?: string; username?: string; key_id?: string | null; tags?: string[]; pinned?: boolean }): Promise<void>;
     delete(id: string): Promise<void>;
@@ -1019,12 +1023,12 @@ export interface PluginAPI {
      */
     list(): Promise<PluginConnection[]>;
     get(id: string): Promise<PluginConnection | null>;
-    create(data: PluginConnectionInput): Promise<PluginConnection>;
+    create(data: PluginNewConnection): Promise<PluginConnection>;
     /** Rejects a team-vault connection: team objects are not editable through this API. */
     update(id: string, data: Partial<PluginConnectionInput>): Promise<void>;
     /** Rejects a team-vault connection: team objects are not deletable through this API. */
     delete(id: string): Promise<void>;
-    bulkImport(items: PluginConnectionInput[]): Promise<PluginConnection[]>;
+    bulkImport(items: PluginNewConnection[]): Promise<PluginConnection[]>;
     subscribe(cb: (connections: PluginConnection[]) => void): () => void;
   };
 
@@ -1221,7 +1225,7 @@ export interface PluginAPI {
     create(input: {
       kind: PluginFolderKind;
       name: string;
-      /** Defaults to the personal vault. */
+      /** Defaults to the parent folder's vault, or the personal one. */
       vaultId?: string;
       parentFolderId?: string;
     }): Promise<PluginFolder>;

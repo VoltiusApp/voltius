@@ -23,6 +23,11 @@ function makePorts(over: Partial<SnippetPorts> = {}, items: Snippet[] = [snippet
     update: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     isTeamVault: (id) => id === "team-1",
+    place: vi.fn(async ({ vault_id, folder_id }) => {
+      if (vault_id === "team-1") throw new Error("team vault");
+      if (folder_id === "ghost") throw new Error("folder not found");
+      return { vault_id, folder_id: folder_id ?? undefined };
+    }),
     isShellHost: (id) => id === "h1" || id === "h2",
     resolveTargets: vi.fn(() => ({
       targets: [{ kind: "session" as const, sessionId: "sess-1", sessionType: "ssh" as const, label: "web-01" }],
@@ -58,6 +63,16 @@ describe("snippets domain", () => {
   it("reports a snippet with no vault as personal and no folder as the root", async () => {
     const { api } = makePorts({}, [snippet({ vault_id: undefined, folder_id: undefined })]);
     expect(await api.list()).toMatchObject([{ vault_id: "personal", folder_id: null }]);
+  });
+
+  it("is not saved into a folder that can't hold it", async () => {
+    const { api, ports } = makePorts();
+    await expect(api.create({ name: "x", steps: [], folder_id: "ghost" })).rejects.toThrow(/folder not found/);
+    await expect(api.update("s1", { folder_id: "ghost" })).rejects.toThrow(/folder not found/);
+    expect(ports.create).not.toHaveBeenCalled();
+    expect(ports.update).not.toHaveBeenCalled();
+    await api.update("s1", { folder_id: "f1" });
+    expect(ports.update).toHaveBeenCalledWith("s1", expect.objectContaining({ folder_id: "f1" }));
   });
 
   it("keeps the fields an update does not name", async () => {

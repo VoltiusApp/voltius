@@ -30,6 +30,11 @@ function makePorts(over: Partial<PortForwardPorts> = {}, items: PortForwardingRu
     update: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     isTeamVault: (id) => id === "team-1",
+    place: vi.fn(async ({ vault_id, folder_id }) => {
+      if (vault_id === "team-1") throw new Error("team vault");
+      if (folder_id === "ghost") throw new Error("folder not found");
+      return { vault_id, folder_id: folder_id ?? undefined };
+    }),
     sessionExists: (id) => id === "sess-1",
     tunnels: vi.fn(async () => [tunnel]),
     open: vi.fn(async () => tunnel),
@@ -43,6 +48,16 @@ describe("port forwarding domain", () => {
   it("projects placement so a moved rule can be found again", async () => {
     const { api } = makePorts({}, [rule({ vault_id: "v1", folder_id: "f1" })]);
     expect(await api.list()).toMatchObject([{ vault_id: "v1", folder_id: "f1" }]);
+  });
+
+  it("is not saved into a folder that can't hold it", async () => {
+    const { api, ports } = makePorts();
+    await expect(api.create({ name: "x", local_port: 1, remote_port: 1, remote_host: "h", tunnel_type: "local", folder_id: "ghost" })).rejects.toThrow(/folder not found/);
+    await expect(api.update("r1", { folder_id: "ghost" })).rejects.toThrow(/folder not found/);
+    expect(ports.create).not.toHaveBeenCalled();
+    expect(ports.update).not.toHaveBeenCalled();
+    await api.update("r1", { folder_id: "f1" });
+    expect(ports.update).toHaveBeenCalledWith("r1", expect.objectContaining({ folder_id: "f1" }));
   });
 
   it("keeps the fields an update does not name", async () => {

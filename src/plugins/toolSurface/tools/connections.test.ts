@@ -118,10 +118,11 @@ describe("connection mutation verbs", () => {
     const { ports, api, audit } = makePorts();
     const result = await tool(ports, "connection_create").execute({
       name: "web", host: "web.example", port: 22, username: "deploy", authType: "key", identityId: "i1",
+      folderId: "f1", vaultId: "v1",
     });
     expect(api.connections.create).toHaveBeenCalledWith({
       name: "web", host: "web.example", port: 22, username: "deploy",
-      auth_type: "key", identity_id: "i1", tags: [],
+      auth_type: "key", identity_id: "i1", tags: [], folder_id: "f1", vault_id: "v1",
     });
     expect(audit).toHaveBeenCalledWith(
       "mcp",
