@@ -31,6 +31,13 @@ test("the account the company signed in joins its team once", async () => {
   expect(h.toast).toHaveBeenCalledWith("success", "layout.provider.companyJoined");
 });
 
+test("a login and a stream that opens together ask once", async () => {
+  answer(200, { status: "admitted", team_id: "5b0c" });
+  await Promise.all([enterExpectedCompany(), enterExpectedCompany()]);
+  expect(h.serverFetch).toHaveBeenCalledTimes(1);
+  expect(h.toast).toHaveBeenCalledTimes(1);
+});
+
 test("another account that is open leaves the entry to the one it is for", async () => {
   h.email = "someone@else.example";
   await enterExpectedCompany();

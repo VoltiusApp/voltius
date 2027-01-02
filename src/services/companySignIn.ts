@@ -83,8 +83,15 @@ export async function reopenWithCompany(team: Pick<Team, "id" | "company_sign_in
 
 const PASSES_WITH_TIME = 429;
 
+let entering: Promise<void> | null = null;
+
 /** Joins the team of the company that signed this account in, before its teams are listed. */
-export async function enterExpectedCompany(): Promise<void> {
+export function enterExpectedCompany(): Promise<void> {
+  entering ??= joinExpectedCompany().finally(() => { entering = null; });
+  return entering;
+}
+
+async function joinExpectedCompany(): Promise<void> {
   const entry = expectedCompanyEntry();
   if (!entry) return;
   const { getCurrentUserEmail } = await import("@/services/account");

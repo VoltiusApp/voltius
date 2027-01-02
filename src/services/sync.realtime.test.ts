@@ -13,7 +13,9 @@ const h = vi.hoisted(() => ({
   chunk: (() => {}) as (text: string) => void,
   settle: vi.fn(async () => {}),
   catchUpTeamVaults: vi.fn(),
+  enterExpectedCompany: vi.fn(async () => {}),
 }));
+vi.mock("@/services/companySignIn", () => ({ enterExpectedCompany: h.enterExpectedCompany }));
 vi.mock("@/services/teamVaultCatchUp", () => ({ catchUpTeamVaults: h.catchUpTeamVaults, cancelTeamVaultCatchUp: vi.fn(), forgetTeamDataSeen: vi.fn() }));
 vi.mock("@/services/account", async (orig) => ({ ...(await orig<object>()), settleVaultOnDek: h.settle }));
 
@@ -721,6 +723,18 @@ test("team vaults catch up when the stream reopens, not when it first opens", as
   await vi.advanceTimersByTimeAsync(6_000);
   expect(h.connects).toHaveLength(2);
   expect(h.catchUpTeamVaults).toHaveBeenCalledWith({ refetchUnversioned: true });
+});
+
+test("every stream that opens tries to join the company's team, without a plan too", async () => {
+  useSubscriptionStore.setState({ isPro: false });
+  h.enterExpectedCompany.mockClear();
+  h.connect = opensThenDrops;
+  serverAnswers();
+  startRealtimeSync();
+  await vi.advanceTimersByTimeAsync(6_000);
+
+  expect(h.connects).toHaveLength(2);
+  expect(h.enterExpectedCompany).toHaveBeenCalledTimes(2);
 });
 
 test("the server's lag fallback catches team vaults up", async () => {
