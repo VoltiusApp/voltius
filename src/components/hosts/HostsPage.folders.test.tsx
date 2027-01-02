@@ -434,6 +434,24 @@ test("searching at the top level finds hosts in every folder, inside a folder on
   expect(shownHosts()).toEqual([]);
 });
 
+test("filtering by tag at the top level finds hosts in every folder, inside a folder only its own", () => {
+  filedHosts();
+  (h.connections as Connection[])[2].tags = ["prod"];
+  const filterByProd = () => {
+    render(<HostsPage />);
+    h.hostCardProps = [];
+    act(() => { (h.toolbarProps.onTagFilterChange as (tags: string[]) => void)(["prod"]); });
+  };
+  filterByProd();
+  expect(shownHosts()).toEqual(["nested"]);
+  expect(hostCard("nested").folder).toEqual({ name: "Berlin", path: "Customers / Berlin" });
+  cleanup();
+
+  h.activeFolderId = "customers";
+  filterByProd();
+  expect(shownHosts()).toEqual([]);
+});
+
 test("a host deleted together with its folder goes with the folder, unless another vault holds it", async () => {
   filedHosts();
   h.accessibleVaultIds = ["personal", "team-1"];

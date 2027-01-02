@@ -225,7 +225,7 @@ export default function HostsPage() {
   const canShowAllFolders = scopedFolders.length > 0 && !activeFolderId;
   const labelOfFolder = useMemo(() => folderLabels(scopedFolders), [scopedFolders]);
 
-  // Inside a folder only its own items; at the top the unfoldered ones, or all of them when asked for or searching.
+  // Inside a folder only its own items; at the top the unfoldered ones, or all of them when asked for, searching or filtering by tag.
   const filtered = useMemo(() => {
     return connections
       .filter((c) => {
@@ -235,7 +235,7 @@ export default function HostsPage() {
         if (!matchesSearch(c, searchQuery)) return false;
         if (tagFilter.length > 0 && !tagFilter.some((t) => c.tags.includes(t))) return false;
         if (activeFolderId) return c.folder_id === activeFolderId;
-        if (allFolders || searchQuery) return true;
+        if (allFolders || searchQuery || tagFilter.length > 0) return true;
         // A connection whose folder no longer exists counts as unfoldered.
         return scopedFolders.length === 0 || !c.folder_id || !scopedFolderIds.has(c.folder_id);
       })
