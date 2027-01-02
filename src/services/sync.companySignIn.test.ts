@@ -18,10 +18,10 @@ import { useTeamStore } from "@/stores/teamStore";
 import { useTeamVaultStateStore } from "@/stores/teamVaultStateStore";
 import { makeTeam } from "@/test/team";
 
-const list = async (signed_in_at: string) => {
+const list = async (signed_in_at: string, open = true) => {
   h.listed = [{
     ...makeTeam("t1"),
-    company_sign_in: { provider: "team:t1", name: "Acme", required: true, max_age_days: 1, signed_in_at, open: true },
+    company_sign_in: { provider: "team:t1", name: "Acme", required: true, max_age_days: 1, signed_in_at, open },
   }];
   await useTeamStore.getState().loadTeams();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -40,6 +40,14 @@ test("a vault the server refuses although the list calls it open is asked for on
   expect(h.fetchTeamData).toHaveBeenCalledTimes(1);
 
   await list("2027-01-02T00:00:00Z");
+  expect(h.fetchTeamData).toHaveBeenCalledTimes(2);
+});
+
+test("a refusal is forgotten once the list says something else", async () => {
+  h.fetchTeamData.mockImplementation(async () => false);
+  await list("2027-01-04T00:00:00Z");
+  await list("2027-01-04T00:00:00Z", false);
+  await list("2027-01-04T00:00:00Z");
   expect(h.fetchTeamData).toHaveBeenCalledTimes(2);
 });
 

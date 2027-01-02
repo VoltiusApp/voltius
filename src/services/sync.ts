@@ -1480,10 +1480,11 @@ const refusedStandings = new Map<string, string>();
 /** Closes or opens the vaults whose company sign-in ran out or was made, here or on another device. */
 async function followCompanySignIns(): Promise<void> {
   const { statusByTeamId } = useTeamVaultStateStore.getState();
+  const { teams } = useTeamStore.getState();
   const standing = (team: Team) => JSON.stringify(team.company_sign_in ?? null);
-  const changed = useTeamStore.getState().teams.filter((team) =>
-    statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in")
-    && refusedStandings.get(team.id) !== standing(team));
+  for (const team of teams) if (refusedStandings.get(team.id) !== standing(team)) refusedStandings.delete(team.id);
+  const changed = teams.filter((team) =>
+    statusByTeamId[team.id] === (waitsForCompany(team) ? "loaded" : "company_sign_in") && !refusedStandings.has(team.id));
   if (changed.length === 0) return;
   for (const team of changed) refusedStandings.set(team.id, standing(team));
   const { fetchTeamData } = await import("@/services/teamVaultSync");
