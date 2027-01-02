@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from "vitest";
-import { createFoldersAPI, type FolderPorts, type FolderWrite } from "./folders";
+import { checkRefiled, createFoldersAPI, placeNew, type FolderPorts, type FolderWrite } from "./folders";
 
 const calls: string[] = [];
 
@@ -12,6 +12,7 @@ let general = [
 let snippet = [{ id: "f-snip", name: "Deploys", object_type: "snippet", vault_id: "personal" }];
 
 const ports: FolderPorts = {
+  hydrate: vi.fn(async () => {}),
   general: {
     list: () => general,
     save: vi.fn(async (data: FolderWrite) => {
@@ -121,7 +122,7 @@ describe("create", () => {
   test("refuses a parent folder that does not exist", async () => {
     await expect(
       api().create({ kind: "connection", name: "X", parentFolderId: "ghost" }),
-    ).rejects.toThrow(/parent folder "ghost"/i);
+    ).rejects.toThrow(/folder "ghost" not found/i);
     expect(calls).toEqual([]);
   });
 
@@ -137,6 +138,11 @@ describe("create", () => {
       api().create({ kind: "keychain", name: "X", vaultId: "personal", parentFolderId: "f-key" }),
     ).rejects.toThrow(/vault/i);
     expect(calls).toEqual([]);
+  });
+
+  test("a parent given alone brings its vault", async () => {
+    await api().create({ kind: "keychain", name: "Sub", parentFolderId: "f-key" });
+    expect(calls).toEqual(["general.save:keychain:Sub:v-1"]);
   });
 
   test("accepts a parent of the same kind in the same vault", async () => {
@@ -206,5 +212,38 @@ describe("delete", () => {
   test("refuses a folder in a team vault", async () => {
     await expect(api().delete("f-team")).rejects.toThrow(/team vault/i);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("placing an object", () => {
+  test("leaves the app's default when nothing is chosen, without loading the folders", async () => {
+    expect(await placeNew(ports, "connection", [{}, { folder_id: null }])).toEqual([{}, {}]);
+    expect(ports.hydrate).not.toHaveBeenCalled();
+  });
+
+  test("loads the folders once for a whole list, and a folder alone brings its vault", async () => {
+    const places = await placeNew(ports, "keychain", [{ folder_id: "f-key" }, { folder_id: "f-key", vault_id: "v-1" }, { vault_id: "v-1" }]);
+    expect(places).toEqual([{ vault_id: "v-1", folder_id: "f-key" }, { vault_id: "v-1", folder_id: "f-key" }, { vault_id: "v-1" }]);
+    expect(ports.hydrate).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [{ folder_id: "ghost" }, /folder "ghost" not found/i],
+    [{ folder_id: "f-key" }, /of kind keychain, not connection/],
+    [{ folder_id: "f-conn", vault_id: "v-1" }, /in vault "personal", not "v-1"/],
+    [{ folder_id: "f-team" }, /team vault/],
+    [{ vault_id: "t-1" }, /team vault/],
+    [{ vault_id: "typo" }, /vault "typo" not found/i],
+  ])("refuses %j", async (input, reason) => {
+    await expect(placeNew(ports, "connection", [{}, input])).rejects.toThrow(reason);
+  });
+
+  test("an update is only checked when it files the object elsewhere", async () => {
+    const place = vi.fn(async () => ({}));
+    await checkRefiled(place, { folder_id: null }, { vault_id: "personal", folder_id: undefined });
+    expect(place).not.toHaveBeenCalled();
+    await checkRefiled(place, { folder_id: "a" }, { folder_id: "b" });
+    await checkRefiled(place, { vault_id: "personal" }, { vault_id: "v-1" });
+    expect(place).toHaveBeenCalledTimes(2);
   });
 });

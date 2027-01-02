@@ -8,7 +8,7 @@ const text = z.string();
 const flag = z.boolean();
 const texts = z.array(z.string());
 const port = z.number().int().min(1).max(65535);
-const MOVED = "object_move files an object";
+const MOVED = "given beside these on create; object_move files a saved object";
 
 const step = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("script"), content: z.string() }),

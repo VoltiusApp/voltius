@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On desktop, self-hosted servers can offer sign-in with their own OpenID Connect provider, such as Keycloak, Authentik or Microsoft Entra ID. The server sets the name on the button (#1347).
 - The Hosts page can show the hosts from all folders at its top level, below the folders, each with the name of its folder. A button next to the sort menu turns it on (#1381).
 - MCP connection tools and plugins can create and change Telnet, FTP, web, VNC and RDP hosts (#1320). A plugin that asks for a type it cannot create now gets an error instead of an SSH host.
+- MCP tools and plugins can choose the folder and vault of a new host, identity or key (#1320). A snippet or port forwarding rule is no longer saved into a folder or vault that doesn't exist, where no page listed it.
 
 ### Changed
 

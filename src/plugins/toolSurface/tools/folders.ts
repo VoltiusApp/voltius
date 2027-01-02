@@ -27,7 +27,7 @@ export function buildFolderTools(ports: ToolSurfacePorts): Tool[] {
       name: "folder_create",
       description:
         "Create a folder of one kind: connection, keychain (keys and identities), port_forwarding "
-        + "or snippet. Defaults to the personal vault. Team vaults are refused.",
+        + "or snippet. Defaults to the parent folder's vault, or the personal one. Team vaults are refused.",
       risk: "prompt",
       schema: z.object({
         kind,

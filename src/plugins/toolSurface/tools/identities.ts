@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
+import { filedIn } from "../placement";
 import { makeGate, objectOp, toPatch } from "./helpers";
 import { camelKeys, snakeKeys, type NoExtra } from "@/plugins/objectFields";
 import { IDENTITY } from "@/plugins/objectTables";
@@ -32,7 +33,7 @@ export function buildIdentityTools(ports: ToolSurfacePorts): Tool[] {
         "Create an identity: a username, and optionally the id of a key from key_list to "
         + "authenticate with. Returns the new identity's id.",
       risk: "prompt",
-      schema: z.object(camelKeys(IDENTITY.create)),
+      schema: z.object({ ...camelKeys(IDENTITY.create), ...filedIn("keychain") }),
       execute: async (raw) =>
         op("identity_create", "agent.object_created", { objectType: "identity" }, raw, async (a) =>
           toView(await ports.api.identities.create(

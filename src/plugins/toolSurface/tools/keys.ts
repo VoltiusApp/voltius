@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Tool } from "../types";
 import type { ToolSurfacePorts } from "../coreTools";
+import { filedIn } from "../placement";
 import { makeGate, objectOp, toPatch } from "./helpers";
 import { isSafeFilename, isSafeRelativeDir } from "@/services/sshKeyPath";
 import { camelKeys, snakeKeys, type NoExtra } from "@/plugins/objectFields";
@@ -42,7 +43,7 @@ export function buildKeyTools(ports: ToolSurfacePorts): Tool[] {
         "Save an SSH key pair in the vault. `privateKey` is the full PEM/OpenSSH text. Returns the "
         + "new key's id.",
       risk: "prompt",
-      schema: z.object({ ...camelKeys(KEY.create), privateKey: z.string(), publicKey: z.string().optional() }),
+      schema: z.object({ ...camelKeys(KEY.create), ...filedIn("keychain"), privateKey: z.string(), publicKey: z.string().optional() }),
       execute: async (raw) =>
         op("key_create", "agent.object_created", { objectType: "key" }, raw, async ({ privateKey, publicKey, ...a }) =>
           toView(await ports.api.keys.create(

@@ -1,3 +1,13 @@
+import { z } from "zod";
+
+/** Where a create tool files the new object. */
+export const filedIn = (kind: "connection" | "keychain") => ({
+  folderId: z.string().optional()
+    .describe(`A ${kind} folder from folder_list; the object goes to its vault. Left out, the top level.`),
+  vaultId: z.string().optional()
+    .describe("From vault_list; the personal vault by default. Team vaults are refused."),
+});
+
 /**
  * Where a vault object is filed, on every projection that returns one.
  *

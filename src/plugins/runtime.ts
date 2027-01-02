@@ -95,6 +95,9 @@ import type {
   PluginRegisterFn,
   PluginConnection,
   PluginConnectionInput,
+  PluginFolderKind,
+  PluginNewConnection,
+  PluginObjectPlacement,
   PluginKey,
   PluginIdentity,
   PluginSession,
@@ -117,7 +120,7 @@ import { createHostAPI, type HostSessionTarget } from "./domains/host";
 import { createDockerAPI } from "./domains/docker";
 import { createVaultsAPI } from "./domains/vaults";
 import { isTeamVaultId, hydrateVaultObjectStores, storeObjectPorts, vaultPorts } from "@/services/vaultObjectStores";
-import { createFoldersAPI, type FolderPorts } from "./domains/folders";
+import { createFoldersAPI, placeNew, type FolderPorts } from "./domains/folders";
 import { createObjectsAPI, type ObjectPorts } from "./domains/objects";
 import { createSnippetsAPI, type SnippetPorts } from "./domains/snippets";
 import { IDENTITY, KEY } from "./objectTables";
@@ -280,8 +283,9 @@ function requireCertificateText(certificate?: string | null) {
   if (certificate && !isCertificateText(certificate)) throw new Error("certificate is not an OpenSSH certificate");
 }
 
-async function saveNewConnections(inputs: PluginConnectionInput[]): Promise<PluginConnection[]> {
-  const rows = inputs.map(connectionInputToFormData);
+async function saveNewConnections(inputs: PluginNewConnection[]): Promise<PluginConnection[]> {
+  const places = await placeNew(folderPorts, "connection", inputs);
+  const rows = inputs.map((input, i) => ({ ...connectionInputToFormData(input), ...places[i] }));
   for (const { settings } of inputs) await requireKnockSequence(settings);
   for (const row of rows) await assertLoginsStayPut(undefined, row);
   const saved: PluginConnection[] = [];
@@ -531,6 +535,9 @@ function registerKeybinding(pluginId: string, commandId: string, raw: string, ex
  * none. Reads span both; the write verbs refuse a team vault anyway.
  */
 const folderPorts: FolderPorts = {
+  hydrate: async () => {
+    await Promise.all([useFolderStore.getState().loadFolders(), useSnippetFolderStore.getState().loadFolders()]);
+  },
   general: {
     list: () => {
       const s = useFolderStore.getState();
@@ -553,6 +560,9 @@ const folderPorts: FolderPorts = {
   vaultExists: (vaultId) =>
     useVaultStore.getState().vaults.some((v) => v.id === vaultId) || isTeamVaultId(vaultId),
 };
+
+const placeIn = (kind: PluginFolderKind) => async (input: PluginObjectPlacement) =>
+  (await placeNew(folderPorts, kind, [input]))[0];
 
 // ─── Object ports ─────────────────────────────────────────────────────────
 
@@ -618,6 +628,7 @@ const snippetPorts: SnippetPorts = {
   update: (id, data) => useSnippetStore.getState().updateSnippet(id, data),
   remove: (id) => useSnippetStore.getState().deleteSnippet(id),
   isTeamVault: isTeamVaultId,
+  place: placeIn("snippet"),
   isShellHost: (id) => {
     const c = findAnyConnection(id);
     return !!c && isShellHost(c);
@@ -653,6 +664,7 @@ const portForwardPorts: PortForwardPorts = {
   update: (id, data) => usePortForwardingStore.getState().updateRule(id, data),
   remove: (id) => usePortForwardingStore.getState().deleteRule(id),
   isTeamVault: isTeamVaultId,
+  place: placeIn("port_forwarding"),
   sessionExists: (sessionId) =>
     useSessionStore.getState().sessions.some((s) => s.id === sessionId),
   tunnels: async (sessionId) => (await getPfState(sessionId)).tunnels,
@@ -1072,7 +1084,8 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
           throw new Error("publicKey is not a valid SSH public key");
         }
         requireCertificateText(data.certificate);
-        const key = await keyService.saveKey(KEY.merge(null, data));
+        const form = KEY.merge(null, data);
+        const key = await keyService.saveKey({ ...form, ...(await placeIn("keychain")(data)) });
         await storeSecret(`key:${key.id}:private`, privateKey).catch(reportUploadFailure("plugin: keys.create"));
         if (publicKey) await storeSecret(`key:${key.id}:public`, publicKey).catch(reportUploadFailure("plugin: keys.create"));
         return key as PluginKey;
@@ -1108,7 +1121,8 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async create(data) {
         requirePerm(manifest, "identities:write");
-        return identityService.saveIdentity({ ...data, tags: data.tags ?? [] }) as Promise<PluginIdentity>;
+        const form = IDENTITY.merge(null, data);
+        return identityService.saveIdentity({ ...form, ...(await placeIn("keychain")(data)) }) as Promise<PluginIdentity>;
       },
       async update(identityId, data) {
         requirePerm(manifest, "identities:write");
@@ -1132,7 +1146,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         const all = await listAllConnections();
         return all.find((c) => c.id === connId) ?? null;
       },
-      async create(data: PluginConnectionInput) {
+      async create(data: PluginNewConnection) {
         requirePerm(manifest, "connections:write");
         return (await saveNewConnections([checkedConnectionInput(data)]))[0];
       },

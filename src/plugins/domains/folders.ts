@@ -1,5 +1,6 @@
-import type { PluginAPI, PluginFolder, PluginFolderKind } from "../api";
+import type { PluginAPI, PluginFolder, PluginFolderKind, PluginObjectPlacement } from "../api";
 import { FOLDER } from "../objectTables";
+import { vaultOf } from "./vaultOf";
 
 interface FolderRecord {
   id: string;
@@ -15,6 +16,8 @@ interface FolderRecord {
 export type FolderWrite = Omit<FolderRecord, "id">;
 
 export interface FolderPorts {
+  /** Snippet folders are loaded by their own page, so a cold app has none. */
+  hydrate(): Promise<void>;
   /** connection, keychain and port_forwarding folders. */
   general: {
     list(): FolderRecord[];
@@ -48,6 +51,47 @@ const assertKind = (kind: string): PluginFolderKind => {
   return kind as PluginFolderKind;
 };
 
+/** What a store write takes; empty leaves the app's own default. */
+export interface Placement {
+  vault_id?: string;
+  folder_id?: string;
+}
+
+const allFolders = (ports: FolderPorts): FolderRecord[] => [...ports.general.list(), ...ports.snippet.list()];
+
+/** An object filed where no page lists it exists but can't be reached, so each such place is refused. */
+function checkedPlacement(ports: FolderPorts, kind: PluginFolderKind, input: PluginObjectPlacement): Placement {
+  if (input.vault_id == null && input.folder_id == null) return {};
+  const folder = input.folder_id == null ? undefined : allFolders(ports).find((f) => f.id === input.folder_id);
+  if (input.folder_id != null && !folder) throw new Error(`Folder "${input.folder_id}" not found`);
+  if (folder && folder.object_type !== kind) {
+    throw new Error(`Folder "${folder.id}" is of kind ${folder.object_type}, not ${kind}`);
+  }
+  const vaultId = input.vault_id ?? (folder ? vaultOf(folder) : "personal");
+  if (!ports.vaultExists(vaultId)) throw new Error(`Vault "${vaultId}" not found`);
+  if (ports.isTeamVault(vaultId)) throw new Error(`Vault "${vaultId}" is a team vault and cannot be written from here`);
+  if (folder && vaultOf(folder) !== vaultId) {
+    throw new Error(`Folder "${folder.id}" is in vault "${vaultOf(folder)}", not "${vaultId}"`);
+  }
+  return { vault_id: vaultId, folder_id: folder?.id };
+}
+
+/** Where each new object goes. A folder given alone brings its vault. */
+export async function placeNew(
+  ports: FolderPorts, kind: PluginFolderKind, inputs: PluginObjectPlacement[],
+): Promise<Placement[]> {
+  if (inputs.some((input) => input.folder_id != null)) await ports.hydrate();
+  return inputs.map((input) => checkedPlacement(ports, kind, input));
+}
+
+/** An update may also file a saved object elsewhere; its folder must then be in its vault. */
+export async function checkRefiled(
+  place: (input: PluginObjectPlacement) => Promise<Placement>, before: PluginObjectPlacement, after: PluginObjectPlacement,
+): Promise<void> {
+  const moved = vaultOf(after) !== vaultOf(before) || (after.folder_id ?? null) !== (before.folder_id ?? null);
+  if (moved) await place(after);
+}
+
 export function createFoldersAPI(ports: FolderPorts) {
   const project = (f: FolderRecord): PluginFolder => ({
     ...FOLDER.read(f),
@@ -59,7 +103,7 @@ export function createFoldersAPI(ports: FolderPorts) {
     team: ports.isTeamVault(f.vault_id ?? "personal"),
   });
 
-  const all = (): FolderRecord[] => [...ports.general.list(), ...ports.snippet.list()];
+  const all = () => allFolders(ports);
 
   const findRecord = (id: string): FolderRecord => {
     const found = all().find((f) => f.id === id);
@@ -109,31 +153,12 @@ export function createFoldersAPI(ports: FolderPorts) {
       parentFolderId?: string;
     }): Promise<PluginFolder> => {
       const kind = assertKind(input.kind);
-      const vaultId = input.vaultId ?? "personal";
-      if (!ports.vaultExists(vaultId)) {
-        throw new Error(`Vault "${vaultId}" not found`);
-      }
-      refuseTeam(vaultId, "created in");
-      if (input.parentFolderId !== undefined) {
-        // An unresolvable parent, a parent of another kind, or one in another
-        // vault all produce a folder no page lists — it exists but is
-        // unreachable, so each is refused rather than silently flattened.
-        const parent = all().find((f) => f.id === input.parentFolderId);
-        if (!parent) throw new Error(`Parent folder "${input.parentFolderId}" not found`);
-        if (parent.object_type !== kind) {
-          throw new Error(
-            `Parent folder "${input.parentFolderId}" is of kind ${parent.object_type}, not ${kind}`,
-          );
-        }
-        if ((parent.vault_id ?? "personal") !== vaultId) {
-          throw new Error(`Parent folder "${input.parentFolderId}" is in another vault`);
-        }
-      }
+      const [place] = await placeNew(ports, kind, [{ vault_id: input.vaultId, folder_id: input.parentFolderId }]);
       const data: FolderWrite = {
         name: requireName(input.name),
         object_type: kind,
-        vault_id: vaultId,
-        parent_folder_id: input.parentFolderId,
+        vault_id: place.vault_id ?? "personal",
+        parent_folder_id: place.folder_id,
       };
       const store = kind === "snippet" ? ports.snippet : ports.general;
       return project(await store.save(data));
