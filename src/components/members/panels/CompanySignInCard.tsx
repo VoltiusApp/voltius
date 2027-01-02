@@ -259,7 +259,7 @@ function Settings({ provider, disabled, canTurnOff, onSave, onRequire, onShorten
               onChange={whenWritable((value: string) => {
                 const next = Number(value);
                 if (next < provider.max_age_days) onShorten(next);
-                else if (next > provider.max_age_days) onSave({ max_age_days: next });
+                else onSave({ max_age_days: next });
               })}
             />
           </Field>

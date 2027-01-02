@@ -89,7 +89,7 @@ test("requiring the sign-in asks first, letting go of it does not", async () => 
   expect(h.api.change).toHaveBeenLastCalledWith("t", { required: false });
 });
 
-test.each([[7, "1 day", 1, true], [1, "7 days", 7, false]])("asked again after %i days, choosing %s asks first: %s", async (from, label, to, asks) => {
+test.each([[7, "1 day", true, 1], [1, "7 days", false, 7]])("asked again after %i days, choosing %s asks first: %s", async (from, label, asks, to) => {
   await show(setup({ provider: { ...setup().provider!, required: true, max_age_days: from } }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: `${P}.askAgain` })); });
   await press(label);
