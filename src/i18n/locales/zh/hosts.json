@@ -12,6 +12,8 @@
       "newHost": "新建主机",
       "newSerialHost": "新建串口主机",
       "newFolder": "新建文件夹",
+      "allFolders": "显示所有文件夹中的主机",
+      "allFoldersReorder": "关闭“显示所有文件夹中的主机”后才能调整顺序",
       "systemShell": "系统默认"
     },
     "shortcut": {

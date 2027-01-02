@@ -12,6 +12,8 @@
       "newHost": "Yeni sunucu",
       "newSerialHost": "Yeni seri sunucu",
       "newFolder": "Yeni klasör",
+      "allFolders": "Tüm klasörlerdeki sunucuları göster",
+      "allFoldersReorder": "Sıralamak için “Tüm klasörlerdeki sunucuları göster” seçeneğini kapatın",
       "systemShell": "Sistem varsayılanı"
     },
     "shortcut": {

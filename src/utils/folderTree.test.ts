@@ -1,6 +1,6 @@
 import { describe, it, test, expect } from "vitest";
 import type { Folder } from "@/types";
-import { folderItemCounter, folderOptionsFor, folderSubtreeIds, foldersOutsideSubtree, itemsInFolderSubtree, rootedParentId } from "./folderTree";
+import { folderItemCounter, folderLabels, folderOptionsFor, folderSubtreeIds, foldersOutsideSubtree, itemsInFolderSubtree, rootedParentId } from "./folderTree";
 
 function folder(id: string, parent?: string): Folder {
   return {
@@ -14,6 +14,13 @@ function folder(id: string, parent?: string): Folder {
     clocks: {},
   } as Folder;
 }
+
+test("a folder's label carries its path from the top, also when parents form a circle or are missing", () => {
+  const labels = folderLabels([folder("a"), folder("b", "a"), folder("c", "b"), folder("orphan", "gone"), folder("x", "y"), folder("y", "x")]);
+  expect(labels.get("c")).toEqual({ name: "c", path: "a / b / c" });
+  expect(labels.get("orphan")).toEqual({ name: "orphan", path: "orphan" });
+  expect(labels.get("x")).toEqual({ name: "x", path: "y / x" });
+});
 
 describe("folderSubtreeIds", () => {
   it("collects the root and every nested descendant", () => {

@@ -44,10 +44,10 @@ const conn = {
   port_knock: { enabled: true },
 } as unknown as Connection;
 
-function renderCard(layout: "grid" | "list" = "grid") {
+function renderCard(layout: "grid" | "list" = "grid", folder?: { name: string; path: string }) {
   const noop = vi.fn();
   return render(
-    <HostCard connection={conn} layout={layout} onConnect={noop} onEdit={noop} onDuplicate={noop} onDelete={noop} />,
+    <HostCard connection={conn} layout={layout} folder={folder} onConnect={noop} onEdit={noop} onDuplicate={noop} onDelete={noop} />,
   );
 }
 
@@ -98,4 +98,9 @@ describe("HostCard managed badge slot", () => {
     useSshConfigStore.setState({ state: { managed: { other: { alias: "web", at: 1, devices: {} } } } });
     expect(slot(renderCard("list").container)).not.toBeNull();
   });
+});
+
+test.each(["grid", "list"] as const)("a host listed outside its folder shows the folder, with its path as the title (%s)", (layout) => {
+  const { container } = renderCard(layout, { name: "Berlin", path: "Customers / Berlin" });
+  expect(container.querySelector('[title="Customers / Berlin"]')?.textContent).toBe("Berlin");
 });

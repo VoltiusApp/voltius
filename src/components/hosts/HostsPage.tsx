@@ -61,9 +61,10 @@ import { useAllConnections } from "@/hooks/useAllConnections";
 import { useAllFolders } from "@/hooks/useAllFolders";
 import { SnippetPickerPanel } from "./SnippetPickerPanel";
 import { getHostDeleteTargetIds, shouldUseBulkHostContextMenu } from "./hostSelection";
+import { storeObjectPorts } from "@/services/vaultObjectStores";
 import { buildTeamVaultTransferPlan, type TransferOperation } from "@/services/teamVaultPermissions";
 import { saveHostFromForm, type HostFormSecrets } from "@/services/hostForm";
-import { foldersOutsideSubtree, itemsInFolderSubtree, folderItemCounter } from "@/utils/folderTree";
+import { foldersOutsideSubtree, itemsInFolderSubtree, folderItemCounter, folderLabels } from "@/utils/folderTree";
 import { exceptItems, folderAwareKeys, selectFollowing } from "@/utils/cardInteraction";
 import { folderDeleteMessages } from "@/utils/folderDeleteMessages";
 import { useVaultOptions } from "@/hooks/useVaultOptions";
@@ -94,6 +95,8 @@ export default function HostsPage() {
   const setLayoutMode = useUIStore((s) => s.setHomeLayoutMode);
   const sortMode = useUIStore((s) => s.homeSortMode);
   const setSortMode = useUIStore((s) => s.setHomeSortMode);
+  const allFolders = useUIStore((s) => s.homeAllFolders);
+  const setAllFolders = useUIStore((s) => s.setHomeAllFolders);
   const homePendingAction = useUIStore((s) => s.homePendingAction);
   const setHomePendingAction = useUIStore((s) => s.setHomePendingAction);
   const openSessions = useLayoutStore((s) => s.openSessions);
@@ -219,7 +222,10 @@ export default function HostsPage() {
   } = useFolderNavigation(scopedFolders, "connection", sortMode);
   const { folderBlocked, addFolder } = useNewFolder("connection", folderPath, saveFolder);
 
-  // When inside a folder, show only that folder's items; otherwise show unfoldered items
+  const canShowAllFolders = scopedFolders.length > 0 && !activeFolderId;
+  const labelOfFolder = useMemo(() => folderLabels(scopedFolders), [scopedFolders]);
+
+  // Inside a folder only its own items; at the top the unfoldered ones, or all of them when asked for or searching.
   const filtered = useMemo(() => {
     return connections
       .filter((c) => {
@@ -229,11 +235,12 @@ export default function HostsPage() {
         if (!matchesSearch(c, searchQuery)) return false;
         if (tagFilter.length > 0 && !tagFilter.some((t) => c.tags.includes(t))) return false;
         if (activeFolderId) return c.folder_id === activeFolderId;
-        // Top level: show unfoldered connections, or connections whose folder no longer exists
+        if (allFolders || searchQuery) return true;
+        // A connection whose folder no longer exists counts as unfoldered.
         return scopedFolders.length === 0 || !c.folder_id || !scopedFolderIds.has(c.folder_id);
       })
       .sort((a, b) => compareConnections(a, b, sortMode));
-  }, [connections, searchQuery, sortMode, tagFilter, activeFolderId, scopedFolders, scopedFolderIds, accessibleVaultIds]);
+  }, [connections, searchQuery, sortMode, tagFilter, activeFolderId, allFolders, scopedFolders, scopedFolderIds, accessibleVaultIds]);
 
   const isPinnedFn = useEffectivePinnedPredicate();
   const pinnedHosts = useMemo(
@@ -318,10 +325,14 @@ export default function HostsPage() {
     () =>
       new Set(
         clipboard?.tab === "hosts" && clipboard.mode === "cut"
-          ? [...clipboard.items.map((i) => i.id), ...clipboard.folderIds]
+          ? [
+              ...clipboard.items.map((i) => i.id),
+              ...clipboard.folderIds,
+              ...clipboard.folderIds.flatMap((id) => itemsInFolderSubtree(connections, scopedFolders, id).map((c) => c.id)),
+            ]
           : [],
       ),
-    [clipboard],
+    [clipboard, connections, scopedFolders],
   );
 
   const { transferToVault, moveToVault: handleMoveToVault, copyToVault: handleCopyToVault } = useVaultObjectsClipboard("hosts", {
@@ -356,12 +367,16 @@ export default function HostsPage() {
       sortMode,
       filtering: !!searchQuery || tagFilter.length > 0,
       layout: layoutMode,
-      lists: { folders: { type: "folder", items: visibleFolders }, hosts: { type: "connection", items: mainHosts } },
+      lists: { folders: { type: "folder", items: visibleFolders }, hosts: { type: "connection", items: mainHosts, blocked: allFolders && canShowAllFolders ? t("hosts.toolbar.allFoldersReorder") : undefined } },
       onError: setError,
     }),
     ...folderDragHandlers({
       moveItems: async (ids, folderId) => {
-        await moveObjectsToFolder(ids, "connection", folderId);
+        // Hosts of other folders are on screen too: dropping one where it already is would lose its place there.
+        const filedHere = new Set(connections.filter((c) => (c.folder_id ?? null) === folderId).map((c) => c.id));
+        const moving = ids.filter((id) => !filedHere.has(id));
+        if (moving.length === 0) return;
+        await moveObjectsToFolder(moving, "connection", folderId);
         await loadConnections();
       },
       moveFolders: async (folderDragIds, targetParentId) => {
@@ -558,6 +573,7 @@ export default function HostsPage() {
         key={conn.id}
         connection={conn}
         layout={layoutMode}
+        folder={activeFolderId ? undefined : labelOfFolder.get(conn.folder_id ?? "")}
         isActive={activeConnectionIds.has(conn.id)}
         isSelected={selectedIdSet.has(conn.id)}
         isFocused={focusedId === conn.id}
@@ -654,6 +670,8 @@ export default function HostsPage() {
             onTagFilterChange={setTagFilter}
             onRenameTag={renameTag}
             onDeleteTag={deleteTag}
+            allFolders={allFolders}
+            onAllFoldersChange={canShowAllFolders ? setAllFolders : undefined}
           />
         </div>
 
@@ -838,10 +856,14 @@ export default function HostsPage() {
           message={bulkDeleteMessage(confirmDeleteIds)}
           confirmLabel={t("common.action.delete")}
           onConfirm={whenWritable(() => {
-            for (const id of confirmDeleteIds) {
-              if (scopedFolders.some((f) => f.id === id)) void deleteFolder(id);
-              else void deleteConnection(id);
-            }
+            const folderIds = confirmDeleteIds.filter((id) => scopedFolderIds.has(id));
+            const hostIds = confirmDeleteIds.filter((id) => !scopedFolderIds.has(id));
+            void (async () => {
+              for (const id of folderIds) await deleteFolder(id);
+              // A folder takes its own vault's hosts with it; a host from another vault is still there.
+              const left = new Set(storeObjectPorts.connections().map((c) => c.id));
+              for (const id of hostIds) if (left.has(id)) await deleteConnection(id);
+            })().catch((err: unknown) => setError(describeError(err, t)));
             setSelection([]);
             setConfirmDeleteIds(null);
           })}

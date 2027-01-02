@@ -12,6 +12,8 @@
       "newHost": "Nový host",
       "newSerialHost": "Nový sériový host",
       "newFolder": "Nová složka",
+      "allFolders": "Zobrazit hosty ze všech složek",
+      "allFoldersReorder": "Pro změnu pořadí vypněte „Zobrazit hosty ze všech složek“",
       "systemShell": "Výchozí systémový shell"
     },
     "shortcut": {

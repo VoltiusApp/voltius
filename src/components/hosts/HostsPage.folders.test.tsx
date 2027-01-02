@@ -35,6 +35,10 @@ const h = vi.hoisted(() => ({
   ejectTargetFolderId: null as string | null,
   activeFolderId: null as string | null,
   accessibleVaultIds: [] as string[],
+  allFolders: false,
+  sortMode: "name",
+  reorder: undefined as { blockedReason: (listId: string, ids: string[]) => string | null } | undefined,
+  onDropToFolder: undefined as ((ids: string[], folderId: string) => Promise<void>) | undefined,
   cascades: [] as { targetVaultName: string; mode: string; cascade: CascadeEntry[] }[],
   navigateTo: vi.fn(),
   navigateToRoot: vi.fn(),
@@ -140,7 +144,7 @@ vi.mock("@/hooks/usePageBulkActions", () => ({
   usePageBulkActions: (cfg: { onDelete: (ids: string[]) => void }) => { h.bulkOnDelete = cfg.onDelete; },
 }));
 vi.mock("@/hooks/useDragToFolder", () => ({
-  useDragToFolder: () => ({
+  useDragToFolder: ({ reorder, onDropToFolder }: { reorder?: typeof h.reorder; onDropToFolder: NonNullable<typeof h.onDropToFolder> }) => (h.reorder = reorder, h.onDropToFolder = onDropToFolder, {
     isDragging: false,
     dragOverFolderId: null,
     dragOverEject: false,
@@ -225,7 +229,9 @@ vi.mock("@/stores/uiStore", () => ({
     setActiveNav: vi.fn(),
     homeLayoutMode: "grid",
     setHomeLayoutMode: vi.fn(),
-    homeSortMode: "name",
+    get homeSortMode() { return h.sortMode; },
+    get homeAllFolders() { return h.allFolders; },
+    setHomeAllFolders: vi.fn(),
     setHomeSortMode: vi.fn(),
     homePendingAction: null,
     setHomePendingAction: vi.fn(),
@@ -258,6 +264,7 @@ import { expectEachRefused, startPreview, stopPreview } from "@/test/preview";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useConnectionStore } from "@/stores/connectionStore";
+import { useFolderStore } from "@/stores/folderStore";
 
 const settle = () => act(async () => { await runPaste(async () => {}); });
 
@@ -281,6 +288,8 @@ beforeEach(() => {
   h.ejectTargetFolderId = null;
   h.activeFolderId = null;
   h.accessibleVaultIds = [];
+  h.allFolders = false;
+  h.sortMode = "name";
   h.cascades = [];
   h.can.mockReturnValue(true);
   h.saveFolder.mockImplementation(async (d: { name: string }) => folder(`new-${d.name}`, d as Partial<Folder>));
@@ -347,6 +356,114 @@ test("the eject zone names the parent folder when there is one to move up to", (
   h.folderPath = [folder("parent", { name: "Parent" }), folder("child")];
   h.ejectTargetFolderId = "parent";
   render(<HostsPage />).getByText('hosts.page.ejectMoveTo:{"name":"Parent"}');
+});
+
+const shownHosts = () => [...new Set(h.hostCardProps.map((p) => (p.connection as Connection).id))].sort();
+const toolbar = () => h.toolbarProps as { onSearchChange: (v: string) => void; onAllFoldersChange?: (v: boolean) => void };
+
+function filedHosts() {
+  h.folders = [folder("berlin", { name: "Berlin", parent_folder_id: "customers" }), folder("customers", { name: "Customers" })];
+  h.visibleFolders = [folder("customers", { name: "Customers" })];
+  h.connections = [conn("loose", { name: "web-0" }), conn("filed", { name: "web-1", folder_id: "customers" }), conn("nested", { name: "web-2", folder_id: "berlin" })];
+}
+
+test("the top level lists unfoldered hosts, and with the switch on those of every folder with its name", () => {
+  filedHosts();
+  render(<HostsPage />);
+  expect(shownHosts()).toEqual(["loose"]);
+  cleanup();
+
+  h.hostCardProps = [];
+  h.allFolders = true;
+  render(<HostsPage />);
+  expect(shownHosts()).toEqual(["filed", "loose", "nested"]);
+  expect(h.folderCardProps.map((p) => (p.folder as Folder).id)).toContain("customers");
+  expect(hostCard("nested").folder).toEqual({ name: "Berlin", path: "Customers / Berlin" });
+  expect(hostCard("loose").folder).toBeUndefined();
+});
+
+test("inside a folder the switch changes nothing and is not offered", () => {
+  filedHosts();
+  h.allFolders = true;
+  h.activeFolderId = "customers";
+  render(<HostsPage />);
+  expect(shownHosts()).toEqual(["filed"]);
+  expect(hostCard("filed").folder).toBeUndefined();
+  expect(toolbar().onAllFoldersChange).toBeUndefined();
+});
+
+test("hosts of several folders listed together cannot be reordered, folders still can", () => {
+  filedHosts();
+  h.sortMode = "custom";
+  h.allFolders = true;
+  render(<HostsPage />);
+  expect(h.reorder?.blockedReason("hosts", ["loose"])).toBe("hosts.toolbar.allFoldersReorder");
+  expect(h.reorder?.blockedReason("folders", ["customers"])).toBeNull();
+  cleanup();
+
+  h.activeFolderId = "customers";
+  render(<HostsPage />);
+  expect(h.reorder?.blockedReason("hosts", ["filed"])).toBeNull();
+});
+
+test("the switch is offered only where there are folders", () => {
+  h.connections = [conn("loose")];
+  render(<HostsPage />);
+  expect(toolbar().onAllFoldersChange).toBeUndefined();
+  cleanup();
+
+  filedHosts();
+  render(<HostsPage />);
+  expect(toolbar().onAllFoldersChange).toBeTypeOf("function");
+});
+
+test("searching at the top level finds hosts in every folder, inside a folder only its own", () => {
+  filedHosts();
+  render(<HostsPage />);
+  h.hostCardProps = [];
+  act(() => toolbar().onSearchChange("web-2"));
+  expect(shownHosts()).toEqual(["nested"]);
+  expect(hostCard("nested").folder).toEqual({ name: "Berlin", path: "Customers / Berlin" });
+  cleanup();
+
+  h.hostCardProps = [];
+  h.activeFolderId = "customers";
+  render(<HostsPage />);
+  h.hostCardProps = [];
+  act(() => toolbar().onSearchChange("web-2"));
+  expect(shownHosts()).toEqual([]);
+});
+
+test("a host deleted together with its folder goes with the folder, unless another vault holds it", async () => {
+  filedHosts();
+  h.accessibleVaultIds = ["personal", "team-1"];
+  h.connections.push(conn("foreign", { folder_id: "customers", vault_id: "team-1" }));
+  vi.mocked(useFolderStore.getState().deleteFolder).mockImplementationOnce(async () => {
+    h.connections = (h.connections as Connection[]).filter((c) => !c.folder_id || c.vault_id === "team-1");
+  });
+  render(<HostsPage />);
+  act(() => { h.bulkOnDelete!(["customers", "nested", "foreign", "loose"]); });
+  await act(async () => { (lastModal().onConfirm as () => void)(); });
+  expect(useFolderStore.getState().deleteFolder).toHaveBeenCalledWith("customers");
+  expect(vi.mocked(useConnectionStore.getState().deleteConnection).mock.calls).toEqual([["foreign"], ["loose"]]);
+});
+
+test("a host dropped on the folder it is already in stays as it is", async () => {
+  filedHosts();
+  h.allFolders = true;
+  render(<HostsPage />);
+  await act(() => h.onDropToFolder!(["filed"], "customers"));
+  expect(useFolderStore.getState().moveObjectsToFolder).not.toHaveBeenCalled();
+  await act(() => h.onDropToFolder!(["filed", "loose"], "customers"));
+  expect(useFolderStore.getState().moveObjectsToFolder).toHaveBeenCalledWith(["loose"], "connection", "customers");
+});
+
+test("with no folders left a switch still on does not block reordering", () => {
+  h.connections = [conn("loose")];
+  h.sortMode = "custom";
+  h.allFolders = true;
+  render(<HostsPage />);
+  expect(h.reorder?.blockedReason("hosts", ["loose"])).toBeNull();
 });
 
 test("moving a folder to a vault carries the whole subtree plus each connection's key and identity", async () => {

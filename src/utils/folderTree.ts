@@ -95,6 +95,26 @@ export function foldersOutsideSubtree(folders: Folder[], rootId: string): Folder
   return folders.filter((f) => !ids.has(f.id));
 }
 
+export interface FolderLabel {
+  name: string;
+  /** From the top, such as "Customers / Berlin". */
+  path: string;
+}
+
+/** What to call each folder outside of it. Tolerates parent cycles. */
+export function folderLabels(folders: readonly Pick<Folder, "id" | "name" | "parent_folder_id">[]): Map<string, FolderLabel> {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  return new Map(folders.map((folder) => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (let at: typeof folder | undefined = folder; at && !seen.has(at.id); at = byId.get(at.parent_folder_id ?? "")) {
+      seen.add(at.id);
+      names.unshift(at.name);
+    }
+    return [folder.id, { name: folder.name, path: names.join(" / ") }];
+  }));
+}
+
 export function rootedParentId(parentId: string | null | undefined, knownIds: { has(id: string): boolean }): string | null {
   return parentId && knownIds.has(parentId) ? parentId : null;
 }

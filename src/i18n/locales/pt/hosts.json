@@ -12,6 +12,8 @@
       "newHost": "Novo Host",
       "newSerialHost": "Novo Host Serial",
       "newFolder": "Nova Pasta",
+      "allFolders": "Mostrar hosts de todas as pastas",
+      "allFoldersReorder": "Desative “Mostrar hosts de todas as pastas” para reordenar",
       "systemShell": "Padrão do sistema"
     },
     "shortcut": {

@@ -12,6 +12,8 @@
       "newHost": "Nouvel hôte",
       "newSerialHost": "Nouvel hôte série",
       "newFolder": "Nouveau dossier",
+      "allFolders": "Afficher les hôtes de tous les dossiers",
+      "allFoldersReorder": "Désactivez « Afficher les hôtes de tous les dossiers » pour réordonner",
       "systemShell": "Shell par défaut du système"
     },
     "shortcut": {

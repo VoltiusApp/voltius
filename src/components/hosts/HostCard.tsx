@@ -22,6 +22,7 @@ import { useHostPingStore } from "@/stores/hostPingStore";
 import { useToggle } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useTeamStore } from "@/stores/teamStore";
+import type { FolderLabel } from "@/utils/folderTree";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { TeamMember } from "@/stores/teamStore";
 import { databasePreview, databaseSubtitle, hasFileBrowser, hostAndPort, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isWebProtocol, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
@@ -48,6 +49,8 @@ interface Props {
   /** Other vaults this item can be moved/copied to (omit current vault) */
   vaults?: VaultOption[];
   layout?: "grid" | "list";
+  /** The folder the host is in, shown where the page lists hosts of several folders. */
+  folder?: FolderLabel;
   onSelect?: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   onConnect: (conn: Connection) => void;
   onEdit: (conn: Connection) => void;
@@ -62,7 +65,7 @@ interface Props {
 
 function HostCardBody({
   connection, isActive, isSelected, isEditing, isFocused, dimmed, canEdit = true,
-  vaults = [], layout = "grid",
+  vaults = [], layout = "grid", folder,
   onSelect, onConnect, onEdit, onDuplicate, onExecuteSnippet, onDelete,
   onMoveToVault, onCopyToVault,
   bulkContextMenuItems, onPointerDown,
@@ -199,6 +202,13 @@ function HostCardBody({
     </span>
   );
 
+  const folderPill = folder && (
+    <span title={folder.path} className="inline-flex min-w-0 max-w-40 items-center gap-1 text-2xs text-(--t-text-dim)">
+      <Icon icon="lucide:folder" width={12} className="shrink-0" />
+      <span className="truncate">{folder.name}</span>
+    </span>
+  );
+
   return (
     <BaseCard
       data-host-card="true"
@@ -228,14 +238,17 @@ function HostCardBody({
           <p className="text-sm font-medium-bold truncate w-52 shrink-0 text-(--t-text-bright)">
             {rename.editor ?? displayName}
           </p>
-          <p className="text-xs truncate flex-1 text-(--t-text-secondary)">
-            {isSerial
-              ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
-              : isDb ? databaseSubtitle(connection)
-              : isLocal ? localSubtitle
-              : `${shownUsername ? `${shownUsername}@` : ""}${hostAndPort(connection)}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
-            }
-          </p>
+          <div className="flex flex-1 min-w-0 items-center gap-3">
+            <p className="text-xs truncate text-(--t-text-secondary)">
+              {isSerial
+                ? `${t("home.hostCard.serial")} · ${t("home.hostCard.baud", { rate: connection.serial_baud ?? 115200 })}`
+                : isDb ? databaseSubtitle(connection)
+                : isLocal ? localSubtitle
+                : `${shownUsername ? `${shownUsername}@` : ""}${hostAndPort(connection)}${showPingDot && knockClosed ? ` · ${t("hosts.card.knockProtectedShort")}` : showPingDot && pingStatus === "up" && pingLatency !== undefined ? ` · ${pingLatency}ms` : ""}`
+              }
+            </p>
+            {folderPill}
+          </div>
           {anyManaged && <span className="w-24 shrink-0 flex"><ManagedBadge id={connection.id} /></span>}
           {connection.tags.length > 0 && (
             <OverflowTagList tags={connection.tags} className="max-w-32 flex-1" />
@@ -295,9 +308,10 @@ function HostCardBody({
                     </div>
                   )}
                 </div>
-                <div className="self-start w-full min-h-[26px]" style={{ maxWidth: tagMaxWidth }}>
+                <div className="self-start w-full min-h-[26px] flex items-center gap-1" style={{ maxWidth: tagMaxWidth }}>
+                  {folderPill}
                   {connection.tags.length > 0 && (
-                    <OverflowTagList tags={connection.tags} className="w-full" badgeClassName="py-0 text-2xs" maxWidth={tagMaxWidth} />
+                    <OverflowTagList tags={connection.tags} className="flex-1 min-w-6" badgeClassName="py-0 text-2xs" maxWidth={tagMaxWidth} />
                   )}
                 </div>
               </div>

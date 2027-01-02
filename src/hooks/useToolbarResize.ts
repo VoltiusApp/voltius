@@ -20,8 +20,9 @@ export function useToolbarResize() {
     const el = rowRef.current;
     if (!el) return;
 
-    const observer = new ResizeObserver(([entry]) => {
-      const available = entry.contentRect.width;
+    let available = 0;
+    const observer = new ResizeObserver((entries) => {
+      available = entries.find((entry) => entry.target === el)?.contentRect.width ?? available;
 
       if (!compactRef.current && (rightRef.current?.offsetWidth ?? 0) > 200) {
         naturalWidthRef.current =
@@ -39,6 +40,8 @@ export function useToolbarResize() {
     });
 
     observer.observe(el);
+    // Its buttons can come and go.
+    if (leftRef.current) observer.observe(leftRef.current);
     return () => observer.disconnect();
   }, []);
 

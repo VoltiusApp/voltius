@@ -36,6 +36,9 @@ interface HomeToolbarProps {
   onTagFilterChange?: (tags: string[]) => void;
   onRenameTag?: (oldName: string, newName: string) => Promise<void>;
   onDeleteTag?: (name: string) => Promise<void>;
+  allFolders?: boolean;
+  /** Left out where there are no folders to look into. */
+  onAllFoldersChange?: (value: boolean) => void;
 }
 
 export function HomeToolbar({
@@ -59,6 +62,8 @@ export function HomeToolbar({
   onTagFilterChange,
   onRenameTag,
   onDeleteTag,
+  allFolders,
+  onAllFoldersChange,
 }: HomeToolbarProps) {
   const { t } = useTranslation();
   const { compact, rowRef, leftRef, rightRef } = useToolbarResize();
@@ -88,7 +93,7 @@ export function HomeToolbar({
   return (
     <>
       <div ref={rowRef} className="flex items-center gap-2 px-(--bar-gutter) py-2.5 chrome-toolbar">
-        <div ref={leftRef} className="flex items-center">
+        <div ref={leftRef} className="flex items-center gap-1.5">
           <ToolbarViewControls
             search={search}
             onSearchChange={onSearchChange}
@@ -107,6 +112,16 @@ export function HomeToolbar({
             onRenameTag={onRenameTag}
             onDeleteTag={onDeleteTag}
           />
+          {onAllFoldersChange && (
+            <ToolbarButton
+              icon="lucide:folder-tree"
+              label={t("hosts.toolbar.allFolders")}
+              aria-label={t("hosts.toolbar.allFolders")}
+              compact
+              pressed={allFolders}
+              onClick={() => onAllFoldersChange(!allFolders)}
+            />
+          )}
         </div>
 
         <div ref={rightRef} className="ml-auto flex items-center gap-2 shrink-0">
