@@ -32,8 +32,9 @@ Common types: `feat`, `fix`, `refactor`, `chore`, `docs`, `perf`, `style`. Keep 
    - `cargo fmt` and `cargo clippy`
    - `cargo build`
    - `pnpm run build`
-4. If your change affects behavior, update the README or the matching page in `docs/`.
-5. Open a PR targeting `dev` with a clear description of what and why.
+4. Add tests for new features, and for a bug fix a test that fails without it. See [Run the tests](docs/development.md#run-the-tests). If something can't be tested automatically, say in the PR how you checked it.
+5. If your change affects behavior, update the README or the matching page in `docs/`.
+6. Open a PR targeting `dev` with a clear description of what and why.
 
 **Review times:** This project is built in my free time with the goal of eventually going full-time on it. I'll do my best to review PRs promptly, but response times will vary depending on my availability and the number of open PRs. I appreciate your patience.
 
