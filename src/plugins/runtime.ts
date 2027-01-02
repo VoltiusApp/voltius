@@ -20,7 +20,7 @@ import { useKeyStore } from "@/stores/keyStore";
 import { localSendInput } from "@/services/local";
 import { openLocalCommandTab as openLocalCommandTabApi } from "@/services/localCommandTab";
 import { toPluginSession, pluginConnectionView } from "./projection";
-import { applyConnectionSettings, settingPermissions } from "./connectionSettings";
+import { applyConnectionSettings, misfit, PLUGIN_CONNECTION_TYPES, settingPermissions, TYPE_DEFAULTS } from "./connectionSettings";
 import { onSessionOutput, sendSessionInput } from "@/services/sessionInput";
 import { readTerminalSnapshot, readTerminalSelection, getAppCursorMode } from "@/hooks/useTerminal";
 import { usePluginStore } from "@/stores/pluginStore";
@@ -209,9 +209,19 @@ interface SessionSnapshot {
   localShell?: string;
 }
 
+function requireFit(type: Connection["connection_type"], input: Partial<PluginConnectionInput>) {
+  const reason = misfit(type, input);
+  if (reason) throw new Error(reason);
+}
+
 function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormData {
-  const database = data.connection_type === "database" ? data.database : undefined;
+  const type = data.connection_type ?? "ssh";
+  if (!PLUGIN_CONNECTION_TYPES.includes(type)) throw new Error(`A plugin cannot create ${type} hosts`);
+  if (type === "database" && !data.database) throw new Error("A database host needs its database settings");
+  requireFit(type, data);
+  const database = type === "database" ? data.database : undefined;
   return applyConnectionSettings({
+    ...TYPE_DEFAULTS[type],
     name: data.name,
     host: data.host,
     port: data.port,
@@ -220,7 +230,8 @@ function connectionInputToFormData(data: PluginConnectionInput): ConnectionFormD
     tags: data.tags ?? [],
     identity_id: data.identity_id,
     jump_hosts: data.jump_hosts,
-    ...(database ? { connection_type: "database", database } : {}),
+    ...(type !== "ssh" ? { connection_type: type } : {}),
+    ...(database ? { database } : {}),
   }, data.settings);
 }
 
@@ -269,10 +280,14 @@ function requireCertificateText(certificate?: string | null) {
   if (certificate && !isCertificateText(certificate)) throw new Error("certificate is not an OpenSSH certificate");
 }
 
-async function saveNewConnection(input: PluginConnectionInput): Promise<Connection> {
-  const data = connectionInputToFormData(input);
-  await assertLoginsStayPut(undefined, data);
-  return connectionService.saveConnection(data);
+async function saveNewConnections(inputs: PluginConnectionInput[]): Promise<PluginConnection[]> {
+  const rows = inputs.map(connectionInputToFormData);
+  for (const { settings } of inputs) await requireKnockSequence(settings);
+  for (const row of rows) await assertLoginsStayPut(undefined, row);
+  const saved: PluginConnection[] = [];
+  for (const row of rows) saved.push(pluginConnectionView(await connectionService.saveConnection(row)));
+  await useConnectionStore.getState().loadConnections();
+  return saved;
 }
 
 /** Team connections are owned by a team vault, not the personal store that
@@ -1119,11 +1134,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async create(data: PluginConnectionInput) {
         requirePerm(manifest, "connections:write");
-        const input = checkedConnectionInput(data);
-        await requireKnockSequence(input.settings);
-        const conn = await saveNewConnection(input);
-        await useConnectionStore.getState().loadConnections();
-        return pluginConnectionView(conn);
+        return (await saveNewConnections([checkedConnectionInput(data)]))[0];
       },
       async update(connId, patch) {
         requirePerm(manifest, "connections:write");
@@ -1132,6 +1143,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
         const existing = await connectionService.listConnections();
         const conn = existing.find((c) => c.id === connId);
         if (!conn) throw new Error(`Connection ${connId} not found`);
+        requireFit(conn.connection_type, data);
         if (ownedFieldsChanged(conn, { ...data, ...data.settings } as Partial<ConnectionFormData>, managedOwnedOf(connId)).length > 0) {
           throw new Error("Managed by ~/.ssh/config; detach it first");
         }
@@ -1163,15 +1175,7 @@ function createPluginAPI(manifest: PluginManifest): PluginAPI {
       },
       async bulkImport(items) {
         requirePerm(manifest, "connections:write");
-        const inputs = Array.from(items, (item) => checkedConnectionInput(item));
-        for (const { settings } of inputs) await requireKnockSequence(settings);
-        const results: PluginConnection[] = [];
-        for (const item of inputs) {
-          const conn = await saveNewConnection(item);
-          results.push(pluginConnectionView(conn));
-        }
-        await useConnectionStore.getState().loadConnections();
-        return results;
+        return saveNewConnections(Array.from(items, (item) => checkedConnectionInput(item)));
       },
       subscribe(cb) {
         requirePerm(manifest, "connections:read");

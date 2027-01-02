@@ -86,8 +86,9 @@ export const MCP_TEXT = {
       "Delete a saved identity by id. Runs immediately; connections referencing it will fall back "
       + "to their own username. Your own client is responsible for approval.",
     connection_create:
-      "Save a new connection: an SSH host, or a database host with `database`. `settings` takes the "
-      + "rest, startup command included. Runs immediately; your own client is responsible for approval.",
+      "Save a new connection: an SSH host, a database host with `database`, or a Telnet, FTP, web, "
+      + "VNC or RDP host with `connectionType`. `settings` takes the rest, startup "
+      + "command included. Runs immediately; your own client is responsible for approval.",
     connection_update:
       "Change fields on a saved connection, a database host's `database` settings (read-only "
       + "included), its jump hosts and `settings` (startup command, proxy, env vars, ...) among "

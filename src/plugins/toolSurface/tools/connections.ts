@@ -7,9 +7,12 @@ import { placement } from "../placement";
 import { databaseSummary } from "@/plugins/domains/databases";
 import { isDatabaseProtocol } from "@/utils/connectionType";
 import { databaseSettingsForSave, NEW_DATABASE } from "@/components/connections/hostFormDefaults";
-import type { ConnectionFormData, DatabaseSettings, JumpHost } from "@/types";
+import type { ConnectionFormData, ConnectionType, DatabaseSettings, JumpHost } from "@/types";
 import { camelKeys, exposed, hidden, narrowed, objectFields, snakeKeys, type NoExtra } from "@/plugins/objectFields";
-import { readableSettings, type ConnectionSettingKey, type PluginConnectionSettings } from "@/plugins/connectionSettings";
+import {
+  misfit, PLUGIN_CONNECTION_TYPES, readableSettings,
+  type ConnectionSettingKey, type PluginConnectionSettings, type PluginConnectionType,
+} from "@/plugins/connectionSettings";
 import { KEEPALIVE_PRESETS, type KeepalivePreset } from "@/utils/keepalive";
 import { DETECTED_PORTS_MODES } from "@/utils/detectedPorts";
 
@@ -51,11 +54,11 @@ const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
   distro: hidden("detected on connect"),
   login_steps: hidden("holds the login scripts that type a saved value"),
   ssh_agent: NOT_YET,
-  ftp_secure: NOT_YET,
+  ftp_secure: flag,
   webdav_url: NOT_YET,
-  web_secure: NOT_YET,
-  vnc: NOT_YET,
-  rdp: NOT_YET,
+  web_secure: flag,
+  vnc: z.object({ view_only: z.boolean().optional() }),
+  rdp: z.object({ domain: z.string().optional(), kdc: z.string().optional(), view_only: z.boolean().optional() }),
   rdp_gateway: NOT_YET,
   local: NOT_YET,
   netbird: NOT_YET,
@@ -66,7 +69,7 @@ const CONNECTION_FIELDS = objectFields<ConnectionFormData>()({
   serial_stop_bits: NOT_YET,
   serial_flow_control: NOT_YET,
   serial_auto_reconnect: NOT_YET,
-  telnet_local_echo: NOT_YET,
+  telnet_local_echo: z.enum(["on", "off"]),
   pre_command: text,
   post_command: text,
   pre_snippet_id: text,
@@ -127,7 +130,9 @@ const SETTINGS = z.object(SETTINGS_FIELDS).strict().optional().describe(
   "The host's other settings; only those given are changed, null restores the default. pre_command is "
   + "typed into the shell when a session opens, post_command runs when it closes; *_snippet_id runs a "
   + "saved snippet instead. notes, env_vars and login_scripts are never read back. Commands and "
-  + "proxy.command are, so keep secrets out of them.",
+  + "proxy.command are, so keep secrets out of them. For one type of host only: ftp_secure (FTPS), "
+  + "web_secure (HTTPS, on by default), telnet_local_echo, vnc, rdp. vnc and rdp change only the fields "
+  + "given; an empty string clears one.",
 );
 
 /** Give list entries the ids the record needs. */
@@ -214,12 +219,20 @@ async function resolveJumpHosts(
   return ids.map((id) => current.find((j) => j.connection_id === id) ?? { id: crypto.randomUUID(), connection_id: id });
 }
 
+/** Refused before the approval is asked; the runtime checks it again. */
+const unfit = (type: ConnectionType | undefined, a: Record<string, unknown>) => misfit(type, {
+  auth_type: a.authType, identity_id: a.identityId, jump_hosts: a.jumpHostIds as string[] | undefined,
+  settings: a.settings as PluginConnectionSettings | undefined,
+});
+
 /** Turn a create/import item into the runtime's input, or a reason to refuse it. */
 async function toInput(ports: ToolSurfacePorts, a: Record<string, unknown>) {
   const db = a.database as Record<string, unknown> | undefined;
-  const type = (a.connectionType as "ssh" | "database" | undefined) ?? (db ? "database" : "ssh");
+  const type = (a.connectionType as PluginConnectionType | undefined) ?? (db ? "database" : "ssh");
   if (type === "database" && !db) return "a database host needs `database` with at least its engine";
-  if (type === "ssh" && db) return "`database` only applies to connectionType \"database\"";
+  if (type !== "database" && db) return "`database` only applies to connectionType \"database\"";
+  const reason = unfit(type, a);
+  if (reason) return reason;
   let jump_hosts: JumpHost[] | undefined;
   if (a.jumpHostIds !== undefined) {
     const resolved = await resolveJumpHosts(ports, a.jumpHostIds as string[], null);
@@ -236,7 +249,8 @@ async function toInput(ports: ToolSurfacePorts, a: Record<string, unknown>) {
     tags: (a.tags as string[] | undefined) ?? [],
     ...(jump_hosts ? { jump_hosts } : {}),
     ...(a.settings !== undefined ? { settings: toSettings(a.settings) } : {}),
-    ...(type === "database" ? { connection_type: "database" as const, database: patchDatabase(undefined, db!) } : {}),
+    ...(type !== "ssh" ? { connection_type: type } : {}),
+    ...(type === "database" ? { database: patchDatabase(undefined, db!) } : {}),
   };
 }
 
@@ -248,8 +262,8 @@ const CONNECTION_INPUT = {
   authType: z.enum(["password", "key"]),
   identityId: z.string().optional(),
   tags: z.array(z.string()).optional(),
-  connectionType: z.enum(["ssh", "database"]).optional()
-    .describe("ssh (default) or database; given `database`, it is database."),
+  connectionType: z.enum(PLUGIN_CONNECTION_TYPES).optional()
+    .describe("ssh by default; given `database`, it is database. All but ssh and database sign in with a password."),
   database: z.object(DATABASE_FIELDS).optional().describe(DATABASE_DESCRIPTION),
   jumpHostIds: z.array(z.string()).optional()
     .describe("Saved connections to hop through, in order (ids from list_connections)."),
@@ -296,7 +310,8 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
     {
       name: "connection_create",
       description:
-        "Save a new connection: an SSH host, or a database host with `database`. `identityId` is "
+        "Save a new connection: an SSH host, a database host with `database`, or a Telnet, FTP, web, "
+        + "VNC or RDP host with `connectionType`. `identityId` is "
         + "an id from identity_list; without one the connection authenticates as `username`. "
         + "Returns the new connection.",
       risk: "prompt",
@@ -342,6 +357,8 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
           if (a.database !== undefined && conn && !isDatabaseProtocol(conn)) {
             return `connection "${id}" is not a database host; \`database\` does not apply`;
           }
+          const reason = conn && unfit(conn.connection_type, a);
+          if (reason) return reason;
           if (a.jumpHostIds === undefined) return undefined;
           return resolveJumpHosts(ports, a.jumpHostIds as string[], id, conn?.jump_hosts);
         };
@@ -396,7 +413,7 @@ export function buildConnectionTools(ports: ToolSurfacePorts): Tool[] {
     {
       name: "connection_bulk_import",
       description:
-        "Save many connections at once, SSH or database hosts. Returns how many landed and their "
+        "Save many connections at once, of any type connection_create takes. Returns how many landed and their "
         + "new ids. Nothing is saved when one item is refused.",
       risk: "prompt",
       schema: z.object({ items: z.array(z.object(CONNECTION_INPUT)).min(1) }),
