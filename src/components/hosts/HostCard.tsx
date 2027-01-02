@@ -23,6 +23,7 @@ import { useToggle } from "@/stores/toggleSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useTeamStore } from "@/stores/teamStore";
 import type { FolderLabel } from "@/utils/folderTree";
+import { FolderPill } from "@/components/shared/FolderPill";
 import { connectionDisplayName } from "@/utils/connectionDisplayName";
 import type { TeamMember } from "@/stores/teamStore";
 import { databasePreview, databaseSubtitle, hasFileBrowser, hostAndPort, isDatabaseProtocol, isDesktopProtocol, isFileOnlyProtocol, isLocalProtocol, isRawTerminalProtocol, isWebProtocol, openIcon, opensTerminal, probesReachability, protocolLabel } from "@/utils/connectionType";
@@ -202,12 +203,7 @@ function HostCardBody({
     </span>
   );
 
-  const folderPill = folder && (
-    <span title={folder.path} className="inline-flex min-w-0 max-w-40 items-center gap-1 text-2xs text-(--t-text-dim)">
-      <Icon icon="lucide:folder" width={12} className="shrink-0" />
-      <span className="truncate">{folder.name}</span>
-    </span>
-  );
+  const folderPill = folder && <FolderPill folder={folder} />;
 
   return (
     <BaseCard

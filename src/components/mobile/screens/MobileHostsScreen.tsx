@@ -15,7 +15,8 @@ import { ConnectionAvatar } from "@/components/shared/ConnectionAvatar";
 import { StatusDot } from "@/components/shared/StatusDot";
 import { pingStatusMotion, pingStatusTone } from "@/utils/statusTone";
 import { scopeItems } from "@/components/mobile/folders/mobileFolderCore";
-import { folderItemCounter } from "@/utils/folderTree";
+import { folderItemCounter, folderLabels, type FolderLabel } from "@/utils/folderTree";
+import { FolderPill } from "@/components/shared/FolderPill";
 import { useMobileFolderScope } from "@/components/mobile/folders/useMobileFolderScope";
 import { placementIn } from "@/components/shared/vaultObjectForm";
 import MobileFolderBreadcrumb from "@/components/mobile/folders/MobileFolderBreadcrumb";
@@ -48,12 +49,15 @@ import { localHostSummary } from "@/utils/localHost";
 
 function MobileHostRow({
   c,
+  folder,
   pinned,
   pingEnabled,
   onConnect,
   onActions,
 }: {
   c: Connection;
+  /** The folder the host is in, shown where hosts of several folders are listed. */
+  folder?: FolderLabel;
   pinned: boolean;
   pingEnabled: boolean;
   onConnect: (id: string) => void;
@@ -104,7 +108,15 @@ function MobileHostRow({
           <ManagedBadge id={c.id} compact />
         </>
       }
-      subtitle={<PreviewSubtitle type="connection" id={c.id}>{subtitle}</PreviewSubtitle>}
+      subtitle={<PreviewSubtitle type="connection" id={c.id}>
+        {folder ? (
+          <span className="flex items-center gap-2 min-w-0">
+            {subtitle && <span className="truncate">{subtitle}</span>}
+            {/* The address gives way first: the folder is what tells these rows apart. */}
+            <span className="flex shrink-0 max-w-1/2"><FolderPill folder={folder} /></span>
+          </span>
+        ) : subtitle}
+      </PreviewSubtitle>}
       trailing={latency && <span data-mobile-host-latency className="shrink-0 tabular-nums text-xs font-medium text-(--t-text-dim)">{latency}</span>}
     />
   );
@@ -144,8 +156,13 @@ export default function MobileHostsScreen() {
   const inVault = useMemo(() => connections.filter(inScope), [connections, inScope]);
   const folderCount = useMemo(() => folderItemCounter(inVault, connFolders), [inVault, connFolders]);
 
+  // At the top a search covers every folder, inside a folder only its own hosts.
+  const searching = search.trim() !== "";
+  const searchingAll = searching && !nav.activeFolderId;
+  const labelOfFolder = useMemo(() => folderLabels(connFolders), [connFolders]);
+
   const visible = useMemo(() => {
-    const scoped = scopeItems(inVault, nav.activeFolderId, connFolderIds);
+    const scoped = searchingAll ? inVault : scopeItems(inVault, nav.activeFolderId, connFolderIds);
     const match = searchMatcher(search);
     const filtered = scoped.filter((c) => match(connectionDisplayName(c), c.host, ...(c.tags ?? [])));
     const sorted = [...filtered].sort((a, b) => compareStrings(connectionDisplayName(a), connectionDisplayName(b)));
@@ -153,8 +170,7 @@ export default function MobileHostsScreen() {
     const pinned = sorted.filter((c) => isPinnedFn(c, "connection"));
     const rest = sorted.filter((c) => !isPinnedFn(c, "connection"));
     return [...pinned, ...rest];
-  }, [inVault, nav.activeFolderId, connFolderIds, search, isPinnedFn]);
-
+  }, [inVault, nav.activeFolderId, connFolderIds, search, searchingAll, isPinnedFn]);
 
   const canCreateHost = can("EDIT_CONNECTIONS", targetVaultId);
   const canAdd = canCreateHost || canCreateFolder;
@@ -185,7 +201,7 @@ export default function MobileHostsScreen() {
           <TeamVaultNotes className="mx-4 mt-3" />
           {!nav.activeFolderId && !previewing && <MobileRemoteDeviceSessions />}
           {!nav.activeFolderId && !previewing && <MobileTeamSessions />}
-          {!search && subFolders.map((f) => (
+          {!searching && subFolders.map((f) => (
             <MobileFolderRow
               key={f.id}
               folder={f}
@@ -194,16 +210,17 @@ export default function MobileHostsScreen() {
               onActions={canEditFolder(f) ? () => setFolderSheet(f) : undefined}
             />
           ))}
-          {visible.length === 0 && subFolders.length === 0 && (
+          {visible.length === 0 && (searching || subFolders.length === 0) && (
             <div className="flex flex-col items-center gap-2 pt-16 text-(--t-text-dim)">
               <Icon icon="lucide:server-off" width={28} />
-              <span className="text-sm">{search ? t("mobile.snippets.noMatches") : t("mobile.hostsScreen.emptyNoHosts")}</span>
+              <span className="text-sm">{searching ? t("mobile.snippets.noMatches") : t("mobile.hostsScreen.emptyNoHosts")}</span>
             </div>
           )}
           {visible.map((c) => (
             <GhostOr key={c.id} type="connection" id={c.id} icon="lucide:server" name={connectionDisplayName(c)} layout="row">
               <MobileHostRow
                 c={c}
+                folder={searchingAll ? labelOfFolder.get(c.folder_id ?? "") : undefined}
                 pinned={isPinnedFn(c, "connection")}
                 pingEnabled={pingEnabled}
                 onConnect={openHost}
